@@ -462,9 +462,9 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 要讓 worker 擁有自己的 Codex 登入，請在 worker 上登入：
 
 1. Settings → Providers → 把 **Manage on:** 設為你的 worker。
-2. 按 **Codex login**。OAuth 瀏覽器會*在 worker 的機器上*開啟
-   （headless 環境下會印出 device-code URL）。
-3. 完成流程。Token 會落在
+2. 按 **Codex login**。會顯示 worker 的網址和代碼；在任何裝置上
+   輸入代碼即可。
+3. 登入資訊會落在
    `<worker --home-dir>/codex-auth.json`。
 4. 在該 worker 上 spawn 任何使用 Codex-backed model 的生物；
    它透過 local-first IdentityCache 取得本地 token。

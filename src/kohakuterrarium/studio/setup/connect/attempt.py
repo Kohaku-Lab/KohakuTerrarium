@@ -9,13 +9,16 @@ from urllib.parse import urlsplit
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
-from kohakuterrarium.llm.codex.auth import CodexTokens, device_login
+from kohakuterrarium.llm.codex.auth import CodexTokens
+from kohakuterrarium.llm.codex.sign_in.browser import SECONDS as PAGE_SECONDS
+from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
 from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
+from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.setup import approvals, providers, state
 from kohakuterrarium.studio.setup.connect import address, check, openrouter
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
@@ -221,14 +224,29 @@ class Attempt:
             raise problem("login_missing", "retry", "other_way")
 
     async def _sign_in_codex(self) -> None:
-        async def show(url: str, code: str, seconds: int) -> None:
+        def show_page(url: str) -> None:
+            text = message("sign_in.browser", self._lang, url=url)
+            self._emit("sign_in", url=url, paste=False, seconds=PAGE_SECONDS, text=text)
+
+        def show_code(url: str, code: str, seconds: int) -> None:
             text = message("sign_in.code", self._lang, url=url, code=code)
             self._emit("sign_in", url=url, code=code, seconds=seconds, text=text)
 
         try:
-            await device_login(show)
-        except TimeoutError:
-            raise problem("code_expired", "new_code", "other_way") from None
+            await oauth_login(
+                way="browser" if self._request.same_computer else "code",
+                on_browser_url=show_page,
+                on_device_code=show_code,
+                open_browser=False,
+            )
+        except (TimeoutError, SignInFailed) as failed:
+            if getattr(failed, "kind", "") == "unreachable":
+                raise
+            if isinstance(failed, TimeoutError) and not self._request.same_computer:
+                raise problem("code_expired", "new_code", "other_way") from None
+            raise problem(
+                "sign_in_failed", "retry", "other_way", detail=str(failed)
+            ) from failed
 
     async def _sign_in_openrouter(self) -> str:
         self._code = asyncio.get_running_loop().create_future()

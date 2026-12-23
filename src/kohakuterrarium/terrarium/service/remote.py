@@ -914,11 +914,17 @@ class RemoteTerrariumService(
         name: str,
         *,
         limit: int | None = None,
+        recorded: bool = False,
     ) -> list[dict[str, Any]]:
         body = _maybe_raise(
             await self._req(
                 "channel_history",
-                {"graph_id": graph_id, "name": name, "limit": limit},
+                {
+                    "graph_id": graph_id,
+                    "name": name,
+                    "limit": limit,
+                    "recorded": recorded,
+                },
             )
         )
         # The worker side already returns JSON-friendly dicts; pass

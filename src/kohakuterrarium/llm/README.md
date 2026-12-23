@@ -21,6 +21,7 @@ package, with the family prefix dropped from file names.
 | `deferred_provider.py`   | Placeholder provider for the "no model configured yet" state                                                              |
 | `openai/`                | `provider.py` (`OpenAIProvider`: OpenAI/OpenRouter/compatible), `helpers`, `sanitize`, `tool_calls`, `ws` (Responses WebSocket driver) |
 | `anthropic/`             | `provider.py` (native Messages API, official SDK), `format`, `pairing`, `cache`, `images` (outgoing image dimension limits) |
+| `sign_in/`               | Browser sign-ins of any service: the local address it returns to, the result page and its words; loaded on first use |
 | `codex/`                 | Codex (ChatGPT subscription) provider: OAuth, Responses format, rate limits, image limits, web search; see `codex/README.md` |
 | `grok/`                  | Grok subscription provider: `provider`, `auth`, and the xAI `image_gen`, `video`, `media` clients                         |
 | `responses/`             | Responses-API transport shared by the OpenAI and Codex providers: `ws` (persistent WebSocket, `previous_response_id` continuation), `ws_options`, `ws_recovery`, `reasoning`, `tools` |

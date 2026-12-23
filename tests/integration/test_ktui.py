@@ -31,12 +31,13 @@ from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
+from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.jobs.job import JobState
-from kohakuterrarium.llm.codex import auth as codex_auth
+from kohakuterrarium.llm.codex.sign_in import flow as codex_flow
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
@@ -638,8 +639,6 @@ async def _invite_an_outside_agent(shell: KtuiShell, app: App, url: str) -> None
         app.inject({"key": "i"})
         await _until(lambda: "enter: remove" in screen(), "who was invited")
         app.inject(*[{"key": "down"}] * 3, {"key": "enter"})
-        await _until(lambda: "Remove claude from the session?" in screen(), "the ask")
-        app.inject({"key": "y"})
         await _until(lambda: len(shell.entries) == 1, "the agent gone")
         await _until(lambda: "◇ claude" not in screen(), "and from the picture")
         call = {"name": "who", "arguments": {}}
@@ -1234,24 +1233,26 @@ class TestKtuiWorkflow:
                 finally:
                     flows.append("ended")
 
-            monkeypatch.setattr(codex_auth, "_browser_flow", waits)
-            monkeypatch.setattr(codex_auth, "_device_code_flow", waits)
+            monkeypatch.setattr(codex_flow, "has_browser", lambda: True)
+            monkeypatch.setattr(ktui_sign_in, "has_browser", lambda: True)
+            monkeypatch.setattr(codex_flow, "browser_login", waits)
+            monkeypatch.setattr(codex_flow, "code_login", waits)
             await _type(app, "/login codex")
             await _until(
                 lambda: "Sign in to Codex" in "\n".join(app.screen()), "the sign-in"
             )
-            await _until(lambda: flows == ["begun"] * 2, "both flows")
+            await _until(lambda: flows == ["begun"], "the browser way")
             app.inject({"key": "esc"})
-            await _until(lambda: flows.count("ended") == 2, "the end of both")
+            await _until(lambda: flows == ["begun", "ended"], "its end")
             await _until(
                 lambda: "message solo" in "\n".join(app.screen()),
                 "the input box after the sign-in",
             )
             await _type(app, "/login codex")
-            await _until(lambda: flows.count("begun") == 4, "the second sign-in")
+            await _until(lambda: flows.count("begun") == 2, "the second sign-in")
             shell.exit()
             await asyncio.wait_for(run, 10)
-            await _until(lambda: flows.count("ended") == 4, "its end")
+            await _until(lambda: flows.count("ended") == 2, "the end of the second")
             assert (
                 creature.agent.output_router.default_output is not shell.focused.output
             )

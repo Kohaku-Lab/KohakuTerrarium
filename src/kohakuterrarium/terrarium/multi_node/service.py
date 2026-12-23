@@ -528,9 +528,12 @@ class MultiNodeTerrariumService(
         name: str,
         *,
         limit: int | None = None,
+        recorded: bool = False,
     ) -> list[dict[str, Any]]:
         """Thin delegator to :func:`multi_node_channels.channel_history`."""
-        return await _cluster_channel_history(self, graph_id, name, limit=limit)
+        return await _cluster_channel_history(
+            self, graph_id, name, limit=limit, recorded=recorded
+        )
 
     def is_here(self, *, creature_id: str = "", graph_id: str = "") -> bool:
         """Whether the engine of this computer has the creature or the graph."""

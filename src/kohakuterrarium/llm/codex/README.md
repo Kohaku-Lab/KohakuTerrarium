@@ -9,8 +9,8 @@ codex/
 ├── ws.py              CodexWSMixin: WebSocket turn transport for the provider
 ├── stream.py          Responses event processing and WebSocket turn streaming
 ├── format.py          Responses-API message shapes, tool-call pairing fixes
-├── auth.py            OAuth PKCE flows (browser, device code), token cache
-├── callback.py        the local address the browser returns to after a sign-in
+├── auth.py            keeps and renews the login: token cache, worker lookup
+├── sign_in/           gets a login: flow (which way), browser, code, exchange
 ├── cli_login.py       the Codex CLI's login file: renewed logins go back into it
 ├── claims.py          account id and end of a token, read from the token
 ├── rate_limits.py     rate-limit / credit / usage snapshots and cache

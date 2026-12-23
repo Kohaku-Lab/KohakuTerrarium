@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.cli.commands import build_parser
-from kohakuterrarium.cli.setup import attempt, command, prompts
+from kohakuterrarium.cli.setup import command, prompts
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
@@ -53,7 +53,7 @@ def answers(monkeypatch):
     monkeypatch.setattr("builtins.input", read)
     monkeypatch.setattr(prompts.getpass, "getpass", read)
     monkeypatch.setattr(command, "in_terminal", lambda: True)
-    monkeypatch.setattr(attempt.webbrowser, "open", lambda _url: True)
+    monkeypatch.setattr("webbrowser.open", lambda _url: True)
     return typed
 
 

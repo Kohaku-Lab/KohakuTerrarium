@@ -14,7 +14,7 @@
             <section v-if="oauthBackends.length" class="card p-4 provider-section" data-provider-section="oauth">
               <h3 class="provider-section-title">{{ t("settings.providers.oauthTitle") }}</h3>
               <p class="provider-section-hint">{{ t("settings.providers.oauthHint") }}</p>
-              <OAuthProviderRow v-for="backend in oauthBackends" :key="backend.name" :backend="backend" :node="providerNode" :login-busy="codexLoggingIn" @login="runCodexLogin" />
+              <OAuthProviderRow v-for="backend in oauthBackends" :key="backend.name" :backend="backend" :node="providerNode" @login="runCodexLogin" />
             </section>
             <section class="card p-4 provider-section" data-provider-section="keys">
               <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
@@ -42,7 +42,7 @@
               <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
               <p v-if="!customBackends.length && !showBackendForm" class="text-xs text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
-                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :node="providerNode" :login-busy="codexLoggingIn" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
+                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
                     <el-popconfirm :title="t('settings.backends.deleteConfirm')" @confirm="deleteBackend(backend.name)">
@@ -349,7 +349,6 @@ async function deleteKey(provider) {
   }
 }
 
-const codexLoggingIn = ref(false)
 const codexModalOpen = ref(false)
 const codexModalNode = ref("_host")
 
@@ -369,34 +368,8 @@ function isOAuthBackend(backend) {
 }
 
 function runCodexLogin() {
-  // Worker-side login still uses the one-shot REST endpoint (the
-  // streaming variant only supports the host node in 1.5.0).  For
-  // host-side login we open the streaming modal so the user sees
-  // the manual URL + device code immediately — required for
-  // environments where ``webbrowser.open()`` silently fails
-  // (Android WebView, headless CI, SSH).
-  const target = providerNode.value
-  if (target && target !== "_host") {
-    void runCodexLoginRemote(target)
-    return
-  }
-  codexModalNode.value = "_host"
+  codexModalNode.value = providerNode.value || "_host"
   codexModalOpen.value = true
-}
-
-async function runCodexLoginRemote(node) {
-  codexLoggingIn.value = true
-  ElMessage.info(t("settings.codex.started", { node }))
-  try {
-    await settingsAPI.codexLogin(node)
-    ElMessage.success(t("settings.codex.doneOn", { node }))
-    await loadKeys()
-    await loadBackends()
-  } catch (err) {
-    ElMessage.error(err.response?.data?.detail || t("settings.codex.failed"))
-  } finally {
-    codexLoggingIn.value = false
-  }
 }
 
 async function onCodexLoginDone() {

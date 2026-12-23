@@ -1,12 +1,13 @@
 """From a picked source to a model that answers, one dialog at a time."""
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Card, Picker, Prompt
 
 from kohakuterrarium.builtins.ktui.format import literal
 from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
-from kohakuterrarium.cli.setup.attempt import has_browser
+from kohakuterrarium.llm.sign_in.browser import has_browser
 from kohakuterrarium.studio.setup.connect.choice import (
     INFORM,
     PAGES,
@@ -44,6 +45,8 @@ class Steps:
                 case "models":
                     model = await self._pick(event["title"]["text"], event["models"])
                     request = changed(request, "choose_model", model) if model else None
+                case "by_code":
+                    request = replace(request, same_computer=False)
                 case "problem":
                     request = await self._after_problem(request, event["problem"])
                     if request is DEMO:

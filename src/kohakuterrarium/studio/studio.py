@@ -383,8 +383,9 @@ class _IdentityKeys:
 class _IdentityCodex:
     """Codex OAuth — login / status / usage."""
 
-    async def login(self) -> dict[str, Any]:
-        return await _identity_codex.login_async()
+    async def login(self, **options: Any) -> dict[str, Any]:
+        """Sign in; ``options`` are those of ``login_async``."""
+        return await _identity_codex.login_async(**options)
 
     def status(self) -> dict[str, Any]:
         return _identity_codex.get_status()

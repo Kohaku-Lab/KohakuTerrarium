@@ -102,7 +102,7 @@ kt login codex
 kt model default codex/gpt-6-sol
 ```
 
-会开启浏览器视窗；完成 device-code 流程后，token 会写入 `~/.kohakuterrarium/codex-auth.json`。
+ChatGPT 的登录页会在浏览器中打开，完成后自动回到 KT；登录信息存到 `~/.kohakuterrarium/codex-auth.json`。通过 SSH 或在没有桌面的机器上，会改为给出一个网址和一个代码，可在任何设备上输入；`kt login codex --device-auth` 可直接使用这种方式。
 
  **兼容 OpenAI 的提供者（API key）** 
 ```bash
@@ -176,7 +176,7 @@ kt serve stop
 
 ## 疑难排解
 
-- **`kt login codex` 没有开启浏览器**。 复制 CLI 打印的 URL，手动贴到浏览器中。如果 callback port 被占用，请先释放再重试。
+- **`kt login codex` 没有开启浏览器**。 在同一台电脑的浏览器中打开 CLI 打印的网址，或用 `kt login codex --device-auth`，在任何设备上输入代码。浏览器会回到这台电脑的 1455 或 1457 端口；两个都被占用时，KT 会自动改用代码。
 - **`kt web` 没有提供内容／`/` 回传 404**。 前端尚未建置。执行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。从 PyPI 安装时通常已内置建置好的资产。
 - **写入 `~/.kohakuterrarium/` 时出现 `Permission denied`**。 框架会在首次执行时建立该目录。若它已存在但属于其他用户（常见于 `sudo pip install` 之后），请修正权限：`chown -R $USER ~/.kohakuterrarium`。
 - **`kt run` 显示 "no model set"**。 你跳过了第 3 步。请执行 `kt model default <name>` 或传入 `--llm <name>`。
