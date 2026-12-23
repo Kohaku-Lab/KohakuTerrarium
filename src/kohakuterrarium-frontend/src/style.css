@@ -155,7 +155,7 @@ html.dark {
 /* Reset browser default button styling */
 button {
   background: transparent;
-  border: none;
+  border: 0;
   color: inherit;
   font: inherit;
   cursor: pointer;
