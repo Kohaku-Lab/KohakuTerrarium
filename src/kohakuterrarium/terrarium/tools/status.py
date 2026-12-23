@@ -6,11 +6,13 @@ import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.graph.part import join_parts
+from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
 from kohakuterrarium.terrarium.spawn.budget import (
+    Room,
     may_spawn,
     room_below,
 )
-from kohakuterrarium.terrarium.tools.across import whole_group
+from kohakuterrarium.terrarium.tools.across import host_link, whole_group
 from kohakuterrarium.terrarium.tools.base import GroupTool
 from kohakuterrarium.terrarium.tools.common import serialize_channel_history
 from kohakuterrarium.terrarium.tools.context import (
@@ -86,7 +88,7 @@ class GroupStatusTool(GroupTool):
             "machines": group.parts,
             "unseen": group.unseen,
             "in_cluster": engine_is_in_cluster(engine),
-            "team": room_below(engine, gctx.caller),
+            "team": _room_of_whole(gctx, group.parts),
             "max_creatures": graph.max_creatures,
             "outside": group_hooks.outside_names(engine),
             "waiting": waiting_messages(engine, gctx.caller.creature_id),
@@ -94,8 +96,17 @@ class GroupStatusTool(GroupTool):
 
         if include_spawnable:
             result["spawnable"] = _list_spawnable_for_caller(gctx)
+            link = host_link(gctx)
+            result["spawn_on"] = await link.machines(gctx.caller) if link else []
 
         return ToolResult(output=render_group_status(result), exit_code=0)
+
+
+def _room_of_whole(gctx: GroupContext, parts: list[dict[str, Any]]) -> Room:
+    """How full the caller's team is, with its creatures on other machines."""
+    whole = joined_context(parts, gctx.caller.creature_id) if len(parts) > 1 else None
+    whole = whole or gctx
+    return room_below(whole.engine, whole.caller)
 
 
 def _list_spawnable_for_caller(gctx: GroupContext) -> list[dict[str, Any]]:

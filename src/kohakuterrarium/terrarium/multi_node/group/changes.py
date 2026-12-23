@@ -11,7 +11,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.terrarium.graph.ownership import descendants
+from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, settle
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -63,12 +63,26 @@ class ClusterChanges:
                 await self.control(creature_id, "stop")
         changed: list[str] = []
         try:
+            if not subtree:
+                await self._hand_over_elsewhere(creature_id)
             for one in going:
                 changed += (await self._on(one, "remove"))["graph_ids"]
                 self._service.forget_creature(one)
         finally:
             await self._service.list_creatures()
             await self._settle(changed)
+
+    async def _hand_over_elsewhere(self, creature_id: str) -> None:
+        """Give the children on other machines to the creator of a leaving creature.
+
+        Its own machine does so with those it runs.
+        """
+        graph, home = self._gctx.graph, self._part_of(creature_id)["machine"]
+        heir = graph.parent_links.get(creature_id)
+        for child in children_of(graph, creature_id):
+            part = self._part_of(child)
+            if part["machine"] != home and not absence(part):
+                await self._on(child, "adopt", parent_id=heir)
 
     async def create_channel(
         self, graph_id: str, name: str, **settings: Any

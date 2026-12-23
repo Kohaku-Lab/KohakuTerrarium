@@ -78,6 +78,7 @@ def _build(path, version, turns=40):
     for kind, data in (
         ("note_changed", {"key": "k", "value": "v"}),
         ("entry_changed", {"note": "plan", "text": "t", "where": "team"}),
+        ("text_chunk", {"content": "repeated searchable words", "carried": True}),
         ("inbound_message", {"content": "from a channel", "message_id": "m1"}),
         ("context_rewound", {"turn": turns, "kept": 1, "messages_removed": 1}),
     ):
@@ -131,6 +132,7 @@ def _contents(store):
         "job": store.load_job("job-1"),
         "state": store.state.get("custom:key"),
         "search": sorted(hit["meta"]["event_id"] for hit in store.search("turn 7")),
+        "carried is searched": bool(store.search("repeated")),
         "max_id": store.global_max_event_id,
         "agents": sorted(saved_agents(store)),
         "conversations": {

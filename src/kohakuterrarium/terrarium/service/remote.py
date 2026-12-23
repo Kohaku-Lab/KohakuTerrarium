@@ -102,6 +102,8 @@ logger = get_logger(__name__)
 # the worker — they need a far larger ceiling than the 30s
 # control-plane default.
 TURN_REQUEST_TIMEOUT = 3600.0
+# Building a creature may fetch credentials and load modules first.
+SPAWN_TIMEOUT = 120.0
 
 # Requests that change nothing, so they need not outlast a machine that is silent.
 _READS = frozenset("""
@@ -342,6 +344,11 @@ class RemoteTerrariumService(
         if enroll:
             payload["enroll"] = True
         body = await self._making_req("add_creature", payload)
+        return unpack_creature_info(body["creature_info"])
+
+    async def spawn_creature(self, order: dict[str, Any]) -> CreatureInfo:
+        """Start a creature there whose creator lives on another machine."""
+        body = await self._making_req("spawn_creature", order, SPAWN_TIMEOUT)
         return unpack_creature_info(body["creature_info"])
 
     async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
@@ -1085,10 +1092,12 @@ class RemoteTerrariumService(
             return await request
         return await while_heard(self._sender, self._target_node, request)
 
-    async def _making_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def _making_req(
+        self, type_: str, body: dict[str, Any], timeout: float | None = None
+    ) -> dict[str, Any]:
         """A request that makes creatures: the limits of its caller go along."""
         type_, body = addressed(self._target_node, type_, body)
-        answer = await self._req(type_, body)
+        answer = await self._req(type_, body, timeout=timeout)
         require_limits_known(self._target_node, type_, answer)
         return _maybe_raise(answer)
 

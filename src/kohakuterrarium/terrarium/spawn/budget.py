@@ -8,13 +8,18 @@ their children alike, so a child's team is always part of its creator's.
 for one creature. See :class:`~kohakuterrarium.core.config.types.SpawnConfig`.
 """
 
-from dataclasses import dataclass, replace
+from collections.abc import Mapping
+from dataclasses import asdict, dataclass, fields, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.core.config.types import UNLIMITED, SpawnConfig
 from kohakuterrarium.errors import ConfigError, InvalidRequestError
-from kohakuterrarium.terrarium.graph.ownership import ancestors, descendants
+from kohakuterrarium.terrarium.graph.ownership import (
+    ancestors,
+    descendants,
+    kin_elsewhere,
+)
 from kohakuterrarium.terrarium.spawn.settings import limit_of, load_settings
 
 if TYPE_CHECKING:
@@ -26,6 +31,28 @@ DEFAULT = "default"
 
 
 @dataclass(frozen=True)
+class Place:
+    """Where a creature of another machine stands in its line."""
+
+    is_privileged: bool
+    generation: int
+    spawn: SpawnConfig
+
+    @classmethod
+    def of(cls, creature: Any) -> "Place":
+        return cls(creature.is_privileged, creature.generation, creature.spawn)
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "Place":
+        known = {one.name for one in fields(SpawnConfig)}
+        spawn = SpawnConfig(**{k: v for k, v in data["spawn"].items() if k in known})
+        return cls(bool(data["is_privileged"]), int(data["generation"]), spawn)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class Room:
     """The living creatures below one, and what may still be added; None is unlimited."""
 
@@ -33,6 +60,11 @@ class Room:
     limit: int | None
     # What the limits of the creatures above leave as well.
     left: int | None
+
+    @property
+    def in_words(self) -> str:
+        """``3 of 16``, or ``3`` without a limit."""
+        return str(self.used) if self.limit is None else f"{self.used} of {self.limit}"
 
 
 def privileged_by_default(parent_id: str | None) -> bool:
@@ -97,7 +129,7 @@ def may_spawn(creature: "Creature") -> bool:
 
 
 def birth(
-    creature: "Creature", parent: "Creature | None", asked: int | None = None
+    creature: "Creature", parent: "Creature | Place | None", asked: int | None = None
 ) -> None:
     """Place a new creature in its line.
 
@@ -133,7 +165,9 @@ def room_below(engine: "Terrarium", creature: "Creature") -> Room:
 def spawn_refusal(engine: "Terrarium", parent: "Creature") -> str:
     """Why ``parent`` may not spawn a creature now; empty when it may."""
     creator = engine._creatures.get(parent.parent_creature_id or "")
-    whom = f"`{creator.name}` or the user" if creator is not None else "the user"
+    named = kin_elsewhere(engine, parent.creature_id).get("creator")
+    named = creator.name if creator is not None else named
+    whom = f"`{named}` or the user" if named else "the user"
     if not may_spawn(parent):
         return f"You may not have creatures below you. Ask {whom} for one."
     graph = engine.get_graph(parent.graph_id)

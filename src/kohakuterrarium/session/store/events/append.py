@@ -169,12 +169,15 @@ class EventAppendMixin:
         *,
         translate: Callable[[dict], dict] = dict,
         placed: Callable[[dict, int], None] | None = None,
+        commit: bool = True,
     ) -> int:
-        """Append events recorded in another log as one commit. Returns the count.
+        """Append complete events, one after another. Returns the count.
 
-        Each row keeps its fields and gets a new ``event_id``. ``translate``
-        returns the copy to store, and ``placed(row, event_id)`` is called
-        before the next row is translated, so later rows can refer to it.
+        Each row keeps its fields and gets a new ``event_id``; no other event
+        gets a place between them. They are committed at once, or without
+        ``commit`` when single events are. ``translate`` returns the copy to
+        store, and ``placed(row, event_id)`` is called before the next row is
+        translated, so later rows can refer to it.
         """
         if self._flush is None:
             raise PermissionError(f"Session store is read-only: {self._path}")
@@ -197,9 +200,12 @@ class EventAppendMixin:
                 written.append((key, data))
                 if placed is not None:
                     placed(row, event_id)
-            self._flush.flush()
+            if commit:
+                self._flush.flush()
         for key, data in written:
             self.publish_event(key, data)
+        if not commit:
+            self._flush.appended(len(written))
         return len(written)
 
     def append_together(self, rows: Iterable[tuple[str, str, dict]]) -> None:

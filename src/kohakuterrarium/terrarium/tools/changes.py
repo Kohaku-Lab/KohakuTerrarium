@@ -76,6 +76,22 @@ class LocalChanges:
         await self._engine.remove_creature(creature_id, subtree=subtree)
         return {"graph_ids": self._graphs_of(before)}
 
+    async def adopt(self, creature_id: str, parent_id: str | None) -> dict[str, Any]:
+        """Give a creature another creator, which may live on another machine.
+
+        One that lives here in another graph merges the two.
+        """
+        engine, creature = self._engine, self._engine.get_creature(creature_id)
+        if parent_id in engine._creatures:
+            await _channels.ensure_same_graph(engine, creature_id, parent_id)
+        creature.parent_creature_id = parent_id
+        engine.get_graph(creature.graph_id).parent_links.pop(creature_id, None)
+        if parent_id is not None:
+            _topo.link_parent(engine._topology, creature_id, parent_id)
+        engine._emit_parent_link(creature, "handed_over")
+        await engine.checkpoint_graph(creature.graph_id)
+        return {}
+
     async def create_channel(
         self,
         graph_id: str,

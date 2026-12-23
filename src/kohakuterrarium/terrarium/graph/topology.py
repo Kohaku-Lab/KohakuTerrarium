@@ -194,22 +194,27 @@ def add_creature(
 
 
 def remove_creature(
-    state: TopologyState, creature_id: str, *, split: bool = True
+    state: TopologyState,
+    creature_id: str,
+    *,
+    split: bool = True,
+    heir: str | None = None,
 ) -> TopologyDelta:
     """Remove a creature from its graph.  Returns the resulting delta.
 
     May split the graph if removing the creature breaks connectivity
     (``split=False`` keeps the remaining members together — for undoing an
     add, which must restore the graph exactly). May leave the graph empty
-    (the empty graph is dropped). Its children and channels go to its parent.
+    (the empty graph is dropped). Its children and channels go to its parent;
+    ``heir`` names a parent that lives on another machine.
     """
     g = state.graph_of(creature_id)
     g.creature_ids.discard(creature_id)
     g.listen_edges.pop(creature_id, None)
     g.send_edges.pop(creature_id, None)
-    heir = g.parent_links.pop(creature_id, None)
+    heir = g.parent_links.pop(creature_id, None) or heir
     for child in [c for c, p in g.parent_links.items() if p == creature_id]:
-        if heir is None:
+        if heir not in g.creature_ids:
             del g.parent_links[child]
         else:
             g.parent_links[child] = heir
@@ -638,6 +643,7 @@ def _normalize_components(
     old_links = dict(g.parent_links)
     old_groups = dict(g.member_groups)
     old_guests = set(g.guests)
+    everyone = set(g.creature_ids)
     original_id = g.graph_id
 
     # biggest component keeps the original graph_id
@@ -652,7 +658,9 @@ def _normalize_components(
     g.parent_links = {c: p for c, p in old_links.items() if c in keep}
     g.member_groups = {c: k for c, k in old_groups.items() if c in keep}
     g.guests = old_guests & set(keep)
-    g.channels = _component_channels(keep, old_channels, old_listen, old_send)
+    g.channels = _component_channels(
+        keep, old_channels, old_listen, old_send, everyone - set(keep)
+    )
 
     # spawn new graphs for the other components
     for comp in components[1:]:
@@ -663,7 +671,9 @@ def _normalize_components(
         new_g = GraphTopology(
             graph_id=new_id,
             creature_ids=comp,
-            channels=_component_channels(comp, old_channels, comp_listen, comp_send),
+            channels=_component_channels(
+                comp, old_channels, comp_listen, comp_send, everyone - set(comp)
+            ),
             listen_edges=comp_listen,
             send_edges=comp_send,
             parent_links={c: p for c, p in old_links.items() if c in comp},
@@ -693,18 +703,15 @@ def _component_channels(
     channels: dict[str, ChannelInfo],
     listen: dict[str, set[str]],
     send: dict[str, set[str]],
+    parted: set[str],
 ) -> dict[str, ChannelInfo]:
-    """The channels ``creatures`` use, without a creator that is not among them."""
+    """The channels ``creatures`` use, without a creator that is among ``parted``."""
     used: set[str] = set()
     for cid in creatures:
         used.update(listen.get(cid, ()))
         used.update(send.get(cid, ()))
     return {
-        name: (
-            info
-            if info.creator is None or info.creator in creatures
-            else replace(info, creator=None)
-        )
+        name: (replace(info, creator=None) if info.creator in parted else info)
         for name, info in channels.items()
         if name in used
     }

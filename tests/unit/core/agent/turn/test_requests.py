@@ -46,6 +46,7 @@ from tests.helpers.waiting import wait_until
 FIRST = f"{WORKING_SLIP}\n{SEPARATE_SLIP}\n[Message 1]"
 TWO = f"{SEPARATE_SLIP}\n[Message 1]\n\n{{}}\n\n[Message 2]\n\n{{}}"
 
+INJECTED = "user_input_injected"
 
 SLOW = ScriptEntry("Working on it.", chunk_size=2, delay_per_chunk=0.5)
 
@@ -299,6 +300,36 @@ class TestMessagesThatJoin:
             await turns.settle()
             assert without_results(last_seen(turns)) == seen
             assert rebuilt(store) == seen
+
+    async def test_a_result_written_meanwhile_does_not_part_them(self, tmp_path, store):
+        channel = TriggerEvent(type="channel_message", content="TASK D from a peer")
+        script = [CALL_GATE, "done", "late"]
+        async with queued_turns(tmp_path, script, store=store) as turns:
+            await turns.start("TASK A")
+            write = store.run
+
+            def logged(kind):
+                return [e for e in store.get_events("queued") if e["type"] == kind]
+
+            async def let_the_tool_end(fn, *args, **kwargs):
+                written = await write(fn, *args, **kwargs)
+                if logged(INJECTED) and not turns.gate.release.is_set():
+                    turns.gate.release.set()
+                    await wait_until(lambda: logged("tool_result"), timeout=10)
+                return written
+
+            store.run = let_the_tool_end
+            turns.send("TASK B", "TASK C", channel, "TASK E")
+            await turns.settle()
+            seen = without_results(last_seen(turns))
+            assert len(seen) == 2
+            assert without_results(rebuilt(store)) == seen
+            assert logged("inbound_message")[0]["content"] in seen[1]
+            assert [(e["content"], e["turn_index"]) for e in logged(INJECTED)] == [
+                ("TASK B", 1),
+                ("TASK C", 1),
+                ("TASK E", 1),
+            ]
 
 
 class TestSendNow:
