@@ -35,6 +35,7 @@ class Features:
     ``shared`` marks a place that exists once for the whole computer, such as a
     phone: one creature uses it at a time. ``about`` tells the creature what kind of
     computer it is. ``walled`` is false where programs reach the user's own files.
+    ``installs`` is false where nothing is set up that could be deleted.
     """
 
     steps: frozenset[str]
@@ -44,6 +45,7 @@ class Features:
     shared: bool = False
     about: str = ""
     walled: bool = True
+    installs: bool = True
 
 
 def usual_key(session: str, creature: str) -> str:
