@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from kohakuterrarium.core.turn import TurnResult
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
     default_registrations,
@@ -709,6 +710,32 @@ class TestStartStop:
         await rt.stop()
         assert rt.manager.dispatcher._task is None
         await rt.stop()  # idempotent
+
+
+class TestStoreBoundWhileStarting:
+    @pytest.mark.parametrize("steps", range(8))
+    async def test_only_the_dispatcher_of_the_store_goes_on(self, tmp_path, steps):
+        """A creature becomes ready while its graph gets a session store: the dispatcher of
+        the storage before it ends for good, however the two interleave."""
+        others = asyncio.all_tasks()
+        rt = _runtime()
+        await rt.start()
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            starting = asyncio.create_task(rt.registry.ensure_started("g1"))
+            for _ in range(steps):
+                await asyncio.sleep(0)
+            binding = asyncio.create_task(rt.registry.bind_store("g1", store))
+            for _ in range(steps):
+                await asyncio.sleep(0)
+            await asyncio.wait_for(rt.registry.ensure_started("g1"), 10)
+            await asyncio.wait_for(asyncio.gather(starting, binding), 10)
+
+            assert rt.registry.durability_for("g1") != "ephemeral"
+            await asyncio.wait_for(rt.stop(), 10)
+            assert asyncio.all_tasks() - others == set()
+        finally:
+            store.close()
 
 
 class TestDropStopOrdering:

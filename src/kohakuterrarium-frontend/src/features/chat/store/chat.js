@@ -2674,6 +2674,8 @@ const _chatStoreOptions = {
     // The machine of each creature that is there, and the machines the open socket reaches.
     _machineByTab: {},
     _machinesOnSocket: null,
+    // Tabs whose creature was in the session and is not any more.
+    tabsLeft: [],
     /** @type {number} Monotonic token to ignore stale history/WS callbacks after instance switches */
     _instanceGeneration: 0,
     /** @type {Record<string, {active: boolean, expectedBranchByTurn?: Record<string, number>}>} Tabs needing canonical replay after regen/edit streaming finishes */
@@ -2906,9 +2908,11 @@ const _chatStoreOptions = {
     },
     /** True when the tab's creature can mutate its conversation history
      *  (edit / regenerate / rewind). Absent capabilities mean supported —
-     *  older backends and remote fallbacks never had the field. */
+     *  older backends and remote fallbacks never had the field. A creature
+     *  that left the session cannot. */
     historyEditSupported: (state) => (tab) => {
       if (!tab) return true
+      if (state.tabsLeft.includes(tab)) return false
       return state.capabilitiesByTab[tab]?.history_edit !== false
     },
     /**
@@ -3045,6 +3049,7 @@ const _chatStoreOptions = {
       this.awayByTab = {}
       this._machineByTab = {}
       this._machinesOnSocket = null
+      this.tabsLeft = []
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}

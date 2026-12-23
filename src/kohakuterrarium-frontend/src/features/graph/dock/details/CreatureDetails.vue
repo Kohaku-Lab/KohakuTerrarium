@@ -55,10 +55,11 @@
 
     <section class="flex flex-col gap-1.5">
       <h4 class="kt-graph-section">{{ t("graph.section.channels") }}</h4>
+      <p v-if="waits && channelRows.length" class="m-0 text-xs text-warm-500" data-test="channels-wait">{{ waits }}</p>
       <div v-for="row in channelRows" :key="row.name" class="flex items-center gap-2 text-xs">
         <button class="font-mono text-aquamarine-shadow dark:text-aquamarine-light hover:underline truncate text-left flex-1" @click="selectChannel(row.name)">≋ {{ row.name }}</button>
-        <button class="kt-graph-toggle" :class="row.send ? 'kt-graph-toggle--on' : ''" :title="t('graph.edge.mode.send')" @click="actions.setChannelMembership(creature, row.name, 'send', !row.send)">{{ t("graph.edge.sendShort") }}</button>
-        <button class="kt-graph-toggle" :class="row.listen ? 'kt-graph-toggle--on' : ''" :title="t('graph.edge.mode.listen')" @click="actions.setChannelMembership(creature, row.name, 'listen', !row.listen)">{{ t("graph.edge.listenShort") }}</button>
+        <button class="kt-graph-toggle" :class="row.send ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.send')" @click="actions.setChannelMembership(creature, row.name, 'send', !row.send)">{{ t("graph.edge.sendShort") }}</button>
+        <button class="kt-graph-toggle" :class="row.listen ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" :title="waits || t('graph.edge.mode.listen')" @click="actions.setChannelMembership(creature, row.name, 'listen', !row.listen)">{{ t("graph.edge.listenShort") }}</button>
       </div>
       <div v-if="!channelRows.length" class="text-xs text-warm-400">{{ t("graph.empty.noChannels") }}</div>
     </section>
@@ -98,6 +99,7 @@ import { computed, ref, watch } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
 import { offeredAction } from "@/features/cluster/away/absent"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
@@ -122,6 +124,8 @@ const runtimeGeneration = ref(0)
 watch(getRuntimeScope, () => runtimeGeneration.value++, { flush: "sync" })
 
 const statusText = useStatusText()
+const { changeWaits } = useMachineTexts()
+const waits = computed(() => changeWaits(props.creature))
 const action = computed(() => offeredAction(props.creature))
 // What tools and output wires it has is not known while its machine is away.
 const isAway = computed(() => props.creature.status === "away")
