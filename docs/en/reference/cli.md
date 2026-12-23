@@ -76,7 +76,8 @@ Behaviour:
   following `.link` pointers for editable installs.
 - A session is auto-created under `~/.kohakuterrarium/sessions/` with
   extension `.kohakutr` unless `--no-session` is set.
-- On exit, prints a `kt resume <name>` hint.
+- On exit, prints a `kt resume <name>` hint. A session in which nothing happened is
+  not kept, so there is no hint.
 - In Rich CLI mode, Ctrl+C interrupts the current turn; when idle, press Ctrl+C twice (or Ctrl+D / `/exit`) to shut down cleanly.
 
 One task, then exit (`--task` / `--task-file`):

@@ -148,6 +148,11 @@ size. Even then they stay when another saved session may show them: a fork, a
 merged or split session, or one of the same team. The pearls of a session are
 deleted with it; a fork keeps its own. Use `--no-session` to opt out of session persistence.
 
+A `kt run` in which nothing happened leaves no session file. The file stays as soon
+as there was a turn, a message in a channel, a goal or another drive, a name, a change
+to the graph, or a message that still waits. A file named with `--session <path>`
+always stays, and so does one that cannot be read.
+
 ### Runtime storage boundaries
 
 Keep session storage directories and their ancestor directories in place while the

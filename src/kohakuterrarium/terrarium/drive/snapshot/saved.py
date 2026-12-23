@@ -123,7 +123,23 @@ def open_offline_drive_snapshot(
         raise
 
 
+def count_drives(session_path: str | Path, busy_timeout_ms: int = 1000) -> int:
+    """How many Drives of any status a closed session has; 0 without a sidecar."""
+    sidecar = Path(f"{session_path}.drives")
+    if not sidecar.exists():
+        return 0
+    snapshot = open_offline_drive_snapshot(
+        session_path, sidecar, busy_timeout_ms=busy_timeout_ms
+    )
+    try:
+        row = snapshot.connection.execute("SELECT COUNT(*) FROM drives").fetchone()
+        return int(row[0])
+    finally:
+        snapshot.close()
+
+
 __all__ = [
+    "count_drives",
     "DriveSidecarMissingError",
     "OfflineDriveSnapshot",
     "open_offline_drive_snapshot",
