@@ -146,9 +146,7 @@ cannot spawn sub-agents, so there is no depth setting. A new `SubAgent`
 tool format but maintains its own conversation.
 
 Completion pushes a `subagent_output` event back to the parent
-controller. If the sub-agent is configured with `output_to: external`,
-its output streams directly to a named output module instead of the
-parent.
+controller.
 
 Shared iteration budgets are resolved in `SubAgentManager._resolve_child_budget`:
 `budget_allocation` creates a fresh child budget, otherwise `budget_inherit`

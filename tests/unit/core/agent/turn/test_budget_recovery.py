@@ -11,9 +11,25 @@ from kohakuterrarium.core.agent.turn.budget_recovery import (
     repair_controller,
     sync_emergency_drop_conversation,
 )
+from kohakuterrarium.core.controller.context import (
+    folded_message_notes,
+    format_events_for_context,
+)
 from kohakuterrarium.core.conversation.conversation import Conversation
+from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE, notes_metadata
+from kohakuterrarium.core.events import (
+    create_tool_complete_event,
+    create_user_input_event,
+)
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
-from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.llm.message import (
+    FilePart,
+    ImagePart,
+    TextPart,
+    content_parts_to_dicts,
+    join_user_contents,
+    normalize_content_parts,
+)
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
 
 
@@ -173,6 +189,122 @@ def test_attached_hooks_route_drop_and_repair_to_the_agent_controller():
         for part in msg["content"]
     )
     assert repair_controller(SimpleNamespace(), ContextRepair("strip_media")) == 0
+
+
+def _noted_conversation():
+    """``_media_conversation`` plus queued messages whose notes only the model reads."""
+    conv = _media_conversation()
+    conv.append(
+        "user",
+        "B\n\nC",
+        metadata={"model_notes": [[0, "<1>"], [3, "<2>"]], "origin_known": False},
+    )
+    conv.append(
+        "user",
+        [
+            TextPart(text="D"),
+            ImagePart(url="file:///d.png"),
+            FilePart(name="d.txt", content="d"),
+            TextPart(text="E"),
+        ],
+        metadata={"model_notes": [[0, "<1>"], [3, "<2>"]], "turn_index": 2},
+    )
+    return conv
+
+
+def _texts(message):
+    return [part.get("text", part["type"]) for part in message["content"]]
+
+
+@pytest.mark.parametrize("change", [None, "injection", "resolved file"])
+def test_emergency_drop_keeps_notes_out_of_the_conversation_text(change):
+    conv = _noted_conversation()
+    request = conv.to_messages(model_notes=True)
+    if change == "injection":
+        request.insert(1, {"role": "user", "content": "plugin context"})
+    elif change:
+        request[-1]["content"][4] = {"type": "text", "text": "File: d.txt\nd"}
+    _, recovered = drop_last_tool_round(request)
+    _sync(conv, recovered)
+    text, parts = conv.to_messages()[-2:]
+    assert text["content"] == "B\n\nC"
+    assert _texts(parts) == ["D", "image_url", "E"]
+    text, parts = conv.to_messages(model_notes=True)[-2:]
+    assert text["content"] == "<1>B\n\n<2>C"
+    assert _texts(parts) == ["<1>", "D", "image_url", "<2>", "E"]
+    assert conv.get_messages()[-1].metadata["turn_index"] == 2
+
+
+@pytest.mark.parametrize("last", ["C", [TextPart(text="C"), ImagePart(url="u")]])
+def test_emergency_drop_separates_messages_a_workspace_notice_joined(last):
+    conv = _media_conversation()
+    conv.append("user", "B", metadata={"model_notes": [[0, "<1>"]]})
+    conv.append("user", "moved", metadata={"kind": "workspace_moved"})
+    conv.append("user", last, metadata={"model_notes": [[0, "<2>"]]})
+    _, recovered = drop_last_tool_round(conv.to_messages(model_notes=True))
+    _sync(conv, recovered)
+    assert [m.content for m in conv.get_messages()[-3:]] == ["B", "moved", last]
+    request = repr(conv.to_messages(model_notes=True)[-1])
+    assert request.index("<1>B") < request.index("moved") < request.index("<2>")
+
+
+def test_context_repair_moves_notes_with_the_parts_around_a_removed_image():
+    conv = _noted_conversation()
+    assert apply_context_repair(conv, ContextRepair("strip_media", "newest", "no")) == 1
+    plain = conv.to_messages()[-1]
+    assert _texts(plain)[:2] == ["D", "E"]
+    assert "image(s) removed" in _texts(plain)[2]
+    noted = conv.to_messages(model_notes=True)
+    assert _texts(noted[-1])[:4] == ["<1>", "D", "<2>", "E"]
+    assert noted[-2]["content"] == "<1>B\n\n<2>C"
+    assert conv.get_messages()[-2].metadata["origin_known"] is False
+
+
+def _file_folded_conversation():
+    conv = _media_conversation()
+    tool = create_tool_complete_event(
+        job_id="t1",
+        content=[TextPart(text="first"), FilePart(name="a.txt", content="A")],
+    )
+    formatted = format_events_for_context([tool])
+    resolved = (
+        content_parts_to_dicts(formatted) if isinstance(formatted, list) else formatted
+    )
+    user = create_user_input_event("TASK B", source="web")
+    entries = [(tool, resolved), (user, "TASK B")]
+    content, _ = join_user_contents([normalize_content_parts(c) for _, c in entries])
+    conv.append(
+        "user",
+        content,
+        metadata={
+            "origin_known": False,
+            **notes_metadata(folded_message_notes(entries)),
+        },
+    )
+    return conv
+
+
+def _assert_working_note_precedes_task_b(conv):
+    message = conv.to_messages(model_notes=True)[-1]
+    texts = _texts(message)
+    assert "file" not in texts
+    assert texts.count(WORKING_NOTE + "\n\n") == 1
+    assert texts[texts.index(WORKING_NOTE + "\n\n") + 1] == "TASK B"
+    joined = "".join(part.get("text", "") for part in message["content"])
+    assert joined.endswith("\n\n" + WORKING_NOTE + "\n\nTASK B")
+
+
+def test_context_repair_keeps_the_working_note_beside_the_user_text_after_a_file():
+    conv = _file_folded_conversation()
+    assert apply_context_repair(conv, ContextRepair("strip_media", "newest", "no")) == 1
+    _assert_working_note_precedes_task_b(conv)
+
+
+def test_emergency_drop_keeps_the_working_note_beside_the_user_text_after_a_file():
+    conv = _file_folded_conversation()
+    _, recovered = drop_last_tool_round(conv.to_messages(model_notes=True))
+    _sync(conv, recovered)
+    _assert_working_note_precedes_task_b(conv)
 
 
 @pytest.mark.parametrize("change", ["injection", "rewrite", "reorder"])

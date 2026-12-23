@@ -3,24 +3,19 @@
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.modules.tool.base import (
-    BaseTool,
-    ExecutionMode,
-    ToolContext,
-    ToolResult,
-)
-from kohakuterrarium.terrarium.tools.common import (
-    err,
-    ok,
-    resolve_or_error,
-    resolve_target_or_error,
+from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
+from kohakuterrarium.terrarium.tools.base import GroupTool
+from kohakuterrarium.terrarium.tools.common import err, ok, resolve_target_or_error
+from kohakuterrarium.terrarium.tools.context import GroupContext
+from kohakuterrarium.terrarium.tools.permission import (
+    add_wire_refusal,
+    remove_wire_refusal,
 )
 
 
 @register_builtin("group_wire")
-class GroupWireTool(BaseTool):
-    needs_context = True
-
+class GroupWireTool(GroupTool):
     @property
     def tool_name(self) -> str:
         return "group_wire"
@@ -28,13 +23,9 @@ class GroupWireTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Create or delete output wires that deliver a creature's turn-end text to "
-            "another. Use it to build pipelines. Not for channels - use group_channel."
+            "Add or remove an output wire: a creature's turn-end text goes to another. "
+            "Use it to build pipelines. Not for channels - use group_channel."
         )
-
-    @property
-    def execution_mode(self) -> ExecutionMode:
-        return ExecutionMode.DIRECT
 
     def get_parameters_schema(self) -> dict:
         return {
@@ -42,9 +33,15 @@ class GroupWireTool(BaseTool):
             "properties": {
                 "action": {"type": "string", "enum": ["add", "remove"]},
                 "to": {"type": "string"},
-                "from": {"type": "string"},
-                "with_content": {"type": "boolean"},
-                "prompt": {"type": "string"},
+                "from": {"type": "string", "description": "Default you"},
+                "with_content": {
+                    "type": "boolean",
+                    "description": "Default true; false only notifies",
+                },
+                "prompt": {
+                    "type": "string",
+                    "description": "Template around the text",
+                },
                 "prompt_format": {
                     "type": "string",
                     "enum": ["simple", "jinja"],
@@ -55,12 +52,7 @@ class GroupWireTool(BaseTool):
             "required": ["action"],
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
-        gctx, err_result = resolve_or_error(context)
-        if err_result is not None:
-            return err_result
+    async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
         action = (args.get("action") or "").strip()
         from_id = (args.get("from") or "").strip() or gctx.caller.creature_id
         from_creature, target_error = resolve_target_or_error(gctx, from_id)
@@ -74,6 +66,9 @@ class GroupWireTool(BaseTool):
             to_creature, target_error = resolve_target_or_error(gctx, to_id)
             if target_error is not None:
                 return target_error
+            refusal = add_wire_refusal(gctx, from_creature, to_creature)
+            if refusal:
+                return err(refusal)
             target: dict[str, Any] = {
                 "to": to_creature.creature_id,
                 "with_content": bool(args.get("with_content", True)),
@@ -103,6 +98,11 @@ class GroupWireTool(BaseTool):
             edge_id = (args.get("edge_id") or "").strip()
             if not edge_id:
                 return err("'edge_id' is required for action='remove'")
+            refusal = remove_wire_refusal(
+                gctx, from_creature, _wire_target(gctx, from_creature, edge_id)
+            )
+            if refusal:
+                return err(refusal)
             try:
                 removed = await gctx.engine.unwire_output(
                     from_creature.creature_id, edge_id
@@ -119,3 +119,14 @@ class GroupWireTool(BaseTool):
             )
 
         return err(f"unknown action {action!r}")
+
+
+def _wire_target(gctx: GroupContext, source: Any, edge_id: str) -> str:
+    """The id of the creature that ``source``'s wire ``edge_id`` goes to."""
+    for edge in gctx.engine.list_output_wiring(source.creature_id):
+        if edge.get("id") == edge_id:
+            named = str(edge.get("to") or "")
+            members = graph_members(gctx.engine, gctx.graph.graph_id)
+            found = find_called(members, named)
+            return found.creature_id if found is not None else named
+    return ""

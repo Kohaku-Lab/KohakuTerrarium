@@ -114,6 +114,8 @@ class AgentEventLoopMixin:
         # with a branch of their own wait here.
         self._branch_send_lock = asyncio.Lock()
         self._consumer_quiescent = asyncio.Event()
+        # Set when the consumer parks or ends and when awaited work changes.
+        self._settle_wake = asyncio.Event()
         # A trigger's drained backlog stashed by ``admit_ready_events`` and
         # flushed onto the inbox right after its primary (UXI-08b).
         self._trigger_backlog_stash: list[TriggerEvent] = []
@@ -209,6 +211,7 @@ class AgentEventLoopMixin:
         try:
             while self._running:
                 self._consumer_quiescent.set()
+                self._settle_wake.set()
                 await self._consumer_resume.wait()
                 if not self._running:
                     break
@@ -274,6 +277,7 @@ class AgentEventLoopMixin:
         finally:
             self._reject_run(batch)
             self._drain_and_reject_inbox()
+            self._settle_wake.set()
 
     def _requeue_in_front(
         self, batch: list[EventEnvelope], run: list[EventEnvelope]

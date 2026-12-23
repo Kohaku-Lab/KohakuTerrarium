@@ -11,6 +11,7 @@ from kohakuterrarium.modules.subagent import SubAgentManager
 from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
     warn_interactive_ignored,
+    warn_output_to_ignored,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -46,6 +47,12 @@ def create_subagent_config(
     """Resolve a builtin, module-backed, or inline sub-agent config."""
     if item.interactive:
         warn_interactive_ignored(item.name)
+    # An inline entry passes its options to SubAgentConfig, which reports them.
+    inline = item.type != "builtin" and not (item.module and item.config_name)
+    if not inline and any(
+        item.options.get(key) is not None for key in ("output_to", "output_module")
+    ):
+        warn_output_to_ignored(item.name)
     match item.type:
         case "builtin":
             config = get_builtin_subagent_config(item.name)

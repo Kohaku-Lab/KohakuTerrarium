@@ -80,7 +80,8 @@ export function useNewSession(initial = {}) {
     if (!onNode.value) return
     try {
       const info = await configAPI.getServerInfo({ onNode: onNode.value })
-      if (request === pwdRequest && info?.cwd && !pwdTouched.value) pwd.value = info.cwd
+      const folder = info?.workdir || info?.cwd
+      if (request === pwdRequest && folder && !pwdTouched.value) pwd.value = folder
     } catch {
       /* the field stays editable */
     }

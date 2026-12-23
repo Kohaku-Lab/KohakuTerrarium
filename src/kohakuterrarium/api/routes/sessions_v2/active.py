@@ -13,6 +13,7 @@ import yaml
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
+from kohakuterrarium.api.account_folder import get_account_folder, start_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
@@ -26,6 +27,7 @@ from kohakuterrarium.api.schemas import (
     CreatureAdd,
     RecipeApply,
     RenameRequest,
+    SpawnBudget,
     TerrariumCreate,
 )
 from kohakuterrarium.api.session_folders import get_session_owner
@@ -98,6 +100,7 @@ async def create_creature_session(
     req: CreaturePayload,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
+    folder: Path | None = Depends(get_account_folder),
 ):
     """Start a single-creature session on the host or a selected worker.
 
@@ -108,7 +111,7 @@ async def create_creature_session(
             service,
             config_path=req.config_path,
             llm=req.llm,
-            pwd=req.pwd,
+            pwd=start_folder(req.pwd, req.on_node, folder),
             name=req.name,
             on_node=req.on_node or "_host",
             watched=req.watched,
@@ -125,13 +128,14 @@ async def create_terrarium_session(
     req: TerrariumCreate,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
+    folder: Path | None = Depends(get_account_folder),
 ):
     """Start the complete recipe on the explicitly selected runtime node."""
     try:
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
-            pwd=req.pwd,
+            pwd=start_folder(req.pwd, req.on_node, folder),
             name=req.name,
             llm=req.llm,
             on_node=req.on_node or "_host",
@@ -153,13 +157,14 @@ async def create_agent_compat(
     req: AgentCreate,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
+    folder: Path | None = Depends(get_account_folder),
 ):
     try:
         session = await lifecycle.start_creature(
             service,
             config_path=req.config_path,
             llm=req.llm,
-            pwd=req.pwd,
+            pwd=start_folder(req.pwd, req.on_node, folder),
             name=req.name,
             on_node=req.on_node or "_host",
             watched=req.watched,
@@ -183,12 +188,13 @@ async def create_terrarium_compat(
     req: TerrariumCreate,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
+    folder: Path | None = Depends(get_account_folder),
 ):
     try:
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
-            pwd=req.pwd,
+            pwd=start_folder(req.pwd, req.on_node, folder),
             name=req.name,
             llm=req.llm,
             on_node=req.on_node or "_host",
@@ -489,7 +495,7 @@ async def add_session_creature(
     )
     try:
         cid = await lifecycle.add_creature(
-            service, session_id, cfg, is_privileged=True, watched=req.watched
+            service, session_id, cfg, watched=req.watched
         )
     except NotFoundError as e:
         raise HTTPException(404, str(e))
@@ -524,16 +530,42 @@ async def apply_session_recipe(
 @router.delete("/{session_id}/creatures/{creature_id}")
 @detachable
 async def remove_session_creature(
-    session_id: str, creature_id: str, service: TerrariumService = Depends(get_service)
+    session_id: str,
+    creature_id: str,
+    subtree: bool = False,
+    service: TerrariumService = Depends(get_service),
 ):
+    """Remove a creature, with ``subtree`` also everything spawned below it."""
     cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
     try:
-        removed = await lifecycle.remove_creature(service, session_id, cid)
+        removed = await lifecycle.remove_creature(
+            service, session_id, cid, subtree=subtree
+        )
     except KeyError as e:
         raise HTTPException(404, str(e))
     if not removed:
         raise HTTPException(404, f"creature {creature_id!r} not found in session")
     return {"status": "removed"}
+
+
+@router.put("/{session_id}/creatures/{creature_id}/spawn")
+async def set_creature_spawn_budget(
+    session_id: str,
+    creature_id: str,
+    req: SpawnBudget,
+    service: TerrariumService = Depends(get_service),
+):
+    """Change how many generations and creatures a creature may still spawn."""
+    limits = req.model_dump(exclude_none=True)
+    if not limits:
+        raise HTTPException(400, "give generations or total")
+    cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
+    try:
+        await service.set_spawn_budget(cid, **limits)
+    except KeyError as e:
+        raise HTTPException(404, str(e))
+    status = await service.creature_status(cid) or {}
+    return {key: status.get(key) for key in ("generations_left", "spawn")}
 
 
 def _session_legacy_agent_response(sess) -> dict:

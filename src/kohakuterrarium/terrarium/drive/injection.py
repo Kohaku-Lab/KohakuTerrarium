@@ -23,16 +23,18 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 _PROMPT_PLUGIN_NAME = "drive_runtime"
-# The graph-status tool is the stable marker that privileged graph tooling was
-# installed before Drive injection.
-_PRIVILEGE_MARKER_TOOL = "group_status"
 
 
 async def install_drive_runtime(
-    agent: Any, runtime: Any, *, creature_id: str | None = None
+    agent: Any,
+    runtime: Any,
+    *,
+    privileged: bool = False,
+    creature_id: str | None = None,
 ) -> None:
     """Install or refresh Drive tools and prompt state on an agent.
 
+    ``privileged`` adds the tools that manage the drives of the whole graph.
     With ``creature_id`` the agent's user turns also resume the drives a user
     interrupt paused for that creature.
     """
@@ -42,9 +44,7 @@ async def install_drive_runtime(
     snapshot = runtime.snapshot
     for tool in build_self_service_tools():
         add_tool(tool)
-    # Privilege is inferred from trusted graph tooling already installed on the
-    # agent, not from caller-supplied state.
-    if _agent_is_privileged(agent):
+    if privileged:
         for tool in build_group_drive_tools():
             add_tool(tool)
     await _install_prompt_plugin(agent, snapshot)
@@ -52,15 +52,6 @@ async def install_drive_runtime(
     plugin = plugins.get_plugin(_PROMPT_PLUGIN_NAME) if plugins is not None else None
     if creature_id is not None and hasattr(plugin, "set_user_turn_callback"):
         plugin.set_user_turn_callback(partial(runtime.on_user_turn, creature_id))
-
-
-def _agent_is_privileged(agent: Any) -> bool:
-    """Return whether the agent carries privileged graph tooling."""
-    registry = getattr(agent, "registry", None)
-    get_tool = getattr(registry, "get_tool", None)
-    if not callable(get_tool):
-        return False
-    return get_tool(_PRIVILEGE_MARKER_TOOL) is not None
 
 
 async def _install_prompt_plugin(

@@ -123,21 +123,7 @@ one legal option.
 **Use when.** A fixed interval is too coarse, a fixed rule is too
 brittle, but a full LLM turn per-tick is affordable.
 
-## 5. Silent controller + external sub-agent
-
-**Shape.** A creature's controller produces no user-facing text,
-only tool calls and a final sub-agent dispatch. The sub-agent is
-configured with `output_to: external`, so *its* text streams to the
-user while the parent stays invisible.
-
-**Why it works.** Output routing treats the sub-agent stream as
-peer-equal to the controller's. You pick which one the user sees.
-
-**Use when.** You want a specialist voice (persona, formatting,
-constraints) to be the user-facing one, with the orchestrator behind
-the curtain. Many of the kt-biome chat creatures use this.
-
-## 6. Tool-as-state-bus
+## 5. Tool-as-state-bus
 
 **Shape.** Two creatures cooperating in a terrarium both use the
 shared environment's scratchpad-like channels as a rendezvous: one
@@ -150,7 +136,7 @@ Tools expose them to the LLM.
 **Use when.** You need coarse-grained coordination without imposing a
 message-passing protocol.
 
-## 7. Mixed-axis multi-agent
+## 6. Mixed-axis multi-agent
 
 **Shape.** A terrarium whose root (or whose creatures) themselves
 use sub-agents internally. Horizontal at the top level; vertical per
@@ -163,7 +149,7 @@ the framework forbids using both.
 from decomposition (plan → implement → review) that does not need to
 be visible as separate creatures.
 
-## 8. Inline control via framework commands
+## 7. Inline control via framework commands
 
 **Shape.** Inside a turn, the controller emits small inline directives that talk to the framework: the `info` command loads a tool's full docs on demand, `read_job` reads partial output from a running background tool, `jobs` lists pending work, `wait` blocks on a stateful sub-agent. These run inline, with no new LLM round-trip.
 

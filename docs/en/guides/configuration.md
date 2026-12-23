@@ -363,9 +363,10 @@ subagents:
       budget_inherit: true
 ```
 
-Builtins: `explore`, `critic`, `fork`, `response`, `memory_read`, `memory_write`,
-`summarize`. Older builtin entries `worker`, `coordinator`, `plan`, and `research`
-warn and are skipped; use custom sub-agents or graph creatures for that work.
+Builtins: `explore`, `critic`, `fork`, `memory_read`, `memory_write`,
+`summarize`. Older builtin entries `worker`, `coordinator`, `plan`, `research`,
+and `response` warn and are skipped; use custom sub-agents or graph creatures
+for that work.
 
 `fork` is added automatically, even without a `subagents:` list. It uses a
 snapshot of parent context for bounded side tasks, while `explore` and `critic`

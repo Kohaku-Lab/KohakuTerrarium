@@ -702,3 +702,9 @@ html.dark .el-switch.is-checked .el-switch__core {
 :root .animate-pulse {
   animation-timing-function: steps(30, jump-none);
 }
+
+/* A tab drag keeps the grabbing cursor everywhere, iframes included. */
+html.kt-tab-dragging,
+html.kt-tab-dragging * {
+  cursor: grabbing !important;
+}
