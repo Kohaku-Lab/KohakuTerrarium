@@ -48,7 +48,9 @@ except ImportError:  # pragma: no cover - Python <3.11 fallback
 from kohakuterrarium.prompt.template import render_template_safe
 from kohakuterrarium.utils.env_interp import (
     interpolate_env_vars as _interpolate_env_vars,
+    without_env_vars,
 )
+from kohakuterrarium.utils.limits import current_limits, is_open, require_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -81,8 +83,16 @@ def _find_config_file(agent_path: Path) -> Path | None:
     return None
 
 
+def _expand(data: dict[str, Any], folder: Path) -> dict[str, Any]:
+    """Fill in ``${VAR}``; under limits only installed packages see the environment."""
+    if current_limits() is not None and package_ref(folder) is None:
+        return without_env_vars(data)
+    return _interpolate_env_vars(data)
+
+
 def _load_config_file(path: Path) -> dict[str, Any]:
     """Load config file based on extension."""
+    require_open(path)
     suffix = path.suffix.lower()
     if suffix in (".yaml", ".yml"):
         return _load_yaml(path)
@@ -157,7 +167,7 @@ def _load_base_config_data(base_path: Path) -> dict[str, Any] | None:
         return None
 
     raw = _load_config_file(config_file)
-    data = _interpolate_env_vars(raw)
+    data = _expand(raw, base_path)
 
     if "base_config" in data and data["base_config"]:
         grandparent_path = _resolve_base_config_path(data["base_config"], base_path)
@@ -314,7 +324,7 @@ def load_agent_config(agent_path: str | Path) -> AgentConfig:
     logger.debug("Loading config", path=str(config_file))
     raw_config = _load_config_file(config_file)
 
-    config_data = _interpolate_env_vars(raw_config)
+    config_data = _expand(raw_config, agent_path)
 
     return build_agent_config(config_data, agent_path)
 
@@ -545,6 +555,7 @@ def _load_prompt_chain(config: AgentConfig, config_data: dict[str, Any]) -> None
     for chain_path in prompt_chain:
         chain_file = Path(chain_path)
         if chain_file.exists():
+            require_open(chain_file)
             with open(chain_file, encoding="utf-8") as f:
                 prompt_parts.append(f.read())
             logger.debug("Loaded chain prompt", path=str(chain_file))
@@ -558,6 +569,7 @@ def _load_prompt_chain(config: AgentConfig, config_data: dict[str, Any]) -> None
             resolved = str(prompt_path.resolve())
             chain_resolved = [str(Path(p).resolve()) for p in prompt_chain]
             if resolved not in chain_resolved:
+                require_open(prompt_path)
                 with open(prompt_path, encoding="utf-8") as f:
                     prompt_parts.append(f.read())
                 logger.debug("Loaded child prompt", path=str(prompt_path))
@@ -585,7 +597,7 @@ def _render_prompt_context(config: AgentConfig) -> None:
     context_vars: dict[str, str] = {}
     for var_name, file_path in config.prompt_context_files.items():
         full_path = config.agent_path / file_path
-        if full_path.exists():
+        if full_path.exists() and is_open(full_path):
             with open(full_path, encoding="utf-8") as f:
                 context_vars[var_name] = f.read()
             logger.debug(
@@ -642,7 +654,7 @@ def build_agent_config(
         config_data = dict(config_data)
         config_data.setdefault("name", "agent")
         agent_path = Path.cwd()
-    config_data = _interpolate_env_vars(config_data)
+    config_data = _expand(config_data, agent_path)
     config_data = _resolve_inheritance(config_data, agent_path)
     config_data = _merge_global_mcp_servers(config_data)
     package_config_refs = _package_config_refs(config_data, agent_path)

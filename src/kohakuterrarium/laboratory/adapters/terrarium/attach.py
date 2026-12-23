@@ -143,10 +143,7 @@ class TerrariumAttachAdapter(WSProxyAdapter):
         # Only the host says who types; another node attaches as an ordinary user.
         authority = CommandAuthority()
         if sink.consumer == HOST_NODE_ID:
-            authority = CommandAuthority(
-                principal=str(body.get("principal") or authority.principal),
-                is_operator=body.get("is_operator") is True,
-            )
+            authority = CommandAuthority.from_body(body)
         consumer_task = asyncio.create_task(
             self._consume_input(sink, creature, agent, authority)
         )

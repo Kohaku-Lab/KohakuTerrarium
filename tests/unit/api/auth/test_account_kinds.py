@@ -1,0 +1,699 @@
+"""A trusted account can do everything, a limited one works in its folders only.
+
+``test_every_path_parameter_refuses_a_closed_folder`` puts a folder nobody named into
+each parameter of each route that ``create_app`` mounts; the others use the real
+routes and sockets.
+"""
+
+import os
+import re
+from functools import partial
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.engine_pool import (
+    EnginePool,
+    user_is_admin,
+    user_is_limited,
+)
+from kohakuterrarium.api.auth.host_paths import (
+    _PATH_KEY_RE,
+    HostPaths,
+    creature_limits,
+)
+from kohakuterrarium.api.auth.kinds import split_folder
+from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.auth.tokens import create_token
+from kohakuterrarium.api.auth.users import (
+    create_user,
+    get_user_by_id,
+    set_folders,
+    set_kind,
+    set_role,
+)
+from kohakuterrarium.api.boot_restore import folder_refusal
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
+from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
+from kohakuterrarium.packages import locations
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+
+from tests.unit.api.auth.test_host_paths import _inputs, _routes
+
+ROUNDS = 4
+ANN, BEN, BOSS, TESS = 1, 2, 3, 4
+FREE = {"limited": False, "folders": []}
+CONFIG = "name: probe\nsystem_prompt: hi\ninput: {type: none}\noutput: {type: stdout}\n"
+
+
+@pytest.fixture
+def host(tmp_path, monkeypatch):
+    """Ann and Ben are limited, Tess is trusted, Boss is an administrator.
+
+    ``open`` is named for Ann, ``closed`` for nobody.
+    """
+    root = tmp_path / "config"
+    for name in ("config/packages", "config/project", "open/deep", "closed"):
+        (tmp_path / name).mkdir(parents=True)
+    for folder in ("open", "closed"):
+        (tmp_path / folder / "probe").mkdir()
+        (tmp_path / folder / "probe" / "config.yaml").write_text(CONFIG, "utf-8")
+        (tmp_path / folder / "note.txt").write_text(folder, "utf-8")
+    monkeypatch.setenv("KT_CONFIG_DIR", str(root))
+    for name in ("KT_AUTH_DB", "KT_SESSION_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(locations, "PACKAGES_DIR", root / "packages")
+    monkeypatch.setattr(locations, "PROJECT_DIR", None)
+    _reset_migration_state_for_tests()
+    ensure_migrated()
+    set_service(None)
+    with connection() as conn:
+        for name, kind, role in (
+            ("ann", "limited", "user"),
+            ("ben", "limited", "user"),
+            ("boss", "trusted", "admin"),
+            ("tess", "trusted", "user"),
+        ):
+            create_user(conn, name, "x", role=role, kind=kind, bcrypt_rounds=ROUNDS)
+        set_folders(conn, ANN, [str(tmp_path / "open")])
+    yield SimpleNamespace(
+        root=root,
+        open=tmp_path / "open",
+        closed=tmp_path / "closed",
+        work=root / "users" / "1" / "work",
+    )
+    for owner in (None, ANN, BEN, BOSS, TESS):
+        catalog_deps.set_workspace(None, owner)
+    set_service(None)
+    _reset_migration_state_for_tests()
+
+
+def _app(mode="required", **auth):
+    app = create_app()
+    app.state.engine_pool = EnginePool(
+        max_active=4,
+        admin_resolver=user_is_admin,
+        limited_resolver=user_is_limited,
+        limits_resolver=partial(creature_limits, app),
+    )
+    app.state.auth_config = AuthConfig(multi_user=mode, bcrypt_rounds=ROUNDS, **auth)
+    return app
+
+
+def _change(user_id: int, kind: str | None = None, folders=None) -> None:
+    with connection() as conn:
+        if kind is not None:
+            set_kind(conn, user_id, kind)
+        if folders is not None:
+            set_folders(conn, user_id, folders)
+
+
+def _as(app, user_id: int | None) -> TestClient:
+    client = TestClient(app)
+    if user_id is not None:
+        with connection() as conn:
+            token, _row = create_token(conn, user_id, "test")
+        client.headers["Authorization"] = f"Bearer {token}"
+    return client
+
+
+def _closed(answer) -> bool:
+    return (
+        answer.status_code == 403
+        and answer.json()["detail"].get("error") == "folder_not_open"
+    )
+
+
+def _started(client, folder: Path, **body) -> str:
+    answer = client.post(
+        "/api/sessions/active/creature",
+        json={"config_path": str(folder / "probe"), **body},
+    )
+    assert answer.status_code == 200, answer.text
+    return answer.json()["session_id"]
+
+
+def _working_dir(client, sid: str) -> Path:
+    url = f"/api/sessions/{sid}/creatures/probe/working-dir"
+    return Path(client.get(url).json()["pwd"])
+
+
+class TestFiles:
+    def test_a_limited_account_has_a_workspace_without_a_named_folder(self, host):
+        _change(ANN, folders=[])
+        ann = _as(_app(), ANN)
+        roots = ann.get("/api/files/browse").json()["roots"]
+        assert [Path(root["path"]) for root in roots] == [host.work]
+        note, moved = host.work / "a" / "note.txt", host.work / "b.txt"
+
+        def post(what, **body):
+            answer = ann.post(f"/api/files/{what}", json=body)
+            assert answer.status_code == 200, answer.text
+
+        post("mkdir", path=str(host.work / "a"))
+        post("write", path=str(note), content="hello")
+        assert (
+            ann.get("/api/files/read", params={"path": str(note)}).json()["content"]
+            == "hello"
+        )
+        post("rename", old_path=str(note), new_path=str(moved))
+        tree = ann.get("/api/files/tree", params={"root": str(host.work)}).json()
+        assert {child["name"] for child in tree["children"]} == {"a", "b.txt"}
+        post("delete", path=str(moved))
+        assert not moved.exists()
+
+    def test_bytes_go_up_and_come_down_unchanged(self, host):
+        ann = _as(_app(), ANN)
+        # A body that is JSON with a private path in it is still only bytes.
+        data = f'{{"path": "{host.root.as_posix()}"}}'.encode() + bytes(range(256))
+        target = str(host.work / "new" / "a.bin")
+        url = "/api/files/upload"
+        sent = {"content": data, "headers": {"Content-Type": "application/json"}}
+        answer = ann.post(url, params={"path": target}, **sent)
+        assert answer.json() == {"success": True, "size": len(data)}
+        assert ann.get("/api/files/raw", params={"path": target}).content == data
+        assert ann.post(url, params={"path": target}, content=b"x").status_code == 409
+        again = {"path": target, "replace": "true"}
+        assert ann.post(url, params=again, content=b"x").status_code == 200
+        assert Path(target).read_bytes() == b"x"
+        assert [p.name for p in Path(target).parent.iterdir()] == ["a.bin"]
+        for closed in (host.closed / "b", host.root / "users" / "2" / "work" / "b"):
+            answer = ann.post(url, params={"path": str(closed)}, content=b"x")
+            assert answer.status_code == 403
+            assert not closed.exists()
+
+    def test_an_upload_that_is_too_long_leaves_nothing(self, host, monkeypatch):
+        monkeypatch.setattr(
+            "kohakuterrarium.studio.attach.workspace.files.MAX_UPLOAD_BYTES", 3
+        )
+        ann = _as(_app(), ANN)
+        target = {"path": str(host.open / "big")}
+        answer = ann.post("/api/files/upload", params=target, content=b"four")
+        assert answer.status_code == 413
+        assert sorted(p.name for p in host.open.iterdir()) == [
+            "deep",
+            "note.txt",
+            "probe",
+        ]
+
+    def test_only_open_folders_are_read_and_changed(self, host):
+        app = _app()
+        ann, tess = _as(app, ANN), _as(app, TESS)
+        inside, outside = host.open / "note.txt", host.closed / "note.txt"
+        dotted = host.open / ".." / "closed" / "note.txt"
+        assert ann.get("/api/files/read", params={"path": str(inside)}).is_success
+        for path in (outside, dotted):
+            asked = {"params": {"path": str(path)}}
+            assert _closed(ann.get("/api/files/read", **asked))
+            assert tess.get("/api/files/read", **asked).is_success
+        for what, body in (
+            ("write", {"path": str(outside), "content": "x"}),
+            ("rename", {"old_path": str(outside), "new_path": str(host.open / "x")}),
+            ("rename", {"old_path": str(inside), "new_path": str(host.closed / "x")}),
+            ("delete", {"path": str(outside)}),
+            ("delete", {"path": str(host.open)}),
+            ("mkdir", {"path": str(host.closed / "x")}),
+        ):
+            assert _closed(ann.post(f"/api/files/{what}", json=body)), (what, body)
+        assert outside.read_text() == "closed" and inside.read_text() == "open"
+
+        listing = ann.get("/api/files/browse", params={"path": str(host.open)}).json()
+        assert listing["parent"] is None
+        assert [Path(root["path"]) for root in listing["roots"]] == [
+            host.work,
+            host.open,
+        ]
+
+    @pytest.mark.skipif(os.name == "nt", reason="links need a right on Windows")
+    def test_a_link_out_of_an_open_folder_is_closed(self, host):
+        (host.open / "link").symlink_to(host.closed, target_is_directory=True)
+        ann = _as(_app(), ANN)
+        path = {"path": str(host.open / "link" / "note.txt")}
+        assert _closed(ann.get("/api/files/read", params=path))
+
+    def test_without_accounts_every_folder_is_open(self, host):
+        client = _as(_app("off"), None)
+        path = {"path": str(host.closed / "note.txt")}
+        assert client.get("/api/files/read", params=path).is_success
+        assert client.get("/api/files/browse").json()["roots"] != []
+        assert client.get("/api/auth/access").json() == FREE
+
+
+class TestSessions:
+    def test_a_session_starts_in_the_users_own_folder_or_a_named_one(self, host):
+        app = _app()
+        with TestClient(app):
+            ann = _as(app, ANN)
+            assert _working_dir(ann, _started(ann, host.open)) == host.work
+            sid = _started(ann, host.open, pwd=str(host.open / "deep"))
+            assert _working_dir(ann, sid) == host.open / "deep"
+
+            start = "/api/sessions/active/creature"
+            config = str(host.open / "probe")
+            closed = {"config_path": config, "pwd": str(host.closed)}
+            answer = ann.post(start, json=closed)
+            assert _closed(answer)
+            assert str(host.open) in answer.json()["detail"]["message"]
+            body = {"config_path": str(host.closed / "probe")}
+            assert _closed(ann.post(start, json=body))
+
+            url = f"/api/sessions/{sid}/creatures/probe/working-dir"
+            assert _closed(ann.put(url, json={"path": str(host.closed)}))
+            assert ann.put(url, json={"path": str(host.open)}).is_success
+
+    def test_typed_commands_have_the_same_limits(self, host):
+        app = _app()
+        with TestClient(app):
+            for who, limited in ((ANN, True), (TESS, False), (BOSS, False)):
+                client = _as(app, who)
+                sid = _started(client, host.open, pwd=str(host.open))
+                command = f"/api/sessions/{sid}/creatures/probe/command"
+
+                def run(name, args=""):
+                    answer = client.post(command, json={"command": name, "args": args})
+                    assert answer.status_code == 200, answer.text
+                    return answer.json()
+
+                assert run("env")["success"] is not limited
+                assert run("environment")["success"] is not limited
+                assert client.get(
+                    f"/api/sessions/{sid}/creatures/probe/env"
+                ).status_code == (403 if limited else 200)
+                assert run("workspace")["success"]
+                assert run("cwd", str(host.open / "deep"))["success"]
+                assert run("workspace", str(host.closed))["success"] is not limited
+                folder = host.open / "deep" if limited else host.closed
+                assert _working_dir(client, sid) == folder
+
+                with client.websocket_connect(
+                    f"/ws/sessions/{sid}/creatures/probe/chat"
+                ) as chat:
+                    for line in ("/env", f"/workspace {host.closed}"):
+                        chat.send_json({"type": "input", "content": line})
+                        while "command" not in (frame := chat.receive_json()):
+                            pass
+                        failed = frame["activity_type"] == "command_error"
+                        assert failed is limited, frame
+                assert _working_dir(client, sid) == folder
+
+    def test_a_session_of_a_folder_closed_since_is_read_and_moved(self, host):
+        app = _app()
+        with TestClient(app):
+            ann = _as(app, ANN)
+            sid = _started(ann, host.open, pwd=str(host.open))
+            assert ann.delete(f"/api/sessions/active/{sid}").is_success
+            [saved] = ann.get("/api/sessions?refresh=true").json()["sessions"]
+            url = f"/api/sessions/{saved['name']}"
+            preflight = ann.post(f"{url}/resume/preflight", json={}).json()
+            assert preflight["ready"] is True
+
+            _change(ANN, folders=[])
+            assert ann.get(f"{url}/history").is_success
+            preflight = ann.post(f"{url}/resume/preflight", json={}).json()
+            assert preflight["ready"] is False
+            [gap] = preflight["gaps"]
+            assert (gap["status"], Path(gap["saved_pwd"])) == ("not_open", host.open)
+            refused = ann.post(f"{url}/resume", json={})
+            assert _closed(refused)
+            assert refused.json()["detail"]["folders"] == [str(host.work)]
+
+            target = next((host.root / "users/1/sessions").glob("*.kohakutr*"))
+            folder = str(host.root / "users/1/sessions")
+            assert str(host.work) in folder_refusal(app, folder, target)
+
+            [creature] = gap["creature_ids"]
+            for chosen, ok in ((host.closed, False), (host.work, True)):
+                body = {"workspace_overrides": {creature: str(chosen)}}
+                resumed = ann.post(f"{url}/resume", json=body)
+                assert resumed.is_success is ok, resumed.text
+            sid = resumed.json()["instance_id"]
+            assert _working_dir(ann, sid) == host.work
+
+    def test_a_session_comes_back_at_start_only_in_open_folders(self, host):
+        app = _app()
+        with TestClient(app):
+            ann = _as(app, ANN)
+            sid = _started(ann, host.open, pwd=str(host.open))
+            assert ann.delete(f"/api/sessions/active/{sid}").is_success
+        folder = str(host.root / "users/1/sessions")
+        target = next(Path(folder).glob("*.kohakutr*"))
+        assert folder_refusal(app, folder, target) == ""
+        _change(ANN, folders=[])
+        assert folder_refusal(app, folder, target)
+        assert folder_refusal(_app("off"), folder, target) == ""
+        _change(ANN, kind="trusted")
+        assert folder_refusal(app, folder, target) == ""
+        _change(ANN, kind="limited")
+        with connection() as conn:
+            set_role(conn, ANN, "admin")
+        assert folder_refusal(app, folder, target) == ""
+
+
+class TestStudio:
+    OPEN, NOW = "/api/studio/workspace/open", "/api/studio/workspace"
+
+    def test_every_account_has_its_own_workspace(self, host):
+        app = _app()
+        ann, ben, boss, tess = (_as(app, who) for who in (ANN, BEN, BOSS, TESS))
+        mine = ann.post(self.OPEN, json={"path": "@"}).json()
+        assert Path(mine["root"]) == host.root / "users" / "1" / "project"
+        assert ben.get(self.NOW).status_code == 409
+        theirs = ben.post(self.OPEN, json={"path": "@"}).json()
+        assert Path(theirs["root"]) == host.root / "users" / "2" / "project"
+        shared = boss.post(self.OPEN, json={"path": "@"}).json()
+        assert Path(shared["root"]) == host.root / "project"
+
+        made = ann.post("/api/studio/creatures", json={"name": "helper"})
+        assert made.is_success, made.text
+        listed = {
+            who: [row["name"] for row in client.get("/api/configs/creatures").json()]
+            for who, client in (("ann", ann), ("ben", ben), ("boss", boss))
+        }
+        assert listed == {"ann": ["helper"], "ben": [], "boss": []}
+        assert ann.get(self.NOW).json()["root"] == mine["root"]
+        assert ben.post("/api/studio/workspace/close").status_code == 204
+        assert ann.get(self.NOW).is_success and ben.get(self.NOW).status_code == 409
+
+        body = {"path": str(host.closed)}
+        assert _closed(ann.post(self.OPEN, json=body))
+        assert boss.post(self.OPEN, json=body).is_success
+        assert tess.post(self.OPEN, json=body).is_success
+
+    def test_the_servers_own_project_is_read_only_to_a_limited_account(self, host):
+        ann = _as(_app(), ANN)
+        shared = {"path": str(host.root / "project")}
+        assert ann.post(self.OPEN, json=shared).is_success
+        assert ann.get(self.NOW).is_success
+        made = ann.post("/api/studio/creatures", json={"name": "helper"})
+        assert made.status_code == 403, made.text
+        asked = {"kind": "tools", "type": "builtin", "module": "bash"}
+        assert ann.post("/api/studio/module_schema", json=asked).is_success
+        assert not (host.root / "project" / "creatures" / "helper").exists()
+
+    def test_without_accounts_there_is_one(self, host):
+        app = _app("off")
+        assert _as(app, None).post(self.OPEN, json={"path": "@"}).is_success
+        root = _as(app, None).get(self.NOW).json()["root"]
+        assert Path(root) == host.root / "project"
+
+
+class TestAdministration:
+    USERS = "/api/auth/users"
+
+    def _user(self, answer) -> dict:
+        assert answer.is_success, answer.text
+        return answer.json()["user"]
+
+    def test_an_account_is_trusted_unless_the_administrator_says_otherwise(self, host):
+        app = _app()
+        boss = _as(app, BOSS)
+        new = {"username": "new", "password": "x"}
+        made = self._user(boss.post(self.USERS, json=new))
+        assert (made["kind"], made["folders"]) == ("trusted", [])
+        limited = {"username": "guest", "password": "x", "kind": "limited"}
+        named = [str(host.open), "laptop: /home/ann/code"]
+        made = self._user(
+            boss.post(self.USERS, json=limited | {"folders": [*named, " ", named[0]]})
+        )
+        assert (made["kind"], made["folders"]) == ("limited", named)
+        assert _as(app, made["id"]).get("/api/auth/access").json() == {
+            "limited": True,
+            "folders": [
+                {
+                    "node": "_host",
+                    "path": str(host.root / "users" / str(made["id"]) / "work"),
+                },
+                {"node": "_host", "path": str(host.open)},
+                {"node": "laptop", "path": "/home/ann/code"},
+            ],
+        }
+        assert _as(app, TESS).get("/api/auth/access").json() == FREE
+        assert _as(app, BOSS).get("/api/auth/access").json() == FREE
+        listed = {
+            u["username"]: u["kind"] for u in boss.get(self.USERS).json()["users"]
+        }
+        assert (listed["ann"], listed["tess"]) == ("limited", "trusted")
+
+    def test_a_folder_that_cannot_be_used_is_not_saved(self, host):
+        boss = _as(_app(), BOSS)
+        for wrong in ("relative", str(host.open / "missing"), str(host.root)):
+            body = {"kind": "limited", "folders": [wrong]}
+            assert boss.patch(f"{self.USERS}/{TESS}", json=body).status_code == 400
+            new = {"username": "x1", "password": "x", **body}
+            assert boss.post(self.USERS, json=new).status_code == 400
+            invited = boss.post("/api/auth/invitations", json=body)
+            assert invited.status_code == 400
+        with connection() as conn:
+            assert get_user_by_id(conn, TESS).kind == "trusted"
+        body = {"kind": "other"}
+        assert boss.patch(f"{self.USERS}/{TESS}", json=body).status_code == 422
+
+    def test_nobody_changes_their_own_kind(self, host):
+        ann = _as(_app(), ANN)
+        body = {"kind": "trusted", "folders": []}
+        assert ann.patch(f"{self.USERS}/{ANN}", json=body).status_code == 403
+        assert ann.get("/api/auth/access").json()["limited"] is True
+
+    def test_an_invitation_carries_the_kind_to_the_account(self, host):
+        app = _app(registration="invite_only")
+        boss = _as(app, BOSS)
+        body = {"kind": "limited", "folders": [str(host.open)]}
+        made = boss.post("/api/auth/invitations", json=body)
+        assert made.is_success, made.text
+        [listed] = boss.get("/api/auth/invitations").json()["invitations"]
+        assert (listed["kind"], listed["folders"]) == ("limited", [str(host.open)])
+        guest = {
+            "username": "guest",
+            "password": "long enough",
+            "invitation_token": made.json()["token"],
+        }
+        account = self._user(TestClient(app).post("/api/auth/register", json=guest))
+        assert (account["kind"], account["folders"]) == ("limited", [str(host.open)])
+
+    def test_a_change_reaches_the_creatures_that_run(self, host):
+        app = _app()
+        with TestClient(app):
+            boss, tess = _as(app, BOSS), _as(app, TESS)
+            url = f"{self.USERS}/{TESS}"
+            _started(tess, host.closed, pwd=str(host.closed))
+            free = app.state.engine_pool.peek(TESS)
+            assert free.limits is None and len(free.list_creatures()) == 1
+
+            body = {"kind": "limited", "folders": [str(host.open)]}
+            self._user(boss.patch(url, json=body))
+            held = app.state.engine_pool.peek(TESS)
+            assert held is not free and held.list_creatures() == []
+            read = {"params": {"path": str(host.closed / "note.txt")}}
+            assert _closed(tess.get("/api/files/read", **read))
+            _started(tess, host.open, pwd=str(host.open))
+            [creature] = held.list_creatures()
+            assert creature.agent.limits.refusal(host.closed)
+
+            # Folders follow at once, and the creatures run on.
+            self._user(boss.patch(url, json={"folders": [str(host.closed)]}))
+            assert app.state.engine_pool.peek(TESS) is held
+            assert not creature.agent.limits.refusal(host.closed)
+            assert creature.agent.limits.refusal(host.open)
+
+            self._user(boss.patch(url, json={"kind": "trusted"}))
+            assert app.state.engine_pool.peek(TESS) is held
+            assert held.limits is None and len(held.list_creatures()) == 1
+            assert tess.get("/api/files/read", **read).is_success
+
+    @pytest.mark.parametrize(
+        "entry,expected",
+        [
+            ("/srv/work", ("_host", "/srv/work")),
+            ("C:\\work", ("_host", "C:\\work")),
+            ("C:/work", ("_host", "C:/work")),
+            ("laptop: /home/a b", ("laptop", "/home/a b")),
+            ("my laptop: D:\\x", ("my laptop", "D:\\x")),
+            ("/srv/a: b", ("_host", "/srv/a: b")),
+        ],
+    )
+    def test_what_an_entry_names(self, entry, expected):
+        assert split_folder(entry) == expected
+
+
+class TestSockets:
+    LOGS = ("/ws/logs", "/ws/daemon/logs")
+    PTY = "/ws/sessions/none/creatures/none/pty"
+
+    def _status(self, client, path) -> int:
+        """The status a socket is refused with; 101 when it opens."""
+        try:
+            with client.websocket_connect(path):
+                return 101
+        except WebSocketDenialResponse as refused:
+            return refused.status_code
+
+    def test_logs_and_the_terminal(self, host):
+        app = _app()
+        with TestClient(app):
+            for path in (*self.LOGS, self.PTY):
+                assert self._status(_as(app, ANN), path) == 403
+                assert self._status(_as(app, TESS), path) == 101
+                assert self._status(_as(app, BOSS), path) == 101
+
+    def test_without_accounts_nothing_is_closed(self, host):
+        app = _app("off")
+        with TestClient(app):
+            for path in (*self.LOGS, self.PTY):
+                assert self._status(_as(app, None), path) == 101
+
+
+# Path-like parameters that open nothing with a path: they answer before or instead.
+NO_FOLDER = {
+    ("POST", "/api/auth/socket-ticket", "path"): "the path of a socket",
+    ("POST", "/api/sessions/restore-state/retry", "path"): "the name of a row",
+    ("POST", "/api/sessions/restore-state/dismiss", "path"): "the name of a row",
+    ("*", "/wire", "direction"): "not a path",
+    ("GET", "/changes", "root"): "a repository of the creature's folder",
+    ("GET", "/diff", "root"): "a repository of the creature's folder",
+    ("GET", "/diff", "path"): "relative to the repository",
+    ("GET", "/diff", "old_path"): "relative to the repository",
+}
+
+
+def test_every_path_parameter_refuses_a_closed_folder(host):
+    """A new route that takes a path fails until it asks for the caller's folders."""
+    app = _app()
+    filler = {
+        "listen_channels": [],
+        "send_channels": [],
+        "config_yaml": None,
+        "watched": False,
+    }
+    open_, unused = [], set(NO_FOLDER)
+    with TestClient(app):
+        ann = _as(app, ANN)
+        ids = {"{session_id}": _started(ann, host.open), "{creature_id}": "probe"}
+        for method, template, dependant in _routes(app):
+            query, body, _raw = _inputs(dependant)
+            for name in filter(_PATH_KEY_RE.search, query | body):
+                known = {
+                    entry
+                    for entry in NO_FOLDER
+                    if entry[0] in (method, "*")
+                    and template.endswith(entry[1])
+                    and entry[2] == name
+                }
+                unused -= known
+                if known:
+                    continue
+                url = re.sub(
+                    r"\{[^}]+\}", lambda part: ids.get(part.group(), "x"), template
+                )
+                closed = str(host.closed)
+                answer = ann.request(
+                    method,
+                    url,
+                    params={name: closed} if name in query else None,
+                    json={key: filler.get(key, "x") for key in body} | {name: closed},
+                )
+                admin = answer.status_code == 403 and "admin_only" in answer.text
+                if not (_closed(answer) or admin):
+                    open_.append((method, template, name, answer.text[:200]))
+    assert not open_, "\n".join(map(str, open_))
+    assert unused == set(), "these are no parameters any more"
+
+
+class _Machine:
+    """A connected machine that answers ``judge`` like the worker does."""
+
+    def __init__(self, answer=None):
+        self.asked: list[dict] = []
+        self._answer = answer
+        self.host = self
+
+    async def request(self, *, to_node, namespace, type, body, timeout):
+        self.asked.append({"to": to_node, "type": type, **body})
+        return self._answer or _judge_sync(body)
+
+
+class TestAnotherMachine:
+    def _work(self, *folders, **paths) -> WorkFolders:
+        user = User(
+            id=ANN,
+            username="ann",
+            role="user",
+            is_active=True,
+            created_at="",
+            last_login_at=None,
+            kind="limited",
+            folders=folders,
+        )
+        return WorkFolders(HostPaths(ANN, limited=True, **paths), user)
+
+    async def test_its_own_named_folders_count_there(self, host):
+        work = self._work(f"laptop: {host.open}", str(host.closed))
+        laptop = {"service": _Machine(), "node": "laptop"}
+        dotted = str(host.open / "deep" / ".." / "deep")
+        assert await work.check(dotted, **laptop) == str(host.open / "deep")
+        assert await work.start_in(None, **laptop) == str(host.open)
+        for path in (host.closed, host.open / ".." / "closed"):
+            with pytest.raises(HTTPException) as refused:
+                await work.check(str(path), **laptop)
+            assert refused.value.detail["node"] == "laptop"
+            assert refused.value.detail["folders"] == [str(host.open)]
+        # The same folder is not open on this server.
+        with pytest.raises(HTTPException):
+            await work.check(str(host.open))
+
+    async def test_nothing_named_means_nothing_starts_there(self, host):
+        machine = _Machine()
+        for ask in (
+            self._work().start_in(None, service=machine, node="laptop"),
+            self._work().check("/srv", service=machine, node="laptop"),
+        ):
+            with pytest.raises(HTTPException) as refused:
+                await ask
+            assert "No folder on laptop is open" in (refused.value.detail["message"])
+        assert machine.asked == []
+
+    async def test_a_machine_that_cannot_judge_starts_nothing(self, host):
+        old = _Machine({"error": {"kind": "unknown_type", "message": "judge"}})
+        work = self._work("laptop: /srv")
+        with pytest.raises(HTTPException) as refused:
+            await work.start_in(None, service=old, node="laptop")
+        assert refused.value.status_code == 409
+
+    async def test_an_account_without_limits_is_not_asked_about(self, host):
+        work = WorkFolders(HostPaths(everything=True))
+        machine = _Machine()
+        assert await work.check("/any", service=machine, node="laptop") == "/any"
+        assert work.by_machine() is None and machine.asked == []
+
+    def test_typed_commands_take_the_folders_of_their_machine_along(self, host):
+        work = self._work(f"laptop: {host.open}", named=[host.closed])
+        authority = CommandAuthority("user:1", False, work.by_machine())
+        there = CommandAuthority.from_body(authority.to_body("laptop"))
+        assert there.open_here == OpenFolders((str(host.open),))
+        here = CommandAuthority.from_body(authority.to_body("_host"))
+        assert here.open_here.named == (str(host.closed),)
+        # A machine without named folders stays closed instead of unlimited.
+        nowhere = CommandAuthority.from_body(authority.to_body("tower"))
+        assert nowhere.open_here == OpenFolders()
+        free = CommandAuthority.from_body(CommandAuthority().to_body("tower"))
+        assert free.open_here is None
+
+
+def test_a_message_never_names_anothers_folder(host):
+    answer = _as(_app(), ANN).get(
+        "/api/files/read", params={"path": str(host.closed / "note.txt")}
+    )
+    assert re.search(r"users.2", answer.text) is None

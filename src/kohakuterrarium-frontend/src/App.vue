@@ -64,6 +64,7 @@ import { useDocumentAttention } from "@/composables/useDocumentAttention"
 import { useAttentionEffects } from "@/composables/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/composables/useKeyboardShortcuts"
 import { provideCodePin } from "@/public/chat/codePin"
+import { useAccess } from "@/composables/useAccess"
 import { useAuthStore } from "@/stores/auth"
 import { useCanvasStore } from "@/stores/canvas"
 import { useHostsStore } from "@/stores/hosts"
@@ -105,6 +106,8 @@ watch(
   () => hostsStoreInstance.activeHostId,
   () => auth.fetch().then(() => auth.fetchMe()),
 )
+
+useAccess()
 
 const instances = useInstancesStore()
 instances.fetchAll()

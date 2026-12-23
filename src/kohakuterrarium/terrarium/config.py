@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -200,6 +201,7 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
 
     logger.debug("Loading terrarium config", path=str(config_file))
 
+    require_open(config_file)
     with open(config_file, encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
 

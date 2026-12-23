@@ -60,6 +60,7 @@ from kohakuterrarium.skills import (
 )
 from kohakuterrarium.skills.settings import resolve_skill_roots
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
+from kohakuterrarium.utils.limits import limits_of, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -257,6 +258,7 @@ class AgentInitMixin:
         self._path_guard = PathBoundaryGuard(
             cwd=self.executor._working_dir,
             mode=pwd_guard_mode,
+            limits=limits_of(self),
         )
         self.executor._path_guard = self._path_guard
 
@@ -343,6 +345,10 @@ class AgentInitMixin:
 
     def _build_aggregated_prompt(self) -> str:
         """Build a system prompt from the current registry and runtime context."""
+        with under(limits_of(self)):
+            return self._compose_prompt()
+
+    def _compose_prompt(self) -> str:
         # The aggregator adds tools and framework hints; system.md remains agent-specific.
         base_prompt = self.config.system_prompt
         pending_subagents_prompt = ""
@@ -662,7 +668,11 @@ class AgentInitMixin:
             try:
                 ensure_package_importable(pkg_name)
                 mod = importlib.import_module(module)
-                cmd = getattr(mod, class_name)()
+                command = getattr(mod, class_name)
+                if limits_of(self) is not None and runs_code(command):
+                    logger.info("Command left out: it runs code", command=name)
+                    continue
+                cmd = command()
             except Exception as exc:
                 logger.warning(
                     "Failed to load package user command",

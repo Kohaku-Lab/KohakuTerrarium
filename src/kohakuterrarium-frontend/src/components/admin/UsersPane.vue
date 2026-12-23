@@ -33,6 +33,15 @@
           </el-select>
         </template>
       </el-table-column>
+      <el-table-column :label="t('kinds.title')" min-width="190">
+        <template #default="{ row }">
+          <KindLabel v-if="row.role === 'admin'" :account="row" />
+          <button v-else type="button" class="flex items-start gap-1 rounded hover:text-iolite" :title="t('kinds.edit', { username: row.username })" :data-test="`kind-edit-${row.username}`" @click="edited = row">
+            <KindLabel :account="row" />
+            <span class="i-carbon-edit text-[12px] mt-0.5 shrink-0" aria-hidden="true" />
+          </button>
+        </template>
+      </el-table-column>
       <el-table-column :label="t('admin.users.active')" width="90">
         <template #default="{ row }">
           <el-switch :model-value="row.is_active" @change="(v) => onActive(row, v)" />
@@ -58,7 +67,7 @@
     </el-table>
 
     <!-- Create dialog -->
-    <el-dialog v-model="createOpen" :title="t('admin.users.create')" width="420px" align-center>
+    <el-dialog v-model="createOpen" :title="t('admin.users.create')" width="460px" align-center>
       <div class="flex flex-col gap-2 text-[13px]">
         <div>
           <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
@@ -75,6 +84,7 @@
             <el-option value="admin" label="admin" />
           </el-select>
         </div>
+        <KindChoice v-if="form.role !== 'admin'" v-model="kind" />
         <p v-if="createError" class="text-[12px] text-coral">{{ createError }}</p>
       </div>
       <template #footer>
@@ -84,6 +94,8 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <KindDialog :account="edited" @close="edited = null" />
   </div>
 </template>
 
@@ -91,6 +103,10 @@
 import { computed, ref } from "vue"
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElOption, ElSelect, ElSwitch, ElTable, ElTableColumn, ElTag } from "element-plus"
 
+import KindChoice from "@/components/admin/KindChoice.vue"
+import KindDialog from "@/components/admin/KindDialog.vue"
+import KindLabel from "@/components/admin/KindLabel.vue"
+import { kindForm, kindRequest } from "@/components/admin/accountKind"
 import { useAdminStore } from "@/stores/admin"
 import { useAuthStore } from "@/stores/auth"
 import { useI18n } from "@/utils/i18n"
@@ -105,10 +121,13 @@ const createOpen = ref(false)
 const createBusy = ref(false)
 const createError = ref("")
 const form = ref({ username: "", password: "", role: "user" })
+const kind = ref(kindForm())
+const edited = ref(null)
 const createValid = computed(() => form.value.username.trim() && form.value.password)
 
 function openCreate() {
   form.value = { username: "", password: "", role: "user" }
+  kind.value = kindForm()
   createError.value = ""
   createOpen.value = true
 }
@@ -122,6 +141,7 @@ async function onCreate() {
       username: form.value.username.trim(),
       password: form.value.password,
       role: form.value.role,
+      ...(form.value.role === "admin" ? {} : kindRequest(kind.value)),
     })
     createOpen.value = false
     ElMessage.success(t("admin.users.createdOk"))

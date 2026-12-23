@@ -9,7 +9,6 @@ sessions on the same workers take no part.
 
 import asyncio
 import time
-from dataclasses import asdict
 from typing import Any
 
 from fastapi import WebSocket
@@ -126,7 +125,11 @@ async def attach_io_cluster(
             start_namespace="terrarium.attach",
             start_type="start",
             cancel_namespace="terrarium.attach",
-            body={"creature_id": cid, "session_id": member_sid, **asdict(authority)},
+            body={
+                "creature_id": cid,
+                "session_id": member_sid,
+                **authority.to_body(node_id),
+            },
         )
         upstreams.append((node_id, member_sid, rs))
         if holds_bound:

@@ -106,6 +106,18 @@ class MirrorTool(BaseTool):
 函式以同名關鍵字參數宣告：
 `@kt.tool(url_arguments=["url"])`。
 
+### 受限帳戶的使用
+
+啟用帳戶的伺服器可以有[受限帳戶](authentication.md)，其 creature 不能執行指令。來自套件的工具、
+外掛、觸發器、輸入、輸出或指令對它們會被略去，除非其類別宣告自己不啟動程式，也不執行傳入的程式碼：
+
+```python
+class LookupTool(BaseTool):
+    runs_code = False
+```
+
+這樣的類別只透過 `ToolContext.resolve_path` 存取檔案，並在 `path_arguments` 中宣告。子類別需要自己宣告。
+
 ### 工具結果裡的媒體
 
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用

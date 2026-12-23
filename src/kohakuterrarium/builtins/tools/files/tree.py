@@ -13,6 +13,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.file.ignore import GitIgnoreFilter
 from kohakuterrarium.utils.file.walk import should_skip_dir
 from kohakuterrarium.utils.logging import get_logger
@@ -70,8 +71,10 @@ class _TreeBuilder:
         limit: int,
         show_hidden: bool,
         follow_gitignore: bool,
+        guard: PathBoundaryGuard | None = None,
     ):
         self.root = root
+        self._guard = guard
         self.max_depth = max_depth
         self.limit = limit
         self.show_hidden = show_hidden
@@ -112,6 +115,8 @@ class _TreeBuilder:
 
         if not self.show_hidden:
             entries = [e for e in entries if not e.name.startswith(".")]
+        if self._guard is not None:
+            entries = list(self._guard.finds(entries))
 
         filtered = []
         for e in entries:
@@ -242,6 +247,7 @@ class TreeTool(BaseTool):
                 limit=limit,
                 show_hidden=show_hidden,
                 follow_gitignore=follow_gitignore,
+                guard=context.path_guard if context else None,
             )
             # The root label preserves the caller's path spelling; resolving "."
             # to the working-directory basename would change the requested view.

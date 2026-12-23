@@ -19,6 +19,7 @@ Wire format (server ↔ client):
 
 from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.laboratory.ws_proxy import proxy_ws_to_lab
@@ -34,7 +35,9 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-@router.websocket("/ws/sessions/{sid}/creatures/{cid}/pty")
+@router.websocket(
+    "/ws/sessions/{sid}/creatures/{cid}/pty", dependencies=[Depends(require_unlimited)]
+)
 async def session_pty_ws(
     websocket: WebSocket,
     sid: str,

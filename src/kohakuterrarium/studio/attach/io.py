@@ -7,7 +7,6 @@ channel history and live messages through the same websocket.
 
 import asyncio
 import time
-from dataclasses import asdict
 from functools import partial
 from typing import Any
 
@@ -246,7 +245,7 @@ async def _attach_io_remote(
         demux=service.demux,
         target_node=home,
         namespace="terrarium.attach",
-        body={"creature_id": cid, "session_id": session_id, **asdict(authority)},
+        body={"creature_id": cid, "session_id": session_id, **authority.to_body(home)},
     )
 
 

@@ -741,12 +741,14 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin show-host-qr [--url URL] --yes` | 讓手機與這個 host 配對的 QR code。`--url` 是手機要用的位址（預設：這台機器的 LAN 位址）。 |
 | `kt admin set-admin-token` | 產生並儲存 admin token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin]` | 預設角色：`user`。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳戶預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線機器上的資料夾。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
+| `kt admin users trust <username>` | 這個帳戶什麼都能用。 |
+| `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的 creature 會停止。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API token。`--yes` 略過確認。 |
 | `kt admin invitations list` | 未使用的邀請。 |
-| `kt admin invitations create [--role user\|admin] [--expires-in-hours N]` | 預設不會過期。 |
+| `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 預設不會過期。`--limited` 和 `--folder` 與 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
 | `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好與工作階段移給某個使用者。`--dry-run` 只印出會移動什麼。 |
 

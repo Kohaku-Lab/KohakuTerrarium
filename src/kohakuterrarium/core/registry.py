@@ -4,6 +4,7 @@ from typing import Any, Callable, TypeVar
 
 from kohakuterrarium.modules.tool.base import Tool, ToolInfo
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
+from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -16,9 +17,12 @@ class Registry:
 
     Each tool carries a :class:`ToolOrigin`. Turned-off tool names are kept
     by name, so a tool that is unregistered and registered again stays off.
+    Built under limits, it takes no tool that runs code and names it in ``left_out``.
     """
 
     def __init__(self):
+        self._limited = current_limits() is not None
+        self.left_out: set[str] = set()
         self._tools: dict[str, Tool] = {}
         self._tool_infos: dict[str, ToolInfo] = {}
         self._tool_origins: dict[str, ToolOrigin] = {}
@@ -29,6 +33,10 @@ class Registry:
     def register_tool(self, tool: Tool, origin: ToolOrigin | None = None) -> None:
         """Register a tool instance; ``origin`` defaults to ``builtin``."""
         tool_name = tool.tool_name
+        if self._limited and runs_code(tool):
+            self.left_out.add(tool_name)
+            logger.info("Tool left out: it runs code", tool_name=tool_name)
+            return
         self._tools[tool_name] = tool
         self._tool_infos[tool_name] = ToolInfo.from_tool(tool)
         self._tool_origins[tool_name] = origin or BUILTIN_ORIGIN

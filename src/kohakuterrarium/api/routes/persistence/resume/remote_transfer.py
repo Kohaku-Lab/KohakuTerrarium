@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory.file_transfer import (
     stream_write_path,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 
 
 async def push_and_resume_member(
@@ -26,6 +27,7 @@ async def push_and_resume_member(
     image_repair_confirmation: str | None = None,
     member_id: str | None = None,
     taken_ids: Collection[str] = (),
+    closed_members: Collection[str] = (),
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -74,11 +76,10 @@ async def push_and_resume_member(
             )
         worker_path = reported_path
 
-        worker_response = await host.request(
-            to_node=on_node,
-            namespace="terrarium.session",
-            type="resume",
-            body={
+        verb, resume_body = addressed(
+            on_node,
+            "resume",
+            {
                 "scope": "config://",
                 "rel": rel,
                 # Older workers consume the absolute path while updated workers
@@ -91,9 +92,17 @@ async def push_and_resume_member(
                 "resume_token": resume_token,
                 "graph_id": saved_id,
                 "taken_ids": sorted(taken_ids),
+                "closed_members": sorted(closed_members),
             },
+        )
+        worker_response = await host.request(
+            to_node=on_node,
+            namespace="terrarium.session",
+            type=verb,
+            body=resume_body,
             timeout=60.0,
         )
+        require_limits_known(on_node, verb, worker_response)
         if not isinstance(worker_response, dict):
             raise HTTPException(
                 status_code=502,

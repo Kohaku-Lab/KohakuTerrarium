@@ -591,6 +591,8 @@ class MCPReadResourceTool(BaseTool):
 class MCPConnectTool(BaseTool):
     """Connect to a new MCP server at runtime."""
 
+    # A stdio server is a program of its own.
+    runs_code = True
     needs_context = True
 
     @property

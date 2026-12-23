@@ -44,15 +44,31 @@ async def get_file_tree(
     return await asyncio.to_thread(paths.prune, tree)
 
 
+def _open_listing(listing: dict, paths: HostPaths) -> dict:
+    """``listing`` with the open folders as its roots and no way above them."""
+    listing["roots"] = [workspace_files.root_entry(path) for path in paths.folders()]
+    if listing["parent"] and paths.refuses(listing["parent"]):
+        listing["parent"] = None
+    return paths.prune(listing)
+
+
 @router.get("/browse")
 async def browse_directories(
     path: str | None = None,
     paths: HostPaths = Depends(get_host_paths),
     folder: Path | None = Depends(get_account_folder),
 ):
-    """Return browsable directories, with the caller's own folder first among the roots."""
+    """Return browsable directories, with the caller's own folder first among the roots.
+
+    A limited account gets only the folders open to it, and none before it chose one.
+    """
     if path:
         await asyncio.to_thread(paths.check, path)
+    if paths.limited:
+        listing = {"current": None, "parent": None, "directories": []}
+        if path:
+            listing = await workspace_files.browse_directories(path)
+        return await asyncio.to_thread(_open_listing, listing, paths)
     listing = await workspace_files.browse_directories(path)
     if folder is not None:
         listing["roots"].insert(0, workspace_files.root_entry(folder))

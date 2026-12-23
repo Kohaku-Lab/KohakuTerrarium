@@ -41,6 +41,11 @@ from kohakuterrarium.api.routes.persistence.resume.cluster import (
     resume_cluster as _resume_cluster_impl,
     validate_cluster_member_selection as _validate_cluster_member_selection,
 )
+from kohakuterrarium.api.routes.persistence.resume.limits import (
+    HOST_NODE,
+    ask_for_legacy_folder,
+    limit_resume,
+)
 from kohakuterrarium.api.routes.persistence.resume.remote import (
     RemoteMirrorRollbackError,
     persist_remote_workspace_meta as _persist_remote_workspace_meta,
@@ -56,6 +61,7 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.errors import SessionNotResumableError
@@ -94,6 +100,36 @@ class WorkspacePreflightRequest(BaseModel):
     member_pwd_overrides: dict[str, str] | None = None
 
 
+async def _worker_preflight(
+    work: WorkFolders,
+    service: TerrariumService,
+    path: Path,
+    node: str,
+    pwd: str | None,
+    overrides: dict[str, str] | None,
+) -> dict[str, Any]:
+    """Ask ``node`` whether a saved session can resume in the caller's folders."""
+    chosen = await limit_resume(
+        work,
+        path,
+        service=service,
+        node=node,
+        pwd=pwd,
+        overrides=overrides,
+        choose=True,
+    )
+    result = await _worker_workspace_preflight(
+        service.host,
+        path,
+        node,
+        replacements=chosen.overrides,
+        pwd_override=chosen.pwd,
+        closed_members=chosen.closed,
+        require_ready=False,
+    )
+    return ask_for_legacy_folder(result, chosen)
+
+
 @router.post("/{session_name}/resume/preflight")
 async def preflight_resume(
     session_name: str,
@@ -101,6 +137,7 @@ async def preflight_resume(
     folders: SessionFolders = Depends(get_session_folders),
     service_factory: Callable[[], TerrariumService] = Depends(get_service_factory),
     metadata_reader: MetadataReader | None = Depends(local_metadata_reader),
+    work: WorkFolders = Depends(get_work_folders),
 ) -> dict[str, Any]:
     """Inspect local session workspaces without creating a runtime."""
     if req is not None and req.pwd is not None and req.workspace_overrides:
@@ -151,13 +188,13 @@ async def preflight_resume(
                 )
             replacements = (req.member_workspace_overrides or {}).get(member.sid)
             member_pwd = (req.member_pwd_overrides or {}).get(member.sid)
-            result = await _worker_workspace_preflight(
-                host,
+            result = await _worker_preflight(
+                work,
+                service,
                 member_path,
                 member.on_node,
-                replacements=replacements,
-                pwd_override=member_pwd or req.pwd,
-                require_ready=False,
+                member_pwd or req.pwd,
+                replacements,
             )
             results.append({"sid": member.sid, "on_node": member.on_node, **result})
         return {
@@ -172,14 +209,18 @@ async def preflight_resume(
         host = getattr(service, "host", None)
         if host is None:
             raise HTTPException(status_code=503, detail="Lab host not configured")
-        return await _worker_workspace_preflight(
-            host,
-            path,
-            on_node,
-            replacements=(req.workspace_overrides if req else None),
-            pwd_override=(req.pwd if req else None),
-            require_ready=False,
+        return await _worker_preflight(
+            work, service, path, on_node, req.pwd, req.workspace_overrides
         )
+    chosen = await limit_resume(
+        work,
+        path,
+        service=None,
+        node=HOST_NODE,
+        pwd=req.pwd if req else None,
+        overrides=req.workspace_overrides if req else None,
+        choose=True,
+    )
     reader = partial(
         read_resume_workspace_meta,
         preview=preview_workspace_move,
@@ -197,9 +238,9 @@ async def preflight_resume(
     if preflight is None:
         meta = await read_local_preflight(reader, path)
         saved_pwd = meta.get("pwd")
-        effective_pwd = (req.pwd if req is not None else None) or saved_pwd
+        effective_pwd = chosen.pwd or saved_pwd
         ready = bool(effective_pwd and Path(effective_pwd).is_dir())
-        return {
+        result = {
             "legacy": True,
             "ready": ready,
             "members": [],
@@ -216,21 +257,26 @@ async def preflight_resume(
                 ]
             ),
         }
-    replacements = req.workspace_overrides if req is not None else None
-    pwd_override = req.pwd if req is not None else None
+        return ask_for_legacy_folder(result, chosen)
+    replacements = chosen.overrides
+    pwd_override = chosen.pwd
     if pwd_override is not None:
         replacements = {
             member.creature_id: pwd_override for member in preflight.members
         }
-    if replacements:
+    if replacements or chosen.closed:
         raw_manifest = (await read_local_preflight(reader, path)).get(MANIFEST_KEY)
         assert isinstance(raw_manifest, dict)
         manifest = parse_manifest(raw_manifest)
+        if not replacements:
+            preflight = preflight_workspace_resume(manifest, chosen.closed)
+            return {"legacy": False, **preflight_to_dict(preflight)}
         try:
             plan = plan_workspace_resume(
                 manifest,
                 replacements,
                 allow_valid_targets=pwd_override is not None,
+                closed_members=chosen.closed,
             )
         except WorkspaceResumeError as exc:
             raise HTTPException(
@@ -272,6 +318,7 @@ async def resume_session(
     operation: str | None = None,
     folders: SessionFolders = Depends(get_session_folders),
     service_factory: Callable[[], TerrariumService] = Depends(get_service_factory),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     """Share one canonical in-flight resume and reject conflicting intents.
 
@@ -307,6 +354,7 @@ async def resume_session(
                 path,
                 session_dir,
                 service_factory,
+                work,
             ),
             intent=intent,
         )
@@ -326,6 +374,7 @@ async def _resume_session(
     path: Path,
     session_dir: Path,
     service_factory: Callable[[], TerrariumService],
+    work: WorkFolders,
 ):
     """Resume a saved session locally or on connected worker nodes.
 
@@ -341,12 +390,21 @@ async def _resume_session(
         )
 
     if on_node == "_host":
+        chosen = await limit_resume(
+            work,
+            path,
+            service=None,
+            node=on_node,
+            pwd=req.pwd,
+            overrides=req.workspace_overrides,
+        )
         try:
             await asyncio.to_thread(
                 prepare_resume_workspace,
                 path,
-                pwd=req.pwd,
-                workspace_overrides=req.workspace_overrides,
+                pwd=chosen.pwd,
+                workspace_overrides=chosen.overrides,
+                closed_members=chosen.closed,
             )
         except WorkspaceResumeError as exc:
             status = 409 if exc.code.value == "unresolved" else 422
@@ -368,8 +426,9 @@ async def _resume_session(
             session = await studio_resume(
                 service,
                 path,
-                pwd_override=req.pwd,
-                workspace_overrides=req.workspace_overrides,
+                pwd_override=chosen.pwd,
+                workspace_overrides=chosen.overrides,
+                closed_members=chosen.closed,
                 missing_images="error",
                 image_repair_confirmation=req.image_repair_confirmation,
             )
@@ -390,7 +449,15 @@ async def _resume_session(
     service = service_factory()
     with claim_ids(service) as claim:
         return await _resume_on_workers(
-            service, claim, session_name, request, req, path, session_dir, on_node
+            service,
+            claim,
+            session_name,
+            request,
+            req,
+            path,
+            session_dir,
+            on_node,
+            work,
         )
 
 
@@ -403,6 +470,7 @@ async def _resume_on_workers(
     path: Path,
     session_dir: Path,
     on_node: str,
+    work: WorkFolders,
 ) -> dict:
     """Resume a saved session on ``on_node``, or each member on its own worker."""
     # Remote adoption requires both the lab transport host and a currently
@@ -460,14 +528,24 @@ async def _resume_on_workers(
             member_workspace_overrides=req.member_workspace_overrides,
             member_pwd_overrides=req.member_pwd_overrides,
             member_image_repair_confirmations=req.member_image_repair_confirmations,
+            work=work,
         )
 
+    chosen = await limit_resume(
+        work,
+        path,
+        service=service,
+        node=on_node,
+        pwd=req.pwd,
+        overrides=req.workspace_overrides,
+    )
     await _worker_workspace_preflight(
         host,
         path,
         on_node,
-        replacements=req.workspace_overrides,
-        pwd_override=req.pwd,
+        replacements=chosen.overrides,
+        pwd_override=chosen.pwd,
+        closed_members=chosen.closed,
     )
     choose = await asyncio.to_thread(choose_for_saved, path)
     (
@@ -481,8 +559,9 @@ async def _resume_on_workers(
         request=request,
         path=path,
         on_node=on_node,
-        pwd_override=req.pwd,
-        workspace_overrides=req.workspace_overrides,
+        pwd_override=chosen.pwd,
+        workspace_overrides=chosen.overrides,
+        closed_members=chosen.closed,
         image_repair_confirmation=req.image_repair_confirmation,
         taken_ids=await claim.take(on_node, choose),
     )

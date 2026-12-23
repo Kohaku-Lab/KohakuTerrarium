@@ -11,6 +11,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 vi.mock("@/utils/authApi", () => {
   const authApi = {
+    listUsers: vi.fn(async () => []),
     tokenStatus: vi.fn(),
     rotateHostToken: vi.fn(),
     rotateAdminToken: vi.fn(),

@@ -252,7 +252,54 @@ admin token cannot name a path in ``<config_dir>``, the session folder or the
 account database: reading, writing, listing, watching, moving and starting a
 creature there are refused (403 ``host_path_refused``). Allowed are the user's
 own ``users/<user_id>/``, the local project, the default work folder, and reading
-installed packages. The rest of the host's file system stays open to every user.
+installed packages. The rest of the host's file system stays open to trusted
+accounts.
+
+**Trusted and limited accounts.** The administrator decides what an account may do
+when creating it, or in the invitation, and can change it later in the account list:
+
+| | Trusted (default) | Limited |
+|---|---|---|
+| Folders | all of them | its own work folder, its own Studio project and the folders you name |
+| Commands, terminal, code of its own | yes | no |
+| Server logs, environment variables | yes | no |
+
+A trusted account can in effect read everything on the host, because its creatures
+run commands as the server's system account. Accounts that existed before this
+choice are trusted. Accounts from open registration are trusted too. An
+administrator can do everything. **Admin → Security** lists who reaches what.
+
+Name folders one per line, or with ``--folder``. ``laptop: /home/me/code`` is a
+folder on the connected machine ``laptop``.
+
+```bash
+kt admin users add guest --limited --folder /srv/team
+kt admin users limit guest --folder /srv/team --folder "laptop: /home/me/code"
+kt admin users trust guest
+kt admin invitations create --limited
+```
+
+What a limited account's creatures are without:
+
+- the ``bash`` and ``python`` tools, MCP servers that are started as a program, and
+  models that run as a program of their own;
+- tools, plugins, triggers and commands from the creature's own folder;
+- the same parts of an installed package, unless their class says
+  ``runs_code = False``;
+- environment variables, ``api_key_env`` and ``base_url`` in configs of their own
+  folder. They use the models set up on the server.
+
+Everything else of the creature works, and file tools stay in the open folders.
+Other requests for a folder that is not open get 403 ``folder_not_open``; the
+terminal, logs and environment variables get 403 ``limited_account``.
+
+A change of the folders holds at once. When an account becomes limited, its
+running creatures stop and its sessions stay saved. When it becomes trusted, all
+folders open at once and commands work in sessions opened after that.
+
+On a lab host, where accounts share their sessions, a limited account can use a
+creature that a trusted account started, and that creature can run commands. Give
+limited accounts there only to people who may do so.
 
 ## Bootstrap recipe
 
@@ -323,7 +370,7 @@ What auth does **not** defend against:
   ``auth.db`` (bcrypt hashes; offline crack is the standard cost)
   AND every user's session files.  Auth is an API boundary, not an
   OS boundary.
-- A user whose creature has a shell or file tools without a sandbox, or who
+- A trusted user whose creature has a shell or file tools without a sandbox, or who
   opens a creature's terminal: these run as the server's system account and read
   the same files, other users' folders included.
 - Side-channel attacks (timing, traffic analysis): out of scope.

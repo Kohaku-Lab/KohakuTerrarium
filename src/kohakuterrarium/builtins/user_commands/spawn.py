@@ -15,6 +15,7 @@ class SpawnCommand(BaseUserCommand):
     aliases = []
     description = "Spawn a new creature from a recipe (privileged focus only)"
     layer = CommandLayer.AGENT
+    closed_to_limited = True
     needs_engine = True
 
     async def _execute(

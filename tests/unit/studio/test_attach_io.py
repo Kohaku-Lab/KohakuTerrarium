@@ -931,6 +931,7 @@ class TestAttachIoRemote:
             "session_id": "sid",
             "principal": "user:7",
             "is_operator": False,
+            "folders": None,
         }
         assert called["namespace"] == "terrarium.attach"
 

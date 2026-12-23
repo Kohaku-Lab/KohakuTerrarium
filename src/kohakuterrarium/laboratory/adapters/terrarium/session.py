@@ -7,6 +7,7 @@ The adapter supports history, search, store discovery, and adoption of a
 import asyncio
 import os
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +34,7 @@ from kohakuterrarium.terrarium.resume.workspace import (
     preflight_to_dict,
     preflight_workspace_resume,
 )
+from kohakuterrarium.terrarium.service.limited import received
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -106,7 +108,8 @@ class TerrariumSessionAdapter:
 
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
         try:
-            return await self._handle(msg)
+            with received(msg.type, msg.body or {}) as type_:
+                return await self._handle(replace(msg, type=type_))
         except KeyError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except ValueError as e:
@@ -384,11 +387,16 @@ class TerrariumSessionAdapter:
                 replacements = {
                     item.creature_id: pwd_override for item in manifest.creatures
                 }
+            closed = body.get("closed_members") or ()
+            if not replacements:
+                preflight = preflight_workspace_resume(manifest, closed)
+                return {"legacy": False, **preflight_to_dict(preflight)}
             try:
                 plan = plan_workspace_resume(
                     manifest,
                     replacements,
                     allow_valid_targets=pwd_override is not None,
+                    closed_members=closed,
                 )
             except WorkspaceResumeError as exc:
                 return {
@@ -482,6 +490,7 @@ class TerrariumSessionAdapter:
                     missing_images=body.get("missing_images", "warn"),
                     image_repair_confirmation=body.get("image_repair_confirmation"),
                     graph_id=graph_id,
+                    closed_members=body.get("closed_members") or (),
                 )
         except MissingResumeImagesError as exc:
             return {"missing_resume_images": exc.report.detail()}

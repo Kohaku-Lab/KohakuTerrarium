@@ -18,8 +18,12 @@ from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
-from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
-from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
+from kohakuterrarium.api.auth.engine_pool import (
+    EnginePool,
+    user_is_admin,
+    user_is_limited,
+)
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_limits
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
@@ -27,6 +31,7 @@ from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
+from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
@@ -202,6 +207,8 @@ async def lifespan(app: FastAPI):
         raise
 
     engine_pool: EnginePool | None = getattr(app.state, "engine_pool", None)
+    if engine_pool is not None:
+        engine_pool.loop = asyncio.get_running_loop()
 
     lab_mode = getattr(app.state, "lab_mode", "standalone")
     host_engine = None
@@ -591,6 +598,8 @@ def create_app(
 
     app.add_middleware(JsonCompressionMiddleware)
 
+    app.add_middleware(CallerLimitsMiddleware)
+
     # Refuses paths of the host's own data (no-op without accounts). Inside, so
     # the login gate decides first whether the caller may ask at all.
     app.add_middleware(HostPathMiddleware)
@@ -602,6 +611,8 @@ def create_app(
         max_active=10,
         drive_resolver=_drive_settings.resolve_drive_kwargs,
         admin_resolver=user_is_admin,
+        limited_resolver=user_is_limited,
+        limits_resolver=partial(creature_limits, app),
     )
 
     # L4 — login gate (no-op unless accounts are ``required``). It sits inside CORS,
@@ -637,6 +648,7 @@ def create_app(
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
 
     # Configure config discovery directories on the new catalog scan routers.
+    app.state.config_roots = [*(creatures_dirs or []), *(terrariums_dirs or [])]
     if creatures_dirs or terrariums_dirs:
         catalog_creatures_scan.set_creatures_dirs(creatures_dirs or [])
         catalog_terrariums_scan.set_terrariums_dirs(terrariums_dirs or [])

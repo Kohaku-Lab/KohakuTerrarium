@@ -24,6 +24,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.limits import is_open
 
 _GUIDANCE = (
     "For a new image call image_gen with only prompt. To edit, list the target "
@@ -179,6 +180,9 @@ class ImageGenTool(BaseTool):
                     f"referenced_image_paths takes at most {MAX_EDIT_IMAGES} paths"
                 )
             resolved = [resolve_tool_path(str(path), context) for path in paths]
+            for path in resolved:
+                if not is_open(path):
+                    raise ImageInputError(f"{path} is outside the folders you may use")
             return [await asyncio.to_thread(file_data_url, path) for path in resolved]
         if last is not None:
             if isinstance(last, bool) or not isinstance(last, int):
