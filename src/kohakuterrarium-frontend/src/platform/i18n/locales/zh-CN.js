@@ -619,6 +619,8 @@ export default {
   "chat.file.noData": "这个文件没有可显示的数据。",
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
+  "app.errorAtLine": "第 {line} 行：{message}",
+  "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.sent": "应用已发送：{name}",
   "app.openLinkTitle": "打开应用中的链接？",

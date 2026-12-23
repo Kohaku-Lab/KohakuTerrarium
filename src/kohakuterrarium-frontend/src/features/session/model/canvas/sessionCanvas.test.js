@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
 vi.mock("@/features/canvas/store/pearlsApi", () => ({
-  pearlsAPI: { session: vi.fn(), list: vi.fn(), make: vi.fn() },
+  pearlsAPI: { session: vi.fn(), list: vi.fn(), make: vi.fn(), failed: vi.fn() },
 }))
 
+import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { useCodePin } from "@/features/chat/markdown/codePin"
 import { provideSessionCanvas } from "./sessionCanvas.js"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
@@ -61,8 +62,8 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     _browsedBranchByTab: {},
   })
   const instance = ref({ id: "g1", creatures })
-  let ctx, canvas, pin
-  const Pin = { setup: () => ((pin = useCodePin()), () => null) }
+  let ctx, canvas, pin, host
+  const Pin = { setup: () => ((pin = useCodePin()), (host = usePearlHost()), () => null) }
   const Host = defineComponent({
     setup() {
       ctx = provideSessionV2(createSessionV2({ instance, instanceId: ref("g1"), chat }))
@@ -78,7 +79,7 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
     vi.advanceTimersByTime(200)
     await flushPromises()
   }
-  return { ctx, canvas, chat, instance, made, pin }
+  return { ctx, canvas, chat, instance, made, pin, host }
 }
 
 describe("session canvas", () => {
@@ -103,6 +104,31 @@ describe("session canvas", () => {
     await flushPromises()
     expect(canvas.active.value.key).toBe("pearl:lead:w1")
     expect(Object.keys(wanted.bySession)).toEqual(["g2"])
+  })
+
+  it("tells what fails in a page of the conversation, as long as it shows its newest messages", async () => {
+    pearlsAPI.failed.mockResolvedValue(true)
+    const { chat, host } = await open()
+    let digest = "one"
+    const errors = host.errorsOf(
+      () => "root",
+      "w1",
+      () => digest,
+    )
+    const fail = async () => {
+      errors.failed({ message: "x", line: 1, sent: false })
+      await vi.advanceTimersByTimeAsync(400)
+      return pearlsAPI.failed.mock.calls
+    }
+    const told = [{ session: "g1", creature: "c1" }, "w1", "latest", [{ message: "x", line: 1 }]]
+    expect(await fail()).toEqual([told])
+    expect(errors.told()).toBe(true)
+    digest = "two"
+    expect(errors.told()).toBe(false)
+    chat._browsedBranchByTab.root = true
+    expect(await fail()).toHaveLength(1)
+    chat._browsedBranchByTab = {}
+    expect(await fail()).toEqual([told, told])
   })
 
   it("opens for the first pearl only, and only while the side is free", async () => {

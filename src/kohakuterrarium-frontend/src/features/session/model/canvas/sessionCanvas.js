@@ -12,6 +12,7 @@ import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { findWidgetMessage } from "@/features/chat/widgets/widgetHost"
 import { canvasEntries } from "@/features/session/model/canvas/canvasEntries"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
+import { createPageErrors } from "@/features/canvas/store/pageErrors"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { localKey, pearlKey, usePearlStore } from "@/features/canvas/store/pearls"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
@@ -89,6 +90,27 @@ export function provideSessionCanvas(ctx, { phone }) {
     }
   }
 
+  const reporter = createPageErrors()
+  onBeforeUnmount(reporter.flush)
+
+  /** The script errors of a page whose latest version, `versionId()`, runs on the canvas. */
+  function errorsOf({ scope, pearl_id }, versionId) {
+    return reporter.of(pearl_id, () => {
+      const id = versionId()
+      return id && isLive.value ? { scope, versionId: id, document: id } : null
+    })
+  }
+
+  /** The same for a page drawn in the conversation `tab()`, with the text `digest()`. */
+  function chatErrorsOf(tab, pearlId, digest) {
+    return reporter.of(pearlId, () => {
+      const creature = creatureOf(tab())
+      if (!pearls.recorded(creature) || !canRestore({ creature })) return null
+      const { session, creature: id } = pearls.lists[creature]
+      return { scope: { session, creature: id }, versionId: "latest", document: digest() }
+    })
+  }
+
   const settled = ref(false)
   const canvas = {
     pearls,
@@ -102,6 +124,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     showWidget,
     isLive,
     canRestore,
+    errorsOf,
     tabOf,
   }
   provide(KEY, canvas)
@@ -109,6 +132,7 @@ export function provideSessionCanvas(ctx, { phone }) {
   providePearlHost({
     store: pearls,
     creatureOf,
+    errorsOf: chatErrorsOf,
     open: (creature, pearlId, versionId) => show(pearlKey(creature, pearlId), versionId),
   })
   openWhenFirst(ctx, canvas, loadPearls(ctx, pearls, tabOf), phone)

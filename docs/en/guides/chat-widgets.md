@@ -238,6 +238,11 @@ A message the tool is not waiting for reaches the agent as an ordinary
 tool call returns the first matching message instead, or a script error the
 app hit while the call was waiting.
 
+A page that fails shows its script errors in one line above it; a click opens the
+list. The creature that made the page reads them, with their line in its source,
+together with the next message: each once, at most five of a version, only of the
+newest version, and marked as untrusted. Nobody is woken for them.
+
 ### Sandbox and network
 
 - The frame is `sandbox="allow-scripts allow-forms"`: an opaque origin, so

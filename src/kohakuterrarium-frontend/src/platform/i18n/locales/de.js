@@ -953,6 +953,8 @@ export default {
   "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
+  "app.errorAtLine": "Zeile {line}: {message}",
+  "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
   "app.sent": "App hat gesendet: {name}",
   "app.openLinkTitle": "Link aus der App öffnen?",

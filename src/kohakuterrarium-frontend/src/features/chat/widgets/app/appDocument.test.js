@@ -72,6 +72,36 @@ describe("kt.app frame document", () => {
     expect(doc).not.toContain("<script>")
   })
 
+  it.each([true, false])(
+    "counts the line of an error in the app's own document (pointable: %s)",
+    (pointable) => {
+      const html = "<p>x</p>\n<script>\nboom()\n</script>"
+      const doc = buildSrcdoc({ html, hosts: [], init: { title: "a\nb" }, theme: null, pointable })
+      const lineno = doc.slice(0, doc.indexOf("boom()")).split("\n").length
+      expect(lineno).toBeGreaterThan(3)
+      const posted = []
+      const listeners = {}
+      const win = { addEventListener: (name, fn) => (listeners[name] = fn) }
+      const script = doc.split("<script>").at(-2).split("</script>")[0]
+      const page = { documentElement: { style: { setProperty() {} } } }
+      new Function("window", "parent", "document", "ResizeObserver", script)(
+        win,
+        { postMessage: (message) => posted.push(message) },
+        page,
+        undefined,
+      )
+      const errors = () =>
+        posted.filter((one) => one.method === "kt/error").map((one) => one.params)
+      listeners.error({ message: "boom is not defined", lineno })
+      listeners.error({ message: "Script error.", lineno: 0 })
+      listeners.error({ message: "ResizeObserver loop completed with undelivered notifications." })
+      expect(errors()).toEqual([
+        { message: "boom is not defined", line: 3 },
+        { message: "Script error.", line: 0 },
+      ])
+    },
+  )
+
   it("theme CSS keeps only --kt-* variables without markup", () => {
     const css = themeCss({
       scheme: "light",

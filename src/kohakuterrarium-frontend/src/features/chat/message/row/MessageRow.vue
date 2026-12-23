@@ -430,7 +430,14 @@ const widgetHost = makeWidgetHost({
   tab: () => messageTab.value,
   eventId: props.message.eventId,
   canvas: canvasStore,
-  extra: { origin: markdownOrigin },
+  extra: {
+    origin: markdownOrigin,
+    pageErrors: pearlHost?.errorsOf?.(
+      () => messageTab.value,
+      props.message.eventId,
+      () => widgetView.value?.spec?.sha256 || "",
+    ),
+  },
 })
 
 // Inline UI sends use the host's user-message transport when it has one.

@@ -605,6 +605,7 @@ class TerrariumRuntimeAdapter:
                 | "read_pearl_content"
                 | "restore_pearl"
                 | "save_pearl"
+                | "report_page_errors"
                 | "make_pearl"
             ):
                 body = dict(msg.body)

@@ -138,12 +138,16 @@ describe("kt.app host bridge", () => {
   it("script errors show; they reach the agent only while a tool waits", () => {
     const idle = setup()
     idle.send("kt/error", { message: "boom", line: 3 }, undefined)
-    expect(idle.hooks.onError).toHaveBeenCalledWith("boom")
+    expect(idle.hooks.onError).toHaveBeenCalledWith("boom", 3, false)
     expect(idle.host.send).not.toHaveBeenCalled()
 
     const waiting = setup({ widget: { awaiting: true } })
     waiting.send("kt/error", { message: "boom", line: 3 }, undefined)
     expect(waiting.host.send).toHaveBeenCalledWith(APP_ERROR, { message: "boom", line: 3 }, "app")
+    expect(waiting.hooks.onError).toHaveBeenCalledWith("boom", 3, true)
+
+    waiting.send("kt/error", { message: "odd", line: "<b>" }, undefined)
+    expect(waiting.hooks.onError).toHaveBeenLastCalledWith("odd", 0, true)
   })
 
   it("a frame without a host refuses kt.send", () => {
