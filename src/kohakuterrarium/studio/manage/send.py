@@ -12,6 +12,7 @@ from kohakuterrarium.studio.sessions import topology
 from kohakuterrarium.terrarium.service.direct import (
     answer_question,
     find_question,
+    question_of,
     send_direct,
 )
 
@@ -40,7 +41,8 @@ async def send(
         )
     engine = as_engine(service)
     try:
-        question = find_question(engine, to)
+        # The id alone says which question it is; an address may stand before it.
+        question = find_question(engine, to.rpartition("/")[2])
     except NotFoundError:
         question = None
     if question is not None:
@@ -68,8 +70,15 @@ async def send(
         )
         return Outcome(f"Sent to #{target.channel} in {target.name}.", did=did)
     creature = target.creature
+    asks = question_of(creature)
     busy = (creature.turn_status() or {}).get("state") == "running"
     await speak(engine, caller, creature, text)
+    if asks is not None and not asks.is_approval:
+        return Outcome(
+            f"{creature.name} in {target.name} reads it later: it still waits for the "
+            f"answer to {asks.id}: {asks.text} To answer, send to {asks.id}.",
+            did=did,
+        )
     when = "reads it during its current turn" if busy else "has it"
     return Outcome(
         f"{creature.name} in {target.name} {when}. You are woken when the "
