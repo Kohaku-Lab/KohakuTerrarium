@@ -118,6 +118,11 @@ for i in itertools.count():
 """
 
 
+@pytest.fixture(autouse=True)
+def _english(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "C.UTF-8")
+
+
 def _printer(folder: Path) -> str:
     """The bracket call that runs :data:`PRINTER`."""
     path = folder / "printer.py"
