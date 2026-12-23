@@ -3,10 +3,14 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 
 const listPackages = vi.hoisted(() => vi.fn())
-vi.mock("@/features/catalog/store/marketplaceApi", () => ({ marketplaceAPI: { listPackages } }))
+const refresh = vi.hoisted(() => vi.fn(async () => ({})))
+const installed = vi.hoisted(() => ({ list: vi.fn(async () => []), update: vi.fn() }))
+vi.mock("@/features/catalog/store/marketplaceApi", () => ({
+  marketplaceAPI: { listPackages, refresh },
+}))
 vi.mock("@/platform/api/api", () => ({
-  packagesAPI: { list: vi.fn(async () => []) },
-  registryAPI: {},
+  packagesAPI: { list: installed.list },
+  registryAPI: { update: installed.update },
 }))
 
 const openWorkspace = vi.hoisted(() => vi.fn())
@@ -39,6 +43,48 @@ it("says why the marketplace does not load, and not that nothing matches", async
   await flushPromises()
   expect(nothing().isVisible()).toBe(true)
   w.unmount()
+})
+
+it("updates a package on its card, marks a withdrawn one, and names the source that is silent", async () => {
+  const entry = (name, tag, yanked = false) => ({
+    ...{ name, description: "" },
+    versions: [{ tag, yanked, fits: true }],
+  })
+  const packages = [entry("biome", "v2.0.0"), entry("gone", "v1.0.0", true)]
+  const sources = [
+    { alias: "default", url: "https://a.test/r.yaml" },
+    { alias: "Club", url: "https://b.test/r.yaml" },
+  ]
+  const unanswered = [{ ...sources[1], error: "404" }]
+  listPackages.mockResolvedValue({ packages, sources, unanswered })
+  // Installed under a name of its own.
+  const mine = { name: "my-biome", manifest_name: "biome", version: "1.4.0" }
+  installed.list.mockResolvedValue([mine])
+  const w = shallowMount(CatalogTab, { global: { stubs: { CatalogCard: false } } })
+  await flushPromises()
+  const [biome, gone] = w.findAll(".card")
+  expect(biome.find("[data-test=card-installed]").text()).toContain("1.4.0")
+  expect(gone.find("[data-test=card-withdrawn]").exists()).toBe(true)
+  expect(gone.text()).toContain("Install")
+
+  installed.update.mockImplementation(async () => {
+    installed.list.mockResolvedValue([{ ...mine, version: "2.0.0" }])
+    return { message: "ok" }
+  })
+  await biome.find("[data-test=card-update]").trigger("click")
+  await flushPromises()
+  expect(installed.update).toHaveBeenCalledWith("my-biome")
+  expect(biome.find("[data-test=card-update]").exists()).toBe(false)
+  expect(biome.find("[data-test=card-installed]").text()).toContain("2.0.0")
+
+  const silent = () => w.find("[data-test=library-unanswered]")
+  expect(silent().text()).toContain("1 of 2 sources did not answer: Club")
+  expect(silent().text()).not.toContain("b.test")
+  listPackages.mockResolvedValue({ packages, sources, unanswered: [] })
+  await silent().find("[data-test=library-retry]").trigger("click")
+  await flushPromises()
+  expect(silent().exists()).toBe(false)
+  installed.list.mockResolvedValue([])
 })
 
 it("goes to Studio with the linked folder, and stays when it cannot be opened", async () => {

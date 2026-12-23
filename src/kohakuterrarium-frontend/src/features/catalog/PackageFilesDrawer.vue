@@ -8,7 +8,7 @@
                height so the editor still gets the bulk of the
                viewport), 256px sidebar on >=sm. -->
           <div class="w-full sm:w-64 shrink-0 max-h-40 sm:max-h-none border-b sm:border-b-0 sm:border-r border-warm-200 dark:border-warm-700 sm:pr-2 overflow-y-auto">
-            <div class="text-[11px] text-warm-400 mb-2">{{ t("registry.editFilesCount", { n: editableFiles.length }) }}</div>
+            <div class="text-[12px] text-warm-400 mb-2">{{ t("registry.editFilesCount", { n: editableFiles.length }) }}</div>
             <ul class="space-y-0.5">
               <li v-for="f in editableFiles" :key="f.path">
                 <button class="w-full text-left text-[12px] px-2 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800" :class="{ 'bg-warm-100 dark:bg-warm-800 font-medium': currentFile === f.path }" @click="openFile(f.path)">
@@ -27,7 +27,7 @@
               <div class="flex items-center justify-between gap-2">
                 <span class="font-mono text-[12px] text-warm-500 truncate">{{ currentFile }}</span>
                 <div class="flex gap-2 items-center">
-                  <span v-if="dirty" class="text-[11px] text-amber-shadow dark:text-amber-light">{{ t("registry.editUnsaved") }}</span>
+                  <span v-if="dirty" class="text-[12px] text-amber-shadow dark:text-amber-light">{{ t("registry.editUnsaved") }}</span>
                   <el-button size="small" :loading="saving" :disabled="!dirty" type="primary" @click="save">{{ t("common.save") }}</el-button>
                 </div>
               </div>
