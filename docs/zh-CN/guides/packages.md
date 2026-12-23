@@ -369,11 +369,9 @@ KT_MARKETPLACE_CACHE_TTL=0 kt marketplace search   # bypass cache for this call
 
 ### 从应用里浏览
 
-桌面 / Web 应用的 **Settings → Extensions** 标签现在是双栏的
-“Catalog”视图：**Browse**（市场里的包，带 Install 按钮）和
-**Installed**（你的本地集合，带 Uninstall + “Update available”
-标记）。背后跑的是同一套 `@<name>` 安装流程，所以 CLI 里的
-`kt install @kt-biome` 和应用里点 Install 走的是同一条代码路径。
+网页界面与桌面应用的 **资源库** 页面有 **浏览**（市场，可以直接安装）、
+**已安装**（你的包，可以更新与卸载）与 **模块**（包带来的内容）。背后跑的是同一套 `@<name>` 安装流程，所以 CLI 里的
+`kt install @kt-biome` 和应用里点安装 走的是同一条代码路径。
 
 ## 发现类命令
 

@@ -257,11 +257,10 @@ compared with the latest, or restored, which adds it as a new version. The
 canvas opens by itself only for the first pearl and only when the side is free,
 and what was open is open again after a reload.
 
-Long code blocks no longer open canvas tabs by themselves, and file previews
-from `write` / `edit` / `multi_edit` show in the tool block. A pinned HTML
-block runs as an app with no bridge and no allowed hosts.
-`##canvas##` / `##artifact##` markers in assistant text still show for one
-more release.
+Code blocks stay in the chat, and the changes of `write`, `edit` and
+`multi_edit` show in the tool block. A pinned HTML block runs as an app with no
+bridge and no allowed hosts. `##canvas##` / `##artifact##` markers in assistant
+text are shown too; they are deprecated.
 
 ## For package authors
 

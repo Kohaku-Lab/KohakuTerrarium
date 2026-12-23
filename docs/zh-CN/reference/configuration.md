@@ -464,7 +464,7 @@ spawn:
   其他 Creature 生成的那只。没写的就用整个 KT 的值。
 - `limit`：只给这只 Creature 的数字，取代规则。特权 Creature 没有上限，会忽略它。
 
-整个 KT 的值在设置里 (网页的「智能体运行」、`kt ui` 的 Spawned creatures)，也可以用
+整个 KT 的值在设置里 (网页的「生物运行」、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json

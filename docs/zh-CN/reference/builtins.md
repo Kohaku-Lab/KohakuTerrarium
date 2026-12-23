@@ -156,11 +156,15 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### 互动与记忆
 
- **`ask_user`**：通过 stdin 向用户提问（仅限 CLI 或 TUI）。
-有状态。
+**`ask_user`**：在用户打开的界面里提出一个自由回答的问题，并等待回答。没有界面连着时立刻返回。
 
 - 参数：`question`（必填）、`placeholder`、`multiline`、
   `timeout_s`（默认不限）、`surface`（`chat` 或 `modal`）。
+
+**`show_card`**：显示一张卡片，可以带按钮，并返回按下的按钮。没有按钮、或只有链接的卡片不会等待。
+
+- 参数：`title`（必填）、`subtitle`、`icon`、`accent`、`body`（Markdown）、`fields`（`{label, value}`）、
+  `footer`、`actions`（`{id, label, style?, url?}`）、`wait_for_reply`、`timeout_s`。
 
  **`memory`**：Creature 的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每个 Creature 都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 
@@ -325,22 +329,41 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ## 用户命令
 
-可在输入模块内使用的 slash 命令。位于
-`src/kohakuterrarium/builtins/user_commands/`。
+Slash 命令位于 `src/kohakuterrarium/builtins/user_commands/`，作用于你正在对话的生物。插件与包会加入更多，
+例如 [`/goal`](../guides/goal.md)；[ktui](../guides/ktui.md#命令) 也有自己的命令。
 
 | 命令 | 别名 | 用途 |
 |---|---|---|
 | `/help` | `/h`, `/?` | 列出命令。 |
-| `/status` | `/info` | 模型、消息数、工具、jobs、compact 状态。 |
-| `/clear` | | 清除对话（session log 仍会保留历史）。 |
-| `/model [name]` | `/llm` | 显示目前模型或切换 profile。 |
-| `/compact` | | 手动压缩上下文。 |
-| `/regen` | `/regenerate`, `/retry` | 将上一轮 assistant 回应作为 sibling branch 重新执行。 |
-| `/edit <message_index> <new content>` | （无） | 编辑过去的 user message，并从该点作为新 branch 重跑。 |
-| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出或切换 regen/edit alternatives 的 live branch。新消息与恢复会话都会接着所选分支。 |
-| `/fork [event_id] [--name name]` | （无） | 将当前 session 复制成新的 `.kohakutr` 文件，用于探索替代路线。 |
-| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 查看或切换 plugin。 |
-| `/exit` | `/quit`, `/q` | 优雅退出。在 web 上可能需要 force 旗标。 |
+| `/status` | `/info` | 模型、消息数、工具、作业、压缩状态。 |
+| `/model [name]` | `/llm` | 显示当前的模型或切换。可以写 `provider/name[@variations]`。 |
+| `/settings` | `/config` | 打开设置：密钥、提供者、模型、MCP 服务器。 |
+| `/clear` | | 清除对话。会话的记录仍保留历史。 |
+| `/compact` | | 立刻压缩上下文。 |
+| `/regen` | `/regenerate`, `/retry` | 重新回答上一轮，成为新的分支。 |
+| `/edit <message_index> <new content>` | | 修改过去的用户消息，并从那里重新运行，成为新的分支。 |
+| `/branch [<turn> <branch_id>\|latest]` | `/br` | 列出一轮的分支或选择其中一个。新消息与恢复的会话都从所选的分支继续。 |
+| `/fork [event_id] [--name name]` | | 把会话复制成新的 `.kohakutr` 文件，当前这个不变。 |
+| `/btw <question>` | | 带着对话的上下文问一个旁支问题。问题与回答都不会进入对话。 |
+| `/btw --continue\|--open\|--stop <job_id>` | | 继续一个旁支问题（`--continue <job_id> <question>`）、再次显示，或停止它。 |
+| `/memory [name]` | `/scratchpad`, `/pad` | 显示或修改记忆：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`clear`。 |
+| `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切换插件。 |
+| `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 插件与工具和它们的选项：列出、切换、修改。 |
+| `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 显示或修改由提供者运行的工具的选项，只对这个会话有效。`--reset` 清除。 |
+| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 列出或切换程序式 skill。 |
+| `/<skill-name> [args]` | | 运行已启用的程序式 skill（没有同名命令时）。 |
+| `/system_prompt` | `/sysprompt`, `/system-prompt` | 显示模型实际收到的 system prompt。 |
+| `/triggers` | `/trigger` | 列出活动中的触发器。 |
+| `/workspace [path]` | `/pwd`, `/cwd` | 显示或切换工作目录。 |
+| `/env [filter]` | `/environment` | 列出环境变量。看起来像凭证的值会隐藏。 |
+| `/repair-images` | | 列出历史里丢失的图片，经你确认后替换。 |
+| `/jobs` | | 列出这只生物正在运行的作业。 |
+| `/channels` | | 列出这只生物所在的频道。 |
+| `/drives [list\|show\|create\|pause\|resume\|wake\|cancel\|progress]` | | 列出并修改 [Drive](../guides/programmatic-drive.md)。 |
+| `/spawn <recipe>` | | 从配置启动另一只生物。限特权生物。 |
+| `/start [name]` | | 启动已停止的生物。 |
+| `/stop [name]` | | 停止这只生物，或指定的生物。 |
+| `/exit` | `/quit`, `/q` | 离开。 |
 
 ---
 
