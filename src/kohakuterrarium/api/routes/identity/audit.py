@@ -27,9 +27,12 @@ from kohakuterrarium.studio.audit.finding import (
     OWNER,
     Finding,
 )
-from kohakuterrarium.studio.audit.report import on_node, report
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.host_api import is_loopback
+
+on_node = deferred("kohakuterrarium.studio.audit.report:on_node")
+report = deferred("kohakuterrarium.studio.audit.report:report")
 
 router = APIRouter(dependencies=[Depends(verify_admin_token)])
 

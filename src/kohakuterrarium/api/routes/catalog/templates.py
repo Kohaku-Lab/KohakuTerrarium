@@ -4,8 +4,11 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.studio.editors.codegen.init import get_codegen
-from kohakuterrarium.studio.editors.templates import import_block, render
+from kohakuterrarium.utils.deferred import deferred
+
+get_codegen = deferred("kohakuterrarium.studio.editors.codegen.init:get_codegen")
+import_block = deferred("kohakuterrarium.studio.editors.templates:import_block")
+render = deferred("kohakuterrarium.studio.editors.templates:render")
 
 router = APIRouter()
 

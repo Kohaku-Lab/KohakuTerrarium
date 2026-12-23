@@ -8,6 +8,7 @@ import pytest
 from fastapi import FastAPI, WebSocket
 from websockets.asyncio.client import connect
 
+from kohakuterrarium.api.remote_access import manager
 from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
@@ -223,6 +224,15 @@ async def test_the_way_ends_with_the_entrance_and_with_the_tunnel(remote_of):
 
 def _fixed():
     return _Way(temporary=False, reopens=True)
+
+
+async def test_a_start_with_nothing_to_reopen_makes_no_way(app, monkeypatch, tmp_path):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(manager, "all_ways", lambda folder: pytest.fail("ways made"))
+    remote = RemoteAccess(app, timing=QUICK)
+    await remote.reopen()
+    assert not remote.is_open
+    await remote.shut_down()
 
 
 async def test_a_fixed_address_comes_back_after_a_restart(remote_of):
