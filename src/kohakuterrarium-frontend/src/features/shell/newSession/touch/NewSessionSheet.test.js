@@ -28,6 +28,7 @@ import { configAPI, filesAPI, projectsAPI, sessionAPI } from "@/platform/api/api
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
 
+import { useAuthStore } from "@/platform/hosts/auth"
 import NewSessionSheet from "./NewSessionSheet.vue"
 
 const $ = (id) => document.querySelector(`[data-test='${id}']`)
@@ -133,6 +134,18 @@ describe("the phone's New session sheet", () => {
     expect(createSession).toHaveBeenCalledTimes(1)
     vi.unstubAllGlobals()
     _resetDensityForTests()
+  })
+
+  it("tells an account that installs nothing here whom to ask where no creature is", async () => {
+    configAPI.listCreatures.mockResolvedValue([])
+    useAuthStore().$patch({
+      capabilitiesByHost: { _same_origin: { multi_user: { enabled: true } } },
+      sameOriginUser: { id: 2, username: "tom", role: "user" },
+    })
+    await open()
+    await click($("new-who-more"))
+    await click($("new-kind-creature"))
+    expect($("new-who-sheet").textContent).toContain("Ask the person who runs this server")
   })
 
   it("keeps the text over the pickers, a failed start and a closed sheet", async () => {
