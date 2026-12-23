@@ -3,7 +3,8 @@
 ``watch_renderers`` subscribes to the output router; a renderer change that
 alters the visible tool set, or a renderer a plugin's prompt section depends
 on (``BasePlugin.prompt_renderers``), rebuilds the system prompt at once when
-idle, or at the next LLM request while a turn is running.
+idle, or at the next LLM request while a turn is running. Tools a plugin shows
+or hides for another reason, such as a changed setting, count at the next request.
 """
 
 from collections.abc import Iterator
@@ -91,6 +92,13 @@ class AgentToolGateMixin:
         self._prompt_refresh_pending = True
         if not getattr(self, "is_processing", False):
             self.apply_pending_prompt_refresh()
+
+    def follow_visible_tools(self) -> bool:
+        """Rebuild the system prompt if it was built for other tools than are visible."""
+        built_for = getattr(self, "_prompt_tool_key", None)
+        if built_for is not None and built_for != self._visible_tool_key():
+            self._prompt_refresh_pending = True
+        return self.apply_pending_prompt_refresh()
 
     def apply_pending_prompt_refresh(self) -> bool:
         """Rebuild the system prompt if a change left it stale."""

@@ -3,8 +3,21 @@
 from types import ModuleType
 
 from kohakuterrarium.studio.gems import ops as gems
-from kohakuterrarium.studio.node import audit, memory, owners, process, rights
-from kohakuterrarium.studio.node.attach import chat, events, file_watch, terminal
+from kohakuterrarium.studio.node import (
+    audit,
+    computer,
+    memory,
+    owners,
+    process,
+    rights,
+)
+from kohakuterrarium.studio.node.attach import (
+    chat,
+    events,
+    file_watch,
+    screen,
+    terminal,
+)
 from kohakuterrarium.studio.node.creature import runtime
 from kohakuterrarium.studio.node.files import actions as file_actions
 from kohakuterrarium.studio.node.sessions import (
@@ -28,9 +41,11 @@ from kohakuterrarium.terrarium.multi_node.group import node as group_parts
 
 _MODULES: tuple[ModuleType, ...] = (
     audit,
+    computer,
     chat,
     events,
     file_watch,
+    screen,
     terminal,
     file_actions,
     memory,

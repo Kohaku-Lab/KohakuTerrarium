@@ -34,8 +34,19 @@ export function useCanvasView() {
   const isPage = computed(
     () => active.value?.pearl?.kind === "page" || active.value?.local?.type === "html",
   )
+  const editing = computed(
+    () => !!active.value?.pearl && !older.value && !!canvas.pearls.drafts[active.value.key],
+  )
+  const canEdit = computed(
+    () =>
+      ["page", "doc", "code"].includes(active.value?.pearl?.kind) &&
+      !older.value &&
+      !editing.value &&
+      canvas.canRestore(active.value.pearl),
+  )
   const hasSource = computed(
     () =>
+      !editing.value &&
       (isPage.value ||
         active.value?.pearl?.kind === "doc" ||
         active.value?.local?.type === "markdown") &&
@@ -65,7 +76,7 @@ export function useCanvasView() {
   const actions = computed(() => {
     const entry = active.value
     if (!entry || entry.local?.type === "widget" || entry.local?.type === "ktui") return []
-    const running = isPage.value && !source.value && !comparing.value
+    const running = isPage.value && !editing.value && !source.value && !comparing.value
     return [
       running && { id: "reload", icon: "i-carbon-renew", label: t("pearl.reload") },
       running && { id: "fullscreen", icon: "i-carbon-maximize", label: t("pearl.fullscreen") },
@@ -123,6 +134,22 @@ export function useCanvasView() {
     }
   }
 
+  /** Start to change the text of the open pearl. */
+  async function edit() {
+    const { key, scope, pearl_id, latest, title } = active.value.pearl
+    try {
+      const { text, html } = await pearlsAPI.version(scope, pearl_id, latest.version_id)
+      if (!canvas.pearls.drafts[key])
+        canvas.pearls.setDraft(key, { basedOn: latest.version_id, title, content: text ?? html })
+    } catch (error) {
+      ElMessage.error(
+        t("pearl.loadFailed", {
+          error: error?.response?.data?.detail || error?.message || String(error),
+        }),
+      )
+    }
+  }
+
   function pearlBlob() {
     const { scope, pearl_id } = active.value.pearl
     return pearlsAPI.blob(scope, pearl_id, version.value.version_id)
@@ -176,6 +203,9 @@ export function useCanvasView() {
     active,
     version,
     older,
+    editing,
+    canEdit,
+    edit,
     hasSource,
     sourceLabel,
     actions,

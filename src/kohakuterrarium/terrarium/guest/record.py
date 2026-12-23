@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from kohakuterrarium.core.channel import generate_message_id
+from kohakuterrarium.core.channel import generate_message_id, short_id
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -94,18 +94,9 @@ class GuestRecord:
         self._store.save_channel_message(self.direct, row)
         return message_id
 
-    def save_heard(self, channel: str, sender: str, text: str, sender_id: str) -> None:
+    def save_heard(self, channel: str, message: dict[str, Any]) -> None:
         """Keep a channel message of a graph that has no session."""
-        self.memory.save_channel_message(
-            channel,
-            {
-                "sender": sender,
-                "sender_id": sender_id or None,
-                "content": text,
-                "message_id": generate_message_id(),
-                "ts": time.time(),
-            },
-        )
+        self.memory.save_channel_message(channel, {"ts": time.time(), **message})
 
     def end(self) -> Cursor:
         """The point after everything recorded so far."""
@@ -154,14 +145,17 @@ class GuestRecord:
     def _message(self, channel: str, row: dict) -> dict[str, Any]:
         direct = channel == self.direct
         sender_id = row.get("sender_id") or ""
+        message_id = row.get("message_id") or ""
         return {
-            "id": row.get("message_id") or "",
+            "id": message_id,
+            "ref": None if direct else short_id(message_id),
             "ts": float(row.get("ts") or 0.0),
             "channel": None if direct else channel,
             "from": row.get("sender") or "",
             "to": (row.get("metadata") or {}).get("to") if direct else None,
             "text": render_content_text(row.get("content")),
             "reply_to": row.get("reply_to"),
+            "quote": row.get("quote"),
             "own": sender_id == self.creature.creature_id,
         }
 

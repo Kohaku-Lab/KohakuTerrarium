@@ -13,7 +13,7 @@ vi.mock("@/platform/api/api", () => ({
 }))
 
 import SessionBar from "@/features/session/bar/SessionBar.vue"
-import ChannelMembers from "@/features/session/chat/ChannelMembers.vue"
+import MembersPanel from "@/features/room/members/MembersPanel.vue"
 import ConversationRail from "@/features/session/chat/ConversationRail.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
 import AgentsWidget from "@/features/session/dock/widgets/AgentsWidget.vue"
@@ -35,7 +35,7 @@ const instance = {
 const PLACES = {
   ConversationRail: [ConversationRail, (n) => `[data-test="switch-${n}"]`],
   ConversationStrip: [ConversationStrip, (n) => `[data-test="switch-${n}"]`],
-  ChannelMembers: [ChannelMembers, (n) => `[data-test="member-${n}"]`],
+  MembersPanel: [MembersPanel, (n) => `[data-test="member-${n}"]`],
   AgentsWidget: [AgentsWidget],
   AgentsTable: [AgentsTable, (n) => `[data-test="status-agent-${n}"]`],
 }

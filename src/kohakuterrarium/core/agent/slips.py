@@ -1,5 +1,6 @@
 """Slips of a running agent: kept until the next model request, then placed."""
 
+from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
@@ -11,7 +12,15 @@ from kohakuterrarium.core.memory.slips import (
     note_slips,
 )
 from kohakuterrarium.core.memory.kept.notes import kept_of
-from kohakuterrarium.core.slips.model import SLIP_EVENT, Pair, Slip
+from kohakuterrarium.core.slips.model import (
+    SLIP_EVENT,
+    Pair,
+    Slip,
+    slip_from_info,
+)
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 class AgentSlipsMixin:
@@ -19,6 +28,8 @@ class AgentSlipsMixin:
 
     def _init_slips_state(self) -> None:
         self._waiting_slips: list[Slip] = []
+        # What the session holds of the waiting slips.
+        self._saved_slips: list[dict[str, Any]] = []
 
     def add_slip(
         self,
@@ -28,13 +39,15 @@ class AgentSlipsMixin:
         key: str | None = None,
         in_summary: bool = False,
         meta: dict[str, Any] | None = None,
+        lasting: bool = False,
     ) -> str:
         """Give the model ``text`` with its next request; return the slip's id.
 
         It stands before a user message that is not answered yet, else behind the
         newest tool results. It starts no turn: without a request it waits for the
         next message. A waiting slip of the same ``source`` and ``key`` is
-        replaced, and one written on a branch that is left is dropped.
+        replaced, and one written on a branch that is left is dropped. A
+        ``lasting`` one waits in the session also while the agent is not running.
         """
         slip = Slip(
             text=text.strip("\n"),
@@ -43,6 +56,7 @@ class AgentSlipsMixin:
             in_summary=in_summary,
             meta=dict(meta or {}),
             pair=self._slip_pair(),
+            lasting=lasting,
         )
         self._waiting_slips = [
             other
@@ -50,14 +64,62 @@ class AgentSlipsMixin:
             if key is None or (other.source, other.key) != (source, key)
         ]
         self._waiting_slips.append(slip)
+        self._save_waiting_slips()
         return slip.id
+
+    def waiting_slip(self, source: str, key: str) -> Slip | None:
+        """The slip of ``source`` and ``key`` that still waits."""
+        return next(
+            (s for s in self._waiting_slips if (s.source, s.key) == (source, key)),
+            None,
+        )
 
     def withdraw_slip(self, slip_id: str) -> bool:
         """Take back a slip that still waits; false once it is placed or dropped."""
         kept = [slip for slip in self._waiting_slips if slip.id != slip_id]
         found = len(kept) < len(self._waiting_slips)
         self._waiting_slips = kept
+        self._save_waiting_slips()
         return found
+
+    def _slips_key(self) -> str:
+        return f"{self.config.name}:waiting_slips"
+
+    def _save_waiting_slips(self) -> None:
+        """Keep the lasting slips that wait in the session."""
+        store = getattr(self, "session_store", None)
+        rows = [
+            {**slip.payload(), "pair": list(slip.pair) if slip.pair else None}
+            for slip in self._waiting_slips
+            if slip.lasting
+        ]
+        if store is None or rows == self._saved_slips:
+            return
+        try:
+            store.state[self._slips_key()] = rows
+            self._saved_slips = rows
+        except Exception as e:  # noqa: BLE001 - it still reaches a running agent
+            logger.warning("Waiting slips not saved", error=str(e))
+
+    def load_waiting_slips(self) -> None:
+        """Let the slips wait again that ``session_store`` holds."""
+        try:
+            rows = self.session_store.state.get(self._slips_key()) or []
+        except KeyError:
+            rows = []
+        self._saved_slips = [row for row in rows if isinstance(row, dict)]
+        known = {slip.id for slip in self._waiting_slips}
+        for row in self._saved_slips:
+            slip = replace(
+                slip_from_info(str(row.get("slip_text") or ""), row),
+                pair=tuple(row["pair"]) if row.get("pair") else None,
+                lasting=True,
+            )
+            if slip.id not in known and (
+                slip.key is None or self.waiting_slip(slip.source, slip.key) is None
+            ):
+                self._waiting_slips.append(slip)
+        self._save_waiting_slips()
 
     def repeat_notes(self) -> None:
         """Give the notes again with the next message; the context lost them."""
@@ -77,7 +139,7 @@ class AgentSlipsMixin:
 
     async def before_model_request(self) -> None:
         """Bring the system prompt up to date and place what waits for the model."""
-        self.apply_pending_prompt_refresh()
+        self.follow_visible_tools()
         await self.refresh_kept_notes()
         self.place_slips()
 
@@ -99,6 +161,7 @@ class AgentSlipsMixin:
         for slip in placed:
             put_slip(messages[-1].role, messages[-1].metadata, slip)
             self._record_slip(slip)
+        self._save_waiting_slips()
         return placed
 
     def _carry_opening_slips(self, messages: list[Any]) -> int:

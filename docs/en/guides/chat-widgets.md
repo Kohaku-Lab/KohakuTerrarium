@@ -301,6 +301,9 @@ Each version has a card in the chat, except pictures that the message shows itse
 a pearl of its creature when the user opens it in the canvas: an HTML block a page, a Markdown block a
 document. The changes of `write`, `edit` and `multi_edit` show in the tool block.
 
+A user's change of a pearl wakes nobody. With the user's next message the creature reads one line that says
+which pearl changed and how much, with the changed lines when they are short.
+
 `##canvas##` / `##artifact##` markers in assistant text are shown too; they are deprecated.
 
 ## For package authors

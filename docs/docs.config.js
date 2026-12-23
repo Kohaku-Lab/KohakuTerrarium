@@ -51,6 +51,7 @@ const sidebarStructure = {
     "guides/mcp.md",
     "guides/mcp-server.md",
     "guides/browser.md",
+    "guides/computer-use.md",
     "guides/canvas.md",
     "guides/chat-widgets.md",
     "guides/ui-extensions.md",

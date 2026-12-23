@@ -1,0 +1,171 @@
+"""What a place offers: its state on this computer, and screens opened in it.
+
+A new place is one more :class:`Place`. Lists of steps, waiting, checks, the
+live view and take-over are built on :class:`Screen` and are the same everywhere.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol, runtime_checkable
+
+Region = tuple[int, int, int, int]
+Report = Callable[[str], None]
+
+READY = "ready"
+CAN_SET_UP = "can_set_up"
+SETTING_UP = "setting_up"
+NOT_HERE = "not_here"
+
+
+@dataclass(frozen=True)
+class PlaceState:
+    """Whether a place can be used here; ``reason`` is a stable code, ``detail`` the words."""
+
+    status: str
+    reason: str = ""
+    detail: str = ""
+    size_mb: int | None = None
+
+
+@dataclass(frozen=True)
+class Features:
+    """What screens of a place can do.
+
+    ``shared`` marks a place that exists once for the whole computer, such as a
+    phone: one creature uses it at a time. ``about`` tells the creature what kind of
+    computer it is. ``walled`` is false where programs reach the user's own files.
+    """
+
+    steps: frozenset[str]
+    windows: bool = True
+    words: bool = True
+    files: bool = True
+    shared: bool = False
+    about: str = ""
+    walled: bool = True
+
+
+@dataclass(frozen=True)
+class Desk:
+    """The computer of one creature in one session, and what it may reach."""
+
+    session: str
+    creature: str
+    folder: Path | None = None
+    network: bool = True
+    options: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class DeskInfo:
+    """A desk that is kept, running or not."""
+
+    place: str
+    id: str
+    session: str
+    creature: str
+    running: bool
+    size_bytes: int | None = None
+    created: str = ""
+
+
+@dataclass(frozen=True)
+class Window:
+    id: str
+    title: str
+    x: int
+    y: int
+    width: int
+    height: int
+    active: bool = False
+
+
+@dataclass(frozen=True)
+class Words:
+    """Text read from the screen and the box it stands in."""
+
+    text: str
+    x: int
+    y: int
+    width: int
+    height: int
+
+    @property
+    def center(self) -> tuple[int, int]:
+        return self.x + self.width // 2, self.y + self.height // 2
+
+
+@runtime_checkable
+class Screen(Protocol):
+    """One open connection to a screen. Failures raise ``ScreenError``."""
+
+    @property
+    def size(self) -> tuple[int, int]: ...
+
+    async def picture(
+        self, region: Region | None = None, *, pointer: bool = True
+    ) -> bytes:
+        """A PNG of the screen or a region, without any scaling."""
+        ...
+
+    async def view(self, *, fresh: bool = False) -> bytes | None:
+        """A JPEG for a person; ``None`` when nothing changed since the last one."""
+        ...
+
+    async def windows(self) -> list[Window]: ...
+
+    async def words(self, region: Region | None = None) -> list[Words]: ...
+
+    async def exists(self, path: str) -> bool: ...
+
+    async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        """Do one checked step; ``run`` answers with ``exit``, ``text`` and ``cut``."""
+        ...
+
+    async def let_go(self) -> None:
+        """Release every key and button that is still held."""
+        ...
+
+    async def close(self) -> None:
+        """End this connection; the desk goes on."""
+        ...
+
+
+@runtime_checkable
+class Place(Protocol):
+    """A kind of computer a creature can work at."""
+
+    id: str
+    features: Features
+
+    async def state(self) -> PlaceState: ...
+
+    async def set_up(self, report: Report) -> None:
+        """Make the place ready, telling ``report`` about each stage."""
+        ...
+
+    async def open(self, desk: Desk) -> Screen:
+        """Start the desk where it stopped, or a new one, and connect to it.
+
+        A further call for a running desk gives a second connection.
+        """
+        ...
+
+    async def stop(self, desk: Desk) -> None:
+        """Shut the desk down; its files and programs stay."""
+        ...
+
+    def desk_id(self, desk: Desk) -> str: ...
+
+    async def remove(self, desk_id: str) -> None:
+        """Delete a desk with everything in it; none of that name is no error."""
+        ...
+
+    async def clear(self) -> None:
+        """Delete every desk here and what ``set_up`` made."""
+        ...
+
+    async def desks(self, sizes: bool = True) -> list[DeskInfo]:
+        """The desks that are kept; without ``sizes`` the answer comes sooner."""
+        ...
