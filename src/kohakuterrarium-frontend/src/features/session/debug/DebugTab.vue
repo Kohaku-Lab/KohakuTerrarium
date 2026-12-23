@@ -45,15 +45,15 @@
         <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-7 px-3 rounded-md text-xs flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
       </nav>
       <template v-if="view !== 'prompt'">
-        <el-input v-model="query" size="small" class="!w-64" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
+        <el-input v-model="query" size="small" class="!w-64 min-w-24" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
         <el-select v-model="kind" size="small" class="!w-36" :placeholder="t('debug.allKinds')" clearable>
           <el-option v-for="k in kinds" :key="k" :label="k" :value="k" />
         </el-select>
         <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-40" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
           <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
         </el-select>
-        <span class="text-[11px] font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
-        <span v-if="view === 'logs'" class="flex items-center gap-1 text-[11px] text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
+        <span class="shrink-0 whitespace-nowrap text-[11px] font-mono text-warm-400">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
+        <span v-if="view === 'logs'" class="shrink-0 whitespace-nowrap flex items-center gap-1 text-[11px] text-warm-400"> <span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }} </span>
         <span v-if="view === 'trace'" class="text-[11px] text-warm-500 truncate">{{ t("debug.traceScope", { name: chat.activeTab ? tabLabel(chat.activeTab, chat._rootSourceName) : "—" }) }}</span>
       </template>
       <span class="flex-1" />

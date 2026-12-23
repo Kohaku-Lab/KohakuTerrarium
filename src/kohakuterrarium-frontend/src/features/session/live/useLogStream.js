@@ -10,14 +10,14 @@
  * socket.
  */
 
-import { onMounted, onUnmounted, ref } from "vue"
+import { onMounted, onUnmounted, ref, shallowRef, triggerRef } from "vue"
 
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const BUFFER_SIZE = 5000
 
 export function useLogStream({ autoConnect = true } = {}) {
-  const lines = ref(
+  const lines = shallowRef(
     /** @type {Array<{source: string, ts: string, level: string, module: string, text: string}>} */ ([]),
   )
   const connected = ref(false)
@@ -73,9 +73,8 @@ export function useLogStream({ autoConnect = true } = {}) {
           text: data.text || "",
         })
         // Circular trim
-        if (lines.value.length > BUFFER_SIZE) {
-          lines.value = lines.value.slice(-BUFFER_SIZE)
-        }
+        if (lines.value.length > BUFFER_SIZE) lines.value = lines.value.slice(-BUFFER_SIZE)
+        else triggerRef(lines)
       }
     }
 
