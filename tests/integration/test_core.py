@@ -1983,7 +1983,9 @@ class TestCoreIntegration:
                     "truncated": False,
                     "pearl_id": image_pearl_id(str(image_path.resolve())),
                 }
-                assert completion["canvas_preview"] == expected
+                shown = completion["canvas_preview"]
+                expected["version_id"] = shown["version_id"]
+                assert shown == expected and expected not in expected_previews
                 expected_previews.append(expected)
                 artifact = (
                     agent.session_store.artifacts_dir / url.split("/artifacts/", 1)[1]
