@@ -5,6 +5,7 @@ from math import isfinite
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.words import say
 
 NUMBERS = {"int": int, "float": float, "number": float}
 TEXTS = ("string", "text")
@@ -22,11 +23,14 @@ def field(key: str, spec: dict, value: Any) -> dict:
     hint = plain(spec.get("doc") or spec.get("description"), 160)
     made = {"name": key, "label": key, "value": shown(spec, value), "hint": hint}
     if kind in ("enum", "bool"):
-        values = ["on", "off"] if kind == "bool" else spec.get("values") or []
+        if kind == "bool":
+            values = [{"label": say(v), "value": v} for v in ("on", "off")]
+        else:
+            values = [str(v) for v in spec.get("values") or []]
         blank = [] if made["value"] else [""]
-        made |= {"control": "select", "options": [*blank, *map(str, values)]}
+        made |= {"control": "select", "options": [*blank, *values]}
     elif kind not in NUMBERS and kind not in TEXTS and not _is_words(spec):
-        made["label"] = f"{key} (json)"
+        made["label"] = say("{key} (json)", key=key)
     return made
 
 
@@ -62,10 +66,18 @@ def parse(spec: dict, text: str) -> Any:
     try:
         value = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise ValueError(f"not JSON: {exc.msg} at {exc.colno}") from None
+        raise ValueError(
+            say("not JSON: {why} at {at}", why=exc.msg, at=exc.colno)
+        ) from None
     wanted = {"list": list, "dict": dict, "object": dict}.get(kind)
     if wanted is not None and not isinstance(value, wanted):
-        raise ValueError(f"takes a JSON {'list' if wanted is list else 'object'}")
+        raise ValueError(
+            say(
+                say("takes a JSON list")
+                if wanted is list
+                else say("takes a JSON object")
+            )
+        )
     return value
 
 
@@ -82,8 +94,10 @@ def _number(kind: str, spec: dict, text: str) -> int | float:
         value = None
     fits = value is not None and isfinite(value) and (low is None or value >= low)
     if not fits or (high is not None and value > high):
-        what = "a whole number" if kind == "int" else "a number"
-        bounds = [f"from {low}" if low is not None else ""]
-        bounds.append(f"to {high}" if high is not None else "")
-        raise ValueError(" ".join(["takes", what, *filter(None, bounds)]))
+        what = say("takes a whole number") if kind == "int" else say("takes a number")
+        if low is not None:
+            what += " from {low}"
+        if high is not None:
+            what += " to {high}"
+        raise ValueError(say(what, low=low, high=high))
     return value

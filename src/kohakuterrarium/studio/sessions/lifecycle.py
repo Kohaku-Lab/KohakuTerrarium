@@ -34,6 +34,7 @@ from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-expor
     SessionListing,
     channel_row,
     now_iso,
+    with_root,
 )
 from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
@@ -443,7 +444,7 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     session_id = _reachable_part(service, session_id)
     session = await _present_session(service, session_id)
     absent = cluster_fold.absent_members(service, session_id)
-    session.creatures = [*session.creatures, *absent]
+    session.creatures = with_root([*session.creatures, *absent])
     return session
 
 

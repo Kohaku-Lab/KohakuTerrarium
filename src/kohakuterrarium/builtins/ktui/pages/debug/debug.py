@@ -14,6 +14,7 @@ from itertools import islice
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import KV, Code, TabStrip, Text
+from rich.cells import cell_len, set_cell_size
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
@@ -30,6 +31,7 @@ from kohakuterrarium.builtins.ktui.pages.debug.records import (
 from kohakuterrarium.builtins.ktui.pages.frame import HEAD, ListDetail
 from kohakuterrarium.builtins.ktui.palette.entry import Entry as ListEntry
 from kohakuterrarium.builtins.ktui.servers import server_log, tail
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -47,7 +49,14 @@ LOG_SHOWN = 400
 EVENTS_READ = 1000
 READ_EVERY = 1.0
 BODY_MAX = 40_000
+# cells of a record's kind
 KIND = 7
+FIND = {
+    LOGS: "Find in logs",
+    EVENTS: "Find in events",
+    PROMPT: "Find in prompt",
+    TRACE: "Find in trace",
+}
 
 Groups = list[tuple[str, list[Record]]]
 
@@ -101,6 +110,11 @@ class DebugPage:
         if self.frame.shown and self._read():
             self._draw()
 
+    def relabel(self) -> None:
+        """The language of the user changed: what is listed is read again."""
+        self._version = None
+        self.frame.head(tabs=_tabs())
+
     def _lay_out(self, inside: bool) -> None:
         with self.shell.app.batch():
             self._drawn = None
@@ -141,7 +155,7 @@ class DebugPage:
             groups = self._records()
         except Exception as exc:
             logger.debug("debug view not read", view=self.view, error=str(exc))
-            why = f"unavailable: {one_line(str(exc), 200)}"
+            why = say("unavailable: {why}", why=one_line(str(exc), 200))
             version, groups = None, [(self._heading(), [Record("none", text=why)])]
         self._version, self._groups = version, groups
         return True
@@ -172,28 +186,35 @@ class DebugPage:
                 records = event_records(self._events())
             case _:
                 records = call_records(self._events())
-        empty = {EVENTS: "no events recorded", TRACE: "no tool calls yet"}
+        empty = {EVENTS: say("no events recorded"), TRACE: say("no tool calls yet")}
         return [
             (
                 self._heading(),
-                records or [Record("none", text=empty.get(self.view, "it is empty"))],
+                records
+                or [Record("none", text=say(empty.get(self.view, say("it is empty"))))],
             )
         ]
 
     def _heading(self) -> str:
-        return self.entry().view.name if self.view in OF_A_CREATURE else "this terminal"
+        return (
+            self.entry().view.name
+            if self.view in OF_A_CREATURE
+            else say("this terminal")
+        )
 
     def _logs(self) -> Groups:
         self.logs.unseen = 0
         lines, first = self.logs.numbered(LOG_SHOWN)
-        own = log_records(lines, first) or [Record("none", text="no log lines yet")]
-        groups = [("this terminal", own)]
+        own = log_records(lines, first) or [
+            Record("none", text=say("no log lines yet"))
+        ]
+        groups = [(say("this terminal"), own)]
         path = self._server_log()
         if path is not None:
             lines = tail(path, LOG_SHOWN)
             theirs = log_records(lines, 0, "server")
             # what this terminal says about the session comes last, nearest to the newest
-            groups.insert(0, (f"the KT server · {path}", theirs))
+            groups.insert(0, (say("the KT server · {path}", path=path), theirs))
         return groups
 
     def _server_log(self) -> Any:
@@ -226,7 +247,7 @@ class DebugPage:
 
     def _draw(self) -> None:
         record = self.record()
-        self.frame.head(active=VIEWS.index(self.view))
+        self.frame.head(tabs=_tabs(), active=VIEWS.index(self.view))
         self.frame.rows(
             [(title, [_row(r) for r in records]) for title, records in self._groups],
             record.id,
@@ -340,7 +361,7 @@ class DebugPage:
     async def _find(self) -> None:
         newest = list(reversed(self._all()))
         found = await self.shell.palette.pick(
-            f"Find in {self.view}", "reading the records…", lambda: _entries(newest)
+            say(FIND[self.view]), say("reading the records…"), lambda: _entries(newest)
         )
         if not self.frame.shown:
             return
@@ -352,11 +373,13 @@ class DebugPage:
 
 
 def _tabs() -> list[dict]:
-    return [{"label": view, "value": view} for view in VIEWS]
+    return [{"label": say(view), "value": view} for view in VIEWS]
 
 
 def _row(record: Record) -> ListEntry:
-    kind = f"{record.kind:<{KIND}} " if record.kind else ""
+    kind = ""
+    if record.kind:
+        kind = set_cell_size(record.kind, max(KIND, cell_len(record.kind))) + " "
     name = f"{record.time}  {kind}{record.text}" if record.time else record.text
     return ListEntry(name, action=record.id, icon=record.icon, tone=record.tone)
 
@@ -377,7 +400,10 @@ def _entries(records: list[Record]) -> list[ListEntry]:
 
 def _cut(text: str) -> str:
     left = len(text) - BODY_MAX
-    return f"{text[:BODY_MAX]}\n… {left} more characters" if left > 0 else text
+    if left <= 0:
+        return text
+    more = many(left, "… {n} more character", "… {n} more characters")
+    return f"{text[:BODY_MAX]}\n{more}"
 
 
 def _changed_at(path: Any) -> float:

@@ -16,6 +16,7 @@ from kohakuterrarium.builtins.ktui.tool_bodies import (
 )
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.view_state import Message
+from kohakuterrarium.builtins.ktui.words import say
 
 # How long a line that waits for the end of a reply is shown as a passing notice.
 TOLD_SECONDS = 12.0
@@ -71,9 +72,11 @@ class NoticeCells:
         spec = Cell(
             role="system",
             icon="↑",
-            title=f"{turns} older turns not shown",
-            detail="/older (or a click, or ctrl+↑ then l) loads them · /export saves all",
-            actions=[{"key": "l", "label": "load older", "value": "msg:older"}],
+            title=say("{turns} older turns not shown", turns=turns),
+            detail=say(
+                "/older (or a click, or ctrl+↑ then l) loads them · /export saves all"
+            ),
+            actions=[{"key": "l", "label": say("load older"), "value": "msg:older"}],
         )
         node = self.doc.add_mark(spec, turns, index)
         node.seal()
@@ -100,7 +103,10 @@ class NoticeCells:
 
     def _compact_start(self, round_num: int) -> None:
         if self._compacting is None:
-            label = f"compacting context · round {round_num} · you can keep chatting"
+            label = say(
+                "compacting context · round {round_num} · you can keep chatting",
+                round_num=round_num,
+            )
             self._compacting = self.app.live.add(Status(label=label, tone="attention"))
 
     def _compact_end(
@@ -109,12 +115,17 @@ class NoticeCells:
         if self._compacting is not None:
             self._compacting.remove()
             self._compacting = None
-        done = " · ".join(filter(None, (f"context compacted · round {round_num}", by)))
+        done = " · ".join(
+            filter(
+                None,
+                (say("context compacted · round {round_num}", round_num=round_num), by),
+            )
+        )
         if summary and not skipped:
             self._markdown_notice(done, summary, collapsed=True, late=True)
             return
         said = Text(
-            f"compaction skipped: {skipped}" if skipped else done,
+            say("compaction skipped: {skipped}", skipped=skipped) if skipped else done,
             tone="muted" if skipped else "accent",
         )
         self._seal_late(Cell(role="system", icon=None, children=[said]))

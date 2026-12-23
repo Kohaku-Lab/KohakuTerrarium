@@ -32,6 +32,7 @@ from kohakuterrarium.builtins.ktui.ui.values import (
     text,
     tone_of,
 )
+from kohakuterrarium.builtins.ktui.words import say
 
 STEP_MARKS = {
     "done": ("✓ ", "ok", {"tone": "muted"}),
@@ -189,7 +190,7 @@ def _picture(parent: Slot, src: str, caption: str) -> None:
     """An image (or what stands for one that cannot be drawn) over its caption. A source
     that is not a data URL or a local file is named, never opened."""
     if not is_safe_src(src):
-        parent.add(Text(f"[image: {caption or src}]"))
+        parent.add(Text(say("[image: {what}]", what=caption or src)))
         return
     box = parent.add(Stack(gap=0))
     for child in image_cell(src, caption).children:
@@ -234,7 +235,7 @@ def _compare(parent: Slot, node: dict, scope: dict) -> None:
 def _left_out(parent: Slot, node: dict, scope: dict) -> None:
     """A component that is wrong, once it is complete: while it streams it may be cut off."""
     if parent.ui is None or parent.ui.block.closed:
-        why = f"{node['what']} left out: {node['why']}"
+        why = say("{what} left out: {why}", what=node["what"], why=node["why"])
         runs = [{"text": "▲ ", "tone": "attention"}, {"text": why, "tone": "muted"}]
         parent.add(Text(spans=runs, hang=2))
 

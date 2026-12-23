@@ -170,7 +170,7 @@ kt ui attach [session] [flags]
 | `--daemon` | 啟動 | 在背景的 KT server 裡執行工作階段。`/exit` 只會離開，工作階段繼續；用 `kt ui attach` 回來。 |
 | `--url` | 啟動、`attach` | 要使用的 KT server。預設是 `kt serve` 執行的那個。 |
 | `--pwd`、`--last`、`--missing-images` | `resume` | 同 `kt resume`。 |
-| `--creature` | `attach` | 先聚焦的生物。 |
+| `--creature` | `attach` | 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--inline`、`--hybrid`、`--fullscreen` | 全部 | 這次執行的版面。 |
 
 ### `kt attach`
@@ -184,7 +184,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | 旗標 | 型別 | 預設 | 說明 |
 |---|---|---|---|
 | `--url` | str | `kt serve` 的 server | 要連線的 KT server。 |
-| `--creature` | str |（無）| 先聚焦的生物。 |
+| `--creature` | str |（無）| 先聚焦的生物（沒有指定時：root，否則特權生物，否則第一隻）。 |
 | `--mode` | `inline\|hybrid\|fullscreen` | 上次記住的 | 這次執行的版面。 |
 
 ### `kt setup`

@@ -197,7 +197,7 @@ Without a creature, the launcher opens.
 | `--daemon` | start | Run the session in the background KT server. `/exit` detaches and the session goes on; `kt ui attach` comes back to it. |
 | `--url` | start, `attach` | The KT server to use. Default: the one `kt serve` runs. |
 | `--pwd`, `--last`, `--missing-images` | `resume` | As `kt resume`. |
-| `--creature` | `attach` | Creature to focus first. |
+| `--creature` | `attach` | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--inline`, `--hybrid`, `--fullscreen` | all | Layout for this run. |
 
 ### `kt attach`
@@ -212,7 +212,7 @@ kt attach [session] [--url URL] [--creature NAME] [--mode inline|hybrid|fullscre
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--url` | str | `kt serve`'s server | KT server to connect to. |
-| `--creature` | str | (none) | Creature to focus first. |
+| `--creature` | str | (none) | Creature to focus first. Without it: root, else the privileged creature, else the first. |
 | `--mode` | `inline\|hybrid\|fullscreen` | the remembered one | Layout for this run. |
 
 ### `kt setup`

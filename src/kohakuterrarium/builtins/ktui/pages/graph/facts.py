@@ -15,9 +15,9 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, T
 from kohakuterrarium.builtins.ktui.pages.sections import Section
 from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
 from kohakuterrarium.builtins.ktui.spent import money
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.core.memory.model import SESSION
 from kohakuterrarium.llm.cost import add_cost, no_cost
-from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -40,12 +40,20 @@ def sentence(team: Team, at: Spot) -> str:
         return ""
     sends, listens = (team.does(at.column, d, at.channel) for d in (SEND, LISTEN))
     if sends and listens:
-        return f"{who} sends to and listens to #{at.channel}."
+        return say(
+            "{who} sends to and listens to #{channel}.", who=who, channel=at.channel
+        )
     if sends:
-        return f"{who} sends to #{at.channel} and does not listen."
+        return say(
+            "{who} sends to #{channel} and does not listen.",
+            who=who,
+            channel=at.channel,
+        )
     if listens:
-        return f"{who} listens to #{at.channel} and cannot send."
-    return f"{who} is not on #{at.channel}."
+        return say(
+            "{who} listens to #{channel} and cannot send.", who=who, channel=at.channel
+        )
+    return say("{who} is not on #{channel}.", who=who, channel=at.channel)
 
 
 def _reach(team: Team, cid: str, other: str | None) -> str:
@@ -53,12 +61,19 @@ def _reach(team: Team, cid: str, other: str | None) -> str:
     if other is not None and other != cid:
         if other in to:
             whom = team.names[other]
-            return f"{name} can message {whom} directly, and {whom} can answer."
-        return f"{name} cannot message {team.names.get(other, other)} directly."
+            return say(
+                "{name} can message {whom} directly, and {whom} can answer.",
+                name=name,
+                whom=whom,
+            )
+        whom = team.names.get(other, other)
+        return say("{name} cannot message {whom} directly.", name=name, whom=whom)
     if len(to) == len(team.names) - 1:
-        return f"{name} can message everyone here without a channel."
-    return (
-        f"{name} can message without a channel: {_list([team.names[c] for c in to])}."
+        return say("{name} can message everyone here without a channel.", name=name)
+    return say(
+        "{name} can message without a channel: {list}.",
+        name=name,
+        list=_list([team.names[c] for c in to]),
     )
 
 
@@ -75,13 +90,13 @@ def about(shell: "KtuiShell", team: Team, at: Spot) -> list[Section]:
     out.append((entry.view.name, _creature(shell, team, cid)))
     if notes := notes_in(entry):
         rows = [(_note_name(note), one_line(note["text"], 200)) for note in notes]
-        out.append(("Memory", rows))
+        out.append((say("Memory"), rows))
     return out
 
 
 def _note_name(note: dict) -> str:
     place = note["where"]
-    return note["name"] if place == SESSION else f"{note['name']} ({place})"
+    return note["name"] if place == SESSION else f"{note['name']} ({say(place)})"
 
 
 def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
@@ -95,13 +110,17 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
         usage, pct = entry.view.usage, entry.view.usage.context_pct()
         parts = [entry.view.name, state(shell, entry)[2]]
         if (away := absence_of(entry.creature)) is not None:
-            parts += [f"on {away.machine}"] + ([away.later] if away.later else [])
+            parts += [say("on {machine}", machine=away.machine)] + (
+                [away.later] if away.later else []
+            )
         elif guest_of(entry.creature) is not None:
-            parts.append(OUTSIDE)
+            parts.append(say(OUTSIDE))
         else:
             parts.append(_model(usage.model)[0])
-            parts += [f"context {pct}%"] if pct is not None else []
-            parts.append(f"{tokens(usage.tokens_in + usage.tokens_out)} tokens")
+            parts += [say("context {pct}%", pct=pct)] if pct is not None else []
+            parts.append(
+                say("{n} tokens", n=tokens(usage.tokens_in + usage.tokens_out))
+            )
         lines.append(" · ".join(parts))
         if at.row is None:
             wired = _wired(team, at.column)
@@ -112,23 +131,23 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
 
 
 def channel_rows(team: Team, name: str) -> Rows:
-    rows = [("for", team.channels[name])] if team.channels.get(name) else []
+    rows = [(say("for"), team.channels[name])] if team.channels.get(name) else []
     rows += [
-        ("sends", _list(team.on(name, SEND))),
-        ("listens", _list(team.on(name, LISTEN))),
-        ("created by", _maker(team, team.creators.get(name))),
+        (say("sends"), _list(team.on(name, SEND))),
+        (say("listens"), _list(team.on(name, LISTEN))),
+        (say("created by"), _maker(team, team.creators.get(name))),
     ]
-    return rows + ([("closed", CLOSED)] if name in team.closed else [])
+    return rows + ([(say("closed"), say(CLOSED))] if name in team.closed else [])
 
 
 def _maker(team: Team, cid: str | None) -> str:
-    return team.names.get(cid, cid) if cid else THE_USER
+    return team.names.get(cid, cid) if cid else say(THE_USER)
 
 
 def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     """Who created it, and how far its own team may grow."""
     parent, limits = team.parents.get(cid), growth.growth(shell.entries[cid].creature)
-    rows = [("created by", _maker(team, parent))]
+    rows = [(say("created by"), _maker(team, parent))]
     if limits is not None:
         rows += growth.rows(limits, len(team.below(cid)))
     return rows
@@ -137,35 +156,50 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     entry = shell.entries[cid]
     if (away := absence_of(entry.creature)) is not None:
-        rows = [("state", str(away)), ("machine", away.machine)]
-        rows += [("then", away.later)] if away.later else []
+        rows = [(say("state"), str(away)), (say("machine"), away.machine)]
+        rows += [(say("then"), away.later)] if away.later else []
         return rows + _wired(team, cid) + _origin(shell, team, cid)
     if guest_of(entry.creature) is not None:
-        rows = [("state", state(shell, entry)[2]), ("agent", OUTSIDE)]
+        rows = [(say("state"), state(shell, entry)[2]), (say("agent"), say(OUTSIDE))]
         return rows + _wired(team, cid) + _origin(shell, team, cid)
     usage = entry.view.usage
     model, provider = _model(usage.model)
     cost = usage.whole_cost()
     rows = [
-        ("state", state(shell, entry)[2]),
-        ("model", model),
-        ("provider", provider),
-        ("context", usage.context_words() or EMPTY),
-        ("prompt", f"{tokens(usage.tokens_in)} tokens, {tokens(usage.cached)} cached"),
-        ("completion", f"{tokens(usage.tokens_out)} tokens"),
+        (say("state"), state(shell, entry)[2]),
+        (say("model"), model),
+        (say("provider"), provider),
+        (say("context"), usage.context_words() or EMPTY),
+        (
+            say("prompt"),
+            say(
+                "{prompt} tokens, {cached} cached",
+                prompt=tokens(usage.tokens_in),
+                cached=tokens(usage.cached),
+            ),
+        ),
+        (say("completion"), say("{n} tokens", n=tokens(usage.tokens_out))),
     ]
-    rows += [("cost", money(cost, 3))] if any(cost.values()) else []
+    rows += [(say("cost"), money(cost, 3))] if any(cost.values()) else []
     if entry.view.queued_count:
-        rows.append(("queued", counted(entry.view.queued_count, "message")))
+        rows.append(
+            (
+                say("queued"),
+                many(entry.view.queued_count, "{n} message", "{n} messages"),
+            )
+        )
     return rows + _wired(team, cid) + _origin(shell, team, cid)
 
 
 def _wired(team: Team, cid: str) -> Rows:
     return [
-        ("sends", _list([f"#{c}" for c in team.channels if team.does(cid, SEND, c)])),
         (
-            "listens",
-            _list([f"#{c}" for c in team.channels if team.does(cid, LISTEN, c)]),
+            say("sends"),
+            _channels(team, cid, SEND),
+        ),
+        (
+            say("listens"),
+            _channels(team, cid, LISTEN),
         ),
     ]
 
@@ -179,15 +213,26 @@ def session(shell: "KtuiShell", team: Team, started: float) -> list[Section]:
     for usage in usages:
         add_cost(spent, usage.whole_cost())
     rows = [
-        ("open for", clock(time.monotonic() - started)),
-        ("running", _where(shell)),
-        ("tokens", tokens(prompt + out) + (f", {cached}% cached" if cached else "")),
+        (say("open for"), clock(time.monotonic() - started)),
+        (say("runs in"), _where(shell)),
+        (
+            say("tokens"),
+            (
+                say(
+                    "{count}, {cached}% cached",
+                    count=tokens(prompt + out),
+                    cached=cached,
+                )
+                if cached
+                else tokens(prompt + out)
+            ),
+        ),
     ]
-    rows += [("cost", money(spent, 3))] if any(spent.values()) else []
-    found: list[Section] = [("Session", rows)]
+    rows += [(say("cost"), money(spent, 3))] if any(spent.values()) else []
+    found: list[Section] = [(say("Session"), rows)]
     said = _latest(shell, team)
     if said:
-        found.append(("Latest on the channels", said))
+        found.append((say("Latest on the channels"), said))
     return found
 
 
@@ -224,8 +269,13 @@ def _text(content: Any) -> str:
     return str(content)
 
 
+def _channels(team: Team, cid: str, direction: str) -> str:
+    on = [f"#{c}" for c in team.channels if team.does(cid, direction, c)]
+    return ", ".join(on) or say("none")
+
+
 def _list(names: list[str]) -> str:
-    return ", ".join(names) or NOBODY
+    return ", ".join(names) or say(NOBODY)
 
 
 def _model(selector: str) -> tuple[str, str]:
@@ -235,9 +285,9 @@ def _model(selector: str) -> tuple[str, str]:
 
 def _where(shell: "KtuiShell") -> str:
     if not getattr(shell.engine, "keeps_running", False):
-        return "in this process"
+        return say("in this process")
     session = shell.engine.session
-    link = "connected" if session.connected else "reconnecting…"
+    link = say("connected" if session.connected else "reconnecting…")
     if not session.running:
-        link = "not running there"
+        link = say("not running there")
     return f"{session.base_url} · {link}"

@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 from rich.cells import cell_len, set_cell_size
 
+from kohakuterrarium.builtins.ktui.words import say
+
 COMMAND = "command"
 # cells before a row's name: KohakuTUI's fold mark, the chosen row's mark, the entry's
 MARKS = 6
@@ -16,7 +18,8 @@ MIN_NAME = 24
 @dataclass(frozen=True)
 class Entry:
     """``action`` is what choosing it does, ``<what>:<which>``; ``kind`` is the word at the
-    right end of its row; ``words`` find it too without being shown."""
+    right end of its row (``COMMAND`` for a command); ``words`` find it too without being shown.
+    """
 
     name: str
     about: str = ""
@@ -26,6 +29,10 @@ class Entry:
     tone: str | None = None
     words: str = ""
 
+    @property
+    def said_kind(self) -> str:
+        return say(COMMAND) if self.kind == COMMAND else self.kind
+
 
 def row(
     entry: Entry, value: str, width: int, chosen: bool = False, least: int = MIN_NAME
@@ -33,9 +40,10 @@ def row(
     """The entry as a list item filling ``width`` cells: the name (at least ``least`` of it),
     what it is (cut first when room is short), the kind at the right end. ``chosen`` shows
     without colours too."""
-    name = _cut(entry.name, max(least, width - MARKS - cell_len(entry.kind) - GAP))
+    word = entry.said_kind
+    name = _cut(entry.name, max(least, width - MARKS - cell_len(word) - GAP))
     room = width - MARKS - cell_len(name) - GAP
-    kind = entry.kind if cell_len(entry.kind) <= room else ""
+    kind = word if cell_len(word) <= room else ""
     about = _cut(entry.about, room - (cell_len(kind) + GAP if kind else 0))
     detail = about
     if kind:

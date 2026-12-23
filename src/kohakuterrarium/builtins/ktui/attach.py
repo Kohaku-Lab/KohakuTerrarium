@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import size_text
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
@@ -182,7 +183,7 @@ class ComposerHelper:
             return
         if self.shell.messages.editing is not None:
             self.shell.messages.editing = None
-            self.shell.app.notify("edit cancelled", "info")
+            self.shell.app.notify(say("edit cancelled"), "info")
             self.end_edit(show=False)
         if self._showing is not None and self.shell.composer is not None:
             self.shell.composer.update(value=self.drafts.get(key, ""))
@@ -280,14 +281,18 @@ class ComposerHelper:
             for entry in shell.entries.values():
                 name = entry.creature.name
                 if name.lower().startswith(query.lower()):
-                    items.append({"label": name, "value": name, "detail": "creature"})
+                    items.append(
+                        {"label": name, "value": name, "detail": say("creature")}
+                    )
         items += path_suggestions(self.root(), query)
         shell.composer.update(suggestions=items)
 
     async def _edit(self, text: str) -> None:
         edited = await asyncio.to_thread(self.shell.app.edit_text, text)
         if edited is None:
-            self.shell.app.notify("the editor did not save (set $EDITOR)", "warning")
+            self.shell.app.notify(
+                say("the editor did not save (set $EDITOR)"), "warning"
+            )
             return
         self.set_text(edited.rstrip("\n"))
         self.shell.composer.focus()
@@ -296,13 +301,13 @@ class ComposerHelper:
         """``/attach <path>``: a file for the next message."""
         raw = raw.strip().strip('"')
         if not raw:
-            self.shell.app.notify("usage: /attach <path>", "info")
+            self.shell.app.notify(say("usage: /attach <path>"), "info")
             return
         path = Path(raw).expanduser()
         if not path.is_absolute():
             path = self.root() / path
         if not path.is_file():
-            self.shell.app.notify(f"no file {raw}", "error")
+            self.shell.app.notify(say("no file {raw}", raw=raw), "error")
             return
         self.add(path)
 
@@ -314,12 +319,14 @@ class ComposerHelper:
     def paste_image(self) -> None:
         """alt+v: the clipboard's image, saved to a temporary file, as an attachment."""
         if ImageGrab is None:
-            self.shell.app.notify("pasting images needs Pillow", "warning")
+            self.shell.app.notify(say("pasting images needs Pillow"), "warning")
             return
         try:
             image = ImageGrab.grabclipboard()
         except Exception as exc:
-            self.shell.app.notify(f"no image on the clipboard ({exc})", "warning")
+            self.shell.app.notify(
+                say("no image on the clipboard ({why})", why=exc), "warning"
+            )
             return
         if isinstance(image, list):  # files copied in a file manager
             for name in image:
@@ -327,7 +334,7 @@ class ComposerHelper:
                     self.add(Path(name))
             return
         if image is None:
-            self.shell.app.notify("no image on the clipboard", "info")
+            self.shell.app.notify(say("no image on the clipboard"), "info")
             return
         fd, name = tempfile.mkstemp(suffix=".png", prefix="ktui-paste-")
         os.close(fd)

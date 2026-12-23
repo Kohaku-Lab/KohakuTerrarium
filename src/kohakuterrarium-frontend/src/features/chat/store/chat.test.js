@@ -333,6 +333,22 @@ describe("chat store — websocket ownership", () => {
     expect(rooted.url).toContain("/ws/sessions/graph_rooted/creatures/root/chat")
     expect(chat._rootSourceName).toBe("root")
     expect(chat.modelByTab.root.llmName).toBe("p/root")
+
+    chat.resetForRouteSwitch()
+    // Without a root the one the server names leads, wherever it stands in the list.
+    vi.spyOn(sessionAPI, "getActive").mockResolvedValueOnce({
+      session_id: "graph_led",
+      name: "led",
+      creatures: [
+        peer("aide"),
+        { ...peer("boss"), is_privileged: true, is_root: false },
+        { ...peer("chief"), is_privileged: true, is_root: true },
+      ],
+      channels: [],
+    })
+    chat.initForInstance(await useInstancesStore().fetchOne("graph_led"))
+    expect(chat.activeTab).toBe("chief")
+    expect(sockets[sockets.length - 1].url).toContain("/graph_led/creatures/chief/chat")
   })
 
   it("seeds capabilitiesByTab from the roster including the root alias copy", async () => {

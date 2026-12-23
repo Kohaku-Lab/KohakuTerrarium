@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
 from kohakuterrarium.builtins.ktui.models.offers import offer_items
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -56,7 +57,11 @@ def waiting(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=p.title,
             about=one_line(p.body, 120),
-            kind=f"needs you · {p.view.name}" if p.view.name else "needs you",
+            kind=(
+                say("needs you · {name}", name=p.view.name)
+                if p.view.name
+                else say("needs you")
+            ),
             action=f"waiting:{p.id}",
             icon="!",
             tone="attention",
@@ -72,16 +77,17 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
         if cid == shell.focus_id and shell.chrome.channel is None:
             continue
         busy = shell.is_busy(entry)
-        state = "working" if busy else "idle"
-        unread = f" · {entry.view.unread} new" if entry.view.unread else ""
+        state = say("working" if busy else "idle")
+        new = entry.view.unread
+        unread = f" · {say('{n} new', n=new)}" if new else ""
         what, icon = entry.view.usage.model or "?", "⚙" if busy else "●"
         if (guest := guest_of(entry.creature)) is not None:
-            state, what, icon = presence(guest), "outside KT", MARK
+            state, what, icon = presence(guest), say("outside KT"), MARK
         out.append(
             Entry(
                 name=entry.view.name,
                 about=f"{state}{unread} · {what}",
-                kind="creature",
+                kind=say("creature"),
                 action=f"creature:{cid}",
                 icon=icon,
             )
@@ -96,7 +102,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=str(item["label"]),
             about=str(item.get("detail") or ""),
-            kind="running",
+            kind=say("running"),
             action=str(item["value"]),
             icon=str(item.get("icon") or "⚙"),
         )
@@ -111,7 +117,7 @@ def channels(shell: "KtuiShell") -> list[Entry]:
         Entry(
             name=f"#{name}",
             about=one_line(graph.channels[name].description or "", 120),
-            kind="channel",
+            kind=say("channel"),
             action=f"channel:{name}",
         )
         for name in ChannelView.names(shell.engine, shell.focused)
@@ -137,7 +143,11 @@ def models(shell: "KtuiShell") -> list[Entry]:
     entry = shell.focused
     presets = shell.models.listed(entry).presets
     return [
-        _model(item, f"model for {entry.view.name}", f"model:{item['value']}")
+        _model(
+            item,
+            say("model for {name}", name=entry.view.name),
+            f"model:{item['value']}",
+        )
         for item in model_items(presets, model_id(entry.agent))
         if item["available"]
     ]
@@ -147,7 +157,7 @@ def offers(shell: "KtuiShell") -> list[Entry]:
     """What the providers list besides the models above: those without a preset, and those
     whose preset is behind the provider's facts."""
     entry = shell.focused
-    now, kind = model_id(entry.agent), f"model for {entry.view.name}"
+    now, kind = model_id(entry.agent), say("model for {name}", name=entry.view.name)
     out = []
     for got in shell.models.listed(entry).lists.values():
         new = [
@@ -163,7 +173,7 @@ def offers(shell: "KtuiShell") -> list[Entry]:
 def _model(item: dict[str, Any], kind: str, action: str) -> Entry:
     about = " · ".join(p for p in (item["group"], item["detail"]) if p)
     if item["current"]:
-        about = f"in use · {about}"
+        about = say("in use · {about}", about=about)
     return Entry(
         name=item["label"],
         about=about,
@@ -185,8 +195,8 @@ def plugins(shell: "KtuiShell") -> list[Entry]:
         out.append(
             Entry(
                 name=str(module["name"]),
-                about=" · ".join(p for p in ("on" if on else "off", about) if p),
-                kind="plugin",
+                about=" · ".join(p for p in (say("on" if on else "off"), about) if p),
+                kind=say("plugin"),
                 action=f"plugin:{module['name']}",
                 icon="✓" if on else "○",
             )
@@ -199,9 +209,10 @@ def settings(shell: "KtuiShell") -> list[Entry]:
     full = shell.mode == "fullscreen"
     return [
         Entry(
-            name=s.title,
-            about=s.about,
-            kind="settings",
+            name=say(s.title),
+            about=say(s.about),
+            kind=say("settings"),
+            words=s.title,
             action=f"settings:{s.id if full else s.listed}",
             icon="≡",
         )
@@ -215,7 +226,14 @@ def pages(shell: "KtuiShell") -> list[Entry]:
     if shell.mode != "fullscreen":
         return []
     return [
-        Entry(name=name, about=about, kind="page", action=f"page:{page}", icon="▤")
+        Entry(
+            name=say(name),
+            about=say(about),
+            kind=say("page"),
+            action=f"page:{page}",
+            icon="▤",
+            words=name,
+        )
         for name, about, page in PAGES
         if page != shell.chrome.page
     ]

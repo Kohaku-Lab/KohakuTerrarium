@@ -15,7 +15,9 @@ from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
 from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
 from kohakuterrarium.builtins.ktui.shell import KtuiShell
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
+from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     RENDERER_ENV,
     ktui_unavailable,
@@ -56,6 +58,7 @@ async def _attach_once(
     """One session: the exit code, what is said on leaving it, and where to go on
     (session, creature, draft). ``jumped``: from another session, shown before."""
     config = KtuiConfig.load()
+    config.speak()
     renderer = renderer or os.environ.get(RENDERER_ENV)
     if renderer:
         config.renderer = renderer
@@ -65,19 +68,34 @@ async def _attach_once(
         await session.open()
     except RemoteError as exc:
         await session.close()
-        print(f"cannot attach to {session_id} at {url}: {exc}", file=sys.stderr)
+        said = say(
+            "cannot attach to {session_id} at {url}: {why}",
+            session_id=session_id,
+            url=url,
+            why=exc,
+        )
+        print(said, file=sys.stderr)
         return 1, "", None
     creatures = list(session.creatures.values())
     focus = next((c for c in creatures if creature in (c.name, c.creature_id)), None)
     if focus is None:
         if creature:
             names = ", ".join(c.name for c in creatures)
-            print(
-                f"no creature {creature!r} in {session_id} ({names})", file=sys.stderr
+            said = say(
+                "no creature {name} in {session_id} ({names})",
+                name=repr(creature),
+                session_id=session_id,
+                names=names,
             )
+            print(said, file=sys.stderr)
             await session.close()
             return 1, "", None
-        focus = creatures[0]
+        # a server that does not mark the one to begin with is asked by the same rule
+        lead = root_id(as_member(c) for c in creatures)
+        focus = next(
+            (c for c in creatures if c.is_root),
+            next((c for c in creatures if c.creature_id == lead), creatures[0]),
+        )
 
     shell = KtuiShell(session.engine, focus.creature_id, config)
     shell.draft = draft
@@ -122,10 +140,12 @@ def attach_note(url: str, session_id: str) -> str:
     """What is said on leaving a session in a server: the command that attaches again."""
     # the server a bare ``kt attach`` finds needs no --url
     where = "" if server_url() == url else f" --url {url}"
-    return (
-        f"Detached; {session_id} keeps running at {url}. Back to it:\n"
-        f"  kt attach {session_id}{where}"
+    said = say(
+        "Detached; {session_id} keeps running at {url}. Back to it:",
+        session_id=session_id,
+        url=url,
     )
+    return f"{said}\n  kt attach {session_id}{where}"
 
 
 async def _choose(url: str, session_id: str | None) -> str | None:
@@ -133,10 +153,10 @@ async def _choose(url: str, session_id: str | None) -> str | None:
         return session_id
     sessions = await running_sessions(url)
     if not sessions:
-        print(
-            f"no running sessions at {url} (start one with `kt serve start`)",
-            file=sys.stderr,
+        said = say(
+            "no running sessions at {url} (start one with `kt serve start`)", url=url
         )
+        print(said, file=sys.stderr)
         return None
     if len(sessions) == 1:
         return str(sessions[0]["session_id"])
