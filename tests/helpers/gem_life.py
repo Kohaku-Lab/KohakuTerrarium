@@ -1,0 +1,179 @@
+"""A Gem in a real engine: scripted minds, a clock the test moves, a server's life."""
+
+import asyncio
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.studio.gems.host.host import GemHost
+from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.testing.clock import FakeClock
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium.testing.llm_seam import install_llm_seam
+
+MONDAY = datetime(2027, 1, 4, tzinfo=timezone.utc).timestamp()
+HOUR, DAY = 3600, 86400
+CREATURE = """\
+name: {name}
+system_prompt: You are {name}.
+tool_format: bracket
+pwd_guard: "off"
+input: {{type: none}}
+output: {{type: stdout}}
+tools:
+  - {{name: info, type: builtin}}
+  - {{name: ask_user, type: builtin}}
+plugins:
+  - {{name: permgate}}
+"""
+
+
+def call(tool: str, body: str = "", **args: str) -> str:
+    """A tool call in the bracket format."""
+    lines = [f"@@{key}={value}" for key, value in args.items()]
+    return "\n".join([f"[/{tool}]", *lines, *([body] if body else []), f"[{tool}/]"])
+
+
+class Minds:
+    """What all models of the test say; ``gem`` is the queue of the Gem's answers."""
+
+    def __init__(self) -> None:
+        self.gem: list = []
+        self.read: list[str] = []
+        self.prompts: list[str] = []
+        self.down = False
+        self.hold: asyncio.Event | None = None
+
+    def release(self) -> None:
+        """Let everybody think on whom ``hold`` stopped."""
+        self.hold.set()
+        self.hold = None
+
+    def answer(self, messages: list[dict]) -> str:
+        system, last = str(messages[0]["content"]), _last_user(messages)
+        if "Your life as a Gem" not in system:
+            return self._worker(last)
+        self.prompts.append(system)
+        self.read.append(last)
+        if self.down:
+            raise ConnectionError("the model is not reachable")
+        said = self.gem.pop(0) if self.gem else "Nothing to do."
+        return said(last) if callable(said) else said
+
+    @staticmethod
+    def _worker(last: str) -> str:
+        if "[direct from" not in last and "call the gem" not in last:
+            return "I went on." if "Question timed out" in last else "All done."
+        if "ask first" in last:
+            return call("ask_user", question="Blue or red?")
+        if "call the gem" in last:
+            return call("group_send", to="Ruby", message="please help me")
+        return "Work finished: 42."
+
+
+class Mind(ScriptedLLM):
+    def __init__(self, minds: Minds) -> None:
+        super().__init__()
+        self._minds = minds
+
+    def _find_entry(self, messages: list[dict]) -> ScriptEntry:
+        return ScriptEntry(self._minds.answer(messages))
+
+    async def chat(self, messages, **kwargs):
+        hold = self._minds.hold
+        if hold is not None and "Your life as a Gem" in str(messages[0]):
+            await hold.wait()
+        async for chunk in super().chat(messages, **kwargs):
+            yield chunk
+
+
+def _last_user(messages: list[dict]) -> str:
+    content = next(m["content"] for m in reversed(messages) if m["role"] == "user")
+    if isinstance(content, str):
+        return content
+    return " ".join(part.get("text", "") for part in content)
+
+
+class Life:
+    """A server's engine with its Gems, and the clock they live by."""
+
+    def __init__(self, folder: Path, clock: FakeClock) -> None:
+        self.folder = folder
+        self.clock = clock
+
+    async def begin(self) -> None:
+        sessions = self.folder / "sessions"
+        sessions.mkdir(exist_ok=True)
+        self.engine = Terrarium(session_dir=str(sessions), pwd=str(self.folder))
+        await self.engine.__aenter__()
+        self.service = LocalTerrariumService(self.engine)
+        self.restored = await restore_live_sessions(lambda _dir: self.service)
+        self.host = GemHost(self.service, Reach(session_dir=sessions), self.clock)
+        await self.host.start()
+
+    async def end(self) -> None:
+        await self.host.stop()
+        await self.engine.shutdown()
+
+    @property
+    def ruby(self):
+        return self.host.get("ruby")
+
+    async def settled(self) -> None:
+        """Wait until nobody thinks and every Gem waits for a time."""
+        quiet = 0
+        for _ in range(2000):
+            await asyncio.sleep(0.005)
+            states = [
+                (c.turn_status() or {}).get("state")
+                for c in self.engine.list_creatures()
+            ]
+            busy = any(
+                g._wake_task is not None and "waiting" not in states
+                for g in self.host.living()
+            )
+            calm = self.clock.waiters >= len(self.host.living())
+            quiet = quiet + 1 if calm and not busy and "running" not in states else 0
+            if quiet >= 4:
+                return
+        raise AssertionError(f"it does not settle: {states}")
+
+    async def pass_time(self, seconds: float) -> None:
+        await self.clock.advance(seconds, self.settled)
+
+    def wakes(self, since: float = 0) -> list[dict]:
+        entries = self.ruby.folder.diary.page(500)
+        return [e for e in entries[::-1] if e["started"] >= since]
+
+    async def creature(self, name: str, title: str = "") -> Any:
+        """A session of the user with one creature of that config."""
+        session = await lifecycle.start_creature(
+            self.service, config_path=str(self.folder / name), name=title or name
+        )
+        (creature,) = self.members(session.session_id)
+        return creature
+
+    def file_of(self, creature: Any) -> str:
+        """The name of a creature's session, running or saved."""
+        path = Path(self.engine._session_stores[creature.graph_id].path)
+        return normalize_session_stem(path)
+
+    def members(self, session_id: str) -> list[Any]:
+        return [c for c in self.engine.list_creatures() if c.graph_id == session_id]
+
+
+def new_life(folder: Path, monkeypatch: Any, start: float) -> tuple[Life, Minds]:
+    """A server that has not begun, with the creatures ``jewel`` and ``helper``."""
+    minds = Minds()
+    install_llm_seam(monkeypatch, lambda: Mind(minds))
+    register_group_hooks()
+    for name in ("jewel", "helper"):
+        (folder / name).mkdir()
+        text = CREATURE.format(name=name)
+        (folder / name / "config.yaml").write_text(text, encoding="utf-8")
+    return Life(folder, FakeClock(start)), minds
