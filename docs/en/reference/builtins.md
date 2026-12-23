@@ -836,7 +836,7 @@ Runnable methods: `.map(f)` (post-transform output),
 
 ## MCP surface
 
-Built-in MCP meta-tools (exposed when `mcp_servers` is configured):
+Built-in MCP meta-tools. A creature with MCP servers gets `mcp_list` and `mcp_call` by itself, and the resource tools when a server has resources; list the last two under `tools:`:
 
 - `mcp_list`: bounded server overview, per-server tool summaries, keyword search, or one tool's parameters and server instructions.
 - `mcp_call`: invoke a tool on a specific server.

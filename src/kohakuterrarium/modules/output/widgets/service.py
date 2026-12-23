@@ -23,6 +23,7 @@ from kohakuterrarium.modules.output.event import OutputEvent, Surface
 from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     LegacyWidgetsMixin,
+    nobody_answered,
 )
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.utils.logging import get_logger
@@ -312,6 +313,14 @@ class WidgetService(LegacyWidgetsMixin):
                 question = summarize_question(widget_id, record.spec, record.title)
                 return {**question, "count": len(ids)}
         return None
+
+    def unanswered(self) -> str:
+        """What to say of a waiting question that nobody is here to answer, or ``""``."""
+        question = None if self.attended else self.pending_question()
+        if question is None:
+            return ""
+        tool = question["tool"]
+        return nobody_answered(f"Allow tool: {tool}?" if tool else question["text"])
 
     async def open(
         self,

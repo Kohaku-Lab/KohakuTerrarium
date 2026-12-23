@@ -308,7 +308,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 ### 恢復
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`：
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`：
   建一個新引擎並認領已儲存的工作階段。
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
   恢復進運行中的引擎；回傳新的 `graph_id`。

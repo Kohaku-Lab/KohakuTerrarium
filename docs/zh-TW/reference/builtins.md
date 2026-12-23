@@ -667,7 +667,7 @@ Runnable 方法：`.map(f)` (輸出後處理)、`.contramap(f)` (輸入前處理
 
 ## MCP surface
 
-內建 MCP meta-tool (在 `mcp_servers` 設定時會暴露)：
+內建 MCP meta-tool。有 MCP 伺服器的生物會自動得到 `mcp_list` 與 `mcp_call`，伺服器有資源時也會得到兩個資源工具；最後兩個需列在 `tools:` 中：
 
 - `mcp_list`：有界的 server 概覽、單伺服器工具摘要、關鍵詞搜尋，或檢視單一工具的參數與 server instructions。
 - `mcp_call`：在指定 server 上呼叫 tool。

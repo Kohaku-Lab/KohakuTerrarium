@@ -48,8 +48,8 @@ tags:
 兩個 agent 包裝器，吃同樣的關鍵字參數：
 
 ```python
-await agent(config, *, engine=None, pwd=None, llm=None)   # -> AgentRunnable
-factory(config, *, engine=None, pwd=None, llm=None)       # -> AgentFactory
+await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
+factory(config, *, engine=None, pwd=None, llm=None, io="none")       # -> AgentFactory
 ```
 
 - `config`：`AgentConfig`、檔案系統路徑，或
@@ -61,6 +61,8 @@ factory(config, *, engine=None, pwd=None, llm=None)       # -> AgentFactory
 - `pwd`：生物的工作目錄 (不動全域 chdir)。
 - `llm`：profile 名稱、`LLMProfile` 或 provider 實例，文法同
   `Agent.build` / `Terrarium.add_creature`。
+- `io`：`"none"` (預設) 不啟動設定裡的輸入，`"headless"` 連輸出也靜音，
+  `"config"` 兩者都啟動。
 
 `agent(...)` 是**持久的**：立即啟動、對話跨呼叫累積、必須關閉
 (用 `async with`)。`factory(...)` 是**逐呼叫的**：每次呼叫一個

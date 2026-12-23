@@ -56,15 +56,16 @@ async def main(task: str) -> None:
     print(f"Task: {task}\n")
 
     async with (
-        await agent(make_writer_config()) as writer,
-        await agent(make_reviewer_config()) as reviewer,
+        await agent(make_writer_config(), io="headless") as writer,
+        await agent(make_reviewer_config(), io="headless") as reviewer,
     ):
-        # The transform frames each writer output as the reviewer's next task.
-        write_and_review = (
-            writer
-            >> (lambda text: f"Review this text:\n\n{text}\n\nIs it good enough?")
-            >> reviewer
-        )
+
+        def hand_over(text: str) -> str:
+            """Print the draft and make it the reviewer's next task."""
+            print(f"Writer: {text}\n")
+            return f"Review this text:\n\n{text}\n\nIs it good enough?"
+
+        write_and_review = writer >> hand_over >> reviewer
 
         round_num = 0
         async for feedback in write_and_review.iterate(task):

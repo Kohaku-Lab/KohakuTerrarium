@@ -83,6 +83,7 @@ class AgentTurnMixin:
                 raise TurnTimeoutError(
                     f"turn exceeded timeout={timeout}s "
                     f"(captured {len(result.text)} chars before interrupt)"
+                    + (f"; {result.error}" if result.error else "")
                 )
             if result.status == "error":
                 raise TurnError(result.error or "turn failed")
@@ -165,6 +166,7 @@ class AgentTurnMixin:
                 raise TurnTimeoutError(
                     f"drive turn exceeded timeout={timeout}s "
                     f"(captured {len(result.text)} chars before interrupt)"
+                    + (f"; {result.error}" if result.error else "")
                 )
             if result.status == "error":
                 raise TurnError(result.error or "drive turn failed")
@@ -359,6 +361,7 @@ class AgentTurnMixin:
         status = "ok"
         outcome: TurnOutcome | None = None
         env = None
+        unanswered = ""
         try:
             env = self._enqueue_awaiting(event, capture)
             clock = WorkClock()
@@ -376,6 +379,7 @@ class AgentTurnMixin:
                         outcome = env.future.result()
                     else:
                         status = "timeout"
+                        unanswered = self.output_router.widgets.unanswered()
                         await self._withdraw_awaiting(env)
                         if env.future.done():
                             outcome = env.future.result()
@@ -390,6 +394,9 @@ class AgentTurnMixin:
             status = "error"
             if capture.error is None:
                 capture.error = str(exc)
+
+        if status == "timeout" and unanswered and capture.error is None:
+            capture.error = f"the time ran out: {unanswered}"
 
         # Preserve the consumer's terminal status unless this caller timed out
         # or failed independently. Cancellation must not become an empty success.

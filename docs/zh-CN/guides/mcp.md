@@ -66,7 +66,7 @@ kt config mcp edit sqlite
 kt config mcp delete sqlite
 ```
 
-全域服务器可被任何有引用它的Creature使用。
+每个 Creature 都会得到全域服务器。Creature 自己的配置里有同名服务器时，以它自己的为准。
 
 注册表条目的 `command`、`args`、`env`、`url` 和 `headers` 可以使用 `${VAR}` 与
 `${VAR:default}`，这样令牌不必写在文件里：
@@ -108,6 +108,17 @@ kt config mcp delete sqlite
 - `mcp_list_resources` / `mcp_read_resource`：查找并读取服务器的资源。
 - `mcp_connect` / `mcp_disconnect`：执行时管理连线。
 
+只要 Creature 有 MCP 服务器（来自自己的配置或全域宣告），就会自动得到 `mcp_list` 和
+`mcp_call`；已连线的服务器有资源时，也会得到两个资源工具。没有服务器的 Creature 一个都不会有。
+需要自己管理连线的 Creature，请在 `tools:` 中列出 `mcp_connect` 与 `mcp_disconnect`。
+
+其他几个仍可列在 `tools:` 中，例如用来设定 `doc_mode`。不想要其中某一个，就写进
+`disable_provider_tools`：
+
+```yaml
+disable_provider_tools: [mcp_read_resource]
+```
+
 默认（`mcp_tool_listing: compact`）会在 system prompt 中放入有界的「Available MCP Tools」区段：每台已连线服务器的名称、instructions 的首个非空行摘要，以及简短的发现指引。工具清单与参数细节不会塞进 prompt，模型按需用 `mcp_list` 探索：
 
 - `mcp_list()` 返回有界的已连线服务器概览。
@@ -134,15 +145,7 @@ kt config mcp delete sqlite
 ## 读取资源
 
 有些服务器把可读的状态和文档做成 MCP **资源**，而不是工具，例如编辑器当前选中的对象。
-给 Creature 加上两个资源工具就能读到它们：
-
-```yaml
-tools:
-  - mcp_list
-  - mcp_call
-  - mcp_list_resources
-  - mcp_read_resource
-```
+Creature 用两个工具读取它们：
 
 - `mcp_list_resources(server="unity")` 列出资源的 URI 与描述，和 `mcp_list` 一样用
   `offset` / `limit` 分页。标有 `(template)` 的条目，URI 里带有 `{占位符}`，读取前要先填好。

@@ -382,7 +382,9 @@ creature 不受影响。
 
 网页 UI 与 TUI 把批准渲染成输出流上的内联 prompt；CLI 也透过同一个
 output bus 出场，并经由 input loop 回覆。没有使用者介面的无头部署应该
-关掉 permgate 或设 `timeout_s`，让没人回应的调用被拒绝，而不是一直等。
+关掉 permgate 或设 `timeout_s`，让没人回应的调用被拒绝，而不是一直等。模型会被告知当时没有人能回答。
+一轮在等待回答时因自己的 `timeout` 结束，`TurnResult.error` 与 `TurnTimeoutError`
+会写出那个没人回答的问题。
 
 ### 范例
 
