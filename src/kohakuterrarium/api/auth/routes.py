@@ -29,6 +29,7 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
+from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
@@ -474,7 +475,10 @@ def create_socket_ticket(
     """A ticket that opens the WebSocket at ``path`` once, with the caller's rights."""
     response.headers["Cache-Control"] = "no-store"
     ticket = request.app.state.socket_tickets.issue(
-        req.path, user, admin_token=holds_admin_token(request)
+        req.path,
+        user,
+        admin_token=holds_admin_token(request),
+        device=device_of(request.scope),
     )
     return {"ticket": ticket, "expires_in": TICKET_SECONDS}
 

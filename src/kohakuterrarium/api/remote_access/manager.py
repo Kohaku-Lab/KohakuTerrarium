@@ -1,15 +1,17 @@
 """The switch: opens one way to the entrance, watches it, and closes it."""
 
 import asyncio
-import time
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
 import segno
+from starlette.datastructures import State as AppState
 from starlette.types import ASGIApp
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.public_requests import PublicRequests
 from kohakuterrarium.api.remote_access.check.outside import Outcome, try_to_get_in
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
@@ -17,15 +19,18 @@ from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
+from kohakuterrarium.api.remote_access.remembered import RememberedWay
 from kohakuterrarium.api.remote_access.ways.all import all_ways
 from kohakuterrarium.api.remote_access.ways.base import Line, Way, WayError
 from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-State = Literal["closed", "opening", "checking", "open"]
+# "waiting": the address was open, is not now, and KT tries again by itself.
+State = Literal["closed", "opening", "checking", "open", "waiting"]
 Check = Callable[[str, Callable[[str], str]], Awaitable[Outcome]]
 
 
@@ -37,7 +42,21 @@ class Timing:
     first_answer: float = 60
     retry: float = 1
     longest_retry: float = 30
-    unused: float = 12 * 3600
+    again: float = 15
+    longest_again: float = 300
+
+
+# What may be over soon: the network comes back, or another server lets go.
+_PASSING = frozenset(
+    {
+        "entrance_stopped",
+        "ngrok_refused",
+        "open_elsewhere",
+        "tunnel_ended",
+        "tunnel_failed",
+        "unreachable",
+    }
+)
 
 
 class RemoteAccess:
@@ -50,6 +69,7 @@ class RemoteAccess:
         ways: Iterable[Way] | None = None,
         timing: Timing = Timing(),
         check: Check = try_to_get_in,
+        public: PublicRequests | None = None,
     ) -> None:
         folder = config_path() / "remote-access"
         self.folder = folder
@@ -61,6 +81,9 @@ class RemoteAccess:
         for way in self._ways.values():
             for part in filter(None, (way.download, way.setup)):
                 part.on_change = self._note_change
+        self.public = public or PublicRequests(AppState({"auth_config": AuthConfig()}))
+        self.public.on_change = self._note_change
+        self._remembered = RememberedWay(folder / "reopen.json")
         self._timing = timing
         self._check = check
         self._lock = asyncio.Lock()
@@ -71,14 +94,16 @@ class RemoteAccess:
         # Why it is closed, when nobody asked for that.
         self._reason: str | None = None
         self._reason_detail = ""
-        self._last_use = 0.0
+        # How often an address was verified since the start of the server.
+        self._opened = 0
         self._qr: tuple[str, dict[str, Any]] | None = None
         # Counts what a page shows, so that it can tell when to ask again.
         self.version = 0
 
     @property
     def is_open(self) -> bool:
-        return self._state != "closed"
+        """Whether other devices come in here, or may again without anybody's help."""
+        return self._state != "closed" and self._reason != "open_elsewhere"
 
     async def open(self, way_id: str) -> None:
         """Open a way, closing another one first; the state tells how it goes."""
@@ -88,13 +113,34 @@ class RemoteAccess:
             raise WayError(missing)
         async with self._lock:
             await self._stop()
-            self._way, self._reason, self._reason_detail = way.id, None, ""
-            self._set_state("opening")
-            self._running = asyncio.create_task(self._run(way))
+            if self._remembered.get() != way.id:
+                self._remembered.forget()
+            self._start(way, asked=True)
+
+    async def reopen(self) -> None:
+        """After a start of the server: open the fixed address that was open before."""
+        way = self._ways.get(self._remembered.get() or "")
+        if way is None or not way.reopens:
+            return
+        async with self._lock:
+            if self._running is not None:
+                return
+            missing = way.missing()
+            if missing is None:
+                self._start(way, asked=False)
+            else:
+                self._way, self._reason = way.id, missing
+                self._note_change()
+
+    def _start(self, way: Way, *, asked: bool) -> None:
+        self._way, self._reason, self._reason_detail = way.id, None, ""
+        self._set_state("opening")
+        self._running = asyncio.create_task(self._hold(way, asked))
 
     async def close(self) -> None:
-        """Close the tunnel and the entrance."""
+        """Close the tunnel and the entrance; nothing opens by itself any more."""
         async with self._lock:
+            self._remembered.forget()
             await self._stop()
             self._reason = None
             self._note_change()
@@ -120,6 +166,7 @@ class RemoteAccess:
         setup = self._setup_of(way_id)
         async with self._lock:
             if self._way == way_id:
+                self._remembered.forget()
                 await self._stop()
                 self._reason, self._reason_detail = None, ""
             await setup.stop()
@@ -130,8 +177,9 @@ class RemoteAccess:
         self._note_change()
 
     async def shut_down(self) -> None:
-        """End everything; the server stops."""
-        await self.close()
+        """End everything; the server stops, and may open the same address again."""
+        async with self._lock:
+            await self._stop()
         for way in self._ways.values():
             if way.setup is not None:
                 await way.setup.stop()
@@ -179,6 +227,7 @@ class RemoteAccess:
                     "added_at": device.added_at,
                     "used_at": device.used_at,
                     "connected": device.id in connected,
+                    "unused": self.devices.is_unused(device),
                 }
                 for device in self.devices.all()
             ],
@@ -194,6 +243,7 @@ class RemoteAccess:
                 }
                 for way in self._ways.values()
             ],
+            "public": self.public.status(),
         }
 
     def _find_way(self, way_id: str) -> Way:
@@ -223,31 +273,56 @@ class RemoteAccess:
 
     # ── one opening, from start to end ────────────────────────────────
 
-    async def _run(self, way: Way) -> None:
+    async def _hold(self, way: Way, asked: bool) -> None:
+        """Keep a way open; a remembered one is opened again when it was lost."""
+        # Two servers with one fixed address would share out its visitors.
+        lock = FileLock(self.folder / f"{way.id}.lock") if way.reopens else None
+        pause = self._timing.again
+        try:
+            while True:
+                reason, opened = await self._run(way, asked, lock)
+                logger.info("Use from outside closed", way=way.id, reason=reason)
+                self._reason = reason
+                if reason not in _PASSING or self._remembered.get() != way.id:
+                    return
+                pause = self._timing.again if opened else pause
+                self._set_state("waiting")
+                await asyncio.sleep(pause)
+                pause = min(pause * 2, self._timing.longest_again)
+                self._reason, self._reason_detail, asked = None, "", False
+                self._set_state("opening")
+        finally:
+            if lock is not None:
+                lock.release()
+            self._set_state("closed")
+
+    async def _run(
+        self, way: Way, asked: bool, lock: FileLock | None
+    ) -> tuple[str, bool]:
+        """Open a way once; returns why it closed, and whether it was open before."""
         listener: Listener | None = None
         line: Line | None = None
-        reason: str | None = None
-        gate = EntranceGate(
-            self._app, self.desk, self.devices, self.connections, self._note_use
-        )
-        self._note_use()
+        reason, before = "failed", self._opened
+        gate = EntranceGate(self._app, self.desk, self.devices, self.connections)
         try:
+            if lock is not None:
+                lock.acquire()
             listener = Listener(gate, *way.listen_at())
             await listener.start()
             line = await way.connect(listener)
-            reason = await self._watch(gate, listener, line, way)
+            reason = await self._watch(gate, listener, line, way, asked)
+        except FileLockBusy:
+            reason = "open_elsewhere"
         except WayError as exc:
             logger.warning("Way not opened", way=way.id, error=str(exc))
             reason, self._reason_detail = exc.reason, exc.shown
         except Exception:
             logger.exception("Use from outside failed", way=way.id)
-            reason = "failed"
         finally:
             gate.pairing_open = False
             await self._shut(way, listener, line)
-            self._origin, self._reason = None, reason
-            self._set_state("closed")
-            logger.info("Use from outside closed", way=way.id, reason=reason or "asked")
+            self._origin = None
+        return reason, self._opened > before
 
     async def _shut(
         self, way: Way, listener: Listener | None, line: Line | None
@@ -265,7 +340,12 @@ class RemoteAccess:
             await run_in_io_executor(self.devices.remove_place, line.place)
 
     async def _watch(
-        self, gate: EntranceGate, listener: Listener, line: Line, way: Way
+        self,
+        gate: EntranceGate,
+        listener: Listener,
+        line: Line,
+        way: Way,
+        asked: bool,
     ) -> str:
         """Check the address again and again; returns why the way has to close."""
         loop = asyncio.get_running_loop()
@@ -283,42 +363,34 @@ class RemoteAccess:
                     return ended.result()
                 if outcome == "open":
                     logger.error("KT got in unpaired; closing", address=line.origin)
+                    self._remembered.forget()
                     return "not_protected"
                 if outcome == "blocked":
                     pause, retry = self._timing.recheck, self._timing.retry
-                    self._let_pair(gate, first=not verified)
+                    if not verified:
+                        self._opened += 1
+                        if way.reopens:
+                            self._remembered.keep(way.id)
+                        if asked:
+                            self.desk.new_code()
                     verified = True
+                    gate.pairing_open = True
+                    self._set_state("open")
                 else:
                     if not verified and loop.time() > deadline:
                         return "unreachable"
                     gate.pairing_open = False
                     self._set_state("checking")
                     pause, retry = retry, min(retry * 2, self._timing.longest_retry)
-                if way.temporary:
-                    pause = min(pause, max(self._unused_in(), 0.05))
                 await _unless(ended, line.changed.wait(), timeout=pause)
                 if ended.done():
                     return ended.result()
-                if way.temporary and self._unused_in() <= 0:
-                    return "unused"
                 if line.changed.is_set():
                     line.changed.clear()
                     gate.pairing_open = False
                     self._set_state("checking")
         finally:
             ended.cancel()
-
-    def _let_pair(self, gate: EntranceGate, *, first: bool) -> None:
-        gate.pairing_open = True
-        if first:
-            self.desk.new_code()
-        self._set_state("open")
-
-    def _unused_in(self) -> float:
-        """Seconds until a way that nobody uses is closed."""
-        if self.connections.connected:
-            self._note_use()
-        return self._last_use + self._timing.unused - time.monotonic()
 
     async def _stop(self) -> None:
         if self._running is not None:
@@ -327,9 +399,6 @@ class RemoteAccess:
             self._running = None
             # A run that is stopped before its first step never says so itself.
             self._set_state("closed")
-
-    def _note_use(self) -> None:
-        self._last_use = time.monotonic()
 
     def _set_state(self, state: State) -> None:
         if state != self._state:

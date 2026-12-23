@@ -1,8 +1,8 @@
 """The devices that were allowed, kept in the config folder.
 
 A device proves itself with a long secret in a cookie; the file holds the secret's
-SHA-256 only. A device is good for the address it was paired at, and is dropped after
-:data:`UNUSED_DAYS` without use. Methods read and write a small file and block.
+SHA-256 only. A device is good for the address it was paired at, until somebody removes
+it. Methods read and write a small file and block.
 """
 
 import hashlib
@@ -20,7 +20,8 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-UNUSED_DAYS = 30
+# After this long without use the pages point at a device; it still gets in.
+UNUSED_DAYS = 90
 _UNUSED_SECONDS = UNUSED_DAYS * 24 * 3600
 # How stale the stored time of last use may be.
 TOUCH_SECONDS = 3600
@@ -53,10 +54,13 @@ class DeviceStore:
         self._devices: dict[str, Device] = {}
 
     def all(self) -> list[Device]:
-        """The devices that are still good, oldest first."""
+        """The allowed devices, oldest first."""
         self._load()
-        oldest = self._clock() - _UNUSED_SECONDS
-        return [d for d in self._devices.values() if d.used_at > oldest]
+        return list(self._devices.values())
+
+    def is_unused(self, device: Device) -> bool:
+        """Whether nobody used the device for :data:`UNUSED_DAYS`."""
+        return self._clock() - device.used_at >= _UNUSED_SECONDS
 
     def add(self, name: str, place: str) -> tuple[Device, str]:
         """Allow a device; returns it with the cookie value that proves it."""

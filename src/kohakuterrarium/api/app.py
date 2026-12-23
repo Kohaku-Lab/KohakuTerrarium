@@ -23,7 +23,10 @@ from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
-from kohakuterrarium.api.auth.public_requests import PublicRequestMiddleware
+from kohakuterrarium.api.auth.public_requests import (
+    PublicRequestMiddleware,
+    PublicRequests,
+)
 from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
@@ -316,6 +319,7 @@ async def lifespan(app: FastAPI):
     if multi_node_service is None and auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
+    await app.state.remote_access.reopen()
     try:
         yield
     finally:
@@ -637,15 +641,16 @@ def create_app(
     )
 
     # Requests from the internet, while neither L2 nor L4 protects the server.
-    app.add_middleware(PublicRequestMiddleware)
+    public_requests = PublicRequests(app.state)
+    app.add_middleware(PublicRequestMiddleware, requests=public_requests)
 
     # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
 
-    # Use from other devices: closed until somebody at this computer opens it.
-    app.state.remote_access = RemoteAccess(app)
+    # Use from other devices: closed until somebody opens it.
+    app.state.remote_access = RemoteAccess(app, public=public_requests)
     app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
 
     # Configure config discovery directories on the new catalog scan routers.

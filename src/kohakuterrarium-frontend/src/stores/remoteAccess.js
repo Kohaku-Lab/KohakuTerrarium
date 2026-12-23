@@ -1,4 +1,4 @@
-/** Use from other devices: who this page is, and at the computer the switch itself. */
+/** Use from other devices: who this page is, and the switch for whoever runs this KT. */
 
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
@@ -22,7 +22,9 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
   let stopScopeWatch = null
   let asked = 0
 
-  const relevant = computed(() => self.value.at_computer || Boolean(self.value.device))
+  const relevant = computed(
+    () => self.value.at_computer || self.value.can_manage || Boolean(self.value.device),
+  )
 
   function take(next) {
     status.value = next
@@ -103,6 +105,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     close: () => act(() => remoteAccessAPI.close()),
     newCode: () => act(() => remoteAccessAPI.newCode()),
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
+    setPublic: (allow) => act(() => remoteAccessAPI.setPublic(allow)),
     removeDevice: (id) => act(() => remoteAccessAPI.removeDevice(id)),
   }
 })

@@ -93,7 +93,8 @@ affected. To reach KT from a phone, use [Use from outside](use-from-outside.md) 
 tunnel of your own.
 
 If something else checks the visitors, for example Cloudflare Access, a login at your reverse
-proxy, or an IP allow list, turn the refusal off:
+proxy, or an IP allow list, press **I protect it myself** in **Settings → Use from outside** at
+the computer, or run `kt serve tunnel allow-public`. Both write this setting:
 
 ```toml
 [auth]

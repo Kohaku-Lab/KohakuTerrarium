@@ -37,6 +37,9 @@ const remote = useRemoteAccessStore()
 
 const mine = computed(() => remote.status.way === props.way.id)
 const active = computed(() => mine.value && remote.status.state !== "closed")
+const waiting = computed(() => active.value && remote.status.state === "waiting")
+/** A paired device looks at its own way in. */
+const cutsOff = computed(() => remote.self.device && remote.status.state === "open")
 const other = computed(() => remote.status.state !== "closed")
 const downloading = computed(() => typeof props.way.download?.done === "number")
 const settled = computed(() => props.way.fixed && !props.way.setup)
@@ -45,11 +48,13 @@ const megabytes = (bytes) => Math.round(bytes / 1e6)
 
 const reason = computed(() => props.way.download?.reason || (mine.value && remote.status.reason) || props.way.missing)
 const note = computed(() => {
-  if (active.value) return t(`remote.state.${remote.status.state}`)
+  if (waiting.value && reason.value === "open_elsewhere") return t("remote.reason.open_elsewhere")
+  if (active.value) return t(`remote.state.${cutsOff.value ? "openHere" : remote.status.state}`)
   if (downloading.value) return t("remote.download.progress", { done: megabytes(props.way.download.done), size: megabytes(props.way.download.size) })
   return reason.value ? t(`remote.reason.${reason.value}`, { detail: remote.status.reason_detail }) : ""
 })
 const tone = computed(() => {
+  if (waiting.value) return "warn"
   if (active.value) return remote.status.state === "open" ? "ok" : "muted"
   if (downloading.value || TO_DO.includes(reason.value)) return "muted"
   return ALARMING.includes(reason.value) ? "error" : "warn"

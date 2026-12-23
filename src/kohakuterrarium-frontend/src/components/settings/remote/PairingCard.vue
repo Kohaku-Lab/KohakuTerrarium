@@ -9,7 +9,7 @@
         <template v-if="code">
           <ol class="list-decimal pl-5 flex flex-col gap-1 kt-text-body text-warm-700 dark:text-warm-200">
             <li>{{ t("remote.pair.scan") }}</li>
-            <li>{{ t("remote.pair.compare") }}</li>
+            <li>{{ t(remote.self.at_computer ? "remote.pair.compare" : "remote.pair.compareThere") }}</li>
           </ol>
           <div class="kt-text-caption text-warm-500">
             <p>{{ t("remote.pair.link") }}</p>

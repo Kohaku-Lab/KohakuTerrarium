@@ -25,6 +25,7 @@ vi.mock("@/utils/remote/api", () => {
       close: act("close"),
       newCode: act("newCode"),
       answer: act("answer"),
+      setPublic: act("setPublic"),
       removeDevice: act("removeDevice"),
       leave: act("leave"),
     },
@@ -61,7 +62,7 @@ import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { toPairing } from "@/utils/remote/refusals"
 
 const HERE = { can_manage: true, at_computer: true, device: null }
-const PHONE = { can_manage: false, at_computer: false, device: { id: "d1", name: "iPad, Safari" } }
+const PHONE = { can_manage: true, at_computer: false, device: { id: "d1", name: "iPad, Safari" } }
 const CLOSED = {
   state: "closed",
   way: null,
@@ -299,18 +300,59 @@ describe("at the computer", () => {
     const used_at = Date.now() / 1000 - 7200
     const devices = [
       { id: "d1", name: "iPad, Safari", used_at, connected: false },
-      { id: "d2", name: "", used_at, connected: true },
+      { id: "d2", name: "", used_at, connected: true, unused: true },
     ]
     server.status = { ...CLOSED, devices }
     await show(DeviceRequest)
     const section = await show(RemoteSection)
     expect(section.get('[data-device="d1"]').text()).toContain("2 hr. ago")
+    expect(section.get('[data-device="d1"]').find("[data-row-status]").exists()).toBe(false)
     expect(section.get('[data-device="d2"]').text()).toContain("Unknown device")
+    expect(section.get('[data-device="d2"]').text()).toContain("Not used for 90 days")
     server.status = CLOSED
     await section.get('[data-device="d1"] button').trigger("click")
     await flushPromises()
     expect(server.asked).toContainEqual(["removeDevice", "d1"])
     expect(section.find("[data-device]").exists()).toBe(false)
+  })
+
+  it("says that a lost address is tried again, and who has it", async () => {
+    server.status = { ...OPEN, state: "waiting", reason: "tunnel_ended", code: null }
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(section.get("[data-row-status]").text()).toContain("tries again by itself")
+    expect(button(section, "close").exists()).toBe(true)
+    server.status = { ...server.status, reason: "open_elsewhere" }
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-row-status]").text()).toContain("Another KT")
+  })
+
+  it("lets requests from the internet in with one click, and refuses them again", async () => {
+    const rules = (more) => ({
+      ...CLOSED,
+      public: { login: false, allowed: false, refused: null, ...more },
+    })
+    server.status = rules()
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(section.find("[data-public]").exists()).toBe(false)
+    server.status = rules({ refused: { name: "kt.example.com", at: Date.now() / 1000 } })
+    await poller.callback()
+    await flushPromises()
+    expect(section.get('[data-public="refused"]').text()).toContain("kt.example.com")
+    ElMessageBox.confirm.mockClear()
+    server.status = rules({ allowed: true })
+    await button(section, "allow-public").trigger("click")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["setPublic", true])
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
+    await button(section, "refuse-public").trigger("click")
+    expect(server.asked.at(-1)).toEqual(["setPublic", false])
+    server.status = rules({ allowed: true, login: true })
+    await poller.callback()
+    await flushPromises()
+    expect(section.find("[data-public]").exists()).toBe(false)
   })
 
   it("shows a failed action and reads the switch again", async () => {
@@ -330,20 +372,34 @@ describe("who sees it", () => {
     return visibleSettingsSections().some((section) => section.id === "remote")
   }
 
-  it("a paired device sees itself, never the switch, and can leave", async () => {
+  it("a paired device has the switch too, but is never asked about a new device", async () => {
     server.self = PHONE
-    await show(DeviceRequest)
-    expect(poller.running).toBe(false)
-    expect(server.asked).toEqual([])
+    server.status = { ...OPEN, request: REQUEST }
+    const dialog = await show(DeviceRequest)
+    expect(poller.running).toBe(true)
     expect(listed()).toBe(true)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(dialog.find("[data-number]").exists()).toBe(false)
     const section = await show(RemoteSection)
     expect(section.text()).toContain("iPad, Safari")
-    expect(button(section, "open").exists()).toBe(false)
+    expect(section.get("[data-row-status]").text()).toContain("this device is cut off")
+    expect(section.get("[data-test=remote-pairing]").text()).toContain("allow the device there")
+    expect(button(section, "close").exists()).toBe(true)
     const go = vi.spyOn(toPairing, "go").mockImplementation(() => {})
     await button(section, "leave").trigger("click")
     await flushPromises()
-    expect(server.asked).toEqual([["leave"]])
+    expect(server.asked.at(-1)).toEqual(["leave"])
     expect(go).toHaveBeenCalledOnce()
+  })
+
+  it("an account that may not manage this KT only leaves", async () => {
+    server.self = { ...PHONE, can_manage: false }
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(server.asked).toEqual([])
+    expect(button(section, "leave").exists()).toBe(true)
+    expect(button(section, "open").exists()).toBe(false)
   })
 
   it.each([
@@ -355,6 +411,7 @@ describe("who sees it", () => {
       true,
       false,
     ],
+    ["an administrator elsewhere", { ...HERE, at_computer: false }, true, true],
     ["the computer", HERE, true, true],
   ])("%s", async (_, self, visible, follows) => {
     server.self = self
