@@ -1,5 +1,5 @@
 <template>
-  <div class="rounded-md border border-warm-200 dark:border-warm-700 px-2 py-1.5" :data-note="note.name">
+  <div class="rounded-md kt-v2-line border px-2 py-1.5" :data-note="note.name">
     <div class="flex items-center gap-1.5">
       <span class="font-mono text-[11px] text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
       <span v-if="note.secret" class="shrink-0 i-carbon-warning-alt text-xs text-amber-shadow dark:text-amber-light" :title="t(`memory.secret.${note.secret}`)" :aria-label="t(`memory.secret.${note.secret}`)" role="img" data-test="memory-secret" />

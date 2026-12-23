@@ -12,9 +12,9 @@
       </div>
       <div v-if="deleted" class="shrink-0 flex items-center gap-2 px-3 py-1.5 text-[11px] text-warm-500 dark:text-warm-400" role="status" data-test="memory-deleted">
         <span class="truncate">{{ t("memory.deleted", { name: deleted.name }) }}</span>
-        <button class="shrink-0 text-iolite dark:text-iolite-light hover:underline" @click="write({ name: deleted.name, text: deleted.text, base: '' })">{{ t("memory.undo") }}</button>
+        <button class="shrink-0 text-iolite dark:text-iolite-light hover:underline" @click="undo">{{ t("memory.undo") }}</button>
       </div>
-      <form v-if="adding" class="shrink-0 border-t border-warm-200 dark:border-warm-700 px-3 py-2 flex flex-col gap-1.5" data-test="memory-new" @submit.prevent="add" @keydown.esc.stop.prevent="stopAdding">
+      <form v-if="adding" class="shrink-0 kt-v2-line border-t px-3 py-2 flex flex-col gap-1.5" data-test="memory-new" @submit.prevent="add" @keydown.esc.stop.prevent="stopAdding">
         <input ref="nameInput" v-model="name" :placeholder="t('memory.name')" :aria-label="t('memory.name')" class="kt-memory-field font-mono" maxlength="200" />
         <textarea v-model="text" rows="3" :placeholder="t('memory.text')" :aria-label="t('memory.text')" class="kt-memory-field" @keydown.ctrl.enter.prevent="add" @keydown.meta.enter.prevent="add" />
         <MemoryConflict v-if="taken" :note="taken" exists @mine="add(taken)" @theirs="stopAdding" />
@@ -23,7 +23,7 @@
           <button type="submit" class="h-6 px-2 rounded text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/10 disabled:opacity-40" :disabled="!name.trim() || !text.trim()">{{ t("memory.save") }}</button>
         </div>
       </form>
-      <button v-else class="shrink-0 border-t border-warm-200 dark:border-warm-700 px-3 py-2 flex items-center gap-1.5 text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="memory-add" @click="startAdding"><span class="i-carbon-add" />{{ t("memory.add") }}</button>
+      <button v-else class="shrink-0 kt-v2-line border-t px-3 py-2 flex items-center gap-1.5 text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/5" data-test="memory-add" @click="startAdding"><span class="i-carbon-add" />{{ t("memory.add") }}</button>
     </template>
   </div>
 </template>
@@ -66,6 +66,12 @@ async function write(note) {
     failed.value = err?.response?.data?.detail || err?.message || String(err)
     return undefined
   }
+}
+
+function undo() {
+  const { name, text } = deleted.value
+  deleted.value = null
+  return write({ name, text, base: "" })
 }
 
 const adding = ref(false)
@@ -115,6 +121,6 @@ watch(
 
 <style>
 .kt-memory-field {
-  @apply w-full min-w-0 rounded border border-warm-300 dark:border-warm-700 bg-transparent px-1.5 py-1 text-[11px] text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite;
+  @apply w-full min-w-0 rounded border border-solid border-warm-300 dark:border-warm-700 bg-transparent px-1.5 py-1 text-[11px] text-warm-800 dark:text-warm-100 placeholder-warm-400 focus:outline-none focus:border-iolite;
 }
 </style>

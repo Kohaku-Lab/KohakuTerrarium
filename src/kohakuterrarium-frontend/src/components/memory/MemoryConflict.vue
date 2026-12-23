@@ -1,5 +1,5 @@
 <template>
-  <div class="mt-1 rounded border border-amber/50 bg-amber/5 px-2 py-1.5" role="alert" data-test="memory-conflict">
+  <div class="mt-1 rounded kt-v2-b border border-amber/50 bg-amber/5 px-2 py-1.5" role="alert" data-test="memory-conflict">
     <div class="text-[11px] text-warm-700 dark:text-warm-200">{{ exists ? t("memory.exists") : t("memory.conflict", { who: authorName(note.by, t) || t("memory.by.creature") }) }}</div>
     <div class="mt-1 max-h-32 overflow-y-auto whitespace-pre-wrap break-words text-[11px] text-warm-600 dark:text-warm-300">{{ note.text }}</div>
     <div class="mt-1.5 flex justify-end gap-1">
