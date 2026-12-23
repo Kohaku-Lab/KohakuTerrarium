@@ -3,21 +3,21 @@
 import asyncio
 from typing import Any
 
-from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.know import guide
-from kohakuterrarium.studio.manage.know.settings.entry import Here
+from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
 from kohakuterrarium.studio.manage.know.settings.page.system import machines
-from kohakuterrarium.studio.manage.know.settings.show import set_now, show, where
+from kohakuterrarium.studio.manage.know.settings.show import (
+    find,
+    set_now,
+    show,
+    visible,
+    where,
+)
 from kohakuterrarium.studio.manage.know.usage import usage
-from kohakuterrarium.studio.manage.point.pages import pages_of
+from kohakuterrarium.studio.manage.point.point import has_page, ways_to_show
 
 PLACES = ("guide", "settings", "machines", "usage")
-_CAN_SHOW = (
-    "The user has KT open now, so you can show it there. Did they ask how to do "
-    "something? Then your next call is kt_look(at='page'), and kt_point after it frames "
-    "each step for them. A question what something is or why is answered in words."
-)
 
 
 def place_of(at: str) -> tuple[str, str] | None:
@@ -28,22 +28,13 @@ def place_of(at: str) -> tuple[str, str] | None:
 
 async def know(service: Any, reach: Reach, place: str, name: str, search: str) -> str:
     """The guide, the settings, the machines or the usage, or what fits ``search``."""
-    text = await _read(service, reach, place, name, search)
-    if name and place in ("guide", "settings") and _has_page(service):
-        return f"{_CAN_SHOW}\n\n{text}"
-    return text
-
-
-def _has_page(service: Any) -> bool:
-    return service is not None and pages_of(as_engine(service)).front() is not None
-
-
-async def _read(service: Any, reach: Reach, place: str, name: str, search: str) -> str:
     here = Here(service, reach)
     if place == "machines":
         return "\n".join(machines(here))
     if place == "settings":
-        return await show(here, name, search)
+        text = await show(here, name, search)
+        entries = find(here, name.partition("/")[0]) if name else []
+        return await _with_controls(here, entries, text)
     language = await asyncio.to_thread(guide.language_of_user, reach.user_id)
     if place == "usage":
         text = await usage(reach, name)
@@ -61,9 +52,17 @@ async def _read(service: Any, reach: Reach, place: str, name: str, search: str) 
         if page not in guide.PARTS:
             page = (await asyncio.to_thread(guide.find, language, page)).name
             text += f"\n\n({guide.link_to(page)} opens this page for the user.)"
-    return "\n\n".join(
-        part for part in (text, await set_now(here, page, search)) if part
-    )
+    now = await set_now(here, page, search)
+    entries = [] if search else [e for e in visible(here) if e.guide == page]
+    return await _with_controls(here, entries, f"{text}\n\n{now}" if now else text)
+
+
+async def _with_controls(here: Here, entries: list[Entry], text: str) -> str:
+    """After ``text``, the controls of ``entries`` when the user has the page open."""
+    if not entries or not has_page(here.service):
+        return text
+    ways = await asyncio.to_thread(ways_to_show, here, entries)
+    return f"{text}\n\n{ways}" if ways else text
 
 
 __all__ = ["PLACES", "know", "place_of"]

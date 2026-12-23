@@ -27,12 +27,20 @@ _HOW = """\
 kt_point(steps=[{"control": NAME, "text": ONE SENTENCE}, ...]) frames these one after the
 other. The user does each step; the next one comes by itself, in another part of the page
 too. Say in each text what to do there and why, in the user's language, and use the words
-the page has. Name every control they have to use, also the one that saves. A control
-that only opens the next one is left out when that is open already.
+the page has. Name every control they have to use, until what they want works and not only
+to the first save. A control that only opens the next one is left out when that is open
+already.
 A name that ends with ':' goes on with whose it is, such as key.edit:openrouter.
-More for a step, seldom needed: "unless", a control or a list of them; the step is left out
-when one is in view. "done", what ends it, when it is not what stands behind the name:
-click, filled, gone (something was chosen and it went away), next (a button on the note)."""
+More for a step, seldom needed: "unless", a control or a list of them: when one is in view and
+the control of the step is not, it is left out. "done", what ends it, when it is not what
+stands behind the name: click, filled, gone (something was chosen and it went away), next (a button on the note)."""
+_SHOW = (
+    "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
+    "answer: call kt_point with steps, each a control of these and a text of yours in "
+    "the user's language, one for each thing they press or fill in, until what they want "
+    "works and not only to the first save. It frames them one after the other in their "
+    "page, across parts of it too. Then one sentence that it is there is enough."
+)
 _SHOWN = (
     "It is shown now in the page the user has open. Tell them so in one sentence and do "
     "not repeat the steps; when they speak from ktui or a chat app, name them in a few "
@@ -145,6 +153,26 @@ def _link(guide: Guide) -> str:
     return f"/?open={'/'.join(place[:2])}&point={guide.id}"
 
 
+def has_page(service: Any) -> bool:
+    """Whether the user has a page of KT open."""
+    return service is not None and pages_of(as_engine(service)).front() is not None
+
+
+def ways_to_show(here: Here, entries: list[Entry]) -> str:
+    """What can be framed of the settings ``entries``; empty when nothing can."""
+    lines = [
+        _line(control)
+        for control in controls().values()
+        if any(_covers(entry, control.place) for entry in entries)
+        and _is_there(here, control)
+    ]
+    return "\n".join([_SHOW, *lines]) if lines else ""
+
+
+def _line(control: Control) -> str:
+    return f"- {control.name} ({control.done}): {control.what}"
+
+
 async def look_at_page(service: Any, reach: Reach) -> str:
     """The page the user has open, and every control that can be shown."""
     here = Here(service, reach)
@@ -157,7 +185,7 @@ async def look_at_page(service: Any, reach: Reach) -> str:
         if control.place != place:
             place = control.place
             lines += ["", f"/?open={place}"]
-        lines.append(f"- {control.name} ({control.done}): {control.what}")
+        lines.append(_line(control))
     return "\n".join(lines)
 
 
@@ -195,4 +223,4 @@ def _last(guide: Guide | None) -> list[str]:
     return [f"The last guide you showed: {state}"]
 
 
-__all__ = ["look_at_page", "point"]
+__all__ = ["has_page", "look_at_page", "point", "ways_to_show"]

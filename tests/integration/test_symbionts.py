@@ -203,7 +203,10 @@ class TestSymbionts:
                 await says(type="here", place="history", layout="phone", visible=True)
                 await says(type="guide", guide=link, at=1, ended="")
 
-                assert "The user has KT open now." in await kt_link(*guide)
+                shown = await kt_link(*guide)
+                assert (
+                    "The user has KT open now" in shown and "- provider.name (" in shown
+                )
 
                 # Then in the page that is open now, which says what is in view.
                 looking = asyncio.create_task(kt_link(*at_page))
