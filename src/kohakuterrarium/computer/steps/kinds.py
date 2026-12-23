@@ -1,0 +1,74 @@
+"""The kinds of steps, their fields, and the conditions that steps wait for."""
+
+from dataclasses import dataclass
+
+BUTTONS = ("left", "middle", "right")
+LANGUAGES = ("bash", "python")
+
+NUMBER, WHOLE, TEXT, POINT_LIST = "number", "whole", "text", "points"
+REGION, CONDITION, STEPS = "region", "condition", "steps"
+
+
+@dataclass(frozen=True)
+class Kind:
+    """One kind of step: the fields it must have, and those it may have."""
+
+    needs: tuple[str, ...] = ()
+    may: tuple[str, ...] = ()
+    # does something on the screen, so later pictures may differ because of it
+    acts: bool = True
+
+    @property
+    def fields(self) -> frozenset[str]:
+        return frozenset(self.needs + self.may)
+
+
+KINDS: dict[str, Kind] = {
+    "click": Kind(may=("x", "y", "button", "count", "with", "ms")),
+    "move": Kind(may=("x", "y", "path", "ms")),
+    "down": Kind(may=("x", "y", "button")),
+    "up": Kind(may=("x", "y", "button")),
+    "drag": Kind(("path",), ("button", "with", "ms")),
+    "scroll": Kind(may=("x", "y", "dx", "dy", "with")),
+    "key": Kind(("keys",), ("count", "ms")),
+    "type": Kind(("text",), ("ms",)),
+    "wait": Kind(may=("ms", "until", "timeout"), acts=False),
+    "check": Kind(("that",), ("timeout",), acts=False),
+    "hold": Kind(("keys", "steps")),
+    "repeat": Kind(("steps",), ("times", "until")),
+    "picture": Kind(may=("region",), acts=False),
+    "run": Kind(("code",), ("language", "timeout")),
+}
+# Steps this package does itself; the rest go to the screen.
+OWN = frozenset({"wait", "check", "hold", "repeat", "picture"})
+
+FIELDS: dict[str, str] = {
+    "x": NUMBER,
+    "y": NUMBER,
+    "button": TEXT,
+    "count": WHOLE,
+    "with": TEXT,
+    "ms": NUMBER,
+    "path": POINT_LIST,
+    "dx": WHOLE,
+    "dy": WHOLE,
+    "keys": TEXT,
+    "text": TEXT,
+    "until": CONDITION,
+    "that": CONDITION,
+    "timeout": NUMBER,
+    "times": WHOLE,
+    "steps": STEPS,
+    "region": REGION,
+    "code": TEXT,
+    "language": TEXT,
+}
+
+CONDITIONS: dict[str, str] = {
+    "window": TEXT,
+    "window_gone": TEXT,
+    "text": TEXT,
+    "changed": "flag",
+    "still": NUMBER,
+    "file": TEXT,
+}
