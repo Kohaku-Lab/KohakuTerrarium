@@ -1,6 +1,7 @@
 """Render a ``group_status`` snapshot as the text report the model reads."""
 
 import json
+from collections import Counter
 from datetime import datetime
 from typing import Any
 
@@ -26,6 +27,8 @@ def render_group_status(snapshot: dict[str, Any]) -> str:
     elsewhere = _elsewhere(snapshot)
     if elsewhere:
         sections.append(elsewhere)
+    if snapshot.get("waiting"):
+        sections.append(_waiting(snapshot["waiting"]))
     sections.append(_members(snapshot["creatures"], me["creature_id"], labels))
     sections.append(_channels(snapshot["channels"], labels))
     if snapshot["output_edges"]:
@@ -69,6 +72,12 @@ def _elsewhere(snapshot: dict[str, Any]) -> str:
     if snapshot.get("in_cluster") and targets:
         lines.append(f"Wired to, but not listed: {', '.join(sorted(targets))}.")
     return "\n".join(lines)
+
+
+def _waiting(places: list[str]) -> str:
+    """The caller's messages that wait for a machine, counted by place."""
+    counted = [f"{number} for {place}" for place, number in Counter(places).items()]
+    return f"Your messages that wait for a machine: {', '.join(counted)}."
 
 
 def _machine(part: dict[str, Any]) -> str:

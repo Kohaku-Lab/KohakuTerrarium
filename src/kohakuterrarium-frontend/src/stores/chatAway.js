@@ -1,23 +1,22 @@
 /**
  * The chat of a session whose machine is away: nothing in it is shown as
  * running, and what the user types waits at the server until the machine is
- * back. A waiting message is a row of the queue with `waitsFor`, the machine;
- * `undelivered` says that the server gave it up.
+ * back, however long that takes. A waiting message is a row of the queue with
+ * `waitsFor`, the machine, and `waitsSince`; `undelivered` says that the
+ * machine is back and did not take it.
  *
  * These actions are mixed into the chat store.
  */
 
 import { terrariumAPI } from "@/utils/api"
 
-// Asked this long after the server gives a message up.
-const LATE_MS = 2000
-const ASK_AGAIN_MS = 30_000
-const MAX_TIMER_MS = 2 ** 31 - 1
+// How often the server is asked for the messages a machine that is back has yet to get.
+const ASK_AGAIN_MS = 10_000
 
 /** Take in what the server says of a message that waits. */
 function noteWaiting(row, waiting) {
   row.waitsFor = waiting.machine
-  row.waitsUntil = Date.now() + waiting.seconds_left * 1000
+  row.waitsSince = waiting.typed_at * 1000
 }
 
 export const awayActions = {
@@ -81,12 +80,13 @@ export const awayActions = {
     this.queuedMessagesByTab[tab] = rows.filter((row) => row.eventId !== eventId)
   },
 
-  /** Ask which queued messages still wait, and settle those that do not. */
+  /** Ask which messages wait, show those the page lacks, and settle those that wait no more. */
   async _reviewWaiting() {
     if ((this.sessionInfo?.homeNode || "_host") === "_host") return
     const generation = this._instanceGeneration
-    for (const tab of Object.keys(this.queuedMessagesByTab)) {
-      if (!this.queuedMessagesByTab[tab]?.length) continue
+    const creatures = this.tabs.filter((tab) => !tab.startsWith("ch:"))
+    for (const tab of new Set([...Object.keys(this.queuedMessagesByTab), ...creatures])) {
+      if (!this.awayMachine && !this.queuedMessagesByTab[tab]?.length) continue
       let inputs
       try {
         ;({ inputs } = await terrariumAPI.waitingInput(this._instanceGraphId, tab))
@@ -97,9 +97,17 @@ export const awayActions = {
       if (generation !== this._instanceGeneration) return
       const held = new Map(inputs.map((one) => [one.event_id, one]))
       const gone = []
-      for (const row of this.queuedMessagesByTab[tab]) {
+      const rows = this.queuedMessagesByTab[tab] || []
+      for (const row of rows) {
         if (held.has(row.eventId)) noteWaiting(row, held.get(row.eventId))
         else if (row.waitsFor && !row.undelivered) gone.push(row.eventId)
+      }
+      const known = new Set([...rows, ...(this.messagesByTab[tab] || [])].map((m) => m.eventId))
+      const others = inputs.filter((one) => !known.has(one.event_id))
+      if (others.length) {
+        const added = others.map((one) => this._waitingRow(tab, one))
+        added.forEach((row, i) => noteWaiting(row, others[i]))
+        this.queuedMessagesByTab[tab] = [...rows, ...added]
       }
       if (gone.length) await this._settleGone(tab, gone, generation)
       if (generation !== this._instanceGeneration) return
@@ -120,16 +128,13 @@ export const awayActions = {
     }
   },
 
-  /** Look again when the server gives up the first message that waits. */
+  /** Look again while a machine that is back has not taken every message. */
   _planReview() {
     clearTimeout(this._reviewTimer)
     this._reviewTimer = null
-    const waiting = Object.values(this.queuedMessagesByTab)
-      .flat()
-      .filter((row) => row.waitsFor && !row.undelivered)
-    if (!waiting.length) return
-    const wait = Math.min(...waiting.map((row) => row.waitsUntil)) - Date.now() + LATE_MS
-    const delay = Math.min(Math.max(wait, ASK_AGAIN_MS), MAX_TIMER_MS)
-    this._reviewTimer = setTimeout(() => void this._reviewWaiting(), delay)
+    if (this.awayMachine) return
+    const rows = Object.values(this.queuedMessagesByTab).flat()
+    if (!rows.some((row) => row.waitsFor && !row.undelivered)) return
+    this._reviewTimer = setTimeout(() => void this._reviewWaiting(), ASK_AGAIN_MS)
   },
 }

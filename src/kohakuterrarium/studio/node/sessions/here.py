@@ -1,8 +1,10 @@
 """What a service of several machines runs on this computer, read at once."""
 
 from collections.abc import Collection
+from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.resume.target import active_resume_graph
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_creatures
@@ -32,10 +34,23 @@ def is_creature_here(service: Any, creature_id: str) -> bool:
     return here is not None and creature_id in here.engine
 
 
+def running_here(service: Any, path: Path) -> tuple[str, str] | None:
+    """The session id and the node of the saved session ``path``, if it runs here."""
+    here = local_service(service)
+    graph_id = active_resume_graph(here.engine, path) if here is not None else None
+    return None if graph_id is None else (graph_id, here.node_id)
+
+
 def stores_here(service: Any) -> dict[str, SessionStore]:
     """The open files of the sessions that run on this computer, by session."""
     here = local_service(service)
     return {} if here is None else dict(here.engine._session_stores)
 
 
-__all__ = ["creatures_here", "is_creature_here", "sessions_here", "stores_here"]
+__all__ = [
+    "creatures_here",
+    "is_creature_here",
+    "running_here",
+    "sessions_here",
+    "stores_here",
+]

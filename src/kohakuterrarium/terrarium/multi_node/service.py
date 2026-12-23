@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.drive.multi_node.ops import MultiNodeDriveService
 from kohakuterrarium.terrarium.drive.service.protocol import (
     DriveServiceUnsupportedMixin,
 )
+from kohakuterrarium.terrarium.service.limited import rights_here
 from kohakuterrarium.terrarium.service.history_remote import (
     MultiNodeHistoryServiceMixin,
 )
@@ -64,7 +65,7 @@ from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
-from kohakuterrarium.terrarium.multi_node.record import HostRecord
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, HostRecord
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
@@ -84,7 +85,12 @@ from kohakuterrarium.terrarium.multi_node.routing import (
     runtime_graph_snapshot_fanout,
     stream_subscribe,
 )
-from kohakuterrarium.terrarium.multi_node.sending import MessagesToWorkers
+from kohakuterrarium.terrarium.multi_node.sending import (
+    Message,
+    MessagesToWorkers,
+    Target,
+    sends,
+)
 from kohakuterrarium.terrarium.multi_node.team import TeamSync
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from kohakuterrarium.terrarium.service.remote import RemoteTerrariumService
@@ -108,11 +114,21 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-HOST_NODE = "_host"
-
 
 class CrossNodeNotSupportedError(RuntimeError):
     """Raised for operations that cannot be routed across nodes."""
+
+
+@sends("channel")
+async def _send_to_channel(worker: TerrariumService, message: Message) -> Any:
+    body = message.body
+    return await worker.send_channel_message(
+        body["session_id"],
+        body["channel"],
+        body["content"],
+        sender=body["sender"],
+        message_id=body["message_id"],
+    )
 
 
 class MultiNodeTerrariumService(
@@ -154,7 +170,7 @@ class MultiNodeTerrariumService(
         self._remotes: dict[str, TerrariumService] = {}
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
-        self.messages = MessagesToWorkers(host, self._remotes)
+        self.messages = MessagesToWorkers(host, self._remotes, self._home_for)
         # Answers the group tools of a graph on several workers.
         self.group = GroupHost(self)
         self._membership_epoch = 0
@@ -515,6 +531,12 @@ class MultiNodeTerrariumService(
         node = self._home.get(creature_id)
         return node if node in self._remotes and node != HOST_NODE else None
 
+    def _home_for(self, target: Target) -> str | None:
+        """The connected worker of a creature, or of a session and its channel."""
+        if isinstance(target, str):
+            return self.home_of(target)
+        return graph_homes(self).get(target[0])
+
     async def send_channel_message(
         self,
         graph_id: str,
@@ -533,14 +555,15 @@ class MultiNodeTerrariumService(
                     graph_id, name, content, sender=sender
                 )
         message_id = generate_message_id()
-        message, sending = self.messages.put(
-            (graph_id, name),
-            lambda worker: worker.send_channel_message(
-                graph_id, name, content, sender=sender, message_id=message_id
-            ),
-            lambda: graph_homes(self).get(graph_id, node_id),
-        )
-        if await sending is Delivery.HELD:
+        body = {
+            "session_id": graph_id,
+            "channel": name,
+            "content": content,
+            "sender": sender,
+            "message_id": message_id,
+        }
+        message = Message("channel", (graph_id, name), body, node_id, rights_here())
+        if await self.messages.put(message) is Delivery.HELD:
             return SentToChannel(message_id, held_for=(node_id,))
         if message.failure is not None:
             raise message.failure

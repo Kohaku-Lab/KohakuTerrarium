@@ -284,7 +284,7 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._cluster_links = set()
     svc._runtime_graph_meta_lookup = None
     svc._drive_routes = DriveRouteCache()
-    svc.messages = MessagesToWorkers(svc._host, svc._remotes)
+    svc.messages = MessagesToWorkers(svc._host, svc._remotes, svc._home_for)
     svc.team_sync = TeamSync(svc)
     for node_id, creatures in (remote_specs or {}).items():
         svc._remotes[node_id] = _FakeService(node_id=node_id, creatures=creatures)

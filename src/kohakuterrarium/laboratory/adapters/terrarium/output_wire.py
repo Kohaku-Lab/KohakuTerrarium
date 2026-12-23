@@ -5,7 +5,8 @@ hands the event to the host's cluster-wide resolver, which passes it to the
 target's home node. Relayed messages are marked to prevent another forwarding hop.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from kohakuterrarium.core.channel import generate_message_id
@@ -18,6 +19,8 @@ from kohakuterrarium.laboratory._internal.client import (
 )
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.laboratory.delivery.telling import absent_sender, tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.wiring.output import inbound_notice
 from kohakuterrarium.utils.logging import get_logger
@@ -35,6 +38,25 @@ class Names(Protocol):
     """Where the creatures called something run: (graph, node, creature id)."""
 
     def get(self, name: str, /) -> set[tuple[str, str, str]] | None: ...
+
+
+@dataclass(eq=False)
+class _Output:
+    """An output on its way to the host, which knows where its target runs."""
+
+    peer: str
+    body: dict[str, Any]
+    waited: bool = False
+
+
+def _packed(_target: Any, output: _Output) -> dict[str, Any]:
+    return {"peer": output.peer, "body": output.body}
+
+
+def _unpacked(data: Mapping[str, Any], _number: int) -> tuple[Any, _Output]:
+    body = dict(data["body"])
+    key = (body["source_creature_id"], body["target_name"])
+    return key, _Output(data["peer"], body, waited=True)
 
 
 class TerrariumOutputWireAdapter:
@@ -55,7 +77,10 @@ class TerrariumOutputWireAdapter:
         self._cluster_members = cluster_members or (lambda graph_id: {graph_id})
         self._is_away = is_away or (lambda _name, _graph_ids: False)
         self._has_peers: Callable[[], bool] = lambda: True
-        self._held = HeldMessages(self._deliver, self._give_up)
+        self._may_return: Callable[[str], bool] = lambda _graph_id: False
+        self._held = HeldMessages(
+            self._deliver, self._give_up, pack=_packed, unpack=_unpacked
+        )
         self._seen = SeenMessages()
         register = getattr(messenger, "register_app_extension", None)
         if register is None:
@@ -92,6 +117,10 @@ class TerrariumOutputWireAdapter:
 
     def set_has_peers(self, has_peers: Callable[[], bool]) -> None:
         self._has_peers = has_peers
+
+    def set_may_return(self, may_return: Callable[[str], bool]) -> None:
+        """``may_return(graph_id)``: whether creatures of its team may still come back."""
+        self._may_return = may_return
 
     def set_names(self, names: Names) -> None:
         self._names = names
@@ -139,30 +168,50 @@ class TerrariumOutputWireAdapter:
             "peer": self._node_id(),
             "message_id": generate_message_id(),
         }
-        outcome = await self._held.send((source_graph_id, target_name), (peer, body))
+        key = (source_creature_id, target_name)
+        outcome = await self._held.send(key, _Output(peer, body))
         return outcome is Delivery.ARRIVED
 
-    async def _deliver(self, _target: Any, message: tuple[str, dict]) -> Delivery:
+    def keep_on(self, shelf: MessageShelf) -> None:
+        """Keep outputs that wait on disk, and go on with those of before."""
+        self._held.keep_on(shelf.line("output"))
+
+    async def _deliver(self, _target: Any, output: _Output) -> Delivery:
         """Try once to hand an event to its target."""
-        peer, body = message
+        peer, body = output.peer, output.body
+        source = getattr(self._engine, "_creatures", {}).get(body["source_creature_id"])
+        if source is not None:
+            body["source_graph_id"] = source.graph_id
+        elif output.waited:
+            return absent_sender(self._engine, body["source_graph_id"])
         try:
             request = self._request(peer, _MSG_INJECT, body)
             result = await while_heard(self._messenger, peer, request)
         except (RequestRefusedError, RequestFailedError):
             return Delivery.LOST
         except Exception:
+            output.waited = True
             return Delivery.HELD
         if result.get("delivered", False):
             return Delivery.ARRIVED
-        return Delivery.HELD if result.get("away") else Delivery.LOST
+        may_return = output.waited and result.get("may_return")
+        if not result.get("away") and not may_return:
+            return Delivery.LOST
+        output.waited = True
+        return Delivery.HELD
 
-    def _give_up(self, _target: Any, message: tuple[str, dict]) -> None:
-        body = message[1]
+    def _give_up(self, _target: Any, output: _Output) -> bool:
+        """Tell the source of a held output that it did not arrive."""
+        body = output.body
+        source, target = body["source_creature_id"], body["target_name"]
         logger.warning(
-            "output of a creature given up; its target stayed away",
-            source=body["source_creature_id"],
-            target=body["target_name"],
+            "output of a creature given up; its target is gone",
+            source=source,
+            target=target,
         )
+        text = f"An output of yours did not reach {target!r}, which no longer runs."
+        content = body["event"].get("content", "")
+        return tell_sender(self._engine, source, body["source_graph_id"], text, content)
 
     async def _request(
         self, peer: str, msg_type: str, body: dict[str, Any]
@@ -241,6 +290,7 @@ class TerrariumOutputWireAdapter:
                 return {
                     "delivered": False,
                     "error": "target not found or ambiguous",
+                    "may_return": not entries and self._may_return(source_graph_id),
                 }
             target_graph_id, peer, target_creature_id = next(iter(entries))
             relayed = {

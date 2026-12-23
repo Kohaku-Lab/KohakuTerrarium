@@ -57,6 +57,7 @@ from kohakuterrarium.api.auth.users import (
 from kohakuterrarium.api.boot_restore import folder_refusal
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
+from kohakuterrarium.api.typed_rights import rights_now
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.laboratory.adapters.terrarium.files import _judge_sync
 from kohakuterrarium.packages import locations
@@ -870,3 +871,30 @@ def test_a_message_never_names_anothers_folder(host):
         "/api/files/read", params={"path": str(host.closed / "note.txt")}
     )
     assert re.search(r"users.2", answer.text) is None
+
+
+def test_a_message_that_waited_has_the_rights_of_now(host):
+    app = _app()
+    admin = CommandAuthority("user:3", True)
+    assert rights_now(app, BOSS, admin) == admin
+    # What was typed without the rights of an operator does not gain them.
+    typed = CommandAuthority("user:3", False)
+    assert rights_now(app, BOSS, typed) == typed
+    with connection() as conn:
+        set_role(conn, BOSS, "user")
+        set_kind(conn, BOSS, "limited")
+        set_folders(conn, BOSS, [f"laptop: {host.open}"])
+    now = rights_now(app, BOSS, admin)
+    assert (now.principal, now.is_operator) == ("user:3", False)
+    assert now.folders["laptop"] == OpenFolders((str(host.open),))
+    # Nobody sends in the name of an account that is off or gone.
+    with connection() as conn:
+        set_active(conn, BOSS, False)
+        delete_user(conn, TESS)
+    assert rights_now(app, BOSS, admin) is None
+    assert rights_now(app, TESS, admin) is None
+    assert rights_now(app, None, admin) == CommandAuthority("user:anonymous", False)
+    # The node of an account asks for them.
+    node = create_app().state.scopes.get_or_create(ANN)
+    assert node.service.messages.renew(admin).folders is not None
+    asyncio.run(node.stop())

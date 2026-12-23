@@ -18,14 +18,19 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumOutputWireAdapter,
 )
 from kohakuterrarium.laboratory.config import HostConfig
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 HEARTBEAT_TIMEOUT_SECONDS = 30.0
+
+# The messages that wait for a worker that is away, in the session folder.
+_WAITING = ".kt-waiting.db"
 
 # What to do when a worker joins, given the service and the name of the worker.
 OnJoin = Callable[[MultiNodeTerrariumService, str], Awaitable[None]]
@@ -61,17 +66,22 @@ class HostNode:
             self.session_dir / "mirror",
             is_here=lambda session_id: self.service.is_here(graph_id=session_id),
         )
+        self._shelf = MessageShelf(self.session_dir / _WAITING)
+        self.service.messages.keep_on(self._shelf.line("typed"))
         self.record.saved_owner = self.mirror.owner_of
         self.record.saved_title = self.mirror.title_of
+        self._senders = (
+            TerrariumBroadcastAdapter(engine, self.laboratory),
+            self._output_wires(),
+            TerrariumGroupAdapter(engine, self.laboratory),
+        )
         self._adapters = (
             StudioIdentityAdapter(self.laboratory),
             StudioCatalogAdapter(self.laboratory, is_host=True),
-            TerrariumBroadcastAdapter(engine, self.laboratory),
-            self._output_wires(),
             TerrariumGroupHostAdapter(self.service.group, self.laboratory),
-            TerrariumGroupAdapter(engine, self.laboratory),
             TeamNotesEar(self.laboratory, self.service.team_sync.wake),
             TeamNotesLink(engine, self.laboratory),
+            *self._senders,
         )
         self._on_join = on_join
         self._membership: asyncio.Task | None = None
@@ -84,6 +94,7 @@ class HostNode:
             lambda graph_id: self.record.team_of(self.service, graph_id)
         )
         wires.set_is_away(self.record.is_away)
+        wires.set_may_return(lambda graph_id: may_return(self.service, graph_id))
         wires.set_has_peers(self.has_workers)
         return wires
 
@@ -101,6 +112,9 @@ class HostNode:
                 follow_workers(self.service, events, self._on_join)
             )
             await self.laboratory.start(listen=False)
+            self.service.messages.restore()
+            for sender in self._senders:
+                sender.keep_on(self._shelf)
         return self.laboratory
 
     async def stop(self) -> None:
@@ -118,6 +132,7 @@ class HostNode:
                 await stop()
             except Exception:
                 logger.exception("a part of the node did not stop")
+        self._shelf.close()
 
 
 async def follow_workers(
@@ -132,11 +147,13 @@ async def follow_workers(
             if event == MembershipEvent.JOINED:
                 service.add_remote(node_id)
                 if on_join is not None:
+                    service._record.joining.add(node_id)
                     joined[node_id] = asyncio.create_task(
                         _greet(on_join, service, node_id)
                     )
             elif event in (MembershipEvent.LEFT, MembershipEvent.LOST):
                 service.drop_remote(node_id)
+                service._record.joining.discard(node_id)
                 if node_id in joined:
                     joined.pop(node_id).cancel()
     except Exception:
@@ -154,6 +171,7 @@ async def _greet(
         await on_join(service, node_id)
     except Exception:
         logger.exception("a worker that joined was not taken in", node_id=node_id)
+    service._record.joining.discard(node_id)
 
 
 def _try_to(close: Callable[[], None]) -> None:

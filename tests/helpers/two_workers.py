@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory.adapters import (
 )
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
@@ -30,6 +31,7 @@ async def two_workers(beat: float = 5.0):
         relay.set_names(service.names)
         relay.set_cluster_members(lambda one: service._record.team_of(service, one))
         relay.set_is_away(service._record.is_away)
+        relay.set_may_return(lambda one: may_return(service, one))
         operations.load()
         TerrariumGroupHostAdapter(service.group, host)
         TerrariumGroupAdapter(here, host)

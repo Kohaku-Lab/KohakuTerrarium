@@ -1,5 +1,6 @@
 """``group_status`` and ``group_send`` in a graph that runs on two workers."""
 
+import asyncio
 import json
 from datetime import datetime
 
@@ -10,7 +11,8 @@ from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium.tools.lifecycle import GroupControlNodeTool
-from kohakuterrarium.terrarium.tools.send import GroupSendTool
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
@@ -42,6 +44,13 @@ async def send(creature, to, text):
     )
 
 
+async def send_channel(creature, channel, text):
+    result = await SendChannelTool()._execute(
+        {"channel": channel, "message": text}, context=context_of(creature)
+    )
+    assert result.error is None, result.error
+
+
 async def test_the_status_lists_the_creatures_of_every_machine_and_who_is_away():
     async with two_workers() as (service, engines, _w1, w2):
         a, b = await team_of_two(service, engines)
@@ -64,6 +73,13 @@ async def test_the_status_lists_the_creatures_of_every_machine_and_who_is_away()
         assert f"w1 (away since {left:%H:%M})" in seen or f"{left:%Y-%m-%d}" in seen
         assert f"- a [{a.creature_id}]: away, privileged, on w1\n" in seen
         assert "known last" in seen and "INCOMPLETE" not in seen
+
+        # A host that was started since then knows the machine from the links alone.
+        record = service._record
+        known = record.away, record.names, record.left, record.creatures
+        record.away, record.names, record.left, record.creatures = {}, {}, {}, {}
+        assert "several machines: w2 (yours), w1 (away)." in await status(b)
+        record.away, record.names, record.left, record.creatures = known
 
         await service.come_back()
         await service.list_creatures()
@@ -166,18 +182,48 @@ async def test_a_message_for_an_absent_machine_waits_and_arrives_in_order(monkey
         assert "not delivered" not in read_by(b)
 
 
-async def test_the_sender_is_told_when_its_message_is_given_up(monkeypatch):
+async def test_the_sender_is_told_when_the_receiver_was_removed(monkeypatch):
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
-    monkeypatch.setattr(held, "HOLD_SECONDS", 1.0)
     async with two_workers() as (service, engines, _w1, _w2):
-        _a, b = await team_of_two(service, engines)
+        a, b = await team_of_two(service, engines)
         await service.list_creatures()
         await service.leave()
+        assert "wait for a machine" not in await status(b)
         answer = json.loads((await send(b, "a", "never read")).output)
+        await send_channel(b, "news", "nor this")
+        waits = "Your messages that wait for a machine: 1 for a on w1, 1 for channel"
+        assert f"{waits} news on w1.\n" in await status(b)
+        await engines["w1"].remove_creature(a.creature_id)
+        await service.come_back()
+        await service.list_creatures()
         await wait_until(lambda: "was not delivered" in read_by(b), timeout=10)
         told = read_by(b)
         assert answer["message_id"] in told and "never read" in told
-        assert "w1 stayed away too long" in told
+        assert "'a' is not a creature" in told
+        await wait_until(lambda: "no longer listen" in read_by(b), timeout=10)
+        assert "wait for a machine" not in await status(b)
+
+
+async def test_a_message_waits_until_a_machine_started_again_has_its_session(
+    monkeypatch,
+):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+        await service.leave()
+        assert json.loads((await send(b, "a", "for later")).output)["held_for"] == "w1"
+        # Another process of w1 is there now, which runs nothing yet.
+        service._record.processes["w1"] = "the process before"
+        await engines["w1"].remove_creature(a.creature_id)
+        await service.come_back()
+        await service.list_creatures()
+        await asyncio.sleep(1)
+        assert "was not delivered" not in read_by(b)
+        assert "1 for a on w1" in await status(b)
+        # The session is deleted: nothing can come back.
+        forget_graphs(service, {a.graph_id})
+        await wait_until(lambda: "was not delivered" in read_by(b), timeout=10)
 
 
 async def test_a_machine_asks_only_for_its_own_creatures():

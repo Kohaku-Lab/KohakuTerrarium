@@ -123,7 +123,7 @@ def host(tmp_path, monkeypatch):
     monkeypatch.delenv("KT_SESSION_DIR", raising=False)
     monkeypatch.setattr(build_mod, "create_embedder", lambda _config: _Embedder())
 
-    async def resumed(name, request, req, path, session_dir, factory, work):
+    async def resumed(name, request, req, path, session_dir, factory, work, present):
         return {"path": str(path), "session_dir": str(session_dir)}
 
     monkeypatch.setattr(resume_mod, "_resume_session", resumed)

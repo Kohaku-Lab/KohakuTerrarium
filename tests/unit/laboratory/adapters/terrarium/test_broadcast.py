@@ -1,14 +1,22 @@
 """Unit tests for :class:`TerrariumBroadcastAdapter`."""
 
+import asyncio
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
 import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory._internal.client import RequestRefusedError
+from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.held import Delivery
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
 from kohakuterrarium.terrarium.tools.context import machine_links
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.waiting import wait_until
 
 
 class _FakeLabNode:
@@ -217,6 +225,117 @@ class TestForwardSend:
             await t.shutdown()
 
 
+class _Peers(_FakeLabNode):
+    """Peers that answer as ``answers`` says; those without an entry are away."""
+
+    def __init__(self):
+        super().__init__()
+        self.answers = {}
+        self.old = False
+
+    async def request(self, *, to_node, namespace, type, body, timeout):
+        if to_node not in self.answers:
+            raise RuntimeError("away")
+        if type == "hears" and self.old:
+            raise RequestRefusedError("not allowed")
+        answer = self.answers[to_node]
+        if "error" not in answer:
+            self.requests.append((to_node, type, body))
+        return answer
+
+    def told(self):
+        return [
+            (to, body["message"]["content"])
+            for to, type_, body in self.requests
+            if type_ == "inject"
+        ]
+
+
+class TestWaitingMessages:
+    """What waits is kept over the end of the sender's process."""
+
+    @pytest.fixture(autouse=True)
+    def _soon(self, monkeypatch):
+        monkeypatch.setattr(held, "RETRY_SECONDS", 0.02)
+
+    @asynccontextmanager
+    async def _process(self, tmp_path):
+        engine, node = await TestTerrariumBuilder().build(), _Peers()
+        adapter = TerrariumBroadcastAdapter(engine, node)
+        shelf = MessageShelf(tmp_path / "waiting.db")
+        adapter.keep_on(shelf)
+        try:
+            yield adapter, node
+        finally:
+            adapter.detach()
+            shelf.close()
+            await engine.shutdown()
+
+    @staticmethod
+    async def _hear(adapter, peer, graph="r"):
+        body = {"graph_id": "g", "channel": "news", "heard_in": graph}
+        await adapter._dispatch(_app_msg("subscribe", body, peer))
+
+    @staticmethod
+    async def _send(adapter, text):
+        message = {"content": text, "sender_id": "a", "message_id": text}
+        return await adapter.forward_send("g", "news", message)
+
+    async def test_the_next_process_sends_once_the_session_runs_again(self, tmp_path):
+        async with self._process(tmp_path) as (adapter, _node):
+            await self._hear(adapter, "p")
+            for text in ("one", "two"):
+                assert await self._send(adapter, text) == {"p": Delivery.HELD}
+            assert adapter.waiting_of("a") == ["channel news on p"] * 2
+            assert adapter.waiting_of("b") == []
+
+        async with self._process(tmp_path) as (adapter, node):
+            # The peer was started again too, and its session is not resumed yet.
+            node.answers["p"] = {"error": {"kind": "not_running"}}
+            await wait_until(lambda: adapter._not_yet)
+            node.answers["p"] = {"ok": True}
+            await asyncio.sleep(0.1)
+            assert node.requests == []
+            await self._hear(adapter, "p")
+            await wait_until(lambda: adapter.waiting_of("a") == [])
+            assert node.told() == [("p", "one"), ("p", "two")]
+
+        async with self._process(tmp_path) as (adapter, node):
+            assert adapter.waiting_of("a") == []
+
+    async def test_a_host_of_an_older_version_loses_nothing(self, tmp_path):
+        async with self._process(tmp_path) as (adapter, node):
+            await self._hear(adapter, "p")
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.old, node.answers["p"] = True, {"ok": True}
+            await wait_until(lambda: node.told() == [("p", "one")])
+
+    async def test_messages_follow_a_session_to_another_machine(self, tmp_path):
+        async with self._process(tmp_path) as (adapter, node):
+            await self._hear(adapter, "p")
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.answers["q"] = {"ok": True}
+            await self._hear(adapter, "q", graph="other")
+            assert adapter.peers_for("g", "news") == {"p", "q"}
+            await self._hear(adapter, "q")
+            assert adapter.peers_for("g", "news") == {"q"}
+            await wait_until(lambda: node.told() == [("q", "one")])
+
+    async def test_what_nobody_hears_any_more_is_given_up(self, tmp_path):
+        async with self._process(tmp_path) as (adapter, node):
+            await self._hear(adapter, "p")
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            body = {"graph_id": "g", "channel": "news"}
+            await adapter._dispatch(_app_msg("unsubscribe", body, "p"))
+            # Its sender can be told only once its session runs here.
+            await asyncio.sleep(0.1)
+            assert adapter.waiting_of("a") == ["channel news on p"]
+            adapter._engine._topology.graphs["g"] = SimpleNamespace(channels={})
+            await wait_until(lambda: adapter.waiting_of("a") == [])
+            assert node.told() == []
+            del adapter._engine._topology.graphs["g"]
+
+
 # ── subscribe_remote / unsubscribe_remote ────────────────────
 
 
@@ -380,6 +499,11 @@ class TestOpInject:
             resp = await adapter._dispatch(
                 _app_msg("inject", {"channel": "ghost", "message": {}})
             )
+            assert resp["error"]["kind"] == "not_running"
+            # One that was heard here since the start is gone for good.
+            await adapter.subscribe_remote("ctrl", "g-peer", "ghost", "g-gone")
+            where = {"graph_id": "g-peer", "channel": "ghost"}
+            resp = await adapter._dispatch(_app_msg("hears", where))
             assert resp["error"]["kind"] == "not_found"
         finally:
             adapter.detach()

@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.deps import (
+    get_present_service,
     get_service_factory,
 )
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
@@ -65,6 +66,13 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
     partial_dirty as _partial_dirty,
     resume_intent as _resume_intent,
 )
+from kohakuterrarium.api.routes.persistence.resume.running import (
+    Running,
+    answer_running,
+    is_together,
+    running_members,
+    still_to_resume,
+)
 from kohakuterrarium.api.routes.persistence.resume.response import (
     build_single_remote_response as _build_single_remote_response,
 )
@@ -72,6 +80,7 @@ from kohakuterrarium.api.session_folders import SessionFolders, get_session_fold
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import (
     IdClaim,
     choose_for_saved,
@@ -246,9 +255,12 @@ async def resume_session(
     operation: str | None = None,
     folders: SessionFolders = Depends(get_session_folders),
     service_factory: Callable[[], TerrariumService] = Depends(get_service_factory),
+    present: TerrariumService | None = Depends(get_present_service),
     work: WorkFolders = Depends(get_work_folders),
 ):
     """Share one canonical in-flight resume and reject conflicting intents.
+
+    A session that runs already is the answer as it is, with ``already_running``.
 
     With ``wait=false`` the resume runs on after the response: a 202 carries
     the operation id and its progress, and the same request with
@@ -281,6 +293,7 @@ async def resume_session(
                 session_dir,
                 service_factory,
                 work,
+                present,
             ),
             intent=intent,
         )
@@ -301,11 +314,13 @@ async def _resume_session(
     session_dir: Path,
     service_factory: Callable[[], TerrariumService],
     work: WorkFolders,
+    present: TerrariumService | None = None,
 ):
     """Resume a saved session locally or on connected worker nodes.
 
     Local workspace validation finishes before the lazy service factory is
-    called, so invalid resumes cannot allocate an engine runtime.
+    called, so invalid resumes cannot allocate an engine runtime. ``present`` is the
+    service that exists without it.
     """
     on_node = req.on_node or "_host"
 
@@ -326,13 +341,25 @@ async def _resume_session(
         on_node=on_node,
         connected=workers_of(service),
     )
+    running: Running = {}
+    asked = present if service is None else service
+    if asked is not None:
+        if len(members or ()) > 1:
+            running = await running_members(asked, members, session_dir)
+            members = still_to_resume(asked, members, running, primary_sid)
+        if is_together(asked, members, running):
+            answer = await answer_running(asked, path)
+            if answer is not None:
+                return answer
+        if primary_sid in running:
+            on_node = running[primary_sid][1]
     try:
         if on_node == HOST_NODE and len(members or ()) < 2:
             chosen = await _folders_here(work, path, req)
             service = service_factory()
             return await _resume_alone_here(service, request, req, path, chosen, work)
         with claim_ids(service) as claim:
-            return await _resume_with_workers(
+            answer = await _resume_with_workers(
                 service,
                 claim,
                 members,
@@ -344,7 +371,10 @@ async def _resume_session(
                 session_dir,
                 on_node,
                 work,
+                running,
             )
+            await hear_again(service)
+            return answer
     finally:
         # The files name their machines from now on.
         if (mirror := getattr(service, "mirror", None)) is not None:
@@ -421,6 +451,7 @@ async def _resume_with_workers(
     session_dir: Path,
     on_node: str,
     work: WorkFolders,
+    running: Running,
 ) -> dict:
     """Resume a saved session on ``on_node``, or each member on its own machine."""
     # Remote adoption requires both the lab transport host and a currently
@@ -463,6 +494,7 @@ async def _resume_with_workers(
             member_pwd_overrides=req.member_pwd_overrides,
             member_image_repair_confirmations=req.member_image_repair_confirmations,
             work=work,
+            running=running,
         )
 
     chosen = await limit_resume(

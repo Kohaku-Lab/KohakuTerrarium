@@ -1,19 +1,22 @@
 """Messages for a machine that is away, sent in order once it is back."""
 
 import asyncio
-import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Hashable
+from collections.abc import Awaitable, Callable, Hashable, Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+from kohakuterrarium.laboratory.delivery.shelf import ShelfLine
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-HOLD_SECONDS = 3600.0
 RETRY_SECONDS = 5.0
+
+Pack = Callable[[Any, Any], Mapping[str, Any]]
+# From the data and its number on the shelf to the target and the message.
+Unpack = Callable[[Mapping[str, Any], int], tuple[Hashable, Any]]
 
 
 class Delivery(Enum):
@@ -28,34 +31,53 @@ class Delivery(Enum):
 @dataclass(eq=False)
 class _Waiting:
     message: Any
-    until: float
     first_answer: asyncio.Future[Delivery] = field(repr=False)
+    number: int | None = None
     on_its_way: bool = False
+    lost: bool = False
 
 
 class HeldMessages:
-    """One ordered queue per target.
+    """One ordered queue per target; a message waits without a time limit.
 
     ``deliver(target, message)`` tries once: HELD means that the target is away.
-    ``give_up(target, message)`` gets each message that was held and then lost,
-    by an answer or because ``hold_seconds`` passed.
+    ``give_up(target, message)`` tells the sender of a message that was held and then
+    lost; False when it cannot be told yet, to be asked again.
+
+    After :meth:`keep_on` a message is on disk until it arrived, was taken back or its
+    sender was told, and the next process goes on with it. ``pack(target, message)``
+    makes JSON data of it and ``unpack(data, number)`` reads that again.
     """
 
     def __init__(
         self,
-        deliver: Callable[[Hashable, Any], Awaitable[Delivery]],
-        give_up: Callable[[Hashable, Any], None],
+        deliver: Callable[[Any, Any], Awaitable[Delivery]],
+        give_up: Callable[[Any, Any], bool],
         *,
-        hold_seconds: float | None = None,
+        pack: Pack | None = None,
+        unpack: Unpack | None = None,
         retry_seconds: float | None = None,
     ) -> None:
         self._deliver = deliver
         self._give_up = give_up
-        self._hold_seconds = hold_seconds or HOLD_SECONDS
+        self._pack = pack
+        self._unpack = unpack
+        self._line: ShelfLine | None = None
         self._retry_seconds = retry_seconds or RETRY_SECONDS
         self._queues: dict[Hashable, deque[_Waiting]] = {}
         self._pumps: dict[Hashable, asyncio.Task] = {}
         self._away: set[Hashable] = set()
+
+    def keep_on(self, line: ShelfLine) -> None:
+        """Keep messages on ``line``, and go on with those there; call it in the loop."""
+        self._line = line
+        for one in line.everything():
+            try:
+                target, message = self._unpack(one.message, one.number)
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                logger.warning("a waiting message is not understood", error=repr(exc))
+                continue
+            self._put(target, message, one.number).set_result(Delivery.HELD)
 
     async def send(self, target: Hashable, message: Any) -> Delivery:
         """Send a message behind those before it; returns once it arrived or waits."""
@@ -65,11 +87,19 @@ class HeldMessages:
         """Whether messages for a target are on their way or wait."""
         return target in self._queues
 
-    def waiting(self, target: Hashable) -> list[tuple[Any, float]]:
-        """The messages for a target in order, each with the seconds it may still wait."""
-        now = time.monotonic()
-        queue = self._queues.get(target, ())
-        return [(one.message, max(0.0, one.until - now)) for one in queue]
+    def targets(self) -> list[Hashable]:
+        """The targets that messages are on their way to or wait for."""
+        return list(self._queues)
+
+    def waiting(self, target: Hashable) -> list[Any]:
+        """The messages for a target in order."""
+        return [one.message for one in self._queues.get(target, ())]
+
+    def everything(self) -> list[tuple[Hashable, Any]]:
+        """Every message with its target."""
+        return [
+            (target, one.message) for target, q in self._queues.items() for one in q
+        ]
 
     def withdraw(self, target: Hashable, message: Any) -> bool:
         """Take back a message that waits; False when it is gone or on its way."""
@@ -77,19 +107,30 @@ class HeldMessages:
         for waiting in queue:
             if waiting.message is message and not waiting.on_its_way:
                 queue.remove(waiting)
-                _answer(waiting, Delivery.WITHDRAWN)
+                self._end(waiting, Delivery.WITHDRAWN)
                 return True
         return False
 
-    def put(self, target: Hashable, message: Any) -> asyncio.Future[Delivery]:
-        """Send without waiting for it; the future tells what :meth:`send` returns."""
-        loop = asyncio.get_running_loop()
-        waiting = _Waiting(
-            message, time.monotonic() + self._hold_seconds, loop.create_future()
-        )
-        self._queues.setdefault(target, deque()).append(waiting)
+    def put(
+        self, target: Hashable, message: Any, number: int | None = None
+    ) -> asyncio.Future[Delivery]:
+        """Send without waiting for it; the future tells what :meth:`send` returns.
+
+        ``number`` is that of a message which is on the shelf already.
+        """
+        if number is None and self._line is not None:
+            number = self._line.put(self._pack(target, message))
+        first_answer = self._put(target, message, number)
         if target in self._away:
-            waiting.first_answer.set_result(Delivery.HELD)
+            first_answer.set_result(Delivery.HELD)
+        return first_answer
+
+    def _put(
+        self, target: Hashable, message: Any, number: int | None
+    ) -> asyncio.Future[Delivery]:
+        loop = asyncio.get_running_loop()
+        waiting = _Waiting(message, loop.create_future(), number)
+        self._queues.setdefault(target, deque()).append(waiting)
         if target not in self._pumps:
             self._pumps[target] = loop.create_task(self._pump(target))
         return waiting.first_answer
@@ -98,13 +139,9 @@ class HeldMessages:
         queue = self._queues[target]
         try:
             while queue:
-                first = queue[0]
-                first.on_its_way = True
-                outcome = await self._try(target, first.message)
-                first.on_its_way = False
-                if outcome is not Delivery.HELD:
+                if (outcome := await self._try(target, queue[0])) is not Delivery.HELD:
                     self._away.discard(target)
-                    self._settle(target, queue.popleft(), outcome)
+                    self._end(queue.popleft(), outcome)
                     continue
                 if target not in self._away:
                     logger.info("target is away, messages wait", target=str(target))
@@ -112,27 +149,45 @@ class HeldMessages:
                 for waiting in queue:
                     _answer(waiting, Delivery.HELD)
                 await asyncio.sleep(self._retry_seconds)
-                while queue and queue[0].until <= time.monotonic():
-                    self._settle(target, queue.popleft(), Delivery.LOST)
         finally:
             self._away.discard(target)
             del self._pumps[target], self._queues[target]
 
-    async def _try(self, target: Hashable, message: Any) -> Delivery:
+    async def _try(self, target: Hashable, waiting: _Waiting) -> Delivery:
+        """Deliver a message, or tell its sender; HELD when neither is possible yet."""
         try:
-            return await self._deliver(target, message)
+            if self._is_gone(waiting):
+                return Delivery.WITHDRAWN
+            if not waiting.lost:
+                waiting.on_its_way = True
+                outcome = await self._deliver(target, waiting.message)
+                if outcome is not Delivery.LOST or not waiting.first_answer.done():
+                    return outcome
+                waiting.lost = True
+            told = self._give_up(target, waiting.message)
+            return Delivery.LOST if told else Delivery.HELD
         except Exception:
             logger.exception("message not delivered", target=str(target))
             return Delivery.LOST
+        finally:
+            waiting.on_its_way = False
 
-    def _settle(self, target: Hashable, waiting: _Waiting, outcome: Delivery) -> None:
-        was_held = waiting.first_answer.done()
+    def _is_gone(self, waiting: _Waiting) -> bool:
+        """Whether another process on the same shelf has seen to a message that waited."""
+        return (
+            waiting.number is not None
+            and self._line is not None
+            and waiting.first_answer.done()
+            and self._line.is_gone(waiting.number)
+        )
+
+    def _end(self, waiting: _Waiting, outcome: Delivery) -> None:
         _answer(waiting, outcome)
-        if was_held and outcome is Delivery.LOST:
-            self._give_up(target, waiting.message)
+        if waiting.number is not None and self._line is not None:
+            self._line.take_off(waiting.number)
 
     def close(self) -> None:
-        """Stop; what still waits is lost."""
+        """Stop; what is not on disk is lost."""
         for queue in self._queues.values():
             for waiting in queue:
                 _answer(waiting, Delivery.LOST)

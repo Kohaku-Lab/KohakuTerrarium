@@ -21,6 +21,6 @@ Delivers a one-shot message to a single creature.
 - Arrives tagged `[direct from <you>]`, bypassing channels entirely.
 - Point-to-point; nothing else in the group sees it.
 - Reaches a creature on another machine too. While that machine is away the
-  message waits: the answer has `held_for`. Do not send it again; you are told
-  if it is given up.
+  message waits, however long: the answer has `held_for`. Do not send it again;
+  you are told if the receiver is gone by then.
 - Also reaches the names that `group_status` lists outside the group.

@@ -56,6 +56,7 @@ from kohakuterrarium.studio.persistence.store import (
     disk_usage,
     resolve_session_path_in,
 )
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions.lifecycle import end_session
 from kohakuterrarium.studio.sessions.registry import release_stale_store
@@ -271,6 +272,10 @@ async def delete_session(
     registry = _live.live_sessions()
     for path in deleted_paths:
         registry.remove(path)
+    messages = getattr(service, "messages", None)
+    if messages is not None:
+        names = {normalize_session_stem(Path(path)) for path in deleted_paths}
+        messages.forget(names | {session_name})
     # File deletion also removes the corresponding session-index entries.
     return {
         "status": "deleted",
