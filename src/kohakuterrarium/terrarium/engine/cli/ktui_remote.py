@@ -31,7 +31,27 @@ async def attach_ktui(
     creature: str | None = None,
     renderer: str | None = None,
 ) -> int:
-    """Runs ktui on ``session_id`` until the user leaves; the session stays in the server."""
+    """Runs ktui on ``session_id`` until the user leaves; the session stays in the server.
+
+    A creature that went on in another session leads there.
+    """
+    following: tuple[str, str | None, str] | None = (session_id, creature, "")
+    while following:
+        session_id = following[0]
+        code, following = await _attach_once(url, *following, renderer)
+    if code == 0:
+        print(f"\n{attach_note(url, session_id)}")
+    return code
+
+
+async def _attach_once(
+    url: str,
+    session_id: str,
+    creature: str | None,
+    draft: str,
+    renderer: str | None,
+) -> tuple[int, tuple[str, str, str] | None]:
+    """One session: the exit code, and where to go on (session, creature, draft)."""
     config = KtuiConfig.load()
     renderer = renderer or os.environ.get(RENDERER_ENV)
     if renderer:
@@ -43,7 +63,7 @@ async def attach_ktui(
     except RemoteError as exc:
         await session.close()
         print(f"cannot attach to {session_id} at {url}: {exc}", file=sys.stderr)
-        return 1
+        return 1, None
     creatures = list(session.creatures.values())
     focus = next((c for c in creatures if creature in (c.name, c.creature_id)), None)
     if focus is None:
@@ -53,10 +73,11 @@ async def attach_ktui(
                 f"no creature {creature!r} in {session_id} ({names})", file=sys.stderr
             )
             await session.close()
-            return 1
+            return 1, None
         focus = creatures[0]
 
     shell = KtuiShell(session.engine, focus.creature_id, config)
+    shell.draft = draft
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
     session.on_state = lambda level, text: shell.app.notify(text, level)
@@ -73,8 +94,7 @@ async def attach_ktui(
         shell.chrome.release()
         link.cancel()
         await session.close()
-    print(f"\n{attach_note(url, session_id)}")
-    return 0
+    return 0, shell.next_attach
 
 
 async def redraw(session: RemoteSession, shell: KtuiShell) -> None:

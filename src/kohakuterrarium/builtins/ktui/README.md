@@ -49,6 +49,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
 | `shell_extras.py` | `!` commands and `Attention` (terminal title, notification and bell while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
+| `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect and redraw |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |

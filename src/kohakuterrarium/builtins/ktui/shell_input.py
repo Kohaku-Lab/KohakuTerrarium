@@ -48,9 +48,11 @@ class ShellInput:
             return
 
         target = self.focused
+        name, _, rest = text[1:].partition(" ")
+        match = self._by_name(name)
+        if text.startswith("@") and match is None and self.splits.open(name, rest):
+            return
         if text.startswith("@") and self.multi:
-            name, _, rest = text[1:].partition(" ")
-            match = self._by_name(name)
             if match is None:
                 self.app.notify(f"no creature named @{name}", "error")
                 return
