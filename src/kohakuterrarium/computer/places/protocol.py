@@ -23,12 +23,17 @@ UNREAD = "[text that cannot be read]"
 
 @dataclass(frozen=True)
 class PlaceState:
-    """Whether a place can be used here; ``reason`` is a stable code, ``detail`` the words."""
+    """Whether a place can be used here; ``reason`` is a stable code, ``detail`` the words.
+
+    A place that is ready with a reason works, and ``set_up`` brings it what is newer.
+    ``usable`` is true while that happens beside the desks, which go on.
+    """
 
     status: str
     reason: str = ""
     detail: str = ""
     size_mb: int | None = None
+    usable: bool = False
 
 
 @dataclass(frozen=True)
@@ -239,7 +244,10 @@ class Place(Protocol):
     async def state(self) -> PlaceState: ...
 
     async def set_up(self, report: Report) -> None:
-        """Make the place ready, telling ``report`` about each stage."""
+        """Make the place ready, or bring it up to date, and tell ``report`` each stage.
+
+        Where that fails, a place that worked before still works.
+        """
         ...
 
     async def open(self, desk: Desk) -> Screen:

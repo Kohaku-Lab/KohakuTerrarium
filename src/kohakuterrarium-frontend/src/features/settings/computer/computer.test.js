@@ -118,6 +118,26 @@ describe("ComputerSection", () => {
     expect(server.calls.length).toBe(asked)
   })
 
+  it("a place that works offers what is newer, and that does not choose it", async () => {
+    const docker = place("linux.docker", "ready", { reason: "image_older", size_mb: 2100 })
+    const windows = place("windows.background", "ready", {
+      reason: "words_missing",
+      detail: "no network",
+    })
+    serve([docker, windows, place("linux.wsl", "ready")])
+    const { row } = await open()
+    expect(row("linux.docker").text()).toContain("about 2.1 GB")
+    expect(row("linux.docker").find("input").exists()).toBe(true)
+    expect(row("windows.background").text()).toContain("no network")
+    expect(row("linux.wsl").find("[data-action='set-up-again']").exists()).toBe(false)
+    await row("windows.background").find("[data-action='set-up-again']").trigger("click")
+    await flushPromises()
+    expect(changes()).toEqual([
+      ["post", "/places/windows.background/set-up", undefined, { accepted: [] }],
+    ])
+    expect(row("windows.background").text()).toContain("Being set up")
+  })
+
   it("shows a licence first, and does nothing until the user accepts it", async () => {
     serve([
       place("linux.docker", "ready"),

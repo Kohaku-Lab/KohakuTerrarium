@@ -32,7 +32,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 FINISH_S = 10.0
-SIZE_MB = 170
+SIZE_MB, READER_MB = 170, 90
 STEPS = frozenset(
     {"click", "drag", "scroll", "key", "type", "wait", "check", "repeat", "picture"}
     | {"run"}
@@ -133,10 +133,13 @@ class WindowsPlace:
             detail = "there is no driver for the processor of this computer"
             return PlaceState(NOT_HERE, "no_driver", detail)
         if self._work.running:
-            return PlaceState(SETTING_UP, "installing", self._work.stage)
-        if await asyncio.to_thread(self._is_set_up):
+            stage, usable = self._work.stage, self.package.there
+            return PlaceState(SETTING_UP, "installing", stage, usable=usable)
+        if not self.package.there:
+            return PlaceState(CAN_SET_UP, "driver_missing", self._work.fault, SIZE_MB)
+        if self.reader.there or runtime_for_here() is None:
             return PlaceState(READY)
-        return PlaceState(CAN_SET_UP, "driver_missing", self._work.fault, SIZE_MB)
+        return PlaceState(READY, "words_missing", self._work.fault, READER_MB)
 
     async def set_up(self, report: Report) -> None:
         await self._work.run(self._set_up, report)
@@ -146,17 +149,8 @@ class WindowsPlace:
             raise PlaceUnavailableError("there is no driver for this computer")
         if not self.package.there:
             await self.package.get(wheel, report)
-        if (runtime := runtime_for_here()) is None or self.reader.there:
-            return
-        try:
+        if (runtime := runtime_for_here()) is not None and not self.reader.there:
             await self.reader.get(runtime, report)
-        except (PlaceUnavailableError, OSError) as exc:
-            logger.warning("Words cannot be read on this Windows", error=str(exc))
-            self.reader.give_up()
-
-    def _is_set_up(self) -> bool:
-        reads = self.reader.tried or runtime_for_here() is None
-        return self.package.there and reads
 
     async def open(self, desk: Desk) -> WindowsScreen:
         if not desk.network:

@@ -79,10 +79,7 @@ def runtime_for_here() -> Wheel | None:
 
 
 class ReaderPackage:
-    """What the hand needs to read words, unpacked in ``folder``.
-
-    Its folder is there, but empty, when it could not be fetched.
-    """
+    """What the hand needs to read words, unpacked in ``folder``."""
 
     def __init__(self, folder: Path) -> None:
         self._folder = folder
@@ -95,10 +92,6 @@ class ReaderPackage:
     @property
     def networks(self) -> Path:
         return self.path / "networks"
-
-    @property
-    def tried(self) -> bool:
-        return self.path.is_dir()
 
     @property
     def there(self) -> bool:
@@ -123,7 +116,3 @@ class ReaderPackage:
         shutil.rmtree(source)
         shutil.rmtree(self.path, ignore_errors=True)
         fresh.rename(self.path)
-
-    def give_up(self) -> None:
-        """Do without it until the place is set up anew."""
-        self.path.mkdir(parents=True, exist_ok=True)

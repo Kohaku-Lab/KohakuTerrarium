@@ -237,7 +237,7 @@ class ComputerSession:
 
     async def _ready(self) -> None:
         state = await self.place.state()
-        if state.status == SETTING_UP:
+        if state.status == SETTING_UP and not state.usable:
             raise PlaceUnavailableError(
                 f"{self.place.id} is still being set up"
                 + (f" ({state.detail})" if state.detail else "")

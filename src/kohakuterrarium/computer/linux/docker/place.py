@@ -35,6 +35,7 @@ START_S = 60.0
 STOP_S = 30.0
 SIZE_S = 120.0
 IMAGE_MB = 2100
+READER_MB = 100
 HAND_COMMAND = ("sh", "/opt/kt-system/hand.sh")
 
 
@@ -59,13 +60,15 @@ class DockerPlace:
         if kind.strip() != "linux":
             detail = "Docker runs Windows containers here; the desktop needs Linux ones"
             return PlaceState(NOT_HERE, "docker_windows_containers", detail)
-        if self.image.set_up.running:
-            return PlaceState(SETTING_UP, "building", self.image.set_up.stage)
-        if not await self.image.exists():
-            return PlaceState(
-                CAN_SET_UP, "image_missing", self.image.set_up.fault, IMAGE_MB
-            )
-        return PlaceState(READY)
+        work, there = self.image.set_up, await self.image.usable()
+        if work.running:
+            return PlaceState(SETTING_UP, "building", work.stage, usable=bool(there))
+        if not there:
+            return PlaceState(CAN_SET_UP, "image_missing", work.fault, IMAGE_MB)
+        if there == self.image.name:
+            return PlaceState(READY)
+        size = READER_MB if there == self.image.plain else IMAGE_MB
+        return PlaceState(READY, "image_older", work.fault, size)
 
     async def set_up(self, report: Report) -> None:
         if not await self.image.exists():
@@ -119,16 +122,16 @@ class DockerPlace:
         if status == "running":
             return
         if not status:
-            if not await self.image.exists():
+            if not (image := await self.image.usable()):
                 raise PlaceUnavailableError("the desktop is not set up yet")
-            await docker(*self._create(name, desk), timeout=START_S)
+            await docker(*self._create(name, desk, image), timeout=START_S)
         await docker(
             *("cp", "-", f"{name}:/opt"),
             input=packed({f"kt/{n}": data for n, data in hand_files().items()}),
         )
         await docker("start", name, timeout=START_S)
 
-    def _create(self, name: str, desk: Desk) -> list[str]:
+    def _create(self, name: str, desk: Desk, image: str) -> list[str]:
         command = ["create", "--name", name, "--hostname", "desktop", "--init"]
         command += ["--label", f"{LABEL}={home_name()}"]
         command += ["--label", f"{LABEL}.session={desk.session}"]
@@ -144,7 +147,7 @@ class DockerPlace:
         for option, flag in (("memory", "--memory"), ("cpus", "--cpus")):
             if value := desk.options.get(option):
                 command += [flag, str(value)]
-        return [*command, self.image.name]
+        return [*command, image]
 
     def _info(self, row: dict[str, Any]) -> DeskInfo:
         labels = row["Config"]["Labels"]

@@ -3,7 +3,6 @@
 import asyncio
 import io
 import json
-import shutil
 import sys
 import zipfile
 from pathlib import Path
@@ -12,7 +11,13 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
-from kohakuterrarium.computer.places.protocol import CAN_SET_UP, NOT_HERE, READY, Desk
+from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
+    NOT_HERE,
+    READY,
+    Desk,
+    PlaceState,
+)
 from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.windows import package, reader
 from kohakuterrarium.computer.windows import place as module
@@ -104,19 +109,17 @@ async def test_it_gets_its_programs_once_and_deletes_them(place):
     assert (await place.state()).status == CAN_SET_UP and not place.features.words
 
 
-async def test_a_place_set_up_without_the_reader_can_get_it(place):
-    await place.set_up(lambda said: None)
-    await asyncio.to_thread(shutil.rmtree, place.reader.path)
-    assert (await place.state()).status == CAN_SET_UP
-    await place.set_up(lambda said: None)
-    assert (await place.state()).status == READY and place.features.words
-
-
 @pytest.mark.parametrize("missing", ["onnxruntime", "rapidocr"])
-async def test_without_the_reader_it_works_but_reads_no_words(place, broken, missing):
+async def test_without_the_reader_it_works_and_can_get_it(place, broken, missing):
     broken.add(missing)
+    with pytest.raises(PlaceUnavailableError, match="could not get"):
+        await place.set_up(lambda said: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "words_missing")
+    assert "could not get" in state.detail and not place.features.words
+    broken.clear()
     await place.set_up(lambda said: None)
-    assert (await place.state()).status == READY and not place.features.words
+    assert await place.state() == PlaceState(READY) and place.features.words
 
 
 async def test_the_driver_is_needed(place, broken):
@@ -176,3 +179,59 @@ async def test_it_cannot_keep_programs_from_the_network(place, started, tmp_path
     with pytest.raises(PlaceUnavailableError, match="network"):
         await place.open(Desk("s", "painter", tmp_path, network=False))
     assert not started
+
+
+DRIVER = """
+class CuaDriver:
+    @classmethod
+    def create(cls):
+        return cls()
+
+    async def call_tool(self, *args, **values):
+        return self
+"""
+# Finds nothing in any picture.
+RUNTIME = """
+import numpy
+from types import SimpleNamespace
+
+def disable_telemetry_events():
+    pass
+
+class SessionOptions:
+    def add_session_config_entry(self, *args):
+        pass
+
+class InferenceSession:
+    def __init__(self, *args, **values):
+        pass
+
+    def get_inputs(self):
+        return [SimpleNamespace(name="x")]
+
+    def get_modelmeta(self):
+        return SimpleNamespace(custom_metadata_map={"character": "a"})
+
+    def run(self, names, given):
+        return [numpy.zeros_like(given["x"][:, :1])]
+"""
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the hand runs on Windows")
+async def test_the_real_hand_answers_its_first_reading(tmp_path):
+    """On Windows, a library loaded while a thread waits for the input never loads."""
+    place, desk = WindowsPlace(tmp_path / "windows"), Desk("s", "reader", tmp_path)
+    for package_path, name, code in (
+        (place.package.path, "cua_driver", DRIVER),
+        (place.reader.path, "onnxruntime", RUNTIME),
+    ):
+        (package_path / name).mkdir(parents=True)
+        (package_path / name / "__init__.py").write_text(code, encoding="utf-8")
+    place.reader.networks.mkdir()
+    for name in (reader.FINDS, reader.READS):
+        (place.reader.networks / name).write_bytes(b"")
+    try:
+        screen = await asyncio.wait_for(place.open(desk), 30)
+        assert await asyncio.wait_for(screen.words(), 10) == []
+    finally:
+        await place.stop(desk)
