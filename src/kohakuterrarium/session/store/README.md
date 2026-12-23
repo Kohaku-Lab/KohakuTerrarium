@@ -57,6 +57,7 @@ store/
     ├── jobs.py          JobRecordsMixin
     ├── plugin_state.py  keys of creature-owned plugin state
     ├── artifacts.py     session-local binary artifacts
+    ├── mentions.py                              words found in any record of the file
     ├── rollup.py        denormalized per-turn summaries
     ├── resume_point.py  clean empty-tail continuation publication
     ├── snapshot.py      independent conversation checkpoints per branch lineage

@@ -360,7 +360,7 @@ class Setup:
         """Take back a held message; False when it is not one."""
         held = self._held.pop(pending_id, None)
         if held is not None:
-            run_detached(KeptInput(held[0].creature, pending_id).settle())
+            run_detached(KeptInput(held[0].creature, pending_id).withdraw())
         return held is not None
 
     def _release_held(self) -> None:

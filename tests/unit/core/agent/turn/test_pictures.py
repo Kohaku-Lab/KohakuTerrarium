@@ -18,6 +18,9 @@ class Folder:
     def __init__(self, folder, write):
         self.folder, self.write = folder / "talk.artifacts", write
 
+    async def run(self, act, *args):
+        return act(*args)
+
     def write_artifact(self, name, data):
         self.write()
         return self.folder / name
