@@ -23,6 +23,7 @@ import { isLimited } from "@/features/accounts/admin/accountKind"
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 
 /** Which accounts can in effect read everything on the host, and which are limited. */
 const admin = useAdminStore()

@@ -104,6 +104,7 @@ import { copyText } from "@/platform/clipboard/clipboard"
 import { authApi } from "@/features/accounts/store/authApi"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { dateText } from "@/platform/time/dateText"
 

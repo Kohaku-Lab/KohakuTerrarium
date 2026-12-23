@@ -14,7 +14,7 @@ import InvitationsPane from "@/features/accounts/admin/InvitationsPane.vue"
 import UsersPane from "@/features/accounts/admin/UsersPane.vue"
 import { SUPPORTED_LOCALES } from "@/platform/i18n/locale"
 import api from "@/platform/api/api"
-import words from "@/platform/i18n/locales/accountKinds"
+import words from "@/platform/i18n/locales/accounts/kinds"
 
 const user = (id, username, more) => ({ id, username, role: "user", is_active: true, ...more })
 const USERS = [

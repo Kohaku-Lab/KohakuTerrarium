@@ -21,6 +21,7 @@ import { kindForm, kindRequest, LIMITED } from "@/features/accounts/admin/accoun
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 
 /** Changes what ``account`` may do and says what that does to its creatures. */
 const props = defineProps({ account: { type: Object, default: null } })

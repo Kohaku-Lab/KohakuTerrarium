@@ -12,6 +12,7 @@ import { computed } from "vue"
 
 import { isLimited } from "@/features/accounts/admin/accountKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 
 /** What a user or an invitation may do, in a word, with the folders of a limited one. */
 const props = defineProps({ account: { type: Object, required: true } })

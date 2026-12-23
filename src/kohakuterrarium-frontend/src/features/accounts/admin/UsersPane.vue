@@ -110,6 +110,7 @@ import { kindForm, kindRequest } from "@/features/accounts/admin/accountKind"
 import { useAdminStore } from "@/features/accounts/store/admin"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { dateText } from "@/platform/time/dateText"
 
