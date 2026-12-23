@@ -1,8 +1,8 @@
-"""Unit tests for :mod:`kohakuterrarium.session.output.notes`."""
+"""Unit tests for :mod:`kohakuterrarium.session.output.memory`."""
 
 import pytest
 
-from kohakuterrarium.core.notes.model import CREATURE, USER, NoteChange
+from kohakuterrarium.core.memory.model import CREATURE, USER, NoteChange
 from kohakuterrarium.session.history.replay import replay_conversation
 from kohakuterrarium.session.store import SessionStore
 from tests.helpers.pearl_agents import RecordedAgent

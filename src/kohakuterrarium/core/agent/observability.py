@@ -7,8 +7,8 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
-from kohakuterrarium.core.notes.model import CHANGED_EVENT, NoteChange, Pair
-from kohakuterrarium.core.notes.store import NotesHost, notes_of
+from kohakuterrarium.core.memory.model import CHANGED_EVENT, NoteChange, Pair
+from kohakuterrarium.core.memory.store import NotesHost, notes_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -74,7 +74,7 @@ _NOTES_HOST = NotesHost(
 )
 
 
-def wire_notes(agent: Any) -> None:
+def wire_memory(agent: Any) -> None:
     """Let the notes follow the agent's branches and report every change."""
     notes = notes_of(agent)
     if notes is not None:

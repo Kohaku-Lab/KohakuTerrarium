@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 from weakref import ref
 
-from kohakuterrarium.core.notes.model import (
+from kohakuterrarium.core.memory.model import (
     CODE,
     CREATURE,
     EARLIER,

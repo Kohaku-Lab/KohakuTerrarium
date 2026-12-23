@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature import memory

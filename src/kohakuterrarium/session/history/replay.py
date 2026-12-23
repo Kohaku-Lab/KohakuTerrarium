@@ -11,8 +11,8 @@ from kohakuterrarium.core.compact.branch import (
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
 from kohakuterrarium.core.conversation.slips import replay_slip
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
-from kohakuterrarium.core.notes.compaction import NOTES_CHARS
-from kohakuterrarium.core.notes.model import CHANGED_EVENT, SEEN_EVENT
+from kohakuterrarium.core.memory.compaction import NOTES_CHARS
+from kohakuterrarium.core.memory.model import CHANGED_EVENT, SEEN_EVENT
 from kohakuterrarium.core.slips.model import SLIP_EVENT, slip_from_info
 from kohakuterrarium.llm.message import coalesce_user_contents
 from kohakuterrarium.session.history.assistant import (
