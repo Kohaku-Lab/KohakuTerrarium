@@ -455,7 +455,7 @@ class TestKtuiWorkflow:
             creature.agent.registry.register_tool(tool)
             creature.agent.executor.register_tool(tool)
 
-        app = App(backend="test", size=(100, 30), interrupt="event")
+        app = App(backend="test", size=(100, 30), interrupt="event", report_keys=True)
         config = KtuiConfig(renderer="inline")
         async with Terrarium() as engine:
             await engine.add_creature(creature)
@@ -493,10 +493,17 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: "Monthly  $290" in "\n".join(app.screen()), "the updated total"
             )
+            # the block has the keys: the key line names them, and how to leave
+            await _until(
+                lambda: "esc leave " in app.screen()[-1]
+                and "←→ change" in app.screen()[-1],
+                "the block's keys",
+            )
             app.inject({"key": "down"}, {"key": "enter"})
             await _until(
                 lambda: "ten it is" in _seen(app), "the button's message answered"
             )
+            assert not shell.ui_host.inside, "sending gives the keys back to the input"
             assert "› Go with 10 seats" in _seen(app)
             saved = creature.agent.output_router.inline_ui._states
             await _until(lambda: saved, "the saved block state")
@@ -1014,7 +1021,7 @@ class TestKtuiWorkflow:
         for tool in (BashTool(), gate):
             helper.agent.registry.register_tool(tool)
             helper.agent.executor.register_tool(tool)
-        app = App(backend="test", size=(100, 30), interrupt="event")
+        app = App(backend="test", size=(100, 30), interrupt="event", report_keys=True)
         async with Terrarium() as engine:
             await engine.add_creature(root)
             await engine.add_creature(helper)
@@ -1415,7 +1422,9 @@ class TestKtuiWorkflow:
             assert "only in full screen" not in _seen(app)
 
             # the next run starts with what was typed in this one
-            again = App(backend="test", size=(100, 30), interrupt="event")
+            again = App(
+                backend="test", size=(100, 30), interrupt="event", report_keys=True
+            )
             shell = KtuiShell(engine, "root", KtuiConfig(renderer="inline"), app=again)
             shell.attach(root)
             run = asyncio.create_task(shell.run())
@@ -1509,7 +1518,13 @@ class TestKtuiWorkflow:
             set_service(None)
 
     async def _attached(self, url: str, session_id: str, tmp_path: Path) -> None:
-        app = App(backend="test", size=(100, 30), interrupt="event", mode="fullscreen")
+        app = App(
+            backend="test",
+            size=(100, 30),
+            interrupt="event",
+            mode="fullscreen",
+            report_keys=True,
+        )
         session = RemoteSession(url, session_id)
         await session.open()
         focus = next(iter(session.creatures.values()))
