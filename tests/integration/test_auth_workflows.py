@@ -419,29 +419,29 @@ class TestAuthIntegration:
             client.get("/api/nodes", headers=host_bearer)
             assert app.state.engine_pool.peek(operator.id).host_resources is True
 
-            # ── 8. Config-mutation without admin token → L3 rejects ──
+            # ── 8. Config-mutation by nobody in particular → L3 rejects ──
             # ``/api/settings/keys`` is one of the L3-gated routes
             # (the identity api_keys router is mounted at
             # ``/api/settings`` by app.py:659).
             r = client.post(
                 "/api/settings/keys",
                 json={"provider": "openai", "key": "sk-x"},
-                headers=host_bearer,
+                headers={**host_bearer, "Cookie": "kt_session=none"},
             )
             assert r.status_code == 401
-            assert r.headers.get("X-Auth-Required", "").lower() == "admin"
 
-            # ── 9. Same call WITH admin token → passes L3 ────────────
+            # ── 9. Same call by the admin account or the admin token ─
             # We only assert L3 auth resolution; anything that's NOT
             # 401 here means L3 let us through to the handler (the
             # handler's own success / business-error response is
             # outside this test's scope).
-            r = client.post(
-                "/api/settings/keys",
-                json={"provider": "openai", "key": "sk-x"},
-                headers={**host_bearer, "X-Admin-Token": "ADMIN-TOKEN"},
-            )
-            assert r.status_code != 401
+            for extra in ({}, {"X-Admin-Token": "ADMIN-TOKEN"}):
+                r = client.post(
+                    "/api/settings/keys",
+                    json={"provider": "openai", "key": "sk-x"},
+                    headers={**host_bearer, **extra},
+                )
+                assert r.status_code not in (401, 403)
 
             # ── 10. Rotate host token via admin route ────────────────
             r = client.post(
@@ -681,6 +681,20 @@ class TestAuthIntegration:
             }
             r = client2.get("/api/files/read", params=scope, headers=new_bearer)
             assert r.json()["content"] == "alice only"
+            sent = {**scope, "path": "big.bin"}
+            r = client2.post(
+                "/api/files/upload", params=sent, content=b"xy", headers=new_bearer
+            )
+            assert r.status_code == 200, r.text
+            saved = Path(r.json()["path"])
+            assert saved.parent.name == "attachments" and saved.read_bytes() == b"xy"
+            r = client2.post(
+                "/api/files/upload",
+                params=sent,
+                content=b"xy",
+                headers=operator_headers,
+            )
+            assert r.json()["code"] == "not_running"
             for route in ("read", "raw"):
                 r = client2.get(
                     f"/api/files/{route}", params=scope, headers=operator_headers

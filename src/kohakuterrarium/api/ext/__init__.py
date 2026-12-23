@@ -54,13 +54,11 @@ class UICallContext:
 
 
 def caller_is_admin(conn: HTTPConnection, user: User | None) -> bool:
-    """:func:`require_admin`'s rule as a boolean: admin token and admin role."""
+    """:func:`require_admin`'s rule as a boolean."""
     cfg = get_auth_config(conn)
-    if cfg.admin_token_enabled and not holds_admin_token(conn):
-        return False
     if cfg.multi_user_enabled:
         return user is not None and user.role == "admin"
-    return True
+    return not cfg.admin_token_enabled or holds_admin_token(conn)
 
 
 def package_name(conn: HTTPConnection) -> str:
@@ -89,7 +87,7 @@ def require_admin(
     _admin_token: None = Depends(verify_admin_token),
     user: User | None = Depends(get_optional_user),
 ) -> None:
-    """Gate a route on the admin token and, under multi-user mode, the admin role."""
+    """Gate a route on the admin role, or without accounts on the admin token."""
     cfg = get_auth_config(request)
     if cfg.multi_user_enabled and (user is None or user.role != "admin"):
         raise HTTPException(

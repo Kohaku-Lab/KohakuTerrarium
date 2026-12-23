@@ -157,7 +157,8 @@ frontend can distinguish "need admin pswd" from "need login."
 
 This is the **family server** pattern: anyone with the host token can
 chat / read configs; only the operator with the admin token can
-change LLM profiles or install packages.
+change LLM profiles or install packages.  With user accounts (layer 4) an
+account with the admin role needs no admin token.
 
 ## Layer 4: user accounts
 
@@ -189,7 +190,7 @@ may use the host too.
 ``optional``), a user without the admin role is refused:
 
 - Settings behind the admin token (LLM keys and profiles, MCP servers, packages):
-  the admin token when one is set, otherwise the admin role.
+  the admin role or the admin token.
 - Disconnecting, blocking or deploying to workers, rotating the pairing token,
   changing or running app updates, and switching skills on or off: the admin role
   or the admin token.

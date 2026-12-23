@@ -166,14 +166,15 @@ def verify_admin_token(
 ) -> None:
     """Gate a change of the host's configuration.
 
-    A configured admin token is always required. Without one, a host with user
-    accounts requires the admin role, and a host without accounts is open.
+    The admin role is enough, and so is the admin token. A host with neither
+    accounts nor an admin token is open.
     """
     cfg = get_auth_config(conn_info)
+    if holds_admin_token(conn_info) or (user is not None and user.role == "admin"):
+        return
     if cfg.admin_token_enabled:
-        if not holds_admin_token(conn_info):
-            raise _admin_token_required_error()
-    elif cfg.multi_user_enabled:
+        raise _admin_token_required_error()
+    if cfg.multi_user_enabled:
         _refuse_non_admin(user)
 
 
