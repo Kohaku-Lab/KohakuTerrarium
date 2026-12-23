@@ -57,7 +57,8 @@ export default {
     "pearl.change.restoredOld": "Restored an earlier version",
     "pearl.library.by": "made by {name}",
     "pearl.library.opening": "Opening its session…",
-    "pearl.library.unread": "Reading {n} more sessions…",
+    "pearl.library.unread": ({ n }) =>
+      `Reading ${n} more ${n === 1 ? "session" : "sessions"}…`,
     "pearl.library.more": "Show {n} more",
     "pearl.library.noMatch": "No pearls match.",
   },
@@ -360,7 +361,8 @@ export default {
     "pearl.change.restoredOld": "Frühere Version zurückgeholt",
     "pearl.library.by": "von {name}",
     "pearl.library.opening": "Sitzung wird geöffnet…",
-    "pearl.library.unread": "Noch {n} Sitzungen werden gelesen…",
+    "pearl.library.unread": ({ n }) =>
+      `Noch ${n} ${n === 1 ? "Sitzung wird" : "Sitzungen werden"} gelesen…`,
     "pearl.library.more": "{n} weitere anzeigen",
     "pearl.library.noMatch": "Keine passenden Perlen.",
   },
