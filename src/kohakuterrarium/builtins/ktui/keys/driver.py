@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 # events that come from a key or a click other than esc and ctrl+c
-PRESSES = ("submit", "change", "select", "close", "action")
+PRESSES = ("submit", "change", "select", "close", "action", "keys")
 
 
 class Keys:
@@ -60,6 +60,7 @@ class Keys:
             dialog=shell.dialogs > 0,
             form=shell.forms.is_open,
             writing=chrome.pages.writing,
+            block=shell.ui_host.inside,
             picking=shell.palette.is_open,
             covered=shell.palette.covers,
             opened=chrome.place() != BASE,
@@ -131,6 +132,14 @@ class Keys:
             if key.does == chosen and len(key.binds) == 1:
                 shell.act(key.binds[0][1])
 
+    def to_input(self) -> None:
+        """Gives the keys to the input box, or to what has them first on a page."""
+        shell = self.shell
+        if shell.chrome.page != CHAT:
+            shell.chrome.pages.restore()
+        elif shell.composer is not None:
+            shell.composer.focus()
+
     # -- esc and ctrl+c -------------------------------------------------
 
     def pressed(self, ev: Event) -> None:
@@ -145,6 +154,8 @@ class Keys:
         match action:
             case "close":
                 shell.palette.dismiss()
+            case "out":
+                self.to_input()
             case "back":
                 shell.chrome.back()
             case "cancel_edit":

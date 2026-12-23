@@ -14,6 +14,8 @@ class KeyState:
     form: bool = False
     # a page's own text field has the keys
     writing: bool = False
+    # the kind of the control in an inline block that has the keys (``table.BLOCK``)
+    block: str = ""
     # the palette is open; ``covered``: in place of the input box, not under it
     picking: bool = False
     covered: bool = False
@@ -35,10 +37,16 @@ class KeyState:
     @property
     def typing(self) -> bool:
         """The input box has the keys."""
-        return self.page == "chat" and not (self.dialog or self.form or self.covered)
+        taken = self.dialog or self.form or self.covered or self.block
+        return self.page == "chat" and not taken
+
+    @property
+    def inside(self) -> bool:
+        """A control of an inline block has the keys."""
+        return bool(self.block) and not (self.dialog or self.form or self.picking)
 
     @property
     def paging(self) -> bool:
         """A page has the keys."""
-        taken = self.dialog or self.form or self.covered or self.writing
+        taken = self.dialog or self.form or self.covered or self.writing or self.block
         return self.page != "chat" and not taken

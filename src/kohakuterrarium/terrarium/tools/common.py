@@ -8,9 +8,11 @@ import json
 from typing import Any
 
 from kohakuterrarium.modules.tool.base import ToolContext, ToolResult
+from kohakuterrarium.terrarium.graph.identity import TargetNotFoundError
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     GroupToolError,
+    engine_is_in_cluster,
     resolve_group_context,
     resolve_group_target,
 )
@@ -43,11 +45,10 @@ def missing_channel_error(
 def resolve_or_error(
     ctx: ToolContext | None,
     *,
-    require_privileged: bool = True,
+    require_privileged: bool = False,
 ) -> tuple[GroupContext | None, ToolResult | None]:
     """Resolve the caller's :class:`GroupContext` or return an error
-    :class:`ToolResult`. ``require_privileged=False`` lets ``send_channel``
-    / ``group_send`` accept non-privileged engine creatures."""
+    :class:`ToolResult`. ``require_privileged`` refuses any other caller."""
     try:
         return (
             resolve_group_context(ctx, require_privileged=require_privileged),
@@ -64,7 +65,14 @@ def resolve_target_or_error(
     try:
         return resolve_group_target(gctx, identifier), None
     except GroupToolError as exc:
-        return None, err(str(exc))
+        elsewhere = (
+            " It may run on another worker, which the group tools do not reach: "
+            "ask the user."
+            if isinstance(exc.__cause__, TargetNotFoundError)
+            and engine_is_in_cluster(gctx.engine)
+            else ""
+        )
+        return None, err(f"{exc}{'.' if elsewhere else ''}{elsewhere}")
 
 
 def serialize_channel_history(channel: Any, limit: int) -> list[dict[str, Any]]:
@@ -80,18 +88,3 @@ def serialize_channel_history(channel: Any, limit: int) -> list[dict[str, Any]]:
             }
         )
     return out
-
-
-def population_cap_error(gctx: Any) -> ToolResult | None:
-    """Refuse a spawn that would exceed the graph's declared population cap."""
-    topology = getattr(gctx.engine, "_topology", None)
-    graph = topology.graphs.get(gctx.caller.graph_id) if topology else None
-    if graph is None:
-        return None
-    cap = getattr(graph, "max_creatures", 0) or 0
-    if cap <= 0 or len(graph.creature_ids) < cap:
-        return None
-    return err(
-        f"population cap reached ({len(graph.creature_ids)}/{cap}). "
-        "Remove a member with group_remove_node before spawning another."
-    )

@@ -43,7 +43,7 @@ async def _engine_with_worker():
     creature = Creature(
         creature_id="worker", name="worker", agent=_FakeAgent(name="worker")
     )
-    await engine.add_creature(creature)
+    await engine.add_creature(creature, is_privileged=False)
     return engine, creature
 
 

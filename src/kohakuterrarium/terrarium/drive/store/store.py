@@ -445,14 +445,11 @@ class SqliteDriveRepository(BaseDriveRepository):
         self._validate_existing_schema(conn)
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(_SCHEMA)
-        row = conn.execute(
-            "SELECT value FROM drive_meta WHERE key = 'schema_version'"
-        ).fetchone()
-        if row is None:
-            conn.execute(
-                "INSERT INTO drive_meta(key, value) VALUES('schema_version', ?)",
-                (str(DRIVE_SCHEMA_VERSION),),
-            )
+        # A merge or split opens a graph's store beside its own repository.
+        conn.execute(
+            "INSERT OR IGNORE INTO drive_meta(key, value) VALUES('schema_version', ?)",
+            (str(DRIVE_SCHEMA_VERSION),),
+        )
         self._conn = conn
 
     def _open_conn_readonly(self) -> None:

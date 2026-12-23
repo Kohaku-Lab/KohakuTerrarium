@@ -1,0 +1,158 @@
+"""Setup over HTTP: who may do it, what others see, and the stream of a check."""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.tokens import create_token
+from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.routes import setup as setup_route
+from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.studio.setup.connect import attempt, openrouter
+from tests.helpers.fake_model_server import fake_model_server
+
+KEY = "sk-canary-0123456789"
+CHANGES = ("detect", "connect", "code", "start", "answered", "dismiss", "reopen")
+
+
+@pytest.fixture
+def host(tmp_path, monkeypatch):
+    """``host(**auth)`` serves a host with that login policy."""
+    monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
+    _reset_migration_state_for_tests()
+    ensure_migrated()
+
+    def serve(**auth):
+        app = create_app()
+        app.state.auth_config = AuthConfig(bcrypt_rounds=4, **auth)
+        return TestClient(app)
+
+    yield serve
+    set_service(None)
+    _reset_migration_state_for_tests()
+
+
+def _account(name: str, role: str = "user") -> dict[str, str]:
+    with connection() as conn:
+        user = create_user(conn, name, "x", role=role, bcrypt_rounds=4)
+        token, _row = create_token(conn, user.id, "test")
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _stream(client, body, **kwargs):
+    answer = client.post("/api/setup/connect", json=body, **kwargs)
+    assert answer.status_code == 200, answer.text
+    return [json.loads(line) for line in answer.text.splitlines()]
+
+
+def test_without_accounts_whoever_opens_the_server_sets_it_up(host):
+    view = host().get("/api/setup", params={"lang": "zh-TW"}).json()
+    assert view["audience"] == "owner" and view["needed"]
+    assert view["texts"]["title"]["text"] == "接上模型"
+
+
+@pytest.mark.parametrize("mode", ["optional", "required"])
+def test_with_accounts_the_first_administrator_comes_first(host, mode):
+    client = host(multi_user=mode)
+    view = client.get("/api/setup").json()
+    assert (view["audience"], view["reason"]) == ("guest", "admin_first")
+    assert "kt admin users add NAME --role admin" in view["texts"]["detail"]["text"]
+
+
+def test_only_an_administrator_sets_up_a_host_with_accounts(host, monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+    client = host(multi_user="required")
+    admin, ann = _account("root", "admin"), _account("ann")
+    assert client.get("/api/setup").json()["reason"] == "sign_in"
+    guest = client.get("/api/setup", headers=ann).json()
+    assert (guest["reason"], guest["needed"]) == ("not_ready", True)
+    assert "has not connected a model yet" in guest["texts"]["detail"]["text"]
+    assert not {"found", "other", "host_name", "defaults", "model"} & set(guest)
+    assert client.get("/api/setup", headers=admin).json()["audience"] == "owner"
+    for name in CHANGES:
+        assert client.post(f"/api/setup/{name}", json={}).status_code == 401
+        assert client.post(f"/api/setup/{name}", headers=ann).status_code == 403
+
+
+def test_the_admin_token_is_asked_for_when_there_is_one(host):
+    guest = host(multi_user="optional", admin_token="secret")
+    ann, root = _account("ann"), _account("root", "admin")
+    assert guest.get("/api/setup", headers=ann).json()["reason"] == "not_ready"
+    assert guest.get("/api/setup", headers=root).json()["reason"] == "admin_token"
+    client = host(admin_token="secret")
+    assert client.get("/api/setup").json()["reason"] == "admin_token"
+    token = {"X-Admin-Token": "secret"}
+    assert client.get("/api/setup", headers=token).json()["audience"] == "owner"
+    assert client.post("/api/setup/dismiss").status_code == 401
+    assert client.post("/api/setup/dismiss", headers=token).status_code == 200
+    assert not client.get("/api/setup", headers=token).json()["needed"]
+
+
+@pytest.mark.real_llm_provider
+def test_a_server_is_connected_and_the_first_creature_prepared(host):
+    client = host()
+    with fake_model_server() as server:
+        server.key = KEY
+        body = {"kind": "server", "base_url": server.base_url, "key": "sk-wrong-123456"}
+        events = _stream(client, body)
+        assert events[0]["type"] == "attempt"
+        assert events[-1]["problem"]["id"] == "key_rejected"
+        assert get_default_model() == ""
+        events = _stream(client, {**body, "key": KEY})
+    assert events[-1]["type"] == "done"
+    assert KEY not in json.dumps(events)
+    view = client.get("/api/setup").json()
+    assert (view["needed"], view["step"]) == (False, "ready")
+    started = client.post("/api/setup/start", json={"choice": "own"}).json()
+    assert started["creature"] == "@/creatures/my-creature"
+    assert Path(started["folder"]).is_dir() and started["message"]
+    client.post("/api/setup/answered")
+    assert client.get("/api/setup").json()["step"] == "done"
+
+
+def test_the_pasted_code_reaches_the_waiting_sign_in(host, monkeypatch):
+    client = host()
+    monkeypatch.setattr(setup_route, "HEARTBEAT_SECONDS", 0.01)
+    got = []
+
+    async def sign_in(show, pasted, *, same_computer):
+        await show("https://openrouter.ai/auth?x", True)
+        name = next(iter(setup_route._running))
+        body = setup_route.CodeBody(attempt=name, code="the-code")
+        await setup_route.paste_code(body)
+        got.append((await pasted, same_computer))
+        raise openrouter.problem("code_expired", "new_code")
+
+    monkeypatch.setattr(attempt.openrouter, "sign_in", sign_in)
+    events = _stream(client, {"kind": "openrouter"})
+    assert [e["type"] for e in events if e["type"] != "ping"] == [
+        "attempt",
+        "check",
+        "sign_in",
+        "problem",
+    ]
+    assert got == [("the-code", False)]
+    assert setup_route._running == {}
+    late = {"attempt": events[0]["attempt"], "code": "x"}
+    assert client.post("/api/setup/code", json=late).status_code == 404
+
+
+def test_wrong_choices_are_refused(host):
+    client = host()
+    assert client.post("/api/setup/connect", json={"kind": "x"}).status_code == 400
+    assert client.post("/api/setup/start", json={"choice": "x"}).status_code == 400
+    assert client.post("/api/setup/withdraw", json={"source": "x"}).status_code == 400
+    login_consent.allow("codex-cli")
+    client.post("/api/setup/withdraw", json={"source": "codex-cli"})
+    assert not login_consent.allowed("codex-cli")

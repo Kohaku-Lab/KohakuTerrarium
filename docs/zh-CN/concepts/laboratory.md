@@ -229,9 +229,9 @@ Studio 永远不知道某个生物是跑在进程内、还是远端机器上。
 以前端看到的是一个连通分量，即使每个工作节点都保留着自己的引
 擎图。
 
-热插拔的工作方式完全相同：`group_add_node`（特权生物可以调用
-的工具）打到 runtime adapter，由它根据 recipe 是否指定目标节
-点，决定就地生成、还是通过 service 路由到另一个工作节点。
+热插拔的工作方式相同：service 把新生物送到指定的节点。用
+`group_add_node` 生成的生物一定在生成者所在的节点上运行，组工具
+也只变更图中位于该节点的那一部分。
 
 ## 会话：通过同步事件来镜像
 
@@ -461,12 +461,11 @@ LLM 凭据是 per-process 的，而不是 per-cluster 的。1.5.x 的默
 1. 工作节点的 `IdentityCache.sync_api_key(provider)` 先读取
    工作节点自己的 `<KT_CONFIG_DIR>/api_keys.yaml` 与 provider
    的环境变量。
-2. 只有 miss 时才会 fallback 到主机最近一次通过
-   `studio.identity` 推过来的内容。
+2. 只有 miss 时才会通过 `studio.identity` 询问主机。主机只在为该
+   工作节点启动生物、应用 recipe 或切换模型期间借出该模型的登录。
 3. Codex OAuth token（`<KT_CONFIG_DIR>/codex-auth.json`）也一
-   样：本地优先、主机其次。**Codex token 必须在本地**，因
-   为 OAuth refresh 是进程绑定的：试图在工作节点进程里使用主
-   机的 token 永远会让用户被重新提示。
+   样：本地优先、主机其次。主机只借出 access token，自己保留
+   refresh token，因此登录只由主机更新。
 
 `--home-dir` 旗标（`kt serve`、`kt lab-client`）会设置
 `KT_CONFIG_DIR`，所以每个工作节点都能在磁盘上携带自己独立的

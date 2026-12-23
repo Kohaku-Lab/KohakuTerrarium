@@ -48,7 +48,7 @@ from kohakuterrarium.cli.packages import (
 )
 from kohakuterrarium.cli.resume import resume_cli
 from kohakuterrarium.terrarium.engine.cli.ktui_support import take_next_session
-from kohakuterrarium.cli.run import run_agent_cli
+from kohakuterrarium.cli.run import TASK_BACKGROUND_WAIT, run_agent_cli
 from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.cli.self_uninstall import (
@@ -57,6 +57,7 @@ from kohakuterrarium.cli.self_uninstall import (
 )
 from kohakuterrarium.cli.self_update import add_self_update_subparser, self_update_cli
 from kohakuterrarium.cli.open_in_app import add_open_subparser, open_dispatch
+from kohakuterrarium.cli.setup.command import add_setup_subparser, setup_cli
 from kohakuterrarium.cli.shims import add_shims_subparser, shims_cli
 from kohakuterrarium.cli.serve import add_serve_subparser, serve_cli
 from kohakuterrarium.cli.service import add_service_subparser, service_cli
@@ -66,6 +67,14 @@ from kohakuterrarium.serving.web import run_web_server
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
+
+
+def _wait_seconds(text: str) -> float:
+    """A number of seconds from 0 up, ``inf`` included."""
+    seconds = float(text)
+    if not seconds >= 0:
+        raise argparse.ArgumentTypeError(f"{text} is not 0 or more seconds")
+    return seconds
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -179,12 +188,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     run_parser.add_argument(
         "--task-background-wait",
-        type=float,
-        default=None,
+        type=_wait_seconds,
+        default=TASK_BACKGROUND_WAIT,
         metavar="SECONDS",
         help=(
             "Give up when only background jobs have been running for this "
-            "long (default: no limit; 0 = exit after the first turn)."
+            f"long (default: {TASK_BACKGROUND_WAIT:g}; 0 = exit after the first "
+            "turn, inf = no limit)."
         ),
     )
     run_parser.add_argument(
@@ -197,7 +207,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "Spawn an additional creature into the same graph at startup. "
             "Accepts a path or ``@pkg/creatures/<name>`` reference. May be "
             "repeated to assemble an ad-hoc team without writing a recipe. "
-            "Spawned creatures are not privileged."
+            "The added creatures are privileged, like the first."
         ),
     )
     run_parser.add_argument(
@@ -290,6 +300,7 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
 
+    add_setup_subparser(subparsers)
     add_doctor_subparser(subparsers)
 
     attach_parser = subparsers.add_parser(
@@ -619,7 +630,7 @@ def _dispatch_run(args: argparse.Namespace) -> int:
         extra_channels=list(getattr(args, "add_channels", None) or []),
         task=task,
         task_timeout=getattr(args, "task_timeout", None),
-        task_background_wait=getattr(args, "task_background_wait", None),
+        task_background_wait=args.task_background_wait,
         task_foreground=bool(getattr(args, "task_foreground", False)),
     )
     # ktui's /resume picked a session to continue with
@@ -777,6 +788,7 @@ COMMANDS: dict[str, callable] = {
     "host": dispatch_host_alias,
     "client": dispatch_client_alias,
     "service": service_cli,
+    "setup": setup_cli,
     "self-update": self_update_cli,
     "self-uninstall": self_uninstall_cli,
     "extension": _dispatch_extension,

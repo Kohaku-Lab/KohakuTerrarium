@@ -57,6 +57,8 @@ _MAX_PATH_CHARS = 32767
 # Keys whose value is a path even when it is a single name.
 _PATH_KEY_RE = re.compile(r"path|pwd|cwd|dir|root")
 _SCOPE_KEY = "kohakuterrarium.host_paths"
+# Its body is the bytes of a file and names no path.
+_UPLOAD_PATH = "/api/files/upload"
 _TOKEN_FILE_VARS = ("KT_AUTH_HOST_TOKEN_FILE", "KT_AUTH_ADMIN_TOKEN_FILE")
 _REFUSED_DETAIL = {
     "error": "host_path_refused",
@@ -290,7 +292,9 @@ class HostPathMiddleware:
             receive = _checked_frames(paths, receive, send)
             values: Any = _query(conn)
         else:
-            body, receive = await _read_body(receive)
+            body = b""
+            if scope["path"] != _UPLOAD_PATH:
+                body, receive = await _read_body(receive)
             values = [_query(conn), _decoded(body)]
         if await run_in_threadpool(
             lambda: paths.refuses_url(scope["path"]) or paths.names_refused_path(values)

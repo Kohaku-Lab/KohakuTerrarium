@@ -17,9 +17,8 @@ engine's :meth:`Terrarium.assign_root` is called against it.
 ``assign_root`` sets ``creature.is_privileged = True``, wires the root
 as listener on every existing channel (including ``report_to_root``),
 and gives every other creature a send edge on ``report_to_root``.
-``assign_root`` also calls
-:func:`terrarium.tools_group.force_register_group_tools` on the root
-agent, so no recipe-side tool injection is needed.
+The group tools are registered on every member, so no recipe-side tool
+injection is needed.
 """
 
 import asyncio

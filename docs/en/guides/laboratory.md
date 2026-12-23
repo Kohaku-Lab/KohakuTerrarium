@@ -59,8 +59,9 @@ Flags:
   to. Use a bind address reachable from your workers; for
   production put it behind nginx / Cloudflare with TLS termination.
 - `--lab-token`: shared secret. Every worker presents this in its
-  Hello handshake; mismatched tokens are rejected. **Always set
-  this** when binding to a non-loopback address.
+  Hello handshake; mismatched tokens are rejected. Without it the
+  host makes one, keeps it in `<KT_CONFIG_DIR>/host-token` and shows
+  the command that joins a worker with it.
 - `--home-dir`: re-homes `KT_CONFIG_DIR`. API keys, OAuth tokens,
   LLM profiles, MCP servers, sessions all live under here. Defaults
   to `~/.kohakuterrarium` when omitted.
@@ -118,9 +119,19 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-For Codex specifically: the OAuth refresh token is process-bound, so
-**Codex must be logged in on the worker that uses it**. Hosts cannot
-share Codex tokens with workers in a way that survives refresh.
+The host lends a login only while it starts a creature, applies a
+recipe or switches a model on that worker, and only the login that
+model uses. If the creature's config lies on the worker, the host
+cannot read which one that is and lends at most two.
+
+A Codex login is lent as an access token without the refresh token;
+the worker asks the host for a new one when it runs out. After the
+worker restarts, start a creature or choose its model again to lend it
+again. To keep a worker independent of the host, log Codex in on the
+worker.
+
+A worker can ask the host only for what running a creature takes, and
+other workers only for channel messages.
 
 ## Spawn a creature on a worker
 
@@ -416,7 +427,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### Codex on a worker
 
-The host can't share Codex tokens with workers. Log in on the worker:
+To give a worker a Codex login of its own, log in on the worker:
 
 1. Settings → Providers → set **Manage on:** to your worker.
 2. Click **Codex login**. The OAuth browser opens *on the worker's
@@ -470,7 +481,7 @@ won't appear in the host's logs.
 | `"on_node" is required` on spawn | You're in lab-host mode and tried to spawn on the host. Pick a connected worker. A selected recipe runs wholly on that worker; it is not split across workers automatically. |
 | Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The mirror file pre-dates 1.5.x meta-sync ordering. Spawn the creature fresh and resume from the new file. |
-| Codex `re-login due to process mismatch` errors | You're using the host's Codex token from a worker process. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
+| Codex `re-login due to process mismatch` errors | The worker's own Codex login was renewed elsewhere. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
 | `worker 'X' is not a connected lab node` (resume) | Worker disconnected. Reconnect via `kt lab-client …` and retry. |
 | Path-form `add_creature("./creature/")` fails on a remote spawn | The worker can't see that path. Either share the filesystem or `studio.deploy.deploy_creature_to_node(...)` first. |
 

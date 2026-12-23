@@ -1,0 +1,324 @@
+"""One attempt to connect a model, told as a stream of events."""
+
+import asyncio
+import os
+from collections.abc import AsyncIterator
+from contextlib import ExitStack
+from typing import Any
+from urllib.parse import urlsplit
+
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.llm.catalog_cache import invalidate_discovery
+from kohakuterrarium.llm.codex.auth import CodexTokens, device_login
+from kohakuterrarium.llm.discovery import ModelDiscoveryError, discover_models
+from kohakuterrarium.llm.grok.auth import GrokTokens
+from kohakuterrarium.llm.model_registry import is_local_endpoint
+from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key, trial_key
+from kohakuterrarium.llm.profiles.resolve import adopt_model, model_trial
+from kohakuterrarium.studio.setup import approvals, providers, state
+from kohakuterrarium.studio.setup.connect import address, check, openrouter
+from kohakuterrarium.studio.setup.programs import (
+    PROGRAMS,
+    check_program,
+    install,
+    installed,
+    program_problem,
+    runs_itself,
+)
+from kohakuterrarium.studio.setup.connect.request import (
+    KINDS,
+    ConnectRequest,
+    Target,
+)
+from kohakuterrarium.studio.setup.detect.environment import key_variables
+from kohakuterrarium.studio.setup.problems import SetupProblem, action, explain, problem
+from kohakuterrarium.studio.setup.texts import message
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+Event = dict[str, Any]
+
+
+class Attempt:
+    """Checks one choice and saves it once the model has answered.
+
+    A failed or cancelled attempt stores nothing, except a sign-in the user
+    completed, which stays valid for the next attempt.
+    """
+
+    def __init__(self, request: ConnectRequest, lang: str = "en") -> None:
+        if request.kind not in KINDS:
+            raise InvalidRequestError(f"Unknown way to connect: {request.kind}")
+        self._request = request
+        self._lang = lang
+        self._events: asyncio.Queue[Event | None] = asyncio.Queue()
+        self._code: asyncio.Future[str] | None = None
+
+    def paste_code(self, code: str) -> None:
+        """Hand over the code a sign-in page showed."""
+        if self._code is None or self._code.done():
+            raise InvalidRequestError("No sign-in is waiting for a code")
+        self._code.set_result(code)
+
+    async def events(self) -> AsyncIterator[Event]:
+        """Run the attempt; closing the iterator cancels it.
+
+        Each event has a ``type``: ``notice``, ``check``, ``sign_in``,
+        ``models``, ``note``, ``problem`` or ``done``. The last three but
+        ``note`` end the stream, and so does ``models``.
+        """
+        task = asyncio.create_task(self._run())
+        try:
+            while (event := await self._events.get()) is not None:
+                yield event
+            await task
+        finally:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    async def _run(self) -> None:
+        try:
+            await self._connect()
+        except SetupProblem as failed:
+            self._emit("problem", problem=failed.problem.view(self._lang))
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            logger.warning("Setup attempt failed", error_type=type(error).__name__)
+            found = explain(
+                error,
+                provider=self._request.provider or self._request.kind,
+                base_url=self._request.base_url,
+                secrets=(self._request.key,),
+            )
+            self._emit("problem", problem=found.view(self._lang))
+        finally:
+            self._events.put_nowait(None)
+
+    async def _connect(self) -> None:
+        if self._request.kind == "program":
+            await self._connect_program()
+            return
+        self._check("credentials", "running")
+        await self._connect_model(await self._target())
+
+    async def _connect_program(self) -> None:
+        program = PROGRAMS.get(self._request.provider)
+        if program is None:
+            raise InvalidRequestError(f"Unknown program: {self._request.provider}")
+        if not installed(program):
+            if not self._request.consent:
+                raise InvalidRequestError(f"No consent to install {program.package}")
+            self._check(
+                "package", "running", package=program.package, repo=program.repo
+            )
+            await install(program)
+        self._check("package", "ok", package=program.package)
+        self._check("program", "running", program=program.name)
+        await check_program(program)
+        if not runs_itself(program):
+            self._check("program", "ok", program=program.name)
+            await self._connect_model(
+                Target(program.provider, starts_program=True), program.model
+            )
+            return
+        try:
+            await asyncio.wait_for(
+                discover_models(program.provider), check.LOADING_SECONDS
+            )
+        except (ModelDiscoveryError, asyncio.TimeoutError) as error:
+            raise program_problem(program, error) from error
+        self._check("program", "ok", program=program.name)
+        await asyncio.to_thread(state.update, creature=program.creature)
+        await asyncio.to_thread(approvals.decide)
+        self._emit(
+            "done",
+            model="",
+            creature=program.creature,
+            text=message("done.creature", self._lang, creature=program.creature),
+        )
+
+    async def _connect_model(self, target: Target, wanted: str = "") -> None:
+        wanted = self._request.model or wanted
+        name = _shown_name(target)
+        with ExitStack() as trials:
+            if target.consent:
+                trials.enter_context(login_consent.trial(target.consent))
+            if target.key:
+                trials.enter_context(trial_key(target.provider, target.key))
+            await self._read_login(target)
+            self._check("credentials", "ok")
+
+            self._say("notice", "notice.request", provider=name)
+            self._check("service", "running", provider=name)
+            with model_trial("", target.backend):
+                models = await check.reach(target)
+                choice = check.choose(target, wanted, models)
+            self._check("service", "ok", provider=name)
+            if isinstance(choice, list):
+                self._emit(
+                    "models", models=choice, title=message("models.choose", self._lang)
+                )
+                return
+
+            model = choice.preset.model
+            loading = is_local_endpoint(target.base_url)
+            self._check("answer", "loading" if loading else "running", model=model)
+            preset = choice.preset if choice.new else None
+            with model_trial(choice.identifier, target.backend, preset):
+                try:
+                    await check.answer(target, choice)
+                except SetupProblem as failed:
+                    self._offer_models(failed, models)
+                    raise
+            self._check("answer", "ok", model=model)
+            choice, room = await check.fitted(target, choice)
+        await asyncio.to_thread(_save, target, choice)
+        await asyncio.to_thread(state.update, creature="")
+        await asyncio.to_thread(approvals.decide)
+        if 0 < room < check.SMALL_CONTEXT:
+            self._say("note", "note.small_context", model=model, tokens=f"{room:,}")
+        self._emit(
+            "done",
+            model=choice.identifier,
+            creature="",
+            text=message("done.connected", self._lang, model=model),
+        )
+
+    async def _target(self) -> Target:
+        request = self._request
+        match request.kind:
+            case "env":
+                return _from_environment(request.provider)
+            case "key":
+                return _from_key(request)
+            case "server":
+                return await asyncio.to_thread(_from_address, request)
+            case "codex":
+                await self._sign_in_codex()
+                return Target("codex", signed_in=True)
+            case "openrouter":
+                return Target("openrouter", key=await self._sign_in_openrouter())
+            case source:
+                if not request.consent and not login_consent.allowed(source):
+                    raise InvalidRequestError(f"No consent to read {source}")
+                provider = login_consent.SOURCES[source]
+                return Target(provider, consent=source, signed_in=True)
+
+    async def _read_login(self, target: Target) -> None:
+        if not target.signed_in:
+            return
+        if target.provider == "codex":
+            found = await asyncio.to_thread(CodexTokens.load)
+        else:
+            found = await asyncio.to_thread(GrokTokens.load_bootstrap_candidates)
+        if not found:
+            raise problem("login_missing", "retry", "other_way")
+
+    async def _sign_in_codex(self) -> None:
+        async def show(url: str, code: str, seconds: int) -> None:
+            text = message("sign_in.code", self._lang, url=url, code=code)
+            self._emit("sign_in", url=url, code=code, seconds=seconds, text=text)
+
+        try:
+            await device_login(show)
+        except TimeoutError:
+            raise problem("code_expired", "new_code", "other_way") from None
+
+    async def _sign_in_openrouter(self) -> str:
+        self._code = asyncio.get_running_loop().create_future()
+
+        async def show(url: str, paste: bool) -> None:
+            self._emit(
+                "sign_in",
+                url=url,
+                paste=paste,
+                seconds=openrouter.LIFETIME,
+                text=message("sign_in.browser", self._lang, url=url),
+                paste_text=message("sign_in.paste", self._lang) if paste else None,
+            )
+
+        return await openrouter.sign_in(
+            show, self._code, same_computer=self._request.same_computer
+        )
+
+    def _offer_models(self, failed: SetupProblem, models: list[Any]) -> None:
+        for entry in failed.problem.actions:
+            if entry["id"] == "choose_model":
+                entry["models"] = [model.id for model in models]
+
+    def _emit(self, kind: str, **data: Any) -> None:
+        self._events.put_nowait({"type": kind, **data})
+
+    def _say(self, kind: str, key: str, **values: Any) -> None:
+        self._emit(kind, text=message(key, self._lang, **values))
+
+    def _check(self, name: str, state: str, **values: Any) -> None:
+        key = f"check.{name}" if state == "ok" else f"check.{name}.{state}"
+        self._emit(
+            "check",
+            check=name,
+            state="ok" if state == "ok" else "running",
+            text=message(key, self._lang, **values),
+        )
+
+
+def _shown_name(target: Target) -> str:
+    name = providers.info(target.provider).name
+    if name == target.provider and target.base_url:
+        return urlsplit(target.base_url).netloc
+    return name
+
+
+def _from_environment(provider: str) -> Target:
+    variable = key_variables().get(provider)
+    if variable is None:
+        raise InvalidRequestError(f"No key variable is known for {provider!r}")
+    if not os.environ.get(variable, "").strip():
+        raise problem("key_empty", "retry", "other_way", variable=variable)
+    return Target(provider)
+
+
+def _from_key(request: ConnectRequest) -> Target:
+    key = request.key.strip()
+    provider = request.provider or providers.provider_of_key(key)
+    if not key:
+        raise InvalidRequestError("A key is required")
+    if not provider:
+        names = [
+            {"id": name, "name": providers.info(name).name}
+            for name in providers.KEY_PROVIDERS
+        ]
+        raise problem("key_ambiguous", action("choose_provider", providers=names))
+    if provider not in key_variables():
+        raise InvalidRequestError(f"{provider!r} takes no key")
+    return Target(provider, key=key)
+
+
+def _from_address(request: ConnectRequest) -> Target:
+    base_url = address.normalize(request.base_url)
+    backend = address.backend_for(base_url, request.provider)
+    key = request.key.strip() or stored_key(backend.name) or address.NO_KEY
+    return Target(backend.name, base_url, backend, key)
+
+
+def _save(target: Target, choice: check.Choice) -> None:
+    """Store the key, the provider, the preset and the default, or none of them."""
+    before = stored_key(target.provider) if target.key else ""
+    if target.key:
+        save_api_key(target.provider, target.key)
+    try:
+        preset = choice.preset if choice.new else None
+        adopt_model(choice.identifier, target.backend, preset)
+    except Exception:
+        if target.key:
+            save_api_key(target.provider, before)
+        raise
+    if target.consent:
+        login_consent.allow(target.consent)
+    invalidate_discovery(target.provider)
+
+
+__all__ = ["Attempt", "Event"]

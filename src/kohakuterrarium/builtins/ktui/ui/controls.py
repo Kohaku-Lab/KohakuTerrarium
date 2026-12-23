@@ -1,11 +1,12 @@
 """kt.ui inputs, buttons and forms as kohakutui controls.
 
 Each handler draws into a ``slot.Slot`` and talks to its block through ``slot.ui`` (a
-``block.BlockUi``): ``value(name)`` reads state, ``bind(node, name)`` makes a control
+``block.BlockUi``): ``value(name)`` reads state, ``bind(node, name, keys)`` makes a control
 write it, ``on_select(node, callback)`` runs a button, ``live`` says whether the block takes
 input (closed and not frozen; a block still streaming or frozen draws its controls static).
 """
 
+from collections.abc import Callable
 from typing import Any
 
 from kohakutui.ui import Field, Stack, Text
@@ -60,7 +61,7 @@ def control(slot: Any, node: dict, scope: dict) -> None:
     )
     drawn = slot.add(spec)
     if ui.live and isinstance(name, str):
-        ui.bind(drawn.node, name)
+        ui.bind(drawn.node, name, "text" if kind == "date" else kind)
 
 
 def resolve_deep(raw: Any, scope: dict) -> Any:
@@ -105,9 +106,16 @@ def button(slot: Any, node: dict, scope: dict) -> None:
     drawn = push_button(
         slot, label, "danger" if node.get("style") == "danger" else None
     )
+    ui.on_select(drawn.node, presser(ui, node, scope))
+
+
+def presser(ui: Any, node: dict, scope: dict) -> Callable[[Any], bool]:
+    """What pressing the button ``node`` does; it returns whether something was sent."""
     setmap = node.get("set") if isinstance(node.get("set"), dict) else {}
 
-    def press(_: Any) -> None:
+    def press(_: Any) -> bool:
+        if isinstance(node.get("message"), str) and ui.doubled():
+            return False
         changes = {}
         for key, expr in setmap.items():
             try:
@@ -120,22 +128,21 @@ def button(slot: Any, node: dict, scope: dict) -> None:
         # as on the web: ``message`` (what markup ``send=`` becomes) is said as the user;
         # ``send`` names a widget message, which an inline block has nowhere to send
         if isinstance(node.get("message"), str):
-            ui.send(text(node["message"], after))
-        elif ui.widget and isinstance(node.get("send"), str):
+            return ui.send(text(node["message"], after))
+        if ui.widget and isinstance(node.get("send"), str):
             data = resolve_deep(node.get("data") or {}, after)
-            ui.message(node["send"], data if isinstance(data, dict) else {})
+            return ui.message(node["send"], data if isinstance(data, dict) else {})
+        return False
 
-    ui.on_select(drawn.node, press)
+    return press
 
 
 def form(slot: Any, node: dict, scope: dict) -> None:
-    """Its inputs, then one submit button: ``message`` said as the user, or (a tool's
+    """Its inputs, then one submit button: ``message`` said as the user, once, or (a tool's
     widget) the ``send`` widget message carrying the bound values and ``data``."""
     ui = slot.ui
-    box = slot.add(Stack(gap=1))
-    inputs = box.add(Stack(gap=0, align_labels=True))
-    for child in node.get("children") or []:
-        mount(inputs, child, scope)
+    key = ui.key(node, scope)
+    sent = ui.remembered(key, False)
     submit = {
         "type": "button",
         "label": node.get("submit") or "Submit",
@@ -146,7 +153,27 @@ def form(slot: Any, node: dict, scope: dict) -> None:
         data = {name: scope.get(name) for name in bound_names(node)}
         extra = resolve_deep(node.get("data") or {}, scope)
         submit["data"] = {**data, **(extra if isinstance(extra, dict) else {})}
-    button(box, submit, scope)
+    press = presser(ui, submit, scope)
+
+    def send(_: Any) -> None:
+        # the tool that owns a widget says when it is done; a reply's form is said once
+        if not ui.doubled() and press(None) and not ui.widget:
+            ui.remember(key, True, draw=True)
+
+    live = ui.live
+    ui.live = live and not sent
+    box = slot.add(Stack(gap=1))
+    inputs = box.add(Stack(gap=0, align_labels=True))
+    for child in node.get("children") or []:
+        mount(inputs, child, scope)
+    ui.live = live
+    if sent:
+        box.add(Text("✓ sent", tone="muted"))
+        ui.settle("sent")
+    elif not live:
+        button(box, submit, scope)
+    else:
+        ui.on_select(push_button(box, text(submit["label"], scope)).node, send)
 
 
 HANDLERS = {

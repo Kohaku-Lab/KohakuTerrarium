@@ -41,7 +41,6 @@ Sub-agent lifecycle management.
 | `SubAgentConfig`                   | `config.py`                  | Full config: tools, prompt, output routing, limits         |
 | `SubAgentManager`                  | `manager.py`                 | Spawn, track, and collect results from sub-agents          |
 | `SubAgent`                         | `base.py`                    | Single-run sub-agent execution                             |
-| `OutputTarget`                     | `config.py`                  | Enum: `CONTROLLER` or `EXTERNAL`                           |
 
 ### input/ (`base.py`)
 

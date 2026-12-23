@@ -168,6 +168,9 @@ jobs:
           npm ci
           npm run build
 
+      - name: Bundle the starter packages
+        run: python scripts/bundle_packages.py
+
       - name: Verify frontend build output
         shell: bash
         run: |
@@ -250,6 +253,9 @@ jobs:
         run: |
           npm ci
           npm run build
+
+      - name: Bundle the starter packages
+        run: python scripts/bundle_packages.py
 
       - name: Install build deps
         shell: bash

@@ -8,6 +8,7 @@ import pytest
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.core.events import TriggerEvent, create_user_input_event
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.turn import Activity, AgentEventStream, TurnCapture
 from kohakuterrarium.core.agent.turn import run as agent_turn
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -718,6 +719,106 @@ async def test_run_until_settled_waits_for_a_job_started_before_a_follow_up(tmp_
         await agent.stop()
 
 
+async def test_a_turn_queued_behind_the_driven_one_is_part_of_the_result(tmp_path):
+    llm = ScriptedLLM(["first", "second", "unused"])
+    agent = await _build(tmp_path, llm)
+    settled = asyncio.create_task(agent.run_until_settled("GO"))
+    try:
+        await asyncio.sleep(0)
+        behind = TriggerEvent(type="drive_ready", content="next", stackable=False)
+        queued = asyncio.create_task(agent.run_event(behind))
+        result = await asyncio.wait_for(settled, 10)
+        assert (result.status, result.text) == ("ok", "second")
+        assert [a.kind for a in result.activities].count("processing_start") == 2
+        assert (await queued).text == "second"
+    finally:
+        await agent.stop()
+
+
+async def test_a_promoted_job_that_ended_within_its_round_is_not_waited_for(tmp_path):
+    llm = ScriptedLLM(["[/job_a][job_a/]\n[/job_b][job_b/]", "all in", "unused"])
+    agent = await _build(tmp_path, llm)
+    job_a, job_b = _background_tool("job_a"), _background_tool("job_b")
+    agent.add_tool(job_a)
+    agent.add_tool(job_b)
+    settled = asyncio.create_task(agent.run_until_settled("GO"))
+    try:
+        await asyncio.wait_for(job_b.entered.wait(), 10)
+        (promoted,) = [j for j in agent._active_handles if j.startswith("job_a")]
+        assert agent._active_handles[promoted].promote()
+        job_a.release.set()
+
+        async def reported():
+            while promoted in agent._open_calls:
+                await asyncio.sleep(0)
+
+        await asyncio.wait_for(reported(), 10)
+        job_b.release.set()
+        result = await asyncio.wait_for(settled, 10)
+        assert result.status == "ok"
+        assert agent._awaited_background == set()
+    finally:
+        job_a.release.set()
+        job_b.release.set()
+        settled.cancel()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
+async def test_an_agent_that_ends_in_a_follow_up_turn_ends_the_wait(tmp_path):
+    llm = ScriptedLLM([BACKGROUND_CALL, "ALL FINISHED", "unused"])
+    agent = await _build(tmp_path, llm, termination={"keywords": ["ALL FINISHED"]})
+    tool = _BlockingTool()
+    agent.add_tool(tool)
+    settled = asyncio.create_task(agent.run_until_settled("GO"))
+    try:
+        await _first_turn_over(agent, llm, 1)
+        tool.release.set()
+        result = await asyncio.wait_for(settled, 10)
+        assert (result.status, result.text) == ("ok", "ALL FINISHED")
+    finally:
+        tool.release.set()
+        settled.cancel()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
+async def test_the_jobs_waited_for_are_announced_once_per_change(tmp_path):
+    llm = ScriptedLLM(
+        [
+            "[/job_a]\n@@note=build it all\n@@run_in_background=true\n[job_a/]\n"
+            "[/job_b]\n@@run_in_background=true\n[job_b/]",
+            "a is done",
+            "b is done",
+        ]
+    )
+    agent = await _build(tmp_path, llm)
+    job_a, job_b = _background_tool("job_a"), _background_tool("job_b")
+    agent.add_tool(job_a)
+    agent.add_tool(job_b)
+    told = []
+    settled = asyncio.create_task(agent.run_until_settled("GO", on_wait=told.append))
+
+    async def until(count):
+        while len(told) < count:
+            await asyncio.sleep(0)
+
+    try:
+        await asyncio.wait_for(until(1), 10)
+        job_a.release.set()
+        await asyncio.wait_for(until(2), 10)
+        job_b.release.set()
+        await asyncio.wait_for(settled, 10)
+        (first, second), (last,) = told
+        assert first.startswith("job_a[") and first.endswith("] (build it all)")
+        assert second == last and last.startswith("job_b[") and last.endswith("]")
+    finally:
+        job_a.release.set()
+        job_b.release.set()
+        await asyncio.gather(settled, return_exceptions=True)
+        await agent.stop()
+
+
 async def test_idle_timeout_ends_the_wait_and_leaves_the_job_running(tmp_path):
     llm = ScriptedLLM([BACKGROUND_CALL, "unused"])
     agent = await _build(tmp_path, llm)
@@ -730,14 +831,45 @@ async def test_idle_timeout_ends_the_wait_and_leaves_the_job_running(tmp_path):
         assert result.status == "timeout"
         assert result.text.strip() == "Started it."
         (job_id,) = agent._awaited_background
+        _, label = make_job_label(job_id)
         assert (
-            result.error == f"background work still running after 0.05s idle: {job_id}"
+            result.error == f"background work still running after 0.05s idle: {label}"
         )
         assert not tool.cancelled.is_set()
         with pytest.raises(agent_turn.TurnTimeoutError, match="still running"):
             await agent.run_until_settled("AGAIN", idle_timeout=0.05)
     finally:
         tool.release.set()
+        await agent.stop()
+
+
+async def test_the_idle_timeout_starts_again_after_a_follow_up_turn(tmp_path):
+    llm = ScriptedLLM(
+        [
+            "[/job_a]\n@@run_in_background=true\n[job_a/]\n"
+            "[/job_b]\n@@run_in_background=true\n[job_b/]",
+            "a is done",
+            "unused",
+        ]
+    )
+    agent = await _build(tmp_path, llm)
+    job_a, job_b = _background_tool("job_a"), _background_tool("job_b")
+    agent.add_tool(job_a)
+    agent.add_tool(job_b)
+    settled = asyncio.create_task(
+        agent.run_until_settled("GO", idle_timeout=0.3, raise_on_error=False)
+    )
+    try:
+        await asyncio.wait_for(job_b.entered.wait(), 10)
+        job_a.release.set()
+        result = await asyncio.wait_for(settled, 10)
+        assert (result.status, result.text) == ("timeout", "a is done")
+        assert "still running after 0.3s idle: job_b[" in result.error
+    finally:
+        job_a.release.set()
+        job_b.release.set()
+        settled.cancel()
+        await asyncio.gather(settled, return_exceptions=True)
         await agent.stop()
 
 

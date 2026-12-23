@@ -40,6 +40,7 @@ class CreatureConfig:
     send_channels: list[str] = field(default_factory=list)
     output_log: bool = False
     output_log_size: int = 100
+    is_privileged: bool = False
 
 
 @dataclass
@@ -133,6 +134,9 @@ def _parse_creature(data: dict, base_dir: Path) -> CreatureConfig:
     channels = data.pop("channels", {})
     output_log = data.pop("output_log", False)
     output_log_size = data.pop("output_log_size", 100)
+    privileged = data.pop("privileged", False)
+    if not isinstance(privileged, bool):
+        raise ValueError(f"Creature {name!r}: privileged must be true or false")
 
     # Backward compat: if "config" key exists (old path-only format),
     # convert to base_config
@@ -147,6 +151,7 @@ def _parse_creature(data: dict, base_dir: Path) -> CreatureConfig:
         send_channels=list(channels.get("can_send", [])),
         output_log=bool(output_log),
         output_log_size=int(output_log_size),
+        is_privileged=privileged,
     )
 
 

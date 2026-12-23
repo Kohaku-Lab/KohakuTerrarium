@@ -1,0 +1,192 @@
+"""``kt setup``: by questions, by flags, and only looking."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium.cli import _build_parser
+from kohakuterrarium.cli.setup import attempt, command, prompts
+from kohakuterrarium.llm.profiles import backends, login_consent
+from kohakuterrarium.llm.profiles.api_keys import stored_key
+from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.studio.setup import start, state
+from kohakuterrarium.studio.setup.detect import local_servers, logins
+from tests.helpers.fake_model_server import fake_model_server
+
+pytestmark = pytest.mark.real_llm_provider
+
+KEY = "sk-proj-secret-canary-1234567890"
+
+
+@pytest.fixture
+def server(monkeypatch, tmp_path):
+    """The provider ``openai`` at a local server; nothing else on this computer."""
+    built_in = backends._built_in_providers
+    with fake_model_server() as fake:
+
+        def moved():
+            known = built_in()
+            known["openai"].base_url = fake.base_url
+            return known
+
+        monkeypatch.setattr(backends, "_built_in_providers", moved)
+        monkeypatch.setattr(local_servers, "_SERVERS", {})
+        monkeypatch.setattr(logins.shutil, "which", lambda _name: None)
+        monkeypatch.setenv("GROK_HOME", str(tmp_path / "grok"))
+        fake.key = KEY
+        fake.models = ["gpt-5.6-sol"]
+        yield fake
+
+
+@pytest.fixture
+def answers(monkeypatch):
+    """What the user types, in order; running out of it is the end of input."""
+    typed: list[str] = []
+
+    def read(question=""):
+        print(question)
+        if not typed:
+            raise EOFError
+        return typed.pop(0)
+
+    monkeypatch.setattr("builtins.input", read)
+    monkeypatch.setattr(prompts.getpass, "getpass", read)
+    monkeypatch.setattr(command, "in_terminal", lambda: True)
+    monkeypatch.setattr(attempt.webbrowser, "open", lambda _url: True)
+    return typed
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """What setup starts at the end, and where."""
+    calls: list[tuple[list[str], Path]] = []
+
+    def open_ui(argv):
+        calls.append((argv, Path.cwd()))
+        return 0
+
+    monkeypatch.setattr(command, "open_ui", open_ui)
+    return calls
+
+
+def _setup(*flags: str) -> int:
+    args = _build_parser().parse_args(["setup", "--lang", "en", *flags])
+    return command.setup_cli(args)
+
+
+def _number(capsys, title: str) -> str:
+    """The number setup prints before ``title``."""
+    printed = capsys.readouterr().out
+    line = next(row for row in printed.splitlines() if row.endswith(title))
+    return line.strip().split(".")[0]
+
+
+def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
+    server, answers, opened, capsys, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    assert _setup() == 1
+    choice = _number(capsys, "Paste an API key")
+    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", ""]
+    assert _setup() == 0
+    printed = capsys.readouterr().out
+    assert "OpenAI does not accept this key" in printed
+    assert "one short request to OpenAI" in printed
+    assert KEY not in printed and "wrong-0123" not in printed
+    assert get_default_model() == "openai/gpt-5.6-sol"
+    assert opened == [([start.OWN_CREATURE], tmp_path)]
+    assert answers == []
+
+
+def test_from_the_home_folder_the_first_session_opens_in_the_practice_folder(
+    server, answers, opened, capsys, monkeypatch
+):
+    monkeypatch.chdir(Path.home())
+    _setup()
+    answers += [_number(capsys, "Paste an API key"), KEY, "2", "y"]
+    assert _setup() == 0
+    assert opened[0][1] == start.practice_folder().resolve()
+
+
+def test_leaving_saves_nothing_and_says_how_to_continue(
+    server, answers, opened, capsys
+):
+    assert _setup() == 1
+    assert "Continue with: kt setup" in capsys.readouterr().out
+    assert get_default_model() == "" and opened == []
+
+
+def test_a_borrowed_login_is_not_read_after_a_plain_enter(server, answers, capsys):
+    path = login_consent.login_path("codex-cli")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{}")
+    answers += ["1", ""]
+    assert _setup() == 1
+    printed = capsys.readouterr().out
+    assert "Login information found" in printed
+    assert "May KT read the login in" in printed
+    assert not login_consent.allowed("codex-cli")
+
+
+def test_who_is_connected_is_asked_before_starting_over(server, answers, capsys):
+    answers += [""]
+    state.update(creature="")
+    assert _setup("--source", "key", "--key-env", "UNSET_VARIABLE") == 2
+    assert "UNSET_VARIABLE is empty" in capsys.readouterr().out
+
+
+def test_flags_connect_without_a_question(server, monkeypatch, capsys):
+    monkeypatch.setenv("MY_KEY", KEY)
+    flags = ("--source", "key", "--key-env", "MY_KEY", "--start", "own", "--json")
+    assert _setup(*flags) == 0
+    printed = capsys.readouterr().out
+    assert json.loads(printed)["model"] == "openai/gpt-5.6-sol"
+    assert stored_key("openai") == KEY and KEY not in printed
+    assert state.load().creature == start.OWN_CREATURE
+    assert _setup("--check") == 0
+    assert "Connected: openai/gpt-5.6-sol" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("flags", "missing"),
+    [
+        (("--source", "key"), "--key-env"),
+        (("--source", "env"), "--provider"),
+        (("--source", "server"), "--url"),
+        (("--source", "codex-cli"), "--yes"),
+        (("--source", "claude-code"), "--yes"),
+    ],
+)
+def test_a_missing_flag_is_named(server, capsys, flags, missing):
+    assert _setup(*flags) == 2
+    assert missing in capsys.readouterr().out
+
+
+def test_a_server_with_several_models_needs_the_model_flag(server, capsys):
+    server.key, server.models = None, ["a", "b"]
+    address = server.base_url.replace("127.0.0.1", "localhost")
+    flags = ("--source", "server", "--url", address)
+    assert _setup(*flags) == 2
+    assert "a, b" in capsys.readouterr().out
+    assert _setup(*flags, "--model", "b") == 0
+    assert server.chats[-1]["model"] == "b"
+
+
+def test_without_a_terminal_it_never_waits(server, monkeypatch, capsys):
+    monkeypatch.setattr(command, "in_terminal", lambda: False)
+    assert _setup() == 2
+    assert "--source" in capsys.readouterr().err
+
+
+def test_the_state_is_readable_by_programs(server, capsys):
+    assert _setup("--check", "--json") == 1
+    view = json.loads(capsys.readouterr().out)
+    assert view["needed"] is True and view["step"] == "model"
+    assert {source["kind"] for source in view["other"]} >= {"codex", "key", "address"}
+
+
+def test_a_consent_is_taken_back(server, capsys):
+    login_consent.allow("grok-cli")
+    assert _setup("--forget", "grok-cli") == 0
+    assert not login_consent.allowed("grok-cli")

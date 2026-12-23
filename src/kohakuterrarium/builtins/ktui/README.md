@@ -164,11 +164,15 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   drawn with kohakutui widgets in a light frame: violet with a key hint while something in it
   takes keys, plain otherwise, "answered" after a quiz. A block without a title that is only
   figures (a callout, a chart, steps) stands in the text without a frame. A component that is
-  wrong is left out with the reason; the rest is drawn. The newest
-  block is live (`tab to use`), and tab reaches it before older ones: ↓↑ move between its controls, ←/→ change values, enter
-  presses (in a quiz ←/→ only move, enter or space answers); its state is saved for the
-  reply's turn and branch. More text after it, the next turn or esc freezes it with its final
-  values; full screen freezes nothing until you go back inline.
+  wrong is left out with the reason; the rest is drawn. Its frame says how to use it: tab goes
+  into the newest one (a tool's open widget first), ctrl+↑ picks the message of an older one
+  and enter goes into it (full screen). Inside, the key line names the keys of the control that
+  has them: tab and ↑↓ move on, ←/→ change values, enter presses, or goes on from a text field
+  to the next control (in a quiz ←/→ only move, enter or space answers). esc leaves the block
+  and does nothing else; a button or form that says something gives the keys back to the input.
+  A form is said once, then reads "sent". The state is saved for the reply's turn and branch.
+  Inline, more text after it, the next turn or esc freezes it with its final values; full
+  screen freezes nothing until you go back inline.
   A frozen block stays frozen (scrollback is append-only), see the KohakuTUI plan, D26.
 - **Tool widgets**: a kt.ui widget a tool opens is drawn the same way in the live region;
   its state goes to the widget service and a `send` button posts a named widget message,
@@ -195,8 +199,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 - **esc** is one step back: the palette, a dialog, a page or a detail beside the chat (to the
   page it was opened from), an edit, the draft. Only when nothing of that is left does it stop the
   creature, and only pressed twice: the first press shows `esc again stops <name>` for two
-  seconds, and any other key ends that (ktui does not see arrows, tab and the like, so those
-  leave the two seconds running). A cleared draft comes back with ↑, in
+  seconds, and any other key ends that (one that only moves the cursor in the input box is not
+  seen). A cleared draft comes back with ↑, in
   this run only. Inline, esc with nothing to do also lets the live `<ui>` blocks go to
   scrollback.
 - **ctrl+c** clears the draft, else stops the creature at once; with nothing to stop a second
@@ -214,7 +218,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | Key | Does |
 | --- | --- |
 | **Everywhere** | |
-| `tab` | next area, control or field |
+| `tab` | next area, control or field; from the input: into the newest block |
 | `↑↓` | pick; in the input: what was sent before |
 | `←→` | change a choice |
 | `alt+↑↓` | the chat above, the chat below (ctrl+pgup, ctrl+pgdn) |
@@ -243,7 +247,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `alt+j` | show the next one waiting |
 | **Full screen** | |
 | `alt+1 … 5` | Chat, Graph, Work, Debug, Settings |
-| `ctrl+↑` | pick a message, then its keys are on the last row |
+| `ctrl+↑` | pick a message, then its keys are on the last row; enter uses its block |
 | `ctrl+f` | find in the conversation |
 | `pgup pgdn` | scroll what is shown |
 | `ctrl+home end` | top, bottom of the conversation |

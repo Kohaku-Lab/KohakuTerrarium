@@ -86,7 +86,6 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.subagent.base import SubAgent
 from kohakuterrarium.modules.subagent.config import (
-    OutputTarget,
     SubAgentConfig,
 )
 from kohakuterrarium.modules.subagent.runtime_builders import fork_tool_context
@@ -1261,7 +1260,6 @@ class TestModulesIntegration:
             description="Background worker sub-agent.",
             tools=[],
             system_prompt="You are a worker. Do the task and report back.",
-            output_to=OutputTarget.CONTROLLER,
         )
         agent.subagent_manager.register(worker_cfg)
         agent.registry.register_subagent("worker", worker_cfg)
@@ -1446,22 +1444,19 @@ class TestModulesIntegration:
             assert composed.startswith("You are a helper sub-agent.")
             assert "## Additional Instructions" in composed
             assert "BE CONCISE." in composed
-            # from_dict coerces enum strings + filters unknown keys to extra.
+            # from_dict filters unknown keys to extra.
             from_dict_cfg = SubAgentConfig.from_dict(
                 {
                     "name": "fromdict",
-                    "output_to": "external",
                     "context_mode": "queue_append",
                     "modifying_tools": ["write", "edit"],
                     "unknown_key": "lands-in-extra",
                 }
             )
-            assert from_dict_cfg.output_to is OutputTarget.EXTERNAL
             assert from_dict_cfg.modifying_tools == {"write", "edit"}
             assert from_dict_cfg.extra == {"unknown_key": "lands-in-extra"}
-            # to_dict round-trips the enums back to their string values.
+            # to_dict lists the tools in order and leaves out ignored settings.
             as_dict = from_dict_cfg.to_dict()
-            assert as_dict["output_to"] == "external"
             assert "context_mode" not in as_dict
             assert as_dict["modifying_tools"] == ["edit", "write"]
 
@@ -1657,6 +1652,7 @@ class TestModulesIntegration:
             "    tools: [read]\n"
             "    interactive: true\n"
             "    context_mode: interrupt_restart\n"
+            "    output_to: external\n"
             "    max_turns: 3\n",
             encoding="utf-8",
         )
@@ -1674,6 +1670,7 @@ class TestModulesIntegration:
             pwd=workspace,
         )
         assert caplog.text.count("sets interactive, which has no effect") == 1
+        assert caplog.text.count("sets output_to or output_module") == 1
         assert "'scout'" in caplog.text
         agent.executor._path_guard = PathBoundaryGuard(workspace, mode="block")
 
@@ -2766,7 +2763,10 @@ class TestModulesIntegration:
                 _cfg("drive_root"), is_privileged=True, start=False
             )
             worker = await engine.add_creature(
-                _cfg("drive_worker"), graph=root.graph_id, start=False
+                _cfg("drive_worker"),
+                graph=root.graph_id,
+                is_privileged=False,
+                start=False,
             )
             root_agent = engine.get_creature(root.creature_id).agent
             worker_agent = engine.get_creature(worker.creature_id).agent

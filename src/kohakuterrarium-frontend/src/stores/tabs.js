@@ -496,6 +496,43 @@ export const useTabsStore = defineStore("tabs", {
       this._dirty()
     },
 
+    /** Open or move the tab `spec` into `groupId` at `index` (-1 appends) and activate it;
+     *  every other group keeps its active tab. */
+    placeTab(spec, groupId, index = -1) {
+      this._ensureTree()
+      const target = this.tabGroups[groupId] ? groupId : this.focusedGroupId
+      const dst = this.tabGroups[target]
+      const src = this._groupOf(spec.id)
+      if (!this.byId[spec.id]) {
+        this.byId[spec.id] = spec
+        if (spec.target) acquireScope(spec.target)
+      } else if (["attach", "inspector"].includes(spec.kind)) {
+        this.updateSurfaceMeta(spec.target, spec)
+      }
+      if (src === target && index < 0) {
+        dst.activeId = spec.id
+        this.focusedGroupId = target
+        this._syncFlat()
+        this._dirty()
+        return
+      }
+      if (src) {
+        const from = this.tabGroups[src]
+        const at = from.tabIds.indexOf(spec.id)
+        from.tabIds.splice(at, 1)
+        if (src !== target && from.activeId === spec.id) {
+          from.activeId = from.tabIds[at] ?? from.tabIds[at - 1] ?? null
+        }
+        if (src !== target && from.tabIds.length === 0) this._removeGroup(src)
+      }
+      const pos = index < 0 ? dst.tabIds.length : Math.min(index, dst.tabIds.length)
+      dst.tabIds.splice(pos, 0, spec.id)
+      dst.activeId = spec.id
+      this.focusedGroupId = target
+      this._syncFlat()
+      this._dirty()
+    },
+
     /** Close a whole group: drop its tabs except the dashboard, move
      *  the dashboard to a sibling, then prune. Never removes the last
      *  group. */

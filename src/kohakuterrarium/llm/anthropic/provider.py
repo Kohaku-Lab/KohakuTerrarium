@@ -158,6 +158,11 @@ class AnthropicProvider(BaseLLMProvider):
             default_headers=default_headers,
         )
 
+    def stop_retrying(self) -> None:
+        super().stop_retrying()
+        self._max_retries = 0
+        self._client = self._client.with_options(max_retries=0)
+
     def _open_client(self) -> AsyncAnthropic:
         """The SDK client, rebuilt if a previous ``close`` shut it."""
         is_closed = getattr(self._client, "is_closed", None)

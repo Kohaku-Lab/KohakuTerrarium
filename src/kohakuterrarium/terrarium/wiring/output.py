@@ -361,7 +361,7 @@ def notify_inbound_delivery(
     replay alike) renders an "Inbound from <source>" block instead of
     the receiver visibly starting a turn with no explanation.
 
-    Shared by output wiring, ``group_send``, and ``group_spawn_child``
+    Shared by output wiring, ``group_send``, and ``group_add_node``
     initial-task delivery — every path that pushes a ``creature_output``
     event into another creature. Best-effort: a router without activity
     support is skipped silently.
