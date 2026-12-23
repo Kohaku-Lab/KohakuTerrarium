@@ -400,13 +400,14 @@ class SessionEventTee:
         if self._node.link != self._link:
             raise LinkLostError("the end may not have arrived")
 
-    async def send_rest(self) -> None:
+    async def send_rest(self, *, events: bool = True) -> None:
         """Send the mirror what it lacks of a session that no longer runs.
 
         Of the metadata only a retirement and why it stopped are sent: the
         controller may have changed its copy since.
         """
-        await self._send_missed()
+        if events:
+            await self._send_missed()
         meta = await self._read(lambda store: store.load_meta())
         lifecycle = read_lifecycle(meta)
         ended = {}
@@ -599,24 +600,27 @@ async def complete_mirror(
 ) -> bool:
     """Bring the mirror of a session that no longer runs up to date from its file.
 
-    A mirror that holds anything the file does not was continued elsewhere and
-    is left alone. ``records_sent`` is set when only artifacts are still to come.
-    False when some of those were not taken. Raises when the controller does not
-    answer.
+    A mirror that another machine continues is left alone. One that holds events the
+    file does not, because this machine died before it wrote them, keeps its events
+    and is told why the session ended. ``records_sent`` is set when only artifacts are
+    still to come. False when some of those were not taken. Raises when the
+    controller does not answer.
     """
     ends = await mirror_ends(node, session_id)
     if ends is None:
         return True
     store = await open_owned_store(SessionStore.open_readonly, path)
     try:
-        if not await store.run(_continues, store, ends):
-            logger.warning("session-sync: %r was continued elsewhere", session_id)
-            return True
+        whole = await store.run(_continues, store, ends)
+        if not whole:
+            logger.warning(
+                "session-sync: the file of %r lacks events its mirror has", session_id
+            )
         held = {name: count for name, (count, *_last) in ends.items()}
         tee = SessionEventTee(session_id, store, node, held=held, session_at=session_at)
         if records_sent is not None:
             tee.records_sent = records_sent
-        await tee.send_rest()
+        await tee.send_rest(events=whole)
         await mirror_ends(node, session_id)
         return tee.artifacts_sent
     finally:
