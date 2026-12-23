@@ -423,9 +423,8 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 - [Docker 部署](deployment-docker.md)：通过 ``secrets:`` 挂载
   传递 ``[auth]`` 配置
 - [systemd 部署](deployment-systemd.md)：通过 ``LoadCredential=``
-  指令传递 ``[auth]`` 配置
+  命令传递 ``[auth]`` 配置
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止 +
   CORS 白名单用于托管的静态前端
 
-
-如需将本机已登录的 Antigravity CLI（``agy``）作为外部智能体运行，请安装官方扩展包 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy)。
+要把本机已登录的 Antigravity CLI（``agy``）当作外部生物使用，请安装官方的 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) 包。

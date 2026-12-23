@@ -427,3 +427,5 @@ API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法�
   指令傳遞 ``[auth]`` 設定
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 終止 +
   CORS 白名單用於託管的靜態前端
+
+要把本機已登入的 Antigravity CLI（``agy``）當作外部生物使用，請安裝官方的 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) 套件。

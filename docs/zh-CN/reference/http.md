@@ -242,11 +242,11 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 Query 参数：
 
-| 参数 | 型别 | 默认 | 说明 |
+| 参数 | 类型 | 默认 | 说明 |
 |---|---|---|---|
 | `limit` | int | `20` | 最多返回几个。 |
 | `offset` | int | `0` | 跳过 N 个。 |
-| `search` | str | （无） | 依名字、config、代理、preview 过滤 (不分大小写)。 |
+| `search` | str |（无）| 依名字、config、代理、preview 过滤 (不分大小写)。 |
 | `refresh` | bool | `false` | 强制重建索引。 |
 | `project` | str | （无） | 只列这个项目 id 的会话（见 [项目](#项目-projects)）；`none` = 没有工作文件夹的会话。 |
 
@@ -260,7 +260,8 @@ Response：
       "config_path": "...", "agents": [...], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
-      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"}
+      "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"},
+      "kept_by": null
     }
   ],
   "total": 123,
@@ -272,7 +273,7 @@ Response：
 Side effect：索引在第一次请求或 30 秒过后会重建。
 
 每一行还带 `"project": {"id", "name"}`（该会话所属的项目，见 [项目](#项目-projects)）
-或 `null`。开启多用户认证时，列表只读取当前用户自己的会话目录。
+或 `null`。启用多用户验证时，列表只读取当前用户自己的会话目录。
 
 ### `GET /api/sessions/open`
 
@@ -800,7 +801,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/backends`
 
-`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "built_in", "has_token", "available"}]}`。
+`{"backends": [{"name", "backend_type", "base_url", "api_key_env", "provider_name", "provider_native_tools", "built_in", "has_token", "available"}]}`。
 
 #### `GET /api/settings/native-tools`
 
@@ -808,7 +809,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/backends`
 
-- Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`)。
+- Body：`BackendRequest` (`name`、`backend_type` 默认 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`)。
 - Response：`{"status": "saved", "name"}`。
 
 #### `DELETE /api/settings/backends/{name}`
@@ -1261,12 +1262,14 @@ Request / response 用到的 Pydantic 模型。
 
 ### `BackendRequest`
 
-| 字段 | 型别 | 必要 | 默认 |
+| 字段 | 类型 | 必要 | 默认 |
 |---|---|---|---|
 | `name` | str | 是 | |
 | `backend_type` | str | 否 | `"openai"` |
 | `base_url` | str | 否 | `""` |
 | `api_key_env` | str | 否 | `""` |
+| `provider_name` | str | 否 | `""` |
+| `provider_native_tools` | list[str] | 否 | `[]` |
 
 ### `DefaultModelRequest`
 
@@ -1310,12 +1313,13 @@ Request / response 用到的 Pydantic 模型。
 
 ## 事件型别
 
-事件会持久化到 `SessionStore`，并通过 WebSocket 流式。每个事件都带 `type`、`source` (来源代理/Creature名称)、`ts` (Unix 秒)。
+事件会持久化到 `SessionStore`，并通过 WebSocket 流式传输。每个事件都带 `type`、`source` (来源代理/生物名称)、`ts` (Unix 秒)。
 
-- `text`：流式文本 chunk。
+- `text`：流式文字 chunk。
   - `content: str`。
-- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅当提供方上报时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
+- `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
+- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`、`assistant_message_edited`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在提供方报告时）、`round`、`summary`、`messages_compacted`、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。
