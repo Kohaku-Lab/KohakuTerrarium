@@ -59,6 +59,13 @@ def duration(seconds: float) -> str:
     return f"{minutes}m{secs:02d}s"
 
 
+def clock(seconds: float) -> str:
+    """``1:05``, ``1:02:05``: a time that ticks."""
+    minutes, secs = divmod(int(max(0.0, seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
 def tokens(n: int) -> str:
     n = int(n or 0)
     return f"{n / 1000:.1f}k" if n >= 1000 else str(n)

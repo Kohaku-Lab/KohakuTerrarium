@@ -1,0 +1,331 @@
+"""The palette at work: ctrl+k opens everything, ``/`` in an empty input the commands, and
+``/resume`` the saved sessions. It is drawn where the input box is, in both modes.
+
+With ``/`` the input box itself holds the words, so nothing typed ahead is lost; ctrl+k brings
+a line of its own and leaves the draft alone.
+"""
+
+import asyncio
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+from kohakutui import Event
+from kohakutui.ui import Composer, Node, Text, Tree
+
+from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place
+from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry, row
+from kohakuterrarium.builtins.ktui.palette.rank import SLASH, found
+from kohakuterrarium.builtins.ktui.palette.sources import commands, entries
+
+if TYPE_CHECKING:
+    from kohakuterrarium.builtins.ktui.shell import KtuiShell
+
+ANYTHING = "a name, a command, a model, a setting"
+NOTHING = Entry(name="nothing found", tone="muted")
+# drawn at most; more words narrow the rest
+LISTED = 200
+
+
+def list_rows(lines: int) -> int:
+    """The list's height on a screen of ``lines``: KohakuTUI gives everything below the
+    conversation half of what is under the tabs, and the box typed into and the key line take four.
+    """
+    return max(3, min(12, (lines - 1) // 2 - 4))
+
+
+class Palette:
+    """``KtuiShell.palette``."""
+
+    def __init__(self, shell: "KtuiShell"):
+        self.shell = shell
+        self.query = ""
+        self.shown: list[Entry] = []
+        self.at = 0
+        self._entries: list[Entry] = []
+        # the line typed into, unless the input box is; the list and the space below it
+        self._line: Node | None = None
+        self._list: Node | None = None
+        self._space: Node | None = None
+        # what had the keys before
+        self._before: Node | None = None
+        self._choose: Callable[[Entry], None] | None = None
+        # answers :meth:`pick`
+        self._waiting: asyncio.Future | None = None
+
+    @property
+    def is_open(self) -> bool:
+        return self._list is not None
+
+    @property
+    def slash(self) -> bool:
+        """Open under the input box, which holds the words."""
+        return self.is_open and self._line is None
+
+    @property
+    def covers(self) -> bool:
+        """Open in place of the input box."""
+        return self._line is not None
+
+    # -- opening --------------------------------------------------------
+
+    def toggle(self, focus: Any = None) -> None:
+        """ctrl+k. ``focus``: the id of the control that had the keys."""
+        if self.covers:
+            self.close()
+            return
+        self.shell.spawn(self._everything(focus))
+
+    async def _everything(self, focus: Any) -> None:
+        shell = self.shell
+        await shell.close_dialogs()
+        shell.models.forget()
+        self._open(entries(shell), ANYTHING, self._act, focus)
+        shell.models.look(shell.focused)
+        modules = shell.chrome.pages.settings.modules
+        cid = shell.focused.creature.creature_id
+        if cid not in modules.loaded:
+            await modules.load(cid)
+            self.reread()
+
+    def reread(self) -> None:
+        """More is known of what ctrl+k lists; the list stays on its entry."""
+        if self.covers and self._choose == self._act:
+            here = self._here()
+            self._entries = entries(self.shell)
+            self._draw(keep=here)
+
+    async def pick(
+        self, hint: str, loading: str, read: Callable[[], list[Entry]]
+    ) -> str | None:
+        """Lists what ``read`` returns (it runs in a thread) and waits: the chosen action, or
+        None when closed."""
+        done: asyncio.Future = asyncio.get_running_loop().create_future()
+        await self.shell.close_dialogs()
+        self._open([Entry(name=loading, tone="muted")], hint, done.set_result)
+        self._waiting = done
+        try:
+            rows = await asyncio.to_thread(read)
+        except BaseException:
+            self.close()
+            raise
+        if self._waiting is done:
+            self._entries = rows
+            self._draw()
+        entry = await done
+        return entry.action if entry is not None else None
+
+    def _open(
+        self,
+        listed: list[Entry],
+        hint: str,
+        choose: Callable[[Entry], None],
+        focus: Any = None,
+    ) -> None:
+        self.close(refocus=False)
+        app = self.shell.app
+        self._before = Node(app, int(focus), "") if focus else None
+        self._choose = choose
+        self._entries = listed
+        self.query, self.at = "", 0
+        self._line = app.bottom.add(
+            Composer(placeholder=hint, boxed=True, report_draft=True), index=0
+        )
+        self._mount(index=1)
+        self.shell.chrome.cover_input(True)
+        self._line.focus()
+        self.shell.refresh()
+
+    def _mount(self, index: int) -> None:
+        bottom = self.shell.app.bottom
+        self._list = bottom.add(Tree(items=[]), index=index)
+        self._space = bottom.add(Text(""), index=index + 1)
+        self._draw()
+
+    def drafted(self, before: str, draft: str) -> None:
+        """The input box changed: a ``/`` typed into an empty one lists the commands, and they
+        follow what is typed until it is no command any more."""
+        command = draft.startswith(SLASH) and "\n" not in draft
+        if self.slash:
+            self._typed(draft) if command else self.close()
+        elif draft == SLASH and not before:
+            self.close(refocus=False)
+            self._choose = self._act
+            self._entries = commands(self.shell)
+            self.query, self.at = draft, 0
+            self._mount(index=1)
+            self.shell.chrome.clear_below(True)
+            self.shell.refresh()
+
+    def close(self, refocus: bool = True) -> None:
+        """Takes it off the screen; the keys go back where they were."""
+        if not self.is_open:
+            return
+        covered, before = self.covers, self._before
+        for node in (self._line, self._list, self._space):
+            if node is not None:
+                node.remove()
+        self._line = self._list = self._space = self._before = None
+        done, self._waiting = self._waiting, None
+        if done is not None and not done.done():
+            done.set_result(None)
+        if not covered:
+            self.shell.chrome.clear_below(False)
+            if refocus:
+                self.shell.composer.focus()
+        else:
+            self.shell.chrome.cover_input(False)
+            elsewhere = self.shell.chrome.page != CHAT or self.shell.forms.is_open
+            if refocus and before is not None and elsewhere:
+                before.focus()
+        self.shell.refresh()
+
+    def dismiss(self) -> None:
+        """esc: also takes back a ``/`` with nothing after it."""
+        bare = self.slash and self.query == SLASH
+        self.close()
+        if bare:
+            self.shell.composing.set_text("")
+
+    # -- drawing --------------------------------------------------------
+
+    def _typed(self, query: str) -> None:
+        self.query, self.at = query, 0
+        self._draw()
+
+    def _draw(self, keep: Entry | None = None) -> None:
+        """Always the same height, so the input box above it does not move. ``keep``: the entry
+        the list stays on."""
+        self.shown = found(self._entries, self.query)[:LISTED]
+        if keep is not None:
+            actions = [e.action for e in self.shown]
+            self.at = actions.index(keep.action) if keep.action in actions else 0
+        self.at = max(0, min(self.at, len(self.shown) - 1))
+        self._listed()
+
+    def _listed(self) -> None:
+        width, height = self.shell.keys.width(), list_rows(self.shell.size[1])
+        items = [
+            row(entry, str(i), width, chosen=i == self.at)
+            for i, entry in enumerate(self.shown)
+        ] or [row(NOTHING, "0", width)]
+        empty = height - len(items)
+        with self.shell.app.batch():
+            self._list.update(items=items, selected=str(self.at), height=height)
+            self._space.update(value="\n".join([" "] * empty), hidden=empty <= 0)
+
+    def resized(self) -> None:
+        if self.is_open:
+            self._draw()
+
+    # -- keys and clicks ------------------------------------------------
+
+    def handle(self, ev: Event) -> bool:
+        """The palette's own events; True when taken."""
+        if self._line is not None and ev.id == self._line.id:
+            if ev.kind == "submit":
+                self.choose()
+            elif ev.kind == "change" and isinstance(ev.value, dict):
+                if "draft" in ev.value:
+                    self._typed(str(ev.value["draft"] or ""))
+            return True
+        if self._list is not None and ev.id == self._list.id:
+            if ev.kind == "select":
+                self.at = int(ev.value or 0)
+                self.choose()
+            return True
+        return False
+
+    def key(self, name: str) -> None:
+        """One of the keys bound while it is open."""
+        if not self.is_open:
+            return
+        match name:
+            case "enter":
+                self.choose()
+            case "tab":
+                self.complete()
+            case _:
+                self._move({"up": -1, "down": 1, "pageup": -8, "pagedown": 8}[name])
+
+    def _move(self, by: int) -> None:
+        last = len(self.shown) - 1
+        self.at = max(0, min(self.at + by, last))
+        self._listed()
+
+    def _here(self) -> Entry | None:
+        return self.shown[self.at] if self.at < len(self.shown) else None
+
+    def choose(self) -> None:
+        """Enter or a click."""
+        entry = self._here()
+        if self.slash:
+            self._send(entry)
+        elif entry is not None and entry.action:
+            choose = self._choose
+            # answered here: closing must not answer "nothing chosen"
+            self._waiting = None
+            self.close()
+            choose(entry)
+
+    def complete(self) -> None:
+        """tab: a command goes into the input box, ready for what follows it."""
+        entry = self._here()
+        if entry is not None and entry.kind == COMMAND:
+            self._fill(entry)
+
+    def _fill(self, entry: Entry) -> None:
+        rest = self.query.partition(" ")[2] if self.query.startswith(SLASH) else ""
+        if self.covers:
+            self.close(refocus=False)
+            self.shell.chrome.to_chat()
+        text = f"{entry.name} {rest}"
+        self.shell.composing.replace(text)
+        if self.slash:
+            self._typed(text)
+        self.shell.refresh()
+
+    def _send(self, entry: Entry | None) -> None:
+        """Enter under the input box: the command as typed when it names one, else the one the
+        list is on."""
+        typed, _, rest = self.query.partition(" ")
+        known = {e.name for e in self._entries}
+        name = typed if typed in known or entry is None else entry.name
+        chosen = next((e for e in self._entries if e.name == name), None)
+        if chosen is not None and chosen.action.startswith("fill:") and not rest:
+            self._fill(chosen)
+            return
+        self.shell.spawn(self.shell.submit_command(f"{name} {rest}".rstrip()))
+
+    # -- what choosing does ---------------------------------------------
+
+    def _act(self, entry: Entry) -> None:
+        shell = self.shell
+        shell.forms.cancel()
+        what, _, which = entry.action.partition(":")
+        match what:
+            case "waiting":
+                shell.interactions.open(shell.interactions.find(which))
+            case "creature" | "channel":
+                shell.chrome.open(entry.action)
+            case "job" | "trace":
+                shell.chrome.choose(entry.action)
+            case "fill":
+                shell.chrome.to_chat()
+                self._fill(entry)
+            case "command":
+                shell.chrome.to_chat()
+                shell.remember(entry.name)
+                shell.spawn(shell.command(entry.name))
+            case "model":
+                shell.spawn(shell.settings.use_model(shell.focused, which))
+            case "offer":
+                shell.spawn(shell.models.use(shell.focused, which))
+            case "plugin":
+                modules = shell.chrome.pages.settings.modules
+                shell.spawn(modules.menu(shell.focused, f"plugin:{which}"))
+            case "settings" if shell.mode == "fullscreen":
+                shell.chrome.go(Place(page=what, area=DETAIL, item=which))
+            case "settings":
+                shell.spawn(shell.settings.open(which))
+            case "page":
+                shell.chrome.go(Place(page=which))

@@ -6,7 +6,12 @@ from unittest.mock import AsyncMock, Mock
 import httpx
 import pytest
 
-from kohakuterrarium.builtins.ktui.config_edit import TRANSPORTS, ConfigEdit, model_rows
+from kohakuterrarium.builtins.ktui.config_edit import (
+    TRANSPORTS,
+    ConfigEdit,
+    mcp_rows,
+    model_rows,
+)
 from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     load_presets,
@@ -140,3 +145,55 @@ async def test_provider_edit_preserves_compatible_dialect(transport):
     assert saved.base_url == "https://relay.example/v1"
     assert saved.backend_type == transport
     assert saved.api_dialect == ("gemini" if transport == "openai" else None)
+
+
+class _Tries:
+    """A form filled again until what is typed is taken; the last try is given up."""
+
+    def __init__(self, *tries):
+        self.tries, self.wrong = list(tries), []
+
+    async def ask(self, title, fields, save=None):
+        shown = {f["name"]: str(f["value"]) for f in fields}
+        for typed in self.tries:
+            values = shown | typed
+            wrong = await save(values)
+            if not wrong:
+                return values
+            self.wrong.append(wrong)
+        return None
+
+
+async def test_what_a_form_cannot_take_is_said_beside_its_field():
+    forms = _Tries(
+        {"name": "two words"}, {"name": "openai"}, {"name": "mine", "base_url": "x"}
+    )
+    shell = SimpleNamespace(
+        forms=forms, app=Mock(), sign_in=SimpleNamespace(key=AsyncMock())
+    )
+    edit = ConfigEdit(shell)
+    assert await edit.provider("") == "mine"
+    assert forms.wrong == [
+        {"name": "needs a name without spaces"},
+        {"name": "is taken by another provider"},
+    ]
+    shell.forms = _Tries(
+        {"max_output": "lots", "temperature": "warm"},
+        {"name": "big", "model": "big-1", "provider": "mine", "max_context": "9"},
+    )
+    await edit.model("")
+    assert shell.forms.wrong == [
+        {
+            "name": "is needed",
+            "model": "is needed",
+            "max_output": "takes a whole number",
+            "temperature": "takes a number",
+        }
+    ]
+    assert load_presets()[("mine", "big")].max_context == 9
+    shell.forms = _Tries({"connect_timeout": "soon"}, {"name": "files"})
+    await edit.mcp("")
+    assert shell.forms.wrong == [
+        {"name": "is needed", "connect_timeout": "takes seconds"}
+    ]
+    assert "files" in [r["label"] for r in mcp_rows()]

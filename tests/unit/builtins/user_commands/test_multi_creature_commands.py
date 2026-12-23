@@ -27,6 +27,7 @@ class _FakeCreature:
         self.name = name
         self._running = running
         self.is_privileged = privileged
+        self.graph_id = f"graph-of-{creature_id}"
         self.listen_channels = []
         self.send_channels = []
         self.agent = SimpleNamespace(executor=None, scratchpad=None)
@@ -256,8 +257,9 @@ class TestSpawn:
         )
         assert result.success
         assert eng.added == ["examples/worker"]
-        # The focus creature owns the terminal; the spawned one never reads it.
-        assert eng.add_kwargs == [{"io": "none"}]
+        # The focus creature owns the terminal; the spawned one never reads it. It joins the
+        # focus creature's graph, where that one can see and message it.
+        assert eng.add_kwargs == [{"graph": c.graph_id, "io": "none"}]
 
     @pytest.mark.asyncio
     async def test_missing_recipe_arg(self):
@@ -266,3 +268,11 @@ class TestSpawn:
         result = await SpawnCommand().execute("", _ctx(engine=eng, creature_id="c1"))
         assert not result.success
         assert "usage" in (result.error or "").lower()
+
+
+@pytest.mark.parametrize(
+    "command", [StopCommand, StartCommand, SpawnCommand, ChannelsCommand]
+)
+def test_engine_commands_ask_for_the_engine(command):
+    """Surfaces hand the engine only to commands that declare they need it."""
+    assert command.needs_engine is True

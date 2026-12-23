@@ -7,9 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from kohakuterrarium.api.auth import verify_admin_token
-from kohakuterrarium.llm.catalog_cache import cached_discover_models
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
-from kohakuterrarium.llm.presets.drafts import catalog_rows
 from kohakuterrarium.llm.profiles.resolve import PresetAlreadyExists
 from kohakuterrarium.studio.identity.llm.backends import (
     list_backend_types,
@@ -17,6 +15,7 @@ from kohakuterrarium.studio.identity.llm.backends import (
     remove_backend,
     save_backend_record,
 )
+from kohakuterrarium.studio.identity.llm.catalog import provider_models
 from kohakuterrarium.studio.identity.llm.default import (
     get_default,
     list_all_models_combined,
@@ -101,19 +100,9 @@ async def discover_backend_models(
     fresh catalog too but never triggers the manual registry recheck.
     """
     try:
-        snapshot = await cached_discover_models(
-            name,
-            refresh=refresh or revalidate,
-            registry_refresh=refresh,
-        )
+        return await provider_models(name, refresh=refresh, revalidate=revalidate)
     except ModelDiscoveryError as exc:
         raise HTTPException(exc.status, str(exc)) from None
-    rows = await asyncio.to_thread(catalog_rows, name, list(snapshot.models))
-    return {
-        "models": rows,
-        "fetched_at": snapshot.fetched_at_iso,
-        "stale": snapshot.stale,
-    }
 
 
 @router.get("/backend-types")

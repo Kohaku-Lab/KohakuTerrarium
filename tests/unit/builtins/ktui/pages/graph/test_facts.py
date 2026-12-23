@@ -1,0 +1,82 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.graph.facts`."""
+
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.builtins.ktui.pages.graph.facts import (
+    about,
+    brief,
+    sentence,
+    session,
+)
+from kohakuterrarium.builtins.ktui.pages.graph.team import Spot, read
+from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
+
+
+@pytest.fixture
+def here():
+    return shell(
+        entry("lead", privileged=True),
+        entry("coder"),
+        entry("kid"),
+        send_edges={"lead": {"tasks"}, "coder": {"review"}},
+        listen_edges={"lead": {"tasks"}, "kid": {"review"}},
+        parent_links={"kid": "coder"},
+    )
+
+
+@pytest.mark.parametrize(
+    "row, column, said",
+    [
+        ("channel:tasks", "lead", "lead sends to and listens to #tasks."),
+        ("channel:review", "coder", "coder sends to #review and does not listen."),
+        ("channel:review", "kid", "kid listens to #review and cannot send."),
+        ("channel:tasks", "coder", "coder is not on #tasks."),
+        ("channel:tasks", None, ""),
+        (None, "lead", ""),
+        ("direct:lead", None, "lead can message everyone here without a channel."),
+        ("direct:coder", "coder", "coder can message without a channel: kid."),
+        ("direct:coder", "kid", "coder can message kid directly, and kid can answer."),
+        ("direct:coder", "lead", "coder cannot message lead directly."),
+    ],
+)
+def test_the_cell_in_a_sentence(here, row, column, said):
+    assert sentence(read(here), Spot(row, column)) == said
+
+
+def test_a_cell_is_told_as_its_channel_and_its_creature(here):
+    here.entries["coder"].agent.scratchpad = SimpleNamespace(to_dict=lambda: {"k": 1})
+    team = read(here)
+    told = about(here, team, Spot("channel:review", "coder"))
+    assert [title for title, _ in told] == ["# review", "coder", "Scratchpad"]
+    assert told[0][1] == [("sends", "coder"), ("listens", "kid")]
+    facts = dict(told[1][1])
+    assert (facts["sends"], facts["listens"]) == ("#review", "nobody")
+    assert [t for t, _ in about(here, team, Spot("channel:review"))] == ["# review"]
+    assert [t for t, _ in about(here, team, Spot("direct:lead"))] == ["lead"]
+    assert brief(here, team, Spot("channel:review")) == [
+        "#review  sends: coder  ·  listens: kid"
+    ]
+
+
+def test_the_newest_messages_of_all_channels_are_below(here):
+    at = datetime(2026, 1, 2, 10, 0)
+
+    def said(minute, text, when=lambda t: t):
+        stamp = when(at + timedelta(minutes=minute))
+        return SimpleNamespace(sender="lead", content=text, timestamp=stamp)
+
+    here.engine.history = {
+        "review": [said(i, f"r{i}") for i in range(8)],
+        # a server sends times as text
+        "tasks": [said(30, [{"text": "last"}], datetime.isoformat)],
+    }
+    here.engine.keeps_running = False
+    sections = dict(session(here, read(here), 0.0))
+    latest = sections["Latest on the channels"]
+    assert [text for _, text in latest] == ["last", "r7", "r6", "r5", "r4"]
+    assert latest[0][0] == "10:30 lead → #tasks"
+    here.engine.history = {}
+    assert list(dict(session(here, read(here), 0.0))) == ["Session"]
