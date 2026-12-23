@@ -27,7 +27,6 @@ import kohakuterrarium.terrarium.channels.channels as _terrarium_channels
 import kohakuterrarium.terrarium.graph.topology as _terrarium_topology
 import kohakuterrarium.terrarium.graph.snapshot as _terrarium_topology_snap
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
-from kohakuterrarium.builtins.user_commands import get_builtin_user_command
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
 from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
 from kohakuterrarium.core.agent.tools.options import (
@@ -53,7 +52,12 @@ from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.multi_node.cluster import leading_name
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+get_builtin_user_command = deferred(
+    "kohakuterrarium.builtins.user_commands:get_builtin_user_command"
+)
 
 logger = get_logger(__name__)
 

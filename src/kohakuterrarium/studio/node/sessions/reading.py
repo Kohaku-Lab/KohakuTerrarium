@@ -18,9 +18,12 @@ from kohakuterrarium.studio.persistence.history import (
     history_page_from_store,
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.persistence.viewer.views import read_view, view_named
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.deferred import deferred
+
+read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
+view_named = deferred("kohakuterrarium.studio.persistence.viewer.views:view_named")
 
 
 @node_op("sessions.path")
