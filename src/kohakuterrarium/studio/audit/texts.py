@@ -35,6 +35,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "They can run commands and in effect read everything on this computer. A "
         "limited account gets only the folders you name.",
     ),
+    "lab.unencrypted": (
+        "Machines connected without encryption",
+        "Others on the network between can read what is sent: the laboratory token, "
+        "conversations and model logins. This does not matter inside a VPN.",
+    ),
     "approvals.off": (
         "New sessions do not ask before creatures change something",
         "Files are changed and commands run without a question to you.",

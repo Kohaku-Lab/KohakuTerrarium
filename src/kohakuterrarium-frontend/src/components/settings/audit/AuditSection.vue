@@ -75,9 +75,9 @@ function say(finding, part) {
   return text === key ? finding[part] : text
 }
 
-function openGuide() {
+function openGuide(page) {
   const language = ["zh-CN", "zh-TW"].includes(locale.value) ? locale.value : "en"
-  openExternal(`${GUIDES}/${language}/guides/authentication.md`)
+  openExternal(`${GUIDES}/${language}/guides/${page}.md`)
 }
 
 async function inviteOnly() {
@@ -89,7 +89,8 @@ const FIXES = {
   ask: (finding) => auditAPI.ask(finding.node),
   invite_only: inviteOnly,
   library: () => tabs.openTab({ kind: "catalog", id: "catalog" }),
-  guide: openGuide,
+  guide: () => openGuide("authentication"),
+  tls_guide: () => openGuide("laboratory"),
   remote: () => openSettingsSection("remote"),
   accounts: () => tabs.openTab({ kind: "admin", id: "admin" }),
 }
@@ -98,7 +99,7 @@ const ITEM_FIXES = {
   remove_device: (_finding, item) => remoteAccessAPI.removeDevice(item.device),
   session: (_finding, item) => openSessionScope(item.session),
 }
-const LEAVES = new Set(["library", "guide", "remote", "accounts", "session"])
+const LEAVES = new Set(["library", "guide", "tls_guide", "remote", "accounts", "session"])
 
 async function look() {
   busy.value = true

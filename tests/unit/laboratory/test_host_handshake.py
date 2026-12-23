@@ -102,9 +102,9 @@ class TestHandshakeEdgeCases:
         try:
             transport = InProcTransport()
             conn = await transport.connect("hs:4")
-            # Hand-craft a HELLO with a wildly incompatible protocol version.
+            # Hand-craft a HELLO of a laboratory newer than the host's.
             hello = HelloPayload(
-                protocol_version="0.0.1",
+                protocol_version="99.0",
                 framework_version="test",
                 client_name="bad-proto",
                 token="t",
