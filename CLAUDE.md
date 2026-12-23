@@ -77,8 +77,8 @@ it exits 0 and blocks nothing.
 1. Verify all your impl follow the rules (ESPECIALLY in-function import!)
 2. `black src/ tests/` and `ruff check src/ tests/`
 3. Ensure new stuff has corresponding tests in the right tier (see "Test
-   suite" below): new unit tests pin behaviour; touched folders/journeys
-   get their integration/e2e workflow extended, not a new test function
+   suite" below): the journey that uses it is extended first; a unit test
+   only for cases a journey cannot reach
 4. Logically separated git commits and push (user may explicitly say "draft"; if so, don't push)
 
 ### Audit loop (multi-step impl work: REQUIRED)
@@ -87,9 +87,9 @@ For any task larger than a one-file change, do NOT stop at "tests
 pass." Run this loop until it converges:
 
 1. **Implement** the slice.
-2. **Write new tests** that pin the behaviour you added. Negative
-   cases (the bug you'd accidentally introduce) count more than
-   positive cases.
+2. **Extend the journey** that uses what you changed. Add a unit test
+   only for cases the journey cannot reach, and name the fault each one
+   catches.
 3. **Execute the full test suite** for the affected tiers
    (unit/integration/e2e + frontend vitest). Lint too (`black`,
    `ruff`, `prettier`).
@@ -116,28 +116,25 @@ definition-of-done, not optional polish.
 
 ### Test suite (three tiers)
 
-`tests/` has three tiers, each a *different shape of test*, not just a
-different size. `tests/README.md` is the full spec; the summary:
+`tests/README.md` is the full spec; the summary:
 
-- **`tests/unit/`: one source file → one test (or test-class).** Tests
-  an individual class / method against its real dependencies
-  (deterministic stubs only for genuine I/O). Shape checks (`isinstance`,
-  `key in dict`, `is not None`) are legitimate **here and only here**.
-  Target: 95–100% line coverage per core-lib file; any sub-95% file
-  needs a written justification in the test or a tracking issue.
-- **`tests/integration/`: one core-lib folder → one test-class.** Each
-  test method runs a **complete feature workflow end-to-end in a single
-  function** (init → drive → read back → resume → verify), mirroring how
-  the real consumer drives that folder. Splitting a workflow into
-  separate "init" / "read" / "resume" tests is unit-tier thinking and
-  cannot catch cross-step bugs. The integration test for a folder *is*
-  that folder's most comprehensive usage example.
-- **`tests/e2e/`: whole project → a handful of fat journey tests.** Each
-  is a single function simulating an entire user session (chat → switch
-  model → toggle plugin → interrupt → resume → branch …). ~10 journeys
-  cover `{programmatic, HTTP+WS} × {creature, terrarium, studio}` +
-  multi-node. e2e answers one question: *is the system runnable, end to
-  end?*
+- **`tests/e2e/`: a user's whole session, from the outside** (HTTP, WebSocket,
+  the `kt` command, a real page). Runs in CI on Linux. A new feature a user can
+  see is added to a journey here or in integration first.
+- **`tests/integration/`: one workflow of one folder**, driven the way its real
+  consumer drives it, from start to end in one function.
+- **`tests/unit/`: only where a journey cannot reach well**: logic with many
+  cases, data that could be lost, security, wire formats, races. There is no
+  coverage target and no rule of one test file per source file.
+
+Before writing a test, name the fault in KT it would catch. If you cannot, do
+not write it. Cases that differ in one value are one parametrized table. Test a
+behaviour once, at the layer where it can break.
+
+Not allowed in a new test: asserting private names (`obj._x`), asserting that a
+stand-in was called, shape checks alone, the words of a text, real waiting time.
+A refactor that forces a test to change shows that the test checked the code and
+not the behaviour: rewrite it against the behaviour, or delete it.
 
 Tier discipline: **behavior asserts, not shape asserts** (every mutation
 test observes the side effect); **real collaborators, not mocks** (the
@@ -148,21 +145,13 @@ constructing a real provider raises, non-loopback network is blocked, and
 HOME / CODEX_HOME / KT_CONFIG_DIR are tmp. Inject `llm=` where you can;
 tests that build provider classes against fake transports opt out with
 `@pytest.mark.real_llm_provider` or a scoped `with real_llm_providers():`);
-**to raise integration/e2e
-coverage, fatten the existing workflow functions; do NOT add more test
-functions.** Carve-out files (3rd-party providers, platform PTY,
-end-user CLI/UI, the pywebview boot path) are listed in
-`tests/README.md` and excluded from coverage targets.
+**a further step of the same story goes into its journey**, a different
+story is a test of its own.
 
-Unit + integration run in CI on the OS × Python matrix described
-under "CI Matrix". **The e2e tier is NOT run in CI**: those tests spin up
-real WebSocket-backed lab clusters, subprocess workers, and
-Vue-frontend journey simulations whose timing depends on
-hosted-runner network + scheduler behavior that's too volatile
-to gate every PR on. Run e2e locally before shipping anything
-that touches the multi-node / Studio / serving stack; bug
-anchoring + regression protection on `main` come from unit +
-integration.
+Unit + integration run in CI on the OS × Python matrix described under
+"CI Matrix", e2e in two Linux jobs. Locally, run the e2e files of what you
+changed; before shipping a change of the multi-node / Studio / serving stack,
+the whole tier.
 
 ## Core Architecture Concepts (CRITICAL)
 
@@ -858,7 +847,8 @@ CI is defined in `.github/workflows/ci.yml`. PRs are not reviewed until CI is gr
 
 - **Matrix choice** (`plan`): `scripts/ci_matrix.py` picks the systems and Python versions of the `test` and `desktop-shell` jobs
 - **Lint** (`lint`): `ruff check src/ tests/` + `black --check src/ tests/` (Python 3.13)
-- **Tests** (`test`): `pytest tests/unit/` (without the two guard files below) then `pytest tests/integration/`, with kt-biome installed. Linux on Python 3.12, 3.13 and 3.14; Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel); macOS on 3.13 only for pull requests and pushes, and on 3.12, 3.13 and 3.14 in the scheduled and manual runs. The e2e tier is intentionally NOT run in CI; see `tests/README.md` (run it locally before shipping multi-node / Studio / serving changes). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **Tests** (`test`): `pytest tests/unit/` (without the two guard files below) then `pytest tests/integration/`, with kt-biome installed. Linux on Python 3.12, 3.13 and 3.14; Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel); macOS on 3.13 only for pull requests and pushes, and on 3.12, 3.13 and 3.14 in the scheduled and manual runs. Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
+- **End to end** (`test-e2e`, Linux, Python 3.13): `pytest tests/e2e/` in two jobs, one machine (with the built frontend and Chromium, `KT_TEST_REQUIRE_BROWSER=1`) and several machines (the files with `multinode` or `cross_node` in their name). For now a failure in them does not fail the run (`continue-on-error`)
 - **Browser** (`test-browser`, Linux, Python 3.13): installs `.[dev,browser-use]` plus Chromium with its system libraries (`playwright install --with-deps chromium`) and runs `pytest tests/unit/browser/ tests/integration/test_browser.py` with `KT_TEST_REQUIRE_BROWSER=1`, so a skip for want of Chromium fails the job (the `test` matrix installs no Chromium, so those tests skip there)
 - **File-size guards** (`test-format-guards`, Python 3.13): `pytest tests/unit/test_file_sizes.py`
 - **Dependency-graph guard** (`test-dep-graph`, Python 3.13): `pytest tests/unit/test_dep_graph_lint.py`

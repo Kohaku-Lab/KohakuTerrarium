@@ -522,16 +522,16 @@ pre-flight) are authoritative. The compressed version:
 - **Size**: max 600 lines/file (hard 1000; `tests/unit/test_file_sizes.py`).
 - **Frontend**: Vue 3 + Vite, JavaScript only. `npm run format:check` +
   `npm run build` before committing.
-- **Tests, three tiers** (`tests/README.md` is the spec): unit = one source
-  file → one test file; integration = one core-lib folder → one test-class
-  whose methods are *complete single-function workflows*; e2e = a handful of
-  fat user-journey tests (NOT run in CI; run locally for multi-node /
-  Studio / serving changes). Behavior asserts, real collaborators; the only
-  seam is the LLM (`ScriptedLLM`, preferably via direct `llm=` injection).
-  To raise integration/e2e coverage, fatten existing workflow functions
-  instead of adding new test functions.
+- **Tests, three tiers** (`tests/README.md` is the spec): e2e = a user's whole
+  session from the outside (HTTP, WebSocket, the `kt` command, a real page);
+  integration = one workflow of one folder, driven as its real consumer does;
+  unit = only where a journey cannot reach well (many cases, data that could be
+  lost, security, wire formats, races). All three run in CI. Extend the journey
+  first; before writing a unit test, name the fault it would catch. No coverage
+  target. Behavior asserts, real collaborators; the only seam is the LLM
+  (`ScriptedLLM`, preferably via direct `llm=` injection).
 - **The audit loop is required** for any multi-file change: implement →
-  write negative-case tests → run the affected tiers + lint (`black src/
+  extend the journey that uses it → run the affected tiers + lint (`black src/
   tests/`, `ruff check src/ tests/`) → audit the diff (clear bugs, integrity
   bugs, behavior bugs) → if a bug slipped past the tests, FIX THE TEST FIRST
   (prove it catches the bug), then the bug → loop until clean.

@@ -9,8 +9,7 @@ tags:
 # 测试
 
 测试都在 `tests/` 下，分为 **三层**（`tests/unit/`、
-`tests/integration/`、`tests/e2e/`）。每一层都是 *不同形状的
-测试*，不只是体量不同，详见下文的
+`tests/integration/`、`tests/e2e/`）。详见下文的
 [三层纪律](#三层纪律)。`src/kohakuterrarium/testing/`（以及
 `tests/e2e/_lab_harness.py`）中提供了一套可复用的 harness，
 覆盖假 LLM、真实 lab 工作节点和 journey 脚手架。
@@ -20,29 +19,20 @@ tags:
 这种分层由 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 的测试约定强制
 执行。完整规格请见 `tests/README.md`，这里是要点：
 
-### `tests/unit/`：一个源文件 → 一个测试（或测试类）
+### `tests/e2e/`：从外面看，用户的一整个 session
 
-针对真实依赖测试单个类 / 方法（只在真正涉及 I/O 时用确定性
-stub）。**形状断言**（`isinstance`、`key in dict`、
-`is not None`）合法 **仅且仅在这一层**。目标：每个 core-lib
-文件 95–100% 行覆盖；任何低于 95% 的文件都需要在测试或追踪
-问题中给出书面理由。
+通过 HTTP、WebSocket、`kt` 命令或真正的页面。用户看得到的新功能，
+先加进这里或 integration 的 journey。
 
-### `tests/integration/`：一个 core-lib 文件夹 → 一个测试类
+### `tests/integration/`：一个文件夹的一个工作流程
 
-每个测试方法在 **单个函数中端到端跑完一个完整功能工作流**
-（init → drive → read back → resume → verify），镜像真实消费
-者驱动该文件夹的方式。把工作流拆成独立的 "init" / "read" /
-"resume" 测试是单元层的思维方式，无法捕捉跨步 bug。一个文件
-夹的集成测试 *就是* 该文件夹最完整的使用示例。
+按真实使用者调用它的方式，在一个函数里从头跑到尾。
 
-### `tests/e2e/`：整个项目 → 一小撮厚 journey 测试
+### `tests/unit/`：只给 journey 不容易测到的地方
 
-每个都是单个函数，模拟一次完整的用户 session（chat → 切换
-model → 切换 plugin → 中断 → resume → 分支 …）。约 10 个
-journey 覆盖 `{programmatic, HTTP+WS} × {生物, 生态瓶,
-studio}` 加上多节点。e2e 回答一个问题：*系统端到端能跑起来
-吗？*
+情况很多的逻辑、可能丢失的数据、安全性、传输格式、竞争条件。没有
+覆盖率目标，也不要求每个源文件都有一个测试文件。写测试之前，先说出它能
+抓到 KT 的哪一种错误；说不出来就不要写。
 
 ### 分层规则
 
@@ -54,21 +44,10 @@ studio}` 加上多节点。e2e 回答一个问题：*系统端到端能跑起来
   `bootstrap.agent_init.create_llm_provider` 上 monkeypatch。
   其他一切都是真的（真的 session store、真的引擎、真的 lab
   client）。
-- **要提高 integration / e2e 覆盖，把现有工作流函数加厚，
-  不要新增更多测试函数。** 这是新贡献者最常收到的 review 评
-  论。新场景应该通过
-  [`_BugLog`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/tests/e2e/test_multinode_journey.py)
-  累积失败的 pattern 加进现有 journey 里，而不是新的顶层测
-  试。
-- **单元与集成测试在 CI 中运行**，覆盖 Linux、Windows 与 macOS
-  （Python 3.12+）。e2e 层只在本地运行。
-
-### 例外
-
-有些文件被故意排除在 95% 单文件覆盖目标之外：第三方 provider
-（`llm/codex/provider.py`）、平台 PTY（`api/ws/pty.py`）、终端
-用户 CLI/UI（`builtins/cli_rich/*`、`builtins/tui/*`）、
-pywebview 启动路径。完整列表在 `tests/README.md` 中。
+- **同一个故事的下一步，加进它的 journey。** 不同的故事就写成另一个
+  测试，这样一处失败不会盖住其他的。
+- **三层都在 CI 中运行**：unit 与 integration 在 Linux、Windows 与
+  macOS（Python 3.12+），e2e 在两个 Linux 任务里。
 
 ## 审计循环（多步实现工作必做）
 
@@ -76,8 +55,8 @@ pywebview 启动路径。完整列表在 `tests/README.md` 中。
 复运行下面这个循环直到收敛：
 
 1. **实现** 该切片。
-2. **写新测试** 把你新增的行为钉住。负面用例（你本可能不小
-   心引入的 bug）比正面用例更重要。
+2. **把用到这次改动的 journey 往下写。** journey 到不了的情况才加
+   单元测试，并说明每个测试能抓到哪一种错误。
 3. **跑受影响层的全套测试**（unit/integration/e2e + 前端
    vitest）。也跑 lint（`black`、`ruff`、`prettier`）。
 4. **审计** diff，眼光放苛刻，分三类：
@@ -311,7 +290,7 @@ er.assert_before("tool_complete", "channel_message")
 
 ## 测试该放哪
 
-`tests/unit/` 下的文件夹与 `src/kohakuterrarium/` 相同，一个源文件对应一个测试文件：
+`tests/unit/` 下的文件夹与 `src/kohakuterrarium/` 相同：
 
 | 你改了 | 测试加在 |
 |---|---|
@@ -324,7 +303,7 @@ er.assert_before("tool_complete", "channel_message")
 | `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
 每个核心文件夹在 `tests/integration/` 有一个工作流程文件，例如 `test_core.py`、
-`test_session.py` 和 `test_terrarium.py`。新的行为加进现有的流程，不要另外新增测试函数。
+`test_session.py` 和 `test_terrarium.py`。同一个流程的下一步，加进原来的函数。
 
 完整的用户 journey 放到 `tests/e2e/`，一个 journey 对应一
 个胖函数。例子：
@@ -335,6 +314,9 @@ er.assert_before("tool_complete", "channel_message")
   connect、热插拔、关闭、列出已保存、resume、cluster resume。
 - `test_prog_studio.py`、`test_prog_terrarium.py`：直接驱
   动 Studio + Terrarium API 的程序化 journey。
+- `test_page.py`：在真实服务器上，用 Chromium 打开真正的页面。
+- `test_kt_command.py`：`kt` 命令，从市场一路到得到回答。
+- `test_multinode_host_killed.py`：真正的主机与 worker 进程，途中主机被强制结束。
 - `test_api_creature.py`：单生物的 dashboard HTTP+WS 面。
 
 ## 测试多节点代码
@@ -438,5 +420,5 @@ import 仍然要花时间。只有在同一台机器、相同设置下的结果�
 1. 不要在函数里 import（可选依赖，或者为了处理初始化顺序而
    故意做的 lazy loading 除外）。
 2. Black、ruff、isort 都要保持干净。
-3. 新行为要配套测试。
+3. 用到新行为的 journey 会测到它。
 4. commit 按逻辑拆分。没有要求的话，不要推送草稿。
