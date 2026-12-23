@@ -100,6 +100,17 @@ def show_agent_info_cli(agent_path: str) -> int:
     return 0
 
 
+def _ways_to_start(pkg_name: str) -> list[str]:
+    """The commands that run the first creature and the first terrarium of a package."""
+    package = next((p for p in list_installed_packages() if p["name"] == pkg_name), {})
+    commands = []
+    for kind, options in (("creatures", ""), ("terrariums", " --mode tui")):
+        if entries := package.get(kind):
+            path = entries[0].get("path") or f"{kind}/{entries[0]['name']}"
+            commands.append(f"kt run @{pkg_name}/{path}{options}")
+    return commands
+
+
 def install_cli(
     source: str,
     editable: bool = False,
@@ -123,8 +134,8 @@ def install_cli(
         print(note)
     print()
     print("Usage:")
-    print(f"  kt run @{pkg_name}/creatures/<name>")
-    print(f"  kt run @{pkg_name}/terrariums/<name> --mode tui")
+    for command in _ways_to_start(pkg_name):
+        print(f"  {command}")
     print(f"  kt list")
     return 0
 

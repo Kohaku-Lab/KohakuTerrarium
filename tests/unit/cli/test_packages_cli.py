@@ -1,19 +1,45 @@
 """Unit tests for the output of the package commands (``kt install``, ``kt info``)."""
 
+import json
+
+import pytest
+
 from kohakuterrarium.cli import packages as packages_cli
 from kohakuterrarium.packages import locations
 from tests.unit.cli.documented.grammar import problem
 
 
-def test_install_names_commands_that_exist(monkeypatch, capsys):
-    monkeypatch.setattr(packages_cli, "install_package_op", lambda *a, **k: "demo")
-    assert packages_cli.install_cli("./demo") == 0
+@pytest.mark.parametrize(
+    ("holds", "starts"),
+    [
+        (
+            {
+                "creatures": [{"name": "a", "path": "creatures/a"}, {"name": "b"}],
+                "terrariums": [{"name": "team"}],
+            },
+            ["run @demo/creatures/a", "run @demo/terrariums/team --mode tui"],
+        ),
+        ({"plugins": [{"name": "p", "module": "m", "class": "P"}]}, []),
+    ],
+    ids=["creatures and terrariums", "a plugin only"],
+)
+def test_install_names_what_the_package_has(
+    holds, starts, monkeypatch, tmp_path, capsys
+):
+    source = tmp_path / "demo"
+    source.mkdir()
+    # JSON is YAML as well.
+    manifest = json.dumps({"name": "demo", "version": "1.0.0", **holds})
+    (source / "kohaku.yaml").write_text(manifest, encoding="utf-8")
+    monkeypatch.setattr(locations, "PACKAGES_DIR", tmp_path / "packages")
+
+    assert packages_cli.install_cli(str(source)) == 0
     shown = [
         line.strip().removeprefix("kt ")
         for line in capsys.readouterr().out.splitlines()
         if line.strip().startswith("kt ")
     ]
-    assert any("@demo/terrariums/" in line for line in shown)
+    assert shown == [*starts, "list"]
     assert [problem("kt", line, complete=True) for line in shown] == [""] * len(shown)
 
 
