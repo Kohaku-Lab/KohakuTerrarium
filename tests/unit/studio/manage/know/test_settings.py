@@ -318,6 +318,7 @@ async def test_one_entry_a_section_and_a_search(tmp_path):
     assert "keys: " in section and "own-providers: " in section
     found = await show(here, search="turn a tool off")
     assert [line.split(":")[0] for line in found.splitlines()[2:]] == ["modules"]
+    assert "\nkeys: " in await show(here, search="OpenRouter")
     assert "No setting fits" in await show(here, search="zebra")
     with pytest.raises(NotFoundError, match="there are: account"):
         await show(here, "nothing")
