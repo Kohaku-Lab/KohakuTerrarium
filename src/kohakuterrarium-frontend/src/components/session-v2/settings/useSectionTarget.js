@@ -3,7 +3,8 @@
  *
  * - `useSectionTarget(session)`: the creature a section targets — starts on
  *   the creature whose conversation is open in chat, falls back when that
- *   creature leaves the session, and is the user's to change from there.
+ *   creature leaves the session, and is the user's to change from there until
+ *   the section is asked for again from another conversation.
  * - `useSectionLoad(load, deps)`: runs `load(isCurrent)` on mount, when
  *   `deps` change, and when the (kept-alive) Settings tab is shown again;
  *   `isCurrent()` turns false once a newer load started, so stale responses
@@ -24,6 +25,10 @@ export function useSectionTarget(session) {
   watch(names, (list) => {
     if (!list.includes(target.value)) target.value = pick()
   })
+  watch(
+    () => session.settingsRequest?.value,
+    () => (target.value = pick()),
+  )
   return target
 }
 

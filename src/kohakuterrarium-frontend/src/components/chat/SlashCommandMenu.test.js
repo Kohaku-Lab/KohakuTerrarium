@@ -66,6 +66,39 @@ describe("SlashCommandMenu", () => {
     expect(wrapper.findAll('button[role="option"]')).toHaveLength(entries.length)
   })
 
+  it("heads each group in the given order and marks what opens a page", () => {
+    const wrapper = mount(SlashCommandMenu, {
+      props: {
+        open: true,
+        selectedIndex: 1,
+        entries: [
+          { type: "skill", name: "review", group: "used" },
+          { type: "command", name: "status", group: "session", opens: true },
+          { type: "command", name: "stop", group: "session" },
+          { type: "skill", name: "plan", group: "skills" },
+        ],
+      },
+    })
+    const lines = wrapper.findAll("#slash-command-menu > *").map((row) => row.text().split("No")[0])
+    expect(lines).toEqual([
+      "Used most",
+      "/review",
+      "Session",
+      "/status",
+      "/stop",
+      "Skills",
+      "/plan",
+    ])
+    const rows = wrapper.findAll('button[role="option"]')
+    expect(rows.map((row) => row.find('[role="img"]').exists())).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ])
+    expect(rows[1].attributes("aria-selected")).toBe("true")
+  })
+
   it("renders an empty result state", () => {
     const wrapper = mount(SlashCommandMenu, {
       props: { open: true, entries: [] },
