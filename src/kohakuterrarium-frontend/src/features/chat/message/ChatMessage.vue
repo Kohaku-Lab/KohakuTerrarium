@@ -31,11 +31,11 @@ provideMessageActions({
   saverFor: (tab) => attachmentSaver(chat, tab),
 })
 
-// The machine of a creature that wrote to a channel.
+// The machine of a creature that wrote to a channel, "" for one that is not here now.
 const homeNode = computed(() => {
   const inst = instances.current
   if (props.message.role !== "channel" || !props.message.senderId || !inst) return ""
   const c = (inst.creatures || []).find((c) => c.name === props.message.sender)
-  return c?.home_node || inst.home_node || "_host"
+  return c ? c.home_node || inst.home_node || "_host" : ""
 })
 </script>

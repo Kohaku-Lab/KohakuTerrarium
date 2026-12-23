@@ -175,6 +175,7 @@ async def _apply_merge(
         for gid in sources:
             if gid != keep_gid:
                 await registry.detach_and_stop(gid)
+        await registry.follow_store(keep_gid)
         return
     # Leases cannot survive repository movement because the surviving dispatcher
     # must establish ownership against its own graph.

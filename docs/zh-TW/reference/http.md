@@ -1045,7 +1045,7 @@ Response：`{"status": "removed", "name"}`。
 
 ## WebSocket 端點
 
-訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了。
+訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了；原因為 `team changed` 時，表示工作階段在另一台機器上多了或少了生物。
 不能附上標頭的用戶端先取得票券：`POST /api/auth/socket-ticket`，內容是 `{"path": "/ws/..."}`，再用
 `?kt_ticket=<ticket>` 打開 socket。見[認證](../guides/authentication.md)。
 
