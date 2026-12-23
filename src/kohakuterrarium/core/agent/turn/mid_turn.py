@@ -162,12 +162,14 @@ class AgentMidTurnMixin:
         active_run = getattr(self, "_active_event_run", None)
         working = active_run is None or self._answered_events < len(active_run)
         folded = 0
+        await self._keep_waiting_pictures()
         while claimed := self._claim_foldable():
             self._join_claimed(claimed)
             joined = await self._fold_claimed(controller, claimed, working=working)
             folded += joined
             # What comes next joins messages that are not answered yet.
             working = working or joined > 0
+            await self._keep_waiting_pictures()
         return folded
 
     async def _fold_claimed(

@@ -7,6 +7,7 @@ from typing import Any
 from uuid import uuid4
 
 import kohakuterrarium.session.typed_inputs as typed_inputs
+from kohakuterrarium.core.agent.turn.pictures import pictures_as_files
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -59,21 +60,33 @@ class KeptInput:
         return kept
 
     async def take(self) -> bool:
-        """Write it down; False when the input sent under this id was here before."""
-        entry = None if self.entry is None else {"id": self.input_id, **self.entry}
+        """Write it down; False when the input sent under this id was here before.
+
+        The pictures of ``entry`` are files of the session afterwards.
+        """
         inbox = getattr(self._creature.agent, "_event_inbox", None)
         waiting = inbox.envelopes() if inbox is not None else ()
         queued = {pending_id_of(one.event) for one in waiting}
-        taken = await self._on_disk(
-            typed_inputs.take, entry, sent_as=self.sent_as, queued=queued
+        return await self._on_disk(self._take, queued) is not False
+
+    def _take(self, store: Any, agent: str, queued: set[str]) -> bool:
+        entry = None
+        if self.entry is not None:
+            self.entry["content"] = pictures_as_files(self.entry["content"], store)
+            entry = {"id": self.input_id, **self.entry}
+        return typed_inputs.take(
+            store, agent, entry, sent_as=self.sent_as, queued=queued
         )
-        return taken is not False
 
     async def settle(self) -> None:
         await self._on_disk(typed_inputs.settle, self.input_id)
 
     async def change(self, content: Any) -> None:
-        await self._on_disk(typed_inputs.change, self.input_id, content)
+        await self._on_disk(self._change, content)
+
+    def _change(self, store: Any, agent: str, content: Any) -> None:
+        content = pictures_as_files(content, store)
+        typed_inputs.change(store, agent, self.input_id, content)
 
     async def leave_unsent(self) -> None:
         """Keep ``entry`` for the user to send or take back."""
@@ -146,6 +159,7 @@ async def inject_typed(
     if not (isinstance(content, str) and content.startswith("/")):
         kept.entry = {"content": plain_content(content)}
         await kept.take()
+        content = kept.entry["content"]
     ran = await creature.agent.inject_input(
         content, source=source, pending_id=kept.input_id
     )
