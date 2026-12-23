@@ -547,7 +547,8 @@ class CreatureView(SubagentCells, NoticeCells):
 
         body = None if error else tool_body(name, args, output)
         if error:
-            cell.add(Text(error, tone="danger"))
+            tone = "muted" if ended == "not_started" else "danger"
+            cell.add(Text(error, tone=tone))
         elif body is not None:
             cell.add(body)
         elif output.strip():
