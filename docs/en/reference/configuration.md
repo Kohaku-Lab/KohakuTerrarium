@@ -801,6 +801,28 @@ the rule gives. See
 
 ---
 
+## Node process (`node.json`)
+
+A server (`kt web`, `kt serve`, `kt app`) runs its creatures in itself or in a process
+of their own. Choose in Settings (Creature runtime → Where creatures run), with
+[`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
+
+```json
+{ "process": "separate" }
+```
+
+- `same` (default): one process does everything.
+- `separate`: the page keeps answering while a creature blocks its process, and when that
+  process ends KT starts it again and opens its sessions. One process per account, about
+  115 MB each.
+
+A server reads it when it starts; the environment variable `KT_NODE_PROCESS` goes before
+the file. On Android everything stays in one process. `kt run` does not use it. What
+happens when the process ends is in
+[Serving](../guides/serving.md#creatures-in-a-process-of-their-own).
+
+---
+
 ## Terrarium config (`terrarium.yaml`)
 
 Loaded by `kohakuterrarium.terrarium.config.load_terrarium_config`.

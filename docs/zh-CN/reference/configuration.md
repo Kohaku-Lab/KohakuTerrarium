@@ -476,6 +476,26 @@ spawn:
 
 ---
 
+## 节点进程 (`node.json`)
+
+服务器（`kt web`、`kt serve`、`kt app`）可以在自己的进程里运行生物，也可以另开一个进程。
+在设置（生物运行 → 生物在哪里运行）、用 [`kt config node`](cli.md#kt-config-node)
+或在 `~/.kohakuterrarium/node.json` 里选择：
+
+```json
+{ "process": "separate" }
+```
+
+- `same`（默认）：一个进程做所有事。
+- `separate`：生物卡住自己的进程时页面仍然有反应；那个进程结束时，KT 会重新启动它并打开
+  它的会话。每个账号一个进程，各约 115 MB。
+
+服务器在启动时读取；环境变量 `KT_NODE_PROCESS` 优先于文件。Android 上一切都在同一个进程里。
+`kt run` 不使用它。进程结束时会发生什么，见
+[Serving](../guides/serving.md#让生物在自己的进程里运行)。
+
+---
+
 ## 生态瓶配置 (`terrarium.yaml`)
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 加载。
