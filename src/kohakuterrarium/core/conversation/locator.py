@@ -67,6 +67,20 @@ def turn_opening_index(messages: list[object], turn_index: int) -> int:
     )
 
 
+def place_in_turn(messages: list[object], index: int) -> tuple[int | None, int]:
+    """The turn ``index`` lies in and how many of its messages come before.
+
+    Outside every turn the count begins after the system prompt.
+    """
+    for message in reversed(messages[: index + 1]):
+        turn = (getattr(message, "metadata", None) or {}).get("turn_index")
+        if is_answerable_message(message) and isinstance(turn, int) and turn > 0:
+            return turn, index - turn_opening_index(messages, turn)
+    return None, sum(
+        getattr(message, "role", None) != "system" for message in messages[:index]
+    )
+
+
 def _content_signature(content: object) -> tuple[str, str]:
     """Return a stable text/attachment signature for persisted message content."""
     normalized = normalize_content_parts(content)  # type: ignore[arg-type]
