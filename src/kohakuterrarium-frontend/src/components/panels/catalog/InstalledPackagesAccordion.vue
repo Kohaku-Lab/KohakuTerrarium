@@ -30,7 +30,7 @@
             </span>
           </div>
 
-          <div class="flex items-center gap-1 shrink-0 max-sm:w-full max-sm:pl-7" @click.stop>
+          <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0 max-sm:w-full max-sm:pl-7" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
             <button type="button" class="btn-ghost !text-[11px]" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit text-[11px]" />
@@ -87,6 +87,7 @@ import { ElMessage } from "element-plus"
 
 import { setUiExtensionEnabled } from "@/ext/loader"
 import { findPackage } from "@/ext/state"
+import { useAuthStore } from "@/stores/auth"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
@@ -98,6 +99,7 @@ const props = defineProps({
 
 defineEmits(["update", "uninstall", "edit-files"])
 
+const auth = useAuthStore()
 const { t } = useI18n()
 
 // Empty array — accordion starts fully collapsed.  Multi-open mode is

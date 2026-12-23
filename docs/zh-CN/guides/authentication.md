@@ -189,8 +189,10 @@ admin 角色的用户会被拒绝：
 | 模式 | 自助注册 | 新用户来自 |
 |---|---|---|
 | ``open`` | 是 | ``POST /api/auth/register``（任何人） |
-| ``invite_only`` | 是，需令牌 | 管理员通过 ``kt admin invitations create`` 生成一次性邀请 |
+| ``invite_only`` | 是，需令牌 | 管理员在管理页面创建一次性链接，或用 ``kt admin invitations create`` 生成令牌 |
 | ``admin_only`` | 否 | 管理员运行 ``kt admin users add <username>`` |
+
+所有用户共用的设置（密钥、模型、包、MCP 服务器、更新）只显示给有权修改的人。
 
 **身份验证形态：**
 
@@ -262,8 +264,8 @@ kt admin invitations create --role user --expires-in-hours 168
 kt serve start --host 0.0.0.0
 ```
 
-通过你选择的渠道把邀请令牌发给每位家庭成员；他们使用令牌调用
-``POST /api/auth/register`` 创建账户。
+把链接 ``<KT 的地址>/#invite=<令牌>`` 发给每位家庭成员，打开后就能取名字、设密码。
+在管理页面创建的邀请会直接显示成这条链接。
 
 ## 把现有单用户主机迁移到多用户
 

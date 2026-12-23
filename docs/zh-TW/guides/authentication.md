@@ -191,8 +191,10 @@ admin 角色的使用者會被拒絕：
 | 模式 | 自助註冊 | 新使用者來自 |
 |---|---|---|
 | ``open`` | 是 | ``POST /api/auth/register``（任何人） |
-| ``invite_only`` | 是，需權杖 | 管理員透過 ``kt admin invitations create`` 產生一次性邀請 |
+| ``invite_only`` | 是，需權杖 | 管理員在管理頁面建立一次性連結，或用 ``kt admin invitations create`` 產生權杖 |
 | ``admin_only`` | 否 | 管理員執行 ``kt admin users add <username>`` |
+
+所有使用者共用的設定（金鑰、模型、套件、MCP 伺服器、更新）只顯示給有權修改的人。
 
 **身份驗證形態：**
 
@@ -265,8 +267,8 @@ kt admin invitations create --role user --expires-in-hours 168
 kt serve start --host 0.0.0.0
 ```
 
-透過你選擇的管道把邀請權杖發給每位家庭成員；他們使用權杖呼叫
-``POST /api/auth/register`` 建立帳戶。
+把連結 ``<KT 的位址>/#invite=<權杖>`` 傳給每位家庭成員，打開後就能取名字、設密碼。
+在管理頁面建立的邀請會直接顯示成這條連結。
 
 ## 把現有單一使用者主機遷移到多使用者
 

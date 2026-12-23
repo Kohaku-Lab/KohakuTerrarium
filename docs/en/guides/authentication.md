@@ -212,8 +212,11 @@ Three registration modes:
 | Mode | Self-registration | New users come from |
 |---|---|---|
 | ``open`` | yes | ``POST /api/auth/register`` (anyone) |
-| ``invite_only`` | yes, with token | Admin generates a one-shot invite via ``kt admin invitations create`` |
+| ``invite_only`` | yes, with token | An administrator creates a one-time link in the admin page, or a token via ``kt admin invitations create`` |
 | ``admin_only`` | no | Admin runs ``kt admin users add <username>`` |
+
+The settings that all users share (keys, models, packages, MCP servers,
+updates) are shown only to those who may change them.
 
 **Authentication shapes:**
 
@@ -291,9 +294,9 @@ kt admin invitations create --role user --expires-in-hours 168
 kt serve start --host 0.0.0.0
 ```
 
-Each family member receives an invitation token via your channel of
-choice; they call ``POST /api/auth/register`` with the token to
-create their account.
+Send each family member a link, ``<address of KT>/#invite=<token>``: it opens
+the page where they choose a name and a password. An invitation created in the
+admin page is shown as that link.
 
 ## Migrating an existing single-user host to multi-user
 
