@@ -1,5 +1,5 @@
 <template>
-  <span v-if="state === 'processing'" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" role="img" :aria-label="t('common.status.processing')" />
+  <span v-if="state === 'processing'" class="i-carbon-circle-dash animate-spin text-[var(--kg-ink-aquamarine)] shrink-0" role="img" :aria-label="t('common.status.processing')" />
   <span v-else-if="state === 'waiting'" class="i-carbon-warning-alt text-amber shrink-0" role="img" :aria-label="t('touch.ask.waits')" />
   <span v-else-if="state === 'away'" class="i-carbon-cloud-offline text-warm-400 shrink-0" role="img" :title="t('machine.awayShort')" :aria-label="t('machine.awayShort')" />
   <StatusDot v-else :status="state" />
