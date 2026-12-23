@@ -42,6 +42,7 @@ const SOON_ROOTS = [
   "/src/features/gems/notices/notices.js",
   "/src/features/gems/stay/keepApp.js",
   "/src/features/gems/row/GemRows.vue",
+  "/src/features/pointing/PagePointer.vue",
   "/src/features/symbionts/row/SymbiontRows.vue",
 ]
 

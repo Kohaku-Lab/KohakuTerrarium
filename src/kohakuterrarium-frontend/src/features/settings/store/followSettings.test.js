@@ -130,7 +130,7 @@ it("reads an open panel again when somebody else saved the setting", async () =>
 
 it("shows in the switch that messages no longer name the open file", async () => {
   const page = await openPage()
-  const { tellsOpenFile } = await import("@/features/session/model/files/reference/viewing")
+  const { tellsOpenFile } = await import("@/features/session/model/files/reference/tellsOpenFile")
   expect(tellsOpenFile.value).toBe(true)
   server.values = {
     "kt.workspace.tellOpenFile": "0",

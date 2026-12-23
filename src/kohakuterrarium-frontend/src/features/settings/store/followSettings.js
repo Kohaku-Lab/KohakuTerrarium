@@ -7,7 +7,7 @@
 import { onBeforeUnmount } from "vue"
 
 import { hydrateAttentionPrefs } from "@/features/attention/store/attentionPrefs"
-import { readTellsOpenFile } from "@/features/session/model/files/reference/viewing"
+import { readTellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
 import { onHostReady } from "@/platform/desktop/hostBridge"
 import { syncDesktopChoices } from "@/platform/desktop/sharedChoices"
 import { useLocaleStore } from "@/platform/i18n/locale"
