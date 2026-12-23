@@ -58,10 +58,8 @@ class FakeScreen:
         self.desktop = desktop
         self.closed = False
         self._seen: bytes | None = None
-
-    @property
-    def size(self) -> tuple[int, int]:
-        return self.desktop.image.size
+        # as with a real one, a connection learns of a new size by its own pictures
+        self.size = desktop.image.size
 
     @property
     def alive(self) -> bool:
@@ -74,6 +72,7 @@ class FakeScreen:
 
     async def picture(self, region=None, *, pointer: bool = True) -> bytes:
         image = self._alive().image
+        self.size = image.size
         if region:
             x, y, width, height = region
             image = image.crop((x, y, x + width, y + height))
@@ -81,6 +80,7 @@ class FakeScreen:
 
     async def view(self, *, fresh: bool = False) -> bytes | None:
         picture = _saved(self._alive().image, "JPEG")
+        self.size = self.desktop.image.size
         if picture == self._seen and not fresh:
             return None
         self._seen = picture
