@@ -100,6 +100,13 @@ def create_user_input_event(
     )
 
 
+def message_source(event: TriggerEvent) -> str:
+    """Where a message came in (``web``, ``cli``, ...), or how it arose."""
+    if event.type != EventType.USER_INPUT:
+        return str(event.type)
+    return str((event.context or {}).get("source") or "")
+
+
 def create_tool_complete_event(
     job_id: str,
     content: EventContent,

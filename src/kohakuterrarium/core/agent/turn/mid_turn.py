@@ -17,7 +17,7 @@ from kohakuterrarium.core.controller.context import (
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.event_inbox import TurnOutcome
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import TriggerEvent, message_source
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import coalesce_user_contents, content_parts_to_dicts
@@ -190,7 +190,9 @@ class AgentMidTurnMixin:
             serializable_content = _to_serializable_content(content)
             pending_id = pending_id_of(evt)
             await self._record_injected_input_event(
-                serializable_content, pending_id=pending_id
+                serializable_content,
+                pending_id=pending_id,
+                source=message_source(evt),
             )
             metadata = {
                 "content": serializable_content,
@@ -280,7 +282,7 @@ class AgentMidTurnMixin:
         )
 
     async def _record_injected_input_event(
-        self, content: Any, *, pending_id: str | None = None
+        self, content: Any, *, pending_id: str | None = None, source: str = ""
     ) -> None:
         """Append a ``user_input_injected`` event at the current
         ``(turn_index, branch_id)``. Distinct from ``user_input`` so
@@ -294,6 +296,8 @@ class AgentMidTurnMixin:
             payload = {"content": content}
             if pending_id:
                 payload["pending_id"] = pending_id
+            if source:
+                payload["source"] = source
             await store.run(
                 store.append_event,
                 self.config.name,
