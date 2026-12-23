@@ -20,9 +20,11 @@ import inspect
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError, NotFoundError
+from kohakuterrarium.utils.plugin_data import plugin_data_dir
 
 UI_OWNER_KINDS: tuple[str, ...] = ("package", "plugin", "tool", "trigger")
 RUNTIME_OWNER_KINDS: tuple[str, ...] = ("plugin", "tool", "trigger")
@@ -54,7 +56,9 @@ class UICallContext:
 
     ``multi_user`` tells a single-user host (False) from multi-user mode,
     where ``user_id`` is ``None`` for an anonymous caller. ``is_admin`` says
-    whether the caller passes the server's administrator check.
+    whether the caller passes the server's administrator check. ``account_dir``
+    holds the caller's data on the machine that runs the owner; ``None`` is the
+    config directory.
     """
 
     user_id: int | None
@@ -63,6 +67,15 @@ class UICallContext:
     creature_id: str
     multi_user: bool
     is_admin: bool
+    account_dir: str | None = None
+
+    @property
+    def data_dir(self) -> Path:
+        """The caller's folder for the owner's files, created when missing.
+
+        A plugin finds the same folder at ``PluginContext.data_dir()``.
+        """
+        return plugin_data_dir(self.account_dir, parse_owner(self.owner)[1])
 
 
 class UIOwnerMixin:

@@ -10,17 +10,23 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from kohakuterrarium.core.conversation.pinned import pin_message, unpin_message
+from kohakuterrarium.llm.profiles.background import BackgroundModel
 from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.modules.ui_owner import UIOwnerMixin
 from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
+from kohakuterrarium.modules.plugin.creature import CreatureInfo
 from kohakuterrarium.modules.plugin.option_validation import (
     validate_plugin_options,
 )
+from kohakuterrarium.modules.plugin.usage import record_usage
 from kohakuterrarium.plugins_context import (
     spawn_child_agent as _default_spawn_child_agent_helper,
 )
+from kohakuterrarium.session.history.conversation_log import ConversationRecord
 from kohakuterrarium.session.store.records.plugin_state import PLUGIN_STATE_PREFIX
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.plugin_data import plugin_data_dir
+from kohakuterrarium.utils.project_key import project_key
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
@@ -309,6 +315,44 @@ class PluginContext:
         state = self._shared_state
         if state is not None:
             state[f"plugin:{self._plugin_name}:{key}"] = value
+
+    async def conversation(self) -> list[ConversationRecord]:
+        """What happened on the creature's current branch, oldest first.
+
+        It is read from the saved session, without any tool output; a creature
+        whose session is not saved has none.
+        """
+        read = getattr(self._host_agent, "conversation_records", None)
+        return await read() if read is not None else []
+
+    @property
+    def creature(self) -> CreatureInfo:
+        """The creature this plugin runs in: its name, config and project."""
+        describe = getattr(self._host_agent, "creature_info", None)
+        if describe is not None:
+            return describe()
+        name, folder = self.agent_name, self.working_dir
+        return CreatureInfo(name, name, project_key(folder), folder)
+
+    def data_dir(self) -> Path:
+        """A folder of the plugin's own that outlives sessions, one per account."""
+        account_dir = getattr(self._host_agent, "account_dir", None)
+        return plugin_data_dir(account_dir, self._plugin_name)
+
+    def background_model(self, selector: str = "") -> BackgroundModel | None:
+        """A model for the plugin's own requests.
+
+        ``selector`` names the one the user chose, and raises when it cannot be
+        used. Without it the provider of the creature gives its small model, else
+        the creature's own with the least reasoning; ``None`` when there is none.
+        Each call makes an instance, which the caller closes.
+        """
+        make = getattr(self._host_agent, "background_model", None)
+        return make(selector) if make is not None else None
+
+    def record_usage(self, role: str, usage: dict[str, int]) -> None:
+        """Count tokens of the plugin's own requests in the session under ``role``."""
+        record_usage(self._host_agent, role, usage)
 
     def spawn_child_agent(
         self,

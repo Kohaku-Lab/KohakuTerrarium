@@ -304,7 +304,9 @@ graph.
 
 Construction:
 
-- `Terrarium(*, pwd=None, session_dir=None)`: bare engine.
+- `Terrarium(*, pwd=None, session_dir=None, data_dir=None)`: bare engine.
+  `data_dir` is where plugins of its creatures keep files that outlive a
+  session; without it they use the config directory.
   `session_dir` turns on **autosession**: every new graph automatically
   gets a `<session_dir>/<graph_id>.kohakutr` store (merge / split
   children land there too).

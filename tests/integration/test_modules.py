@@ -28,8 +28,10 @@ Each method runs ONE complete workflow end-to-end.
 import asyncio
 import base64
 import json
+import shutil
 from collections import deque
 from contextlib import closing
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -63,6 +65,7 @@ from kohakuterrarium.builtins.tools.files.grep import GrepTool
 from kohakuterrarium.builtins.tools.web.search import WebSearchTool
 from kohakuterrarium.builtins.tools.web.fetch import WebFetchTool
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     InputConfig,
@@ -72,6 +75,7 @@ from kohakuterrarium.core.config.types import (
 from kohakuterrarium.core.events import EventType, create_user_input_event
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.llm.message import ImagePart, TextPart
+from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.router.multi import MultiOutputRouter
@@ -122,10 +126,15 @@ from kohakuterrarium.parsing import (
 from kohakuterrarium.skills.registry import Skill
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
+from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.graph import checkpoint as _checkpoint
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
+
+from tests.helpers.git_tree import Tree
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -135,6 +144,20 @@ pytestmark = pytest.mark.timeout(60)
 # These are ordinary subclasses of the public ``modules/`` base
 # classes — exactly what a framework user would write.
 # ─────────────────────────────────────────────────────────────────────
+
+
+JOURNAL_CREATURE = """\
+name: diarist
+tool_format: bracket
+tools:
+  - name: read
+    type: builtin
+plugins:
+  - name: turn_journal
+    type: custom
+    module: ./plugins/turn_journal.py
+    class: TurnJournalPlugin
+"""
 
 
 class ForkableScriptedLLM(ScriptedLLM):
@@ -3281,3 +3304,130 @@ class TestModulesIntegration:
             assert "### Inline components" not in agent.get_system_prompt()
         finally:
             await agent.stop()
+
+    async def test_a_plugin_with_a_model_and_a_file_of_its_own(
+        self, tmp_path, monkeypatch
+    ):
+        """plugin context — an installed plugin reads the conversation, asks a
+        model of its own and keeps a file per project and account.
+
+        Full workflow, with the ``turn_journal`` example as the plugin: two
+        accounts run the same creature in a checkout and in its worktree → the
+        creature works with a tool, and another creature writes to it → every
+        turn becomes one line, written by the provider's small model → its
+        tokens are in the session totals under the plugin's role, and not in
+        the creature's own figure → the creature is renamed, the session is
+        saved and resumed, and the journal goes on in the same file → an
+        edited message leaves the conversation."""
+        tree = Tree(tmp_path / "project")
+        tree.commit(**{"a.txt": "TOOL OUTPUT"})
+        side = tmp_path / "side"
+        tree.git("worktree", "add", "-q", "-b", "side", str(side))
+        folder = tmp_path / "creature"
+        (folder / "plugins").mkdir(parents=True)
+        example = Path(__file__).parents[2] / "examples/plugins/turn_journal.py"
+        shutil.copy(example, folder / "plugins")
+        (folder / "config.yaml").write_text(JOURNAL_CREATURE, encoding="utf-8")
+        used = []
+
+        def small_model(selector):
+            used.append(selector)
+            line = f"line {len(used)}"
+            usage = {"prompt_tokens": 40, "completion_tokens": 2, "total_tokens": 42}
+            return ScriptedLLM([ScriptEntry(line, usage=usage)])
+
+        monkeypatch.setattr(_agent_model, "create_llm_from_profile_name", small_model)
+
+        def big_model(config, llm=None):
+            llm = ScriptedLLM(
+                [
+                    ScriptEntry("[/read]@@path=a.txt\n[read/]", match="read the file"),
+                    ScriptEntry("I read it.", match="TOOL OUTPUT"),
+                    ScriptEntry("Noted."),
+                ]
+            )
+            llm._model_identity = ModelIdentity(
+                provider="anthropic", preset="claude-opus-5.6", model="claude-opus-5-6"
+            )
+            return llm
+
+        monkeypatch.setattr(_agent_init, "create_llm_provider", big_model)
+
+        async def written(plugin):
+            await asyncio.wait_for(plugin._writing, timeout=10)
+            return plugin.journal().read_text(encoding="utf-8")
+
+        journals = []
+        for account, place in (("1", tree.root), ("2", side)):
+            data = tmp_path / "users" / account
+            engine = Terrarium(session_dir=str(data / "sessions"), data_dir=str(data))
+            async with engine:
+                ann = await engine.add_creature(str(folder), pwd=str(place), name="ann")
+                bob = await engine.add_creature(
+                    str(folder), pwd=str(place), name="bob", graph=ann.graph_id
+                )
+                plugin = ann.agent.plugins.get_plugin("turn_journal")
+                context = plugin._ctx
+                info = context.creature
+                assert (info.name, info.working_dir) == ("ann", place)
+                assert info.config_ref == str(folder)
+
+                await ann.agent.inject_input("read the file", source="web")
+                assert (await written(plugin)).count("- line") == 1
+                journals.append(plugin.journal())
+                records = await context.conversation()
+                assert [(r.kind, r.sender, r.name, r.text) for r in records] == [
+                    ("message", "user", "", "read the file"),
+                    ("tool", "creature", "read", "a.txt"),
+                    ("message", "creature", "", "I read it."),
+                ]
+                assert records[0].source == "chat"
+
+                report = "the tests are green, " * 40 + "all of them"
+                await deliver_direct(bob, ann, report, "group_send")
+                records = await context.conversation()
+                assert [r.sender for r in records[3:]] == ["bob", "creature"]
+                assert report in records[3].text
+                await written(plugin)
+
+                totals = ann.agent.session_store.token_usage(
+                    "ann", include_subagents=True
+                )
+                own = [
+                    usage["total_tokens"]
+                    for path, usage in totals["subagents"].items()
+                    if ":journal:" in path
+                ]
+                assert own == [42, 42]
+                assert totals["total_tokens"] == 0
+                rename_creature(engine, ann, "Anna")
+                await _checkpoint.checkpoint(engine, ann.graph_id)
+                path = ann.agent.session_store.path
+        assert set(used) == {"anthropic/claude-haiku-5.5"}
+        first, second = journals
+        assert first != second
+        assert first.relative_to(tmp_path / "users" / "1") == second.relative_to(
+            tmp_path / "users" / "2"
+        )
+
+        engine = Terrarium(
+            session_dir=str(data / "sessions"), data_dir=str(tmp_path / "users" / "2")
+        )
+        async with engine:
+            graph = await engine.adopt_session(path)
+            members = [c for c in engine.list_creatures() if c.graph_id == graph]
+            anna = next(c for c in members if c.name == "Anna")
+            plugin = anna.agent.plugins.get_plugin("turn_journal")
+            assert plugin._ctx.creature.name == "ann"
+            assert plugin.journal() == second
+            before = await plugin._ctx.conversation()
+            assert before[0].source == "chat"
+            await anna.agent.inject_input("thanks", source="cli")
+            assert (await written(plugin)).count("- line") == 3
+
+            index = anna.agent.controller.conversation.find_last_user_index()
+            assert await anna.agent.edit_and_rerun(index, "thank you")
+            texts = [r.text for r in await plugin._ctx.conversation()]
+            assert "thank you" in texts and "thanks" not in texts
+            edited = (await plugin._ctx.conversation())[-2]
+            assert (edited.text, edited.source) == ("thank you", "cli")

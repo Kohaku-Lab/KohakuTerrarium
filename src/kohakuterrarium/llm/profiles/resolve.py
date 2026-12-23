@@ -107,6 +107,8 @@ def save_backend(backend: LLMBackend, *, preserve_api_dialect: bool = False) -> 
         and previous
     ):
         backend = replace(backend, api_dialect=previous.api_dialect)
+    if backend.parallel is None and previous:
+        backend = replace(backend, parallel=previous.parallel)
     presets = load_presets(include_remote=False)
     backends[backend.name] = backend
     _save_yaml(
@@ -487,6 +489,9 @@ def _write_profile(
             ),
         )
         preset.inherit_context_fold(existing_preset)
+
+    if preset.background is None and existing_preset is not None:
+        preset = replace(preset, background=existing_preset.background)
 
     if not preset.provider:
         raise ValueError("Preset provider is required")
@@ -870,6 +875,7 @@ def list_all() -> list[dict[str, Any]]:
             ),
             "variation_groups": deepcopy(preset.variation_groups if preset else {}),
             "selected_variations": dict(profile.selected_variations or {}),
+            "background": bool(preset and preset.background),
         }
 
     catalog = get_all_presets()
