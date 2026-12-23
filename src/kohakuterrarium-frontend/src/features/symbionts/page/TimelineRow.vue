@@ -9,7 +9,9 @@
     <span :class="[view.icon, entry.kind === 'failed' ? 'text-coral' : '']" class="mt-[3px] shrink-0" />
     <span class="min-w-0 flex-1 break-words">
       <button v-if="place" type="button" class="kt-tap-around max-w-full align-bottom truncate text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-session" @click="$emit('open', view.session)">{{ place }}</button>
-      <span v-if="place"> · </span>{{ said[0] }}<button v-if="said.length > 1" type="button" class="kt-tap-around max-w-full align-bottom truncate text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-session" @click="$emit('open', view.session)">{{ view.who }}</button>{{ said[1] }}
+      <span v-if="place"> · </span><a v-if="view.page" :href="`/?open=${view.page}`" class="kt-tap-around text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-set">{{ said[0] }}</a
+      ><template v-else>{{ said[0] }}</template
+      ><button v-if="said.length > 1" type="button" class="kt-tap-around max-w-full align-bottom truncate text-iolite dark:text-iolite-light hover:underline" data-test="symbiont-session" @click="$emit('open', view.session)">{{ view.who }}</button>{{ said[1] }}
       <button v-if="view.text" type="button" class="block w-full text-left whitespace-pre-line select-text text-warm-700 dark:text-warm-300" :class="open ? '' : 'line-clamp-2'" :aria-expanded="open" @click="open = !open">{{ view.text }}</button>
     </span>
     <time class="shrink-0 pt-px font-mono kt-text-caption tabular-nums">{{ time }}</time>
@@ -19,6 +21,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { changedText } from "@/features/settings/changed/changedText"
 import { clockTime, shown } from "@/features/symbionts/model/timeline"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -29,7 +32,10 @@ defineEmits(["open"])
 
 const { t } = useI18n()
 const open = ref(false)
-const view = computed(() => shown(props.entry))
+const view = computed(() => {
+  const entry = props.entry
+  return shown(entry.do === "set" ? { ...entry, text: changedText(entry, t) } : entry)
+})
 const session = computed(() => view.value.title || props.titles[view.value.session] || view.value.session)
 // A session of one creature has its name: it is said once, inside the sentence.
 const once = computed(() => !!view.value.session && session.value === view.value.who)

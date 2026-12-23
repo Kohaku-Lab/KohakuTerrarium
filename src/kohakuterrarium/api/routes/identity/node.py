@@ -16,6 +16,8 @@ from kohakuterrarium.laboratory.node.settings import (
 
 router = APIRouter()
 
+_FIELDS = ("process", "idle_minutes")
+
 
 def _view() -> dict[str, Any]:
     return {
@@ -34,9 +36,9 @@ async def get_node_settings() -> dict[str, Any]:
 
 @router.put("/node", dependencies=[Depends(verify_admin_token)])
 async def put_node_settings(body: dict[str, Any]) -> dict[str, Any]:
-    """Store ``process``; null brings the default back. The next server start reads it."""
+    """Store the values given; null brings a default back. The next server start reads them."""
     try:
-        save_settings({key: body[key] for key in ("process",) if key in body})
+        save_settings({key: body[key] for key in _FIELDS if key in body})
     except ConfigError as exc:
         raise HTTPException(400, str(exc)) from exc
     return _view()

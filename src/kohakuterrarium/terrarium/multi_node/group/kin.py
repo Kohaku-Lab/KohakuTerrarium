@@ -11,8 +11,9 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.group.node import CHANGE, KIN
-from kohakuterrarium.terrarium.multi_node.left_behind import carry_out, is_due
+from kohakuterrarium.terrarium.multi_node.left_behind import is_due
 from kohakuterrarium.terrarium.multi_node.record import Link
 from kohakuterrarium.terrarium.multi_node.replication import (
     drop_cluster_link,
@@ -50,7 +51,7 @@ class KinAcrossMachines:
         self._orphans: list[Orphan] = []
 
     def forget(self, node: str) -> None:
-        """A machine that left is told anew when it is back."""
+        """Tell a machine anew, also when it is being told at this moment."""
         self._told.pop(node, None)
 
     def follow(self) -> None:
@@ -186,7 +187,7 @@ class KinAcrossMachines:
         What fails is done after the next list.
         """
         if is_due(self._service):
-            await carry_out(self._service)
+            await hear_again(self._service)
         failed: set[str] = set()
         tried: set[str] = set()
         while True:
@@ -200,7 +201,7 @@ class KinAcrossMachines:
             if not waiting:
                 return
             node, service = waiting[0], self._service
-            kin = self._now[node]
+            kin = self._told[node] = self._now[node]
             call = service.node_call(KIN, {"kin": kin}, node=node, timeout=TELL_SECONDS)
             try:
                 await while_heard(service._host, node, call)
@@ -209,8 +210,7 @@ class KinAcrossMachines:
             except Exception as exc:  # noqa: BLE001 - it is told after the next list
                 logger.info("machine not told of its kin", node=node, error=str(exc))
                 failed.add(node)
-                continue
-            self._told[node] = kin
+                self.forget(node)
 
     async def _hand_over(self, orphan: "Orphan") -> None:
         """Have the machine of a child give it to the heir of its creator."""

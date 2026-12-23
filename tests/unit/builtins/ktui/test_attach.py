@@ -2,10 +2,12 @@
 
 import base64
 import io
+from types import SimpleNamespace
 
 from PIL import Image
 
 from kohakuterrarium.builtins.ktui import attach
+from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from tests.helpers.type_registry import written_types  # noqa: F401
 
 
@@ -48,3 +50,26 @@ def test_a_picture_is_one_whatever_the_registry_says(
 ):
     part = attach.to_part(_picture(tmp_path / "a.png"))
     assert part.url.startswith("data:image/png;base64,")
+
+
+def test_a_named_file_sends_its_place_and_an_attached_one_its_text(tmp_path):
+    root = tmp_path / "work"
+    (root / "src").mkdir(parents=True)
+    named, elsewhere = root / "src/cart.py", tmp_path / "other.txt"
+    named.write_text("NAMED", "utf-8")
+    elsewhere.write_text("ELSEWHERE", "utf-8")
+    (root / "both.txt").write_text("BOTH", "utf-8")
+    helper = attach.ComposerHelper(SimpleNamespace(composer=None))
+    helper.add(root / "both.txt")
+    entry = SimpleNamespace(
+        agent=SimpleNamespace(workspace=SimpleNamespace(get=lambda: str(root)))
+    )
+    text = f"fix @src/cart.py, like @{elsewhere} and @both.txt, not @none.py"
+    said, attached, *places = helper.content(text, entry)
+    assert (said.text, attached.content) == (text, "BOTH")
+    assert all(map(is_pointing, places))
+    assert [pointing_text(part.content) for part in places] == [
+        "[file] The user points at src/cart.py",
+        f"[file] The user points at {elsewhere.as_posix()}",
+    ]
+    assert helper.content("hello @none.py", entry) == "hello @none.py"

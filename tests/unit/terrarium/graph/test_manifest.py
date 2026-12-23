@@ -671,7 +671,7 @@ class TestGraphManifest:
         with pytest.raises(SessionNotResumableError, match="alice"):
             capture_manifest(engine, "graph_test")
 
-    def test_runtime_injection_rejects_persisted_capture(self):
+    def test_objects_a_creature_was_given_are_named(self):
         graph = GraphTopology(
             graph_id="graph_test",
             creature_ids={"creature_a"},
@@ -683,9 +683,14 @@ class TestGraphManifest:
             "creature_a", "alice", pwd="/work", source_ref="@pack/alice"
         )
         creature.injected_runtime = ("tools",)
+        store = _Store()
 
-        with pytest.raises(SessionNotResumableError, match="runtime injection"):
-            capture_manifest(_Engine(graph, {"creature_a": creature}), "graph_test")
+        save_manifest(
+            store,
+            capture_manifest(_Engine(graph, {"creature_a": creature}), "graph_test"),
+        )
+        (saved,) = load_manifest(store).creatures
+        assert saved.injected_runtime == ("tools",)
 
     def test_load_save_and_checkpoint_revision(self):
         store = _Store()

@@ -2,7 +2,9 @@
 
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
+from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.record import (
     HostRecord,
     is_being_resumed,
@@ -10,6 +12,8 @@ from kohakuterrarium.terrarium.multi_node.record import (
 )
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.tools.changes import ChangeRefused
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -20,11 +24,19 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
+HOLD_SECONDS = 30.0
+
 
 def is_due(service: "MultiNodeTerrariumService") -> bool:
     """Whether a part that answers now has something left to do."""
     record = record_of(service)
-    if not record.removed_creatures and not record.deleted_channels:
+    left = (
+        record.removed_creatures,
+        record.deleted_channels,
+        record.unheard,
+        record.unended,
+    )
+    if not any(left):
         return False
     answering = set(service._remotes) - set(service._unanswered)
     graphs = {
@@ -33,6 +45,10 @@ def is_due(service: "MultiNodeTerrariumService") -> bool:
         if node in answering and not is_being_resumed(service, graph)
     }
     if record.deleted_channels.of(graphs):
+        return True
+    if any(answering.issuperset(key[:2]) for key in record.unended):
+        return True
+    if any(graphs.issuperset(g for _node, g in one.link) for one in record.unheard):
         return True
     return any(
         note.graph_id in graphs or note.machine in answering & record.listed
@@ -43,7 +59,7 @@ def is_due(service: "MultiNodeTerrariumService") -> bool:
 
 
 async def carry_out(service: "MultiNodeTerrariumService") -> bool:
-    """Delete channels and remove creatures as noted; whether anything changed."""
+    """Do to channels and creatures what is noted; whether anything changed."""
     changed = await drop_deleted_channels(service)
     notes = record_of(service).removed_creatures
     if not notes:
@@ -67,18 +83,39 @@ async def carry_out(service: "MultiNodeTerrariumService") -> bool:
 async def _carry_out(
     service: "MultiNodeTerrariumService", note: RemovedCreature, creature_id: str
 ) -> bool:
+    carry = _hold if note.is_hold else _remove
     try:
-        done = bool(creature_id) and await _remove(service, note, creature_id)
+        done = bool(creature_id) and await carry(service, note, creature_id)
     except Exception as exc:  # noqa: BLE001 - it is tried after the next list
         logger.warning(
-            "a removed creature is still there",
+            "what was noted for a creature is not done yet",
             creature_id=note.creature_id,
+            action=note.action,
             machine=note.machine,
             error=str(exc),
         )
         return False
     record_of(service).removed_creatures.settle(note)
     return done
+
+
+async def _hold(
+    service: "MultiNodeTerrariumService", note: RemovedCreature, creature_id: str
+) -> bool:
+    """Stop, pause or kill a creature that still runs."""
+    info = await service.get_creature_info(creature_id)
+    if info is None or info.is_privileged and not note.by_user:
+        return False
+    node = service.home_of(creature_id)
+    args = {"creature_id": creature_id, "action": note.action}
+    body = {"change": "control", "args": args}
+    call = service.node_call(CHANGE, body, node=node, timeout=HOLD_SECONDS)
+    try:
+        await while_heard(service._host, node, call)
+    except (ChangeRefused, KeyError, NodeOperationError) as exc:
+        logger.info("a creature is left as it is", reason=str(exc))
+        return False
+    return True
 
 
 async def _remove(
@@ -117,6 +154,8 @@ def _below(
 
 def _find(service: "MultiNodeTerrariumService", note: RemovedCreature) -> str:
     """The id that the creature of a note runs by now, empty while it does not."""
+    if _is_outdated(service, note):
+        return ""
     listed = _answered(service)
     return next(
         (
@@ -131,11 +170,27 @@ def _find(service: "MultiNodeTerrariumService", note: RemovedCreature) -> str:
 
 def _is_over(service: "MultiNodeTerrariumService", note: RemovedCreature) -> bool:
     """Whether its graph, or the process that ran it, goes on without the creature."""
+    if _is_outdated(service, note):
+        return True
     record, listed = record_of(service), _answered(service)
     if any(one.graph_id == note.graph_id for on in listed.values() for one in on):
         return True
     same = bool(note.process) and record.processes.get(note.machine) == note.process
     return same and note.machine in listed
+
+
+def _is_outdated(service: "MultiNodeTerrariumService", note: RemovedCreature) -> bool:
+    """Whether the run that a hold was meant for has ended.
+
+    A session that is resumed runs all its creatures again.
+    """
+    record = record_of(service)
+    if not note.is_hold:
+        return False
+    if record.is_elsewhere(note.graph_id, note.machine):
+        return True
+    now = record.processes.get(note.machine) if note.machine in record.listed else None
+    return bool(now and note.process) and now != note.process
 
 
 def _answered(service: "MultiNodeTerrariumService") -> dict[str, tuple]:

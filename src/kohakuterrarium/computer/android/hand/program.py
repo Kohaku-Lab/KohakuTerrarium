@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from kohakuterrarium.computer.android.phone.adb import Phone
-from kohakuterrarium.computer.android.sdk.fetch import fetch_file
+from kohakuterrarium.computer.shared.fetch import fetch_file
 
 VERSION = "5.1"
 URL = (

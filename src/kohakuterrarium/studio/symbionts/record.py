@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 from kohakuterrarium.studio.manage.record.work import WorkList
-from kohakuterrarium.studio.symbionts.saved import SYMBIONT_FILE
+from kohakuterrarium.studio.symbionts.saved import SYMBIONT_FILE, saved_symbionts
 from kohakuterrarium.utils.file.atomic import read_json, write_json
 from kohakuterrarium.utils.file.entry_log import EntryLog
 from kohakuterrarium.utils.file.lock import FileLock
@@ -82,7 +82,17 @@ class SymbiontFolder:
         shutil.rmtree(self.path, ignore_errors=True)
 
 
+def present_symbionts(root: Path) -> list[Path]:
+    """Those of ``saved_symbionts`` that have a key, or whose file is unreadable."""
+    return [
+        path
+        for path in saved_symbionts(root)
+        if (one := SymbiontFolder(path).load()) is None or not one.state.left
+    ]
+
+
 __all__ = [
     "Symbiont",
     "SymbiontFolder",
+    "present_symbionts",
 ]

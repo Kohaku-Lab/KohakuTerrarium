@@ -53,7 +53,7 @@ def server_for_daemon() -> tuple[str, str | None]:
     if info["started"] or not version or version == ours:
         return url, None
     if _sessions(url) == []:
-        serve_stop_cli(argparse.Namespace(timeout=15))
+        serve_stop_cli(argparse.Namespace(timeout=30))
         return ensure_server()["url"], None
     return url, (
         f"the KT server runs {version} (this is {ours}); it restarts on this version "

@@ -2,6 +2,7 @@
 
 import asyncio
 import secrets
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from kohakuterrarium.laboratory._internal.transport.loopback import (
     LoopbackTransport,
 )
 from kohakuterrarium.laboratory.node.apart.keeper import (
+    ASLEEP,
+    READY,
     STOPPED,
     AtWork,
     NodeKeeper,
@@ -35,6 +38,9 @@ logger = get_logger(__name__)
 # The operation that takes changed rights into a running node process.
 SET_RIGHTS = "node.set_rights"
 SET_PEERS = "node.set_peers"
+# The operation that says why a node process has to go on.
+STAYS_FOR = "node.stays_for"
+STAYS_FOR_SECONDS = 10.0
 # Every request names the rights of its account; they are compared this often.
 RIGHTS_SECONDS = 1.0
 
@@ -42,8 +48,8 @@ RIGHTS_SECONDS = 1.0
 class ApartNode(HostNode):
     """The host of an account, and the process its creatures run in.
 
-    The process starts with :meth:`open`; requests wait until it is there. ``order``
-    has what stays the same for every start; ``at_work`` is the one of
+    The process starts when something needs it, and requests wait until it is there;
+    :meth:`begin` and :meth:`wake` start it before. ``order`` has what stays the same for every start; ``at_work`` is the one of
     :class:`NodeKeeper`.
     """
 
@@ -58,7 +64,7 @@ class ApartNode(HostNode):
     ) -> None:
         super().__init__(None, session_dir, version=version, on_join=self._joined)
         self._after_join = on_join
-        self.directory = OwnDirectory()
+        self.directory = OwnDirectory(asleep=True)
         self.service.use_node_process(self.directory)
         self._adapters += (DirectoryEar(self.laboratory, self.directory),)
         self._base = order
@@ -98,6 +104,7 @@ class ApartNode(HostNode):
 
     async def _joined(self, service: MultiNodeTerrariumService, node_id: str) -> None:
         """Let the creatures here know that there are other machines."""
+        self.keeper.wake()
         if self.laboratory.has_own_node:
             try:
                 await service.node_call(
@@ -113,18 +120,39 @@ class ApartNode(HostNode):
         if not self._door.is_open:
             await self._door.open(LOOPBACK, 0)
             host_api.announce(self._door.server.port, host_api.LAB)
-            self.keeper.start()
         return laboratory
 
     def has_creatures(self) -> bool:
         return bool(self.directory.creatures())
 
-    async def begin(self) -> None:
+    async def begin(self, *, on_start: Callable[[], None] | None = None) -> None:
         await self.open()
+        if on_start is None:
+            self.keeper.wake()
+        else:
+            self.keeper.on_change.append(lambda _status: on_start())
 
     @property
     def is_limited(self) -> bool:
         return self._rights.folders is not None
+
+    def wake(self) -> None:
+        if self.keeper.status.state == ASLEEP and self._membership is not None:
+            loop = self._membership.get_loop()
+            loop.call_soon_threadsafe(self.keeper.wake)
+
+    def log_paths(self) -> list[Path]:
+        return [*self.keeper.log_paths]
+
+    async def stays_for(self) -> list[str]:
+        """Why its process has to go on; empty when nothing would be missed."""
+        if self.has_workers():
+            return ["another machine"]
+        if self.keeper.status.state != READY:
+            return ["it is not ready"]
+        return await self.service.node_call(
+            STAYS_FOR, node=HOST_NODE_ID, timeout=STAYS_FOR_SECONDS
+        )
 
     def set_rights(self, host_resources: bool, limits: Limits | None) -> None:
         self._wanted = (host_resources, limits)
@@ -157,6 +185,7 @@ class ApartNode(HostNode):
         logger.info("node process", state=status.state, pid=status.pid)
         if status.exit_code is not None and status.pid is None:
             self.record.own_node_ended(self.service)
+        self.directory.asleep = status.state == ASLEEP
         if status.state == STOPPED:
             end_node_boot(self._boot)
 

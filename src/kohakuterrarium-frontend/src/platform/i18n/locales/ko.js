@@ -1165,10 +1165,11 @@ export default {
   "studio.module.mode.simpleHint": "폼 기반 편집기입니다. 대부분의 도구에 안전합니다.",
   "studio.module.mode.raw": "Raw",
   "studio.module.mode.rawHint": "전체 Python 소스를 직접 편집합니다.",
-  "studio.module.raw.title": "Raw mode",
   "studio.module.raw.auto": "auto-raw",
-  "studio.module.raw.roundtripFailed": "왕복 변환 실패 — Raw 모드로 전환했습니다",
-  "studio.module.raw.retry": "Simple 다시 시도",
+  "studio.module.refused.body": "{part} {line}번째 줄이 올바른 Python이 아닙니다: {reason}",
+  "studio.module.refused.source": "{line}번째 줄이 올바른 Python이 아닙니다: {reason}",
+  "studio.module.refused.toForm": "이 소스는 양식으로 표시할 수 없습니다: {reason}",
+  "studio.module.refused.toSource": "양식 내용을 소스에 쓸 수 없습니다: {reason}",
   "studio.module.warnings": ({ n }) => `경고 ${n}개`,
 
   "studio.module.simpleNotAvailable": ({ kind }) =>

@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Region, Screen, Window
+from kohakuterrarium.computer.steps.beside import NOBODY, Doer, Tell
 from kohakuterrarium.computer.steps.conditions import Judge
 from kohakuterrarium.computer.steps.kinds import KINDS, READ, STOP
 from kohakuterrarium.computer.steps.reading import (
@@ -57,8 +58,11 @@ class StepRun:
     the next step does not wait for, ends the list.
     """
 
-    def __init__(self, screen: Screen, *, on_new_window: str, gate: Gate) -> None:
+    def __init__(
+        self, screen: Screen, *, on_new_window: str, gate: Gate, tell: Tell = NOBODY
+    ) -> None:
         self._screen = screen
+        self._doer = Doer(screen, tell, gate)
         self._judge = Judge(screen)
         self._stops_at_windows = on_new_window == STOP
         self._gate = gate
@@ -95,6 +99,10 @@ class StepRun:
         last = await self._windows()
         report.opened = [title for key, title in last.items() if key not in first]
         report.closed = [title for key, title in first.items() if key not in last]
+        report.notes += [
+            f"waited {seconds:.0f} s, as the user was working in {title}"
+            for title, seconds in self._doer.waited.items()
+        ]
         report.seconds = time.monotonic() - started
         return report
 
@@ -139,9 +147,9 @@ class StepRun:
                 if not holds:
                     raise NotThere(f"the check does not hold; {seen}")
             case "hold":
-                await self._screen.perform({"do": "keys_down", "keys": step["keys"]})
+                await self._doer.perform({"do": "keys_down", "keys": step["keys"]})
                 await self._steps(step["steps"], f"{where}.")
-                await self._screen.perform({"do": "keys_up", "keys": step["keys"]})
+                await self._doer.perform({"do": "keys_up", "keys": step["keys"]})
             case "repeat":
                 await self._repeat(step, where)
             case "picture":
@@ -151,9 +159,9 @@ class StepRun:
             case "click" if "text" in step:
                 await self._screen.perform(await self._at_text(step))
             case "run":
-                self._note_script(await self._screen.perform(step) or {}, where)
+                self._note_script(await self._doer.perform(step) or {}, where)
             case _:
-                await self._screen.perform(step)
+                await self._doer.perform(step)
 
     async def _at_text(self, step: dict[str, Any]) -> dict[str, Any]:
         """The click with the point where its text stands."""

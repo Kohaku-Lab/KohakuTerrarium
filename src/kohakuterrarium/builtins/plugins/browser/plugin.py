@@ -45,6 +45,7 @@ open_session = deferred("kohakuterrarium.browser.session.assembly:BrowserSession
 logger = get_logger(__name__)
 
 CLOSED = "closed"
+OPEN = ("launching", "ready")
 DOWNLOADS_DIR = "browser-downloads"
 ACT_TOOL = "browser_act"
 SCREENSHOT_TOOL = "browser_screenshot"
@@ -356,6 +357,10 @@ class BrowserPlugin(BasePlugin):
         if session is not None:
             await session.close()
         await self._retired.settle()
+
+    def keeps_awake(self) -> bool:
+        """A browser that is open has pages and logins that no restart brings back."""
+        return self._session is not None and self._session.state in OPEN
 
     def _retire_session(self) -> None:
         """Hand the current session to the background close; a later call gets a new one."""

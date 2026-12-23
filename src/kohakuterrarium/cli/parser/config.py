@@ -107,11 +107,11 @@ def add_config_subparser(subparsers):
     node_sub = node_parser.add_subparsers(dest="config_node_command")
     node_sub.add_parser("show", help="Show the setting")
     n_set = node_sub.add_parser("set", help="Set where creatures run")
-    n_set.add_argument("field", choices=["process"])
+    n_set.add_argument("field", choices=["process", "idle_minutes"])
     n_set.add_argument(
         "value",
-        choices=["same", "separate", "default"],
-        help="in the server, or in a process of their own that can end alone",
+        help="process: same (in the server), separate (in a process of their own) or "
+        "default; idle_minutes: minutes, 0 for never, or default",
     )
 
     logs_parser = sub.add_parser("logs", help="How long log files are kept")

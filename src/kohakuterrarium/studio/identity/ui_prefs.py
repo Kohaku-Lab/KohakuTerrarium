@@ -1,15 +1,26 @@
 """UI preferences — KV store for theme, zoom and other choices."""
 
 import json
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 # Retain the legacy display constants; live reads and writes resolve through
 # :func:`ui_prefs_path` so configuration-directory changes remain visible.
 KT_DIR = Path.home() / ".kohakuterrarium"
 UI_PREFS_PATH = KT_DIR / "ui_prefs.json"
+
+# When each value was last set for every browser, by key. A browser that has not taken
+# such a value yet takes it over its own.
+EVERYWHERE = "kt.everywhere"
+
+_WAITS_S = 0.5
 
 DEFAULTS: dict[str, Any] = {
     "theme": "system",
@@ -65,16 +76,50 @@ def load_prefs(user_id: int | None = None) -> dict[str, Any]:
         return dict(DEFAULTS)
 
 
-def save_prefs(values: dict[str, Any], *, user_id: int | None = None) -> dict[str, Any]:
+def save_prefs(
+    values: dict[str, Any], *, user_id: int | None = None, everywhere: bool = False
+) -> dict[str, Any]:
     """Merge and persist shared or per-user UI preferences.
 
     ``None`` removes a key, allowing defaults to reappear without storing null
-    placeholders. The returned mapping is the persisted merged view.
+    placeholders. ``everywhere`` makes every browser and ktui of the user take the
+    values, also those that chose their own. The returned mapping is the persisted
+    merged view.
     """
-    merged = {**load_prefs(user_id), **(values or {})}
-    merged = {k: v for k, v in merged.items() if v is not None}
     path = ui_prefs_path(user_id)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(merged, f, ensure_ascii=False, indent=2, sort_keys=True)
+    with _alone(path):
+        merged = {**load_prefs(user_id), **(values or {})}
+        if everywhere:
+            stamps = set_everywhere(merged)
+            now = max([time.time_ns() // 1_000_000, *(s + 1 for s in stamps.values())])
+            merged[EVERYWHERE] = {**stamps, **dict.fromkeys(values, now)}
+        merged = {k: v for k, v in merged.items() if v is not None}
+        text = json.dumps(merged, ensure_ascii=False, indent=2, sort_keys=True)
+        write_atomic(path, text.encode("utf-8"), keep_access=True)
     return merged
+
+
+@contextmanager
+def _alone(path: Path) -> Iterator[None]:
+    """Let no other thread or process write ``path`` meanwhile; blocks for a moment."""
+    lock = FileLock(path.with_suffix(".lock"))
+    until = time.monotonic() + _WAITS_S
+    while not lock.held:
+        try:
+            lock.acquire()
+        except FileLockBusy:
+            if time.monotonic() > until:
+                break
+            time.sleep(0.01)
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def set_everywhere(prefs: dict[str, Any]) -> dict[str, int]:
+    """The values in ``prefs`` that every browser takes, each with when it was set."""
+    stamps = prefs.get(EVERYWHERE)
+    if not isinstance(stamps, dict):
+        return {}
+    return {key: at for key, at in stamps.items() if isinstance(at, int)}

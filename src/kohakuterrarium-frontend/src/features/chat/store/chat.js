@@ -42,6 +42,7 @@ import {
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useHostsStore } from "@/platform/hosts/hosts"
@@ -2732,6 +2733,10 @@ const _chatStoreOptions = {
       const id = state._instanceGraphId || state._instanceId
       return Boolean(cluster.awayOf(id, home) || cluster.isSilent(home))
     },
+    /** Whether the process of this computer's creatures takes connections, where it matters. */
+    ownNodeReady: (state) =>
+      (state.sessionInfo?.homeNode || "_host") !== "_host" ||
+      useNodeProcessStore().status.state === "ready",
     currentMessages: (state) => {
       if (!state.activeTab) return []
       return state.messagesByTab[state.activeTab] || []
@@ -3643,9 +3648,9 @@ const _chatStoreOptions = {
         if (this.awayMachine) this._restWhileAway()
         this._machineWatchStop = markRaw(
           watch(
-            () => [this.machineMissing, this.awayMachine],
-            ([missing, away]) => {
-              if (!missing) again()
+            () => [this.machineMissing, this.awayMachine, this.ownNodeReady],
+            ([missing, away, ready]) => {
+              if (!missing && ready) again()
               else if (away) this._restWhileAway()
             },
           ),
@@ -4536,9 +4541,9 @@ const _chatStoreOptions = {
     },
 
     /** Note that `job` waits for the job `id`, or for nothing without one. */
-    _setWait(job, id, tool = "", about = "") {
+    _setWait(job, id, tool = "", about = "", window = "") {
       const name = this.runningJobs[id]?.name || tool || id
-      job.waitingFor = id ? { id, name, about } : null
+      job.waitingFor = id ? { id, name, about, window } : null
       job.waitChangedAt = Date.now()
     },
 
@@ -4574,8 +4579,15 @@ const _chatStoreOptions = {
       if (at === "tool_waiting") {
         const job = this.runningJobs[data.job_id]
         if (job?.tab === source) {
-          this._setWait(job, data.waiting_for, data.waiting_for_tool, data.waiting_for_about)
+          const { waiting_for: id, waiting_for_tool: tool, waiting_for_about: about } = data
+          this._setWait(job, id, tool, about, data.waiting_for_window)
         }
+        return data.job_id || ""
+      }
+      if (at === "tool_window") {
+        const job = this.runningJobs[data.job_id]
+        if (job?.tab === source)
+          job.worksIn = { title: data.works_in, users: !!data.works_in_users }
         return data.job_id || ""
       }
       if (

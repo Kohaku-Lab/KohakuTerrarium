@@ -177,7 +177,7 @@ html.dark :where(input, textarea, select) {
 /* Reset browser default button styling */
 button {
   background: transparent;
-  border: 0;
+  border: 0 solid;
   color: inherit;
   font: inherit;
   cursor: pointer;

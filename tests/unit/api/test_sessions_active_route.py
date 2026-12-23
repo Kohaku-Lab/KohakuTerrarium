@@ -808,7 +808,7 @@ class TestSessionCreatureCrud:
             removed.append((sid, cid, subtree))
             return [{"name": "kid", "machine": "w1"}] if subtree else []
 
-        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
+        async def resolve(svc, name_or_id, session_id=None, **_how):
             return {"alice": "cid-1"}.get(name_or_id, name_or_id)
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", fake_remove)
@@ -826,7 +826,7 @@ class TestSessionCreatureCrud:
         async def fake_remove(svc, sid, cid, *, subtree):
             return None
 
-        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
+        async def resolve(svc, name_or_id, session_id=None, **_how):
             return name_or_id
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", fake_remove)
@@ -839,7 +839,7 @@ class TestSessionCreatureCrud:
         async def boom(svc, sid, cid, *, subtree):
             raise KeyError("no")
 
-        async def resolve(svc, name_or_id, session_id=None, *, by_id=False):
+        async def resolve(svc, name_or_id, session_id=None, **_how):
             return name_or_id
 
         monkeypatch.setattr(active_mod.lifecycle, "remove_creature", boom)

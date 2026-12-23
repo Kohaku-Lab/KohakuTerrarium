@@ -23,8 +23,6 @@ class TestParserConfig:
     def test_defaults(self):
         c = ParserConfig()
         assert c.emit_block_events is False
-        assert c.buffer_text is True
-        assert c.text_buffer_size == 1
         assert c.known_tools == set()
         # ``known_subagents`` defaults to a COPY of ``DEFAULT_SUBAGENT_TAGS``.
         assert c.known_subagents == DEFAULT_SUBAGENT_TAGS

@@ -2,7 +2,7 @@
   <SettingsGroup data-place="pairing" :title="t('remote.pair.title')">
     <div class="p-4 flex gap-5 max-md:flex-col max-md:items-center" data-test="remote-pairing">
       <!-- A scanner needs dark on light, in the dark theme too. -->
-      <svg v-if="code" :viewBox="`0 0 ${code.qr.size} ${code.qr.size}`" class="w-52 h-52 shrink-0 rounded-lg bg-white" role="img" :aria-label="t('remote.pair.qr')" shape-rendering="crispEdges" data-qr>
+      <svg v-if="code" :viewBox="`0 0 ${code.qr.size} ${code.qr.size}`" class="w-56 h-56 p-3 shrink-0 rounded-lg bg-white" role="img" :aria-label="t('remote.pair.qr')" shape-rendering="crispEdges" data-qr>
         <path :d="code.qr.path" fill="#000" />
       </svg>
       <div class="flex-1 min-w-0 flex flex-col gap-3 max-md:w-full">

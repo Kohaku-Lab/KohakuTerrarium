@@ -78,10 +78,12 @@ kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
 kt serve status                 # running/stopped/stale、PID、URL、uptime
 kt serve logs --follow          # 持續 tail daemon log
 kt serve logs --lines 200
-kt serve stop                   # SIGTERM + grace（預設 5s）後再 SIGKILL
-kt serve stop --timeout 30
+kt serve stop                   # 有序結束，30 秒後強制結束
+kt serve stop --timeout 60       # 給它更多時間
 kt serve restart                # 先 stop 再 start
 ```
+
+`stop` 與 `restart` 會讓伺服器儲存工作階段，並結束它們正在執行的東西。有生物在工作時，指令會寫出牠們的名字。超過 `--timeout` 秒，伺服器不管在做什麼都會被結束。原本在執行的工作階段會在下次啟動時回來，回合進行到一半的生物會繼續做完。
 
 狀態檔（設定了 `KT_CONFIG_DIR` 時位於該目錄下；`--home-dir` 只移動伺服器的資料，不移動這些檔案）：
 
@@ -149,7 +151,18 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，直到你在頁面上按**重新啟動**，或重新啟動 KT。已保存的工作階段仍在列表裡。
 - **你重新啟動它**：設定 → 生物執行 → 重新啟動生物。頁面不受影響，正在工作的生物會自己接著做，和伺服器重新啟動之後一樣。
 
-程序結束時的結束碼寫在伺服器自己的記錄檔裡，位於 `~/.kohakuterrarium/logs/`。舊的記錄檔[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
+有[帳號](authentication.md)時，帳號的程序 15 分鐘沒有人需要就會結束（[`idle_minutes`](../reference/configuration.md#節點程序-nodejson)），把記憶體讓出來。帳號的下一個頁面或請求會再啟動它，工作階段和之前一樣。只要裡面有事在進行，或有什麼可能自己醒來，它就不會結束：
+
+- 這個帳號開啟的頁面、終端機或已連線的機器
+- 正在工作的生物、還在執行的工作、等待中的訊息或上下文壓縮
+- Gem（休息中的也算），或受邀的 KT 外部 agent
+- 進行中、等待中或受阻的 Drive
+- 觸發器，例如計時器（只有頻道不算），或套件提供的輸入，例如聊天軟體
+- 開啟的瀏覽器、已連線的 MCP 伺服器，或套件啟動的工作
+- 沒有保存的工作階段
+- 用 `keeps_awake()` 表示需要的外掛
+
+伺服器和這個程序各寫一個記錄檔，位於 `~/.kohakuterrarium/logs/`；程序結束時的結束碼在伺服器的那個裡。日誌檢視（工作階段的除錯頁）依時間一起顯示兩者，也可以只看其中一個。舊的記錄檔[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
 
 ## 疑難排解
 

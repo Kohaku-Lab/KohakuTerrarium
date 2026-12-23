@@ -2,7 +2,7 @@
   <div v-if="text" class="flex items-center gap-2 min-w-0 text-[11px] text-amber-shadow dark:text-amber-light" data-testid="tool-waiting">
     <span class="truncate min-w-0 flex-1" :title="text">{{ text }}</span>
     <span v-if="failed" class="shrink-0 max-w-[50%] truncate text-coral" role="alert" :title="failed">{{ failed }}</span>
-    <button v-if="holder" type="button" class="relative shrink-0 px-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 disabled:opacity-50" :class="isCompact ? 'h-7 px-3 after:content-empty after:absolute after:-inset-2' : 'h-6'" :disabled="holder.cancelling" :title="t('chat.call.stopHolder', { name: job.waitingFor.name })" data-testid="tool-waiting-stop" @click.stop="stop">{{ t("chat.call.stopIt") }}</button>
+    <button v-if="holder" type="button" class="relative shrink-0 px-2 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 disabled:opacity-50" :class="isCompact ? 'h-7 px-3 after:content-empty after:absolute after:-inset-2' : 'h-6'" :disabled="holder.cancelling" :title="t('chat.call.stopHolder', { name: holder.name })" data-testid="tool-waiting-stop" @click.stop="stop">{{ t("chat.call.stopIt") }}</button>
   </div>
 </template>
 
@@ -16,7 +16,7 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 import { waitingText } from "@/features/chat/tools/jobWaiting"
 
-/** Which job the call `jobId` waits for, with a button that stops that other job. */
+/** What the call `jobId` waits for, with a button that stops that other job, or the call itself when it waits for the user. */
 const props = defineProps({ jobId: { type: String, required: true } })
 
 const chat = inject("chatStore", null) || useChatStore()
@@ -26,13 +26,14 @@ const failed = ref("")
 
 const job = computed(() => chat.runningJobs[props.jobId])
 const text = computed(() => waitingText(job.value, t))
+const holderId = computed(() => (job.value?.waitingFor?.id === "user" ? props.jobId : job.value?.waitingFor?.id))
 // The VS Code view has no way to stop a single job.
-const holder = computed(() => terrariumAPI.stopCreatureTask && chat.runningJobs[job.value?.waitingFor?.id])
+const holder = computed(() => terrariumAPI.stopCreatureTask && chat.runningJobs[holderId.value])
 
 async function stop() {
   failed.value = ""
   try {
-    await chat.stopTask(job.value.waitingFor.id)
+    await chat.stopTask(holderId.value)
   } catch (error) {
     failed.value = apiErrorDetail(error)
   }

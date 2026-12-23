@@ -280,21 +280,22 @@ def configure_utf8_stdio(*, log: bool = False) -> None:
         )
 
 
-# The names that ``_make_log_filename`` gives.
+# The names that ``log_file_name`` gives.
 LOG_NAME = re.compile(
     r"\d{4}-\d{2}-\d{2}_\d{6}_pid(?P<pid>\d+)_[0-9a-f]{8}\.log", re.ASCII
 )
 
 
-def _make_log_filename() -> str:
+def log_file_name(pid: int | None = None) -> str:
     """Build a unique log filename: YYYY-MM-DD_HHMMSS_pid<N>_<pwdhash>.log.
 
     Ensures each process has its own log file, preventing conflicts
-    when multiple kt instances run concurrently.
+    when multiple kt instances run concurrently. ``pid`` is this process, or one it
+    has started and tells the name to.
     """
     now = datetime.datetime.now()
     date_str = now.strftime("%Y-%m-%d_%H%M%S")
-    pid = os.getpid()
+    pid = pid or os.getpid()
     try:
         cwd = str(Path.cwd())
     except OSError:  # the folder was deleted
@@ -337,8 +338,9 @@ class _ProcessLogFile(logging.FileHandler):
     directory, a sandbox) the process runs without one.
     """
 
-    def __init__(self) -> None:
-        super().__init__(log_dir() / _make_log_filename(), encoding="utf-8", delay=True)
+    def __init__(self, name: str | None = None) -> None:
+        path = log_dir() / (name or log_file_name())
+        super().__init__(path, encoding="utf-8", delay=True)
         self._refused = False
 
     def path(self) -> Path | None:
@@ -387,7 +389,7 @@ class _ProcessLogFile(logging.FileHandler):
 
     def _follow(self) -> None:
         if not self._fits(Path(self.baseFilename)):
-            self.baseFilename = os.path.abspath(log_dir() / _make_log_filename())
+            self.baseFilename = os.path.abspath(log_dir() / log_file_name())
 
     @staticmethod
     def _fits(path: Path) -> bool:
@@ -395,8 +397,10 @@ class _ProcessLogFile(logging.FileHandler):
         return f"pid{os.getpid()}_" in path.name and path.parent == folder
 
 
-def enable_file_logging() -> None:
+def enable_file_logging(name: str | None = None) -> None:
     """Ensure this process logs to its per-PID file in the active config dir.
+
+    ``name`` is the one that who started this process has chosen for the file.
 
     This also repairs a handler inherited from an earlier process or created
     before ``KT_CONFIG_DIR`` was finalized.
@@ -404,14 +408,15 @@ def enable_file_logging() -> None:
     global _handler
 
     if isinstance(_handler, _ProcessLogFile) and _handler.is_current():
-        return
+        if name is None or Path(_handler.baseFilename).name == name:
+            return
 
     root_logger = logging.getLogger("kohakuterrarium")
     if _handler is not None:
         root_logger.removeHandler(_handler)
         _handler.close()
 
-    _handler = _ProcessLogFile()
+    _handler = _ProcessLogFile(name)
     _handler.setFormatter(ColoredFormatter(use_color=False))
     _handler.setLevel(logging.DEBUG)
     _handler.addFilter(_TokenMaskingFilter())

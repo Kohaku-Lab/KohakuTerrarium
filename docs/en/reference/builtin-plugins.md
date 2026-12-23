@@ -688,7 +688,7 @@ Computer use**.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`. Empty means those of the settings. |
+| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`, `android`, `windows.background`. Empty means those of the settings. |
 
 The slash command `/computer` lists the desktops that are kept, `/computer reset`
 starts this creature's desktop over, and `/computer delete <id>` removes one. See the

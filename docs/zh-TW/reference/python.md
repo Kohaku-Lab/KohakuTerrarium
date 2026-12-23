@@ -72,6 +72,8 @@ kt.packages       # package install / resolve facade (subpackage)
 - 輪次執行：
   - `TurnError(KTError)`：輪次失敗 (provider 錯誤、工具無法復原的崩潰)。
   - `TurnTimeoutError(TurnError, TimeoutError)`：輪次超出 `timeout=` 預算並被取消。
+  - `FlowStoppedError(TurnError)`：有人停下了 [pipeline](#compose) 其中一步的生物，整條 pipeline 也跟著停。
+  - `NotDoneError(TurnError)`：`.until()` 跑滿了輪數；`last` 是最後一次的輸出。
   - `AgentNotRunningError(KTError, RuntimeError)`：操作需要已啟動的 agent。
 - MCP：
   - `MCPError(KTError)`：MCP 伺服器條目與連線錯誤的基底類別。
@@ -140,7 +142,7 @@ except kt.errors.KTError as e:
 輪次驅動 (見[輪次結果與事件](#輪次結果與事件))：
 
 - `await agent.run(content, *, timeout=None, source="programmatic", raise_on_error=True, commands=False) -> TurnResult`：`commands=True` 會把 `/` 開頭的文字當成斜線指令。
-- `agent.run_stream(content, *, timeout=None, source="programmatic") -> AsyncIterator[TurnEvent]`
+- `agent.run_stream(content, *, timeout=None, source="programmatic", commands=False) -> AsyncIterator[TurnEvent]`
 
 執行期擴充 (每一項都會即時更新系統提示詞)：
 
@@ -240,7 +242,8 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文字事件 (`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
-  `processing_end`、`processing_error`、`session_info`、`ask_user`…)。
+  `processing_end`、`processing_error`、`session_info`、`ask_user`、
+  帶有 `url` 的 `assistant_image`…)。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的終結事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：串流產出的 union。
 - `AgentEventStream`：`Creature.attach()` 背後的開放式觀察者：
@@ -639,10 +642,11 @@ print(page.status, page.title, len(page.html))
 ## Compose
 
 模組：`kohakuterrarium.compose`。建在 agent 與普通 callable 之上的
-pipeline 代數。匯出：`agent`、`factory`、`AgentRunnable`、
-`AgentFactory`、`BaseRunnable`、`Runnable`、`Pure`、`pure`、`Sequence`、
-`Product`、`Fallback`、`FailsWhen`、`Retry`、`Router`、
-`PipelineIterator`。
+pipeline 代數。匯出：`agent`、`factory`、`step`、`AgentRunnable`、
+`AgentFactory`、`ResidentStep`、`CreatureStep`、`BaseRunnable`、`Runnable`、
+`Pure`、`pure`、`Sequence`、`Product`、`Fallback`、`FailsWhen`、`Retry`、
+`Router`、`Each`、`Until`、`First`、`first`、`Within`、`PipelineIterator`、
+`Trace`、`StepRecord`、`StepEvent`、`FlowEnded`。
 
 Agent 包裝器：
 
@@ -655,6 +659,14 @@ Agent 包裝器：
   啟動成本 (此時關閉只會移除該生物)。
 - `factory(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentFactory`：
   短命版：每次呼叫一個全新的 agent，用完即毀。
+- `step(creature) -> ResidentStep`：生態瓶裡的一隻生物。不會被關閉，
+  保有自己的對話和 session。
+- `.returns(kind, *, tries=3)`：這三種和以它們結尾的 sequence 都有。答案讀成
+  `kind`，也就是 pydantic 模型或 pydantic 能檢查的型別。格式不對時請生物重答；
+  答了 `tries` 次還不行就拋 `TurnError`。
+
+生物讀到的文字照原樣，tuple 和 list 變成分段的文字，模型、dataclass 和 dict
+變成 JSON。`/` 開頭的文字只有在 pipeline 的呼叫者自己交進去時才是指令。
 
 運算子 (都回傳 `BaseRunnable`)：
 
@@ -672,6 +684,21 @@ Agent 包裝器：
 - `.map(fn)` / `.contramap(fn)`：後置 / 前置轉換。
 - `.fails_when(predicate)`：輸出符合 predicate 時拋
   `ValueError` (把「錯誤的成功」變成 fallback 的觸發點)。
+- `.each(limit=None)`：吃 list 或 async iterable，回傳 list；
+  第一個失敗會停下其他的。
+- `.until(done, limit=None)`：至少跑一輪；`done` 可以是 async。
+- `first(*steps)`：最先出來的結果；全部失敗時拋最後一個失敗。
+- `.within(seconds)`：拋 `TurnTimeoutError`；等人回答的時間不算。
+
+帶紀錄的執行：
+
+- `await flow.trace(x) -> Trace`：`value` (失敗時拋出原因)、`ok`、`error`、
+  `steps`、`tokens`、`usage` (token 與花費，含子代理)、`duration_s`；
+  `str(trace)` 每一步一行。
+- `flow.stream(x)`：產出 `StepEvent(step, event)`，`event` 是 `TurnEvent`，
+  最後是 `FlowEnded(trace)`。
+- `StepRecord`：`name`、`input`、`output`、`error`、`turns` (每個輪次一個
+  `TurnResult`；函式則是空的)、`usage`、`duration_s`。
 
 ```python
 from kohakuterrarium.compose import agent, factory, pure

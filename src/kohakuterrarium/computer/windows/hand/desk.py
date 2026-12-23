@@ -1,0 +1,131 @@
+"""The windows of one desk: which belong on it, where they lie, and which is on top."""
+
+from dataclasses import dataclass
+
+SIZE = (1600, 1000)
+
+
+@dataclass(frozen=True)
+class DeskWindow:
+    """A window on the desk; the box is in pixels of the desk.
+
+    ``scale`` is how much smaller it is there than on the monitor. ``users`` marks a
+    window the creature uses for the user, beside those of its own programs.
+    """
+
+    id: int
+    process: int
+    title: str
+    x: int
+    y: int
+    width: int
+    height: int
+    enabled: bool = True
+    users: bool = False
+    scale: float = 1.0
+
+    def holds(self, x: float, y: float) -> bool:
+        return self.x <= x < self.x + self.width and self.y <= y < self.y + self.height
+
+    def inside(self, x: float, y: float) -> tuple[float, float]:
+        """A point of the desk, in pixels of the window as it really is."""
+        return (x - self.x) / self.scale, (y - self.y) / self.scale
+
+
+class WindowsDesk:
+    """A part of the first monitor in which the programs of one creature lie.
+
+    They lie behind the windows of the user. Which one is on top for the creature is
+    kept here, as the order on the monitor belongs to the user. A window of the user
+    that is taken in stays where it is on the monitor, and is only drawn on the desk.
+    """
+
+    def __init__(self, api) -> None:
+        self._api = api
+        self._order: list[int] = []
+        # windows of the user on the desk, with their scale
+        self._taken: dict[int, float] = {}
+        left, top, width, height = api.work_area()
+        self._corner = left, top
+        self.size = min(SIZE[0], width), min(SIZE[1], height)
+
+    def is_own(self, window: int) -> bool:
+        return self._api.process_of(window) in self._api.children()
+
+    def belongs(self, window: int) -> bool:
+        """Which windows are on the desk: those of its own programs, and those taken in."""
+        return self.is_own(window) or self._api.main_of(window) in self._taken
+
+    def windows(self) -> list[DeskWindow]:
+        """The windows of the desk, the lowest first; new ones are put in their place."""
+        there = [window for window in self._api.windows() if self.belongs(window)]
+        self._order = [window for window in self._order if window in there]
+        for window in reversed(there):
+            own = self._api.main_of(window) not in self._taken
+            if window not in self._order:
+                if own:
+                    self._welcome(window)
+                self._order.append(window)
+            elif own and self._api.is_minimised(window):
+                self._api.show_behind(window)
+        shown = [w for w in self._order if not self._api.is_minimised(w)]
+        found = (self._described(window) for window in shown)
+        return [window for window in found if window.width > 0 and window.height > 0]
+
+    def others(self) -> list[tuple[int, str]]:
+        """The windows the user has open that are not on the desk, the front one first."""
+        return [
+            (window, title)
+            for window in self._api.windows()
+            if not self.belongs(window)
+            and not self._api.owner(window)
+            and not self._api.is_furniture(window)
+            and (title := self._api.title(window))
+        ]
+
+    def take_in(self, window: int) -> None:
+        """Draw a window of the user on the desk, smaller when it does not fit."""
+        if self._api.is_minimised(window):
+            self._api.show_behind(window)
+        _, _, width, height = self._api.frame(window)
+        fits = min(self.size[0] / max(1, width), self.size[1] / max(1, height))
+        self._taken[window] = min(1.0, fits)
+        self._order = [w for w in self._order if w != window]
+
+    def raise_up(self, window: int) -> None:
+        """Put a window on top for the creature, with the dialogs that belong to it."""
+        moved = [window, *(w for w in self._order if self._api.owner(w) == window)]
+        self._order = [w for w in self._order if w not in moved] + moved
+
+    def _welcome(self, window: int) -> None:
+        """Put a new window behind those of the user, and inside the desk."""
+        self._api.show_behind(window)
+        if not self._api.title(window):
+            return
+        left, top, width, height = self._api.frame(window)
+        x, y = left - self._corner[0], top - self._corner[1]
+        fits_width, fits_height = min(width, self.size[0]), min(height, self.size[1])
+        fits_x = min(max(0, x), self.size[0] - fits_width)
+        fits_y = min(max(0, y), self.size[1] - fits_height)
+        if (x, y, width, height) != (fits_x, fits_y, fits_width, fits_height):
+            corner = self._corner[0] + fits_x, self._corner[1] + fits_y
+            self._api.put(window, (*corner, fits_width, fits_height))
+
+    def _described(self, window: int) -> DeskWindow:
+        left, top, width, height = self._api.frame(window)
+        main = self._api.main_of(window)
+        scale = self._taken.get(main, 1.0)
+        # what is taken in lies in the corner of the desk, its dialogs beside it
+        corner = self._api.frame(main)[:2] if main in self._taken else self._corner
+        return DeskWindow(
+            window,
+            self._api.process_of(window),
+            self._api.title(window),
+            round((left - corner[0]) * scale),
+            round((top - corner[1]) * scale),
+            round(width * scale),
+            round(height * scale),
+            self._api.is_enabled(window),
+            main in self._taken,
+            scale,
+        )

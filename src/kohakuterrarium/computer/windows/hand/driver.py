@@ -1,0 +1,81 @@
+"""cua-driver, which reaches a window without the user's mouse, keyboard and focus."""
+
+import asyncio
+import base64
+import io
+import json
+from dataclasses import dataclass
+from importlib import import_module
+from typing import Any
+
+from PIL import Image
+
+ANSWER_S = 25.0
+PICTURE_S = 6.0
+SESSION = "kt"
+
+
+@dataclass(frozen=True)
+class Answer:
+    """What the driver said of one action.
+
+    ``refused`` is an action that was not sent at all. One that is neither ``ok`` nor
+    ``refused`` was sent, and the driver does not know what came of it.
+    """
+
+    ok: bool
+    refused: bool = False
+    text: str = ""
+
+
+class Driver:
+    """The driver, only ever told to work in the background."""
+
+    def __init__(self, native: Any) -> None:
+        self._native = native
+
+    @classmethod
+    async def start(cls) -> "Driver":
+        # it lies in the config folder and not among the installed packages
+        driver = cls(import_module("cua_driver").CuaDriver.create())
+        await driver._ask("set_agent_cursor_enabled", {"enabled": False})
+        return driver
+
+    async def act(self, tool: str, process: int, window: int, **values: Any) -> Answer:
+        target = {"pid": process, "window_id": window, "delivery_mode": "background"}
+        try:
+            said = await asyncio.wait_for(
+                self._ask(tool, {**target, **values}), ANSWER_S
+            )
+        except asyncio.TimeoutError:
+            return Answer(False, text=f"no answer within {ANSWER_S:g} s")
+        if not said.is_error:
+            return Answer(True, text=said.text)
+        about = json.loads(said.structured_json or "{}")
+        refused = about.get("effect") != "unverifiable"
+        return Answer(False, refused, said.text.partition("\n")[0])
+
+    async def picture(self, process: int, window: int) -> Image.Image | None:
+        """The window as it is, also when others cover it; ``None`` without an answer."""
+        values = {"pid": process, "window_id": window}
+        values |= {"include_accessibility_tree": False, "include_screenshot": True}
+        # in full size, as points of an action count in pixels of the last picture
+        values["max_image_dimension"] = 0
+        try:
+            said = await asyncio.wait_for(
+                self._ask("get_window_state", values), PICTURE_S
+            )
+        except asyncio.TimeoutError:
+            return None
+        if said.is_error or not said.images:
+            return None
+        data = base64.b64decode(said.images[0].data_base64)
+        return Image.open(io.BytesIO(data)).convert("RGB")
+
+    async def stop(self) -> None:
+        await self._native.shutdown()
+
+    async def _ask(self, tool: str, values: dict[str, Any]) -> Any:
+        return await self._native.call_tool(
+            tool, json.dumps({"session": SESSION, **values})
+        )

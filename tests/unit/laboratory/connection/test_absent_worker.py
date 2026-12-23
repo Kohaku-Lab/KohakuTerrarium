@@ -7,6 +7,7 @@ from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.delivery import held
@@ -23,6 +24,8 @@ from kohakuterrarium.terrarium.service.wire import pack_creature_info
 from kohakuterrarium.terrarium.tools.send import SendChannelTool
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Heard
+from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
@@ -58,6 +61,99 @@ async def test_a_team_is_one_again_when_its_absent_worker_is_back():
         await service.come_back()
         await service.list_creatures()
         assert cluster_groups(service) == {}
+
+
+def _context(creature):
+    return ToolContext(
+        agent_name=creature.name,
+        creature_id=creature.creature_id,
+        session=None,
+        working_dir=None,
+        environment=creature.agent.environment,
+    )
+
+
+@pytest.mark.parametrize("way", ["user", "group tool"])
+async def test_what_the_others_join_and_part_while_a_worker_is_away_holds_for_it(way):
+    """``b`` and ``c`` on w2 each have a partner on w1, and are connected and parted."""
+    async with two_workers() as (service, engines, _w1, _w2):
+
+        async def start(name, node):
+            info = await service.add_creature(AgentConfig(name=name), on_node=node)
+            return engines[node].get_creature(info.creature_id)
+
+        far_b, far_c = await start("far_b", "w1"), await start("far_c", "w1")
+        b, c = await start("b", "w2"), await start("c", "w2")
+        for far, near in ((far_b, b), (far_c, c)):
+            for one, other in ((far, near), (near, far)):
+                await service.connect(
+                    one.creature_id, other.creature_id, channel=f"with-{near.name}"
+                )
+
+        async def part():
+            if way == "user":
+                await service.disconnect(b.creature_id, c.creature_id, channel="near")
+                return
+            args = {"action": "delete", "channel": "near"}
+            done = await GroupChannelTool()._execute(args, context=_context(b))
+            assert done.error is None, done.error
+
+        def teams():
+            return {frozenset(ids) for ids in cluster_groups(service).values()}
+
+        said = []
+
+        async def talk(sender, hearer, others):
+            text = f"{sender.name} says {len(said)}."
+            said.append(text)
+            channel = f"with-{min(sender.name, hearer.name, key=len)}"
+            registry = sender.agent.environment.shared_channels
+            await registry.get(channel).send(
+                ChannelMessage(
+                    sender=sender.name, sender_id=sender.creature_id, content=text
+                )
+            )
+            await wait_until(lambda: text in read_by(hearer), timeout=10, what=text)
+            assert read_by(hearer).count(text) == 1
+            assert not any(text in read_by(other) for other in others)
+
+        async def is_back():
+            await service.come_back()
+            await service.list_creatures()
+            await service.group.kin.settled()
+
+        async def all_talk():
+            await talk(b, far_b, (c, far_c))
+            await talk(far_b, b, (c, far_c))
+            await talk(c, far_c, (b, far_b))
+            await talk(far_c, c, (b, far_b))
+
+        for _round in range(2):
+            await service.leave()
+            await service.connect(b.creature_id, c.creature_id, channel="near")
+            await is_back()
+            assert b.graph_id == c.graph_id
+            assert teams() == {frozenset(x.graph_id for x in (b, far_b, far_c))}
+            await all_talk()
+
+            await service.leave()
+            await part()
+            await is_back()
+            assert b.graph_id != c.graph_id
+            assert teams() == {
+                frozenset({b.graph_id, far_b.graph_id}),
+                frozenset({c.graph_id, far_c.graph_id}),
+            }
+            await all_talk()
+
+        # What w1 heard of graphs that ended or are another team now is over.
+        for far, near in ((far_b, b), (far_c, c)):
+            links = [
+                (row["graph_id"], row["peer_graph_id"])
+                for row in await service.node_call("sessions.bridges", node="w1")
+                if row["channel"] == f"with-{near.name}" and row["hears"]
+            ]
+            assert links == [(far.graph_id, near.graph_id)]
 
 
 async def test_what_an_absent_worker_runs_stays_its_own_until_the_user_moves_it():

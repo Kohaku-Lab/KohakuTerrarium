@@ -21,8 +21,9 @@ import re
 
 import libcst as cst
 
-from kohakuterrarium.studio.editors.codegen.common import parse
+from kohakuterrarium.studio.editors.codegen.common import parse, string_node
 from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
+from kohakuterrarium.studio.editors.codegen.edits import form_edits
 from kohakuterrarium.studio.editors.templates import render
 
 _FORM_FIELDS = (
@@ -55,28 +56,60 @@ def render_new(form: dict) -> str:
     )
 
 
-def update_existing(source: str, form: dict, execute_body: str) -> str:
-    """Rewrite managed ``SubAgentConfig`` keywords while preserving the module.
+def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+    """Write what the form changed into the source, leaving the rest of it.
 
+    A prompt kept in a module-level constant is written there.
     ``execute_body`` is ignored because sub-agent modules have no execute method.
     """
     del execute_body
 
     tree = parse(source)
-
-    call_path = _find_subagent_config_call(tree)
-    if call_path is None:
+    call = _find_subagent_config_call(tree)
+    if call is None:
         raise RoundTripError("no module-level SubAgentConfig(...) call found")
 
-    new_call = _rewrite_call_kwargs(call_path, form)
+    edits = form_edits(parse_back(source)["form"], form)
+    constant = _prompt_constant(tree, call) if "system_prompt" in edits else None
+    prompt = edits.pop("system_prompt") if constant is not None else None
+    new_call = _rewrite_call_kwargs(call, edits)
 
     class _Replacer(cst.CSTTransformer):
-        def leave_Call(self, orig, updated):
-            if orig is call_path:
-                return new_call
-            return updated
+        def leave_Call(self, original_node, updated_node):
+            return new_call if original_node is call else updated_node
+
+        def leave_Assign(self, original_node, updated_node):
+            if original_node is not constant:
+                return updated_node
+            return updated_node.with_changes(value=string_node(prompt))
 
     return tree.visit(_Replacer()).code
+
+
+def _prompt_constant(tree: cst.Module, call: cst.Call) -> cst.Assign | None:
+    """The module-level string assignment ``system_prompt=NAME`` refers to."""
+    name = next(
+        (
+            a.value.value
+            for a in call.args
+            if a.keyword is not None
+            and a.keyword.value == "system_prompt"
+            and isinstance(a.value, cst.Name)
+        ),
+        None,
+    )
+    found = None
+    for node in tree.body:
+        for stmt in node.body if isinstance(node, cst.SimpleStatementLine) else ():
+            if (
+                isinstance(stmt, cst.Assign)
+                and len(stmt.targets) == 1
+                and isinstance(stmt.targets[0].target, cst.Name)
+                and stmt.targets[0].target.value == name
+                and isinstance(stmt.value, (cst.SimpleString, cst.ConcatenatedString))
+            ):
+                found = stmt
+    return found
 
 
 def parse_back(source: str) -> dict:
@@ -189,10 +222,7 @@ def _literal_to_cst(value) -> cst.BaseExpression:
     if isinstance(value, float):
         return cst.Float(value=repr(value))
     if isinstance(value, str):
-        if "\n" in value:
-            escaped = value.replace('"""', r"\"\"\"")
-            return cst.SimpleString(value=f'"""{escaped}"""')
-        return cst.SimpleString(value=repr(value))
+        return string_node(value)
     if isinstance(value, list):
         return cst.List(elements=[cst.Element(value=_literal_to_cst(v)) for v in value])
     if value is None:
