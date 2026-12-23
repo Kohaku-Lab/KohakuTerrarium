@@ -91,7 +91,9 @@ async def test_what_waits_goes_on_in_the_next_process(tmp_path):
             "three",
         ]
         assert (channel, "to all") in worker.got
-        assert messages.waiting() == [] and messages.line.everything() == []
+        # The machine has a message a moment before this one hears so.
+        await wait_until(lambda: not messages.waiting())
+        await wait_until(lambda: not messages.line.everything())
     async with _process(tmp_path, workers) as messages:
         assert messages.waiting() == []
 

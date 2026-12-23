@@ -49,7 +49,7 @@ Positional：
 | `--log-stderr` | `auto\|on\|off` | `auto` | 把 log 镜像到 stderr。`auto` = I/O 模式不是 cli/tui 时开启 (例如 `plain`、`stdout`、`custom`、`package`)；`off` = 永不开启；`on` = 永远开启。 |
 | `--session` | path | 自动 | 会话档；绝对路径或放在 `~/.kohakuterrarium/sessions/` 下的名字。 |
 | `--no-session` | flag | （无） | 完全不做持久化。 |
-| `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
+| `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只生物都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-selector)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只生物与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由生物自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的生物同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只生物）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
 | `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只生物；和用户加入的其他生物一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只生物都监听也都能发送。可重复。 |
@@ -194,7 +194,7 @@ kt setup --check [--json]
 - `--url`：兼容 OpenAI 的服务器地址。
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
-- `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
+- `--approvals`：`ask` 或 `free`，生物改东西之前是否先询问；见[改东西前先询问](../guides/asking-before-changes.md)。
 - `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
 - `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
@@ -994,6 +994,7 @@ kt mcp logout <name> [--agent <path>]
 | `KT_SESSION_DIR` | 覆盖 CLI、Studio 和 web API 的会话目录（默认 `<KT_CONFIG_DIR>/sessions`）。生成产物跟随会话写入同级的 `*.artifacts/` 目录。 |
 | `KT_SWITCH_INTERVAL_MS` | 服务器进程（`kt web`、`kt serve`、`kt app`、lab worker）：忙碌的 Python 线程占用解释器多久后让给其他线程。默认 `0.1`；设为 `python` 则保留 Python 自带的 5 ms。数值越大，读取长会话期间其他请求越慢。 |
 | `KT_GC_THRESHOLDS` | 服务器进程：垃圾回收阈值，格式为 `gen0,gen1,gen2`。默认 `50000,20,10`；设为 `python` 则保留 Python 自带的值。一次完整回收会暂停所有线程，每百万个对象约 0.1 秒。数值越大回收越少，互相引用成环的对象也会在内存中停留更久。 |
+| `KT_STARTUP_TRACE`、`KT_STARTUP_ORIGIN_NS` | 把启动过程的各个时间点写进文件；见[测量启动时间](../dev/testing.md#测量启动时间)。 |
 
 ## Exit code
 

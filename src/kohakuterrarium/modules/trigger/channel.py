@@ -257,6 +257,7 @@ class ChannelTrigger(BaseTrigger):
                 "message_id": msg.message_id,
                 "raw_content": msg.content,
                 "reply_to": msg.reply_to or "",
+                "quote": msg.quote,
                 "answered": answered,
                 "note": note,
                 **msg.metadata,

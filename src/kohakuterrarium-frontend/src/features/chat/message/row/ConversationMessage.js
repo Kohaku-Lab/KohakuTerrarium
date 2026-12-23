@@ -357,7 +357,12 @@ export default defineComponent({
           (message.triggerUiName && triggerRenderers.get(message.triggerUiName)) ||
           null
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
-          h("strong", t("chat.row.triggeredBy", { name: message.content || "event" })),
+          h(
+            "strong",
+            message.content
+              ? t("chat.row.triggeredBy", { name: message.content })
+              : t("chat.row.triggered"),
+          ),
           renderer
             ? h(renderer.component, { event: message })
             : message.triggerContent

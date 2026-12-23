@@ -26,8 +26,16 @@ def test_heuristic_is_the_cleaned_first_real_prompt():
     assert sources.first_prompt(MESSAGES).startswith("Refactor")
     assert sources.heuristic_text(MESSAGES) == "Refactor the parser module"
     assert sources.heuristic_text([]) == ""
+    heading = "[Channel 'design' from human, id ae2b5f]: "
+    wake = [{"role": "user", "content": heading + "Draw a map."}]
+    assert sources.first_prompt(wake) == "Draw a map."
     long = [{"role": "user", "content": "word " * 40}]
     assert len(sources.heuristic_text(long)) <= sources.HEURISTIC_LIMIT
+
+
+def test_who_sent_the_first_prompt_is_not_what_it_is_about():
+    asked = [{"role": "user", "content": "[direct from Opal] Tidy the notes"}]
+    assert sources.heuristic_text(asked) == "Tidy the notes"
 
 
 def test_compaction_text_takes_the_first_sentence():

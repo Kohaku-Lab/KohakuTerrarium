@@ -76,7 +76,7 @@ one code path. Full: [composing an agent](foundations/composing-an-agent.md).
 A named broadcast pipe. Every subscriber receives every message sent
 on it; there is no queue/consume semantics at the [graph](#graph)
 layer. Channels live either in a creature's private session or in a
-graph's shared environment. A `send_message` tool plus a
+graph's shared environment. A `send_channel` tool plus a
 `ChannelTrigger` is how cross-creature communication works. Full:
 [channel](modules/channel.md).
 
@@ -85,7 +85,7 @@ graph's shared environment. A `send_message` tool plus a
 Configurable framework-level routing of a creature's turn-end output.
 Declared via `output_wiring:` in the creature config; at the end of
 every turn, the framework emits a `creature_output` `TriggerEvent`
-into each listed target creature's event queue. No `send_message`
+into each listed target creature's event queue. No `send_channel`
 call required, no channel involved: it rides the same event path as
 any other trigger. Use for deterministic pipeline edges; keep
 channels for conditional / broadcast / observation traffic. Full:

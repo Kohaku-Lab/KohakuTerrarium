@@ -66,6 +66,16 @@ kt run examples/terrariums/<name> --mode tui
 
 相關指南：[Plugins](plugins.md)。完整逐欄位說明請見 `examples/plugins/README.md`。
 
+## `examples/packages/`：可安裝的擴充
+
+套件把 Python 後端模組與網頁介面的 UI 結合起來，不需要修改生物設定。請裝在提供你網頁介面的後端上；安裝與多使用者啟用的細節見各套件的 README。
+
+| 套件 | 模式 | 展示什麼 |
+|---|---|---|
+| [Virtual pets](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/packages/virtual_pet/README.md) | 套件自己的設定頁 + 應用程式浮層 | 以使用者為範圍的圖集庫、匯入 Codex V1/V2、知道目前的工作階段、可拖曳 / 懸停 / 點擊的動畫 |
+
+相關指南：[套件](packages.md)、[UI 擴充](ui-extensions.md)。
+
 ## `examples/code/`：Python 嵌入
 
 這些腳本示範如何把框架嵌入你的程式中，並由你的程式碼擔任協調者。每個範例都使用 compose algebra 的不同片段，或 `Terrarium` / `Creature` / `Studio` / 底層 `Agent` API。

@@ -107,7 +107,7 @@ pytest                                    # 全量测试
 pytest tests/unit                         # 只跑单元测试
 pytest tests/integration                  # 只跑集成测试
 pytest -k channel                         # 运行名字里带 "channel" 的测试
-pytest tests/unit/test_phase3_4.py::test_executor_parallel
+pytest tests/unit/core/test_channel.py
 pytest -x                                 # 遇到第一个失败就停止
 pytest --no-header -q                     # 输出更精简
 ```
@@ -311,30 +311,20 @@ er.assert_before("tool_complete", "channel_message")
 
 ## 测试该放哪
 
-`tests/unit/` 基本按 `src/` 结构组织：
+`tests/unit/` 下的文件夹与 `src/kohakuterrarium/` 相同，一个源文件对应一个测试文件：
 
-| 你改了什么 | 测试加到哪里 |
+| 你改了 | 测试加在 |
 |---|---|
-| `core/agent.py` | `tests/unit/test_phase5.py` 或新文件 |
-| `core/controller/controller.py` | `tests/unit/test_phase3_4.py` |
-| `core/jobs/executor.py` | `tests/unit/test_phase3_4.py` |
-| `parsing/` | `tests/unit/test_phase2.py` |
-| `modules/subagent/` | `tests/unit/test_phase6.py` |
-| `modules/trigger/` | `tests/unit/test_phase7.py` |
-| `core/environment.py` | `tests/unit/test_environment.py` |
-| `session/store.py` | `tests/unit/test_session_store.py` |
-| `session/resume/resume.py` | `tests/unit/test_session_resume.py` |
-| `bootstrap/` | `tests/unit/test_bootstrap.py` |
-| `terrarium/` | `tests/unit/test_terrarium_modules.py` |
+| `core/agent/` | `tests/unit/core/agent/` |
+| `core/controller/` | `tests/unit/core/controller/` |
+| `core/jobs/` | `tests/unit/core/jobs/` |
+| `core/environment.py` | `tests/unit/core/test_environment.py` |
+| `modules/subagent/` | `tests/unit/modules/subagent/` |
+| `session/store/` | `tests/unit/session/store/` |
+| `terrarium/engine/` | `tests/unit/terrarium/engine/` |
 
-跨组件流程放到 `tests/integration/`：
-
-- channels：`test_channels.py`
-- output routing：`test_output_isolation.py`
-- 整条 pipeline（controller → executor → output）：`test_pipeline.py`
-
-如果某个子系统还没有现成的测试文件，就新建一个，命名风格与
-现有文件保持一致。
+每个核心文件夹在 `tests/integration/` 有一个工作流程文件，例如 `test_core.py`、
+`test_session.py` 和 `test_terrarium.py`。新的行为加进现有的流程，不要另外新增测试函数。
 
 完整的用户 journey 放到 `tests/e2e/`，一个 journey 对应一
 个胖函数。例子：
@@ -423,6 +413,23 @@ Ruff 配置在 `pyproject.toml`。`[dev]` extra 会安装这三个工
 具。import 排序与 [CLAUDE.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/CLAUDE.md) 一致：先内
 建，再第三方，再 `kohakuterrarium.*`；组内按字母序；先
 `import` 后 `from`；点路径短的排前面。
+
+## 测量启动时间
+
+设置 `KT_STARTUP_TRACE=<文件>.jsonl` 之后，KT 的每个进程都会把启动过程中的各个时间点写进自己的文件
+（`<文件>.<pid>.jsonl`），每行一条 JSON。没有设置时什么都不写；写入出错也不会影响启动。
+
+```powershell
+$env:KT_STARTUP_TRACE = "$PWD\startup.jsonl"
+$env:KT_STARTUP_ORIGIN_NS = python -c "import time; print(time.time_ns())"
+kt web
+```
+
+每行包含 `event`、`surface`、`pid`、`ppid`、同一次启动的所有进程共享的 `run_id`，以及
+`startup_ms`，也就是从 `KT_STARTUP_ORIGIN_NS` 起算的时间。没有这个变量时，会从第一个进程加载
+追踪模块时起算，不包含 Python 本身的启动时间。请看该界面的最后一个时间点，例如
+`api_lifespan_ready` 或 `desktop_server_ready`，不要只看 `parser_ready`：移到解析参数之后的
+import 仍然要花时间。只有在同一台机器、相同设置下的结果才能互相比较。
 
 ## 实现后检查清单
 

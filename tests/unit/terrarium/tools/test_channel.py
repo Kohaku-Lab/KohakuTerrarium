@@ -1,12 +1,15 @@
 """``group_channel`` on a live engine: whose channel it is and who joins it."""
 
 import asyncio
+import base64
 import re
+from pathlib import Path
 
 import pytest
 
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -222,6 +225,44 @@ async def _say(engine, count, *, start=0):
         )
 
 
+async def test_a_picture_is_read_with_the_path_of_its_file(engine, tmp_path):
+    graph = graph_of(engine, "root").graph_id
+    store = SessionStore(tmp_path / "team.kohakutr")
+    await engine.attach_session(graph, store)
+    room = engine._environments[graph].shared_channels.get("shared")
+    note = tmp_path / "plan.txt"
+    note.write_text("plan", encoding="utf-8")
+
+    def picture(url, name):
+        meta = {"source_type": "attachment", "source_name": name}
+        return {"type": "image_url", "image_url": {"url": url}, "meta": meta}
+
+    inline = "data:image/png;base64," + base64.b64encode(b"\x89PNG map").decode()
+    parts = [
+        {"type": "text", "text": "Look:"},
+        picture(inline, "map.png"),
+        picture("/api/sessions/team/artifacts/gone.png", "gone.png"),
+        picture("https://example.org/far.png", "far.png"),
+        {"type": "file", "file": {"path": str(note), "name": "plan.txt"}},
+        {"type": "file", "file": {"path": str(tmp_path / "no.txt"), "name": "no.txt"}},
+    ]
+    await room.send(ChannelMessage("human", parts))
+    lines = []
+    for _ in range(2):
+        text, _ = await _read(engine, "root")
+        lines.append(text.splitlines()[-1])
+    kept = re.search(r"\[image map\.png: (.+?)\]", lines[0])[1]
+    assert Path(kept).read_bytes() == b"\x89PNG map"
+    assert Path(kept).is_relative_to(tmp_path / "team.artifacts")
+    assert lines[0].endswith(
+        f"] Look: [image map.png: {kept}] [image gone.png] [image far.png] "
+        f"[file plan.txt: {note}] [file no.txt]"
+    )
+    # Read again, it is the same file, and the record is as it was.
+    assert lines[1] == lines[0]
+    assert store.get_channel_messages("shared")[-1]["content"] == parts
+
+
 @pytest.mark.parametrize("recorded", [True, False])
 async def test_a_member_reads_what_was_said_before_it_came(engine, tmp_path, recorded):
     if recorded:
@@ -238,6 +279,7 @@ async def test_a_member_reads_what_was_said_before_it_came(engine, tmp_path, rec
     first, second = _heard(engine, "lead")
     assert "no 30\n(Earlier messages in the channel: 30; read them with" in first
     assert second.endswith("no 31")
+    assert said_in_channel(first) == "no 30"
 
     text, _ = await _read(engine, "lead")
     head, day, *lines = text.splitlines()

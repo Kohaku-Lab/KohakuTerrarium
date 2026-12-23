@@ -10,17 +10,22 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.computer.desks import note_used
+from kohakuterrarium.computer.places import known
+from kohakuterrarium.computer.places.protocol import Desk
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
 from kohakuterrarium.studio.node.sessions import deleting as on_node
 from kohakuterrarium.studio.persistence.deletion import delete_saved, waiting_copies
 from kohakuterrarium.studio.persistence.store import delete_session_files
-from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.studio.sessions import deleting, lifecycle
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import Terrarium
+from tests.helpers.fake_computer import FakePlace
 from tests.helpers.host_and_worker import host_and_worker
 from tests.helpers.waiting import wait_until
 
@@ -42,6 +47,10 @@ async def _session_with_picture(one) -> tuple[str, Path, Path]:
     return sid, Path(store.path), mirror
 
 
+async def _none(sessions) -> int:
+    return 0
+
+
 def _has_picture(session: Path) -> bool:
     return (artifacts_folder(session) / PICTURE).is_file()
 
@@ -52,10 +61,18 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
 ):
     async with host_and_worker(tmp_path, monkeypatch) as one:
         sid, there, mirror = await _session_with_picture(one)
+        place = FakePlace()
+        monkeypatch.setitem(known._PLACES, place.id, place)
+        note_used(place.id)
+        for desk in (Desk(sid, "ann"), Desk("another", "ann")):
+            await place.open(desk)
+        # one computer stands for both machines here, so only the worker's is counted
+        monkeypatch.setattr(deleting, "count_desks", _none)
         about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
         assert about == {
             "files": 1,
             "bytes": 4,
+            "desks": 1,
             "shown_elsewhere": False,
             "pearls": 0,
             "node": "w1",
@@ -72,6 +89,8 @@ async def test_the_file_of_the_worker_goes_and_its_pictures_only_with_the_tick(
         await asyncio.sleep(0.3)
         assert not there.exists() and not mirror.exists()
         assert _has_picture(there) is _has_picture(mirror) is (not artifacts)
+        kept = {desk.session for desk in await place.desks()}
+        assert kept == ({"another"} if artifacts else {"another", sid})
         assert not one.engine.list_graphs()
         assert waiting_copies(one.sessions) == []
 
@@ -120,6 +139,7 @@ async def test_a_copy_sent_to_the_worker_goes_with_its_folder(tmp_path, monkeypa
     assert await on_node.saved_files(service, session_ids=["s1", "s2"]) == {
         "files": 2,
         "bytes": 8,
+        "desks": 0,
     }
     await on_node.delete_saved(service, session_ids=["s1"], artifacts=True)
     await on_node.delete_saved(service, session_ids=["s2"])
@@ -183,6 +203,46 @@ async def test_a_worker_that_cannot_do_it_is_asked_again(
         assert not there.exists() and not mirror.exists()
 
 
+@pytest.mark.parametrize("artifacts", [False, True])
+async def test_an_older_worker_deletes_it_by_its_files(
+    tmp_path, monkeypatch, scripted, artifacts
+):
+    """Also the copies sent there before, and nothing of other sessions."""
+    async with host_and_worker(tmp_path, monkeypatch, older=True) as one:
+        sid, there, mirror = await _session_with_picture(one)
+        resumed = tmp_path / "config" / "resume"
+        copies = [resumed / f"{'a' * 32}-{sid}.kohakutr"]
+        copies.append(resumed / ("b" * 32) / f"{sid}.kohakutr")
+        others = [there.with_name(f"{sid}0.kohakutr"), resumed / "c-other.kohakutr"]
+        for path in (*copies, *others):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"")
+            (artifacts_folder(path) / PICTURE).parent.mkdir(parents=True)
+            (artifacts_folder(path) / PICTURE).write_bytes(b"cat!")
+        answer = await one.http.delete(f"/sessions/{sid}?artifacts={artifacts}")
+        assert (answer.json()["node"], answer.json()["node_waits"]) == ("w1", False)
+        assert waiting_copies(one.sessions) == []
+        assert not one.engine.list_graphs()
+        for path in (there, *copies):
+            assert not path.exists()
+        for path in (there, copies[1]):
+            assert _has_picture(path) is (not artifacts)
+        for path in others:
+            assert path.exists() and _has_picture(path)
+
+
+async def test_an_older_worker_with_another_folder_does_it_once_updated(
+    tmp_path, monkeypatch, scripted
+):
+    async with host_and_worker(tmp_path, monkeypatch, older=True) as one:
+        sid, there, _mirror = await _session_with_picture(one)
+        await lifecycle.stop_session(one.service, sid)
+        moved = there.rename(tmp_path / there.name)
+        assert (await one.http.delete(f"/sessions/{sid}")).json()["node_waits"]
+        assert [copy.node for copy in waiting_copies(one.sessions)] == ["w1"]
+        assert moved.exists()
+
+
 async def test_a_session_that_could_not_be_deleted_is_mirrored_on(
     tmp_path, monkeypatch, scripted
 ):
@@ -225,11 +285,33 @@ def test_a_deletion_without_a_server_leaves_a_note_for_it(tmp_path):
             store.meta["on_node"] = node
         store.close()
     for name in ("here", "back", "copy"):
-        assert delete_saved(name, tmp_path, artifacts=True).worker is None
+        assert delete_saved(name, tmp_path, artifacts=True).workers == ()
     assert delete_saved("nobody", tmp_path).files == ()
     assert waiting_copies(tmp_path) == []
-    noted = delete_saved("far", tmp_path, artifacts=True).worker
+    [noted] = delete_saved("far", tmp_path, artifacts=True).workers
     assert waiting_copies(tmp_path, "w1") == [noted]
     assert (noted.node, noted.session_ids, noted.artifacts) == ("w1", ("far",), True)
     assert waiting_copies(tmp_path, "w2") == []
     assert delete_session_files("far", tmp_path) == []
+
+
+@pytest.mark.parametrize("now", ["w1", "_host"])
+async def test_every_machine_that_ran_it_deletes_its_copy(
+    tmp_path, monkeypatch, scripted, now
+):
+    """One that is away does so later, and is the one that is named."""
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        sid, there, mirror = await _session_with_picture(one)
+        await lifecycle.stop_session(one.service, sid)
+        store = one.service.mirror.store_for(sid)
+        for node in ("w2", now):
+            store.meta.update(given_to(store.meta, node))
+        before = {"w1": ["w2"], "_host": ["w2", "w1"]}[now]
+        assert store.meta["former_nodes"] == before
+        one.service.mirror.release(sid)
+        about = (await one.http.get(f"/sessions/{sid}/deletion")).json()
+        assert (about["node"], about["node_away"]) == ("w2", True)
+        answer = (await one.http.delete(f"/sessions/{sid}")).json()
+        assert (answer["node"], answer["node_waits"]) == ("w2", True)
+        assert not there.exists() and not mirror.exists()
+        assert [copy.node for copy in waiting_copies(one.sessions)] == ["w2"]

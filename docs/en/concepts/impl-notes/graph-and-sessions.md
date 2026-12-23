@@ -221,8 +221,7 @@ surviving store without needing to be reinstalled.
 This is what lets the merge path (step 2 above) move channel objects
 without losing message persistence.
 
-### Trigger re-injection (`channels.inject_channel_trigger`,
-`_teardown_existing_trigger`)
+### Trigger re-injection (`channels.inject_channel_trigger`, `_teardown_existing_trigger`)
 
 `ChannelTrigger`s are async tasks subscribed to a specific channel
 object. After a merge or split, the channel objects backing a
@@ -234,8 +233,7 @@ channel, and resubscribes against the new live one. The
 `apply_split_bookkeeping` and `_merge_environment_into` paths call
 this for every affected creature × channel pair.
 
-### Recipe as the source of truth on resume (`terrarium/resume/resume.py`,
-`terrarium/recipe/loader.py`)
+### Recipe as the source of truth on resume (`terrarium/resume/resume.py`, `terrarium/recipe/loader.py`)
 
 `resume_into_engine` does **not** persist the live topology to disk
 and play it back. It loads `meta.config_path` (the recipe path
@@ -299,7 +297,7 @@ topology returns to the recipe's natural shape.
   recipe-driven topology reconstruction.
 - `src/kohakuterrarium/terrarium/events.py`: `EngineEvent` taxonomy,
   `EventFilter`.
-- `src/kohakuterrarium/session/store.py`: `SessionStore` API used
+- `src/kohakuterrarium/session/store/`: `SessionStore` API used
   by the coordinator.
 
 ## See also

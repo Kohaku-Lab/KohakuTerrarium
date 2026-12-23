@@ -18,6 +18,7 @@ export function createAppBridge({
   onSent,
   onError,
   onResize,
+  onPointed,
   openLink,
   now = () => Date.now(),
 }) {
@@ -100,6 +101,9 @@ export function createAppBridge({
         break
       case "kt/resize":
         if (Number.isFinite(params.height)) onResize?.(params.height)
+        break
+      case "kt/pointed":
+        onPointed?.(params.cancelled ? null : params)
         break
       case "kt/error": {
         const message = String(params.message || "script error").slice(0, 500)

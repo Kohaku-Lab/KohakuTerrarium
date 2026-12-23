@@ -18,6 +18,7 @@ from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
 from kohakuterrarium.terrarium.multi_node.channel_edits import drop_deleted_channels
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
@@ -73,6 +74,8 @@ async def _enter(
     for graph_id, members in graphs.items():
         # One that was started, resumed or stopped since is settled by that.
         if graph_id in known or graph_id not in facts:
+            continue
+        if retire_taken(service, node_id, graph_id):
             continue
         title = record_of(service).saved_title(graph_id)
         entry = _entry(node_id, members, facts[graph_id], title)

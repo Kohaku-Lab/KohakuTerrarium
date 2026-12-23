@@ -20,6 +20,17 @@ budget / permgate / compact）一樣。Drive 做持久的工作；Goal 加上一
 所做的一切也都能透過 [programmatic 指南](programmatic-drive.md)裡的通用
 Drive 工具和 API 觸達。
 
+## 在哪裡設定
+
+目標是生物會跨越許多輪持續進行、直到達成的事。
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
+|---|---|---|---|
+| 在這個 KT 允許目標 | 設定 → **生物執行** → **註冊項** → `goal` | | `kt config drive set registration:goal on` |
+| 讓生物有 `/goal` | 工作階段的 **設定** → **工具與外掛** → **外掛** → `goal` | `/plugin` → `goal` | 生物設定的 `plugins:` |
+| 設定目標 | 在聊天裡輸入 `/goal <objective>`，或 **驅動** → **新增目標** | `/goal <objective>`，或在 Work 頁（`alt+3`）按 `n` | |
+| 暫停、修改或結束 | **驅動** | Work | `kt drive` |
+
 ## 兩個獨立開關
 
 要理解的最重要一點：Goal 是 **兩個分離的開關**，而且任一個都不蘊含
@@ -28,7 +39,7 @@ Drive 工具和 API 觸達。
 | 開關 | 它是什麼 | 你如何啟用它 |
 |---|---|---|
 | `goal` **註冊項** | 確定性的 `kind="goal"` 策略：schema、感知 autonomy 的就緒、投影、終態驗證器。 | 在 [Drive 設定](../reference/configuration.md)裡啟用內建的 `goal` 註冊項，或把 `GoalDriveRegistration()` 傳給 `Terrarium(drive_registrations=[...])`。 |
-| `GoalPlugin` | 選用的內建外掛，貢獻 `/goal` 命令和一段簡短的 Goal 語義 prompt。 | 在外掛面板（`/plugin`、web/TUI 的 Plugins 分頁）裡啟用它，或把它列進某隻生物的 `plugins:` 設定，或 `agent.add_plugin(GoalPlugin())`。 |
+| `GoalPlugin` | 選用的內建外掛，貢獻 `/goal` 命令和一段簡短的 Goal 語義 prompt。 | 在外掛面板（`/plugin`、工作階段的設定）裡啟用它，或把它列進某隻生物的 `plugins:` 設定，或 `agent.add_plugin(GoalPlugin())`。 |
 
 - **啟用 `GoalPlugin` 不會啟用 `goal` 註冊項**，反之亦然。它們是兩個獨立的
   內建開關——一個在外掛面板，另一個在 Drive 設定。
@@ -56,7 +67,7 @@ registrations:
 ```
 
 然後透過啟用內建外掛來讓某隻生物啟用 `/goal`——在外掛面板（`/plugin`、
-web/TUI 的 Plugins 分頁），或把它列進生物設定：
+工作階段的設定），或把它列進生物設定：
 
 ```yaml
 # 一隻 creature 的 config.yaml

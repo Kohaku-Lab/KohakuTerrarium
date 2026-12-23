@@ -17,6 +17,7 @@ from kohakuterrarium.llm.deferred_provider import (
     NO_MODEL_CHOSEN,
     DeferredLLMProvider,
 )
+from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -201,6 +202,64 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
     offered = [action["id"] for action in shell.panels[0].actions]
     assert offered == ["start" if answers else "connect", "stay"]
     assert bool(left) is answers and bool(opened) is not answers
+
+
+async def test_after_the_lessons_the_terminal_names_its_own_ways():
+    shell = _Shell("stay")
+    after = [
+        {"id": name, "title": {"text": name}, "detail": {"text": f"web {name}"}}
+        for name in ("own_folder", "phone", "more")
+    ]
+    lessons = Lessons(shell, SetupFlow(), "en", None, None)
+    await lessons._after({"after": after, "texts": {"title": {"text": "Tutorial"}}})
+    body = shell.panels[0].body
+    assert "web own_folder" in body
+    assert "web phone" not in body and "`kt serve tunnel`" in body
+    assert "web more" not in body and "`kt marketplace search`" in body
+
+
+async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
+    guide = object()
+    now = {
+        "id": "channel",
+        "number": 3,
+        "last": False,
+        "done": False,
+        "step": "review",
+        "title": {"text": "Channels"},
+        "say": {"text": "say"},
+        "action": {"text": "Add reviewer"},
+    }
+    texts = {name: {"text": name} for name in ("next", "leave", "finish")}
+
+    class Tutorial:
+        lesson = now
+
+        def __init__(self, service):
+            pass
+
+        def guide(self):
+            return guide
+
+        async def view(self, lang):
+            lesson = {**now, "total": 5} if Tutorial.lesson else None
+            return {"lesson": lesson, "texts": texts, "demo_text": None}
+
+        async def act(self, lang):
+            raise InvalidRequestError("no room")
+
+    def leave():
+        Tutorial.lesson = None
+
+    fake = SimpleNamespace(Tutorial=Tutorial, leave=leave)
+    monkeypatch.setattr("kohakuterrarium.builtins.ktui.setup.lessons.run", fake)
+    shell = _Shell()
+    shell.creature = guide
+    for choice in ("act", "leave"):
+        shell.asked.put_nowait(choice)
+    lessons = Lessons(shell, SetupFlow(), "en", None, None)
+    assert await asyncio.wait_for(lessons.lead(), 10)
+    assert shell.notices == ["3/5  Channels", "no room", "3/5  Channels"]
 
 
 def test_the_card_of_a_creature_shows_its_folder_as_it_is():

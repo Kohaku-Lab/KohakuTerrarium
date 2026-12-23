@@ -199,6 +199,51 @@ class TestFromTheGuest:
         own = (await handle(engine, guest, "read", {}))["messages"]
         assert [(m["text"], m["own"]) for m in own][:1] == [("I take part 2", True)]
 
+    async def test_an_answer_to_one_channel_message_quotes_it(self, any_graph):
+        engine, ada, bob = any_graph
+        llm = script(bob, "ok", "ok")
+        guest, cursor = await seated(engine, ada)
+        channel = engine._environments[ada.graph_id].shared_channels.get("plans")
+        said = ChannelMessage(
+            sender="ada", sender_id=ada.creature_id, content="who takes part 2?"
+        )
+        await channel.send(said)
+        [heard] = (await wait(engine, guest, cursor))["messages"]
+        assert heard["id"] == said.message_id and heard["quote"] is None
+        assert said.message_id.startswith(f"msg_{heard['ref']}")
+
+        body = {"to": "#plans", "text": "I do", "reply_to": f"#{heard['ref']}"}
+        mine = await handle(engine, guest, "send", body)
+        assert mine["quoted"] is True
+        await until(lambda: "I do" in str(llm.call_log))
+        assert "who takes part 2?" in str(llm.call_log[-1][-1]["content"])
+
+        cursor = record_of(guest).end()
+        await channel.send(
+            ChannelMessage(
+                sender="bob",
+                sender_id=bob.creature_id,
+                content="good",
+                reply_to=mine["id"],
+            )
+        )
+        [answer] = (await wait(engine, guest, cursor))["messages"]
+        assert (answer["text"], answer["reply_to"]) == ("good", mine["id"])
+        assert (answer["quote"]["sender"], answer["quote"]["text"]) == (
+            "claude",
+            "I do",
+        )
+        own = (await handle(engine, guest, "read", {}))["messages"][1]
+        assert (own["id"], own["reply_to"]) == (mine["id"], said.message_id)
+
+    async def test_an_unknown_id_is_sent_and_said_to_quote_nothing(self, graph):
+        engine, ada, _bob = graph
+        guest, _cursor = await seated(engine, ada)
+        body = {"to": "#plans", "text": "x", "reply_to": "ffffff"}
+        assert (await handle(engine, guest, "send", body))["quoted"] is False
+        with pytest.raises(InvalidRequestError, match="message of a channel"):
+            await handle(engine, guest, "send", {**body, "to": "bob"})
+
     async def test_only_words_to_the_user_travel_on_output_wires(self, graph):
         engine, ada, bob = graph
         llm = script(bob, "ok", "ok")

@@ -119,6 +119,17 @@ v2 文件不会被原地改写。resume 时会在旁边写出一份 `.kohakutr.v
   能辨识它。
 - **Resume 可选择停用**。 `--no-session` 会完全停用这个 store。
 
+## 编辑、重新运行与切换分支怎么改动历史
+
+这三种操作都先在一份副本（`PreparedHistorySource`）上进行，内容包括消息、轮次、
+分支与它的上层分支、上下文的起点，以及压缩的状态。框架在副本上找到那条消息，
+补上之后才到的工具结果，并重建受影响的摘要。完成之后，agent 才一次换上整份副本。
+
+- **准备失败时什么都不变。** 消息不存在或不能编辑时，对话和选定的分支都维持原样。
+- **期间历史有变动就重新准备。** 副本在事件循环之外制作。如果这时 agent 的历史
+  已经不同，就再准备一次；第三次直接在事件循环上进行，期间不会有任何变动。
+- **这不是事务。** 换上副本之后，如果写入事件失败，内存中的对话已经是改动后的内容。
+
 ## 列表用 sidecar
 
 `.kohakutr` 文件是数据的来源，但用来「列表」的形状不对：
@@ -181,7 +192,7 @@ Sidecar 是可以直接删除的；下次调用 `get_session_index_default` 就�
 
 ## 代码中的位置
 
-- `src/kohakuterrarium/session/store.py`：`SessionStore` API。
+- `src/kohakuterrarium/session/store/`：`SessionStore` API。
 - `src/kohakuterrarium/session/output/output.py`：`SessionOutput` 透过
   `OutputModule` 协定记录事件，因此控制器层不需要特别处理。
 - `src/kohakuterrarium/session/resume/resume.py`：重建路径。

@@ -140,6 +140,8 @@ class GroupHost:
         service = self.service
         if machine not in service._remotes:
             return {"away": machine}
+        # Asked before, since a resume may end while the answer is on its way.
+        starting = is_starting(service, creature_id)
         call = service.node_call(DELIVER, args, node=machine, timeout=DELIVER_SECONDS)
         try:
             refusal = await while_heard(service._host, machine, call)
@@ -153,7 +155,7 @@ class GroupHost:
             return {"refused": f"machine {machine!r} did not take the message: {exc}"}
         except RequestTimeoutError:
             return {"away": machine}
-        if refusal and is_starting(service, creature_id):
+        if refusal and (starting or is_starting(service, creature_id)):
             return {"away": machine}
         return {"refused": refusal} if refusal else {"to": creature_id}
 

@@ -1,0 +1,27 @@
+/** A message of a channel as a row of its conversation. */
+
+/** The time of a message as ISO text: from `ts` in seconds, else the text it came with. */
+function timeOf({ ts, timestamp }) {
+  const seconds = Number(ts)
+  if (seconds > 0) return new Date(seconds * 1000).toISOString()
+  return Number.isFinite(Date.parse(timestamp)) ? timestamp : ""
+}
+
+/**
+ * `source` is a frame or a recorded message, `body` its normalized content.
+ * Only creatures have a `senderId`; `quote` (`{ sender, sender_id, text }`)
+ * tells how the message begins that this one answers.
+ */
+export function channelRow(source, body, id) {
+  return {
+    id,
+    ...(source.message_id != null ? { message_id: source.message_id } : {}),
+    role: "channel",
+    sender: source.sender || "",
+    senderId: source.sender_id || "",
+    ...body,
+    replyTo: source.reply_to || "",
+    quote: source.quote || null,
+    timestamp: timeOf(source),
+  }
+}

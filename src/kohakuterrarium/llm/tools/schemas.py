@@ -653,7 +653,7 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
         "properties": {
             "channel": {
                 "type": "string",
-                "description": "Channel name (must be wired as outgoing for the caller).",
+                "description": "A channel you may send on, as listed in your prompt.",
             },
             "message": {
                 "type": "string",

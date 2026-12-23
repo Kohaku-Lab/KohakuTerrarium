@@ -1,11 +1,13 @@
 """Keeps tests out of the operator's real configuration and login folders.
 
-:func:`refuse_writes` stops a write of this process before it happens. The
+:func:`refuse_writes` stops a write of this process before it happens;
+:func:`child_environment` keeps the processes it starts out of there. The
 snapshots find what a child process or a native library wrote; they open no file.
 """
 
 import ctypes
 import os
+from collections.abc import Mapping
 from pathlib import Path
 
 REAL_HOME = Path(os.environ.get("KT_TEST_REAL_HOME", Path.home()))
@@ -54,6 +56,23 @@ def refuse_writes(event: str, args: tuple) -> None:
                 f"a test tried to change {os.fsdecode(path)!r} in the operator's "
                 "real home; let the code follow KT_CONFIG_DIR or HOME"
             )
+
+
+def child_environment(given: Mapping | None, own: Path) -> Mapping | None:
+    """The environment for a child process: what the test gave, but a child that would
+    find the operator's home gets the test's home and KT folder (else ``own``)."""
+    env = os.environ if given is None else given
+    home = env.get("USERPROFILE" if os.name == "nt" else "HOME")
+    config = env.get("KT_CONFIG_DIR") or home and Path(home, ".kohakuterrarium")
+    changed = {}
+    if not home:
+        for name in ("HOME", "USERPROFILE"):
+            if name in os.environ:
+                changed[name] = os.environ[name]
+    if not config or _protected(config):
+        mine = os.environ.get("KT_CONFIG_DIR")
+        changed["KT_CONFIG_DIR"] = str(own) if not mine or _protected(mine) else mine
+    return {**env, **changed} if changed else given
 
 
 def _protected(path: str | bytes | os.PathLike) -> bool:

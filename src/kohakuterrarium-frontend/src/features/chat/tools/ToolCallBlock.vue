@@ -16,6 +16,7 @@
       <span v-if="tc.notStarted" class="text-[11px] text-warm-500 dark:text-warm-400 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="text-[10px] text-warm-500 dark:text-warm-400 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
+      <button v-if="showScreen" type="button" class="i-carbon-screen text-sm shrink-0 text-iolite hover:opacity-70" :title="t('chat.call.screen')" :aria-label="t('chat.call.screen')" data-testid="tool-screen" @click.stop="openScreen()" @keydown.stop />
       <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
@@ -137,6 +138,7 @@ import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
+import { useScreenLink, worksAtScreen } from "./screenLink.js"
 
 const props = defineProps({
   tc: { type: Object, required: true },
@@ -151,6 +153,8 @@ const messageTab = inject("messageTab", null)
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
 const openFile = useFileLinks()
+const openScreen = useScreenLink()
+const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))
 const shownMedia = useMediaParts()
 const argPieces = computed(() => toolArgPieces(props.tc))
 // The shared platform-origin seam (installed by the host) owns the origin

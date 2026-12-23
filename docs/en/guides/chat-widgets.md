@@ -34,6 +34,14 @@ This guide covers:
 4. [What the canvas shows](#what-the-canvas-shows)
 5. [For package authors](#for-package-authors)
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Files |
+|---|---|---|---|
+| Switch inline UI or the canvas on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.declarative`, `ui.apps` | `/plugin` | |
+| Default for every new session | Settings → **Tools & Plugins** | | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+
 ## Presenting your answer
 
 With either plugin on and a client that can draw it, the system prompt gets a
@@ -278,9 +286,9 @@ the one tool, in every client.
 
 ## What the canvas shows
 
-The canvas holds **pearls** and the chat widgets the user opens there with "Open
-in canvas". A pearl is something a creature made, kept in the session with every
-version:
+The canvas holds **pearls**, which a creature made and the session keeps with every version, and the
+chat widgets the user opens there with "Open in canvas". What the user can do with them is in
+[Canvas](canvas.md).
 
 | Kind | Made by |
 |---|---|
@@ -289,20 +297,17 @@ version:
 | `code` | `canvas`: code or other plain text |
 | `image` | `canvas` with the `path` of a file, or image generation; an image generated from one that a pearl holds is that pearl's next version |
 
-Each version has a card in the chat, except pictures that the message shows
-itself. The canvas header lists the versions; an earlier one can be
-compared with the latest, or restored, which adds it as a new version. The
-canvas opens by itself only for the first pearl and only when the side is free,
-and what was open is open again after a reload.
+Each version has a card in the chat, except pictures that the message shows itself. A code block becomes
+a pearl of its creature when the user opens it in the canvas: an HTML block a page, a Markdown block a
+document. The changes of `write`, `edit` and `multi_edit` show in the tool block.
 
-A document is drawn as the chat draws Markdown, or shown as source; code has
-line numbers and the colours of the language its title names (`rate.py`).
+A user's change of a pearl wakes nobody. With the user's next message the creature reads one line that says
+which pearl changed and how much, with the changed lines when they are short.
 
-Code blocks stay in the chat until the user chooses "Open in canvas": the block
-is then a pearl of that creature, an HTML block a page and a Markdown block a
-document. The changes of `write`, `edit` and `multi_edit` show in the tool
-block. `##canvas##` / `##artifact##` markers in assistant
-text are shown too; they are deprecated.
+The creature reads which pearl and version a place the user points at is in, where the element is in the page,
+its text, and the lines or the area in percent. What comes from the pearl is marked as untrusted.
+
+`##canvas##` / `##artifact##` markers in assistant text are shown too; they are deprecated.
 
 ## For package authors
 

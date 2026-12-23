@@ -8,7 +8,8 @@ const PLAIN_CHANGES = ["data", "replaced", "updated"]
 export function changeText(change, t) {
   const kind = change?.kind || "made"
   if (kind === "edited") {
-    const n = Number(change.edits) || 1
+    const n = Number(change.edits)
+    if (!n) return t("pearl.change.changed")
     return n === 1 ? t("pearl.change.editedOne") : t("pearl.change.edited", { n })
   }
   if (kind === "restored") {

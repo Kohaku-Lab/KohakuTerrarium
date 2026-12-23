@@ -25,6 +25,18 @@ Gem 看得到你 KT 裡的每個工作階段和每個專案，以後新增的也
 Gem 住在 KT server 裡（`kt serve`、`kt web` 或桌面應用程式）。server 停了它就停；再次啟動時
 它會繼續，中間錯過的時間合成一次醒來，並告訴它晚了多久。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 設定一隻 Gem | 側邊欄的 **Gem** 那一行 → **設定一隻** | | `kt gem new <name> --for "<what>"` |
+| 看牠的日記與清單 | 牠那一行 → **日記**、**清單** | | `kt gem diary <name>`、`kt gem work <name>` |
+| 和牠聊天 | 牠那一行 → **聊天** | | `kt gem open <name>` |
+| 叫醒牠，或讓牠今天休息 | 牠那一行 → **現在醒來**、**今天休息** | | `kt gem wake <name>`、`kt gem rest <name>` |
+| 改模型、節奏、時間或安靜時段 | 牠那一行 → **設定** | | `kt gem set <name> <key>=<value>` |
+| 從聊天軟體聯絡牠 | 牠那一行 → **設定** → **聊天軟體** | | `kt gem connect <name>`、`kt gem chat <name>` |
+| 移除 | 牠那一行 → **設定** → **移除** | | `kt gem remove <name>` |
+
 ## 什麼時候醒來
 
 永遠有下一次，最晚在隔天。節奏決定平常的時間：
@@ -67,7 +79,7 @@ Gem 得到的結果一定寫在日記裡。KT 開著或留在系統匣時，允�
 
 ## 在 Discord 裡
 
-*3.0 新增。* 可以在 Discord 裡和 Gem 說話，用的是你自己的機器人。Discord 支援由 `kt-biome`
+可以在 Discord 裡和 Gem 說話，用的是你自己的機器人。Discord 支援由 `kt-biome`
 提供（`kt install @kt-biome`）。
 
 ```
@@ -112,7 +124,7 @@ KT 關著時你寫的話，啟動後會讀到。模型連不上時，機器人�
 
 ## 在 Telegram 裡
 
-*3.0 新增。* Telegram 支援也由 `kt-biome` 提供。連線由你的電腦向外建立，不需要公開的位址。
+Telegram 支援也由 `kt-biome` 提供。連線由你的電腦向外建立，不需要公開的位址。
 
 ```
 kt gem connect Ruby --app telegram

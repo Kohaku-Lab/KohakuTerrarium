@@ -3786,6 +3786,26 @@ class TestWireTriggerNotifications:
         finally:
             await agent.stop()
 
+    async def test_the_notice_of_a_message_in_parts_carries_its_text(self, make_agent):
+        from kohakuterrarium.core.events import TriggerEvent
+
+        agent = make_agent()
+        await agent.start()
+        try:
+            parts = [
+                {"type": "text", "text": "look at this"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}},
+            ]
+            context = {"channel": "team", "sender": "human", "raw_content": parts}
+            evt = TriggerEvent(type="channel_message", content=parts, context=context)
+            agent.trigger_manager.on_trigger_fired("trigger_xyz", evt)
+            shown = evt.notice.metadata["content"]
+            assert isinstance(shown, str)
+            assert shown.startswith("look at this\n[")
+            assert "base64" not in shown
+        finally:
+            await agent.stop()
+
     async def test_a_trigger_fired_while_idle_shows_as_its_turn_starts(
         self, make_agent
     ):
@@ -3799,6 +3819,30 @@ class TestWireTriggerNotifications:
             await agent._process_event(evt)
             fired = agent._recorder.activities_of_type("trigger_fired")
             assert [a.detail.split("]")[0] for a in fired] == ["[trigger_idle"]
+        finally:
+            await agent.stop()
+
+    async def test_the_notice_of_a_message_with_parts_is_text(self, make_agent):
+        picture = "data:image/png;base64," + "A" * 5000
+        raw = [
+            {"type": "text", "text": "hello team"},
+            {"type": "image_url", "image_url": {"url": picture}},
+        ]
+        agent = make_agent()
+        await agent.start()
+        try:
+            evt = TriggerEvent(
+                type="channel_message",
+                content=raw,
+                context={"channel": "c1", "sender": "human", "raw_content": raw},
+            )
+            agent.trigger_manager.on_trigger_fired("trigger_c1", evt)
+            shown = evt.notice.metadata["content"]
+            assert shown.startswith("hello team\n")
+            assert "AAAA" not in shown
+            quiet = TriggerEvent(type="timer", content="tick", context={})
+            agent.trigger_manager.on_trigger_fired("trigger_t", quiet)
+            assert quiet.notice.metadata["content"] == ""
         finally:
             await agent.stop()
 

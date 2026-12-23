@@ -15,6 +15,16 @@ Plugins modify the connections between controller, tools, sub-agents, and LLM, n
 
 Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/patterns.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line, files |
+|---|---|---|---|
+| Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | `/plugin` | |
+| Default for every new session | Settings → **Tools & Plugins** | | |
+| Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | `/module` | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
+
 ## When to write a plugin vs a tool vs a module
 
 - A *tool* is a thing the LLM can call by name.
@@ -74,7 +84,7 @@ Lower priority runs earlier. Pick your plugin's priority to slot it correctly.
 
 ## Lifecycle hooks
 
-Subclass `BasePlugin` and implement any of these hooks. All are async unless noted.
+Subclass `BasePlugin` and implement any of these hooks. The `pre_*`, `post_*` and `on_*` hooks are async unless noted, the others are not.
 
 | Hook | Signature | Effect |
 |---|---|---|
@@ -91,7 +101,7 @@ Subclass `BasePlugin` and implement any of these hooks. All are async unless not
 | `post_subagent_run(result, **kwargs)` | return result or `None` | Replace sub-agent result |
 | `contribute_commands()` | return `dict[name, BaseCommand]` | Add controller `##command##` handlers |
 | `contribute_termination_check()` | return callable or `None` | Vote on whether the run should stop |
-| `get_tool_visibility(context)` | return `ToolVisibility \| None` | Restrict the tool catalog the model sees, in native schemas and in the prompt (`allowed_tools` / `allowed_subagents`; `None` = unrestricted) |
+| `get_tool_visibility(context)` | return `ToolVisibility \| None` | Restrict the tool catalog the model sees, in native schemas and in the prompt (`allowed_tools` / `allowed_subagents`, `None` = unrestricted; `hidden_tools` hides only the named ones) |
 | `contribute_tools()` | return `list[BaseTool]` | Add tools that exist while the plugin is enabled |
 
 `pre_tool_execute` / `post_tool_execute` receive keyword arguments that
@@ -296,9 +306,9 @@ A `pre_llm_call` plugin that retrieves relevant past events and prepends them to
 
 ## Built-in runtime plugins
 
-Four cross-cutting concerns ship as ordinary plugins. None of them
-have any special status in the framework; they use the same hooks
-your own plugins do. Full reference:
+Cross-cutting concerns ship as ordinary plugins. None of them has a
+special status in the framework; they use the same hooks your own
+plugins do. Full reference:
 [reference/builtin-plugins](../reference/builtin-plugins.md).
 
 | Name | Kind | Hooks | Use |
@@ -365,10 +375,10 @@ Sandbox declares a **capability profile** for an agent:
 | Profile     | fs read | fs write | network | syscall |
 |-------------|---------|----------|---------|---------|
 | `PURE`      | deny    | deny     | deny    | pure    |
-| `READ_ONLY` | broad   | deny     | default | fs      |
-| `WORKSPACE` | default | workspace | allow  | fs      |
-| `NETWORK`   | deny    | deny     | allow   | default |
-| `SHELL`     | default | workspace | allow  | shell  |
+| `READ_ONLY` | broad   | deny     | deny    | fs      |
+| `WORKSPACE` | broad   | workspace | allow  | fs      |
+| `NETWORK`   | deny    | deny     | allow   | pure    |
+| `SHELL`     | broad   | workspace | allow  | shell  |
 
 Each axis is also overridable individually (`fs_read: deny`,
 `fs_write: workspace`, `network: allow`, …) and the plugin accepts
@@ -512,34 +522,42 @@ See [Packages](packages.md).
 
 When multiple plugins implement the same hook:
 
-- `pre_*` hooks run in registration order; the first to return a non-`None` value wins.
-- `post_*` hooks run in registration order, each receiving the previous plugin's output.
-- Fire-and-forget hooks all run (errors are logged, not raised).
+- They run by `priority`, lowest first; plugins of the same priority in the order of the config.
+- Each `pre_*` hook gets the value the plugin before it returned, and each `post_*` hook the
+  previous plugin's result. Returning `None` keeps the value.
+- Fire-and-forget hooks all run.
+- An error in a hook is logged and the plugin skipped for that call; only `PluginBlockError`
+  from a `pre_*` hook stops it.
 
 Raising `PluginBlockError` from any `pre_*` hook short-circuits the operation for all subsequent plugins.
 
 ## Testing plugins
 
 ```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
+from kohakuterrarium import Agent
+from kohakuterrarium.testing.llm import ScriptedLLM
 
-env = (
-    TestAgentBuilder()
-    .with_llm_script(["[/bash]@@command=rm -rf /\n[bash/]", "Stopped."])
-    .with_builtin_tools(["bash"])
-    .with_plugin(ToolGuard(deny_patterns=["rm -rf /"]))
-    .build()
-)
-await env.inject("cleanup")
-assert any("Blocked" in act[1] for act in env.output.activities)
+async def test_guard(tmp_path):
+    (tmp_path / "config.yaml").write_text(
+        "name: guarded\nsystem_prompt: test\ntool_format: bracket\n"
+        "input: {type: none}\ntools: [{name: bash}]\n"
+    )
+    llm = ScriptedLLM(["[/bash]\n@@command=rm -rf /\n[bash/]", "Stopped."])
+    agent = await Agent.build(tmp_path, llm=llm, plugins=[ToolGuard(["rm -rf /"])])
+    async with agent:
+        await agent.run("clean up")
+    assert "Blocked by tool_guard" in str(llm.call_log[-1])
 ```
+
+`ScriptedLLM` answers from a script; `call_log` holds the messages of every request, so the
+last one shows what the model read after the block.
 
 ## Troubleshooting
 
 - **Plugin class not found.** Check `class` (not `class_name`; plugins use `class`). The config loader accepts both, but the package manifest uses `class`.
 - **Hook never fires.** Confirm the hook name; typos in `pre_llm_call` vs `pre_tool_execute` silently do nothing.
 - **`PluginBlockError` raised but call still executes.** The error was raised from a `post_*` hook. Use `pre_tool_execute` to block.
-- **Order-sensitive stacking misbehaves.** `pre_*` hooks run in registration order; rearrange the `plugins:` list in config.
+- **Order-sensitive stacking misbehaves.** Hooks run by `priority`; change it, or for equal priorities the order of the `plugins:` list.
 
 ## See also
 

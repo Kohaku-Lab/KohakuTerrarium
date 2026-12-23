@@ -318,7 +318,6 @@ export default {
   "settings.backends.name": "プロバイダー名",
   "settings.backends.backendType": "バックエンドの種類",
   "settings.backends.baseUrl": "ベース URL",
-  "settings.backends.deleteConfirm": "このプロバイダーを削除しますか？",
   "settings.backends.providerName": "プロバイダーの識別名",
   "settings.backends.providerNameHint":
     "プロバイダー固有のツールが照合に使う互換キーです。既定はプロバイダー名です。「codex」にすると、自分のエンドポイントで Codex 互換ツールを使えます。",
@@ -1360,8 +1359,11 @@ export default {
   "cluster.settings.disconnected": "{node} を切断しました",
   "cluster.settings.block": "ブロック",
   "cluster.settings.blockConfirm":
-    "{node} をブロックしますか？ ブロックを解除するまで再び参加できません。",
+    "{node} をブロックしますか？ ブロックを解除するまで、このマシンは別の名前でも参加できません。",
   "cluster.settings.blocked": "{node} をブロックしました",
+  "cluster.settings.isBlocked": "ブロック中",
+  "cluster.settings.unblock": "ブロック解除",
+  "cluster.settings.unblocked": "{node} のブロックを解除しました",
   "cluster.settings.spawnClient": "クライアントを起動…",
   "cluster.settings.rotateToken": "ペアリングトークンを更新",
   "cluster.settings.rotateConfirm":
@@ -1535,6 +1537,7 @@ export default {
   "shell.tab.closeRight": "右側のタブを閉じる",
   "shell.tab.moveToWindow": "新しいウィンドウに移す",
   "shell.tab.dashboardLocked": "ダッシュボードのタブは閉じられません",
+  "shell.tab.suffix.talk": "チャット",
   "shell.tab.suffix.watch": "監視",
   "shell.tab.suffix.creature": "クリーチャー",
   "shell.tab.suffix.module": "モジュール",

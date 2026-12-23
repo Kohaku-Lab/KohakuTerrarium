@@ -1,0 +1,34 @@
+import { expect, it } from "vitest"
+
+import { channelRow } from "./channelRow"
+
+it("makes the same row of a live frame and of a recorded message", () => {
+  const quote = { sender: "human", sender_id: "", text: "Who?" }
+  const source = { message_id: "m2", sender: "ann", sender_id: "ann_1", reply_to: "m1", quote }
+  const body = { content: "me" }
+  const row = channelRow({ ...source, ts: 1766512646.5 }, body, "x")
+  expect(row).toEqual({
+    id: "x",
+    message_id: "m2",
+    role: "channel",
+    sender: "ann",
+    senderId: "ann_1",
+    content: "me",
+    replyTo: "m1",
+    quote,
+    timestamp: new Date(1766512646500).toISOString(),
+  })
+})
+
+it("takes the time as text without seconds, and none that is no time", () => {
+  const timeOf = (source) => channelRow(source, {}, "x").timestamp
+  expect(timeOf({ timestamp: "2026-12-23T17:57:26.892823" })).toBe("2026-12-23T17:57:26.892823")
+  expect(timeOf({ timestamp: "t" })).toBe("")
+  expect(timeOf({})).toBe("")
+})
+
+it("shows an old message without these fields as one without a quote", () => {
+  const row = channelRow({ sender: "human" }, { content: "old" }, "x")
+  expect(row).toMatchObject({ senderId: "", replyTo: "", quote: null })
+  expect(row).not.toHaveProperty("message_id")
+})

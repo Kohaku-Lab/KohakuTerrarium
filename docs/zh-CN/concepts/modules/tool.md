@@ -27,7 +27,8 @@ tags:
 
 - 一个 **名称** 与简短描述（自动插入 system prompt）
 - 一份 **args schema**（`parameters`），相容于 JSON Schema
-- 一个非同步 **`execute(args, context)` → `ToolResult`**- 一种 **执行模式**：`direct`（预设）、`background` 或 `stateful`
+- 一个非同步 **`execute(args, context)` → `ToolResult`**
+- 一种 **执行模式**：`direct`（预设）、`background` 或 `stateful`
 - 可选的 **完整文件**（`get_full_documentation()`），透过 `info` 框架命令按需加载
 
 执行模式：
@@ -36,21 +37,37 @@ tags:
 - **Background**：提交后立即返回；结果会在之后的事件中送达。
 - **Stateful**：跨多轮互动；像 generator 一样的工具，可产出中间结果供 Agent 响应。
 
+### 取消与结清
+
+对 executor 拥有的工具，`await executor.cancel(job_id)` 返回是否发出了取消请求。它不会等工具结束，也不会等结果到达控制器。未知或已完成的任务返回 `False`。
+
+有三个不同的界线：
+
+1. **已请求取消。** 任务已被要求停止。在它运行或做异步清理期间，job 仍是 `RUNNING`；它仍出现在运行中 job 的查询里，并挡住切换分支、修改与重新生成。
+2. **运行已结清。** 工具已返回，或取消已展开完毕。executor 记录它的终结状态与结果。取消生效时得到 `CANCELLED` 与 `JobResult.cancelled=True`，包括任务第一次运行之前的取消。压下取消的工具则保留它实际的成功或错误结果。
+3. **完成交接已结清。** 要送达的结果已经过它的完成所有者，而且 agent 等待中或进行中的输入处理已经结束。交接期间仍不能切换历史分支、修改或重新生成。当前分支上的一般输入，依平常的规则仍可接受。
+
+声明为后台的工具，与运行中转为后台的直接工具，有相同的取消结果。前者由 executor 拥有完成的送达，后者由转后台的 handle 拥有；两者只会有其一，不会为同一个结果各通知一次。关闭控制器通知的工具不需要反馈回合。
+
+`executor.wait_for(job_id)` 等待的是运行，不是控制器取用结果。取消是协作式的，不会还原外部的副作用。因此，不返回或不结束取消的工具会一直挡住那些历史操作。直接工具调用被中断之后，下一回合也会等到它的结果能与该调用配对；再一次中断可以撤回那个等待中的回合。结果结清失败时，新回合会拒绝运行，而不是发送不完整的对话。这份契约不保证崩溃安全的运行，也不保证外部副作用恰好发生一次。
+
 ## 我们怎么实现它
 
-工具会注册到 `Registry`（`core/registry.py`）。控制器的 stream parser 会在工具区块结束时侦测到它，并立刻调用 `Executor.submit_from_event(...)`。executor 会建立 `asyncio.Task`；多个工具可平行执行。
+工具会注册到 `Registry`（`core/registry.py`）。控制器的 stream parser 会在工具块结束时检测到它，并立刻调用 `Executor.submit_from_event(...)`。executor 会创建 `asyncio.Task`；多个工具可并行运行。
 
-每次工具执行都会收到一个 `ToolContext`，其中带有：
+在原生工具调用模式下，provider 还会收到每个已注册工具的结构化 schema。Provider-native 工具不经 executor 运行，而是作为原生能力交给 provider。
+
+每次工具运行都会收到一个 `ToolContext`，其中带有：
 
 - 生物的工作目录；
 - 会话（记忆、私有频道）；
 - 环境（共享频道，如果有的话）；
 - 文件防护（先读后写、路径安全）；
 - 文件读取状态（用于去重）；
-- Agent 名称；
+- agent 名称；
 - job store（让 `wait` / `read_job` 框架命令能找到这个工具的作业）。
 
-内建工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜寻（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在生态瓶的每只生物上）。
+内置工具包含 shell（`bash`）、Python（`python`）、文件操作（`read`、`write`、`edit`、`multi_edit`）、搜索（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通讯（`send_message`）、记忆（`memory`、`search_history`）、内省（`info`、`stop_task`）、provider-native 媒体（使用 Codex 登录时的 `image_gen`），以及图管理（`group_add_node`、`group_channel`、`group_wire`、…；注册在生态瓶的每只生物上）。
 
 ## 因此你可以做什么
 

@@ -420,12 +420,14 @@ export const terrariumAPI = {
     return data
   },
 
-  async sendToChannel(id, channelName, content, sender = "human") {
+  /** `replyTo` is the id of the message in the channel that this one answers. */
+  async sendToChannel(id, channelName, content, sender = "human", replyTo = null) {
     const { data } = await api.post(
       `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(channelName)}/send`,
       {
         content,
         sender,
+        ...(replyTo ? { reply_to: replyTo } : {}),
       },
     )
     return data
@@ -1525,8 +1527,11 @@ export const settingsAPI = {
     invalidateProviderModels(backend?.name)
     return data
   },
-  async deleteBackend(name) {
-    const { data } = await api.delete(`/settings/backends/${name}`)
+  /** Delete a user's provider, with `presets` its presets too; the answer says what lost its model. */
+  async deleteBackend(name, { presets = false } = {}) {
+    const { data } = await api.delete(`/settings/backends/${encodeURIComponent(name)}`, {
+      params: { presets },
+    })
     invalidateProviderModels(name)
     return data
   },

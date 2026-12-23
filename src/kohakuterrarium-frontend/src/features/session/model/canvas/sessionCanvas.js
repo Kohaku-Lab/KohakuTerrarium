@@ -14,6 +14,7 @@ import { canvasEntries } from "@/features/session/model/canvas/canvasEntries"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { localKey, pearlKey, usePearlStore } from "@/features/canvas/store/pearls"
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 
 const KEY = Symbol("kt-session-canvas")
 const RELOAD_DELAY_MS = 120
@@ -61,11 +62,15 @@ export function provideSessionCanvas(ctx, { phone }) {
     show(pearl ? pearl.key : localKey(`widget:${widgetId}`))
   }
 
+  /** Whether the session takes messages and changes. */
+  const isLive = computed(() => {
+    const session = ctx.instance.value
+    return !!session && session.state !== "paused" && session.is_live !== false
+  })
+
   /** Whether an earlier version of `pearl` can be made the newest one now. */
   function canRestore(pearl) {
-    const session = ctx.instance.value
-    if (!session || session.state === "paused" || session.is_live === false) return false
-    return !ctx.chat._browsedBranchByTab?.[tabOf(pearl.creature)]
+    return isLive.value && !ctx.chat._browsedBranchByTab?.[tabOf(pearl.creature)]
   }
 
   /**
@@ -95,6 +100,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     select,
     show,
     showWidget,
+    isLive,
     canRestore,
     tabOf,
   }
@@ -106,6 +112,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     open: (creature, pearlId, versionId) => show(pearlKey(creature, pearlId), versionId),
   })
   openWhenFirst(ctx, canvas, loadPearls(ctx, pearls, tabOf), phone)
+  showWanted(ctx, canvas)
   watch(
     () => locals.lastPinned,
     (pinned) => {
@@ -178,6 +185,22 @@ function loadPearls(ctx, pearls, tabOf) {
   onBeforeUnmount(() => clearTimeout(timer))
   return computed(
     () => creatures.value.length > 0 && creatures.value.every(({ name }) => pearls.lists[name]),
+  )
+}
+
+/** Show the pearl that somewhere else was chosen to be seen in this session. */
+function showWanted(ctx, canvas) {
+  const wanted = useWantedPearl()
+  watch(
+    () => canvas.settled.value && wanted.bySession[ctx.sessionId.value],
+    (wish) => {
+      if (!wish) return
+      wanted.want(ctx.sessionId.value, null)
+      const found = canvas.pearls.pearls.filter((pearl) => pearl.pearl_id === wish.pearlId)
+      const pearl = found.find((one) => one.creature === wish.creature) || found[0]
+      if (pearl) canvas.show(pearl.key)
+    },
+    { immediate: true },
   )
 }
 

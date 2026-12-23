@@ -56,6 +56,13 @@ def _folder_before_upgrade(artifacts: Path) -> Path | None:
     return older if older.parent == real_path(artifacts).parent else None
 
 
+def has_artifacts(session_path: Path) -> bool:
+    """Whether the session file has artifacts, its own or those from before an upgrade."""
+    artifacts = artifacts_folder(session_path)
+    older = _folder_before_upgrade(artifacts)
+    return artifacts.is_dir() or (older is not None and older.is_dir())
+
+
 def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
     """Resolve an existing artifact without allowing traversal or symlink escapes.
 

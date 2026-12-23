@@ -2035,6 +2035,35 @@ describe("chat store — interrupted task handling", () => {
     expect(tool.jobId).toBe("job_x")
   })
 
+  it("answers a channel message, and remembers the first unread one of a closed channel", async () => {
+    const chat = useChatStore()
+    chat._instanceGraphId = "graph_1"
+    chat.activeTab = "main"
+    chat.tabs = ["main", "ch:team"]
+    chat.messagesByTab = { main: [], "ch:team": [] }
+    const { terrariumAPI } = await vi.importActual("@/platform/api/api")
+    const post = vi.spyOn(terrariumAPI, "sendToChannel").mockResolvedValue({ message_id: "m9" })
+    await chat.send("me", { tab: "ch:team", replyTo: "m1" })
+    expect(post).toHaveBeenCalledWith(
+      "graph_1",
+      "team",
+      [{ type: "text", text: "me" }],
+      "human",
+      "m1",
+    )
+    post.mockRestore()
+
+    const quote = { sender: "human", sender_id: "", text: "Who?" }
+    const frame = { channel: "team", sender: "a", sender_id: "a_1", content: "hi", ts: 1766512646 }
+    chat._handleChannelMessage({ ...frame, message_id: "m1", reply_to: "m0", quote })
+    chat._handleChannelMessage({ ...frame, message_id: "m2" })
+    const [row] = chat.messagesByTab["ch:team"]
+    expect(row).toMatchObject({ message_id: "m1", senderId: "a_1", replyTo: "m0", quote })
+    expect(row.timestamp).toBe(new Date(1766512646000).toISOString())
+    expect(chat.unreadCounts["ch:team"]).toBe(2)
+    expect(chat.firstUnreadByTab["ch:team"]).toBe("m1")
+  })
+
   it("_handleChannelMessage dedupes by message_id via the id set", () => {
     const chat = useChatStore()
     chat.messagesByTab = { "ch:tasks": [] }

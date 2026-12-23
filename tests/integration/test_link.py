@@ -149,7 +149,22 @@ class TestLink:
             assert "You are claude in" in said and "(privileged)" in said
             assert (await agent.run("wait", "--for", "0"))[1] == "No new messages.\n"
             code, said = await agent.run("read", "--after", str(since))
-            assert said.rstrip().endswith("#plans human: said while it was away")
+            [said_id] = re.findall(
+                r"#plans human (#\w+): said while it was away$", said
+            )
+
+            # It answers just that message; the creatures and it read the quote.
+            code, sent = await agent.run("send", "#plans", "seen", "--reply", said_id)
+            assert (code, sent) == (0, "Sent to #plans.\n")
+            quote = '(in reply to human\'s message: "said while it was away")'
+            await wait_until(
+                lambda: any(quote in str(m["content"]) for m in bob_model.call_log[-1]),
+                interval=0.05,
+            )
+            code, said = await agent.run("read", "--last", "1")
+            assert '(in reply to human: "said while it was away"): seen' in said
+            sent = (await agent.run("send", "#plans", "x", "--reply", "ffffff"))[1]
+            assert "It quotes nothing: there is no message ffffff." in sent
 
             # KT restarts: the same key seats it again, with the same chat.
             await engine.shutdown()

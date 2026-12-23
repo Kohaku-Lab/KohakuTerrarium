@@ -9,11 +9,23 @@ tags:
 
 # Packages
 
-For readers sharing creatures, terrariums, tools, or plugins across projects.
+This page is for installing creatures, tools and plugins that others made, and for making a package of your own.
 
 A KohakuTerrarium package is a directory with a `kohaku.yaml` manifest. It can contain creatures, terrariums, custom tools, plugins, triggers, I/O modules, procedural skills, controller commands, user slash commands, prompt fragments, framework-hint overrides, and LLM presets. `kt install` puts it under `~/.kohakuterrarium/packages/<name>/` and the `@<name>/path` syntax references anything inside it.
 
 Concept primer: [boundaries](../concepts/boundaries.md). Packages are how the framework makes "share reusable pieces" cheap.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Find and install | **Library** → **Browse** | | `kt marketplace search`, `kt install @<name>` |
+| Install from a URL or a folder | **Library** → **Install from source** | | `kt install <url or folder>` |
+| See what is installed | **Library** → **Installed** | In full screen (`ctrl+t`): Settings (`alt+5`) → **Packages** | `kt list` |
+| Update | **Library** → **Installed** → **Update** | | `kt update <name>`, `kt update --all` |
+| Uninstall | **Library** → **Installed** → **Uninstall** | | `kt uninstall <name>` |
+| Change the files of a package | **Library** → **Installed** → **Edit files** | | `kt edit @<package>/creatures/<name>` |
+| Add another marketplace | **Library** → the gear, **Marketplace sources** | | `kt marketplace add` |
 
 ## The official pack: `kt-biome`
 

@@ -35,6 +35,7 @@ import { computed } from "vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import KButton from "@/design/ActionButton.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const auth = useAuthStore()
@@ -77,7 +78,7 @@ const checkedText = computed(() => {
   const at = props.update.checkedAt.value
   if (!at || props.update.status.value === "unmanaged") return ""
   const date = new Date(at)
-  return Number.isNaN(date.getTime()) ? "" : t("software.status.checked", { time: date.toLocaleString() })
+  return Number.isNaN(date.getTime()) ? "" : t("software.status.checked", { time: dateText(date) })
 })
 
 const updateLabel = computed(() => (props.update.form.pinned ? t("software.action.install", { version: props.update.form.pinned }) : t("software.action.update", { version: props.update.target.value })))

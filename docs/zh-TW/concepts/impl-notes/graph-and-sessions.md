@@ -249,7 +249,7 @@ scratchpad、觸發器）。
   recipe 驅動的拓樸重建。
 - `src/kohakuterrarium/terrarium/events.py`：`EngineEvent` 分類、
   `EventFilter`。
-- `src/kohakuterrarium/session/store.py`：協調器使用的
+- `src/kohakuterrarium/session/store/`：協調器使用的
   `SessionStore` API。
 
 ## 另見

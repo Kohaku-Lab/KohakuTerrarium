@@ -209,6 +209,29 @@ class TestHostRelay:
         assert body["hop"] == 1
         assert body["peer"] == "_host"
 
+    async def test_a_resume_that_ends_before_the_refusal_arrives_is_no_loss(self):
+        messenger = _Messenger("_host")
+        starting = {"target-id"}
+
+        async def refuse_then_start(*_args):
+            starting.clear()
+            return {"delivered": False, "error": "target not running"}
+
+        messenger.request = refuse_then_start
+        adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)
+        adapter.set_names(
+            {
+                "source-id": {("graph-a", "worker-a", "source-id")},
+                "target-id": {("graph-a", "worker-b", "target-id")},
+            }
+        )
+        adapter.set_is_starting(starting.__contains__)
+        result = await adapter._dispatch(_msg("worker-a", _body()))
+        assert result == {"delivered": False, "away": True}
+        assert await adapter._dispatch(_msg("worker-a", _body())) == {
+            "delivered": False
+        }
+
     async def test_forged_source_identity_fails_closed(self):
         messenger = _Messenger("_host")
         adapter = TerrariumOutputWireAdapter(SimpleNamespace(_creatures={}), messenger)

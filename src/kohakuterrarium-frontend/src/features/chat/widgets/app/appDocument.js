@@ -7,6 +7,8 @@
  * script, style, font and image loading from bare HTTPS hosts.
  */
 
+import { placePointer } from "./placePointer.js"
+
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 
 /** Keep only bare host names; anything else could widen the policy. */
@@ -141,13 +143,26 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 })();`
 }
 
-/** The full srcdoc: CSP meta first, then the bridge, theme and the app document. */
-export function buildSrcdoc({ html, hosts, init, theme, bridge = true }) {
+/** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
+export function pointerScript() {
+  return `(function(){
+function tell(params){parent.postMessage({jsonrpc:"2.0",method:"kt/pointed",params:params},"*")}
+var pointer=(${placePointer})(document.documentElement,{onPlace:tell,onCancel:function(){tell({cancelled:true})}});
+window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&&m&&m.jsonrpc==="2.0"&&m.method==="kt/point")pointer.set(!!(m.params&&m.params.on))});
+})();`
+}
+
+/**
+ * The full srcdoc: CSP meta first, then the bridge, theme and the app document.
+ * In a `pointable` one the user can point at a place.
+ */
+export function buildSrcdoc({ html, hosts, init, theme, bridge = true, pointable = false }) {
   const head = [
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts))}">`,
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
   ]
+  if (pointable) head.push(`<script>${pointerScript()}</script>`)
   if (bridge) head.push(`<script>${bootstrapScript(init)}</script>`)
   return head.join("") + String(html ?? "")
 }
