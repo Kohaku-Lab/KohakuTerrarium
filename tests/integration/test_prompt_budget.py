@@ -128,6 +128,10 @@ class TestPromptBudget:
             assert not [s.name for s in schemas if s.name.startswith("browser_")]
             assert "browser_" not in prompt and "page_content" not in prompt
 
+            # Its folder is told once, since nothing else in the prompt names it.
+            told = f"Working folder: {reference_workspace.as_posix()}."
+            assert prompt.count(told) == 1
+
             # Solo creature: no graph sections at all.
             assert "Working with the group" not in prompt
             assert "## Your team" not in prompt

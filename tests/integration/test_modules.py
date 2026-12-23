@@ -28,6 +28,7 @@ Each method runs ONE complete workflow end-to-end.
 import asyncio
 import base64
 import json
+import re
 import shutil
 from collections import deque
 from contextlib import closing
@@ -1364,6 +1365,65 @@ class TestModulesIntegration:
             agent.subagent_manager.cleanup(job_id)
             assert job_id not in agent.subagent_manager._tasks
             assert agent.subagent_manager.get_result(job_id) is direct_result
+
+            # ── A task names a file as nobody could open it ──
+            # The creature saw where it is; the sub-agent opens it with its first
+            # call and hears of its folder, and the card shows what was added.
+            deep = tmp_path / "src" / "deep dir" / "设计.py"
+            deep.parent.mkdir(parents=True)
+            deep.write_text("the right one\n", encoding="utf-8")
+            for tool in (GlobTool(), ReadTool()):
+                agent.registry.register_tool(tool)
+                agent.executor.register_tool(tool)
+            reader_cfg = SubAgentConfig(
+                name="reader", description="Reads.", tools=["read"]
+            )
+            agent.subagent_manager.register(reader_cfg)
+            agent.registry.register_subagent("reader", reader_cfg)
+
+            class FollowsTheNote(ScriptedLLM):
+                """Reads the file that the line below its task names."""
+
+                def _find_entry(self, messages):
+                    said = str(messages[-1]["content"])
+                    if found := re.search(r"设计\.py = (.+?)\]", said):
+                        return ScriptEntry(f"[/read]@@path={found[1]}\n[read/]")
+                    return super()._find_entry(messages)
+
+            agent.controller.llm = ScriptedLLM(
+                [
+                    "[/glob]@@pattern=**/*.py\n[glob/]",
+                    "[/reader]\nCheck 设计.py for typos.[reader/]",
+                    "checked",
+                    "all done",
+                ]
+            )
+            reader_llm = FollowsTheNote(["read it"])
+            agent.subagent_manager.llm = reader_llm
+            await agent._process_event(create_user_input_event("have it read"))
+            await _settle(agent, until=lambda: reader_llm.call_count == 2)
+            task = (
+                "Check 设计.py for typos.\n\n[Known files with these names: "
+                "设计.py = src/deep dir/设计.py]"
+            )
+            asked = reader_llm.call_log[0][-1]["content"]
+            assert asked == (
+                f"{task}\n\n[Working folder: {tmp_path.as_posix()}. "
+                "Relative paths start there.]"
+            )
+            assert "the right one" in str(reader_llm.call_log[1][-1]["content"])
+            cards = [
+                row["task"]
+                for row in store.get_events("modules_agent")
+                if row["type"] == "subagent_call"
+            ]
+            assert cards[-1] == task
+            # A path that is right as written gets no line.
+            fine = await agent.subagent_manager.spawn(
+                "reader", "Check src/deep dir/设计.py now.", background=False
+            )
+            assert agent.subagent_manager.get_result(fine) is not None
+            assert "Known files" not in str(reader_llm.call_log[-1][1]["content"])
 
             class MediaReferenceTool(BaseTool):
                 media_policy = MediaPolicy(persist=False, pinned=False)

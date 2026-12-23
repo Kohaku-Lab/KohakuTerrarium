@@ -35,6 +35,8 @@ from kohakuvault import KVault
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.core.known_files.handover import task_note
+from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
@@ -429,6 +431,8 @@ class TestSessionIntegration:
 
         # ---- phase 1: a live agent runs turns against a real store ----
         store = _new_store(session_path, config_path=config_path, agents=["scribe"])
+        (tmp_path / "drafts").mkdir()
+        (tmp_path / "drafts" / "ode.md").write_text("x", encoding="utf-8")
         patched_llm["script"] = [
             f"Hello, I am the scribe.\n\n{INLINE_BLOCK}",
             "[/echo]persisted[echo/]",
@@ -449,6 +453,9 @@ class TestSessionIntegration:
         agent.registry.register_tool(echo)
         agent.executor.register_tool(echo)
         agent.attach_session_store(store)
+        # What a compaction is about to leave out of the conversation.
+        agent.known_files.load([[str(tmp_path / "drafts" / "ode.md"), True]])
+        keep_known_files(agent)
         await agent.start()
         try:
             pin_message(
@@ -1094,6 +1101,10 @@ class TestSessionIntegration:
             assert any(
                 "echoed: persisted" in str(m.get("content", ""))
                 for m in resumed_messages
+            )
+            # Files it knew before the restart are still known by name.
+            assert task_note("end ode.md", resumed_agent.known_files) == (
+                "[Known files with these names: ode.md = drafts/ode.md]"
             )
             # Scratchpad restored exactly.
             assert resumed_agent.session.scratchpad.get("project") == "terrarium"

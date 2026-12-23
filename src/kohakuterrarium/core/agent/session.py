@@ -26,6 +26,7 @@ from kohakuterrarium.core.conversation.continuation import live_branch_path
 from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
+from kohakuterrarium.core.known_files.record import load_known_files
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.modules.plugin.creature import CreatureInfo
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
@@ -176,6 +177,7 @@ class AgentSessionMixin:
             return
         sync_pinned_with_store(self, store)
         self.load_waiting_slips()
+        load_known_files(self)
         if self.environment is not None:
             self.environment.team_notes.bind(store)
         if self.compact_manager:

@@ -1107,9 +1107,9 @@ class TestWorkerSessionResume:
         async with _worker_cluster(
             tmp_path, monkeypatch, "w1", "w2", "w3", autosession=False
         ) as cluster:
-            await self._take_over(cluster, monkeypatch)
+            await self._take_over(cluster, monkeypatch, tmp_path)
 
-    async def _take_over(self, cluster, monkeypatch):
+    async def _take_over(self, cluster, monkeypatch, tmp_path):
         service, workers = cluster.service, cluster.workers
         mirror = cluster.service.mirror
         asked, prepare = [], cluster.sessions_of["w2"]
@@ -1439,10 +1439,12 @@ class TestWorkerSessionResume:
         ]
 
         await self._messages_outlive_workers(
-            cluster, monkeypatch, (alpha, graph_id), (bravo, stays.session_id)
+            cluster, monkeypatch, tmp_path, (alpha, graph_id), (bravo, stays.session_id)
         )
 
-    async def _messages_outlive_workers(self, cluster, monkeypatch, sender, receiver):
+    async def _messages_outlive_workers(
+        self, cluster, monkeypatch, tmp_path, sender, receiver
+    ):
         """What a creature sent to an absent one arrives over new processes of both,
         and they are one team again.
         """
@@ -1469,7 +1471,12 @@ class TestWorkerSessionResume:
             assert result.error is None, result.error
             return result.output
 
-        for number in ("one", "two"):
+        # A file that is named is on the machine of the one who writes.
+        plan = tmp_path / "plans" / "week.md"
+        plan.parent.mkdir()
+        plan.write_text("x", encoding="utf-8")
+        creature.agent.known_files.load([[str(plan), True]])
+        for number in ("one", "two about week.md"):
             sent = await use(GroupSendTool(), to=bravo, message=f"direct {number}")
             assert json.loads(sent)["held_for"] == "w3"
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
@@ -1517,6 +1524,8 @@ class TestWorkerSessionResume:
         wanted = ("direct one", "direct two", "all one", "all two")
         await wait_until(lambda: all(text in read() for text in wanted), timeout=10)
         assert [read().count(text) for text in wanted] == [1, 1, 1, 1]
+        note = f"on another machine, w1. Files there: week.md = {plan.as_posix()}]"
+        assert note in read()
         assert read().index("direct one") < read().index("direct two")
         assert read().index("all one") < read().index("all two")
         await wait_until(
