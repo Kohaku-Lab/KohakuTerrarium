@@ -3,13 +3,16 @@
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import httpx
 
 import kohakuterrarium
+from tests.helpers.session_formats import store_whole
 from tests.helpers.waiting import wait_until_sync
 
 START_LIMIT = 90.0
@@ -21,6 +24,22 @@ def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+def wait_until_free(path: Path) -> None:
+    """Return once the processes that had ``path`` open are gone, their writes included."""
+
+    def is_free() -> bool:
+        try:
+            # Windows renames no file that is open.
+            for file in path.parent.glob(f"{path.name}*"):
+                file.rename(file)
+            with closing(sqlite3.connect(path)) as db:
+                return not db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+        except (sqlite3.OperationalError, OSError):
+            return False
+
+    wait_until_sync(is_free, what=f"{path} to be free", timeout=30)
 
 
 class Kt:
@@ -76,6 +95,19 @@ class Kt:
     def serve(self, *args: str, port: int | None = None) -> "Server":
         """Start ``kt serve`` in the foreground and wait until it answers."""
         return Server(self, args, port or free_port())
+
+    def sessions(self, ending: str) -> list[Path]:
+        """The session files with this ending, copies of other machines included."""
+        found = self.home.rglob(f"*{ending}")
+        return sorted(path for path in found if path.is_file())
+
+    def back_to_format_3(self) -> list[Path]:
+        """Rewrite what is saved as a KT before format 4 left it; nothing may run."""
+        files = self.sessions(".kohakutr")
+        for path in files:
+            wait_until_free(path)
+            store_whole(path)
+        return files
 
 
 class Running:

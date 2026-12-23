@@ -13,8 +13,7 @@ from uuid import uuid4
 
 import pytest
 
-from tests.e2e._kt import Kt, Server, free_port
-from tests.helpers.session_formats import store_whole
+from tests.e2e._kt import Kt, Server, free_port, wait_until_free
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
@@ -22,25 +21,9 @@ pytestmark = pytest.mark.timeout(300)
 TOKEN = "for-this-test"
 
 
-def _sessions(kt: Kt, ending: str) -> list[Path]:
-    return [path for path in kt.home.rglob(f"*{ending}") if path.is_file()]
-
-
-def _is_free(path: Path) -> bool:
-    """Whether the process that had ``path`` open is gone, its last writes included."""
-    try:
-        # Windows renames no file that is open.
-        for file in path.parent.glob(f"{path.name}*"):
-            file.rename(file)
-        with closing(sqlite3.connect(path)) as db:
-            return not db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
-    except (sqlite3.OperationalError, OSError):
-        return False
-
-
 def _destroy_part(path: Path, name: str) -> None:
     """Overwrite the first page of the table or index ``name``."""
-    wait_until_sync(lambda: _is_free(path), what=f"{path} to be free", timeout=30)
+    wait_until_free(path)
     with closing(sqlite3.connect(path)) as db:
         size = db.execute("PRAGMA page_size").fetchone()[0]
         query = "SELECT rootpage FROM sqlite_master WHERE name=?"
@@ -118,16 +101,14 @@ def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path):
         ask(server, "two")
 
     for kt in (host, laptop):
-        [path] = _sessions(kt, ".kohakutr")
-        wait_until_sync(lambda: _is_free(path), what=f"{path} to be free", timeout=30)
-        store_whole(path)
+        assert len(kt.back_to_format_3()) == 1
 
     with host.serve(*options, port=port) as server, join():
         go_on(server)
         assert said(server) == answered("one", "two")
         ask(server, "three")
 
-    [converted] = _sessions(laptop, ".kohakutr-v4")
+    [converted] = laptop.sessions(".kohakutr-v4")
     _destroy_part(converted, "events")
 
     with host.serve(*options, port=port) as server, join():
@@ -135,7 +116,7 @@ def test_an_old_and_then_a_damaged_session_on_a_worker(tmp_path):
         assert said(server) == answered("one", "two", "three")
         ask(server, "four")
 
-    for copy in _sessions(host, ".kohakutr"):
+    for copy in host.sessions(".kohakutr"):
         _destroy_part(copy, "sqlite_autoindex_events_1")
 
     with host.serve(*options, port=port) as server, join():
