@@ -715,7 +715,10 @@ class TestProgCreatureJourney:
             tracing.setattr(
                 _resume_branch_mod, "replay_with_settled_tools", observe_replay
             )
-            resumed_agent, resumed_store = resume_agent(session_path)
+            # Without the image check, which reads the history once more.
+            resumed_agent, resumed_store = resume_agent(
+                session_path, missing_images="ignore"
+            )
         assert replayed_histories == [len(resumed_store.get_events("pilot"))]
         await resumed_agent.start()
         try:
