@@ -103,7 +103,7 @@
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
       <div>
         <span class="ktui-button-wrap" :title="sayBlocked || undefined">
-          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(sayBlocked)" data-test="ktui-submit">{{ text(node.submit || "Submit") }}</el-button>
+          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(sayBlocked)" data-test="ktui-submit">{{ text(node.submit) || t("chat.widget.submit") }}</el-button>
         </span>
       </div>
     </form>

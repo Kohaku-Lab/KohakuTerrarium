@@ -317,7 +317,7 @@ export default {
     "set.workspace.next": "Neues Verzeichnis",
     "set.workspace.pathHint": "Absoluter Pfad; ~ wird auf dem Server aufgelöst.",
     "set.workspace.busy":
-      "Die Kreatur arbeitet – vor dem Wechsel des Verzeichnisses ihren Zug unterbrechen.",
+      "Die Kreatur arbeitet – vor dem Wechsel des Verzeichnisses ihre Runde unterbrechen.",
     "set.workspace.switch": "Wechseln",
     "set.workspace.switched": "Gewechselt zu {path}",
     "set.extensions.title": "Erweiterungen",

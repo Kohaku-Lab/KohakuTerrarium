@@ -36,7 +36,7 @@
           <li v-for="f in files.slice(0, 50)" :key="f.path" class="truncate text-warm-500 dark:text-warm-400">
             {{ f.path }}
           </li>
-          <li v-if="files.length > 50" class="text-warm-400">… {{ files.length - 50 }} more</li>
+          <li v-if="files.length > 50" class="text-warm-400">{{ t("registry.moreFiles", { n: files.length - 50 }) }}</li>
         </ul>
       </div>
     </div>

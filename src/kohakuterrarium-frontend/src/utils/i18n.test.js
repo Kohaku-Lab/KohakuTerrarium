@@ -68,7 +68,7 @@ describe("i18n helpers", () => {
   })
 
   it("falls back to english for unknown locale", () => {
-    expect(translate("fr", "common.home")).toBe("Home")
+    expect(translate("fr", "common.settings")).toBe("Settings")
   })
 
   it("supports german translations and english fallback for missing german keys", () => {

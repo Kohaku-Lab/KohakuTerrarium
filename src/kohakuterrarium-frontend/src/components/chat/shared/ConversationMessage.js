@@ -354,7 +354,7 @@ export default defineComponent({
           (message.triggerUiName && triggerRenderers.get(message.triggerUiName)) ||
           null
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
-          h("strong", `Triggered by ${message.content || "event"}`),
+          h("strong", t("chat.row.triggeredBy", { name: message.content || "event" })),
           renderer
             ? h(renderer.component, { event: message })
             : message.triggerContent
@@ -365,7 +365,9 @@ export default defineComponent({
         content = h("div", { class: "kt-conversation-divider" }, [
           h(
             "span",
-            `${message.kind === "subagent" ? "Sub-agent" : "Tool"} result · ${deliverySummary(message)}`,
+            t(message.kind === "subagent" ? "chat.row.subagentResult" : "chat.row.toolResult", {
+              label: deliverySummary(message),
+            }),
           ),
         ])
       } else {

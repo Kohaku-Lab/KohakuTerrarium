@@ -423,7 +423,7 @@ export default {
     "add.newChannel": "Name des neuen Kanals",
     "add.createChannel": "Kanal anlegen",
     "add.remove": "Entfernen",
-    "add.outputTo": "Schickt das Ergebnis eines Zugs an",
+    "add.outputTo": "Schickt das Ergebnis einer Runde an",
     "add.outputNone": "Niemand",
     "add.inputsFrom": "Bekommt Ergebnisse von",
     "add.noChannels": "Noch keine Kanäle; oben einen anlegen.",

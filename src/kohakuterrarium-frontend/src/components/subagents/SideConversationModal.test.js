@@ -10,7 +10,10 @@ import { terrariumAPI } from "@/utils/api"
 
 const compact = ref(false)
 vi.mock("@/composables/useDensity", () => ({ useDensity: () => ({ isCompact: compact }) }))
-vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (key) => key }) }))
+vi.mock("@/utils/i18n", async (original) => {
+  const { translate } = await original()
+  return { translate, useI18n: () => ({ t: (key, params) => translate("en", key, params) }) }
+})
 const wrappers = []
 const thread = {
   key: "session:root:job",
@@ -69,7 +72,7 @@ it.each([false, true])(
     })
     expect(wrapper.text()).toContain("side answer")
     expect(wrapper.text()).toContain("From root · captured context")
-    expect(wrapper.text()).toContain("chat.side.captured")
+    expect(wrapper.text()).toContain("Captured turn ")
     expect(wrapper.text()).not.toContain("parent private question")
     expect(wrapper.text()).not.toContain("private policy")
     expect(wrapper.text()).toContain("/btw --open job")
