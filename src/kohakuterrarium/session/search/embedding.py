@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 import numpy as np
 
+from kohakuterrarium.core.config.history import history_embedding
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -236,6 +237,21 @@ def _detect_best_provider() -> str:
 def list_embedding_presets() -> dict[str, dict[str, dict[str, Any]]]:
     """Return all available presets grouped by provider."""
     return {"model2vec": MODEL2VEC_PRESETS, "sentence-transformer": ST_PRESETS}
+
+
+def session_embedding(store: Any, config: Any = None) -> dict[str, Any]:
+    """The embedding settings a session is searched with.
+
+    Those its vectors were made with come before those of the creature's config.
+    """
+    try:
+        saved = store.state.get("embedding_config")
+    except Exception as e:
+        logger.warning("Saved embedding settings unreadable", error=str(e))
+        saved = None
+    if isinstance(saved, dict):
+        return saved
+    return history_embedding(config) or {"provider": "auto"}
 
 
 def configured_model(config: Any) -> str:

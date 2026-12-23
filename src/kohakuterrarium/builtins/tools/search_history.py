@@ -19,7 +19,7 @@ from kohakuterrarium.session.search.async_search import (
     live_history_for_store,
 )
 from kohakuterrarium.session.search.brief import excerpt, one_line
-from kohakuterrarium.session.search.embedding import create_embedder
+from kohakuterrarium.session.search.embedding import create_embedder, session_embedding
 from kohakuterrarium.session.search.navigation import (
     MAX_WINDOW_SIDE,
     ContextEvent,
@@ -153,7 +153,9 @@ class SearchHistoryTool(BaseTool):
         if isinstance(history, LiveHistoryIndex):
             store = context.agent.session_store
             config = (
-                await store.run(self._load_embed_config, store, context.agent)
+                await store.run(
+                    session_embedding, store, getattr(context.agent, "config", None)
+                )
                 if mode != "fts"
                 else None
             )
@@ -303,23 +305,6 @@ class SearchHistoryTool(BaseTool):
         if session:
             session._history_index = history
         return history
-
-    def _load_embed_config(self, store: Any, agent: Any) -> dict[str, Any] | None:
-        """Resolve embedding configuration by persistence precedence."""
-        # Persisted state preserves the embedding model used by an existing index.
-        try:
-            saved = store.state.get("embedding_config")
-            if isinstance(saved, dict):
-                return saved
-        except (KeyError, Exception):
-            pass
-
-        if agent and hasattr(agent, "config"):
-            memory_cfg = getattr(agent.config, "memory", None)
-            if isinstance(memory_cfg, dict) and "embedding" in memory_cfg:
-                return memory_cfg["embedding"]
-
-        return {"provider": "auto"}
 
 
 def _neighbour(event: ContextEvent) -> str:

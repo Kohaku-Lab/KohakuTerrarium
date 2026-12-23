@@ -51,39 +51,6 @@ class TestLiveStoreForPath:
         assert s is None
 
 
-# ── _resolve_embed_config ─────────────────────────────────────
-
-
-class TestResolveEmbedConfig:
-    def test_from_store_state(self, tmp_path):
-        store = _store(tmp_path)
-        try:
-            store.state["embedding_config"] = {"provider": "x"}
-            out = mem_mod._resolve_embed_config(store, None)
-            assert out == {"provider": "x"}
-        finally:
-            store.close()
-
-    def test_from_live_agent_config(self, tmp_path):
-        store = _store(tmp_path)
-        try:
-            agent = SimpleNamespace(
-                config=SimpleNamespace(memory={"embedding": {"provider": "y"}})
-            )
-            out = mem_mod._resolve_embed_config(store, agent)
-            assert out == {"provider": "y"}
-        finally:
-            store.close()
-
-    def test_default(self, tmp_path):
-        store = _store(tmp_path)
-        try:
-            out = mem_mod._resolve_embed_config(store, None)
-            assert out == {"provider": "auto"}
-        finally:
-            store.close()
-
-
 # ── build_embeddings ─────────────────────────────────────────
 
 

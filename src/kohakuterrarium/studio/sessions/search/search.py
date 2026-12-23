@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import SessionError, SessionNotFoundError
-from kohakuterrarium.session.search.embedding import create_embedder
+from kohakuterrarium.session.search.embedding import create_embedder, session_embedding
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.async_search import live_history_for_store
 from kohakuterrarium.session.store import SessionStore
@@ -75,24 +75,6 @@ def build_embeddings(
     )
 
 
-def _resolve_embed_config(store: SessionStore, live_agent: Any) -> dict[str, Any]:
-    """Mirror ``builtins/tools/search_history.py`` config resolution."""
-    embed_config: dict[str, Any] | None = None
-    try:
-        saved = store.state.get("embedding_config")
-        if isinstance(saved, dict):
-            embed_config = saved
-    except (KeyError, Exception):
-        pass
-    if embed_config is None and live_agent and hasattr(live_agent, "config"):
-        memory_cfg = getattr(live_agent.config, "memory", None)
-        if isinstance(memory_cfg, dict) and "embedding" in memory_cfg:
-            embed_config = memory_cfg["embedding"]
-    if embed_config is None:
-        embed_config = {"provider": "auto"}
-    return embed_config
-
-
 def _search_session_sync(
     path: Path,
     *,
@@ -124,7 +106,9 @@ def _search_session_sync(
             if mode == "fts":
                 embedder = None
             else:
-                embed_config = _resolve_embed_config(store, live_agent)
+                embed_config = session_embedding(
+                    store, getattr(live_agent, "config", None)
+                )
                 try:
                     embedder = create_embedder(embed_config)
                 except Exception as e:
@@ -246,7 +230,9 @@ async def search_session_history(
         try:
             history = await live_store.run(live_history_for_store, live_store)
             config = (
-                await live_store.run(_resolve_embed_config, live_store, live_agent)
+                await live_store.run(
+                    session_embedding, live_store, getattr(live_agent, "config", None)
+                )
                 if mode != "fts"
                 else None
             )

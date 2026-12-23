@@ -8,6 +8,8 @@ per the ``CLAUDE.md`` policy on 3rd-party deterministic-test exceptions.
 
 import model2vec
 import numpy as np
+from types import SimpleNamespace
+
 import pytest
 
 from kohakuterrarium.session.search import embedding as emb_mod
@@ -24,6 +26,7 @@ from kohakuterrarium.session.search.embedding import (
     _detect_best_provider,
     _resolve_preset,
     create_embedder,
+    session_embedding,
     list_embedding_presets,
 )
 
@@ -401,3 +404,26 @@ def test_saved_empty_api_embedding_model_uses_default():
     result = create_embedder({"provider": "api", "api_key": "test", "model": None})
     assert isinstance(result, APIEmbedder)
     assert result._model == "text-embedding-3-small"
+
+
+class TestSessionEmbedding:
+    @staticmethod
+    def _store(state):
+        return SimpleNamespace(state=state)
+
+    def test_what_the_vectors_were_made_with_comes_first(self):
+        config = SimpleNamespace(history={"embedding": {"provider": "y"}})
+        store = self._store({"embedding_config": {"provider": "x"}})
+        assert session_embedding(store, config) == {"provider": "x"}
+        assert session_embedding(self._store({}), config) == {"provider": "y"}
+
+    def test_without_any_settings_the_provider_is_chosen(self):
+        assert session_embedding(self._store({})) == {"provider": "auto"}
+
+    def test_an_unreadable_state_leaves_the_config(self):
+        class Broken:
+            def get(self, key):
+                raise RuntimeError("state failed")
+
+        config = SimpleNamespace(history={"embedding": {"provider": "y"}})
+        assert session_embedding(self._store(Broken()), config) == {"provider": "y"}

@@ -107,30 +107,6 @@ class TestSearchSessionHistoryEmbedderFallback:
         assert out["count"] == 0
 
 
-# ── _resolve_embed_config exception path ────────────────────
-
-
-class TestResolveEmbedConfigException:
-    def test_state_get_raises(self, tmp_path):
-        from kohakuterrarium.session.store import SessionStore
-
-        path = tmp_path / "s.kohakutr"
-        store = SessionStore(str(path))
-        try:
-            store.init_meta("s", "agent", "/p", "/w", ["alice"])
-
-            # Replace state.get with raising fn to hit the except branch.
-            def _boom(k):
-                raise RuntimeError("state failed")
-
-            store.state.get = _boom
-            out = mem_mod._resolve_embed_config(store, None)
-            # Falls back to default.
-            assert out == {"provider": "auto"}
-        finally:
-            store.close()
-
-
 # ── _live_store_for_path — agent has session_store with non-matching path ──
 
 

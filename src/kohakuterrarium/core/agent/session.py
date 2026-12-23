@@ -16,6 +16,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_plugin_hook_timing,
     wire_scratchpad_observer,
 )
+from kohakuterrarium.core.config.history import history_embedding
 from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
     capture_agent_context,
@@ -84,11 +85,7 @@ class AgentSessionMixin:
 
         # Save embedding config to session state for search_history tool and resume
         if self.session_store:
-            memory_cfg = getattr(self.config, "memory", None)
-            embed_cfg = (
-                memory_cfg.get("embedding") if isinstance(memory_cfg, dict) else None
-            )
-            if embed_cfg:
+            if embed_cfg := history_embedding(self.config):
                 self.session_store.state["embedding_config"] = embed_cfg
 
         # Get the actual model name from the LLM provider
