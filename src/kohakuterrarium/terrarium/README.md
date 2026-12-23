@@ -69,7 +69,9 @@ terrarium/
 │   ├── coord.py           merge / split coordination, lineage metadata
 │   └── event_copy.py  successor.py  unload.py  observers.py
 ├── resume/                adopt a saved session into a live engine
-│   └── resume.py  manifest.py  workspace.py
+│   ├── resume.py  manifest.py  workspace.py
+│   ├── lost_manifest.py   a manifest for a hand-built team saved without one
+│   └── not_restored.py    warns of objects that a file cannot hold
 ├── recipe/                apply a TerrariumConfig recipe
 │   └── loader.py  apply.py  transaction.py  identity.py  discard.py  remote.py
 ├── tools/                 the group_* tool surface

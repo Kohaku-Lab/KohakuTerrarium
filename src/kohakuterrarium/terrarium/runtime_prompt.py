@@ -308,7 +308,7 @@ def apply_managed_section(agent: Any, content: str) -> None:
     sys_msg = get_system()
     if sys_msg is None or not isinstance(sys_msg.content, str):
         return
-    current = _strip_existing_block(sys_msg.content)
+    current = strip_group_section(sys_msg.content)
     if not content:
         sys_msg.content = current.rstrip()
         return
@@ -316,7 +316,8 @@ def apply_managed_section(agent: Any, content: str) -> None:
     sys_msg.content = current.rstrip() + block
 
 
-def _strip_existing_block(text: str) -> str:
+def strip_group_section(text: str) -> str:
+    """``text`` without the section on the group of a creature."""
     start = text.find(_BEGIN)
     if start < 0:
         return text
