@@ -33,6 +33,7 @@ from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
     SingleFlightLease,
 )
+from kohakuterrarium.core.known_files.record import keep_known_files
 from kohakuterrarium.core.memory.compaction import (
     NOTES_CHARS,
     notes_reserve,
@@ -485,6 +486,8 @@ class CompactManager:
                 terminal_sent = True
                 self._last_compact_time = time.time()
                 return
+
+            keep_known_files(self._agent or self._controller)
 
             # Atomic splice: replace compact zone with summary. Once it
             # begins the round can no longer be cancelled — it either

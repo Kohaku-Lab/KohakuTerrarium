@@ -1,6 +1,11 @@
 <template>
   <div class="settings-pane flex flex-col gap-3 max-w-3xl">
-    <div class="flex items-center gap-2">
+    <div v-if="isCompact" class="flex flex-wrap gap-2">
+      <KButton icon="i-carbon-add" @click="spawnWizardOpen = true">{{ t("cluster.settings.spawnClient") }}</KButton>
+      <KButton icon="i-carbon-renew" :disabled="rotating" @click="onRotateToken">{{ t("cluster.settings.rotateToken") }}</KButton>
+      <KButton icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
+    </div>
+    <div v-else class="flex items-center gap-2">
       <p class="kt-text-caption text-warm-400 mb-0 flex-1">
         {{ t("cluster.popover.title") }}
       </p>
@@ -21,6 +26,8 @@
     <div v-if="!cluster.sites.length && !absent.length" class="kt-v2-card p-4 text-center text-warm-400 italic">
       {{ t("cluster.settings.empty") }}
     </div>
+
+    <MachineCards v-else-if="isCompact" :sites="cluster.sites" :absent="absent" :blocked="blocked" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" />
 
     <div v-else class="overflow-x-auto">
       <table class="w-full text-sm border-collapse min-w-[600px]">
@@ -50,23 +57,7 @@
             </td>
             <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
             <td class="py-2 px-3 text-right">
-              <el-dropdown v-if="site.nodeId !== '_host'" trigger="click" @command="(c) => onRowCommand(c, site)">
-                <button class="kt-text-caption px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite">
-                  <span class="i-carbon-overflow-menu-horizontal" />
-                </button>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item command="disconnect">
-                      <span class="i-carbon-logout mr-1" />
-                      {{ t("cluster.settings.disconnect") }}
-                    </el-dropdown-item>
-                    <el-dropdown-item command="block" :class="'text-coral'">
-                      <span class="i-carbon-block-storage mr-1" />
-                      {{ t("cluster.settings.block") }}
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
+              <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" @command="(command) => onRowCommand(command, site)" />
             </td>
           </tr>
           <tr v-for="machine in absent" :key="`away:${machine.nodeId}`" class="border-b border-warm-100 dark:border-warm-800" :data-test="`site-away-${machine.nodeId}`">
@@ -96,17 +87,22 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import KButton from "@/design/ActionButton.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { machineStatus } from "@/features/cluster/machineStatus"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import SpawnClientWizard from "@/features/settings/lab/SpawnClientWizard.vue"
+import MachineCards from "@/features/settings/lab/machines/MachineCards.vue"
+import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
+import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const cluster = useClusterStore()
 const { t } = useI18n()
+const { isCompact } = useDensity()
 const { awayShort } = useMachineTexts()
 const refreshing = ref(false)
 const rotating = ref(false)

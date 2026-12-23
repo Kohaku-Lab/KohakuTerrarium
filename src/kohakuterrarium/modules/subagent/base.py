@@ -1,6 +1,7 @@
 """Run nested agents with isolated conversations and limited tool access."""
 
 import asyncio
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import datetime
 from typing import Any
@@ -22,6 +23,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.llm.media.reference import session_media_scope, store_media_scope
 from kohakuterrarium.core.jobs.executor import Executor
+from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.output import (
     discard_raw_output_file,
@@ -52,7 +54,11 @@ from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
-from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
+from kohakuterrarium.prompt.aggregator import (
+    aggregate_system_prompt,
+    works_in_folder,
+)
+from kohakuterrarium.prompt.framework_hints import working_folder_line
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import within
@@ -101,6 +107,11 @@ class SubAgent:
         self._usage_offset: dict[str, int] = {}
 
         self._build_tool_context: Any = None
+        # Where its tools work now; the parent may move while it runs.
+        self.working_folder: Callable[[], Any] = lambda: None
+        self._told_folder: str = ""
+        # Everything its own conversation and its parent's named.
+        self.known_files: Any = None
 
         self._session_store: Any = None
         self._parent_name: str = ""
@@ -253,6 +264,11 @@ class SubAgent:
         )
         return result
 
+    @property
+    def task_text(self) -> str:
+        """The task as the sub-agent reads it."""
+        return self._task_text
+
     async def run(self, task: str) -> SubAgentResult:
         """Execute the sub-agent with a task."""
         self._running = True
@@ -340,6 +356,8 @@ class SubAgent:
                 )
             # Admit live messages before spending the next model call.
             self._drain_inbox_into_conversation()
+            if folder := self._new_folder():
+                self.conversation.append("user", f"[{folder}]")
             # Budget exhaustion must be visible to the parent as a failed result.
             if self.iteration_budget is not None:
                 exhausted = self._charge_budget_or_fail(tools_used)
@@ -422,7 +440,20 @@ class SubAgent:
                 )
         else:
             self.conversation.append("system", system_prompt)
-        self.conversation.append("user", task)
+        folder = "" if self._snapshot else self._new_folder()
+        self.conversation.append("user", with_note(task, folder and f"[{folder}]"))
+
+    def _new_folder(self) -> str:
+        """The line about the working folder when the model has not heard of it."""
+        folder = str(self.working_folder() or "")
+        if not folder or folder == self._told_folder:
+            return ""
+        first, self._told_folder = not self._told_folder, folder
+        if first and self._snapshot is not None:
+            return ""
+        if not works_in_folder(self.registry, self.registry.list_tools()):
+            return ""
+        return working_folder_line(folder)
 
     async def _run_single_turn(
         self, native_tool_schemas: Any
@@ -824,6 +855,7 @@ class SubAgent:
                 )
                 if context is not None:
                     context.subagent = self.config.name
+                    context.known_files = self.known_files
                     if context.session is not None:
                         context.session.scratchpad.notes.tool_used(tool_call.name)
                 # Per-call wrapping prevents child hooks from leaking onto shared tools.
@@ -995,8 +1027,9 @@ class SubAgent:
             )
 
     def push_message(self, content: str) -> None:
-        """Queue a live user message without changing task completion semantics."""
+        """Queue a live user message, with a line about known files it names."""
         if content:
+            content = with_note(content, task_note(content, self.known_files))
             self._inbox.put_nowait({"role": "user", "content": content})
 
     def _drain_inbox_into_conversation(self) -> int:

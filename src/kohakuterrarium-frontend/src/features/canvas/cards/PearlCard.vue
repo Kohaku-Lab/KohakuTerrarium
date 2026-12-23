@@ -44,7 +44,9 @@ const shownInPlace = computed(() => props.surface === "chat" && (version.value ?
 const older = computed(() => !!version.value && version.value !== pearl.value.latest)
 const detail = computed(() => {
   const changed = changeText(version.value?.change || props.change, t)
-  return version.value ? `${changed} · ${t("pearl.version", { n: version.value.number })}` : changed
+  if (!version.value) return changed
+  const byYou = version.value.made_by === "user" ? t("pearl.byYou") : ""
+  return [changed, byYou, t("pearl.version", { n: version.value.number })].filter(Boolean).join(" · ")
 })
 </script>
 

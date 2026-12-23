@@ -823,6 +823,46 @@ class TestTerrariumIntegration:
         assert json.loads(helper_send.output)["to"] == helper_id
         assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
 
+        # 6c. a file is named as the lead sees it: a member in the same folder gets
+        # its full path, one elsewhere hears whose folder it is in.
+        lead_agent, helper_agent = engine.get_creature("lead").agent, helper.agent
+        home = Path(lead_agent.executor._working_dir)
+        named = home / "notes" / "plan b.md"
+        named.parent.mkdir(exist_ok=True)
+        named.write_text("x", encoding="utf-8")
+        lead_agent.known_files.load([[str(named), True]])
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+
+        async def sent(text):
+            res = await GroupSendTool()._execute(
+                {"to": "helper", "message": text}, context=ctx
+            )
+            assert res.error is None, res.error
+            assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
+            said = helper_agent.controller.conversation.get_messages()
+            return next(
+                m.get_text_content()
+                for m in reversed(said)
+                if m.role == "user" and text in m.get_text_content()
+            )
+
+        async def moves_to(folder):
+            await wait_until(
+                lambda: helper_agent._processing_task is None,
+                what="the helper to rest",
+            )
+            helper_agent.workspace.set(folder, persist=False)
+
+        await moves_to(home)
+        same = "[Known files with these names: plan b.md = notes/plan b.md]"
+        assert same in await sent("look at plan b.md")
+        await moves_to(elsewhere)
+        there = f"[Files in the folder of lead: plan b.md = {named.as_posix()}]"
+        assert there in await sent("look at plan b.md again")
+        assert "[Files" not in await sent(f"open {named.as_posix()}")
+        assert "[Files" not in await sent("nothing to open")
+
         reporter = await GroupAddNodeTool()._execute(
             {"config_path": str(helper_yaml), "name": "reporter"}, context=ctx
         )

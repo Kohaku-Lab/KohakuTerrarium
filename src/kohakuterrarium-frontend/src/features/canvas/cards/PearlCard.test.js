@@ -16,6 +16,14 @@ const versions = [
     title: "Plan B",
     change: { kind: "edited", edits: 3 },
   },
+  {
+    version_id: "v3",
+    ids: ["v3"],
+    number: 3,
+    title: "Plan B",
+    made_by: "user",
+    change: { kind: "edited" },
+  },
 ]
 const pearl = { pearl_id: "w1", versions, latest: versions[1] }
 
@@ -52,6 +60,7 @@ describe("PearlCard", () => {
     const latest = card({}).wrapper
     expect(latest.text()).toContain("3 changes · Version 2")
     expect(latest.find(".pearl-card-old").exists()).toBe(false)
+    expect(card({ versionId: "v3" }).wrapper.text()).toContain("Changed · you · Version 3")
     const early = card({ pearlId: "w7", versionId: "v9", title: "New", change: { kind: "data" } })
     expect(early.wrapper.text()).toContain("New data")
     expect(early.wrapper.text()).not.toContain("Version")

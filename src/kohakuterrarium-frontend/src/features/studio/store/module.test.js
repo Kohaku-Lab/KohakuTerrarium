@@ -81,21 +81,30 @@ describe("module store — load + derived", () => {
     expect(s.dirty).toBe(true)
   })
 
-  it("setMode + setExecuteBody + setRawSource flip dirty", async () => {
+  it("setMode only changes the view; setExecuteBody and setRawSource flip dirty", async () => {
+    vi.useFakeTimers()
     moduleAPI.load.mockResolvedValueOnce(FIXTURE)
     const s = useStudioModuleStore()
     await s.load("tools", "my_tool")
 
     s.setMode("raw")
     expect(s.mode).toBe("raw")
-    expect(s.dirty).toBe(true)
-
-    s.setMode("simple")
     expect(s.dirty).toBe(false)
+    vi.runAllTimers()
+    expect(localStorage.length).toBe(0)
+
+    s.setRawSource("# edited")
+    expect(s.dirty).toBe(true)
+    vi.runAllTimers()
+    expect(localStorage.length).toBe(1)
+    s.setRawSource(FIXTURE.raw_source)
+    vi.runAllTimers()
+    expect(localStorage.length).toBe(0)
 
     s.setExecuteBody("pass")
     expect(s.executeBody).toBe("pass")
     expect(s.dirty).toBe(true)
+    vi.useRealTimers()
   })
 
   it("patchForm with undefined deletes + cascade-cleans", async () => {

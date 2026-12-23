@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -93,6 +94,43 @@ async def test_the_page_waits_for_the_first_line_of_a_quiet_process(
     assert ws.sent[0]["type"] == "meta"
     assert ws.sent[0]["path"] == str(ktlog.current_log_path())
     assert [frame["text"] for frame in ws.sent[1:]] == ["the first"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="an open file cannot be deleted")
+@pytest.mark.parametrize("when", ["before the page opens", "while it is open"])
+async def test_the_page_goes_on_when_the_log_file_was_deleted(
+    tmp_path, monkeypatch, when
+):
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setattr(ktlog, "_handler", None)
+    monkeypatch.setattr(logging.getLogger("kohakuterrarium"), "handlers", [])
+    log, waits = ktlog.get_logger("kohakuterrarium.attach_test"), []
+    log.warning("old")
+
+    async def wait(_seconds):
+        waits.append(None)
+        if len(waits) == 2:
+            if when == "while it is open":
+                ktlog.current_log_path().unlink()
+            log.warning("new")
+        if len(waits) > 4:
+            raise WebSocketDisconnect()
+
+    monkeypatch.setattr(log_mod.asyncio, "sleep", wait)
+
+    async def accept():
+        pass
+
+    if when == "before the page opens":
+        ktlog.current_log_path().unlink()
+    ws = _FakeWebSocket()
+    ws.accept = accept
+    try:
+        await log_mod.run_log_attach(ws)
+    finally:
+        ktlog._handler.close()
+    texts = [frame["text"] for frame in ws.sent[1:]]
+    assert texts == (["new"] if when == "before the page opens" else ["old", "new"])
 
 
 class TestRunLogAttachErrorPath:

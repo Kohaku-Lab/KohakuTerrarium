@@ -142,9 +142,9 @@ async def test_a_recipe_something_wakes_runs_as_it_is(
 
 @pytest.mark.parametrize(
     ("io_mode", "attached", "foreground"),
-    [("none", True, True), (None, False, True), (None, True, False)],
+    [("none", True, True), ("none", False, True), (None, True, False)],
 )
-async def test_nothing_reads_without_a_person_or_when_told_not_to(
+async def test_nothing_reads_in_the_background_or_when_told_not_to(
     tmp_path, keyboard, terminal, capsys, io_mode, attached, foreground
 ):
     terminal(attached, foreground)

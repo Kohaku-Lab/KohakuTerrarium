@@ -72,6 +72,23 @@ describe("pearl store", () => {
     expect(store.find("alice", "w1").versions).toHaveLength(2)
   })
 
+  it("keeps what the user writes over a reload, until it is saved or dropped", () => {
+    const again = () => {
+      setActivePinia(createPinia())
+      return usePearlStore("view-d")
+    }
+    const draft = { basedOn: "v1", title: "Plan", content: "one" }
+    usePearlStore("view-d").setDraft("pearl:alice:w1", draft)
+    usePearlStore("view-d").setDraft("pearl:alice:w1", { content: "two" })
+    expect(again().drafts).toEqual({ "pearl:alice:w1": { ...draft, content: "two" } })
+    expect(usePearlStore("view-d").draftsAreKept()).toBe(true)
+    expect(usePearlStore("view-e").drafts).toEqual({})
+    usePearlStore("view-d").setDraft("pearl:alice:w1", null)
+    expect(again().drafts).toEqual({})
+    localStorage.setItem("kt.v2.canvas.drafts.view-d", '{"pearl:alice:w1": 3}')
+    expect(again().drafts).toEqual({})
+  })
+
   it("follows the restored version, and remembers what was open for this view", async () => {
     pearlsAPI.list.mockResolvedValue(answer(version(1), version(2)))
     pearlsAPI.restore.mockResolvedValue(answer(version(1), version(2), version(3)))
