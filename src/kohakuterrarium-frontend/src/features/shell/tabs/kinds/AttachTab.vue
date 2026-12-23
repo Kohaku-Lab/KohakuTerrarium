@@ -36,6 +36,7 @@ import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { moveDrafts } from "@/features/session/chat/drafts"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
@@ -152,10 +153,12 @@ async function loadInstance() {
     }
     deleted.value = null
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
-      // A merge ended it: the tab shows the session it is part of now, at its creature.
+      // It goes on under another id: a merge ended it, or the machine of its first part
+      // is away. The tab shows that one, at the conversation that was open.
       const [only, ...others] = loadedInstance.value?.creatures || []
       const { config_name, type } = loaded
-      const meta = { config_name, type, initialTab: only && !others.length ? only.name : null }
+      const meta = { config_name, type, initialTab: chat.activeTab || (only && !others.length ? only.name : null) }
+      moveDrafts(id, loaded.id)
       tabsStore.followSession(id, loaded.id, meta)
       return
     }

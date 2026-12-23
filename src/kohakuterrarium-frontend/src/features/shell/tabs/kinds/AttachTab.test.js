@@ -9,6 +9,8 @@ const pending = vi.hoisted(() => ({
   start: vi.fn(),
   review: vi.fn(),
   away: "",
+  open: null,
+  follow: vi.fn(),
 }))
 
 vi.mock("@/features/shell/store/instances", () => ({
@@ -21,7 +23,7 @@ vi.mock("@/features/shell/store/instances", () => ({
 vi.mock("@/features/chat/store/chat", () => ({
   useChatStore: () => ({
     _instanceId: null,
-    activeTab: null,
+    activeTab: pending.open,
     attentionByTab: {},
     awayMachine: pending.away,
     awayByTab: {},
@@ -32,7 +34,12 @@ vi.mock("@/features/chat/store/chat", () => ({
   }),
 }))
 vi.mock("@/features/shell/tabs/store/tabs", () => ({
-  useTabsStore: () => ({ tabGroups: {}, focusedGroup: null, detach: vi.fn() }),
+  useTabsStore: () => ({
+    tabGroups: {},
+    focusedGroup: null,
+    detach: vi.fn(),
+    followSession: pending.follow,
+  }),
 }))
 vi.mock("@/features/cluster/away/MachineNotice.vue", () => ({
   __esModule: true,
@@ -68,6 +75,7 @@ import { follow, followedReturns } from "@/features/setup/state"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
+import { draftKeyFor } from "@/features/session/chat/drafts"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -77,6 +85,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   pending.load = undefined
   pending.away = ""
+  pending.open = null
   pending.review.mockClear()
   sessionAPI.describeDeletion.mockReset()
   pending.init.mockClear()
@@ -89,6 +98,21 @@ afterEach(() => {
 })
 
 describe("AttachTab", () => {
+  it("stays at the open conversation, with what is typed there, under another session id", async () => {
+    localStorage.setItem(draftKeyFor("sid", "bob"), "half a thought")
+    localStorage.setItem(draftKeyFor("sid", "alice"), "older")
+    localStorage.setItem(draftKeyFor("rest", "alice"), "newer")
+    pending.open = "bob"
+    pending.load = { id: "rest", graph_id: "rest", creatures: [{ name: "alice" }, { name: "bob" }] }
+    mount(AttachTab, { props: { tab: { id: "attach:sid", target: "sid" } } })
+    await flushPromises()
+    const [from, to, meta] = pending.follow.mock.lastCall
+    expect([from, to, meta.initialTab]).toEqual(["sid", "rest", "bob"])
+    expect(localStorage.getItem(draftKeyFor("rest", "bob"))).toBe("half a thought")
+    expect(localStorage.getItem(draftKeyFor("rest", "alice"))).toBe("newer")
+    localStorage.clear()
+  })
+
   it("does not reattach or start polling after unmount during the initial fetch", async () => {
     let resolve
     pending.load = new Promise((done) => {
