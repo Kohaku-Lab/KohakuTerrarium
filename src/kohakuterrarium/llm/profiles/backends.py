@@ -56,6 +56,11 @@ def _profiles_path() -> Path:
     return config_path() / "llm_profiles.yaml"
 
 
+def profiles_path() -> Path:
+    """Where the presets, the providers of the user and the default model are kept."""
+    return _profiles_path()
+
+
 def catalog_backend(name: str) -> LLMBackend:
     return LLMBackend(
         name=name,

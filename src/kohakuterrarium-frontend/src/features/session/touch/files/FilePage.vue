@@ -6,7 +6,8 @@
       <button type="button" :class="ACTION" :aria-label="t('touch.files.reload')" data-test="file-reload" @click="view?.load()"><span class="i-carbon-renew text-lg" /></button>
     </template>
     <FileSide ref="view" bare class="flex-1 min-h-0" :payload="payload" :wrap="wrap" :chosen="chosen" @tap="choose" />
-    <footer v-if="chosen" :class="FOOT" class="gap-1" data-test="file-ask-bar">
+    <SayAbout v-if="chosen" class="kt-v2-chrome kt-v2-line shrink-0 border-t !px-3 pt-2" @say="say" />
+    <footer v-if="chosen" :class="FOOT" class="gap-1 !border-t-0" data-test="file-ask-bar">
       <button type="button" class="flex-1 min-w-0 h-12 px-3 rounded-xl bg-iolite text-white active:bg-iolite-shadow flex flex-col items-center justify-center" data-test="file-ask-lines" @click="ask">
         <span class="max-w-full truncate text-[15px] leading-[19px] font-medium">{{ t("reference.askThis") }} · {{ placeName(baseName(shown), [chosen.from, chosen.to]) }}</span
         ><span v-if="chosen.from === chosen.to" class="max-w-full truncate text-[12px] leading-[15px] opacity-85">{{ t("reference.tapMore") }}</span>
@@ -29,6 +30,7 @@ import { useAskAbout } from "@/features/session/model/files/reference/useAskAbou
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { baseName } from "@/features/session/model/workspace/languageOf"
 import FileSide from "@/features/session/side/FileSide.vue"
+import SayAbout from "@/features/session/touch/files/SayAbout.vue"
 import { fullPath, pathBelow } from "@/features/session/touch/files/changes"
 import { ACTION, FOOT } from "@/features/session/touch/files/look"
 import { pathEnd } from "@/features/shell/waiting/approval"
@@ -41,7 +43,7 @@ defineEmits(["back"])
 
 const ctx = useSessionV2()
 const { t } = useI18n()
-const askAbout = useAskAbout(ctx)
+const about = useAskAbout(ctx)
 const view = ref(null)
 const wrap = ref(true)
 
@@ -70,5 +72,6 @@ function choose(line) {
 }
 watch([() => props.payload, () => view.value?.isCode], () => (chosen.value = null))
 
-const ask = () => askAbout(view.value.fileAt(chosen.value), creature.value)
+const ask = () => about.ask(view.value.fileAt(chosen.value), creature.value)
+const say = (text) => about.say(view.value.fileAt(chosen.value), text, creature.value)
 </script>

@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { computed, defineComponent, h, nextTick, ref } from "vue"
-import { afterEach, beforeEach, expect, it } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { useChatStore } from "@/features/chat/store/chat"
 import { draftKeyFor, useComposerSend } from "./useComposerSend"
@@ -11,6 +11,7 @@ let chat
 let instance
 let text
 let placeholder
+let composer
 
 const saved = (session, tab) => localStorage.getItem(draftKeyFor(session, tab))
 const open = async (session, tab) => {
@@ -28,7 +29,7 @@ beforeEach(() => {
   wrapper = mount(
     defineComponent({
       setup() {
-        const composer = useComposerSend({ chat, tabKey: computed(() => chat.activeTab), instance })
+        composer = useComposerSend({ chat, tabKey: computed(() => chat.activeTab), instance })
         text = composer.inputText
         placeholder = composer.placeholder
         return () => h("div")
@@ -89,4 +90,19 @@ it("carries nothing from one conversation or session to another", async () => {
   expect(text.value).toBe("")
   await open("one", "root")
   expect(text.value).toBe("for root")
+})
+
+it("sends something beside the draft, which stays", async () => {
+  await open("one", "root")
+  text.value = "half a thought"
+  const send = vi.spyOn(chat, "send").mockResolvedValue()
+  chat._ws = { readyState: WebSocket.CLOSED, close() {} }
+  await composer.sendBeside("Fix this.", [])
+  expect(send).not.toHaveBeenCalled()
+  chat._ws = { readyState: WebSocket.OPEN, close() {} }
+  const part = { type: "file", file: { name: "a.py", content: "{}" } }
+  await composer.sendBeside("Fix this.", [{ name: "a.py", kind: "pointing", existingPart: part }])
+  expect(send).toHaveBeenCalledTimes(1)
+  expect(send.mock.calls[0]).toEqual([[{ type: "text", text: "Fix this." }, part], { tab: "root" }])
+  expect(text.value).toBe("half a thought")
 })

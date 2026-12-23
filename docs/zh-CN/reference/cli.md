@@ -506,7 +506,7 @@ kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|de
 服务器在启动时读取。
 
 ```
-kt config node {show | set process <same|separate|default>}
+kt config node {show | set process <same|separate|default> | set idle_minutes <分钟|default>}
 ```
 
 ### `kt config logs`
@@ -732,22 +732,22 @@ kt serve start [flags]
 
 #### `kt serve stop`
 
-先 SIGTERM，过 grace period 后 SIGKILL。
+服务器保存会话后结束；有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。
 
 ```
-kt serve stop [--timeout 5.0]
+kt serve stop [--timeout 30]
 ```
 
 | 旗标 | 型别 | 默认 | 说明 |
 |---|---|---|---|
-| `--timeout` | float | `5.0` | 等待 graceful shutdown 的秒数。 |
+| `--timeout` | float | `30` | 有序结束可以用的秒数。 |
 
 #### `kt serve restart`
 
 先 `stop` 再 `start`。接受 `stop` 的 `--timeout` 与 `start` 的所有旗标；运行中 server 的旗标不会被记住，请再给一次。
 
 ```
-kt serve restart [--timeout 5.0] [flags of start]
+kt serve restart [--timeout 30] [flags of start]
 ```
 
 #### `kt serve status`

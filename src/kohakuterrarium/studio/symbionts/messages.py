@@ -20,7 +20,10 @@ _DEEDS = {
     "denied": "denied {text}",
     "noted": "{item} [{state}] {text}",
     "finished": "{item} [{state}] {text}",
+    "set": "{setting}: {text}",
 }
+# What a deed without a session was done to.
+_THINGS = {"set": "the settings"}
 
 
 def is_own(entry: dict[str, Any]) -> bool:
@@ -52,7 +55,7 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
         case "told":
             return name, USER, text
         case "did":
-            return name, _address(entry) or "your list", _deed(entry)
+            return name, _address(entry) or _thing(entry), _deed(entry)
         case "joined" | "left":
             return name, USER, kind
         case "asks":
@@ -72,6 +75,10 @@ def _address(entry: dict[str, Any]) -> str:
         return entry["place"]
     places = (entry.get("session"), entry.get("creature"))
     return "/".join(place for place in places if place)
+
+
+def _thing(entry: dict[str, Any]) -> str:
+    return _THINGS.get(entry["do"], "your list")
 
 
 def _deed(entry: dict[str, Any]) -> str:

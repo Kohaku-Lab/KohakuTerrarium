@@ -5,6 +5,7 @@ import time
 from collections import Counter, deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import KTError
@@ -25,9 +26,12 @@ READY = "ready"
 BUSY = "busy"
 RESTARTING = "restarting"
 STOPPED = "stopped"
+ASLEEP = "asleep"
 
 # A node that sent nothing for this long is at work on one thing.
 BUSY_AFTER_SECONDS = 3.0
+# Of how many processes the log is shown: the one that crashed says why.
+KEPT_LOGS = 3
 CONNECT_SECONDS = 120.0
 _LOOK_SECONDS = 0.02
 STOP_SECONDS = 20.0
@@ -52,7 +56,7 @@ class NodeStoppedError(KTError, RuntimeError):
 class NodeStatus:
     """What the page shows of the node; ``since`` is a time of day."""
 
-    state: str = STARTING
+    state: str = ASLEEP
     since: float = field(default_factory=time.time)
     pid: int | None = None
     crashes: int = 0
@@ -120,6 +124,8 @@ class NodeKeeper:
         # Why the next process starts, unless the one before was ready.
         self._why = FRESH
         self._ready = asyncio.Event()
+        # The log files of the last processes, the newest last.
+        self.log_paths: deque[Path] = deque(maxlen=KEPT_LOGS)
         # Called with the status whenever it changes, except between ready and busy.
         self.on_change: list[Callable[[NodeStatus], Any]] = []
 
@@ -135,8 +141,37 @@ class NodeKeeper:
         """Start the process, also after it was stopped for its crashes."""
         if self._closed or _runs(self._keeping) or _runs(self._restarting):
             return
+        if self._status.state == ASLEEP:
+            self._restarting = asyncio.create_task(self._start_after_sleep())
+            return
         self._begin(STARTING)
         self._keeping = asyncio.create_task(self._keep(self._why))
+
+    async def sleep(self) -> bool:
+        """End the process in order until somebody needs it; False when it is not ready.
+
+        The next one brings its sessions back.
+        """
+        async with self._ending:
+            if self._closed or self._status.state != READY or _runs(self._restarting):
+                return False
+            self._why = AGAIN
+            self._change(state=ASLEEP)
+            await self._end()
+            if not self._closed:
+                self._change(pid=None)
+            return True
+
+    def wake(self) -> None:
+        """Start the process again when it is asleep."""
+        if self._status.state == ASLEEP:
+            self.start()
+
+    async def _start_after_sleep(self) -> None:
+        async with self._ending:
+            if not self._closed:
+                self._begin(STARTING)
+                self._keeping = asyncio.create_task(self._keep(self._why))
 
     def _begin(self, state: str) -> None:
         self._crashes = _Crashes()
@@ -145,12 +180,13 @@ class NodeKeeper:
     @property
     def closes(self) -> bool:
         """Whether a node that is connected takes nothing new any more."""
-        return self._closed or self._status.state == RESTARTING
+        return self._closed or self._status.state in (RESTARTING, ASLEEP)
 
     async def ready(self) -> None:
         """Wait for a node that answers; raises when it waits to be started.
 
-        One that closes for a restart takes nothing new: the next one does.
+        One that closes for a restart takes nothing new: the next one does. One that
+        is asleep is started.
         """
         while self.closes or not self._laboratory.has_own_node:
             if self._closed:
@@ -160,6 +196,7 @@ class NodeKeeper:
                     "The part of KohakuTerrarium that runs the creatures is stopped, "
                     "because it kept ending. Start it again from the page or restart KT."
                 )
+            self.wake()
             await self._ready.wait()
             await asyncio.sleep(_LOOK_SECONDS)
 
@@ -210,6 +247,7 @@ class NodeKeeper:
                 self._change(state=STOPPED, pid=None)
                 return
             self._process = process
+            self.log_paths.append(process.log_path)
             self._change(pid=process.pid)
             code = await self._watch(process)
             self._why = why = AFTER_CRASH
@@ -254,7 +292,7 @@ class NodeKeeper:
         if now.get("state", self._status.state) != self._status.state:
             now["since"] = time.time()
         self._status = replace(self._status, **now)
-        if self._status.state in (READY, STOPPED):
+        if self._status.state in (READY, STOPPED, ASLEEP):
             self._ready.set()
         else:
             self._ready.clear()
@@ -266,6 +304,7 @@ class NodeKeeper:
 
 
 __all__ = [
+    "ASLEEP",
     "AtWork",
     "BUSY",
     "READY",

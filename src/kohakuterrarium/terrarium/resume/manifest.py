@@ -29,6 +29,7 @@ from kohakuterrarium.terrarium.creature.naming import (
     saved_first_name,
     show_name,
 )
+from kohakuterrarium.terrarium.resume.not_restored import tell_not_restored
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -148,6 +149,7 @@ async def _resume_reserved_manifest(
         store.close(update_status=False)
         raise
 
+    tell_not_restored(manifest.creatures, llm)
     created: list[Creature] = []
     saved = {item.creature_id: item for item in manifest.creatures}
     workspace_persisted = False
@@ -183,7 +185,6 @@ async def _resume_reserved_manifest(
             creature.config_name = item.config_name
             creature.config_ref = item.config_ref
             creature.source_ref = item.source_ref
-            creature.injected_runtime = ()
             creature.former_ids = item.former_ids
             created.append(creature)
 

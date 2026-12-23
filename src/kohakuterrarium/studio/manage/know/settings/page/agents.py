@@ -10,11 +10,13 @@ from kohakuterrarium.studio.identity.module_defaults import (
     load_defaults,
 )
 from kohakuterrarium.studio.manage.know.settings.entry import (
+    ON_THE_PAGE,
     Here,
     counted,
     on_off,
     setting,
 )
+from kohakuterrarium.studio.manage.know.settings.write import modules, running
 from kohakuterrarium.terrarium.spawn import settings as spawn
 
 LINE = 160
@@ -106,6 +108,7 @@ ENTRIES = (
         "sessions",
         words=("cost", "title"),
         matters_in=("cost",),
+        write=running.SUMMARIES,
     ),
     setting(
         "runtime",
@@ -113,6 +116,7 @@ ENTRIES = (
         "How many pictures of a conversation a Codex model gets again.",
         _images,
         "settings",
+        write=running.IMAGES,
     ),
     setting(
         "runtime",
@@ -122,6 +126,7 @@ ENTRIES = (
         _spawn,
         "terrariums",
         words=("team", "limit"),
+        write=running.SPAWN,
     ),
     setting(
         "runtime",
@@ -130,6 +135,7 @@ ENTRIES = (
         _process,
         "serving",
         words=("crash", "restart", "process"),
+        by_user=ON_THE_PAGE,
     ),
     setting(
         "runtime",
@@ -138,6 +144,7 @@ ENTRIES = (
         _drives,
         "goal",
         words=("goal", "drive"),
+        by_user=ON_THE_PAGE,
     ),
     setting(
         "modules",
@@ -147,6 +154,8 @@ ENTRIES = (
         "plugins",
         more=_all_modules,
         words=("tool off", "plugin", "permgate", "budget", "search"),
+        write=modules.MODULES,
+        part=modules.options_of,
     ),
     setting(
         "computer",
@@ -158,6 +167,7 @@ ENTRIES = (
         more=_places,
         words=("desktop", "mouse", "docker", "wsl", "computer use"),
         cards=("computer-new", "computer-desks"),
+        by_user=ON_THE_PAGE,
     ),
 )
 

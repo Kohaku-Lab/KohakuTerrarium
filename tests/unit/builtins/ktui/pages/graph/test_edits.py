@@ -2,6 +2,7 @@
 what undo makes of it, read back from the graph."""
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -100,6 +101,11 @@ async def test_stopping_asks_only_while_the_creature_works(edits):
     assert len(calls) == 2 and asked == ["a is working. Stop it and what it runs?"]
     await edits._run(edits.stop_creature("a"))
     assert calls[2:] == [("stop", "a")]
+    away = [{"name": "b", "machine": "w1"}]
+    edits.shell.engine.stop = AsyncMock(return_value=away)
+    await edits._run(edits.stop_creature("b"))
+    later = "Still to be stopped: b on 'w1', as soon as that machine is back."
+    assert edits.shell.said[-1] == later
     assert not edits.changes, "the same key starts it again; undo is for the wiring"
 
 

@@ -82,7 +82,7 @@
           <Metric :label="t('shell.stats.running')" :value="String(running)" />
           <Metric :label="t('shell.stats.creatures')" :value="String(creatureCount)" />
           <Metric :label="t('shell.stats.terrariums')" :value="String(terrariumCount)" />
-          <Metric :label="t('shell.stats.inFlight')" :value="String(jobsInFlight)" />
+          <Metric :label="t('shell.stats.inFlight')" :value="String(metrics.gauges?.jobs_running ?? '?')" data-test="stats-jobs" />
         </div>
       </section>
 
@@ -256,7 +256,6 @@ import { computed, h, onMounted, onUnmounted, ref } from "vue"
 import Metric from "@/design/Metric.vue"
 import Sparkline from "@/design/Sparkline.vue"
 import { useInstancesStore } from "@/features/shell/store/instances"
-import { useStatusStore } from "@/features/session/store/status"
 import { configAPI, settingsAPI, statsAPI } from "@/platform/api/api"
 import { costIn, sumCosts } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
@@ -287,7 +286,6 @@ ThroughputRow.props = ["label", "rate", "series", "strokeColor"]
 defineProps({ tab: { type: Object, required: true } })
 
 const instances = useInstancesStore()
-const status = useStatusStore()
 
 // ── Storage ─────────────────────────────────────────────────────
 const disk = ref({})
@@ -420,7 +418,6 @@ async function loadServerInfo() {
 const running = computed(() => instances.list.filter((i) => i.status === "running").length)
 const creatureCount = computed(() => instances.list.filter((i) => i.type === "creature").length)
 const terrariumCount = computed(() => instances.list.filter((i) => i.type === "terrarium").length)
-const jobsInFlight = computed(() => status.runningJobs.length)
 
 // ── Process metrics ─────────────────────────────────────────────
 const metrics = ref({})

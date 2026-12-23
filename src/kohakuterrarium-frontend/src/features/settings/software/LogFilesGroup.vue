@@ -15,6 +15,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** After how many days KT deletes its own log files. */
 const { t } = useI18n()
@@ -45,11 +46,13 @@ async function save(value) {
   }
 }
 
-onMounted(async () => {
+async function load() {
   try {
     show(await settingsAPI.getLogs())
   } catch {
     /* A server without the setting shows none. */
   }
-})
+}
+onMounted(load)
+useServerChanged(["settings"], load)
 </script>

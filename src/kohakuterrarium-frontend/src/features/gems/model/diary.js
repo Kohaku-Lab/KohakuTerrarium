@@ -58,7 +58,7 @@ export function quietText({ quiet, days }, t) {
   })
 }
 
-/** What a wake told the user, the sessions it worked in, and everything else it did. */
+/** What a wake told the user, its sessions, the settings it changed, and everything else it did. */
 export function deeds(entry) {
   const did = entry.did || []
   const sessions = new Map()
@@ -69,7 +69,8 @@ export function deeds(entry) {
   return {
     told: did.filter((one) => one.do === "told"),
     sessions: [...sessions.values()],
-    others: did.filter((one) => !["told", "started", "continued"].includes(one.do)),
+    set: did.filter((one) => one.do === "set"),
+    others: did.filter((one) => !["told", "started", "continued", "set"].includes(one.do)),
   }
 }
 

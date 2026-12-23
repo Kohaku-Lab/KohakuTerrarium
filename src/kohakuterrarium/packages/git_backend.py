@@ -70,7 +70,10 @@ def clone_repo(url: str, target: Path, ref: str | None = None) -> None:
 
 
 def is_dirty(target: Path) -> bool:
-    """Report whether the working tree has uncommitted changes.
+    """Report whether tracked files of the working tree have uncommitted changes.
+
+    Files git does not know, such as KT's own install record, are none: a pull
+    leaves them alone.
 
     Studio's editors write into installed package directories, so this is the
     common reason a pull would fail; asking first turns git's message into an
@@ -79,7 +82,7 @@ def is_dirty(target: Path) -> bool:
     if _has_native_git():
         try:
             out = subprocess.run(
-                ["git", "-C", str(target), "status", "--porcelain"],
+                ["git", "-C", str(target), "status", "--porcelain", "-uno"],
                 check=True,
                 capture_output=True,
             )

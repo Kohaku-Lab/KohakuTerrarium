@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.session.resume.target import current_file
@@ -311,7 +312,7 @@ class TestGemsIntegration:
         assert not any("not-for-anyone" in text for text in minds.read[before:])
 
     async def _asked_to_change_kt(self, life: Life, minds: Minds) -> None:
-        """The user wants a setting changed: it shows where, and changes nothing."""
+        """The user wants a setting changed: it looks, changes it, and says the way back."""
         save_prefs({"kt-locale": "zh-TW"})
         approvals.choose(True)
 
@@ -320,13 +321,18 @@ class TestGemsIntegration:
                 "kt_look", at="guide/" + re.search(r"^- (.+?): ", found, re.M)[1]
             )
 
-        def explain(page: str) -> str:
-            link = re.search(r"\[approvals\]\((\S+)\)", page)[1]
-            return f"現在會先問你。到[改東西前先詢問]({link})關掉。"
+        def change(page: str) -> str:
+            name = re.search(r"\[kt_set\] setting=(approvals)", page)[1]
+            return call("kt_set", setting=name, values='{"ask": false}')
+
+        def explain(done: str) -> str:
+            link = re.search(r"\((/\?open=\S+)\)", done)[1]
+            return f"關掉了，原本會先問。到[改東西前先詢問]({link})改回來。"
 
         minds.gem = [
             call("kt_look", at="guide", search="ask before change permission"),
             open_first,
+            change,
             explain,
         ]
         kept = {p: p.read_bytes() for p in config_dir().glob("*.*") if p.is_file()}
@@ -335,7 +341,7 @@ class TestGemsIntegration:
             "為什麼每次改檔案都先問我？可以不要嗎？"
         )
         await life.settled()
-        question, found, page = minds.read[read:]
+        question, found, page, done = minds.read[read:]
         assert question == "為什麼每次改檔案都先問我？可以不要嗎？"
         # The words were English, the page is in the language of the user.
         assert "- asking-before-changes#Where to set it: " in found
@@ -345,9 +351,18 @@ class TestGemsIntegration:
         assert "](/?open=settings/setup/approvals)" in str(
             history.snapshot_messages()[-1]["content"]
         )
-        # It told where to change it and changed nothing itself.
+        # That one is changed, nothing else, and it knows the way back.
+        assert "ask: on → off" in done and 'values={"ask": true}' in done
         now = {p: p.read_bytes() for p in kept}
-        assert now == kept and approvals.asks()
+        changed = {p.name for p in kept if now[p] != kept[p]}
+        assert asking.host_file().name in changed
+        assert changed <= {
+            asking.host_file().name,
+            "module-defaults.json",
+            "module-defaults.lock",
+        }
+        assert not approvals.asks()
+        approvals.choose(True)
         assert len(life.wakes()) == wakes
         save_prefs({"kt-locale": None})
 

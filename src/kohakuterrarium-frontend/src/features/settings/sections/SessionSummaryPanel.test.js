@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 const api = vi.hoisted(() => ({ getSessionSummary: vi.fn(), saveSessionSummary: vi.fn() }))
 const message = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
 vi.mock("@/platform/api/api", () => ({ settingsAPI: api }))
+vi.mock("@/platform/ws/serverChanges/feed", () => ({ watchKind: () => () => {} }))
 vi.mock("@/platform/i18n/i18n", () => ({
   useI18n: () => ({ t: (k, p) => (p ? `${k}:${JSON.stringify(p)}` : k) }),
 }))

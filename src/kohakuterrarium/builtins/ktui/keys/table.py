@@ -466,7 +466,7 @@ KEYS = (
     Key("/", "commands (in an empty input)", WRITING, hint=_when("commands", _empty)),
     Key(
         "@",
-        "name a file (it is attached) or a creature",
+        "name a file (the creature is told where it is) or a creature",
         WRITING,
         hint=_when("files", _empty),
     ),

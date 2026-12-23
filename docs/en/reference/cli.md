@@ -584,7 +584,7 @@ Show or choose where the creatures of a server run
 starts.
 
 ```
-kt config node {show | set process <same|separate|default>}
+kt config node {show | set process <same|separate|default> | set idle_minutes <minutes|default>}
 ```
 
 ### `kt config logs`
@@ -837,15 +837,16 @@ kt serve start [flags]
 
 #### `kt serve stop`
 
-Send SIGTERM, then SIGKILL after the grace period.
+The server saves its sessions and ends; while creatures are at work, the command
+names them. After `--timeout` seconds the server is ended whatever it does.
 
 ```
-kt serve stop [--timeout 5.0]
+kt serve stop [--timeout 30]
 ```
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--timeout` | float | `5.0` | Seconds to wait for graceful shutdown. |
+| `--timeout` | float | `30` | Seconds it may take to end in order. |
 
 #### `kt serve restart`
 
@@ -853,7 +854,7 @@ kt serve stop [--timeout 5.0]
 `start`; give the flags of the running server again, they are not remembered.
 
 ```
-kt serve restart [--timeout 5.0] [flags of start]
+kt serve restart [--timeout 30] [flags of start]
 ```
 
 #### `kt serve status`

@@ -127,6 +127,28 @@ export const useThemeStore = defineStore("theme", {
       system.addEventListener?.("change", follow)
     },
 
+    /** Show what this browser keeps now: something else than this page changed it. */
+    readAgain() {
+      const chosen = getHybridPrefSync("theme", "system")
+      this.dark = THEMES.includes(chosen)
+        ? chosen === "dark"
+        : window.matchMedia("(prefers-color-scheme: dark)").matches
+      this.desktopZoom = clampZoom(
+        getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
+        DEFAULT_DESKTOP_ZOOM,
+      )
+      this.mobileZoom = clampZoom(
+        getHybridPrefSync("kt-mobile-zoom", DEFAULT_MOBILE_ZOOM),
+        DEFAULT_MOBILE_ZOOM,
+      )
+      this.readingSize = normalizeReadingSize(
+        getHybridPrefSync("kt-reading-size", DEFAULT_READING_SIZE),
+      )
+      this.apply()
+      this.applyZoom()
+      this.applyReadingSize()
+    },
+
     init() {
       this.dark = getHybridPrefSync("theme", "system") === "dark"
       this.desktopZoom = clampZoom(

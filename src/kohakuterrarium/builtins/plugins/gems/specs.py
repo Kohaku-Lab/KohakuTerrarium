@@ -114,6 +114,24 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
         },
     },
     {
+        "name": "kt_set",
+        "description": (
+            "Change a setting of KT, install or remove a package, add an MCP server. "
+            "Use it when the user asks you to change how KT is set."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "setting": _text("Name from kt_look at='settings'."),
+                "values": {
+                    "type": "object",
+                    "description": "What kt_look at='settings/NAME' says it takes.",
+                },
+            },
+            "required": ["setting", "values"],
+        },
+    },
+    {
         "name": "kt_work",
         "description": (
             "Keep your list and choose when you wake. Use it when you take something "

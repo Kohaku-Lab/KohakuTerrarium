@@ -370,8 +370,9 @@ class RemoteTerrariumService(
     async def start_creature(self, creature_id: str) -> None:
         _maybe_raise(await self._req("start_creature", {"creature_id": creature_id}))
 
-    async def stop_creature(self, creature_id: str) -> None:
+    async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         _maybe_raise(await self._req("stop_creature", {"creature_id": creature_id}))
+        return []
 
     async def shutdown(self) -> None:
         """Local no-op — does not tear down the remote engine.
