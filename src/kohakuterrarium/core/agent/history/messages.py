@@ -15,6 +15,10 @@ from kohakuterrarium.core.agent.history.beside import (
     look_up_beside,
     prepare_beside,
 )
+from kohakuterrarium.core.agent.history.last_answer import (
+    prepare_before_last_answer,
+    summary_tells_answer,
+)
 from kohakuterrarium.core.agent.history.message_history import (
     live_user_turns as _live_user_turns,
     max_branch_id_for_turn as _max_branch_id_for_turn,
@@ -29,6 +33,7 @@ from kohakuterrarium.core.agent.history.raw_history import (
     raw_target_content,
 )
 from kohakuterrarium.core.agent.turn.inbound import carry_joined_messages
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     persist_branch_view,
@@ -47,6 +52,7 @@ from kohakuterrarium.core.conversation.locator import (
     is_answerable_message,
     is_user_turn_message,
     opens_reply,
+    place_in_turn,
 )
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.conversation.source import (
@@ -63,7 +69,7 @@ from kohakuterrarium.errors import (
     InvalidRequestError,
 )
 from kohakuterrarium.llm.message import content_parts_to_dicts, normalize_content_parts
-from kohakuterrarium.session.history.replay import replay_conversation
+from kohakuterrarium.session.history.replay import REWOUND_EVENT, replay_conversation
 from kohakuterrarium.session.store.records.snapshot import save_agent_snapshot
 from kohakuterrarium.session.history.raw import (
     UserMessageSelector,
@@ -332,14 +338,15 @@ class AgentMessagesMixin:
         self, *, request_id: str | None, in_place: bool
     ) -> bool:
         captured = PreparedHistorySource.capture(self)
-        source = await self._prepare_changed_summary_inputs(
-            captured,
-            captured.turn_index,
-            captured.branch_id,
-            captured=captured,
-            in_place=in_place,
-        )
+        source = captured
         last_user = source.conversation.find_last_user_index()
+        if summary_tells_answer(
+            source.conversation.get_messages(), last_user, source.turn_index
+        ):
+            source = await self._prepare(
+                captured, in_place, prepare_before_last_answer, source
+            )
+            last_user = source.conversation.find_last_user_index()
         if last_user < 0:
             logger.warning("No user message to regenerate from")
             return False
@@ -423,6 +430,11 @@ class AgentMessagesMixin:
                 turn_index=self._turn_index, branch_id=self._branch_id
             )
             message.metadata.pop("event_id", None)
+        for message in filter(is_summary_message, messages):
+            told = compact_source_path_from_event(message.metadata) or set()
+            if old in told:
+                told = told - {old} | {(self._turn_index, self._branch_id)}
+                message.metadata["compact_source_path"] = sorted(map(list, told))
         return next(filter(is_user_turn_message, moved), None)
 
     async def edit_and_rerun(
@@ -725,16 +737,33 @@ class AgentMessagesMixin:
         self._branch_request_id = request_id
         return True
 
+    async def _record_rewind(self, turn: int | None, kept: int, removed: int) -> None:
+        """Note in the log which messages are no longer in the conversation."""
+        turn_index, branch_id, path = output_turn(self)
+        await self.session_store.run(
+            self.session_store.append_event,
+            self.config.name,
+            REWOUND_EVENT,
+            {"turn": turn, "kept": kept, "messages_removed": removed},
+            turn_index=turn_index or None,
+            branch_id=branch_id or None,
+            parent_branch_path=[tuple(pair) for pair in path or ()],
+        )
+
     async def rewind_to(self, message_idx: int) -> None:
         """Drop messages from ``message_idx`` onward without re-running."""
         async with self._get_message_mutation_lock():
             await self._wait_for_history_finalization()
             self._ensure_history_mutation_idle()
             conv = self.controller.conversation
+            messages = list(conv.get_messages())
             removed = conv.truncate_from(message_idx)
             logger.info("Rewound", index=message_idx, dropped=len(removed))
             if self.session_store:
                 try:
+                    if removed:
+                        turn, kept = place_in_turn(messages, len(conv))
+                        await self._record_rewind(turn, kept, len(removed))
                     save_agent_snapshot(
                         self.session_store,
                         self.config.name,
