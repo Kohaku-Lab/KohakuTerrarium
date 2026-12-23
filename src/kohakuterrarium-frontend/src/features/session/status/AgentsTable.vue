@@ -74,6 +74,7 @@
 import { computed, onActivated, reactive, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -93,6 +94,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
+const sayWhatWaits = useWaitingToast()
 const { isCompact } = useDensity()
 const chat = ctx.chat
 
@@ -128,7 +130,7 @@ async function lifecycle(row, verb) {
   error.value = ""
   try {
     if (verb === "start") await terrariumAPI.startCreature(ctx.sessionId.value, row.name)
-    else await terrariumAPI.stopCreature(ctx.sessionId.value, row.name)
+    else sayWhatWaits((await terrariumAPI.stopCreature(ctx.sessionId.value, row.name))?.waiting, "machine.stoppedLater")
     await refresh()
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || String(err)

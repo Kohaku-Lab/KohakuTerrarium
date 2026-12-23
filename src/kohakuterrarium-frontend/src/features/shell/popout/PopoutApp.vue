@@ -14,6 +14,7 @@ import { computed, onMounted, onScopeDispose } from "vue"
 
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
+import { useFollowSettings } from "@/features/settings/store/followSettings"
 import AttachTab from "@/features/shell/tabs/kinds/AttachTab.vue"
 import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 import { useWindowChrome } from "@/platform/desktop/useWindowChrome"
@@ -31,6 +32,7 @@ onScopeDispose(() => releaseScope(sessionScope))
 
 useDesktopPublisher(() => useWorkContext({ scope: props.scope, local: true, includeSpeech: true }))
 useWindowChrome()
+useFollowSettings()
 const tab = computed(() => ({ id: `popout:${props.scope}`, kind: "attach", target: props.scope }))
 
 onMounted(() => {

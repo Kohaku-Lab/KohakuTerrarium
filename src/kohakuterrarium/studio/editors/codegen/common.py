@@ -8,6 +8,8 @@ import textwrap
 
 import libcst as cst
 
+from kohakuterrarium.studio.editors.codegen.contract import check_python
+
 
 def parse(source: str) -> cst.Module:
     """Parse Python source into a LibCST module."""
@@ -30,122 +32,121 @@ def first_class(tree: cst.Module) -> cst.ClassDef | None:
     return None
 
 
-def replace_string_property(klass: cst.ClassDef, prop: str, value: str) -> cst.ClassDef:
-    """Replace a string property or equivalent class assignment.
+def class_members(klass: cst.ClassDef) -> list[cst.BaseStatement]:
+    """The statements of a class body, also of a one-line ``class A: pass``."""
+    if isinstance(klass.body, cst.IndentedBlock):
+        return list(klass.body.body)
+    return [cst.SimpleStatementLine(body=list(klass.body.body))]
 
-    Both property-return and class-attribute forms are supported because built-in
-    modules use both representations.
-    """
 
-    new_return = cst.SimpleString(_py_string_literal(value))
+def with_members(klass: cst.ClassDef, members: list) -> cst.ClassDef:
+    """``klass`` with ``members`` as its body."""
+    if isinstance(klass.body, cst.IndentedBlock):
+        return klass.with_changes(body=klass.body.with_changes(body=members))
+    return klass.with_changes(body=cst.IndentedBlock(body=members))
 
-    class _PropReplacer(cst.CSTTransformer):
-        touched: bool = False
 
-        def leave_FunctionDef(self, orig, updated):
-            if updated.name.value != prop:
-                return updated
-            self.touched = True
-            return updated.with_changes(
-                body=cst.IndentedBlock(
-                    body=[
-                        cst.SimpleStatementLine(
-                            body=[
-                                cst.Return(value=new_return),
-                            ]
-                        ),
-                    ]
+def _replace_value(
+    klass: cst.ClassDef, name: str, value: cst.BaseExpression
+) -> tuple[cst.ClassDef, bool]:
+    """Set what the property or class attribute ``name`` gives, if there is one."""
+    members, found = class_members(klass), False
+    for i, node in enumerate(members):
+        if isinstance(node, cst.FunctionDef) and node.name.value == name:
+            line = cst.SimpleStatementLine(body=[cst.Return(value=value)])
+            members[i] = node.with_changes(body=cst.IndentedBlock(body=[line]))
+            found = True
+        elif isinstance(node, cst.SimpleStatementLine):
+            small = [
+                (
+                    s.with_changes(value=value)
+                    if isinstance(s, (cst.Assign, cst.AnnAssign))
+                    and _assign_target_name(s) == name
+                    else s
                 )
-            )
+                for s in node.body
+            ]
+            if any(a is not b for a, b in zip(small, node.body)):
+                members[i] = node.with_changes(body=small)
+                found = True
+    return (with_members(klass, members) if found else klass), found
 
-        def leave_Assign(self, orig, updated):
-            if len(updated.targets) != 1:
-                return updated
-            tgt = updated.targets[0].target
-            if isinstance(tgt, cst.Name) and tgt.value == prop:
-                self.touched = True
-                return updated.with_changes(value=new_return)
-            return updated
 
-    transformer = _PropReplacer()
-    new_klass = klass.visit(transformer)
-    return new_klass
+def set_class_value(
+    klass: cst.ClassDef, name: str, value: cst.BaseExpression
+) -> cst.ClassDef:
+    """Set the property or class attribute ``name``; a missing one becomes an
+    attribute at the head of the class, below its docstring."""
+    klass, found = _replace_value(klass, name, value)
+    if found:
+        return klass
+    members = class_members(klass)
+    assign = cst.Assign(targets=[cst.AssignTarget(cst.Name(name))], value=value)
+    at = 1 if klass.get_docstring(clean=False) is not None else 0
+    members.insert(at, cst.SimpleStatementLine(body=[assign]))
+    return with_members(klass, members)
+
+
+def string_node(value: str) -> cst.SimpleString:
+    """A string literal for ``value``."""
+    return cst.SimpleString(_py_string_literal(value))
+
+
+def replace_string_property(klass: cst.ClassDef, prop: str, value: str) -> cst.ClassDef:
+    """Replace a string property or equivalent class attribute, where there is one."""
+    return _replace_value(klass, prop, string_node(value))[0]
 
 
 def replace_class_attr_bool(
     klass: cst.ClassDef, attr: str, value: bool
 ) -> cst.ClassDef:
-    """Set or insert a class-level boolean attribute.
+    """Set or insert a class-level boolean attribute."""
+    return set_class_value(klass, attr, cst.Name("True" if value else "False"))
 
-    Missing attributes are inserted as the first class statement so editor
-    metadata toggles have a deterministic source representation.
+
+def has_method(klass: cst.ClassDef, method: str) -> bool:
+    """Whether the class itself defines ``method``."""
+    return any(
+        isinstance(node, cst.FunctionDef) and node.name.value == method
+        for node in class_members(klass)
+    )
+
+
+def parse_body(source: str, part: str) -> cst.IndentedBlock:
+    """A method body from unindented source, its comments included.
+
+    Empty source is ``return None``; source Python cannot parse raises
+    ``NotPythonError`` naming ``part``.
     """
-    new_value = cst.Name(value="True" if value else "False")
-
-    class _BoolReplacer(cst.CSTTransformer):
-        touched: bool = False
-
-        def leave_Assign(self, orig, updated):
-            if len(updated.targets) != 1:
-                return updated
-            tgt = updated.targets[0].target
-            if isinstance(tgt, cst.Name) and tgt.value == attr:
-                self.touched = True
-                return updated.with_changes(value=new_value)
-            return updated
-
-    transformer = _BoolReplacer()
-    new_klass = klass.visit(transformer)
-    if transformer.touched:
-        return new_klass
-    # First-statement insertion keeps generated metadata placement deterministic.
-    assign = cst.SimpleStatementLine(
-        body=[
-            cst.Assign(
-                targets=[cst.AssignTarget(target=cst.Name(value=attr))],
-                value=new_value,
-            )
-        ]
-    )
-    old_body = new_klass.body
-    return new_klass.with_changes(
-        body=old_body.with_changes(body=[assign, *old_body.body])
-    )
+    lines = source.split("\n")
+    blank = next((i for i, line in enumerate(lines) if line.strip()), 0)
+    source = _dedent_body(source)
+    check_python(source, part, blank)
+    module = cst.parse_module(source)
+    body = list(module.body) or [
+        cst.SimpleStatementLine(body=[cst.Return(value=cst.Name("None"))])
+    ]
+    above = [*module.header, *body[0].leading_lines]
+    body[0] = body[0].with_changes(leading_lines=above)
+    return cst.IndentedBlock(body=body, footer=module.footer)
 
 
 def replace_method_body(
     klass: cst.ClassDef, method: str, body_source: str
 ) -> cst.ClassDef:
-    """Replace a method body from unindented Python source.
-
-    Empty input becomes ``return None``. LibCST restores class indentation during
-    serialization.
-    """
-    body_source = _dedent_body(body_source)
-    if not body_source.strip():
-        body_source = "return None"
-
-    parsed = cst.parse_module(body_source).body
-    if not parsed:
-        parsed = [
-            cst.SimpleStatementLine(
-                body=[
-                    cst.Return(value=cst.Name(value="None")),
-                ]
+    """Replace the body of the class's own ``method``; see :func:`parse_body`."""
+    body = parse_body(body_source, method)
+    return with_members(
+        klass,
+        [
+            (
+                node.with_changes(body=body)
+                if isinstance(node, cst.FunctionDef) and node.name.value == method
+                else node
             )
-        ]
-    indented = cst.IndentedBlock(body=list(parsed))
-
-    class _MethodReplacer(cst.CSTTransformer):
-        touched: bool = False
-
-        def leave_FunctionDef(self, orig, updated):
-            if updated.name.value != method:
-                return updated
-            self.touched = True
-            return updated.with_changes(body=indented)
-
-    return klass.visit(_MethodReplacer())
+            for node in class_members(klass)
+        ],
+    )
 
 
 def read_property_string(klass: cst.ClassDef, prop: str) -> str | None:
@@ -215,7 +216,7 @@ def read_method_body(klass: cst.ClassDef, method: str) -> str | None:
             and node.name.value == method
             and isinstance(node.body, cst.IndentedBlock)
         ):
-            module = cst.Module(body=list(node.body.body))
+            module = cst.Module(body=node.body.body, footer=node.body.footer)
             return module.code
     return None
 
@@ -249,7 +250,10 @@ def _py_string_literal(value: str) -> str:
     Multiline values use triple quotes to avoid excessive escaping.
     """
     if "\n" in value:
-        escaped = value.replace('"""', r"\"\"\"")
+        escaped = value.replace("\\", "\\\\")
+        if escaped.endswith('"'):
+            escaped = escaped[:-1] + '\\"'
+        escaped = escaped.replace('"""', '\\"\\"\\"')
         return f'"""{escaped}"""'
     return repr(value)
 

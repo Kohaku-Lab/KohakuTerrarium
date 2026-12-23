@@ -104,6 +104,9 @@ export const moduleAPI = {
   load: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}`)),
   scaffold: (kind, body) => run(http.post(`/modules/${kind}`, body)),
   save: (kind, name, body) => run(http.put(`/modules/${kind}/${encodeURIComponent(name)}`, body)),
+  /** The unsaved `body` as source and as form, as a save would leave it; writes nothing. */
+  view: (kind, name, body) =>
+    run(http.post(`/modules/${kind}/${encodeURIComponent(name)}/view`, body)),
   loadDoc: (kind, name) => run(http.get(`/modules/${kind}/${encodeURIComponent(name)}/doc`)),
   saveDoc: (kind, name, content) =>
     run(http.put(`/modules/${kind}/${encodeURIComponent(name)}/doc`, { content })),

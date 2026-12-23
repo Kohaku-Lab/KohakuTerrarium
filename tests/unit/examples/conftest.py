@@ -1,5 +1,6 @@
 """Small Live2D resource exports shared by store and HTTP workflows."""
 
+import inspect
 import io
 import json
 import zipfile
@@ -7,12 +8,30 @@ import zipfile
 import pytest
 from PIL import Image
 
+from examples.packages.live2d_pet.kt_live2d import node as node_code
 from examples.packages.live2d_pet.kt_live2d.model_adapters import (
     DEEPSEEK_EXPRESSIONS,
     DEEPSEEK_WORK,
     DRAGON_EXPRESSIONS,
     DRAGON_MOTIONS,
 )
+
+
+class _Node:
+    """The package's own functions beside the creatures, in this process."""
+
+    def __init__(self, engine):
+        self._engine = engine
+
+    async def call(self, function, /, **args):
+        answer = getattr(node_code, function)(self._engine, **args)
+        return await answer if inspect.isawaitable(answer) else answer
+
+
+@pytest.fixture
+def pet_node():
+    """What the routes of the package ask, for an engine."""
+    return _Node
 
 
 @pytest.fixture

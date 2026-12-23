@@ -105,3 +105,6 @@ takes `back`, `home`, `recents`, `volumeup` and `power`.
 
 The user sees the screen and can take over mouse and keyboard. A running list
 then stops after its step, and your next call waits until they give it back.
+
+On a desktop you share with the user, a step waits while they type or click in the
+same window, and goes on when they have stopped. The answer says how long it was.

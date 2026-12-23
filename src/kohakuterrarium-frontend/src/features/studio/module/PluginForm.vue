@@ -96,11 +96,11 @@ const hookSpecs = computed(() => {
 })
 
 function hookSig(name) {
-  return hookSpecs.value.get(name)?.args_signature || ""
+  return (hookSpecs.value.get(name)?.args_signature || "").trim().replace(/^,\s*/, "")
 }
 
 function hookSignatureFor(name) {
-  const sig = hookSig(name).trim().replace(/^,\s*/, "")
+  const sig = hookSig(name)
   return sig ? `self, ${sig}` : "self"
 }
 

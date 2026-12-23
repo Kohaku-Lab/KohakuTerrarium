@@ -33,7 +33,7 @@
         <div class="text-[11px] uppercase tracking-wider text-warm-500 font-medium">
           {{ t("studio.picker.allowedRoots") }}
         </div>
-        <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-warm-200 dark:border-warm-700' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">
+        <button v-for="r in roots" :key="r.path" :disabled="isBlocked(r.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(r.path) ? 'opacity-50 cursor-not-allowed border-transparent' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="browseTo(r.path)">
           <div class="flex items-start gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
@@ -49,7 +49,7 @@
 
       <!-- Directory view -->
       <div v-else :class="['flex flex-col gap-1 max-h-96 overflow-y-auto transition-opacity', showLoading && 'opacity-50']">
-        <button v-for="d in directories" :key="d.path" :disabled="isBlocked(d.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-warm-200 dark:border-warm-700' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-warm-200 dark:border-warm-700 hover:border-iolite hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
+        <button v-for="d in directories" :key="d.path" :disabled="isBlocked(d.path)" :class="['text-left px-3 py-2 rounded border transition-colors', isBlocked(d.path) ? 'opacity-50 cursor-not-allowed border-transparent' : selectedPath === d.path ? 'border-iolite bg-iolite/10 dark:bg-iolite/15' : 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800']" @click="select(d.path)" @dblclick="browseTo(d.path)">
           <div class="flex items-start gap-2 min-w-0">
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">

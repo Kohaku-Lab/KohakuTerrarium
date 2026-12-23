@@ -662,6 +662,14 @@ Query 參數：`root` (必填)、`depth` (預設 `3`，限制在 `1..10`)。
 
 Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`。
 
+### `GET /api/files/find`
+
+用名稱或路徑的一部分找資料夾下的檔案，最多 30 個，最相符的在前。不含隱藏檔和 git 忽略的檔案。檔名會保留半分鐘。
+
+查詢參數：`root`（必填）、`query`。
+
+回應：`{"children": [{"path", "name"}]}`；`name` 是 `root` 之下的路徑。
+
 ### `GET /api/files/browse`
 
 檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
@@ -938,7 +946,7 @@ KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。
+`{"values": {...}}`。`kt.everywhere` 記錄 Gem 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1099,7 +1107,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`。未知的 kind 不會出現在回應中。
+  `session:<id>`、`drives:<id>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
   `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。

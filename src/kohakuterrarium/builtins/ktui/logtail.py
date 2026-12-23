@@ -76,20 +76,21 @@ class LogTail(logging.Handler):
     # -- capture --------------------------------------------------------
 
     def capture(self) -> None:
-        """Takes stdio, warnings and the loggers until :meth:`release`."""
+        """Takes stdio, warnings and the loggers until :meth:`give_back`."""
         if self._saved is not None:
             return
         self._saved = (sys.stdout, sys.stderr)
         sys.stdout = _Stream(self, "out", sys.stdout)
         sys.stderr = _Stream(self, "err", sys.stderr)
-        # left as found on release (another part of the program may have turned it on)
+        # left as found at the end (another part of the program may have turned it on)
         self._had_warnings = getattr(logging, "_warnings_showwarning", None) is not None
         logging.captureWarnings(True)
         logging.getLogger("kohakuterrarium").addHandler(self)
         self._root = _Root(self)
         logging.getLogger().addHandler(self._root)
 
-    def release(self) -> None:
+    def give_back(self) -> None:
+        """Ends the capture. ``release`` is how a handler lets go of its lock."""
         if self._saved is None:
             return
         for stream in (sys.stdout, sys.stderr):

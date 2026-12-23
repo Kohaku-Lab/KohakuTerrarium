@@ -129,11 +129,16 @@ async def subscribe(
 async def unsubscribe(
     service: "MultiNodeTerrariumService",
     key: tuple[str, str, str, str],
-    target_graph: str,
+    target_graph: str | None,
 ) -> None:
-    """Undo :func:`subscribe`; a worker that is away is not asked."""
+    """Undo :func:`subscribe`; for a worker that is away also once it is back."""
     my_node, peer_node, peer_graph, channel = key
     service._cross_subs.pop(key, None)
+    record = record_of(service)
+    record.subscriptions.pop(key, None)
+    record.unheard -= {one for one in record.unheard if one.subscription == key}
+    if not {my_node, peer_node} <= set(service._remotes):
+        record.unended[key] = target_graph
     bcast = await local_broadcast_adapter(service)
     if bcast is None or my_node not in service._remotes:
         return

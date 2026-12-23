@@ -8,6 +8,9 @@ import { settingsAPI } from "@/platform/api/api"
 // UI *settings* (theme, zoom, layout, locale…) survive a fresh browser
 // profile. It is written fire-and-forget, coalesced, and debounced.
 //
+// A value that was set for every browser of the user (`kt.everywhere` holds when, by key)
+// replaces the browser's own once; what is chosen here afterwards stays here.
+//
 // High-frequency ephemeral state (chat input drafts, per-instance tab
 // state) must NOT go through the hybrid setters — use the local-only
 // helpers below. One keystroke must never become one HTTP request.
@@ -33,6 +36,13 @@ const FLUSH_RETRY_MS = 10000
 // user-initiated write re-arms the flush. Prevents polling a dead
 // backend forever from an idle tab.
 const FLUSH_MAX_RETRIES = 5
+
+const EVERYWHERE = "kt.everywhere"
+const TAKEN = "kt.everywhere.taken"
+const listeners = new Set()
+// What this page has taken itself: the pages of one browser share its storage, and one of
+// them puts the new values there for all.
+let shown = null
 
 function hasLocalStorage() {
   return typeof localStorage !== "undefined"
@@ -149,8 +159,49 @@ if (typeof window !== "undefined" && typeof window.addEventListener === "functio
   })
 }
 
+const takenHere = () => readLocalJsonPref(TAKEN, null) || {}
+
+/** Take the values of `values` that were set for every browser since the last time. */
+function takeEverywhere(values) {
+  const stamps = values[EVERYWHERE]
+  if (!stamps || typeof stamps !== "object") return
+  const taken = takenHere()
+  const newer = (than) => Object.keys(stamps).filter((key) => stamps[key] > (than[key] || 0))
+  const replaced = newer(shown)
+  if (!replaced.length) return
+  for (const key of replaced) {
+    pending.delete(key)
+    if (values[key] == null) backendCache.delete(key)
+    else backendCache.set(key, values[key])
+  }
+  for (const key of newer(taken)) {
+    const value = values[key]
+    writeLocalPref(key, value == null || typeof value === "string" ? value : JSON.stringify(value))
+  }
+  shown = { ...shown, ...stamps }
+  writeLocalJsonPref(TAKEN, { ...taken, ...stamps })
+  for (const listener of [...listeners]) listener(replaced)
+}
+
+/** Call `listener(keys)` when values of this browser were replaced; returns what ends that. */
+export function onPrefsReplaced(listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Ask the server again for what was set for every browser. */
+export async function refreshPrefs() {
+  await ensureUIPrefsLoaded()
+  try {
+    takeEverywhere((await settingsAPI.getUIPrefs())?.values || {})
+  } catch {
+    /* The next change or the next start asks again. */
+  }
+}
+
 export async function ensureUIPrefsLoaded(opts = {}) {
   const { timeoutMs = 0 } = opts
+  shown ??= takenHere()
   if (!loadPromise) {
     loadPromise = settingsAPI
       .getUIPrefs()
@@ -160,6 +211,7 @@ export async function ensureUIPrefsLoaded(opts = {}) {
           backendCache.set(key, value)
         }
         loadSettled = true
+        takeEverywhere(values)
         return values
       })
       .catch(() => {
@@ -237,6 +289,8 @@ export function removeHybridPref(key) {
 export function _resetUIPrefsForTests() {
   backendCache.clear()
   pending.clear()
+  listeners.clear()
+  shown = null
   loadPromise = null
   loadSettled = false
   backendWriteDisabled = false

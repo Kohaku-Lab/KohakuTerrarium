@@ -167,16 +167,20 @@ class SummaryWriting:
             {"role": "user", "content": f"Summarize this conversation:\n\n{text}"},
         ]
         result = ""
-        async for chunk in writer.llm.chat(
-            messages, stream=True, max_tokens=writer.answer
-        ):
-            result += chunk
-        self._count_request(writer.llm)
+        before = getattr(writer.llm, "last_usage", None)
+        try:
+            async for chunk in writer.llm.chat(
+                messages, stream=True, max_tokens=writer.answer
+            ):
+                result += chunk
+        finally:
+            self._count_request(writer.llm, before)
         return without_slip_text(result).strip()
 
-    def _count_request(self, llm: Any) -> None:
+    def _count_request(self, llm: Any, before: Any) -> None:
+        """Count what the provider reported since ``before``, its usage until then."""
         usage = getattr(llm, "last_usage", None)
-        if not isinstance(usage, Mapping) or not usage:
+        if usage is before or not isinstance(usage, Mapping) or not usage:
             return
         for name in COUNTS:
             self.used[name] = self.used.get(name, 0) + int(usage.get(name) or 0)

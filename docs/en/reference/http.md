@@ -772,6 +772,16 @@ Query params: `root` (required), `depth` (default `3`, clamped `1..10`).
 Response: recursive object
 `{"name", "path", "type": "directory"|"file", "children": [...], "size"}`.
 
+### `GET /api/files/find`
+
+Files below a folder by a part of their name or path, at most 30, the best match
+first. Hidden and git-ignored files are left out. The names of a folder are kept for
+half a minute.
+
+Query params: `root` (required), `query`.
+
+Response: `{"children": [{"path", "name"}]}`; `name` is the path below `root`.
+
 ### `GET /api/files/browse`
 
 Directory-browse view for filesystem UI. With accounts on, the caller's own work
@@ -1098,7 +1108,8 @@ enablement, `401` missing/invalid admin token, `404` unknown component,
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`.
+`{"values": {...}}`. `kt.everywhere` holds the values a Gem or an outside agent set for
+every browser of the user: the key, and when it was set in milliseconds.
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1290,7 +1301,8 @@ route again instead of polling it. No content is sent.
 
 - Inbound: `{watch: [kind, ...]}`, replacing the watched set. Kinds:
   `runtime_graph`, `active_sessions`, `open_sessions`, `projects`, `metrics`,
-  `session:<id>`, `drives:<id>`. Unknown kinds are left out of the answer.
+  `session:<id>`, `drives:<id>`, `prefs` (values set for every browser of the user),
+  `settings` (those of the whole KT), `packages` (the installed ones). Unknown kinds are left out of the answer.
 - Outbound: `{type: "watching", kinds}` once the kinds are watched, and
   again when a list that was slow to read joins them,
   `{type: "changed", kinds}` at most once every 4 seconds, `{type: "alive"}`

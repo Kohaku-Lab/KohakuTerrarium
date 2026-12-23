@@ -7,6 +7,7 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 
 import asyncio
 import json
+import logging
 import re
 import socket
 import sys
@@ -30,6 +31,7 @@ from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
 from kohakuterrarium.builtins.kt_ui.markup import convert_block
 from kohakuterrarium.builtins.ktui.servers import running_sessions
 from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
+from kohakuterrarium.builtins.ktui.everywhere import LOOKS_EVERY
 from kohakuterrarium.builtins.ktui.pages.graph.growth import Growth, growth
 from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
@@ -54,6 +56,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
@@ -132,8 +135,8 @@ def _printer(folder: Path) -> str:
 
 
 async def _go_on_there(url: str, session_id: str) -> None:
-    """Inline, a session shown after another one begins with the creature's name; the name
-    is not written again when the link comes back."""
+    """Inline, a session shown after another one begins with the creature's name. Nothing
+    was said in it yet: the name is all of it, also when the link comes back."""
     app = App(backend="test", size=(100, 30), interrupt="event", mode="inline")
     session = RemoteSession(url, session_id)
     await session.open()
@@ -158,8 +161,8 @@ async def _go_on_there(url: str, session_id: str) -> None:
         app.sync()
         shown = [line for line in app.history() if line.strip()]
         name = f"── {creature.name} ──"
-        assert name in shown[0], shown
-        assert sum(name in line for line in shown) == 1, shown
+        dividers = [line for line in shown if line.rstrip().endswith(" ──")]
+        assert len(dividers) == 1 and name in dividers[0] == shown[0], shown
     finally:
         shell.exit()
         await asyncio.wait_for(run, 10)
@@ -348,10 +351,13 @@ async def _read_records(shell: KtuiShell, app: App) -> None:
     assert "small record" not in "\n".join(app.screen()), "the calls only"
     app.inject({"key": "right"})
     await says("this terminal")
+    # a server is another process, whose lines are not among those of this terminal
+    logging.getLogger("kohakuterrarium").removeHandler(shell.chrome.logs)
+    shell.chrome.logs.add("12:00:00 W earlier: a line before it")
     shell.chrome.logs.add("12:00:00 W probe: one more line")
     await says("from   probe", "one more line")
     app.inject({"key": "up"})
-    await _until(lambda: "from   probe" not in "\n".join(app.screen()), "the one above")
+    await says("from   earlier")
     held = shell.chrome.pages.debug.record()
     shell.chrome.logs.add("12:00:01 W probe: and another")
     await says("warning probe: and")
@@ -403,6 +409,12 @@ def _words(app: App, words: tuple[str, ...]) -> list[str]:
     """Those of ``words`` that one reading of the screen shows."""
     screen = "\n".join(app.screen())
     return [word for word in words if word in screen]
+
+
+def _key_line(app: App) -> str:
+    """The lowest row with text. Inline, rows below it stay empty after the row that says a
+    turn runs is gone."""
+    return next((row for row in reversed(app.screen()) if row.strip()), "")
 
 
 def _page(app: App) -> list:
@@ -783,8 +795,8 @@ class TestKtuiWorkflow:
             )
             # the block has the keys: the key line names them, and how to leave
             await _until(
-                lambda: "esc leave " in app.screen()[-1]
-                and "←→ change" in app.screen()[-1],
+                lambda: "esc leave " in _key_line(app)
+                and "←→ change" in _key_line(app),
                 "the block's keys",
             )
             app.inject({"key": "down"}, {"key": "enter"})
@@ -1113,6 +1125,19 @@ class TestKtuiWorkflow:
             await _until(
                 lambda: KtuiConfig.load().theme == "tokyo-night", "the saved theme"
             )
+            # what a Gem or an outside agent set for every screen is taken, once
+            save_prefs(
+                {"theme": "light", "kt.attention.attentionSound": True}, everywhere=True
+            )
+            await _until(
+                lambda: (KtuiConfig.load().theme, KtuiConfig.load().attention["bell"])
+                == ("kohaku-light", True),
+                "the light theme and the bell",
+            )
+            await _type(app, "/theme tokyo-night")
+            save_prefs({"theme": "light"})
+            await asyncio.sleep(LOOKS_EVERY + 0.5)
+            assert KtuiConfig.load().theme == "tokyo-night", "chosen here, it stays"
             await _type(app, "/definitely-not-a-command")
             await _until(
                 lambda: "unknown command" in _seen(app), "the unknown-command error"
@@ -1752,10 +1777,15 @@ class TestKtuiWorkflow:
                 view.render("user_message", f"question {i}.")
                 view.render("text", f"answer {i}.")
                 view.render("assistant_end")
+            await _until(
+                lambda: "answer 99." in "\n".join(app.screen()), "the last turn"
+            )
             app.inject({"key": "ctrl+t"})
-            await _until(lambda: "answer 99." in _seen(app), "the recent part inline")
+            await _until(
+                lambda: "older turns not shown" in _seen(app), "the recent part inline"
+            )
             written = _seen(app)
-            assert "older turns not shown" in written and "/older" in written
+            assert "/older" in written and "answer 99." in written
             assert "question 98." in written and "question 50." not in written
             app.inject({"key": "ctrl+t"})
             await _until(lambda: shell.mode == "fullscreen", "full screen again")

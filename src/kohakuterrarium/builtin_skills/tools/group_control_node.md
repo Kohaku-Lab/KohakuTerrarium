@@ -27,7 +27,8 @@ Changes whether a creature works, leaving it and its wiring in the graph.
 | kill | Stops one that hangs and shows it as killed |
 
 - A member on another machine is changed the same way. While that machine is
-  away nothing changes; the answer says since when.
+  away, `pause`, `stop` and `kill` count at once and are done there when it is
+  back; `later` in the answer says so. `start` and `resume` are refused until then.
 - An action that changes nothing is refused: starting a running member, for one.
 - You control your own team. A privileged creature controls any member that is
   not privileged.

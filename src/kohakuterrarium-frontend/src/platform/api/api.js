@@ -903,6 +903,12 @@ const fileCalls = (node) => {
       return data
     },
 
+    /** The files below `root` whose name or path holds `query`: `{children: [{path, name}]}`. */
+    async findFiles(root, query) {
+      const { data } = await api.get("/files/find", { params: on({ root, query }) })
+      return data
+    },
+
     async readFile(path) {
       const { data } = await api.get("/files/read", { params: on({ path }) })
       return data

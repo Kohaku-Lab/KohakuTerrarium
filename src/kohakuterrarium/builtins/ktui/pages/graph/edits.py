@@ -231,8 +231,8 @@ class GraphEdit:
         question = f"{name} is working. Stop it and what it runs?"
         if shell.is_busy(entry) and not await shell.panel(Confirm(question=question)):
             return
-        await shell.engine.stop(cid)
-        shell.app.notify(f"{name} is stopped", "success")
+        later = later_text(await shell.engine.stop(cid) or (), "stopped")
+        shell.app.notify(later or f"{name} is stopped", "success")
 
     async def start_creature(self, cid: str) -> None:
         await self.shell.engine.start(cid)

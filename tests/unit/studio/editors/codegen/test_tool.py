@@ -190,7 +190,7 @@ class TestParseBack:
         assert out["mode"] == "raw"
         assert any(w["code"] == "execute_not_found" for w in out["warnings"])
 
-    def test_decorators_on_execute_warning(self):
+    def test_a_decorated_execute_keeps_its_decorator(self):
         src = (
             "from kohakuterrarium.modules.tool.base import BaseTool\n"
             "class FooTool(BaseTool):\n"
@@ -198,8 +198,9 @@ class TestParseBack:
             "    async def _execute(args, context=None):\n"
             "        return 1\n"
         )
-        out = cg.parse_back(src)
-        assert any(w["code"] == "ast_roundtrip_unsafe" for w in out["warnings"])
+        assert cg.parse_back(src)["mode"] == "simple"
+        out = cg.update_existing(src, {}, "return 2")
+        assert out == src.replace("return 1", "return 2")
 
 
 # ── _pick_tool_class / _has_base ─────────────────────────────

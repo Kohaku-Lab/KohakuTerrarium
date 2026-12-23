@@ -28,6 +28,10 @@ request the words that can be read.
 - The first use starts the computer, which takes a few seconds. Its files and
   programs stay for the next time.
 
+- On a desktop you share with the user, your own programs are the place to work. The
+  answer also names the windows the user has open; when they ask for one, `window` with
+  its title lays it on your screen, and steps work in it as in yours.
+
 ## Limits
 
 - Reading words takes up to some seconds for the whole screen and misses small
@@ -38,7 +42,7 @@ request the words that can be read.
 ### Windows
 
 One line per window: title, `[x, y, width, height]`, and `active` for the one
-that gets the keys. The last one lies in front. Menus, hints and dialogs that a
+that gets the keys; `the user's own` marks one of the user's. The last one lies in front. Menus, hints and dialogs that a
 program draws inside its own window are not listed.
 
 ### Errors

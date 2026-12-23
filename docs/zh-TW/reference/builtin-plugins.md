@@ -503,7 +503,7 @@ plugins:
 
 | 選項 | 預設 | 說明 |
 | --- | --- | --- |
-| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`。空的就用設定裡的。 |
+| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`、`android`、`windows.background`。空的就用設定裡的。 |
 
 slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生物的桌面重新開始，
 `/computer delete <id>` 刪除一個。請見[指南](../guides/computer-use.md)。

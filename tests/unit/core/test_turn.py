@@ -40,6 +40,7 @@ from kohakuterrarium.core.turn import (
 )
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.terrarium.service.service import _completed_branch_result
@@ -534,3 +535,13 @@ class TestFollowUpCapture:
             "too slow",
             "first",
         )
+
+
+async def test_a_picture_of_the_model_is_part_of_the_turn():
+    capture = TurnCapture()
+    picture = {"url": "kt-media:fern.png", "revised_prompt": "a fern"}
+    await capture.emit(OutputEvent(type="assistant_image", payload=picture))
+    (activity,) = capture.build_result("ok").activities
+    assert activity.kind == "assistant_image"
+    assert activity.metadata["url"] == "kt-media:fern.png"
+    assert activity.metadata["revised_prompt"] == "a fern"

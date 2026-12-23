@@ -27,7 +27,8 @@ function withPart(draft, frame) {
   }
 }
 
-const toolOf = (label) => String(label || "").replace(/\[[^\]]*\]$/, "")
+/** The name of a tool without the short id a running call carries. */
+export const toolOf = (label) => String(label || "").replace(/\[[^\]]*\]$/, "")
 
 /** Whether the version in `frame` is the one `draft` was for; several calls may run at once. */
 function became(draft, frame) {

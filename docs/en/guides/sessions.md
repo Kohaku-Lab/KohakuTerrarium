@@ -551,6 +551,17 @@ Resume reconstructs topology from the config path recorded in the
 session metadata (`@pkg` refs included) and runs with a per-agent
 working directory; it does not `os.chdir` your process.
 
+A file cannot hold Python objects. A creature that was given a model, tools
+or plugins as objects (`llm=provider`, `tools=[...]`) opens with its
+configured model and without those tools and plugins, and a
+`NotRestoredWarning` names what is missing. Pass `llm=` to `resume` to give
+all creatures a model again; `creature.agent.add_tool(...)` and
+`await creature.agent.add_plugin(...)` give the rest back.
+
+A team built in Python and saved by an earlier version may hold the settings
+of its first creature only. The others then keep their conversation and last
+system prompt, and get the default model and tools.
+
 ### Reading: `SessionReader`
 
 `SessionReader` is the read-only inspection surface over a

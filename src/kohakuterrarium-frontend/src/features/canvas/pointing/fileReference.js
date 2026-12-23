@@ -66,6 +66,13 @@ export function fileAttachment({ path, machine, lines, text, cut, diff, unsaved 
   }
 }
 
+/** Add a label to the ref `attachments`, unless it points at the same place as one that is there. */
+export function addReference(attachments, added) {
+  const contentOf = (one) => one.existingPart?.file?.content
+  if (!attachments.value.some((one) => contentOf(one) === contentOf(added)))
+    attachments.value = [...attachments.value, added]
+}
+
 /** `{path, machine, place}` of a part that points at a file; null for any other. */
 export function pointedFile(part) {
   try {

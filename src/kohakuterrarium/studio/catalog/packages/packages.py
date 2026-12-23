@@ -16,6 +16,7 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.utils.deferred import deferred
 
 can_update = deferred("kohakuterrarium.packages.install:can_update")
+installs_again = deferred("kohakuterrarium.packages.install:installs_again")
 install_package_spec = deferred("kohakuterrarium.packages.install:install_package_spec")
 untried_note = deferred("kohakuterrarium.packages.install:untried_note")
 uninstall_package = deferred("kohakuterrarium.packages.install:uninstall_package")

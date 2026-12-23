@@ -3188,14 +3188,14 @@ class TestCoreIntegration:
                 assert live_branch_path(cancelled_agent)[1] == 1
                 assert job_id not in str(cancelled_agent.llm.call_log[-1])
                 session_path = cancelled_agent.session_store.path
-                selected = selected_branch_view(cancelled_agent)
+                selected = dict(live_branch_path(cancelled_agent))
 
             resumed_llm = ScriptedLLM(["resumed original"])
             resumed, store = resume_agent(
                 session_path, io_mode="plain", llm=resumed_llm
             )
             try:
-                assert selected_branch_view(resumed) == selected
+                assert live_branch_path(resumed) == selected
                 await resumed.start()
                 await resumed.inject_input("after cancelled-branch resume")
                 assert job_id not in str(resumed_llm.call_log[-1])
@@ -4685,7 +4685,7 @@ class TestCoreIntegration:
                         ("user", "continue sibling"),
                         ("assistant", "sib cont"),
                     ]
-                    saved_view = selected_branch_view(agent)
+                    saved_view = dict(live_branch_path(agent))
                     full_selected = copy.deepcopy(
                         [
                             dict(m.to_dict(), metadata=m.metadata)
@@ -4706,7 +4706,7 @@ class TestCoreIntegration:
             ):
                 restored, store = resume_agent(path, io_mode="plain", llm=llm)
                 try:
-                    assert selected_branch_view(restored) == saved_view
+                    assert live_branch_path(restored) == saved_view
                     assert (
                         prefix(restored.controller.conversation.to_messages())
                         == selected
@@ -4741,7 +4741,7 @@ class TestCoreIntegration:
                         ]
                     )
                     saved_cutoff = restored._context_cutoff_event_id
-                    saved_view = selected_branch_view(restored)
+                    saved_view = dict(live_branch_path(restored))
                     path = store.path
                 finally:
                     await restored.stop()

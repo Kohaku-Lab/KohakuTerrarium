@@ -7,17 +7,21 @@ Round-tripping selects the trigger subclass, replaces the required
 import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    find_class,
     first_class,
     parse,
     read_class_attr_bool,
     read_method_body,
     replace_class_attr_bool,
-    replace_class_in_module,
-    replace_method_body,
-    replace_string_property,
+    set_class_value,
+    string_node,
 )
-from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
+from kohakuterrarium.studio.editors.codegen.edits import (
+    close_class,
+    form_edits,
+    open_class,
+    same_body,
+    set_method_body,
+)
 from kohakuterrarium.studio.editors.templates import import_block, render
 
 _BASE_IMPORTS = [
@@ -44,33 +48,25 @@ def render_new(form: dict) -> str:
     )
 
 
-def update_existing(source: str, form: dict, execute_body: str) -> str:
-    tree = parse(source)
-    class_name = form.get("class_name")
-    klass = find_class(tree, class_name) if class_name else first_class(tree)
-    if klass is None:
-        raise RoundTripError(f"no class found (looking for {class_name!r})")
+def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+    """Write what the form changed into the source, leaving the rest of it.
 
-    body = execute_body
-    if not body and "wait_for_trigger_body" in form:
-        body = form["wait_for_trigger_body"]
-    if body:
-        klass = replace_method_body(klass, "wait_for_trigger", body)
+    ``wait_for_trigger_body`` of the form stands in for a missing ``execute_body``.
+    """
+    read = parse_back(source)
+    tree, klass = open_class(source, read)
+    edits = form_edits(read["form"], form)
 
-    # Metadata and method body must be updated together so the form remains a
-    # complete representation of the managed trigger surface.
-    if "universal" in form:
-        klass = replace_class_attr_bool(klass, "universal", bool(form["universal"]))
-    if "setup_tool_name" in form:
-        klass = replace_string_property(
-            klass, "setup_tool_name", str(form["setup_tool_name"])
-        )
-    if "setup_description" in form:
-        klass = replace_string_property(
-            klass, "setup_description", str(form["setup_description"])
-        )
+    for key in ("setup_description", "setup_tool_name"):
+        if key in edits:
+            klass = set_class_value(klass, key, string_node(str(edits[key])))
+    if "universal" in edits:
+        klass = replace_class_attr_bool(klass, "universal", bool(edits["universal"]))
+    body = execute_body or form.get("wait_for_trigger_body", execute_body)
+    if body is not None and not same_body(body, read["execute_body"]):
+        klass = set_method_body(klass, "wait_for_trigger", body)
 
-    return replace_class_in_module(tree, klass.name.value, klass).code
+    return close_class(tree, klass, form.get("class_name")).code
 
 
 def parse_back(source: str) -> dict:
@@ -89,7 +85,7 @@ def parse_back(source: str) -> dict:
         warnings.append(
             {
                 "code": "wait_for_trigger_not_found",
-                "message": "wait_for_trigger method not found — use raw mode",
+                "message": "no wait_for_trigger method found",
             }
         )
 

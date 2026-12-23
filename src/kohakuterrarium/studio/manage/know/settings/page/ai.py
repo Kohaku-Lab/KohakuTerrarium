@@ -11,11 +11,13 @@ from kohakuterrarium.studio.identity.llm.backends import list_backends
 from kohakuterrarium.studio.identity.llm.default import get_default
 from kohakuterrarium.studio.identity.mcp.servers import load_servers
 from kohakuterrarium.studio.manage.know.settings.entry import (
+    ACCESS,
     Here,
     counted,
     is_set,
     setting,
 )
+from kohakuterrarium.studio.manage.know.settings.write import brought, running
 
 
 def _signs_in(provider: dict[str, Any]) -> bool:
@@ -138,6 +140,7 @@ ENTRIES = (
         _subscriptions,
         "models-and-keys",
         words=("login", "chatgpt", "oauth"),
+        by_user=ACCESS,
     ),
     setting(
         "providers",
@@ -146,6 +149,7 @@ ENTRIES = (
         _keys,
         "models-and-keys",
         words=("api key", "openai", "anthropic", "gemini"),
+        by_user=ACCESS,
     ),
     setting(
         "providers",
@@ -153,6 +157,7 @@ ENTRIES = (
         "Providers that came with an installed package.",
         _of_packages,
         "models-and-keys",
+        by_user=ACCESS,
     ),
     setting(
         "providers",
@@ -161,6 +166,7 @@ ENTRIES = (
         _own_providers,
         "models-and-keys",
         words=("ollama", "vllm", "custom", "local model"),
+        by_user=ACCESS,
     ),
     setting(
         "models",
@@ -171,6 +177,7 @@ ENTRIES = (
         more=_models_by_provider,
         words=("default model", "preset", "add a model"),
         matters_in=("cost", "creatures"),
+        write=running.MODELS,
     ),
     setting(
         "models",
@@ -181,6 +188,7 @@ ENTRIES = (
         "cost",
         words=("compact", "summary", "cheap", "context"),
         matters_in=("cost",),
+        write=running.COMPACTIONS,
     ),
     setting(
         "mcp",
@@ -190,6 +198,7 @@ ENTRIES = (
         "mcp",
         more=_mcp_servers,
         words=("tools", "connect"),
+        write=brought.MCP,
     ),
 )
 

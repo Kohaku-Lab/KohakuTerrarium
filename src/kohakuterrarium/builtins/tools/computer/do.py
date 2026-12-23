@@ -1,6 +1,5 @@
 """``computer_do``: a list of operations on the screen in one call."""
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.tools.arguments import ArgumentError, text_arg
@@ -25,6 +24,7 @@ from kohakuterrarium.modules.tool.base import ToolResult
 
 if TYPE_CHECKING:
     from kohakuterrarium.computer.session import ComputerSession
+    from kohakuterrarium.computer.steps.beside import Tell
     from kohakuterrarium.computer.steps.run import StepReport
 
 _TYPES: dict[str, dict[str, Any]] = {
@@ -100,7 +100,7 @@ class ComputerDoTool(ComputerTool):
         session: "ComputerSession",
         args: dict[str, Any],
         sees: bool,
-        on_wait: Callable[[bool], None],
+        tell: "Tell",
     ) -> ToolResult:
         steps = args.get("steps") or args.get("content")
         if not steps:
@@ -111,7 +111,7 @@ class ComputerDoTool(ComputerTool):
         if on_new_window not in (STOP, GO):
             raise ArgumentError(f"on_new_window must be {STOP} or {GO}")
         done = await session.do(
-            steps, on_new_window=on_new_window, words=not sees, on_wait=on_wait
+            steps, on_new_window=on_new_window, words=not sees, tell=tell
         )
         report = done.report
         return await self.answer(
