@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
@@ -176,6 +177,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
+from kohakuterrarium.api.routes.unknown import answer_unknown_routes
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.typed_rights import rights_now
 from kohakuterrarium.api.work_folders import account_folders
@@ -187,6 +189,7 @@ from kohakuterrarium.api.ws import io as ws_io
 from kohakuterrarium.api.ws import logs as ws_logs
 from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
+from kohakuterrarium.api.ws import page as ws_page
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
 from kohakuterrarium.api.ws import screen as ws_screen
@@ -247,7 +250,7 @@ def create_app(
     app = FastAPI(
         title="KohakuTerrarium API",
         description="HTTP API for managing agents and terrariums",
-        version="1.5.0",
+        version=__version__,
         lifespan=lifespan,
     )
     add_error_handlers(app)
@@ -504,6 +507,7 @@ def create_app(
     app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
+    app.include_router(ws_page.router, tags=["ws"])
     app.include_router(ws_screen.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
     app.include_router(ws_trace.router, tags=["ws"])
@@ -511,6 +515,7 @@ def create_app(
     # Static file serving for built web frontend (SPA)
     if static_dir and static_dir.is_dir():
         _mount_spa(app, static_dir)
+    answer_unknown_routes(app)
 
     return app
 
@@ -757,7 +762,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
             return None
         return candidate
 
-    @app.get("/{full_path:path}")
+    @app.get("/{full_path:page}")
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:

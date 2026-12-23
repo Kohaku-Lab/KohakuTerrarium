@@ -5,7 +5,7 @@ computer: the host's copy of a session that runs on a worker.
 """
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -17,7 +17,6 @@ from kohakuterrarium.terrarium.multi_node.record import (
     is_being_resumed,
     record_of,
 )
-from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
@@ -43,12 +42,14 @@ class SavedTeams:
         self._service = service
         # File -> its graph, and the team it names; without those not known yet.
         self._filed: dict[Path, tuple[str, frozenset[Place]]] = {}
+        # Graphs whose files may name another team.
+        self._unsure: set[str] = set()
         self._task: asyncio.Task[None] | None = None
         self._again = False
 
     def look(self) -> None:
         """Write soon what changed; cheap when nothing did."""
-        if not (self._filed or self._links()):
+        if not (self._filed or self._unsure or self._links()):
             return
         self._again = True
         if self._task is not None and not self._task.done():
@@ -65,18 +66,16 @@ class SavedTeams:
         while self._task is not None and not self._task.done():
             await asyncio.wait([self._task])
 
-    def stopped(self, session_id: str, graph_ids: Iterable[str]) -> None:
-        """Leave the files as they are of the team that was stopped with a session.
-
-        ``graph_ids`` are its parts that ran.
-        """
-        team = record_of(self._service).team_of(self._service, session_id)
-        team |= set(graph_ids)
+    def stopped(self, graph_ids: Collection[str]) -> None:
+        """Leave the files as they are of a team that was stopped as a whole."""
         for path, (graph_id, _team) in list(self._filed.items()):
-            if graph_id in team:
+            if graph_id in graph_ids:
                 del self._filed[path]
-        if len(team) > 1:
-            forget_graphs(self._service, graph_ids)
+
+    def check(self, graph_ids: Iterable[str]) -> None:
+        """Have the files of these graphs name the team they are in now, also none."""
+        self._unsure |= set(graph_ids)
+        self.look()
 
     def _links(self) -> set[frozenset[Place]]:
         record = record_of(self._service)
@@ -106,7 +105,8 @@ class SavedTeams:
         for graph_id, path in files.items():
             team = teams.get(graph_id, frozenset())
             filed = self._filed.get(path, ("", frozenset()))[1]
-            if filed == team or is_being_resumed(self._service, graph_id):
+            same = filed == team and graph_id not in self._unsure
+            if same or is_being_resumed(self._service, graph_id):
                 continue
             if not all(one in files for _node, one in team):
                 # A session of this computer is not back yet; it is known by its file.
@@ -120,6 +120,7 @@ class SavedTeams:
                 members.append(entries[one])
             if await self._write(graph_id, path, members):
                 self._filed[path] = (graph_id, team)
+                self._unsure.discard(graph_id)
 
     def _files(self, places: dict[str, Place]) -> dict[str, Path]:
         """The files to look at: of graphs that have a team or had one, and are not over."""
@@ -128,9 +129,9 @@ class SavedTeams:
         found = {
             graph_id: path
             for graph_id, path in here.items()
-            if graph_id in places or path in self._filed
+            if graph_id in places or graph_id in self._unsure or path in self._filed
         }
-        before = {graph_id for graph_id, _team in self._filed.values()}
+        before = {graph_id for graph_id, _team in self._filed.values()} | self._unsure
         for graph_id in (before | places.keys()) - here.keys():
             node = homes.get(graph_id) or record.worker_of(graph_id)
             node = node or places.get(graph_id, (HOST_NODE,))[0]

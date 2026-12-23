@@ -15,6 +15,10 @@ from kohakuterrarium.llm.message import Message
 NO_MODEL_CHOSEN = "No LLM model configured and no default model set"
 
 
+# the beginning of what a turn fails with while there is no model
+NO_USABLE_MODEL = "This creature has no usable model yet"
+
+
 class DeferredLLMProvider:
     """Placeholder provider that postpones configuration errors until chat."""
 
@@ -33,7 +37,7 @@ class DeferredLLMProvider:
 
     def _raise(self) -> None:
         raise RuntimeError(
-            f"This creature has no usable model yet: {self.reason.rstrip('. ')}. "
+            f"{NO_USABLE_MODEL}: {self.reason.rstrip('. ')}. "
             "Once one is set up (a key or sign-in and a default model, or a model "
             "picked for this session), send the message again: the conversation "
             "is kept."

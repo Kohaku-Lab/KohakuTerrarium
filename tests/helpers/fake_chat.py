@@ -1,8 +1,10 @@
 """Install the chat app in memory as a package, and wait for what happens in it."""
 
+import io
 from typing import Any, Callable
 
 import yaml
+from PIL import Image
 
 from kohakuterrarium.testing.chat_app import FakeChat, FakeChatApp
 from kohakuterrarium.utils.config_dir import config_dir
@@ -25,6 +27,17 @@ def install_fake_chat(monkeypatch: Any) -> FakeChat:
     manifest = {"name": "chat-package", "version": "1.0", "chat_apps": [entry]}
     (root / "kohaku.yaml").write_text(yaml.safe_dump(manifest), encoding="utf-8")
     return chat
+
+
+def picture_bytes(frames: int = 1, size: tuple[int, int] = (44, 42)) -> bytes:
+    """A PNG, or a GIF whose frames have different colours."""
+    rows = [Image.new("RGB", size, (40 * i, 90, 200)) for i in range(frames)]
+    out = io.BytesIO()
+    if frames == 1:
+        rows[0].save(out, "PNG")
+    else:
+        rows[0].save(out, "GIF", save_all=True, append_images=rows[1:])
+    return out.getvalue()
 
 
 async def until(what: Callable[[], Any], seconds: float = 10) -> Any:

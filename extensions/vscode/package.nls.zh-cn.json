@@ -1,0 +1,10 @@
+{
+  "description": "在代码旁边和 KohakuTerrarium 的生物一起工作：聊天、graph、画布，还有可以撤销的改动。",
+  "ask": "KohakuTerrarium：问这段",
+  "fix": "KohakuTerrarium：修好",
+  "explain": "KohakuTerrarium：解释",
+  "openTab": "在编辑器标签页打开",
+  "reload": "重新加载",
+  "configure": "设置 KohakuTerrarium 的地址",
+  "useAutomaticDiscovery": "自动查找 KohakuTerrarium"
+}

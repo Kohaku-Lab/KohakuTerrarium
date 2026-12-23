@@ -1,8 +1,8 @@
 <template>
   <el-dialog :model-value="modelValue" :title="t('discovery.title')" width="min(35rem, 94vw)" @update:model-value="emit('update:modelValue', $event)">
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-3" data-control="model.found">
       <div class="flex items-end gap-2">
-        <label class="flex flex-col gap-1 flex-1 min-w-0"
+        <label class="flex flex-col gap-1 flex-1 min-w-0" data-control="model.from"
           ><span class="kt-text-caption text-warm-500">{{ t("settings.models.field.provider") }}</span>
           <el-select v-model="provider" :aria-label="t('settings.models.field.provider')">
             <el-option v-for="backend in available" :key="backend.name" :value="backend.name" :label="backend.name" />

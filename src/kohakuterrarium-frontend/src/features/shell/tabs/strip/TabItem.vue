@@ -198,9 +198,11 @@ const iconClass = computed(
       catalog: "i-carbon-catalog",
       extensions: "i-carbon-catalog",
       settings: "i-carbon-settings",
+      admin: "i-carbon-user-admin",
       "code-editor": "i-carbon-code",
       graph: "i-carbon-network-3",
       gem: "i-carbon-gem",
+      stats: "i-carbon-chart-bar",
       symbiont: "i-carbon-partnership",
     })[props.tab.kind] ??
     extensionTabMeta(props.tab.kind)?.icon ??

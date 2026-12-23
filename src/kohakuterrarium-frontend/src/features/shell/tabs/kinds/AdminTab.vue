@@ -2,7 +2,7 @@
   <div class="h-full overflow-y-auto">
     <div class="container-page max-w-5xl">
       <div class="mb-4">
-        <h1 class="text-xl font-bold text-warm-800 dark:text-warm-200">{{ t("admin.portal.title") }}</h1>
+        <h1 v-if="!compact" class="text-xl font-bold text-warm-800 dark:text-warm-200">{{ t("admin.portal.title") }}</h1>
         <p class="text-secondary text-sm">{{ t("admin.portal.subtitle") }}</p>
       </div>
 
@@ -35,7 +35,9 @@ import InvitationsPane from "@/features/accounts/admin/InvitationsPane.vue"
 import SecurityPane from "@/features/accounts/admin/SecurityPane.vue"
 import UsersPane from "@/features/accounts/admin/UsersPane.vue"
 import { useAuthStore } from "@/platform/hosts/auth"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 
 // Accept the tab spec TabContent passes so the registry mount is clean,
 // even though this tab needs no per-tab params.
@@ -43,6 +45,8 @@ defineProps({ tab: { type: Object, default: null } })
 
 const auth = useAuthStore()
 const { t } = useI18n()
+// The touch shell writes the name of the page above it.
+const { compact } = useShellKind()
 
 const activeTab = ref("users")
 </script>

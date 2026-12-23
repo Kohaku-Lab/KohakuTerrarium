@@ -201,7 +201,6 @@ mode overrides. UnoCSS `dark:` prefix works throughout.
 Studio applies `kt-conversation-host` to its `ChatTranscriptSection` instance
 to supply the shared conversation palette. The shared transcript component
 inherits its host's tokens; it does not establish another palette scope.
-VS Code supplies its own scope and maps tokens to editor theme variables.
 
 For global dark selectors in scoped Vue styles, keep the complete selector
 inside `:global(...)`, for example

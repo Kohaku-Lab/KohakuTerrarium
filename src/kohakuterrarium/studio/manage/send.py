@@ -34,9 +34,15 @@ async def send(
     args: dict[str, Any],
 ) -> Outcome:
     """Deliver ``text`` under the caller's own name."""
-    to, text = (str(args.get(key) or "").strip() for key in ("to", "text"))
-    if not to or not text:
+    to, text, emoji = (
+        str(args.get(key) or "").strip() for key in ("to", "text", "react")
+    )
+    if not to or not (text or emoji):
         raise InvalidRequestError("'to' and 'text' are required")
+    if emoji:
+        reacted = book.react(to, emoji)
+        if not text:
+            return reacted
     files = _files(reach, args.get("files"))
     if to == "user":
         return book.tell(text, files)

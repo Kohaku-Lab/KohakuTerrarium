@@ -42,6 +42,7 @@ vi.mock("@/features/cluster/SitePicker.vue", () => ({
 
 import { configAPI, projectsAPI } from "@/platform/api/api"
 import { _resetUIPrefsForTests } from "@/platform/prefs/uiPrefs"
+import { rememberWorkdir } from "./lastWorkdir"
 import NewSessionDialog from "./NewSessionDialog.vue"
 
 const row = (name, kind = "creatures") => ({ name, path: `@pkg/${kind}/${name}` })
@@ -376,6 +377,22 @@ describe("NewSessionDialog: what was started last", () => {
     w = await open({ mode: "terrarium" })
     expect(pwdInput(w).element.value).toBe("/project")
     w.unmount()
+  })
+
+  it("starts in the folder open in VS Code, whatever was used last, but not on another machine", async () => {
+    window.ktEditor = { folder: "/code/shop" }
+    try {
+      rememberWorkdir("_host", "/work/app")
+      const w = mount(NewSessionDialog, { attachTo: document.body })
+      await flushPromises()
+      expect(pwdInput(w).element.value).toBe("/code/shop")
+      await w.find('[data-testid="site"]').setValue("worker-1")
+      await flushPromises()
+      expect(pwdInput(w).element.value).toBe("/host")
+      w.unmount()
+    } finally {
+      delete window.ktEditor
+    }
   })
 
   it("does not remember a folder that was only typed or that failed to start", async () => {

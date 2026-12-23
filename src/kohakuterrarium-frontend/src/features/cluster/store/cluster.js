@@ -16,7 +16,8 @@
  * Machines that are not there:
  *   - ``away`` lists the ones that were connected and left, with the ids
  *     of their sessions, those whose creatures were ``removed`` and its
- *     other ``creatures`` with what it does to each once it is back
+ *     other ``creatures`` with what it does to each once it is back,
+ *     and ``stopping`` for sessions that stop or end as a whole then
  *     (``GET /api/lab/status``); it is read again
  *     whenever the running sessions change.
  *   - ``silent`` names the ones that are connected and do not answer.
@@ -76,7 +77,7 @@ export const useClusterStore = defineStore("cluster", () => {
     latestToken.value = tok || ""
   }
 
-  /** @type {import('vue').Ref<Array<{nodeId: string, since: number|null, sessions: string[], removed: string[], creatures: Record<string, string>|null}>>} */
+  /** @type {import('vue').Ref<Array<{nodeId: string, since: number|null, sessions: string[], removed: string[], creatures: Record<string, string>|null, stopping: Record<string, string>}>>} */
   const away = ref([])
   /** Ids of the connected machines as the lab status says, or null before the first answer. */
   const connected = ref(null)
@@ -97,8 +98,8 @@ export const useClusterStore = defineStore("cluster", () => {
   /** Changes whenever a machine leaves, comes back, or loses a session to another one. */
   const awayKey = computed(() =>
     away.value
-      .map(({ nodeId, sessions, creatures }) =>
-        [nodeId, ...sessions, ...Object.entries(creatures || {}).flat()].join(" "),
+      .map(({ nodeId, sessions, creatures, stopping }) =>
+        [nodeId, ...sessions, ...Object.entries({ ...creatures, ...stopping }).flat()].join(" "),
       )
       .join("|"),
   )
@@ -121,6 +122,12 @@ export const useClusterStore = defineStore("cluster", () => {
   /** Whether every creature of the session was removed while its machine is away. */
   function isRemoved(sessionId) {
     return away.value.some((machine) => machine.removed?.includes(sessionId))
+  }
+
+  /** What a session does once its machine is back: "stop_session", "end_session" or "". */
+  function stoppingOf(sessionId) {
+    const machine = away.value.find((one) => one.stopping?.[sessionId])
+    return machine?.stopping[sessionId] || ""
   }
 
   function isSilent(nodeId) {
@@ -151,6 +158,7 @@ export const useClusterStore = defineStore("cluster", () => {
         sessions: machine.sessions || [],
         removed: machine.removed || [],
         creatures: machine.creatures || null,
+        stopping: machine.stopping || {},
       }))
   }
 
@@ -287,6 +295,7 @@ export const useClusterStore = defineStore("cluster", () => {
     // actions
     awayOf,
     isRemoved,
+    stoppingOf,
     isSilent,
     setSilent,
     refreshAway,

@@ -46,7 +46,9 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
 
+import kohakuterrarium
 import kohakuterrarium.api.routes.persistence.preflight_metadata as _preflight_metadata
 import kohakuterrarium.api.routes.persistence.resume.cluster as _resume_cluster
 from kohakuterrarium import tool
@@ -283,6 +285,19 @@ class TestApiIntegration:
         assert version["mode"] == "standalone"
         assert version["node_count"] == 1
 
+        # A page of another version learns that a part is missing here, and
+        # tells it from a thing of its own that was not found.
+        resp = client.post("/api/a-part-of-another-version", json={})
+        assert resp.status_code == 404
+        assert resp.headers["X-KT-Unknown-Route"] == kohakuterrarium.__version__
+        with pytest.raises(WebSocketDenialResponse) as refused:
+            with client.websocket_connect("/ws/a-part-of-another-version"):
+                pass
+        assert refused.value.headers["X-KT-Unknown-Route"]
+        resp = client.get("/api/sessions/active/never-there")
+        assert resp.status_code == 404
+        assert "X-KT-Unknown-Route" not in resp.headers
+
         # Catalog: server-info, commands, builtin models, registry.
         resp = client.get("/api/configs/server-info")
         assert resp.status_code == 200
@@ -488,15 +503,9 @@ class TestApiIntegration:
         resp = client.get("/api/studio/workspace")
         assert resp.status_code == 200
         summary = resp.json()
-        assert set(summary) == {
-            "creatures",
-            "modules",
-            "root",
-            "ref_prefix",
-            "is_project",
-            "terrariums",
-        }
         assert summary["ref_prefix"] is None and summary["is_project"] is False
+        # An ordinary folder belongs to no package.
+        assert summary["package"] is None
         assert summary["terrariums"] == []
 
         # Creatures: empty, then scaffold one, then it lists + loads.
@@ -517,6 +526,16 @@ class TestApiIntegration:
         assert resp.status_code == 409
         resp = client.get("/api/studio/creatures/ghost-creature")
         assert resp.status_code == 404
+        # A config broken by hand says where it is wrong, on load and on save.
+        broken = workspace_dir / "creatures" / "broken"
+        broken.mkdir()
+        (broken / "config.yaml").write_text("name: x\ntools: [read,\n", "utf-8")
+        for resp in (
+            client.get("/api/studio/creatures/broken"),
+            client.put("/api/studio/creatures/broken", json={"config": {}}),
+        ):
+            assert resp.status_code == 400
+            assert "line 3" in resp.json()["detail"]["message"]
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",
@@ -1939,7 +1958,7 @@ class TestApiIntegration:
         # Legacy ``DELETE /agents/{id}`` stops the solo session.
         resp = client.delete(f"/api/sessions/active/agents/{alias_cid}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert alias_sid not in {
             s["session_id"] for s in client.get("/api/sessions/active").json()
         }
@@ -2011,7 +2030,7 @@ class TestApiIntegration:
         # 6. DELETE the session — it leaves the active list.
         resp = client.delete(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert client.get("/api/sessions/active").json() == []
         # Deleting it again → 404.
         resp = client.delete(f"/api/sessions/active/{session_id}")

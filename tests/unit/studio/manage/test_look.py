@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+from datetime import datetime, timedelta
 
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.terrarium.service.direct import question_of
@@ -33,6 +34,20 @@ async def test_a_saved_session_is_read_without_running_it(desk):
     assert session_id in (await desk("kt_look", at="recent")).text
     assert session_id in (await desk("kt_look", search="hello")).text
     assert (await desk("kt_look", search="zebra")).text == "No saved session fits."
+
+
+async def test_saved_sessions_are_listed_without_its_own_and_in_local_time(desk):
+    creature = await desk.life.creature("helper", "Old work")
+    own = await desk.life.creature("jewel", "Ruby")
+    desk.home = own.graph_id
+    before = datetime.now()
+    for one in (creature, own):
+        await one.agent.run("hello")
+    listed = (await desk("kt_look", at="recent")).text
+    assert desk.life.file_of(creature) in listed
+    assert desk.life.file_of(own) not in listed and "more;" not in listed
+    when = datetime.fromisoformat(re.search(r"\d{4}-\d\d-\d\d \d\d:\d\d", listed)[0])
+    assert abs(when - before) < timedelta(minutes=10)
 
 
 async def test_a_waiting_question_with_its_choices_can_be_found(desk):

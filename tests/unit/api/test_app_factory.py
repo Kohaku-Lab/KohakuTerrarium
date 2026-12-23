@@ -123,6 +123,11 @@ class TestCreateApp:
             r3 = client.get("/../etc/passwd")
             assert r3.status_code == 200
             assert "SPA-ROOT" in r3.text
+            # The API does not answer with a page, whatever the method.
+            for method in ("GET", "POST"):
+                r4 = client.request(method, "/api/not-in-this-version")
+                assert r4.status_code == 404
+                assert r4.headers["X-KT-Unknown-Route"]
 
     def test_lab_host_mode_attrs(self):
         app = app_mod.create_app(

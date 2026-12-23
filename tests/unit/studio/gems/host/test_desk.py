@@ -28,7 +28,8 @@ async def _work(ruby, **args):
 async def test_the_list(life, ruby):
     assert (await _work(ruby)).text == "Your list is empty."
     done = await _work(ruby, what="fix the tests", wake="daily 08:30", note="flaky")
-    assert (done.text, done.did["do"]) == ("g1 is open.", "noted")
+    said = "g1 is open. It wakes you daily 08:30."
+    assert (done.text, done.did["do"]) == (said, "noted")
     shown = (await _work(ruby)).text
     assert shown == "- g1 [open] fix the tests | flaky | wakes you daily 08:30"
     await _work(ruby, item="g1", wake="none")

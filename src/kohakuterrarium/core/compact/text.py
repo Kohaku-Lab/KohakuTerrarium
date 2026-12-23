@@ -81,6 +81,7 @@ Comma-separated list of important terms for keyword search.
 Exact quotes whose wording matters and that no section above has yet.
 
 Rules:
+- Write in the language of the conversation, that of the user's messages; only the headings above stay as they are
 - Preserve decision rationale ("X because Y", not just "decided X")
 - Keep exact file paths, line numbers, error codes verbatim
 - When a value or decision was changed, give the new one and say that, and when, it replaced the old one
@@ -96,7 +97,7 @@ _WORDS_PER_TOKEN = 0.35
 
 
 def summary_prompt(max_tokens: int) -> str:
-    """The instructions for a summary whose answer is cut off at ``max_tokens``."""
+    """The instructions for a summary of at most ``max_tokens``."""
     words = int(max_tokens * _WORDS_PER_TOKEN) // 10 * 10
     return (
         f"{COMPACT_PROMPT}- Stay below {words} words, or the end is cut off; when room "

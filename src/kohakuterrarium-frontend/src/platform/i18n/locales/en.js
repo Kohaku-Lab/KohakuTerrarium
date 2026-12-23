@@ -578,12 +578,6 @@ export default {
   "app.source": "View source",
   "app.sourceTitle": "Source of {title}",
   "app.openTab": "Open in a new tab",
-  "app.unavailable":
-    "This app runs in the KohakuTerrarium web dashboard; this view cannot run app frames.",
-  "app.unavailableSource": "Show the source",
-  "app.openApp": "Open app",
-  "app.reveal": "Show app",
-  "app.launcherNote": "Runs in its own editor tab.",
   "app.fullscreen": "Full screen",
   "app.exitFullscreen": "Exit full screen",
   "app.loadError": "Could not load the app: {error}",
@@ -613,7 +607,6 @@ export default {
   "app.errorAtLine": "line {line}: {message}",
   "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
-  "app.sent": "App sent: {name}",
   "app.openLinkTitle": "Open link from the app?",
   "app.open": "Open",
   "app.cancel": "Cancel",
@@ -1339,71 +1332,6 @@ export default {
 
   // ── Admin portal (L4 — admin-role user management) ──────────────
   "admin.portal.title": "Admin",
-  "admin.portal.subtitle": "Manage users, invitations, and host security for this server.",
-  "admin.portal.notAuthorized": "You need an admin account to view this page.",
-  "admin.portal.tabs.users": "Users",
-  "admin.portal.tabs.invitations": "Invitations",
-  "admin.portal.tabs.security": "Security",
-
-  "admin.users.subtitle": "All accounts on this host.",
-  "admin.users.create": "Create user",
-  "admin.users.username": "Username",
-  "admin.users.password": "Password",
-  "admin.users.role": "Role",
-  "admin.users.active": "Active",
-  "admin.users.created": "Created",
-  "admin.users.lastLogin": "Last login",
-  "admin.users.actions": "Actions",
-  "admin.users.delete": "Delete",
-  "admin.users.deleteConfirm": ({ username }) =>
-    `Delete user "${username}"? This cannot be undone.`,
-  "admin.users.deleted": "User deleted.",
-  "admin.users.createdOk": "User created.",
-  "admin.users.you": "you",
-  "admin.users.none": "No users.",
-
-  "admin.invitations.subtitle": "Links that make one account each.",
-  "admin.invitations.create": "Create invitation",
-  "admin.invitations.id": "ID",
-  "admin.invitations.role": "Role",
-  "admin.invitations.expiresInHours": "Expires in (hours)",
-  "admin.invitations.expiresOptional": "(blank = no expiry)",
-  "admin.invitations.expiresAt": "Expires",
-  "admin.invitations.created": "Created",
-  "admin.invitations.createdOk": "Invitation created.",
-  "admin.invitations.noExpiry": "no expiry",
-  "admin.invitations.newTitle": "Invitation created: copy the link now",
-  "admin.invitations.linkHint":
-    "Send this link to the person you invite. It opens the page where they choose a name and a password. It is shown only once.",
-  "admin.invitations.onlyHere":
-    "This page is open at an address that only this computer knows. Open KT at its network address to get a link that works for others.",
-  "admin.invitations.closed":
-    "This server takes new accounts only from an administrator, so an invitation link does not work. Set registration to invite_only in the server's settings to use links.",
-  "admin.invitations.copyLink": "Copy link",
-  "admin.invitations.revoke": "Revoke",
-  "admin.invitations.revokeConfirm":
-    "Revoke this invitation? It can no longer be used to register.",
-  "admin.invitations.revoked": "Invitation revoked.",
-  "admin.invitations.none": "No active invitations.",
-
-  "admin.security.subtitle":
-    "Rotate the server token and the admin token. Rotation is live — clients must use the new value immediately.",
-  "admin.security.hostToken": "Server token",
-  "admin.security.adminToken": "Admin token",
-  "admin.security.enabled": "enabled",
-  "admin.security.disabled": "disabled",
-  "admin.security.tail": ({ tail }) => `enabled — ends with …${tail}`,
-  "admin.security.rotateHost": "Rotate server token",
-  "admin.security.rotateAdmin": "Rotate admin token",
-  "admin.security.rotateHostConfirm":
-    "Rotate the server token now? Existing clients must update to the new token or they will be rejected.",
-  "admin.security.rotateAdminConfirm":
-    "Rotate the admin token now? You must use the new token for further config changes.",
-  "admin.security.rotated": "Token rotated.",
-  "admin.security.newTokenTitle": "New token — copy it now",
-  "admin.security.newTokenHint":
-    "Shown once. Your local copy for this server was updated automatically.",
-  "admin.security.copy": "Copy",
 
   // ── Codex login modal (URL + device-code path, Android-friendly) ─
   "codexLogin.title": "Sign in to Codex",

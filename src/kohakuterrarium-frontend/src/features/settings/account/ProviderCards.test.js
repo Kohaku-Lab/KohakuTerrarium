@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import ElementPlus from "element-plus"
 
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import CodexUsageCard from "./CodexUsageCard.vue"
 import GrokUsageCard from "./GrokUsageCard.vue"
@@ -103,6 +104,13 @@ describe("provider card hierarchy", () => {
     expect(wrapper.text()).not.toContain("kt login")
     await wrapper.get("[data-login]").trigger("click")
     expect(wrapper.emitted("login")).toHaveLength(1)
+
+    // An ordinary account may not sign the host in.
+    const auth = useAuthStore()
+    auth.capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+    auth.sameOriginUser = { id: 2, role: "user" }
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find("[data-login]").exists()).toBe(false)
   })
 
   it("retains distinct limit names and plans when Codex returns multiple snapshots", () => {

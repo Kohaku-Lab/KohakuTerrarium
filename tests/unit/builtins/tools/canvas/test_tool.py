@@ -155,6 +155,23 @@ class TestPageWithoutASession:
         behind = await tool._execute({**edit, "version": 1, "content": "<b>"}, ctx)
         assert behind.exit_code == 1 and ">1<" in behind.output
 
+    async def test_files_a_page_cannot_load_are_named(self, tmp_path):
+        tool, ctx, *_ = _setup(tmp_path)
+        page = (
+            '<img src="data:image/png;base64,AA=="><script src="https://esm.sh/d3">'
+            "const a = '<img src=\"in-a-script.png\">'</script><a href='#top'>Top</a>"
+            "<a href='other.html'>Other</a><p>words</p>"
+        )
+        said = await _ok(tool, ctx, action="make", kind="page", title="P", content=page)
+        assert "\n" not in said
+        edit = {"action": "edit", "pearl": said.split()[1]}
+        pictures = '<img src="C:/work/a.png"><img alt="b" src=img/b.png>'
+        change = [{"find": "<p>words</p>", "replace": pictures}]
+        said = await _ok(tool, ctx, **edit, edits=change)
+        assert "version 2" in said and "C:/work/a.png, img/b.png" in said
+        assert "script.png" not in said and "other" not in said
+        assert "\n" not in await _ok(tool, ctx, **edit, title="Q")
+
     async def test_a_document_says_there_is_no_place_for_it(self, tmp_path):
         tool, ctx, *_ = _setup(tmp_path)
         said = await _ok(tool, ctx, action="make", kind="doc", title="x", content="y")

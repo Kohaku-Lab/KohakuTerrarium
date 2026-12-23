@@ -56,6 +56,8 @@
 
 import { defineStore } from "pinia"
 
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
+
 export const HOSTS_KEY = "kt.hosts.v1"
 const STORAGE_SCHEMA = 2
 
@@ -164,7 +166,7 @@ export const useHostsStore = defineStore("hosts", {
     pageHost: (state) => ({
       id: null,
       name: "",
-      url: typeof window === "undefined" ? "" : window.location.origin,
+      url: typeof window === "undefined" ? "" : pageOrigin(),
       token: state.page.token,
       adminToken: state.page.adminToken,
       userToken: "",

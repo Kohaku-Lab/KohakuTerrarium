@@ -9,7 +9,8 @@ and later once more while a message of the user waits for a machine that is off.
 Every page and every message arrives exactly once, in the order it was sent.
 
 A team of two creatures on the host and one on a worker is whole again after both
-machines were ended, also when the worker comes later.
+machines were ended, also when the worker comes later. The one whose conversation was
+ended meanwhile stays ended, whichever machine starts first, until it is resumed.
 """
 
 import re
@@ -146,7 +147,7 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
                 f"@@message={name} speaks\n[send_channel/]",
             }
             for name in names
-            for _ in range(4)
+            for _ in range(8)
         ] + ["Noted."] * 40
 
     host = Kt(tmp_path / "host", speaks("mika", "otto"))
@@ -253,6 +254,48 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         # The process of one machine is another one, the team is the same.
         with join():
             whole(server)
+
+    def end_ren(server: Server) -> str:
+        """End the conversation of the one that is away; returns its session."""
+        wait_until_sync(lambda: len(room(server)[1]) == 3, what="the team", timeout=60)
+        ren_session = room(server)[1]["ren"]["graph_id"]
+        rows = server.get("/api/sessions/open")
+        (row,) = [one for one in rows if one["saved_name"] == ren_session]
+        path = f"/api/sessions/open/{row['conversation_id']}/end"
+        assert server.post(path, {})["waiting"] == [{"name": "ren", "machine": "bay"}]
+        return ren_session
+
+    # Ended while its machine is away, and kept after all.
+    with serve() as server:
+        ren_session = end_ren(server)
+        assert server.post(f"/api/sessions/active/{ren_session}/keep", {})["kept"]
+        with join():
+            whole(server)
+
+    # Ended, it stays so in the new processes of both, whichever starts first.
+    def stays_ended(server: Server) -> None:
+        def has_ended() -> bool:
+            rows = server.get("/api/sessions/open")
+            there = server.get("/api/lab/status")["clients"]
+            return bool(there) and ren_session not in {r["saved_name"] for r in rows}
+
+        wait_until_sync(has_ended, what="ren to be ended", timeout=60, interval=0.2)
+        both = {"mika", "otto"}
+        wait_until_sync(lambda: room(server)[1].keys() == both, what="two", timeout=60)
+        answer = server.post(f"/api/sessions/{room(server)[0]}/resume", {})
+        assert answer["already_running"] and "absent" not in answer
+        # Asked for by hand, it is back in its team.
+        server.post(f"/api/sessions/{ren_session}/resume", {})
+        whole(server)
+
+    with serve() as server:
+        end_ren(server)
+    with serve() as server, join():
+        stays_ended(server)
+    with serve() as server:
+        end_ren(server)
+    with join(), serve() as server:
+        stays_ended(server)
 
     with serve() as server:
         wait_until_sync(

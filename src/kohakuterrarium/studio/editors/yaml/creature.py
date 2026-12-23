@@ -20,6 +20,11 @@ if TYPE_CHECKING:
 
 ruamel_yaml = deferred_module("ruamel.yaml")
 comments = deferred_module("ruamel.yaml.comments")
+yaml_error = deferred_module("ruamel.yaml.error")
+
+
+class InvalidConfig(ValueError):
+    """A creature config that is no YAML mapping, with the place of what is wrong."""
 
 
 def _yaml() -> "YAML":
@@ -32,14 +37,25 @@ def _yaml() -> "YAML":
     return y
 
 
+def _parsed(source: Any) -> Any:
+    """The document in ``source``."""
+    try:
+        doc = _yaml().load(source)
+    except yaml_error.YAMLError as e:
+        raise InvalidConfig(str(e)) from e
+    if doc is not None and not isinstance(doc, dict):
+        raise InvalidConfig("a creature config must be a mapping")
+    return doc
+
+
 def load_creature_file(path: Path) -> dict:
     """Load a creature config while preserving round-trip metadata.
 
-    Empty files return ``{}``; missing files propagate ``FileNotFoundError``.
+    Empty files return ``{}``; missing files propagate ``FileNotFoundError``,
+    ones that are no YAML mapping raise ``InvalidConfig``.
     """
-    y = _yaml()
     with path.open("r", encoding="utf-8") as f:
-        data = y.load(f)
+        data = _parsed(f)
     move_former_embedding(data)
     return data if data is not None else {}
 
@@ -64,7 +80,7 @@ def save_creature_merged(path: Path, incoming: dict) -> None:
     files begin as empty round-trip mappings.
     """
     y = _yaml()
-    doc = y.load(path.read_text(encoding="utf-8")) if path.exists() else None
+    doc = _parsed(path.read_text(encoding="utf-8")) if path.exists() else None
     doc = _merged(doc, incoming)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8", newline="\n") as f:
@@ -75,7 +91,7 @@ def save_creature_merged(path: Path, incoming: dict) -> None:
 def merge_yaml_text(text: str, incoming: dict) -> str:
     """``text`` with the patch ``incoming`` merged in, comments kept."""
     y = _yaml()
-    doc = _merged(y.load(text), incoming)
+    doc = _merged(_parsed(text), incoming)
     out = io.StringIO()
     y.dump(doc, out)
     return out.getvalue()

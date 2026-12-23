@@ -3492,7 +3492,11 @@ class TestModulesIntegration:
                         records = await context.conversation()
                 assert [r.sender for r in records[3:]] == ["bob", "creature"]
                 assert report in records[3].text
-                await written(plugin)
+                # The answer is in the conversation before the turn has ended.
+                await wait_until(
+                    lambda: plugin.journal().read_text("utf-8").count("- line") == 2,
+                    timeout=10,
+                )
 
                 totals = ann.agent.session_store.token_usage(
                     "ann", include_subagents=True

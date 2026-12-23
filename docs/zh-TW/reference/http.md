@@ -33,6 +33,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 ## Response 慣例
 
 - 狀態碼：`200` 成功、`400` 輸入錯誤、`404` 資源不存在、`409` 衝突、`500` server error。複製工作階段、建立生物或模組時是 `201`，關閉工作區時是 `204`。
+- `404` 帶有標頭 `X-KT-Unknown-Route: <版本>` 時，表示這個版本的 KT 沒有這條路由；沒有這個標頭的 `404` 說的是要找的東西不存在。
 - Payload 除非另註明，都是 JSON。
 - 錯誤 body 是 `{"detail": "<message>"}`。Studio 層拋出型別化的
   `kohakuterrarium.errors` 例外；`api/app.py` 裡的單一 adapter 負責對應
@@ -554,6 +555,7 @@ job 不存在時回傳 404。
 | `GET /api/gems/{gem_id}/results` | 它告訴使用者的結果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 標記為已讀。 |
 | `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gem 的機器人：狀態、問題、地點、誰會被聽到。擁有者把代碼傳給機器人之前有 `pair`（`{code, url}`）。 |
+| `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | 它的聊天應用裡的表情與貼圖（`[{token, key}]`），以及其中一個（`key`）的原圖。 |
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
@@ -1128,6 +1130,17 @@ Response：`{"status": "removed", "name"}`。
 - 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
   `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
+
+### `WS /ws/page`
+
+打開著的頁面告訴該帳號的管理者（Gem、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
+
+- 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
+  `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步
+  `{type: "guide", guide, at, ended}`（`ended` 為空、`done` 或 `closed`）；連結 `/?open=PLACE&point=ID` 的指引用
+  `{type: "take", guide}` 取得。
+- 送出：`{type: "look", ask}` 詢問畫面上有哪些有名稱的控制項；`{type: "point", ask?, guide, steps}`，步驟為
+  `{control, text, done, unless?}`。回應 `take` 時沒有 `ask`；指引已不存在時沒有步驟。
 
 ### `WS /ws/logs`
 

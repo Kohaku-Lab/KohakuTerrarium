@@ -9,7 +9,7 @@
         </div>
         <div class="kt-text-caption text-warm-400 flex items-center gap-2 flex-wrap">
           <el-tag size="small" :type="user?.role === 'admin' ? 'warning' : 'info'" effect="plain">
-            {{ user?.role || "user" }}
+            {{ t(user?.role === "admin" ? "kinds.admin" : "kinds.user") }}
           </el-tag>
           <span>{{ t("auth.account.lastLogin") }}: {{ formatTs(user?.last_login_at) }}</span>
         </div>
@@ -53,8 +53,8 @@
 
       <!-- Create -->
       <div class="flex items-center gap-2 max-w-md">
-        <input v-model="newName" type="text" autocomplete="off" class="input-field font-mono" :placeholder="t('auth.account.tokenNamePlaceholder')" @keydown.enter="onCreateToken" />
-        <el-button size="small" type="primary" :loading="createBusy" :disabled="!newName.trim()" @click="onCreateToken">
+        <input v-model="newName" type="text" autocomplete="off" class="input-field min-w-0 font-mono" :placeholder="t('auth.account.tokenNamePlaceholder')" @keydown.enter="onCreateToken" />
+        <el-button class="shrink-0" size="small" type="primary" :loading="createBusy" :disabled="!newName.trim()" @click="onCreateToken">
           <span class="i-carbon-add mr-1" />
           {{ t("auth.account.createToken") }}
         </el-button>
@@ -104,7 +104,8 @@ import { copyText } from "@/platform/clipboard/clipboard"
 import { authApi } from "@/features/accounts/store/authApi"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import "@/platform/i18n/accountsTexts"
+import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
 
 const auth = useAuthStore()
@@ -137,7 +138,7 @@ async function onChangePassword() {
     if (e?.response?.status === 401) {
       pwError.value = t("auth.account.passwordWrong")
     } else {
-      pwError.value = t("auth.account.passwordFailed", { error: apiErrorDetail(e) })
+      pwError.value = t("auth.account.passwordFailed", { error: refusalText(e, t) })
     }
   } finally {
     pwBusy.value = false
@@ -156,7 +157,7 @@ async function loadTokens() {
   try {
     tokens.value = await authApi.listTokens()
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   } finally {
     loading.value = false
   }
@@ -172,7 +173,7 @@ async function onCreateToken() {
     newName.value = ""
     await loadTokens()
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   } finally {
     createBusy.value = false
   }
@@ -192,7 +193,7 @@ async function onRevoke(tok) {
     await loadTokens()
     ElMessage.success(t("auth.account.revoked"))
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
 }
 

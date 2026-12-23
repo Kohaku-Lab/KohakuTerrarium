@@ -25,6 +25,7 @@ from kohakuterrarium.llm.model_registry import (
     lookup,
 )
 from kohakuterrarium.llm.presets.drafts import suggest_drafts
+from kohakuterrarium.llm.presets.groups import REASONING_ORDER
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key
 from kohakuterrarium.llm.profiles.backends import load_backends
 from kohakuterrarium.llm.profiles.backend_registry import (
@@ -297,11 +298,8 @@ async def _fetch_catalog(client, kind, base_url):
                     ),
                     input_modalities=_strings(architecture.get("input_modalities")),
                     output_modalities=outputs,
-                    reasoning_levels=(
-                        _OPENROUTER_EFFORTS
-                        if "reasoning" in _strings(row.get("supported_parameters"))
-                        else ()
-                    ),
+                    reasoning_levels=_openrouter_levels(row),
+                    default_reasoning_level=_openrouter_default(row),
                 )
             )
         return models
@@ -353,9 +351,34 @@ async def _fetch_catalog(client, kind, base_url):
     ]
 
 
-# OpenRouter lists only whether a model takes ``reasoning``; these efforts it
-# accepts for every reasoning model.
+# Efforts OpenRouter accepts for a reasoning model whose own it does not list.
 _OPENROUTER_EFFORTS = ("low", "medium", "high")
+
+
+def _openrouter_levels(row: dict) -> tuple[str, ...]:
+    """The thinking levels of an OpenRouter model, from least to most."""
+    if "reasoning" not in _strings(row.get("supported_parameters")):
+        return ()
+    facts = _object(row.get("reasoning"))
+    efforts = _strings(facts.get("supported_efforts"))
+    listed = {_reasoning_level(one) for one in efforts} - {""}
+    if not listed:
+        return (
+            ("none", *_OPENROUTER_EFFORTS)
+            if facts.get("mandatory") is False
+            else _OPENROUTER_EFFORTS
+        )
+    known = [level for level in REASONING_ORDER if level in listed]
+    return (*known, *sorted(listed.difference(known)))
+
+
+def _openrouter_default(row: dict) -> str:
+    """The level an OpenRouter model thinks at when a request names none."""
+    facts = _object(row.get("reasoning"))
+    if True not in (facts.get("mandatory"), facts.get("default_enabled")):
+        return ""
+    return _reasoning_level(facts.get("default_effort"))
+
 
 _NON_CHAT_OPENAI = re.compile(
     r"(?:^|[-:])(embedding|moderation|whisper|tts|transcribe|realtime|dall-e|image|sora|babbage|davinci)(?:[-:]|$)"

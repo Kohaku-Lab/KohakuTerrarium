@@ -71,11 +71,13 @@ lets it sleep until the next morning.
 
 ## What it can do
 
-A Gem has six tools for the whole KT: `kt_look` (what runs, what is saved, what
-waits for an answer, the documentation, the settings, and the tokens used), `kt_start` (start or continue a session), `kt_send` (write
-to a creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
-creatures, channels and wires), `kt_set` (change a setting you asked for), and
-`kt_work` (its list and its next time).
+A Gem has seven tools for the whole KT: `kt_look` (what runs, what is saved, what
+waits for an answer, the documentation, the settings, the tokens used, and which page
+you have open), `kt_start` (start or continue a session), `kt_send` (write to a
+creature, a channel or you), `kt_change` (interrupt, stop, end, rename, add
+creatures, channels and wires), `kt_set` (change a setting you asked for),
+`kt_point` (show you in the page where to press) and `kt_work` (its list and its
+next time).
 Besides them it has the tools of the creature it is made from.
 
 Nothing in a Gem waits for you. Tool approval is off in its own session and in
@@ -94,6 +96,13 @@ phone": a Gem looks it up in the documentation of your version, sees what is set
 at the moment, and answers with both. Where you set something, it gives a link that
 opens the settings at that very place; in ktui and in chat apps it names the place.
 Keys, tokens and passwords it only knows as set or not set.
+
+It can also show you: a frame goes around the button or field in the page you have open,
+with a line of text, and moves on when you have done that step, into another part of the
+page too. Try "show me how to add my own provider". You do every step yourself; Esc,
+Close or a click beside the frame ends it. With no page open you get a link that
+begins it. The Gem sees which part of KT is open and which of these controls are in
+view, never what you type.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the
 default model, the model for compaction, who writes summaries, how long log files stay,
@@ -141,7 +150,8 @@ kt gem connect Ruby
    Content Intent" for the bot, so that it can read what you write.
 4. Open the invite link that KT shows, and add the bot to a server of yours. A server
    with nobody else in it is fine.
-5. Write to the bot in Discord: a direct message, or `@Ruby hi` in a channel.
+5. The Gem greets you there with a direct message; answer it. In a channel write
+   `@Ruby hi`.
 
 Every channel or direct message where you do step 5 becomes a **place**. There are two
 kinds; KT picks the likely one and you can change it:
@@ -172,7 +182,17 @@ to work; in a group only when somebody has spoken to it.
 
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures the Gem makes come with its
-answer, files up to 10 MB. Other chat apps can be added by packages, see
+answer, files up to 10 MB.
+
+The Gem sees emoji of servers, stickers and GIFs as pictures, each one once in a
+conversation; a model without pictures reads their names. It can write the emoji of the
+servers its bot is in, and those you upload for the bot on Discord's page, by name:
+`:hypercat:` arrives as the emoji. It can also answer with a reaction. Your reactions
+to its messages do not wake it; it reads them with your next message. KT shows the same
+pictures in the conversation. A bot that was invited before KT asked for "Use External
+Emoji" and "Add Reactions" gets these rights when you open its invite link again.
+
+Other chat apps can be added by packages, see
 [Custom modules](custom-modules.md#chat-apps).
 
 ## In Telegram
@@ -200,6 +220,10 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
   when the connection breaks while an answer is sent, it can arrive twice.
 - What you write while KT is off is kept by Telegram for 24 hours.
 - The Gem can send files up to 50 MB and read files up to 20 MB.
+- The bot cannot write first: press **Start**.
+- The Gem can write the custom emoji that people used in its chats. They are drawn when
+  the account that made the bot has Telegram Premium; otherwise the ordinary emoji
+  appears. In a group it hears of reactions only as an administrator.
 - A bot has one reader. Use one that no other program uses.
 
 ## Settings

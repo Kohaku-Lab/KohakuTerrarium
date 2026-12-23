@@ -39,7 +39,7 @@
 
       <AwayRows :rows="recent.rows.value" />
 
-      <LabCap v-if="saved.length || !recent.rows.value.length" :title="t('lab.recent')" :count="saved.length ? recent.total.value : null">
+      <LabCap v-if="saved.length || !recent.rows.value.length" :title="t('lab.recent')" :count="saved.length ? recent.total.value - shownAbove : null">
         <button type="button" :class="LINK" data-test="lab-all" @click="recent.openHistory()">{{ t("lab.history.openAll") }}</button>
       </LabCap>
       <p v-if="!saved.length && !recent.rows.value.length" class="m-0 px-4 pb-4 text-[13px] text-warm-500">{{ recent.loading.value ? t("sessions.loading") : t("sessions.noSaved") }}</p>
@@ -146,6 +146,7 @@ const digests = computed(() => props.bench.digests.value)
 const more = computed(() => sessions.value.find((s) => s.id === moreId.value) || null)
 // A session that runs, or whose machine is away, is in the lists above.
 const saved = computed(() => props.recent.rows.value.filter((r) => !r.live && !cluster.awayOf(r.key)))
+const shownAbove = computed(() => props.recent.rows.value.length - saved.value.length)
 const extensionGroups = computed(() => [...railGroups.entries()].map(([id, group]) => ({ id, ...group })).sort((a, b) => a.order - b.order))
 
 const rowOf = (id) => conversations.liveRows.find((row) => row.runtime_id === id) || null

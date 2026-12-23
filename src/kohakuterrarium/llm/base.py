@@ -181,6 +181,7 @@ class OverflowRecoveryState:
 _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
     "_last_tool_calls": list,
     "_last_usage": dict,
+    "_answer_cut": bool,
     "_last_assistant_parts": list,
     "_last_assistant_extra_fields": dict,
     "_emergency_drop_callbacks": list,
@@ -444,6 +445,11 @@ class BaseLLMProvider:
     def last_usage(self) -> dict[str, int]:
         """Return provider-specific token usage from the last completion."""
         return getattr(self, "_last_usage", {})
+
+    @property
+    def answer_was_cut(self) -> bool:
+        """Whether the last answer ends in the middle, at a limit for its length."""
+        return getattr(self, "_answer_cut", False)
 
     @property
     def last_assistant_content_parts(self) -> list[Any] | None:

@@ -24,7 +24,8 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "'waiting', 'recent', 'catalog', 'projects', 'machines'; "
                     "'guide' (documentation; a page: 'guide/NAME'); 'settings' "
                     "(one: 'settings/NAME'); 'usage' (tokens, cost, "
-                    "subscriptions; 'usage/30': 30 days). Empty: what runs."
+                    "subscriptions; 'usage/30': 30 days); 'page' (the open page "
+                    "and its controls). Empty: what runs."
                 ),
                 "search": _text(
                     "Words to find in all sessions; with at='guide' or "
@@ -69,19 +70,18 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "properties": {
                 "to": _text(
                     "session, session/creature, session/#channel, a question id, "
-                    "a channel of a chat app, or 'user'."
+                    "a chat app's channel, or 'user'."
                 ),
                 "text": _TEXT,
-                "reply_to": _text(
-                    "Id of the channel message it answers, from kt_look."
-                ),
+                "reply_to": _text("Id of a message, from kt_look."),
                 "files": {
                     "type": "array",
                     "items": _TEXT,
-                    "description": "Full paths; only to 'user' or a chat app.",
+                    "description": "Full paths, to 'user' or chat apps.",
                 },
+                "react": _text("Emoji for their last chat message."),
             },
-            "required": ["to", "text"],
+            "required": ["to"],
         },
     },
     {
@@ -129,6 +129,30 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 },
             },
             "required": ["setting", "values"],
+        },
+    },
+    {
+        "name": "kt_point",
+        "description": (
+            "Show the user where to click: frames controls of the open page, one after "
+            "the other. Use it when they ask how or where to do something."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "control": _text("A name from kt_look at='page'."),
+                            "text": _text("What to do there."),
+                        },
+                        "required": ["control", "text"],
+                    },
+                },
+            },
+            "required": ["steps"],
         },
     },
     {

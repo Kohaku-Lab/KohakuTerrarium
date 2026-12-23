@@ -3,7 +3,7 @@
 A team can have members on this computer as well; they stop with the others.
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,12 @@ from kohakuterrarium.studio.node.sessions.here import (
 from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.remote_meta import is_away
 from kohakuterrarium.studio.sessions.stop import marks
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
+from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
+    absent_sessions,
+    stop_later,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -195,11 +200,11 @@ async def stop_session(
     meta: dict[str, dict[str, Any]],
     mirror_dir: Path,
     end_conversation: bool = False,
-) -> None:
+) -> list[dict[str, str]]:
     """Stop a session that runs on other machines, or end its conversation.
 
-    Members on this computer stop too. The saved files are marked before the runtime
-    goes: a failed mark leaves the session running, so the caller can try again.
+    Members on this computer stop too. Those on a machine that is away stop once it is
+    back; the ``name`` and ``machine`` of each are returned.
     """
     teams = getattr(service, "saved_teams", None)
     if teams is not None:
@@ -213,34 +218,88 @@ async def stop_session(
         paths_here(service),
     )
     team = _cluster_session_ids(service, session_id)
+    beside = record_of(service).team_of(service, session_id)
+    team += sorted(beside.difference(team))
+    whole, absent = set(team), absent_sessions(service, team)
+    if session_id not in absent and is_away(service, meta.get(session_id) or {}):
+        raise KeyError(f"machine {meta[session_id]['on_node']!r} is not connected")
+    team = [
+        one
+        for one in team
+        if one not in absent and not is_away(service, meta.get(one) or {})
+    ]
     own = sessions_here(service, team)
-    cluster_session_ids = [one for one in team if one not in own]
     entry = meta.get(session_id) or {}
     if session_id not in own and "on_node" not in entry and team == [session_id]:
         meta.pop(session_id, None)
         raise KeyError(f"session {session_id!r} not found")
-    if is_away(service, entry):
-        raise KeyError(f"machine {entry['on_node']!r} is not connected")
+    await stop_members(
+        service,
+        [one for one in team if one not in own],
+        own,
+        meta=meta,
+        mirror_dir=mirror_dir,
+        end_conversation=end_conversation,
+    )
+    if teams is not None:
+        teams.stopped(whole)
+    logger.info(
+        "Session ended" if end_conversation else "Session stopped",
+        session_id=session_id,
+        waits_for=sorted(set(absent.values())),
+    )
+    return stop_absent(service, absent, meta, end_conversation=end_conversation)
+
+
+def stop_absent(
+    service: Any,
+    absent: dict[str, str],
+    meta: dict[str, dict[str, Any]],
+    *,
+    end_conversation: bool,
+) -> list[dict[str, str]]:
+    """Have these sessions stop once their machines are back; returns as a stop does."""
+    for graph_id, node in absent.items():
+        stop_later(service, graph_id, node, end=end_conversation)
+    return [
+        {"name": _name_of(service, graph_id, meta), "machine": node}
+        for graph_id, node in sorted(absent.items())
+    ]
+
+
+def _name_of(service: Any, session_id: str, meta: dict[str, dict[str, Any]]) -> str:
+    record = record_of(service)
+    title = record.saved_title(session_id) or (meta.get(session_id) or {}).get("name")
+    if title:
+        return str(title)
+    known = (one for listed in record.creatures.values() for one in listed)
+    names = [one.name for one in known if one.graph_id == session_id]
+    return ", ".join(names) or session_id
+
+
+async def stop_members(
+    service: Any,
+    cluster_session_ids: list[str],
+    own: Collection[str] = (),
+    *,
+    meta: dict[str, dict[str, Any]],
+    mirror_dir: Path,
+    end_conversation: bool,
+) -> None:
+    """Stop these sessions of connected machines, and the ``own`` ones of this computer.
+
+    The saved files are marked before the runtime goes: a failed mark leaves the
+    sessions running, so the caller can try again.
+    """
     _remote_unload_targets(cluster_session_ids, meta)
     await _remote_creature_ids(service, cluster_session_ids, meta)
-    await _update_remote_cluster_lifecycle(
-        service, cluster_session_ids, meta, end_conversation=end_conversation
+    await mark_members(
+        service,
+        cluster_session_ids,
+        meta=meta,
+        mirror_dir=mirror_dir,
+        end_conversation=end_conversation,
     )
-    try:
-        marks.mark_copies(
-            marks.host_copies(cluster_session_ids, meta, mirror_dir),
-            marks.stopped_mark(end_conversation=end_conversation),
-        )
-    except Exception:
-        await _update_remote_cluster_lifecycle(
-            service,
-            cluster_session_ids,
-            meta,
-            end_conversation=False,
-            status_override="running",
-        )
-        raise
-
     for member_id in own:
         await ask_here(
             service,
@@ -253,13 +312,39 @@ async def stop_session(
     await _unload_remote_sessions(service, cluster_session_ids, meta)
     for member_id in cluster_session_ids:
         meta.pop(member_id, None)
-    if teams is not None:
-        teams.stopped(session_id, team)
-    forget_graphs(service, team)
-    logger.info(
-        "Session ended" if end_conversation else "Session stopped",
-        session_id=session_id,
+    forget_graphs(service, [*cluster_session_ids, *own])
+
+
+async def mark_members(
+    service: Any,
+    session_ids: list[str],
+    *,
+    meta: dict[str, dict[str, Any]],
+    mirror_dir: Path,
+    end_conversation: bool,
+) -> None:
+    """Mark the files of these sessions as paused or ended, on their machines and here.
+
+    Of one without ``meta`` only the copy here is known.
+    """
+    known = [one for one in session_ids if one in meta]
+    await _update_remote_cluster_lifecycle(
+        service, known, meta, end_conversation=end_conversation
     )
+    try:
+        marks.mark_copies(
+            marks.host_copies(session_ids, meta, mirror_dir),
+            marks.stopped_mark(end_conversation=end_conversation),
+        )
+    except Exception:
+        await _update_remote_cluster_lifecycle(
+            service,
+            known,
+            meta,
+            end_conversation=False,
+            status_override="running",
+        )
+        raise
 
 
 def _remote_unload_targets(session_ids, meta) -> list[tuple[str, str, str]]:

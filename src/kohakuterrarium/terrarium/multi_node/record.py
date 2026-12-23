@@ -260,7 +260,8 @@ class HostRecord:
 
         ``creatures`` maps each of its creatures to what it does to that one once it is
         back (``stop``, ``kill``, ``pause`` or nothing). ``removed`` are the sessions it
-        still has whose creatures were all removed.
+        still has whose creatures were all removed, and ``stopping`` maps those that
+        stop as a whole to ``stop_session`` or ``end_session``.
         """
         found = []
         for node, at in sorted(self.left.items()):
@@ -279,6 +280,7 @@ class HostRecord:
                         for one in there
                     },
                     "removed": sorted(removed),
+                    "stopping": self.removed_creatures.session_stops(graphs - removed),
                 }
             )
         return found
@@ -303,7 +305,7 @@ class HostRecord:
 
     def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
         """The graphs of one team, those of absent workers included."""
-        links = {*service._cluster_links, *self.links}
+        links = {*getattr(service, "_cluster_links", ()), *self.links}
         for members in groups_of(links).values():
             if graph_id in members:
                 return members
@@ -454,6 +456,8 @@ def resumed_on(
     if record is None:
         return
     record.resumed[graph_id] = Resumed(node_id, known)
+    process = record.processes.get(node_id, "")
+    record.removed_creatures.resumed(graph_id, node_id, process)
     record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}
     record.links = {
         link: refs

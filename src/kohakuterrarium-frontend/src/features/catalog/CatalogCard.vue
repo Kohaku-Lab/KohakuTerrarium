@@ -9,20 +9,15 @@
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <h3 class="text-[13px] font-semibold text-warm-800 dark:text-warm-200 truncate">{{ pkg.name }}</h3>
-          <span class="text-[10px] font-mono text-warm-500">{{ versionLabel }}</span>
-          <span v-if="isOfficial" class="chip-amber !text-[9px]" :title="t('library.official.hint')">{{ t("library.official") }}</span>
+          <span class="text-[12px] font-mono text-warm-500">{{ versionLabel }}</span>
+          <span v-if="isOfficial" class="chip-amber !text-[12px]" :title="t('library.official.hint')">{{ t("library.official") }}</span>
         </div>
-        <div class="text-[10px] text-warm-500 mt-0.5 flex items-center gap-2 flex-wrap">
-          <span v-if="pkg.author">{{ pkg.author }}</span>
-          <span v-if="pkg.author && pkg.license">·</span>
-          <span v-if="pkg.license">{{ pkg.license }}</span>
-          <span v-if="contributions" :title="contributionsTooltip">· {{ contributions }}</span>
-        </div>
+        <p class="m-0 mt-0.5 text-[12px] text-warm-500">{{ [pkg.author, pkg.license, contributions].filter(Boolean).join(" · ") }}</p>
       </div>
     </div>
 
     <!-- Description -->
-    <p v-if="pkg.description" class="text-[11px] text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
+    <p v-if="pkg.description" class="text-[12px] text-warm-600 dark:text-warm-400 leading-snug line-clamp-2">
       {{ pkg.description }}
     </p>
 
@@ -33,12 +28,17 @@
 
     <!-- Actions -->
     <div class="flex items-center justify-end gap-1.5 pt-1 mt-auto">
-      <button v-if="installed" type="button" class="btn-ghost !text-[11px]" disabled>
-        <span class="i-carbon-checkmark text-[10px] mr-1" />
-        {{ t("library.installed") }}
+      <span v-if="withdrawn" class="mr-auto text-[12px] text-amber-shadow dark:text-amber-light" data-test="card-withdrawn">{{ t("library.withdrawn") }}</span>
+      <span v-if="installed" class="flex items-center py-1 text-[12px] text-warm-500" data-test="card-installed">
+        <span class="i-carbon-checkmark mr-1" />
+        {{ installed.version && installed.version !== "?" ? t("library.installedVersion", { version: installed.version }) : t("library.installed") }}
+      </span>
+      <button v-if="installed && update && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[12px]" :disabled="updating" data-test="card-update" @click="$emit('update', installed)">
+        <span :class="updating ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="mr-1" />
+        {{ t("library.update.toDo", { version: update }) }}
       </button>
-      <button v-else-if="auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[11px]" @click="$emit('install', pkg)">
-        <span class="i-carbon-download text-[10px] mr-1" />
+      <button v-else-if="!installed && auth.mayChangeHost" type="button" class="btn-primary !py-1 !px-2 !text-[12px]" :data-control="`package.install:${pkg.name}`" @click="$emit('install', pkg)">
+        <span class="i-carbon-download text-[12px] mr-1" />
         {{ t("library.install") }}
       </button>
     </div>
@@ -49,16 +49,19 @@
 import { computed } from "vue"
 
 import TagBadge from "@/features/catalog/TagBadge.vue"
+import { isWithdrawn, offeredVersion, updateFor } from "@/features/catalog/updates"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
   pkg: { type: Object, required: true },
-  /** Whether this package is on this machine already. */
-  installed: { type: Boolean, default: false },
+  /** This package as it is on this machine, null when it is not. */
+  installed: { type: Object, default: null },
+  /** Whether it is being updated now. */
+  updating: { type: Boolean, default: false },
 })
 
-defineEmits(["install", "tag-click"])
+defineEmits(["install", "update", "tag-click"])
 const auth = useAuthStore()
 const { t } = useI18n()
 
@@ -66,9 +69,12 @@ const isOfficial = computed(() => (props.pkg.tags || []).includes("official"))
 const displayTags = computed(() => (props.pkg.tags || []).filter((t) => t !== "official"))
 
 const versionLabel = computed(() => {
-  const v = props.pkg.versions?.[0]
+  const v = offeredVersion(props.pkg) || props.pkg.versions?.[0]
   return v ? v.tag : "?"
 })
+
+const withdrawn = computed(() => isWithdrawn(props.pkg))
+const update = computed(() => (props.installed && !props.installed.editable ? updateFor(props.installed, props.pkg) : ""))
 
 // Compact contribution count (used as a secondary label).
 const contributions = computed(() => {
@@ -79,7 +85,6 @@ const contributions = computed(() => {
   if (plugins) parts.push(t("library.plugins", { n: plugins }))
   return parts.join(" · ")
 })
-const contributionsTooltip = computed(() => contributions.value || "")
 
 const iconClass = computed(() => {
   const tags = props.pkg.tags || []

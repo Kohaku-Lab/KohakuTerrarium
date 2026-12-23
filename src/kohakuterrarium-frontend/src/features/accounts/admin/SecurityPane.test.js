@@ -82,11 +82,13 @@ describe("SecurityPane — rotation", () => {
     expect(wrapper.text()).toContain("NEWHOST123")
   })
 
-  it("does not rotate when the confirm is dismissed", async () => {
-    vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
+  it("says of a token that is off that it turns it on, and does not when dismissed", async () => {
+    const confirm = vi.spyOn(ElMessageBox, "confirm").mockRejectedValue("cancel")
     const wrapper = await mountPane()
-    await buttonByText(wrapper, "Rotate admin token").trigger("click")
+    expect(buttonByText(wrapper, "Rotate admin token")).toBeUndefined()
+    await buttonByText(wrapper, "Turn on").trigger("click")
     await flushPromises()
+    expect(confirm.mock.calls[0][0]).toContain("Turn on the admin token")
     expect(authApi.rotateAdminToken).not.toHaveBeenCalled()
   })
 })

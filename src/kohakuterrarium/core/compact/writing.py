@@ -15,6 +15,8 @@ from kohakuterrarium.core.compact.text import (
     summary_prompt,
 )
 from kohakuterrarium.core.conversation.slips import without_slip_text
+from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.errors import LLMError
 from kohakuterrarium.llm.cost import add_cost, call_cost, identity
 from kohakuterrarium.llm.profiles.compact_model import compact_model_for
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
@@ -27,6 +29,8 @@ logger = get_logger(__name__)
 
 # Halvings allowed when the model refuses a summarization input for length.
 MAX_SUMMARY_SPLITS = 4
+# Times the size of a summary that an answer may take, with the reasoning before it.
+ANSWER_ROOM = 4
 COUNTS = ("prompt_tokens", "completion_tokens", "cached_tokens")
 
 
@@ -36,33 +40,49 @@ class Writer:
 
     llm: Any
     name: str
-    # The most tokens of its answer.
+    # The most tokens of a summary.
     answer: int
     # The most tokens of text in one request; 0 tries the whole.
     room: int = 0
+    # Tokens of context it has; 0 when unknown.
+    window: int = 0
+    # Whether a summary that breaks off is refused.
+    whole: bool = False
+
+    def most_tokens(self, sent: int) -> int:
+        """The most tokens an answer to ``sent`` tokens may take, reasoning included."""
+        limit = _count(getattr(self.llm, "config", None), "max_tokens") or self.answer
+        if self.window:
+            limit = min(limit, self.window - sent - self.window // 20)
+        return max(self.answer, min(limit, self.answer * ANSWER_ROOM))
 
 
-def own_writer(llm: Any, answer: int) -> Writer:
-    """The creature's own model."""
+def own_writer(llm: Any, answer: int, window: int) -> Writer:
+    """The creature's own model, for a context of ``window`` tokens."""
     provider, model = identity(llm)
     chosen = getattr(llm, "_model_identity", None)
     name = getattr(chosen, "preset", None) or model
-    return Writer(llm, f"{provider}/{name}" if provider and name else name, answer)
+    name = f"{provider}/{name}" if provider and name else name
+    return Writer(llm, name, answer, window=window)
 
 
-def chosen_writer(name: str, answer: int, window: int) -> Writer:
-    """The model ``name``, for a creature that has ``window`` tokens of context.
+def chosen_writer(name: str, answer: int, window: int, own: Any) -> Writer:
+    """The model ``name``, for a creature with ``window`` tokens of context.
+
+    A summary it breaks off is refused unless ``own``, the creature's model, is the same.
 
     Raises what building the model raises.
     """
     llm = create_llm_from_profile_name(name)
+    whole = identity(llm) != identity(own)
     own_window = _count(llm, "_profile_max_context")
     limit = _count(getattr(llm, "config", None), "max_tokens")
     answer = min(answer, limit) if limit else answer
     if not own_window or own_window >= window:
-        return Writer(llm, name, answer)
+        return Writer(llm, name, answer, window=own_window, whole=whole)
     answer = min(answer, max(512, own_window // 8))
-    return Writer(llm, name, answer, summary_input_tokens(own_window, answer))
+    room = summary_input_tokens(own_window, answer)
+    return Writer(llm, name, answer, room, own_window, whole)
 
 
 def _count(holder: Any, name: str) -> int:
@@ -107,10 +127,11 @@ class SummaryWriting:
                     model=chosen,
                     error=str(exc),
                 )
-        return await self._by(own_writer(self._own, self._answer), text)
+        own = own_writer(self._own, self._answer, self._window)
+        return await self._by(own, text)
 
     async def _by_chosen(self, name: str, text: str) -> str:
-        writer = chosen_writer(name, self._answer, self._window)
+        writer = chosen_writer(name, self._answer, self._window, self._own)
         self._tried = identity(writer.llm)
         try:
             summary = await self._by(writer, text)
@@ -166,15 +187,23 @@ class SummaryWriting:
             {"role": "system", "content": summary_prompt(writer.answer)},
             {"role": "user", "content": f"Summarize this conversation:\n\n{text}"},
         ]
+        sent = sum(
+            await asyncio.gather(
+                *(asyncio.to_thread(text_tokens, m["content"]) for m in messages)
+            )
+        )
+        most = writer.most_tokens(sent)
         result = ""
         before = getattr(writer.llm, "last_usage", None)
         try:
-            async for chunk in writer.llm.chat(
-                messages, stream=True, max_tokens=writer.answer
-            ):
+            async for chunk in writer.llm.chat(messages, stream=True, max_tokens=most):
                 result += chunk
         finally:
             self._count_request(writer.llm, before)
+        if getattr(writer.llm, "answer_was_cut", False) is True:
+            if writer.whole:
+                raise LLMError(f"its summary was cut off at {most} tokens")
+            logger.warning("The summary was cut off", model=writer.name, tokens=most)
         return without_slip_text(result).strip()
 
     def _count_request(self, llm: Any, before: Any) -> None:

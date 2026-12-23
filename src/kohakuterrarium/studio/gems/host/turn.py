@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.llm.message import TextPart, content_part_from_dict
 from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.look import cut, live_exchanges
 
@@ -27,9 +28,16 @@ class TurnReport:
 
 
 async def run_turn(
-    creature: Any, store: Any, text: str, reasons: list[str]
+    creature: Any,
+    store: Any,
+    text: str,
+    reasons: list[str],
+    pictures: list[dict[str, Any]],
 ) -> TurnReport:
-    """Give ``text`` to the creature as an event of a timer and wait for its turn."""
+    """Give ``text`` to the creature as an event of a timer and wait for its turn.
+
+    ``pictures`` are parts of a message that belong to it.
+    """
     report = TurnReport()
 
     def count(_key: str, event: dict[str, Any]) -> None:
@@ -50,7 +58,11 @@ async def run_turn(
     agent = creature.agent
     event = TriggerEvent(
         type=EventType.TIMER,
-        content=text,
+        content=(
+            [TextPart(text), *filter(None, map(content_part_from_dict, pictures))]
+            if pictures
+            else text
+        ),
         context={"trigger": "gem"},
     )
     event.notice = EventNotice(

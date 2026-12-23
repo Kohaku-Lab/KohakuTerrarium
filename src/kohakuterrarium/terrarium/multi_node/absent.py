@@ -55,6 +55,21 @@ def absent_rows(
     ]
 
 
+def not_removed(
+    service: "MultiNodeTerrariumService",
+    graph_id: str,
+    creatures: Collection["CreatureInfo"],
+    node: str,
+) -> list["CreatureInfo"]:
+    """Those of a graph's creatures that its machine does not have to remove yet."""
+    gone = [
+        note
+        for note in record_of(service).removed_creatures.of([graph_id])
+        if not note.is_hold and note.machine == node
+    ]
+    return [c for c in creatures if not any(note.is_it(c, node) for note in gone)]
+
+
 def expect_back(
     service: "MultiNodeTerrariumService",
     graph_id: str,
@@ -68,12 +83,7 @@ def expect_back(
     removed, which its machine has yet to do.
     """
     record = record_of(service)
-    gone = [
-        note
-        for note in record.removed_creatures.of([graph_id])
-        if not note.is_hold and note.machine == node
-    ]
-    left = [c for c in creatures if not any(note.is_it(c, node) for note in gone)]
+    left = not_removed(service, graph_id, creatures, node)
     if not left:
         return False
     record.left.setdefault(node, 0.0)
@@ -84,7 +94,8 @@ def expect_back(
     for one in left:
         record.away.setdefault(one.creature_id, (node, graph_id))
         place = (graph_id, node, one.creature_id)
-        record.names.setdefault(one.name, set()).add(place)
+        for called in (one.name, one.creature_id):
+            record.names.setdefault(called, set()).add(place)
     if graph_id not in record.team_of(service, beside[1]):
         record.links[frozenset({(node, graph_id), beside})] = 1
         teams_changed(service)
@@ -139,4 +150,4 @@ def _graph(node: str, graph_id: str, rows: list[dict[str, Any]]) -> dict[str, An
     }
 
 
-__all__ = ["absent_graphs", "absent_rows", "expect_back", "known_row"]
+__all__ = ["absent_graphs", "absent_rows", "expect_back", "known_row", "not_removed"]

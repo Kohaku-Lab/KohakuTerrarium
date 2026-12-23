@@ -338,7 +338,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         print("KohakuTerrarium web daemon is already running")
         if state.get("idle_exit"):
             print(
-                "  (started on demand by kt-ui: it stops by itself once unused; "
+                "  (started on demand: it stops by itself once unused; "
                 "`kt serve restart` makes it stay)"
             )
         print(f"  pid:  {runtime['pid']}")
@@ -453,16 +453,20 @@ def _end_at_once(pid: int) -> None:
 
 
 def _has_ended(state: dict, pid: int, seconds: float, tell: bool = False) -> bool:
-    """Wait until the server has ended; ``tell`` prints whose work it saves meanwhile."""
+    """Wait until the server has ended; ``tell`` prints whose work that ends."""
     deadline = time.monotonic() + seconds
-    while not _find_server(state, pid).ended:
-        if time.monotonic() >= deadline:
-            return False
-        if tell and (names := _load_state().get("ending")):
-            print(f"Waiting for {', '.join(names)} to stop and save the work so far.")
+    while True:
+        ended = _find_server(state, pid).ended
+        if tell and (names := ", ".join(_load_state().get("ending") or [])):
+            print(
+                f"Stopped {names} at work and saved the work so far."
+                if ended
+                else f"Waiting for {names} to stop and save the work so far."
+            )
             tell = False
+        if ended or time.monotonic() >= deadline:
+            return ended
         time.sleep(0.1)
-    return True
 
 
 def serve_status_cli() -> int:

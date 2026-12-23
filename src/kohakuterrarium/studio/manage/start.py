@@ -82,9 +82,6 @@ async def _new_session(
     kind: str,
     call_id: str,
 ) -> str:
-    machine = str(args.get("machine") or "").strip()
-    if machine and machine not in ("this computer", "_host"):
-        raise InvalidRequestError(f"There is no machine {machine!r}; leave it out")
     wanted = Startable("worker", str(OWN_KIND), False)
     if kind:
         wanted = await asyncio.to_thread(find_startable, kind, reach)

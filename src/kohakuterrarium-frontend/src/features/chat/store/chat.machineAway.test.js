@@ -370,6 +370,31 @@ describe("a session while its machine is away", () => {
     expect(second.send).toHaveBeenCalled()
   })
 
+  it("reads the conversation of a creature that is back again, without being asked", async () => {
+    connect()
+    last().onopen()
+    chat._historyLoaded = true
+    chat.tabs = ["alice", "bob"]
+    chat.activeTab = "bob"
+    const session = (status) => ({
+      creatures: [
+        { name: "alice", status: "idle", home_node: "_host" },
+        { name: "bob", status, home_node: "desk" },
+      ],
+    })
+    chat._noteAway(session("away"))
+    chat.historyPageByTab = { bob: { initialized: false, loadFailed: true, loadError: "no" } }
+    const read = (chat._resyncHistory = vi.fn(async () => true))
+    chat._noteAway(session("away"))
+    expect(read).not.toHaveBeenCalled()
+    // Alice works, so the connection stays the one it is.
+    chat.processingByTab = { alice: true }
+    chat._noteAway(session("idle"))
+    await flush()
+    expect(read.mock.calls.map(([tab]) => tab)).toEqual(["bob"])
+    expect(chat.historyPageByTab.bob.loadFailed).toBe(false)
+  })
+
   it("becomes an ordinary queued message when the creature is still at work", async () => {
     await leave()
     await chat.send("And this", { tab: "alice" })

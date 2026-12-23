@@ -152,7 +152,7 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 |---|---|---|
 | Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | GPT-6 Sol 檔位：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 完整級距 `none\|low\|medium\|high\|xhigh`。 |
-| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 統一級距 `minimal\|low\|medium\|high`；只有少數幾個 model (Opus 4.7、GPT-5.x) 會認 `xhigh`。 |
+| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 每個模型有自己的級距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型選擇器裡建立的 preset 提供 OpenRouter 為該模型列出的級別。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 會默默丟掉頂層 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 用較舊的 `thinking.budget_tokens`。 |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
 
@@ -846,6 +846,8 @@ Drive 記錄保持按使用者隔離。
 ---
 
 ## LLM profile (`~/.kohakuterrarium/llm_profiles.yaml`)
+
+這個檔案可以手動編輯。儲存一項設定只會改動那一項：註解、順序、KT 不認識的鍵，以及為內建 provider 寫的項目（例如給 `openrouter` 換一個 `base_url`）都會保留。
 
 ```yaml
 version: 3

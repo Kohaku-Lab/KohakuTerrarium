@@ -601,11 +601,6 @@ Implementation: `src/kohakuterrarium/builtins/plugins/ui_declarative/` and
 - A block that fails to convert or validate is drawn as an error box; the
   next model request carries one note naming the block and its errors, with
   the props (and an example) of each component the errors name.
-- The VS Code view cannot run app frames inside its chat, so a `canvas`
-  page or an inline `html` block opens in its own editor tab, behind a fixed
-  policy with no network connections. The app's bridge is relayed through
-  the extension, and each `kt.send` asks the user first ("Send" or "Always
-  for this app"), because every script in that tab is the model's.
 - A button or form `send` posts its text as the user's next message.
 
 The plugin has no options (an old `default_surface` option is accepted and
@@ -665,7 +660,7 @@ in the session's **Settings → Tools & Plugins**.
   is recognised by the client, not enforced by the server, so another
   attached client could answer a listing or a proposal.
 - The tool is offered when any attached client draws `kt.view`. A message
-  sent from a client that does not (the VS Code chat, a terminal) gets "no
+  sent from a client that does not (a terminal) gets "no
   window answered" after the 5-second listing wait.
 - Listings, proposals and replies are recorded in the session like other
   widgets. What is not kept is any way to apply a proposal later: a replayed

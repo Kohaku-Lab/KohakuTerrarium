@@ -10,7 +10,7 @@ import math
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from kohakuterrarium.terrarium.service.node.link import NodeFailedError
+from kohakuterrarium.terrarium.service.node.link import NodeFailedError, NodeLostError
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -19,6 +19,8 @@ logger = get_logger(__name__)
 SEND_BACKLOG = 4096
 # How long a handler may take for the frames a caller sent just before it left.
 LEAVE_SECONDS = 5.0
+# The frame of a caller that says it is done with one of the handler's.
+_TAKEN = {"node_stream": "taken"}
 
 
 class NodePort:
@@ -32,18 +34,28 @@ class NodePort:
         self._ready: asyncio.Future = asyncio.get_running_loop().create_future()
         self._room = asyncio.Event()
         self._room.set()
+        # How many frames may be on the way, and how many are.
+        self._window = math.inf
+        self._on_the_way = 0
         # Set while no frame of the caller waits for the handler.
         self._idle = asyncio.Event()
         self._idle.set()
 
     def ready(
-        self, setup: dict[str, Any] | None = None, *, takes_input: bool = True
+        self,
+        setup: dict[str, Any] | None = None,
+        *,
+        takes_input: bool = True,
+        window: int | None = None,
     ) -> None:
         """Let the caller go on; an error before this is raised by ``node_stream``.
 
-        Without ``takes_input`` the frames of the caller are dropped.
+        Without ``takes_input`` the frames of the caller are dropped. With ``window``,
+        ``send`` waits while so many frames were sent and not :meth:`NodeStream.taken`.
         """
         self._takes_input = takes_input
+        if window is not None:
+            self._window = window
         if not self._ready.done():
             self._ready.set_result(setup or {})
 
@@ -53,9 +65,12 @@ class NodePort:
 
     async def send(self, frame: dict[str, Any]) -> None:
         """Queue ``frame``, waiting while the caller is far behind."""
-        while self._out.qsize() >= SEND_BACKLOG and not self.closed:
+        while not self.closed and (
+            self._out.qsize() >= SEND_BACKLOG or self._on_the_way >= self._window
+        ):
             self._room.clear()
             await self._room.wait()
+        self._on_the_way += 1
         self.put_nowait(frame)
 
     async def receive(self) -> dict[str, Any]:
@@ -70,6 +85,10 @@ class NodePort:
 
     def put(self, frame: dict[str, Any]) -> None:
         """Hand over a frame of the caller."""
+        if frame == _TAKEN:
+            self._on_the_way -= 1
+            self._room.set()
+            return
         if not self._takes_input:
             return
         self._idle.clear()
@@ -178,6 +197,14 @@ class NodeStream:
 
     async def send(self, frame: dict[str, Any]) -> None:
         raise NotImplementedError
+
+    async def taken(self) -> None:
+        """Say that one more frame is done with, to a handler that has a window."""
+        try:
+            await self.send(_TAKEN)
+        except NodeLostError:
+            # The next frame that is asked for tells it.
+            pass
 
     async def aclose(self) -> None:
         raise NotImplementedError

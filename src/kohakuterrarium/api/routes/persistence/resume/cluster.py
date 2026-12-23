@@ -132,6 +132,11 @@ def members_to_resume(
     return saved if on_node in (None, home) else None
 
 
+def graph_of(member: ClusterMember) -> str:
+    """The graph a member runs as: its file is called after that."""
+    return member.file or member.sid
+
+
 def home_of(members: list[ClusterMember] | None, sid: str) -> str | None:
     """The machine of one member, ``None`` for a session outside of a team."""
     return next((one.on_node for one in members or () if one.sid == sid), None)

@@ -61,6 +61,16 @@ it("asks for the token at the start and loads the page again with the right one"
   expect(reload).toHaveBeenCalledOnce()
 })
 
+it("says that it makes an account while it does", async () => {
+  stubServers({ "": { accounts: "required" } })
+  await open()
+  const login = card().attributes("aria-label")
+  await page.find("[data-test=login-toggle]").trigger("click")
+  expect(card().attributes("aria-label")).toContain("Create an account")
+  await page.find("[data-test=login-toggle]").trigger("click")
+  expect(card().attributes("aria-label")).toBe(login)
+})
+
 it("goes on without loading again when the token changed while the page was in use", async () => {
   stubServers({ "": {} })
   await open()

@@ -26,6 +26,7 @@
 import { computed, onMounted, ref } from "vue"
 
 import { ERROR, HINT, INPUT, LABEL, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import { refusalText } from "@/features/accounts/refusal"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -37,6 +38,8 @@ const props = defineProps({
   registration: { type: String, default: "" },
 })
 const emit = defineEmits(["success", "cancel"])
+/** Whether it makes a new account instead of asking for one. */
+const registering = defineModel("registering", { type: Boolean, default: false })
 
 const auth = useAuthStore()
 const { t } = useI18n()
@@ -47,7 +50,7 @@ const invited = computed(() => mode.value === "invite_only")
 const mayRegister = computed(() => invited.value || mode.value === "open")
 // The page's own server gave the link; another server knows nothing of it.
 const fromLink = computed(() => !props.host && !!auth.invitation)
-const registering = ref(fromLink.value && mayRegister.value)
+registering.value = fromLink.value && mayRegister.value
 const form = ref({ username: "", password: "", invitationToken: fromLink.value ? auth.invitation : "" })
 const error = ref("")
 const busy = ref(false)
@@ -68,8 +71,7 @@ function problem(err) {
   const answer = err?.response
   if (!answer) return t("hosts.login.noAnswer")
   if (answer.status === 401) return t("hosts.login.wrong")
-  const detail = answer.data?.detail
-  return (typeof detail === "string" ? detail : detail?.message || detail?.error) || t("hosts.login.failed")
+  return refusalText({ response: answer }, t, t("hosts.login.failed"))
 }
 
 async function submit() {

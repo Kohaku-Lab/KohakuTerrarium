@@ -8,6 +8,7 @@ import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { sessionAPI, terrariumAPI, wiringAPI } from "@/platform/api/api"
@@ -190,7 +191,12 @@ export function useGraphActions(view) {
     sayWhatWaits(done?.waiting, "machine.stoppedLater")
     return done
   }
-  const stopSession = (sid) => run(t("graph.toast.actionFailed"), () => sessionAPI.stopActive(sid))
+  async function stopSession(sid) {
+    const done = await run(t("graph.toast.actionFailed"), () => sessionAPI.stopActive(sid))
+    sayWhatWaits(done?.waiting, "machine.stoppedLater")
+    if (done?.waiting?.length) void useClusterStore().refreshAway()
+    return done
+  }
 
   function addChannel(sessionId, name, description = "") {
     return run(t("graph.toast.createFailed"), () =>

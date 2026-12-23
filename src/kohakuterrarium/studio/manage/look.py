@@ -13,6 +13,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage.caller import Caller, Outcome, Reach
 from kohakuterrarium.studio.manage.catalog import projects, startables
 from kohakuterrarium.studio.manage.know.look import know, place_of
+from kohakuterrarium.studio.manage.point.point import look_at_page
 from kohakuterrarium.studio.manage.targets import (
     find_running,
     members,
@@ -42,19 +43,22 @@ async def look(
     at = str(args.get("at") or "").strip()
     search = str(args.get("search") or "").strip()
     last = max(1, min(int(args.get("last") or 3), 20))
+    own = session_name(service, caller.home) if caller.home else ""
     if (place := place_of(at)) is not None:
         return Outcome(await know(service, reach, *place, search))
     if search:
-        return Outcome(await asyncio.to_thread(_saved, reach, search, None))
+        return Outcome(await asyncio.to_thread(_saved, reach, search, None, own))
     match at:
         case "" | "running":
             return Outcome(_running(service, caller))
         case "waiting":
             return Outcome(_waiting(service, caller))
         case "recent":
-            return Outcome(await asyncio.to_thread(_saved, reach, "", None))
+            return Outcome(await asyncio.to_thread(_saved, reach, "", None, own))
         case "catalog":
             return Outcome(await asyncio.to_thread(_catalog))
+        case "page":
+            return Outcome(await look_at_page(service, reach))
         case "projects":
             return Outcome(await asyncio.to_thread(_projects, reach))
     session, rest = split_address(at)
@@ -69,7 +73,7 @@ async def look(
         return Outcome(await asyncio.to_thread(_file, path, rest, last))
     project = await asyncio.to_thread(_project_id, reach, at)
     if project is not None:
-        return Outcome(await asyncio.to_thread(_saved, reach, "", project))
+        return Outcome(await asyncio.to_thread(_saved, reach, "", project, own))
     raise NotFoundError(
         f"Nothing is called {at!r}. kt_look without arguments lists what runs, "
         "at='recent' what is saved"
@@ -232,22 +236,34 @@ def _exchange_lines(exchanges: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def _saved(reach: Reach, search: str, project: str | None) -> str:
+def _saved(reach: Reach, search: str, project: str | None, own: str) -> str:
+    """The saved sessions that fit, without ``own``, the one the caller lives in."""
     index = get_session_index_default(reach.session_dir)
     reconcile_guarded(reach.session_dir, index, full_rescan=False)
     view, locations = session_scope(index, project, user_id=reach.user_id)
     page = index.list(search=search, limit=LISTED, locations=locations)
-    lines = []
+    lines, passed = [], 0
     for row in page.rows:
+        if row["name"] == own:
+            passed = 1
+            continue
         title = cut(row.get("title") or row.get("preview"), 60)
         about = cut(row.get("summary") or row.get("last_user"))
         place = view.ref_for(row.get("node_id"), row.get("pwd")) or {}
         where = f" [{place['name']}]" if place.get("name") else ""
-        when = str(row.get("last_active") or "")[:16]
+        when = _local_minute(str(row.get("last_active") or ""))
         lines.append(f'{row["name"]} "{title}"{where} {when}: {about}')
-    if page.total > len(lines):
-        lines.append(f"({page.total - len(lines)} more; search for words to find them)")
+    if (more := page.total - passed - len(lines)) > 0:
+        lines.append(f"({more} more; search for words to find them)")
     return "\n".join(lines) or "No saved session fits."
+
+
+def _local_minute(stamp: str) -> str:
+    """An ISO time as a clock on this machine shows it."""
+    try:
+        return datetime.fromisoformat(stamp).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return stamp[:16]
 
 
 def _catalog() -> str:

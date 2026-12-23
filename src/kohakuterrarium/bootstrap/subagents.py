@@ -131,6 +131,20 @@ def _own_definition(item: Any) -> str:
     return ", ".join(f"`{key}`" for key in fields)
 
 
+def unavailable_builtin(item: Any) -> str:
+    """One sentence when an entry names a built-in sub-agent that KT does not have."""
+    if item.type != "builtin" or _own_definition(item):
+        return ""
+    if get_builtin_subagent_config(item.name) is not None:
+        return ""
+    return (
+        f"Skipping unavailable builtin sub-agent {item.name!r}. "
+        "The remaining configuration will still load. Update kt-biome "
+        "or remove this entry; use explore/critic for bounded inspection "
+        "and graph creatures for substantial delegated work."
+    )
+
+
 def create_subagent_config(
     item: Any,
     loader: ModuleLoader | None,
@@ -156,13 +170,7 @@ def create_subagent_config(
                         subagent_name=item.name,
                     )
                     return None
-                logger.warning(
-                    f"Skipping unavailable builtin sub-agent {item.name!r}. "
-                    "The remaining configuration will still load. Update kt-biome "
-                    "or remove this entry; use explore/critic for bounded inspection "
-                    "and graph creatures for substantial delegated work.",
-                    subagent_name=item.name,
-                )
+                logger.warning(unavailable_builtin(item), subagent_name=item.name)
                 return None
 
             return _with_entry(config, item)

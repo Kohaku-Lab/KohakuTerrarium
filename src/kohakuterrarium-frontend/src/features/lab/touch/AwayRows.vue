@@ -8,7 +8,7 @@
       <span class="i-carbon-cloud-offline shrink-0 text-lg text-warm-500" />
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 break-words">{{ session.name }}</span>
-        <span class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ t("lab.history.status.away") }}</span>
+        <span class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400">{{ sessionLine(session.stopping) }}</span>
       </span>
       <span class="shrink-0 i-carbon-chevron-right text-warm-400" />
     </button>
@@ -27,6 +27,6 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ rows: { type: Array, default: () => [] } })
 
 const { t } = useI18n()
-const { awayShort } = useMachineTexts()
+const { awayShort, sessionLine } = useMachineTexts()
 const { machines, openSession } = useAwayMachines(computed(() => props.rows))
 </script>

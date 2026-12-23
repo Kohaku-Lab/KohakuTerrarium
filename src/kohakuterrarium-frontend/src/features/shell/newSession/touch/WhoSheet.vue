@@ -19,7 +19,7 @@
       </button>
       <p v-if="loading" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t("touch.session.loading") }}</p>
       <p v-else-if="error" class="m-0 px-4 py-4 text-sm text-coral-shadow dark:text-coral-light" role="alert">{{ error }}</p>
-      <p v-else-if="!found.length && !typedPath" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(rows.length ? "touch.new.nobody" : "touch.new.none") }}</p>
+      <p v-else-if="!found.length && !typedPath" class="m-0 px-4 py-6 text-center text-sm text-warm-500">{{ t(rows.length ? "touch.new.nobody" : auth.mayChangeHost ? "touch.new.none" : "touch.new.askForInstall") }}</p>
       <button v-for="r in found" :key="r.path" type="button" class="kt-v2-line" :class="ROW" :data-test="`new-pick-${r.name}`" @click="pick(r.path)">
         <span class="flex-1 min-w-0">
           <span class="block text-[15.5px] leading-[21px] break-words" :class="r.path === picked ? 'font-semibold text-iolite dark:text-iolite-light' : 'text-warm-800 dark:text-warm-100'">{{ r.name }}</span>
@@ -36,6 +36,7 @@ import { computed, ref, watch } from "vue"
 
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { configAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -56,6 +57,7 @@ const KINDS = [
   { id: "terrarium", icon: "i-carbon-network-4", label: "touch.new.recipes" },
 ]
 
+const auth = useAuthStore()
 const { t } = useI18n()
 const shown = ref(props.kind)
 const query = ref("")

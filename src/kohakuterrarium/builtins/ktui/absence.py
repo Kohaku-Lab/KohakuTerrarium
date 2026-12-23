@@ -5,7 +5,14 @@ from datetime import datetime
 from typing import Any
 
 MARK = "–"
-LATER = {"stop": "stops", "kill": "stops", "pause": "pauses"}
+LATER = {
+    "stop": "stops",
+    "kill": "stops",
+    "pause": "pauses",
+    # with its whole session
+    "stop_session": "stops",
+    "end_session": "ends",
+}
 
 
 @dataclass(frozen=True)
@@ -18,7 +25,7 @@ class Absence:
 
     @property
     def stop_waits(self) -> bool:
-        return self.held in ("stop", "kill")
+        return self.held not in ("", "pause")
 
     @property
     def later(self) -> str:
@@ -29,6 +36,12 @@ class Absence:
         """Both on two short lines, for a narrow column."""
         then = f"then {LATER[self.held]}" if self.held else ""
         return f"away {self._left()}".rstrip() + f"\n{then}"
+
+    @property
+    def kept(self) -> str:
+        """Up to when what is shown of it reaches, and why."""
+        upto = f"as of {left}; " if (left := self._left()) else ""
+        return f"{upto}{self.machine} is away"
 
     def _left(self) -> str:
         if not self.since:

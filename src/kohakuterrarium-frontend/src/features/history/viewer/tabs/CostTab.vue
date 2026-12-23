@@ -36,7 +36,7 @@
           <span class="ml-auto font-mono">{{ t("sessionViewer.cost.range", { n: lastTurnIndex }) }}</span>
         </div>
         <div class="flex items-end gap-px h-32 min-w-0">
-          <button v-for="t2 in turns" :key="t2.turn_index" class="flex-1 min-w-[3px] rounded-t transition-colors" :class="barClass(t2)" :style="{ height: heightFor(t2) }" :title="tooltipFor(t2)" @click="toggleTurn(t2.turn_index)" />
+          <button v-for="t2 in turns" :key="t2.turn_index" class="flex-1 min-w-[3px] max-w-10 rounded-t transition-colors" :class="barClass(t2)" :style="{ height: heightFor(t2) }" :title="tooltipFor(t2)" @click="toggleTurn(t2.turn_index)" />
         </div>
       </div>
 

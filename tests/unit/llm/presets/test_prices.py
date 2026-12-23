@@ -111,3 +111,6 @@ def test_busy_hours_of_a_weekday_cost_twice():
     assert rates("deepseek-v4.1-flash", when=MONDAY).input == 0.3
     assert rates("deepseek-v4.1-flash", when=MONDAY.replace(hour=4)).input == 0.15
     assert rates("deepseek-v4.1-flash", when=SUNDAY).input == 0.15
+    # The numbered version has its own price, at every hour.
+    numbered = "openrouter/deepseek/deepseek-v4.1-flash-1214"
+    assert rates(numbered, when=MONDAY).input == 0.02

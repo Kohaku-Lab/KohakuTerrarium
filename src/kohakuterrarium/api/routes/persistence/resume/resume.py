@@ -21,6 +21,7 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     expect_members,
     one_team_at_a_time,
     rejoins_teams,
+    who_returns,
 )
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
@@ -44,6 +45,7 @@ from kohakuterrarium.api.routes.persistence.resume.remote_transfer import (
 )
 from kohakuterrarium.api.routes.persistence.resume.cluster import (
     ClusterMember,
+    graph_of,
     home_of,
     members_to_resume,
     read_saved_cluster_members as _read_saved_cluster_members,
@@ -375,10 +377,13 @@ async def _resume_session(
     service_factory: Callable[[], TerrariumService],
     work: WorkFolders,
     present: TerrariumService | None = None,
+    *,
+    by_itself: bool = False,
 ):
     """Resume a saved session, with those of its team whose machine is connected.
 
-    The answer names the creatures that are missing as ``absent``. The folders of a
+    The answer names the creatures that are missing as ``absent``. ``by_itself``:
+    nobody asked for it, so what was stopped or ended stays so. The folders of a
     session here are checked before ``service_factory`` is called, so an invalid
     resume starts no engine. ``present`` is the service that exists without it.
     """
@@ -425,6 +430,7 @@ async def _resume_session(
             primary_sid,
             on_node,
             chosen,
+            by_itself,
         )
 
 
@@ -441,8 +447,13 @@ async def _resume_team(
     primary_sid: str,
     on_node: str,
     chosen: str | None,
+    by_itself: bool,
 ) -> dict[str, Any]:
     """Resume those of a team whose machine is connected; the others are expected."""
+
+    def file_of(member: ClusterMember) -> Path | None:
+        return resolve_session_path_in(member.file or member.sid, session_dir)
+
     running = await running_members(service, members, session_dir)
     there, absent = by_presence(
         members,
@@ -451,26 +462,32 @@ async def _resume_team(
         connected=[HOST_NODE, *workers_of(service)],
         chosen=chosen,
     )
+    notes = record_of(service).removed_creatures
+    if by_itself:
+        there, absent = await who_returns(service, there, absent, running, file_of)
+        if not there:
+            return {}
+    elif not running:
+        notes.withdraw_sessions({graph_of(one) for one in absent})
     if there and home_of(there, primary_sid) is None:
-        # Its machine is away: the others resume, led by the first of them.
+        # It is away, or stays so: the others resume, led by the first of them.
         primary_sid = there[0].sid
-        path = await asyncio.to_thread(
-            resolve_session_path_in, there[0].file or primary_sid, session_dir
+        path = await asyncio.to_thread(file_of, there[0])
+    with notes.returning({graph_of(one) for one in there} if by_itself else ()):
+        answer = await _resume_present(
+            session_name,
+            request,
+            _without(req, there, members),
+            path,
+            session_dir,
+            lambda: service,
+            work,
+            service,
+            there,
+            primary_sid,
+            home_of(there, primary_sid) or on_node,
+            running,
         )
-    answer = await _resume_present(
-        session_name,
-        request,
-        _without(req, absent, there),
-        path,
-        session_dir,
-        lambda: service,
-        work,
-        service,
-        there,
-        primary_sid,
-        home_of(there, primary_sid) or on_node,
-        running,
-    )
     if absent:
         answer["absent"] = await expect_members(
             service,
@@ -478,14 +495,17 @@ async def _resume_team(
             absent,
             session_dir,
         )
+    teams = getattr(service, "saved_teams", None)
+    if teams is not None and len(there) + len(absent) < len(members):
+        teams.check(running.get(one.sid, (graph_of(one),))[0] for one in there)
     return answer
 
 
 def _without(
-    req: ResumeRequest, absent: list[ClusterMember], there: list[ClusterMember]
+    req: ResumeRequest, there: list[ClusterMember], members: list[ClusterMember]
 ) -> ResumeRequest:
     """The request for the members that are ``there``, one alone as a plain session."""
-    if not absent:
+    if len(there) == len(members):
         return req
     sids = {one.sid for one in there}
     folders, targets, images = (
@@ -530,6 +550,7 @@ async def _rejoin_team(
             lambda: service,
             work,
             service,
+            by_itself=True,
         )
     )
 

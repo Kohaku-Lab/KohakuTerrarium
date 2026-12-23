@@ -15,17 +15,21 @@ from fastapi import HTTPException
 from kohakuterrarium.api.routes.persistence.resume.cluster import ClusterMember
 from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.errors import error_text
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.cluster.fold import absent_members
 from kohakuterrarium.studio.sessions.cluster.members import saved_creatures
-from kohakuterrarium.terrarium.multi_node.absent import expect_back
+from kohakuterrarium.terrarium.multi_node.absent import expect_back, not_removed
 from kohakuterrarium.terrarium.multi_node.group.settle import join_channels
 from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# In the metadata of a saved session: False once its conversation was ended.
+OPEN_KEY = "conversation_open"
 
 # Resumes the session of a file with those of its team that run or can.
 Rejoin = Callable[[Any, Path, WorkFolders], Awaitable[None]]
@@ -71,6 +75,50 @@ def by_presence(
     return there, absent
 
 
+def _is_to_stop(service: Any, path: Path) -> bool:
+    """Whether the session of a file is noted to stop once its machine is back."""
+    graph_id = normalize_session_stem(path)
+    return bool(record_of(service).removed_creatures.session_stops([graph_id]))
+
+
+async def _has_ended(path: Path) -> bool:
+    meta = await asyncio.to_thread(read_session_meta, path, keys=(OPEN_KEY,))
+    return not meta.get(OPEN_KEY, True)
+
+
+async def stays_away(service: Any, path: Path, node: str) -> bool:
+    """Whether a session does not come back by itself: it was ended or stopped, or all
+    its creatures removed, while ``node`` was away.
+    """
+    # A note is dropped after the file is marked: so it is asked for first.
+    if _is_to_stop(service, path) or await _has_ended(path):
+        return True
+    graph_id = normalize_session_stem(path)
+    creatures = await asyncio.to_thread(saved_creatures, path, graph_id)
+    return bool(creatures) and not not_removed(service, graph_id, creatures, node)
+
+
+async def who_returns(
+    service: Any,
+    there: Collection[ClusterMember],
+    absent: Collection[ClusterMember],
+    running: Collection[str],
+    find: Callable[[ClusterMember], Path | None],
+) -> tuple[list[ClusterMember], list[ClusterMember]]:
+    """The members, there and absent, of a team that comes back by itself."""
+    returning, expected = [], []
+    for one in there:
+        path = await asyncio.to_thread(find, one)
+        gone = path is not None and await stays_away(service, path, one.on_node)
+        if one.sid in running or not gone:
+            returning.append(one)
+    for one in absent:
+        path = await asyncio.to_thread(find, one)
+        if path is None or _is_to_stop(service, path) or not await _has_ended(path):
+            expected.append(one)
+    return returning, expected
+
+
 def rejoins_teams(function: Rejoin) -> Rejoin:
     """Register what brings the session of a file back to its team."""
     _rejoin[:] = [function]
@@ -110,8 +158,12 @@ async def bring_members_back(service: Any, node: str) -> None:
         before = missing
         for place in missing:
             running = graph_homes(service).keys()
-            if place in record.awaited and record.team_of(service, place[1]) & running:
-                await bring_back(service, service.mirror.path_of(place[1]))
+            team = record.team_of(service, place[1])
+            path = service.mirror.path_of(place[1])
+            if place not in record.awaited or not team & running:
+                continue
+            if not await stays_away(service, path, node):
+                await bring_back(service, path)
 
 
 async def expect_members(
@@ -135,6 +187,8 @@ async def expect_members(
             graphs.add(graph_id)
     if len(graphs) > 1:
         await join_channels(service, record_of(service).team_of(service, session_id))
+        # Its creatures learn whom they work with from the next list.
+        await service.list_creatures()
     return absent_members(service, session_id)
 
 
@@ -146,4 +200,5 @@ __all__ = [
     "know_folders",
     "one_team_at_a_time",
     "rejoins_teams",
+    "who_returns",
 ]
