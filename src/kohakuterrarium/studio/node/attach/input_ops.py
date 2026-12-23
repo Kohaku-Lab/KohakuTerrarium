@@ -9,6 +9,11 @@ from kohakuterrarium.llm.message import (
     content_parts_to_dicts,
     normalize_content_parts,
 )
+from kohakuterrarium.studio.node.attach.kept_inputs import (
+    KeptInput,
+    NoClient,
+    run_detached,
+)
 from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
@@ -94,10 +99,14 @@ def _handle_pending_op(
         committed = target.agent.edit_pending(event_id, content)
         ack_type = "input_edit_ack"
         status = "edited" if committed else "already_sent"
+        if committed:
+            run_detached(KeptInput(target, event_id).change(content))
     else:
         committed = target.agent.cancel_pending(event_id)
         ack_type = "input_cancel_ack"
         status = "cancelled" if committed else "already_sent"
+        if committed:
+            run_detached(KeptInput(target, event_id).settle())
     queue.put_nowait(
         {
             "type": ack_type,
@@ -118,8 +127,10 @@ async def _process_input(
     branch_view: dict | None = None,
     wake: Callable[[], Awaitable[Any]] | None = None,
     command: Callable[[], Awaitable[dict[str, Any]]] | None = None,
-) -> None:
+) -> bool:
     """Inject input without blocking the websocket receive loop.
+
+    False when the input is queued; otherwise it ran, was refused or failed.
 
     ``wake`` runs first and starts the target creature when it is stopped.
     ``command`` runs in place of a turn and returns the frame that answers it,
@@ -139,7 +150,7 @@ async def _process_input(
             answer = await command()
             queue.put_nowait({**answer, "source": source_name, "ts": time.time()})
             _release_client(agent, queue, source_name)
-            return
+            return True
         if wake is not None:
             await wake()
         options = {"branch_view": branch_view} if branch_view is not None else {}
@@ -165,7 +176,7 @@ async def _process_input(
             )
         except asyncio.QueueFull:
             logger.debug("input error frame dropped — queue full")
-        return
+        return True
     if not processed:
         # The active turn owns terminal frames; an early ``idle`` would clear the
         # client's processing state before that turn ends.
@@ -180,8 +191,32 @@ async def _process_input(
             )
         except asyncio.QueueFull:
             logger.debug("input_queued frame dropped — queue full")
-        return
+        return False
     _release_client(agent, queue, source_name)
+    return True
+
+
+def put_back(creature: Any, inputs: list[dict[str, Any]]) -> None:
+    """Give a restored creature the inputs that waited when its last process ended."""
+
+    async def one(entry: dict[str, Any]) -> None:
+        kept = KeptInput(creature, entry["id"])
+        kept.entry = {key: entry.get(key) for key in ("content", "branch_view")}
+        await kept.take()
+        ran = await _process_input(
+            creature.agent,
+            entry["content"],
+            NoClient(),
+            creature.name,
+            entry["id"],
+            branch_view=entry.get("branch_view"),
+            wake=creature.wait_restoration_ready,
+        )
+        if ran:
+            await kept.settle()
+
+    for entry in inputs:
+        run_detached(one(entry))
 
 
 def _release_client(agent: Any, queue: asyncio.Queue, source_name: str) -> None:

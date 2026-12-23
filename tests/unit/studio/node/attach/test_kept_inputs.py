@@ -1,0 +1,84 @@
+"""Unit tests for ``studio/node/attach/kept_inputs.py`` and what uses it."""
+
+import asyncio
+
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.session.typed_inputs import left_waiting
+from kohakuterrarium.studio.node.attach import chat
+from kohakuterrarium.studio.node.attach.input_ops import put_back
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.creature.authority import CommandAuthority
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.waiting import wait_until
+
+
+def _said(creature):
+    messages = creature.agent.controller.conversation.to_messages()
+    return [m["content"] for m in messages if m["role"] == "user"]
+
+
+def _type(service, creature, text, input_id, **frame):
+    return chat.take_input(
+        service,
+        session_id=creature.graph_id,
+        creature_id=creature.creature_id,
+        called=creature.name,
+        authority=CommandAuthority.identity(CommandAuthority()),
+        frame={"type": "input", "content": text, "event_id": input_id, **frame},
+    )
+
+
+async def test_an_input_runs_once_and_waits_on_disk_meanwhile(tmp_path, monkeypatch):
+    engine = Terrarium(session_dir=str(tmp_path))
+    service = LocalTerrariumService(engine)
+    llm = ScriptedLLM(["one", "two", "three"])
+    try:
+        creature = await engine.add_creature(AgentConfig(name="a"), llm=llm)
+        store = creature.agent.session_store
+        await store.run(run_state.set_lifecycle, store, live=True)
+
+        def waiting():
+            return [one["content"] for one in left_waiting(store, "a")]
+
+        await _type(service, creature, "hello", "p1", confirm="s1")
+        await wait_until(lambda: _said(creature) == ["hello"])
+        await wait_until(lambda: not creature.agent.is_processing)
+        # The next process has seen nothing yet, and the host sends it again.
+        monkeypatch.setattr(chat, "_taken", SeenMessages())
+        await _type(service, creature, "hello", "p1", confirm="s1")
+        await asyncio.sleep(0.2)
+        assert _said(creature) == ["hello"] and await store.run(waiting) == []
+
+        # While no turn may begin, what is typed waits on disk too.
+        creature.agent._consumer_resume.clear()
+        for number, text in enumerate(("first", "second", "third"), 2):
+            await _type(service, creature, text, f"p{number}", confirm=f"s{number}")
+        await wait_until(lambda: len(creature.agent._event_inbox) == 3)
+        connection = chat.ChatConnection(
+            service,
+            chat.NoClient(),
+            creature,
+            session_id=creature.graph_id,
+            called="a",
+            authority=CommandAuthority(),
+        )
+        connection.handle(
+            {"type": "input_edit", "event_id": "p3", "content": "changed"}
+        )
+        connection.handle({"type": "input_cancel", "event_id": "p4"})
+        await asyncio.sleep(0.2)
+        assert await store.run(waiting) == ["first", "changed"]
+        left = await store.run(left_waiting, store, "a")
+
+        # That is what the next process gives to the creature, in its order.
+        creature.agent._event_inbox.drain_all()
+        creature.agent._consumer_resume.set()
+        put_back(creature, left)
+        await wait_until(lambda: "changed" in str(_said(creature)))
+        said = str(_said(creature)[1:])
+        assert said.index("first") < said.index("changed") and "third" not in said
+    finally:
+        await engine.shutdown()

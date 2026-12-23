@@ -3,7 +3,7 @@
 Each row left by an earlier boot is claimed, its creatures' run records are
 read before anything starts, and the session is resumed in place; then the
 stopped creatures are stopped again, the ones cut off mid-turn are told to
-keep working (a user message that never started a turn is not re-sent), and
+keep working, what was typed and waited for a turn is given to its creature, and
 any whose tool or sub-agent jobs the restart killed are told which. Drive
 work recovers through the Drive runtime's own reconcile on creature start. A
 row that fails keeps its error for the Lab to show with a Retry.
@@ -24,6 +24,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_killed_jobs,
     read_run_classes,
+    read_waiting_inputs,
 )
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
@@ -76,6 +77,7 @@ async def restore_row(
                 raise SessionNotResumableError(refusal)
         classes = await asyncio.to_thread(read_run_classes, target)
         jobs = await asyncio.to_thread(read_killed_jobs, target)
+        inputs = await asyncio.to_thread(read_waiting_inputs, target)
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
         logger.warning("session restore failed", path=str(target), error=str(exc))
@@ -89,6 +91,7 @@ async def restore_row(
         classes,
         nudge=nudge,
         jobs=jobs,
+        inputs=inputs,
     )
     logger.info(
         "Session restored after restart",

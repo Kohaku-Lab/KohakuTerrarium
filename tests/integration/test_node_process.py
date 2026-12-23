@@ -193,6 +193,25 @@ class TestNodeProcessIntegration:
             _until(lambda: "back again" in json.dumps(get(f"{creature}/history")))
             _until(lambda: not turn_of(sid).get("cut_off"))
             assert client.post(f"{creature}/go-on").json() == {"going": False}
+            # What was typed behind a running turn comes back with the process, once.
+            world(SLOW)
+            assert client.post("/api/node/restart").status_code == 200
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            with client.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "another story"})
+                _read_until(ws, "text")
+                ws.send_json({"type": "input", "content": "and then", "event_id": "p7"})
+                _read_until(ws, "input_queued")
+                world("the end")
+                psutil.Process(keeper.status.pid).kill()
+                with pytest.raises(WebSocketDisconnect):
+                    while True:
+                        ws.receive_json()
+            _until(lambda: "the end" in json.dumps(get(f"{creature}/history")))
+            _until(lambda: turn_of(sid).get("state") not in (None, "running"))
+            events = get(f"{creature}/history")["events"]
+            kinds = [e["type"] for e in events if e.get("pending_id") == "p7"]
+            assert kinds.count("user_input") == 1 and "user_input_injected" not in kinds
             _until(lambda: [g["id"] for g in get("/api/gems")] == ["ruby"])
             last_pid = keeper.status.pid
         _until(lambda: not psutil.pid_exists(last_pid))

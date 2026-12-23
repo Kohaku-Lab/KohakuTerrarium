@@ -1,7 +1,8 @@
 """Bring a resumed session back to what each creature was doing.
 
-:func:`read_run_classes` reads the run records and :func:`read_killed_jobs`
-the jobs the restart killed, before resume starts anything;
+:func:`read_run_classes` reads the run records, :func:`read_killed_jobs`
+the jobs the restart killed and :func:`read_waiting_inputs` what was typed and
+waited for a turn, before resume starts anything;
 :func:`apply_run_classes` then stops the creatures that were stopped and,
 when asked (boot restore), tells the ones cut off mid-turn or whose jobs
 were killed what happened, once their saved state is restored.
@@ -12,7 +13,9 @@ from typing import Any
 
 import kohakuterrarium.session.job_reaper as job_reaper
 import kohakuterrarium.session.run_state as run_state
+import kohakuterrarium.session.typed_inputs as typed_inputs
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.attach.input_ops import put_back
 from kohakuterrarium.terrarium.creature.host import CutOff
 from kohakuterrarium.terrarium.creature.naming import record_key
 
@@ -81,6 +84,19 @@ def read_killed_jobs(path: str | Path) -> dict[str, list[dict]]:
     return out
 
 
+def read_waiting_inputs(path: str | Path) -> dict[str, list[dict]]:
+    """``agent → inputs the last boot took and gave to no turn`` (requires blocking)."""
+    store = SessionStore.open_readonly(Path(path))
+    try:
+        found = {
+            agent: typed_inputs.left_waiting(store, agent)
+            for agent in store.meta.get("agents") or []
+        }
+    finally:
+        store.close(update_status=False)
+    return {agent: inputs for agent, inputs in found.items() if inputs}
+
+
 def nudge_text(interrupted: bool, jobs: list[dict]) -> str:
     """The message a restored creature gets about its cut-off turn and killed jobs."""
     if not jobs:
@@ -114,13 +130,14 @@ async def apply_run_classes(
     *,
     nudge: bool,
     jobs: dict[str, list[dict]] | None = None,
+    inputs: dict[str, list[dict]] | None = None,
 ) -> dict[str, Any]:
     """Stop the stopped creatures of ``session_id``; with ``nudge``, wake the rest that need it.
 
     A creature cut off mid-turn, or whose jobs (``jobs``) the restart killed,
     is told so once its saved state is restored; reported jobs are recorded
     so a later restart does not report them again. Without ``nudge`` it waits until
-    the user has the creature go on.
+    the user has the creature go on. ``inputs`` are given to their creatures either way.
     """
     stopped: list[str] = []
     interrupted: list[str] = []
@@ -154,4 +171,6 @@ async def apply_run_classes(
                 creature.go_on()
             elif verdict == INTERRUPTED and store is not None:
                 await store.run(run_state.leave_to_user, store, key)
+        if waiting := (inputs or {}).get(key):
+            put_back(creature, waiting)
     return {"stopped": stopped, "interrupted": interrupted, "killed": killed}
