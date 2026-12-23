@@ -29,7 +29,7 @@ from kohakuterrarium.session.history.paging import (
     require_bounded_history_page,
 )
 from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.studio._runtime import host_engine_or_none
+from kohakuterrarium.studio.persistence.live import files_node
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -38,17 +38,19 @@ logger = get_logger(__name__)
 router = APIRouter()
 
 
-def require_chat_workspace(service, creature_id: str) -> None:
-    engine = host_engine_or_none(service)
-    if engine is None:
+async def require_chat_workspace(service, creature_id: str) -> None:
+    """Raise while the creature takes no input because its workspace moves.
+
+    Only sessions saved on this machine move.
+    """
+    if files_node(service) is None:
         return
-    try:
-        creature = engine.get_creature(creature_id)
-    except Exception:
-        return
-    workspace = getattr(getattr(creature, "agent", None), "workspace", None)
-    if workspace is not None:
-        workspace.require_input_available()
+    with suppress(KeyError):
+        await service.node_call(
+            "creatures.require_input",
+            {"creature_id": creature_id},
+            creature=creature_id,
+        )
 
 
 _DISCONNECT_POLL_S = 0.5
@@ -127,7 +129,7 @@ async def chat_creature(
     try:
         chunks: list[str] = []
         if not (isinstance(content, str) and content.strip() == "/status"):
-            require_chat_workspace(service, cid)
+            await require_chat_workspace(service, cid)
         async for chunk in service.chat(cid, content):
             chunks.append(chunk)
         return {"response": "".join(chunks)}
@@ -166,7 +168,7 @@ async def regenerate_creature(
         }
         if target is not None:
             kwargs["target"] = target
-        require_chat_workspace(service, cid)
+        await require_chat_workspace(service, cid)
         if on_busy == "clear":
             return await run_mutation_or_disconnect(
                 request,
@@ -224,7 +226,7 @@ async def edit_creature_message(
         }
         if target is not None:
             kwargs["target"] = target
-        require_chat_workspace(service, cid)
+        await require_chat_workspace(service, cid)
         if req.on_busy == "clear":
             return await run_mutation_or_disconnect(
                 request,
@@ -417,7 +419,11 @@ async def creature_event(
     """
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
-        event = await service.chat_event(cid, event_id)
+        event = await service.node_call(
+            "creatures.event",
+            {"creature_id": cid, "event_id": event_id},
+            creature=cid,
+        )
     except KeyError as exc:
         raise HTTPException(404, str(exc)) from exc
     return await json_response(event)

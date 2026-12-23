@@ -1438,9 +1438,9 @@ export default {
   "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
   "cluster.chat.crossSiteBadge": "사이트 간",
   "cluster.spawn.label": "실행 위치",
-  "cluster.disconnect.title": "워커 연결 끊김",
+  "cluster.disconnect.title": "기기 연결 끊김",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} 오프라인. 워커가 다시 연결되면 채팅이 재개됩니다.`,
+    `${site}의 연결이 끊겼습니다. 돌아오면 채팅이 이어집니다.`,
   "cluster.graphEditor.crossSiteEdge": "terrarium.broadcast 로 전달되는 사이트 간 채널",
   "cluster.settings.title": "사이트",
   "cluster.settings.empty": "독립 모드 — 클러스터 사이트 없음.",
@@ -1546,7 +1546,10 @@ export default {
   "software.rollbackFailed": "되돌리지 못했습니다.",
   "software.rolledBack": "{version}(으)로 되돌렸습니다. 앱을 다시 시작하면 적용됩니다.",
   "software.progress.starting": "시작 중…",
-  "software.progress.working": "처리 중…",
+  "software.progress.background": "백그라운드에서 계속",
+  "software.progress.line": "KT 업데이트 중, {percent}%",
+  "software.progress.lost":
+    "연결이 끊겨 진행 상황을 더 표시할 수 없습니다. 페이지를 새로 고쳐 설치된 버전을 확인하세요.",
   "software.restart": "새 버전을 사용하려면 앱을 종료했다가 다시 실행하세요.",
   "software.build": "빌드 {id}",
   "software.status.current": "최신 버전입니다",

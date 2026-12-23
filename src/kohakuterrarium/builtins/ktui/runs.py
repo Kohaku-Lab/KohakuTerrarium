@@ -26,6 +26,7 @@ class ToolRuns:
         self._open: Node | None = None
         self._batches: dict[int, tuple[Node, int]] = {}
         self._batch_of: dict[str, int] = {}
+        self._not_started: dict[int, int] = {}
 
     def parent(self, job_id: str) -> Node:
         """Where the call ``job_id`` goes; it counts as running until :meth:`done`."""
@@ -58,7 +59,16 @@ class ToolRuns:
         self._batches[batch_id] = (node, running)
         if running == 0 and (self._open is None or self._open.id != batch_id):
             del self._batches[batch_id]
+            self._not_started.pop(batch_id, None)
             node.seal()
+
+    def not_started(self, job_id: str) -> None:
+        """The folded run of the call ``job_id`` says that this call never started."""
+        batch_id = self._batch_of.get(job_id)
+        if batch_id in self._batches:
+            count = self._not_started[batch_id] = self._not_started.get(batch_id, 0) + 1
+            node = self._batches[batch_id][0]
+            node.update(title=f"{BATCH_TITLE}, {count} not started")
 
     def open_ids(self) -> set[int]:
         """The batch cells that still change."""
@@ -71,6 +81,7 @@ class ToolRuns:
             node.seal()
         self._batches.clear()
         self._batch_of.clear()
+        self._not_started.clear()
 
 
 def output_box(output: str) -> Scroll:

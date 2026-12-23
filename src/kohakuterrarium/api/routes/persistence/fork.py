@@ -5,15 +5,14 @@ mounted under ``/api/sessions``.
 """
 
 import asyncio
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.live_paths import live_store_entry
 from kohakuterrarium.api.schemas import ForkRequest, ForkResponse
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.studio.persistence.fork import fork_session_handler
+from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -29,30 +28,24 @@ async def fork_session(
     """Fork a session at ``at_event_id`` into a new ``.kohakutr`` store.
 
     Invalid fork points or mutations return 400, splitting an in-flight job
-    returns 409, and an unknown source returns 404. Live sources use and flush
-    the engine-owned store so the fork includes current events without opening
-    an unreliable second SQLite connection on POSIX; the flush runs on the
-    store's affinity thread.
+    returns 409, and an unknown source returns 404. The fork of a running session
+    holds everything written so far.
     """
-    live = live_store_entry(service, session_name)
-    if live is not None:
-        _, store = live
-        await store.run(store.flush)
-        path = Path(getattr(store, "_path"))
-    else:
-        store = None
+    mutate = payload.mutate
+    at = {
+        "at_event_id": payload.at_event_id,
+        "mutate_kind": mutate.kind if mutate is not None else None,
+        "mutate_args": mutate.args if mutate is not None else None,
+    }
+    try:
+        result = await ask_live(
+            service, "sessions.fork", session_name, fork_name=payload.name, **at
+        )
+    except SessionNotLiveError:
         path = await asyncio.to_thread(folders.find, session_name)
         if path is None:
-            raise HTTPException(404, f"Session not found: {session_name}")
-
-    result = await fork_session_handler(
-        path,
-        at_event_id=payload.at_event_id,
-        mutate_kind=payload.mutate.kind if payload.mutate is not None else None,
-        mutate_args=payload.mutate.args if payload.mutate is not None else None,
-        name=payload.name,
-        store=store,
-    )
+            raise HTTPException(404, f"Session not found: {session_name}") from None
+        result = await fork_session_handler(path, name=payload.name, **at)
     return ForkResponse(
         session_id=result["session_id"],
         fork_point=result["fork_point"],

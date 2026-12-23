@@ -14,45 +14,26 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
     is_host_target,
 )
-from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.identity.api_keys import (
     list_keys_payload,
     remove_key,
     set_key,
 )
+from kohakuterrarium.studio.persistence.live import files_node
 from kohakuterrarium.terrarium.service.service import TerrariumService
-from kohakuterrarium.utils.logging import get_logger
-
-logger = get_logger(__name__)
 
 router = APIRouter()
 
 
-def _reload_provider_credentials(service: TerrariumService) -> int:
-    """Reload credentials for every host-local provider and count changes.
+async def _reload_provider_credentials(service: TerrariumService) -> int:
+    """Let the models of this machine's node read their keys again; how many changed.
 
-    Failures are isolated per creature so one provider cannot prevent others
-    from refreshing. Lab hosts without local creatures return zero; worker
-    mutations are handled on the worker itself.
+    A change of a worker's own keys is handled on that worker.
     """
-    engine = host_engine_or_none(service)
-    if engine is None:
+    node = files_node(service)
+    if node is None:
         return 0
-    rotated = 0
-    for creature in engine.list_creatures():
-        llm = getattr(getattr(creature, "agent", None), "llm", None)
-        if llm is None:
-            continue
-        try:
-            if llm.reload_credentials():
-                rotated += 1
-        except Exception as e:  # pragma: no cover - defensive
-            logger.exception(
-                "creature llm reload_credentials raised",
-                creature_id=creature.creature_id,
-                error=str(e),
-            )
-    return rotated
+    return await service.node_call("creatures.reload_credentials", node=node)
 
 
 class ApiKeyRequest(BaseModel):
@@ -85,7 +66,7 @@ async def set_key_route(
             raise HTTPException(400, str(e)) from e
         except LookupError as e:
             raise HTTPException(404, str(e)) from e
-        rotated = _reload_provider_credentials(service)
+        rotated = await _reload_provider_credentials(service)
         return {"status": "saved", "provider": req.provider, "rotated": rotated}
     return await call_node_identity(
         service,
@@ -111,7 +92,7 @@ async def remove_key_route(
             raise HTTPException(404, str(e)) from e
         # Providers may retain a cached value when no replacement exists, while
         # providers with an environment fallback can rotate immediately.
-        rotated = _reload_provider_credentials(service)
+        rotated = await _reload_provider_credentials(service)
         return {"status": "removed", "provider": provider, "rotated": rotated}
     return await call_node_identity(
         service,

@@ -1,6 +1,6 @@
 <template>
   <div class="h-full min-h-0 overflow-y-auto py-1" data-test="v2-widget-channels">
-    <div v-if="!rows.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.channels.empty") }}</div>
+    <div v-if="!rows.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ rosterPending(ctx.instance.value) ? it("common.loading") : t("widget.channels.empty") }}</div>
     <div v-for="r in rows" :key="r.key" class="group flex items-start gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="ctx.chat.activeTab === r.key ? 'bg-aquamarine/5' : ''">
       <span class="text-aquamarine font-semibold leading-5 shrink-0">#</span>
       <button class="min-w-0 flex-1 text-left" @click="open(r)">
@@ -24,14 +24,17 @@ import { computed } from "vue"
 
 import InlineName from "@/components/common/InlineName.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { channelRows } from "@/components/session-v2/model/widgets/widgetData"
+import { useI18n } from "@/utils/i18n"
 
 /** Designed channels of the session: unread, last message, members; open one in chat or peek at it beside chat. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 
 const rows = computed(() => channelRows(ctx.instance.value, ctx.chat.unreadCounts || {}))
 

@@ -36,6 +36,10 @@ class Link:
         return f"chat:{self.app}:{self.id}"
 
 
+# How many messages of a place are known after a restart.
+RECENT = 200
+
+
 @dataclass
 class Place:
     """A private chat or a channel, and how far both directions have come.
@@ -59,6 +63,8 @@ class Place:
     shows_typing: bool = True
     # The last message that was dealt with.
     seen: str = ""
+    # The last ones, for an app that may bring them again.
+    recent: list[str] = field(default_factory=list)
     # The last entry of the outbox that was sent, and how many parts of the next one.
     sent: int = 0
     parts: int = 0
@@ -75,6 +81,13 @@ class Place:
     def target(self) -> str:
         """The id under which the app knows it now."""
         return self.moved_to or self.id
+
+    def saw(self, message_id: str) -> None:
+        """A message is dealt with."""
+        self.seen = message_id
+        if message_id not in self.recent:
+            self.recent.append(message_id)
+            del self.recent[:-RECENT]
 
     @property
     def collects(self) -> float:

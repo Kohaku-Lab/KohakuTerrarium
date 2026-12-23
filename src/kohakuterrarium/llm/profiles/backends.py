@@ -28,6 +28,7 @@ from kohakuterrarium.llm.catalog_endpoints import (
 )
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.dialect import validate_api_dialect
+from kohakuterrarium.llm.profiles import changes
 from kohakuterrarium.llm.profiles.api_keys import KT_DIR, PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
@@ -236,6 +237,7 @@ def write_profile_bytes(path: Path, content: bytes) -> None:
                 time.sleep(0.025 * 2**attempt)
     finally:
         Path(staging).unlink(missing_ok=True)
+    changes.note()
 
 
 def write_yaml_locked(data: dict[str, Any]) -> None:

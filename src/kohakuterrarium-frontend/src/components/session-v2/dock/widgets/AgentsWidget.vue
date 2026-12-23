@@ -1,7 +1,7 @@
 <template>
   <div class="h-full min-h-0 overflow-y-auto py-1" data-test="v2-widget-agents">
     <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
-    <div v-if="!creatures.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("widget.agents.empty") }}</div>
+    <div v-if="!creatures.length" class="px-3 py-6 text-center text-xs text-warm-400">{{ rosterPending(ctx.instance.value) ? it("common.loading") : t("widget.agents.empty") }}</div>
     <div v-for="c in creatures" :key="c.creature_id || c.name" class="group flex items-center gap-2.5 px-3 py-2 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="ctx.chat.activeTab === keyOf(c) ? 'bg-iolite/5' : ''">
       <span class="w-3.5 shrink-0 flex justify-center text-sm"><CreatureMark :state="creatureState(creatureStatus(c), isCreatureBusy(ctx.chat, keyOf(c)))" /></span>
       <div class="min-w-0 flex-1">
@@ -30,7 +30,7 @@ import GuestMark from "@/components/common/GuestMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
 import { tabKeyFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { creatureState, creatureStatus, isCreatureBusy, isPrivileged } from "@/components/session-v2/model/sessionModel"
+import { creatureState, creatureStatus, isCreatureBusy, isPrivileged, rosterPending } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { creatureModel } from "@/components/session-v2/model/widgets/widgetData"
 import { terrariumAPI } from "@/utils/api"

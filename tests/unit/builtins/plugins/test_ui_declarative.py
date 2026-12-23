@@ -219,7 +219,7 @@ class TestFailureNote:
         assert "root.items: unknown prop for accordion" in failures[0][1]
         assert "root.title: is required" in failures[0][1]
         note = failure_note(failures)
-        assert "- `accordion`: title*: text; open: bool; children" in note
+        assert "- `accordion`: title*: text; open: bool; date: text; children" in note
         example = next(
             line.split("e.g. ", 1)[1] for line in note.splitlines() if "e.g. " in line
         )
@@ -253,7 +253,7 @@ class TestFailureNote:
         failures = block_failures(source)
         assert f"{path}: is required" in failures[0][1]
         note = failure_note(failures)
-        assert "- `accordion`: title*: text; open: bool; children" in note
+        assert "- `accordion`: title*: text; open: bool; date: text; children" in note
         assert note.count("\n- `accordion`") == 1
         for unrelated in ("card", "text", "each", "stack"):
             assert f"- `{unrelated}`" not in note
@@ -340,7 +340,7 @@ class TestFailureNote:
         failures = block_failures(source)
         assert len(failures[0][1]) <= 300 and failures[0][1].endswith("…")
         note = failure_note(failures)
-        assert "- `accordion`: title*: text; open: bool; children" in note
+        assert "- `accordion`: title*: text; open: bool; date: text; children" in note
         assert len(note) < 800
 
     def test_validation_guidance_limits_and_deduplicates_affected_components(self):

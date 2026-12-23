@@ -8,7 +8,7 @@ import yaml
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.recipe_merge import apply_recipe_to_session
+from kohakuterrarium.studio.sessions.lifecycle import apply_recipe_to_session
 from kohakuterrarium.terrarium.config import RootConfig, load_terrarium_config
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService

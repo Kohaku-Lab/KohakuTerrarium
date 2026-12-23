@@ -8,7 +8,10 @@ coordination-only multi-node hosts.
 """
 
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.terrarium.service.service import (
+    LocalTerrariumService,
+    TerrariumService,
+)
 
 
 def as_engine(runtime) -> Terrarium:
@@ -35,4 +38,16 @@ def host_engine_or_none(runtime) -> Terrarium | None:
     return as_engine(runtime)
 
 
-__all__ = ["as_engine", "host_engine_or_none"]
+def local_service(runtime) -> LocalTerrariumService | None:
+    """The service whose engine runs in this process, for code in ``studio/node``.
+
+    ``None`` when the engines are on other nodes; a raw engine gets a service.
+    """
+    if hasattr(runtime, "connected_nodes"):
+        return None
+    if isinstance(runtime, TerrariumService):
+        return runtime
+    return LocalTerrariumService(runtime)
+
+
+__all__ = ["as_engine", "host_engine_or_none", "local_service"]

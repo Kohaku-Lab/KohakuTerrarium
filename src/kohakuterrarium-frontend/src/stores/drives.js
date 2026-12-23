@@ -57,6 +57,8 @@ const _drivesOptions = {
   state: () => ({
     sessionId: "",
     loading: false,
+    /** Whether the records of this session were read once; before that their number says nothing. */
+    loaded: false,
     error: "",
     /** drive_id -> record view (DriveView dict + allowed_actions). */
     records: {},
@@ -153,6 +155,7 @@ const _drivesOptions = {
         this.records = {}
         this.order = []
         for (const view of items) this._put(view)
+        this.loaded = true
         return items
       } catch (err) {
         if (gen !== this._loadGen) return []
@@ -183,6 +186,7 @@ const _drivesOptions = {
         this.records = {}
         this.order = []
         for (const view of items) this._put(view)
+        this.loaded = true
         return items
       } catch (err) {
         if (gen !== this._loadGen) return []
@@ -248,6 +252,7 @@ const _drivesOptions = {
         for (const id of [...this.order]) {
           if (!seen.has(id)) this._remove(id)
         }
+        this.loaded = true
         return true
       } catch (err) {
         if (gen !== this._loadGen || sid !== this.sessionId) return false
@@ -552,6 +557,7 @@ const _drivesOptions = {
      * flight, and a subsequent failed load leaves nothing stale behind (R1-39).
      */
     _clearSessionState() {
+      this.loaded = false
       this.records = {}
       this.order = []
       this.selectedId = null

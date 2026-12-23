@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 import {
   foreignAssets,
   lazyAtStartup,
+  soonAssets,
   startupAssets,
   utilitiesLast,
 } from "../scripts/check-startup-assets.mjs"
@@ -80,6 +81,21 @@ describe("chunks by when they are needed", () => {
     })
     expect(apart(TOUCH)).toBe("touch-session")
     expect(apart("/app/src/strip.js")).toBe("touch-session")
+    expect(apart("/app/src/chat.js")).toBe("session")
+  })
+
+  it("keeps what is drawn right after the first screen apart from the views it shares with", () => {
+    const SOON = "/app/src/components/settings/remote/DeviceRequest.vue"
+    const apart = graph({
+      "/app/src/main.js": [[], [SOON, ATTACH, "/app/src/Settings.vue"]],
+      [SOON]: [["/app/src/stores/remoteAccess.js"], []],
+      [ATTACH]: [["/app/src/stores/remoteAccess.js", "/app/src/chat.js"], []],
+      "/app/src/Settings.vue": [["/app/src/stores/remoteAccess.js", "/app/src/chat.js"], []],
+      "/app/src/stores/remoteAccess.js": [[], []],
+      "/app/src/chat.js": [[], []],
+    })
+    expect(apart(SOON)).toBe("soon")
+    expect(apart("/app/src/stores/remoteAccess.js")).toBe("soon")
     expect(apart("/app/src/chat.js")).toBe("session")
   })
 
@@ -247,6 +263,22 @@ describe("startup check", () => {
     expect(lazyAtStartup(assets)).toEqual(["assets/session-c.js"])
     const names = ["element-views-a.js", "styles-session-a.css", "dialogs-a.js", "startup-a.css"]
     expect(lazyAtStartup(["element-plus-a.js", ...names])).toEqual(names.slice(0, 3))
+  })
+})
+
+describe("what is drawn right after the first screen", () => {
+  it("is followed to the chunks it brings, which must not be those of a view", () => {
+    const put = files()
+    put("assets/soon-a.js", 'import{s}from"./startup-b.js";import("./session-c.js")')
+    put("assets/startup-b.js", "")
+    expect(lazyAtStartup(soonAssets(put.dist))).toEqual([])
+    put("assets/soon-a.js", 'import{s}from"./views-d.js"')
+    put("assets/views-d.js", 'import"./session-c.js"')
+    put("assets/session-c.js", "")
+    expect(lazyAtStartup(soonAssets(put.dist))).toEqual([
+      "assets/session-c.js",
+      "assets/views-d.js",
+    ])
   })
 })
 

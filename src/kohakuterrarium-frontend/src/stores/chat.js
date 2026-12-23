@@ -1,5 +1,5 @@
 import { ElMessage } from "element-plus"
-import { getCurrentInstance, markRaw, toRaw } from "vue"
+import { getCurrentInstance, markRaw, toRaw, watch } from "vue"
 import { snapshotContent } from "@/public/chat/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/utils/chatReasoning"
 import { reduceModelRecovery } from "./chatRecovery"
@@ -65,6 +65,9 @@ import { syncQueuedMessages } from "@/utils/waitingEvents"
 import { openSocket } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
+const RECONNECT_MS = 500
+// A connection that stayed open this long, or brought a frame, works.
+const STEADY_MS = 5000
 // How often a held follow-up re-reads history to see whether its turn is still coming.
 const HELD_FOLLOW_UP_CHECK_MS = 2000
 const COMMAND_INVENTORY_TTL_MS = 30_000
@@ -1362,6 +1365,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       tc.resultMeta = payload.resultMeta
       const isInterrupted = opts?.interrupted || opts?.finalState === "interrupted"
       if (opts?.finalState === "cancelled") tc.stopped = true
+      if (opts?.finalState === "not_started") tc.notStarted = true
       if (isInterrupted) {
         tc.status = "interrupted"
       } else if (opts?.error) {
@@ -2558,7 +2562,11 @@ const _chatStoreOptions = {
     /** @type {number | null} Pending reconnect timer id */
     _reconnectTimer: null,
     /** @type {number} Current reconnect delay (exponential backoff) */
-    _reconnectDelay: 500,
+    _reconnectDelay: RECONNECT_MS,
+    /** @type {(() => void) | null} Ends the wait for the session's machine. */
+    _machineWatchStop: null,
+    /** @type {boolean} The user was told that the machine left; until the next frame. */
+    _machineLeftTold: false,
     /** @type {boolean} Whether this host owns automatic reconnect policy. */
     _autoReconnect: true,
     /** Connection status for the single instance WS. Used by the UI to
@@ -2672,6 +2680,14 @@ const _chatStoreOptions = {
   }),
 
   getters: {
+    /** Whether the cluster store knows the session's machine as away or silent. */
+    machineMissing: (state) => {
+      const home = state.sessionInfo?.homeNode || "_host"
+      const cluster = useClusterStore()
+      if (home === "_host" || !cluster.isCluster) return false
+      const id = state._instanceGraphId || state._instanceId
+      return Boolean(cluster.awayOf(id, home) || cluster.isSilent(home))
+    },
     currentMessages: (state) => {
       if (!state.activeTab) return []
       return state.messagesByTab[state.activeTab] || []
@@ -3496,10 +3512,8 @@ const _chatStoreOptions = {
       this._historyPositionByTab = {}
       // Frames sent while no socket was open are missing from every loaded tab.
       for (const page of Object.values(this.historyPageByTab)) page.stale = true
-      if (this._reconnectTimer) {
-        clearTimeout(this._reconnectTimer)
-        this._reconnectTimer = null
-      }
+      this._cancelReconnect()
+      let openedAt = 0
 
       const previousWs = this._ws
       const ws = markRaw(openSocket(path))
@@ -3510,7 +3524,7 @@ const _chatStoreOptions = {
       ws.onopen = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
-        this._reconnectDelay = 500
+        openedAt = Date.now()
         this._sendClientHello()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))
@@ -3526,38 +3540,36 @@ const _chatStoreOptions = {
           console.warn("Failed to parse WS message:", err)
           return
         }
+        if (data.type !== "error") {
+          this._reconnectDelay = RECONNECT_MS
+          this._machineLeftTold = false
+        }
         const waiting = this._historyLoaded
           ? this._heldFramesByTab[this._tabForSource(data.source || "")]
           : this._wsBuffer
         if (waiting) waiting.push(data)
         else this._onMessage(data)
       }
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
-        const wasOpen = this.wsStatus === "open"
         this.wsStatus = "reconnecting"
         this.modelRecoveryByTab = {}
         // The follow-up marker only describes frames on this connection.
         this._queuedFollowUpByTab = {}
         this.toolArgsProgressByTab = {}
         this._releaseBranchOperations()
-        // First disconnect (was-open → reconnecting): if this session
-        // is on a worker, surface a one-shot toast + mark the cluster
-        // site offline.  We only fire on the FIRST close — subsequent
-        // reconnect cycles don't re-spam.
-        if (wasOpen) {
-          this._notifyWorkerDisconnect()
-        }
+        if (event?.reason === "node lost") this._notifyWorkerDisconnect()
         if (!autoReconnect) {
           this.wsStatus = "closed"
           closeAllLiveWidgets(this)
           return
         }
-        // Exponential backoff, capped at 10s.
+        // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
+        if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
         const delay = this._reconnectDelay
         this._reconnectDelay = Math.min(delay * 2, 10000)
-        this._reconnectTimer = setTimeout(() => {
-          this._reconnectTimer = null
+        const again = () => {
+          this._cancelReconnect()
           if (generation !== this._instanceGeneration || ws !== this._ws) return
           if (this._instanceHostId !== useHostsStore().activeHostId) {
             this._ws = null
@@ -3566,7 +3578,14 @@ const _chatStoreOptions = {
             return
           }
           reconnect()
-        }, delay)
+        }
+        this._reconnectTimer = setTimeout(again, delay)
+        this._machineWatchStop = markRaw(
+          watch(
+            () => this.machineMissing,
+            (missing) => missing || again(),
+          ),
+        )
       }
       ws.onerror = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
@@ -3575,16 +3594,26 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Drop a scheduled reconnect and the wait for the machine. */
+    _cancelReconnect() {
+      clearTimeout(this._reconnectTimer)
+      this._reconnectTimer = null
+      this._machineWatchStop?.()
+      this._machineWatchStop = null
+    },
+
     /**
      * Surface a one-shot toast when the WS drops for a worker-hosted
-     * session.  Only fires when the cluster store is in lab-host mode
+     * session, unless the page already shows its machine as missing.
+     * Only fires when the cluster store is in lab-host mode
      * and the home site is not the host itself.  No-op in standalone.
      */
     _notifyWorkerDisconnect() {
       const home = this.sessionInfo?.homeNode || "_host"
       if (home === "_host") return
       const cluster = useClusterStore()
-      if (!cluster.isCluster) return
+      if (!cluster.isCluster || this._machineLeftTold || this.machineMissing) return
+      this._machineLeftTold = true
       cluster.markSiteOffline(home)
       const locale = useLocaleStore()
       const lang = locale.current || "en"
@@ -4937,6 +4966,7 @@ const _chatStoreOptions = {
         }
         tc.status = data.interrupted || data.final_state === "interrupted" ? "interrupted" : "error"
         if (data.final_state === "cancelled") tc.stopped = true
+        if (data.final_state === "not_started") tc.notStarted = true
         if (at === "subagent_error") {
           tc.llm_name = data.llm_name || tc.llm_name || ""
           tc.model = data.model || tc.model || ""
@@ -7271,17 +7301,15 @@ const _chatStoreOptions = {
       this._branchRequestIdByTab = {}
       this._disposeHistoryPageControllers()
       this._clearBranchResyncTimers()
-      if (this._reconnectTimer) {
-        clearTimeout(this._reconnectTimer)
-        this._reconnectTimer = null
-      }
+      this._cancelReconnect()
+      this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null
       closeAllLiveWidgets(this)
       for (const { timer } of this._widgetStateTimers?.values() || []) clearTimeout(timer)
       this._widgetStateTimers?.clear()
       this._clearInlineUiTimers()
-      this._reconnectDelay = 500
+      this._reconnectDelay = RECONNECT_MS
       this._autoReconnect = true
       this.wsStatus = "closed"
       if (this._ws) {

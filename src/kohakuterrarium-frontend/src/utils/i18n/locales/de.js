@@ -976,9 +976,9 @@ export default {
   "chat.skillInstructions": "Anweisungen des Skills",
   "cluster.chat.crossSiteBadge": "standortübergreifend",
   "cluster.spawn.label": "Ausführen auf",
-  "cluster.disconnect.title": "Worker getrennt",
+  "cluster.disconnect.title": "Maschine nicht verbunden",
   "cluster.disconnect.body": ({ site }) =>
-    `${site} ist offline. Chat wird fortgesetzt, sobald der Worker wieder verbunden ist.`,
+    `${site} ist nicht verbunden. Der Chat geht weiter, sobald sie zurück ist.`,
   "cluster.graphEditor.crossSiteEdge": "Standortübergreifender Kanal via terrarium.broadcast",
   "cluster.settings.title": "Standorte",
   "cluster.settings.empty": "Standalone-Modus — keine Cluster-Standorte.",
@@ -1221,7 +1221,10 @@ export default {
   "software.rollbackFailed": "Das Zurücksetzen ist fehlgeschlagen.",
   "software.rolledBack": "Zurück auf {version}. Starte die App neu, um sie zu nutzen.",
   "software.progress.starting": "Wird gestartet…",
-  "software.progress.working": "Wird ausgeführt…",
+  "software.progress.background": "Im Hintergrund weiter",
+  "software.progress.line": "KT wird aktualisiert, {percent} %",
+  "software.progress.lost":
+    "Die Verbindung ist abgebrochen, der Fortschritt wird nicht mehr angezeigt. Lade die Seite neu, um die installierte Version zu sehen.",
   "software.restart": "Beende die App und starte sie neu, um die neue Version zu nutzen.",
   "software.build": "Build {id}",
   "software.status.current": "Du bist auf dem neuesten Stand",

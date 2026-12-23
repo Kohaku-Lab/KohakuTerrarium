@@ -64,7 +64,8 @@ class Wire:
         self._events: asyncio.Queue[tuple[ChatEvent, asyncio.Future]] = asyncio.Queue()
         # Messages that were dealt with, and the texts of those that were heard; both
         # by place and id.
-        self._known: deque[str] = deque(self._stored(), maxlen=KNOWN)
+        stored = self._stored()
+        self._known: deque[str] = deque(stored, maxlen=KNOWN + len(stored))
         self._texts: dict[str, str] = {}
         # From where a place is still to be read, as reading it failed.
         self._unread: dict[str, str] = {}
@@ -124,10 +125,7 @@ class Wire:
     def _stored(self) -> list[str]:
         """Messages an app may bring again after a crash."""
         places = [p for p in self._record.places if p.link == self.link.id]
-        found = [f"{place.key}/{place.seen}" for place in places if place.seen]
-        for heard in self._record.heard:
-            found += [f"{heard.place}/{message['id']}" for message in heard.messages]
-        return found
+        return [f"{p.link}/{p.target}/{seen}" for p in places for seen in p.recent]
 
     async def _run(self) -> None:
         while True:
@@ -147,7 +145,7 @@ class Wire:
                 self._writes(event)
             case Moved():
                 if (place := self._place(event.place)) is not None:
-                    place.moved_to = event.to
+                    place.moved_to, place.recent = event.to, []
                     self._record.save()
                     self.deliveries[place.key].look()
             case _:
@@ -214,12 +212,12 @@ class Wire:
             # Some apps take an answer only for a while after a message.
             delivery.look()
         if message.own or message.automatic or not place.hears(message.author_id):
-            place.seen = message.id
+            place.saw(message.id)
             if not (message.own or message.automatic):
                 self._passed_by(place, message)
             return
         if not (message.text or message.files):
-            place.seen = message.id
+            place.saw(message.id)
             self._record.save()
             hello = CONNECTED[text_language(self.link.language)]
             source = f"hello:{known_as}"

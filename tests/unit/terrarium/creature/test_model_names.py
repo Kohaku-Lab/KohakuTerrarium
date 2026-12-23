@@ -5,7 +5,9 @@ import threading
 import pytest
 import yaml
 
+from kohakuterrarium.core.agent import model as agent_model
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.profiles.login_consent import ensure_recorded
 from kohakuterrarium.llm.profiles.resolve import set_default_model
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature import model_names
@@ -49,6 +51,7 @@ async def _every_read(service) -> None:
 
 async def test_no_status_reads_settings_on_the_event_loop(service, monkeypatch):
     set_default_model("openrouter/mimo-v2.6-pro")
+    ensure_recorded()
     (config_dir() / "llm_profiles.yaml").write_text("{}", encoding="utf-8")
     readers, read = [], ParsedFile.read
 
@@ -59,6 +62,16 @@ async def test_no_status_reads_settings_on_the_event_loop(service, monkeypatch):
     monkeypatch.setattr(ParsedFile, "read", observed)
     await _every_read(service)
     assert readers and threading.get_ident() not in readers
+
+
+async def test_without_a_model_only_a_listing_looks_again(service, monkeypatch):
+    ensure_recorded()
+    await service.list_creatures()
+    asked = []
+    monkeypatch.setattr(agent_model, "find_model_name", asked.append)
+    for creature in service.engine.list_creatures():
+        assert creature.agent.llm_identifier() == ""
+    assert asked == []
 
 
 async def test_a_listing_looks_equal_requests_up_once(service, monkeypatch):

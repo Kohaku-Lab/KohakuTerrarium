@@ -77,6 +77,8 @@ class FakeSink:
         self.per_delivery: dict[str, SettlementStatus] = {}
         self.per_delivery_detail: dict[str, dict] = {}
         self.gate: asyncio.Event | None = None
+        # Deliveries whose turn has not begun yet.
+        self.waiting: set[str] = set()
 
     async def deliver(self, creature_id, event, *, delivery_id) -> DeliveryOutcome:
         self.delivered.append(
@@ -99,6 +101,11 @@ class FakeSink:
             return Settlement(status, self.per_delivery_detail.get(delivery_id, {}))
 
         return DeliveryOutcome.accepted(_settle)
+
+    def withdraw(self, creature_id, delivery_id) -> bool:
+        waits = delivery_id in self.waiting
+        self.waiting.discard(delivery_id)
+        return waits
 
     def has_queued_foreign_work(self, creature_id) -> bool:
         return creature_id in self.foreign

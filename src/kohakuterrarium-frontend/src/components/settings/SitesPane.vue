@@ -18,7 +18,7 @@
       </button>
     </div>
 
-    <div v-if="cluster.sites.length === 0" class="card p-4 text-center text-warm-400 italic">
+    <div v-if="!cluster.sites.length && !cluster.away.length" class="card p-4 text-center text-warm-400 italic">
       {{ t("cluster.settings.empty") }}
     </div>
 
@@ -40,8 +40,8 @@
             </td>
             <td class="py-2 px-3">
               <span class="inline-flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full" :class="dotClass(site)" />
-                <span :class="statusClass(site)">{{ site.status }}</span>
+                <span class="w-1.5 h-1.5 rounded-full" :class="machineStatus(site).dot" />
+                <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
               </span>
             </td>
             <td class="py-2 px-3 text-right text-warm-600 dark:text-warm-300">
@@ -67,6 +67,14 @@
               </el-dropdown>
             </td>
           </tr>
+          <tr v-for="machine in cluster.away" :key="`away:${machine.nodeId}`" class="border-b border-warm-100 dark:border-warm-800" :data-test="`site-away-${machine.nodeId}`">
+            <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono text-xs">
+              <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 text-sm text-warm-500" />{{ machine.nodeId }}</span>
+            </td>
+            <td class="py-2 px-3 text-warm-500">{{ awayShort(machine) }}</td>
+            <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
+            <td />
+          </tr>
         </tbody>
       </table>
     </div>
@@ -82,6 +90,8 @@ import { ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import SiteChip from "@/components/cluster/SiteChip.vue"
+import { useMachineTexts } from "@/components/cluster/away/useMachineTexts"
+import { machineStatus } from "@/components/cluster/machineStatus"
 import SpawnClientWizard from "@/components/settings/lab/SpawnClientWizard.vue"
 import { labAPI } from "@/utils/api"
 import { useClusterStore } from "@/stores/cluster"
@@ -89,6 +99,7 @@ import { useI18n } from "@/utils/i18n"
 
 const cluster = useClusterStore()
 const { t } = useI18n()
+const { awayShort } = useMachineTexts()
 const refreshing = ref(false)
 const rotating = ref(false)
 const spawnWizardOpen = ref(false)
@@ -163,17 +174,5 @@ async function onRotateToken() {
   } finally {
     rotating.value = false
   }
-}
-
-function dotClass(site) {
-  if (site.status === "online") return "bg-sage"
-  if (site.status === "unreachable") return "bg-rose"
-  return "bg-warm-400"
-}
-
-function statusClass(site) {
-  if (site.status === "online") return "text-sage-shadow dark:text-sage-light"
-  if (site.status === "unreachable") return "text-rose"
-  return "text-warm-500"
 }
 </script>

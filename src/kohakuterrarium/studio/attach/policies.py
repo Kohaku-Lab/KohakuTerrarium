@@ -6,12 +6,14 @@ Advertisements are order-stable and may contain several policies at once.
 """
 
 from enum import Enum
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from kohakuterrarium.studio._runtime import host_engine_or_none
-
-if TYPE_CHECKING:
-    pass
+from kohakuterrarium.studio._runtime import local_service
+from kohakuterrarium.terrarium.creature.ops import (
+    attach_policies_for,
+    session_attach_policies_for,
+)
+from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
 class Policy(str, Enum):
@@ -75,61 +77,29 @@ def get_graph_policies(session_id: str, manager: Any | None = None) -> list[Poli
     return policies
 
 
-def get_creature_policies(
-    service: "TerrariumService", creature_id: str
-) -> list[Policy]:
+def get_creature_policies(service: TerrariumService, creature_id: str) -> list[Policy]:
     """Return best-effort policies for an engine-hosted creature.
 
-    ``IO`` reflects an input module and ``OBSERVER`` reflects shared graph channels;
-    ``LOG`` and ``TRACE`` form the baseline. Lab hosts cannot inspect worker-local
-    modules, so they return the safe baseline rather than treating hints as gates.
+    An unknown creature, or one on another machine, gets the baseline: hints are no
+    gates.
     """
-    engine = host_engine_or_none(service)
-    policies: list[Policy] = [Policy.LOG, Policy.TRACE]
-    if engine is None:
-        return policies
-
-    try:
-        creature = engine.get_creature(creature_id)
-    except KeyError:
-        return policies
-
-    agent = creature.agent
-    inp = getattr(agent, "input_module", None) or getattr(agent, "_input", None)
-    if inp is not None:
-        policies.insert(0, Policy.IO)
-
-    env = engine._environments.get(creature.graph_id)
-    if env is not None and env.shared_channels.list_channels():
-        policies.append(Policy.OBSERVER)
-
-    return policies
+    here = local_service(service)
+    if here is not None and creature_id in here.engine:
+        return [Policy(p) for p in attach_policies_for(here.engine, creature_id)]
+    return [Policy.LOG, Policy.TRACE]
 
 
-def get_session_policies(service: "TerrariumService", session_id: str) -> list[Policy]:
+def get_session_policies(service: TerrariumService, session_id: str) -> list[Policy]:
     """Return best-effort policies for an engine-hosted graph session.
 
-    Graph sessions advertise ``LOG``, ``OBSERVER``, and ``TRACE``; a privileged root
-    adds ``IO``. Lab hosts return the safe baseline because graph members live on
-    workers and policy hints must not become authorization checks.
+    An unknown session, or one on another machine, gets the baseline.
     """
-    engine = host_engine_or_none(service)
-    policies: list[Policy] = [Policy.LOG, Policy.OBSERVER, Policy.TRACE]
-    if engine is None:
-        return policies
-
-    try:
-        graph = engine.get_graph(session_id)
-    except KeyError:
-        return policies
-
-    for cid in graph.creature_ids:
+    here = local_service(service)
+    if here is not None:
         try:
-            c = engine.get_creature(cid)
+            names = session_attach_policies_for(here.engine, session_id)
         except KeyError:
-            continue
-        if getattr(c, "is_privileged", False):
-            policies.insert(0, Policy.IO)
-            break
-
-    return policies
+            pass
+        else:
+            return [Policy(name) for name in names]
+    return [Policy.LOG, Policy.OBSERVER, Policy.TRACE]

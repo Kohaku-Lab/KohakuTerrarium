@@ -27,7 +27,9 @@
     </el-tabs>
     <hr v-else-if="type === 'divider'" class="ktui-divider" />
     <details v-else-if="type === 'accordion'" class="ktui-accordion" :open="accordionOpen" data-test="ktui-accordion" @toggle="onAccordionToggle">
-      <summary class="ktui-accordion-title">{{ text(node.title) }}</summary>
+      <summary class="ktui-accordion-title">
+        {{ text(node.title) }}<span v-if="node.date" class="ktui-accordion-date"> · {{ dateText(text(node.date), locale) }}</span>
+      </summary>
       <div class="ktui-accordion-body">
         <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
       </div>
@@ -120,9 +122,10 @@ import { ElButton, ElCheckbox, ElDatePicker, ElInput, ElInputNumber, ElOption, E
 
 import MarkdownRenderer from "../../../../public/chat/MarkdownRenderer.vue"
 import { usePlatformOrigin } from "../../../../public/chat/platformOrigin.js"
+import { useChartLocale } from "./chart/useChartLocale.js"
 import { useKtUi } from "./context.js"
 import { evaluate, toDisplay, truthy } from "./expr.js"
-import { boundNames, eachItems, isVisible, normalizeOptions, resolve, resolveDeep, resolveText, tableColumns } from "./runtime.js"
+import { boundNames, dateText, eachItems, isVisible, normalizeOptions, resolve, resolveDeep, resolveText, tableColumns } from "./runtime.js"
 import UiDiagram from "./UiDiagram.vue"
 import UiExtra from "./UiExtra.vue"
 import UiFileData from "./UiFileData.vue"
@@ -154,6 +157,7 @@ const CALLOUT_TONES = new Set(["neutral", "info", "tip", "success", "warning", "
 const ctx = useKtUi()
 const markdownOrigin = usePlatformOrigin()
 const activeTab = ref("0")
+const locale = useChartLocale()
 
 const type = computed(() => props.node?.type)
 const visible = computed(() => !!props.node && typeof props.node === "object" && isVisible(props.node, props.scope))

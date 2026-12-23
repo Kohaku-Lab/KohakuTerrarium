@@ -16,7 +16,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.api.routes.persistence import search_index as search_index_mod
 from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.session.search.embedding import BaseEmbedder
@@ -125,16 +124,8 @@ class TestIndexStatus:
         )
         assert resp.status_code == 200, resp.text
         # The HTTP POST only returns the WS URL — do the actual run
-        # via the sync helper so we don't need a WS client here.
-        search_index_mod.run_build_sync(
-            "alice",
-            SessionFolders(tmp_path),
-            embedder="auto",
-            model=None,
-            dimensions=None,
-            force=False,
-            progress=None,
-        )
+        # directly so we don't need a WS client here.
+        search_build_service.build_index(tmp_path / "alice.kohakutr")
         status = client.get("/api/sessions/alice/search/status").json()
         former = client.get("/api/sessions/alice/memory/status").json()
         assert former == status
@@ -223,17 +214,9 @@ class TestBuildWebSocket:
         doesn't KeyError. Regression for the audit-found bug in
         ``cli/history.py`` where the formatter did ``stats['dimensions']``."""
         _real_session(tmp_path, with_events=False)
-        # Build via the sync helper since no-agents means no progress
+        # Build directly since no-agents means no progress
         # frames are interesting — the assertion is on the return shape.
-        result = search_index_mod.run_build_sync(
-            "alice",
-            SessionFolders(tmp_path),
-            embedder="auto",
-            model=None,
-            dimensions=None,
-            force=False,
-            progress=None,
-        )
+        result = search_build_service.build_index(tmp_path / "alice.kohakutr")
         # No agents → empty per-agent dict + zero blocks, but ``stats``
         # always exposes the same four keys so callers can format
         # uniformly.

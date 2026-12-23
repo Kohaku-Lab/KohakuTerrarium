@@ -12,7 +12,12 @@ from kohakuterrarium.terrarium.spawn.budget import (
 )
 from kohakuterrarium.terrarium.tools.base import GroupTool
 from kohakuterrarium.terrarium.tools.common import serialize_channel_history
-from kohakuterrarium.terrarium.tools.context import GroupContext, compute_group
+from kohakuterrarium.terrarium.tools.context import (
+    GroupContext,
+    compute_group,
+    engine_is_in_cluster,
+    machine_links,
+)
 from kohakuterrarium.terrarium.tools.permission import readable_channels
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
@@ -125,6 +130,8 @@ class GroupStatusTool(GroupTool):
             "creatures": creatures,
             "channels": channels,
             "output_edges": output_edges,
+            "machines": machine_links(engine, graph.graph_id),
+            "in_cluster": engine_is_in_cluster(engine),
             "team": room_below(engine, gctx.caller),
             "max_creatures": graph.max_creatures,
             "outside": group_hooks.outside_names(engine),

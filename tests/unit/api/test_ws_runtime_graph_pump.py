@@ -10,13 +10,14 @@ the loop, so an emitted event flows straight through.
 """
 
 import asyncio
-
+from contextlib import suppress
 
 from kohakuterrarium.api.ws import runtime_graph as ws_rg
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from tests.helpers.node_link import node_under_test
 
 
 class _FakeWS:
@@ -330,16 +331,8 @@ class TestRuntimeGraphPump:
             release.set()
             await t.shutdown()
 
-    async def test_channel_message_forwarded_in_lab_host_mode(self, monkeypatch):
-        """CF-8: in lab-host mode ``host_engine_or_none`` returns
-        ``None`` so ``sync_channel_observers`` registers no per-channel
-        callback. The endpoint MUST instead forward the service-routed
-        engine-event copy of CHANNEL_MESSAGE events (which is normally
-        filtered out to avoid a double-deliver in standalone). Without
-        this branch, lab-host cluster channel messages never reach the
-        graph editor.
-        """
-        t = await (
+    async def test_channel_message_of_a_worker_arrives_once(self, monkeypatch):
+        engine = await (
             TestTerrariumBuilder()
             .with_creature("alice")
             .with_creature("bob")
@@ -347,36 +340,23 @@ class TestRuntimeGraphPump:
             .with_connection("alice", "bob", channel="chat")
             .build()
         )
-        svc = LocalTerrariumService(t)
-        monkeypatch.setattr(ws_rg, "get_service", lambda: svc)
-        # Force the lab-host code path: pretend there is no host engine
-        # so the endpoint's ``engine`` local is None and the dedupe
-        # filter must invert (the service-routed engine event becomes
-        # the ONLY source of the channel_message frame).
-        monkeypatch.setattr(ws_rg, "host_engine_or_none", lambda s: None)
-        ws = _FakeWS()
-        try:
+        async with node_under_test(engine, "cluster") as node:
+            monkeypatch.setattr(ws_rg, "get_service", lambda: node.service)
+            ws = _FakeWS()
             task = asyncio.create_task(ws_rg.runtime_graph_stream(ws))
-            await asyncio.sleep(0.1)
-            gid = t.get_creature("alice").graph_id
-            env = t._environments[gid]
-            chan = env.shared_channels.get("chat")
-            await chan.send(ChannelMessage(sender="alice", content="hi-lab-host"))
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.3)
+            env = engine._environments[engine.get_creature("alice").graph_id]
+            await env.shared_channels.get("chat").send(
+                ChannelMessage(sender="alice", content="hi from afar")
+            )
+            await asyncio.sleep(0.3)
             task.cancel()
-            try:
+            with suppress(asyncio.CancelledError):
                 await task
-            except asyncio.CancelledError:
-                pass
-            msgs = [m for m in ws.sent if m.get("type") == "channel_message"]
-            # Exactly one delivery — the service-routed copy. Without
-            # CF-8's fix the endpoint dropped this frame entirely.
-            assert len(msgs) == 1, ws.sent
-            assert msgs[0]["channel"] == "chat"
-            assert msgs[0]["sender"] == "alice"
-            assert msgs[0]["content"] == "hi-lab-host"
-        finally:
-            await t.shutdown()
+            got = [m for m in ws.sent if m.get("type") == "channel_message"]
+            assert [(m["channel"], m["sender"], m["content"]) for m in got] == [
+                ("chat", "alice", "hi from afar")
+            ]
 
     async def test_graph_without_environment_skipped(self, monkeypatch):
         # sync_channel_observers must tolerate a graph whose environment
