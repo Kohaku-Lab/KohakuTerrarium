@@ -8,6 +8,7 @@ from typing import Any
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.llm.base import LLMConfig, LLMProvider
+from kohakuterrarium.llm.deferred_provider import NO_MODEL_CHOSEN
 from kohakuterrarium.llm.demo.profile import demo_language
 from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
@@ -357,7 +358,7 @@ def _create_from_inline(config: AgentConfig) -> LLMProvider:
     """Create a provider from legacy inline controller fields."""
     if not config.model:
         raise ValueError(
-            "No LLM model configured and no default model set. "
+            f"{NO_MODEL_CHOSEN}. "
             "Use 'kt login <provider>' to authenticate, then "
             "'kt model default <name>' to set a default, "
             "or add 'llm: <profile>' to your creature config."

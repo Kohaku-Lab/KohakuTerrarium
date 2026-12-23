@@ -10,9 +10,11 @@ import uuid
 from pathlib import Path
 
 from kohakuterrarium.errors import PackageError
-from kohakuterrarium.packages.install import _write_install_info
 from kohakuterrarium.packages.locations import _packages_dir, get_package_root
 from kohakuterrarium.packages.manifest import _install_python_deps, _validate_package
+from kohakuterrarium.utils.deferred import deferred
+
+_write_install_info = deferred("kohakuterrarium.packages.install:_write_install_info")
 
 BUNDLE = Path(__file__).resolve().parents[1] / "bundled_packages"
 

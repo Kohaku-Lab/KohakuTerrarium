@@ -4,7 +4,7 @@ import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from kohakuterrarium.session.search.blocks import BLOCK_TYPES
+from kohakuterrarium.session.search.block_types import BLOCK_TYPES
 
 # Rank offset of reciprocal rank fusion.
 _FUSION_OFFSET = 60

@@ -5,13 +5,15 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from kohakuterrarium.cli.resume import resume_cli
-from kohakuterrarium.cli.run import run_agent_cli
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     take_next_creature,
     take_next_folder,
     take_next_session,
 )
+from kohakuterrarium.utils.deferred import deferred
+
+resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
+run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
 
 
 @contextmanager

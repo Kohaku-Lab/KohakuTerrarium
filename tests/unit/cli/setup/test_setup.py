@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.cli import _build_parser
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.setup import attempt, command, prompts
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
@@ -71,7 +71,7 @@ def opened(monkeypatch):
 
 
 def _setup(*flags: str) -> int:
-    args = _build_parser().parse_args(["setup", "--lang", "en", *flags])
+    args = build_parser().parse_args(["setup", "--lang", "en", *flags])
     return command.setup_cli(args)
 
 

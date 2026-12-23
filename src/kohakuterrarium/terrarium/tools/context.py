@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.terrarium.channels.channels import TERRARIUM_ENGINE_KEY
+from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.graph.identity import (
     CallerGraphNotFoundError,
     GraphIdentityError,

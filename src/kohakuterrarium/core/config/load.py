@@ -281,6 +281,10 @@ def _parse_subagent_config(data: dict[str, Any] | str) -> SubAgentConfigItem:
     """Parse sub-agent configuration."""
     if isinstance(data, str):
         return SubAgentConfigItem(name=data)
+    nested = data.get("options")
+    if nested is None or isinstance(nested, dict):
+        own = {k: v for k, v in data.items() if k != "options"}
+        data = {**(nested or {}), **own}
     reserved = {
         "name",
         "type",
@@ -298,8 +302,8 @@ def _parse_subagent_config(data: dict[str, Any] | str) -> SubAgentConfigItem:
         module=data.get("module"),
         config_name=data.get("config"),
         description=data.get("description"),
-        tools=data.get("tools", []),
-        can_modify=data.get("can_modify", False),
+        tools=data.get("tools"),
+        can_modify=data.get("can_modify"),
         interactive=data.get("interactive", False),
         options={k: v for k, v in data.items() if k not in reserved},
     )

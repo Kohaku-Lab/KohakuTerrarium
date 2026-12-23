@@ -4,7 +4,6 @@ The desktop shell records where it is installed; a second launch with paths
 forwards them to the running app (or starts it) and exits.
 """
 
-import argparse
 import json
 import subprocess
 import sys
@@ -60,16 +59,3 @@ def open_cli(paths: list[str]) -> int:
         close_fds=True,
     )
     return 0
-
-
-def add_open_subparser(subparsers) -> None:
-    """Register the ``open`` subcommand on the main parser."""
-    parser = subparsers.add_parser(
-        "open", help="Open folders or session files in the desktop app"
-    )
-    parser.add_argument("paths", nargs="+", help="Folders or .kohakutr files")
-
-
-def open_dispatch(args: argparse.Namespace) -> int:
-    """Run ``kt open``."""
-    return open_cli(args.paths)

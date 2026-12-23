@@ -268,6 +268,22 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         pwd=str(root / "work"),
         name="second",
     )
+    # What the group tools of another machine ask of this one.
+    member = team["creatures"][0]["creature_id"]
+    part = await ask("group.part", creature_id=member)
+    assert member in {creature["creature_id"] for creature in part["creatures"]}
+    assert await ask("group.part", graph_id="nowhere") is None
+    letter = {"sender": "ivy", "from_guest": False, "message": "hello"}
+    agent, posted = engine.get_creature(member).agent, []
+    take = agent.post_event
+    agent.post_event = lambda event, **rest: (posted.append(event), take(event, **rest))
+    for _ in range(2):
+        answer = await ask(
+            "group.deliver", creature_id=member, message_id=f"m1-{root.name}", **letter
+        )
+        assert answer == ""
+    assert [event.prompt_override for event in posted] == ["[direct from ivy] hello"]
+    await ask("group.deliver", creature_id="nobody", message_id="m2", **letter)
     await ask("sessions.stop", session_id=team["session_id"])
     await ask("sessions.stop", session_id=sid, end_conversation=True)
     await ask("sessions.stop", session_id=sid)

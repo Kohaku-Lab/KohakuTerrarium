@@ -6,9 +6,8 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium import cli
-from kohakuterrarium.cli import _main
 from kohakuterrarium.cli.entry import first, follow, start, ui
-from kohakuterrarium.cli.setup import command
+from kohakuterrarium.cli.setup import prompts
 from kohakuterrarium.studio.setup import start as first_start
 from kohakuterrarium.studio.setup import state
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -36,14 +35,13 @@ def test_kt_alone_opens_the_terminal_ui(opened, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("piped", ["stdin", "stdout"])
-@pytest.mark.parametrize("main", [cli.main, _main.main])
-def test_a_script_or_a_pipe_gets_the_help(opened, monkeypatch, capsys, piped, main):
-    monkeypatch.setattr(start, "in_terminal", command.in_terminal)
+def test_a_script_or_a_pipe_gets_the_help(opened, monkeypatch, capsys, piped):
+    monkeypatch.setattr(start, "in_terminal", prompts.in_terminal)
     monkeypatch.setenv("NO_COLOR", "1")
     for name in ("stdin", "stdout"):
         tty = name != piped
         monkeypatch.setattr(f"sys.{name}.isatty", lambda tty=tty: tty, raising=False)
-    assert main() == 0 and opened == []
+    assert cli.main() == 0 and opened == []
     assert "usage: kt" in capsys.readouterr().out
 
 

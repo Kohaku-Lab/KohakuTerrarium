@@ -52,10 +52,14 @@ class TestFromDict:
 
 
 class TestLoadPrompt:
-    def test_inline_system_prompt_is_full_override(self, tmp_path):
-        cfg = SubAgentConfig(name="x", system_prompt="BASE", extra_prompt="EXTRA")
-        # system_prompt set → full override; extra_prompt is NOT appended.
+    def test_system_prompt_wins_over_the_file_and_the_extra_follows(self, tmp_path):
+        (tmp_path / "sys.md").write_text("FROM FILE", encoding="utf-8")
+        cfg = SubAgentConfig(name="x", system_prompt="BASE", prompt_file="sys.md")
         assert cfg.load_prompt(tmp_path) == "BASE"
+        cfg.extra_prompt = "EXTRA"
+        assert cfg.load_prompt(tmp_path) == (
+            "BASE\n\n## Additional Instructions\n\nEXTRA"
+        )
 
     def test_prompt_file_loaded_when_no_inline(self, tmp_path):
         (tmp_path / "sys.md").write_text("FROM FILE", encoding="utf-8")

@@ -407,18 +407,6 @@ def shims_summary() -> str:
     return f"{', '.join(installed)} -> {where}"
 
 
-def add_shims_subparser(subparsers) -> None:
-    """Register the ``shims`` subcommand group on the main parser."""
-    p = subparsers.add_parser(
-        "shims",
-        help="Install/inspect terminal shims (kt, kt-ui, kt-cli, kt-tui, kt-link) on PATH",
-    )
-    sub = p.add_subparsers(dest="shims_command")
-    sub.add_parser("install", help="Create the shims in a PATH dir")
-    sub.add_parser("status", help="Show shim install + PATH status")
-    sub.add_parser("uninstall", help="Remove shims we created")
-
-
 def shims_cli(args: argparse.Namespace) -> int:
     """Dispatch shim management commands."""
     command = getattr(args, "shims_command", None)
