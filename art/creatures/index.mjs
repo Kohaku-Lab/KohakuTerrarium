@@ -1,28 +1,28 @@
-import { axolotl } from './plans/axolotl.mjs'
-import { dragon } from './plans/dragon.mjs'
-import { fish } from './plans/fish.mjs'
-import { isopod } from './plans/isopod.mjs'
-import { jellyfish } from './plans/jellyfish.mjs'
+import { axolotl } from './axolotl.mjs'
 
-const PLANS = { dragon, fish, jellyfish, axolotl, isopod }
-
-/** What a creature has when its config does not say. */
-const BODY = { tools: 6, senses: 2, young: 0, privileged: false, own: '' }
+const count = (value) => (Array.isArray(value) ? value.length : Number(value) || 0)
+const counts = ({ prompt = false, model = false, tools = 0, triggers = 0, subagents = 0 } = {}) => ({ prompt, model, tools: count(tools), triggers: count(triggers), subagents: count(subagents) })
 
 /**
  * Draw a creature as an SVG string.
  *
- * `body` comes from its config: `plan` (the body of its family), `tools` and
- * `senses` (how many groups of tools, how many triggers and inputs), `young`
- * (sub-agents), `privileged`, `coat` (`pale`: a pale body with dark blue horns, the
- * state only on belly, muzzle and small gills), and `own`: the organ that differs from its
- * parent, `tool`, `sense` or `young`. `state` is `idle`, `working` or
- * `waiting`. A smaller `size` draws fewer and thicker parts. `part` picks
- * `head` or `whole` for a body that can be shown by its head.
+ * `creature` holds the parts of its config: `tools`, `triggers` and `subagents`
+ * as lists or numbers, and `privileged`. `own` holds the same parts, and `prompt`
+ * and `model` as true or false, for what it did not inherit; they are drawn in
+ * iolite. `coat` is `state` (coloured by the state), `pale` (the mark: a pale
+ * body with dark blue horns) or `plain` (grey, for showing `own`).
+ *
+ * `state` is `idle`, `working` or `waiting`. `size` in pixels picks the level of
+ * detail. Up to 22 px only the head is drawn; `part` is `head` or `whole` to
+ * choose. `flip` makes it look to the left, `still` stops all movement.
  */
-export function drawCreature(body, { size = 64, state = 'idle', still = false, label = '', part = '' } = {}) {
+export function drawCreature(creature = {}, { size = 64, state = 'idle', part = size <= 22 ? 'head' : 'whole', flip = false, still = false, label = '' } = {}) {
+  const { coat = 'state', privileged = false, own } = creature
   const detail = size <= 22 ? 0 : size <= 44 ? 1 : 2
-  const inside = PLANS[body.plan]({ ...BODY, ...body }, { state, detail, part })
-  const name = label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'
-  return `<svg class="kc kc-${body.plan}${body.coat ? ` kc-coat-${body.coat}` : ''} kc-is-${state}${still ? ' kc-still' : ''}" width="${size}" height="${size}" viewBox="0 0 100 100"${name}>${inside}</svg>`
+  const inside = axolotl({ ...counts(creature), privileged, own: counts(own) }, { state, detail, part })
+  const name = label ? ` role="img" aria-label="${escape(label)}"` : ' aria-hidden="true"'
+  const classes = `kc kc-coat-${coat} kc-is-${state}${still ? ' kc-still' : ''}`
+  return `<svg class="${classes}" width="${size}" height="${size}" viewBox="0 0 100 100"${name}>${flip ? `<g transform="translate(100 0) scale(-1 1)">${inside}</g>` : inside}</svg>`
 }
+
+const escape = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')

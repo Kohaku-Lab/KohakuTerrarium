@@ -1,4 +1,4 @@
-/** Geometry shared by the body plans. All drawings live in a 100 × 100 box. */
+/** Geometry of the drawings, which live in a 100 × 100 box. */
 
 const n = (value) => +value.toFixed(1)
 export const at = ([x, y]) => `${n(x)} ${n(y)}`
@@ -45,7 +45,7 @@ export function spine(heading, length, steps = 60) {
   }
 }
 
-/** One stroked or filled path. `own` marks an organ that differs from the parent's. */
+/** One stroked or filled path. `own` marks an organ that is not inherited. */
 export const path = (kind, d, { width, own, extra = '' } = {}) => `<path class="kc-${kind}${own ? ' kc-own' : ''}"${width ? ` stroke-width="${n(width)}"` : ''} d="${d}"${extra}/>`
 export const dot = (kind, [x, y], r, { own, extra = '' } = {}) => `<circle class="kc-${kind}${own ? ' kc-own' : ''}" cx="${n(x)}" cy="${n(y)}" r="${n(r)}"${extra}/>`
 export const turn = (name, [x, y], content, delay = 0) => `<g class="kc-${name}" style="transform-origin:${n(x)}px ${n(y)}px;animation-delay:${delay}s">${content}</g>`

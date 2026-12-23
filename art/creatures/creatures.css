@@ -23,29 +23,13 @@
   fill: var(--kc-body);
 }
 
-.kc-seam {
-  stroke: var(--kc-deep);
-}
-
-.kc-shine,
-.kc-ring {
-  fill: none;
-  stroke: var(--kc-pale);
-  opacity: 0.55;
-}
-
 .kc-leg,
 .kc-feeler,
 .kc-gill {
   stroke: var(--kc-limb);
 }
 
-.kc-arm {
-  stroke: color-mix(in oklab, var(--kc-body) 55%, var(--kc-pale));
-}
-
-.kc .kc-fin,
-.kc .kc-hand {
+.kc .kc-fin {
   fill: var(--kc-limb);
 }
 
@@ -63,20 +47,6 @@
 
 .kc-is-working :is(.kc-belly, .kc-muzzle) {
   fill: var(--kg-mark-amber, #d4920a);
-}
-
-.kc-ray {
-  stroke: var(--kc-deep);
-}
-
-.kc-bubble {
-  fill: none;
-  stroke: var(--kg-mark-aquamarine, #4c9989);
-  stroke-width: 1.4;
-}
-
-.kc-axolotl .kc-fin {
-  fill: color-mix(in oklab, var(--kc-body) 60%, var(--kc-pale));
 }
 
 .kc.kc-coat-pale {
@@ -111,8 +81,15 @@
   stroke: var(--kc-sign);
 }
 
-.kc-mark {
-  fill: var(--kc-deep);
+.kc.kc-coat-plain {
+  --kc-body: light-dark(#cfc6bb, #6d645b);
+  --kc-deep: light-dark(#94897d, #a69c91);
+  --kc-pale: light-dark(#fffdfa, #3a342f);
+  --kc-limb: light-dark(#afa497, #8b8177);
+}
+
+.kc.kc-coat-plain :is(.kc-belly, .kc-muzzle) {
+  fill: light-dark(#ebe5dd, #8b8177);
 }
 
 .kc-spot {
@@ -133,26 +110,18 @@
   stroke: var(--kc-new);
 }
 
-.kc .kc-own:is(.kc-skin, .kc-tip, .kc-fin) {
+.kc .kc-own:is(.kc-skin, .kc-fin) {
   fill: var(--kc-new);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .kc-is-working:not(.kc-still) {
-    .kc-step {
-      animation: kc-step 0.66s ease-in-out infinite alternate;
-    }
-
     .kc-paddle {
       animation: kc-step 0.9s ease-in-out infinite alternate;
     }
 
     .kc-tail {
       animation: kc-beat 0.7s ease-in-out infinite alternate;
-    }
-
-    .kc-drift {
-      animation: kc-sway 1.3s ease-in-out infinite alternate;
     }
 
     .kc-feel {
@@ -162,10 +131,6 @@
     .kc-body {
       animation: kc-bob 1.32s ease-in-out infinite;
     }
-  }
-
-  .kc-jellyfish.kc-is-working:not(.kc-still) .kc-body {
-    animation: kc-pulse 1.5s ease-in-out infinite;
   }
 
   .kc-is-waiting:not(.kc-still) :is(.kc-reach, .kc-feel) {
@@ -194,11 +159,6 @@
 
 @keyframes kc-bob {
   50% { transform: translateY(-1.6px); }
-}
-
-@keyframes kc-pulse {
-  0%, 100% { transform: scale(1); }
-  40% { transform: scale(0.9, 1.07) translateY(-3px); }
 }
 
 @keyframes kc-ask {
