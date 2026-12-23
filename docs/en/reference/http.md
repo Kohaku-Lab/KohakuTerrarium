@@ -227,7 +227,7 @@ Cut the conversation off at a message without answering. Returns
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/model` | Switch the model: `{model}`. |
-| `GET \| PUT {creature}/working-dir` | The working directory: `{path}`. |
+| `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
 | `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |
@@ -1021,6 +1021,15 @@ Response: `{"status": "deleted", "name"}`.
 - Body: `DefaultModelRequest` (`name`).
 - Response: `{"status": "set", "default_model"}`.
 
+#### `GET /api/settings/compact-model`
+
+`{"compact_model"}`. Empty: every creature's own model.
+
+#### `POST /api/settings/compact-model`
+
+- Body: `DefaultModelRequest` (`name`; empty for the creature's own model).
+- Response: `{"status": "set", "compact_model"}`.
+
 #### `GET /api/settings/models`
 
 Same as `GET /api/catalog/models`.
@@ -1195,7 +1204,9 @@ another one.
 From the client:
 
 - `{"type": "input", "content": str | [part], "target"?, "event_id"?, "branch_view"?, "language"?}`:
-  a message or a slash command. `event_id` is your own id for it. A slash command
+  a message or a slash command. `event_id` is your own id for it, a new one for
+  every message. When the connection ends before you saw it as `user_input`, send
+  it again with the same id: a creature takes each id once. A slash command
   answers in `language`, as [`SlashCommand`](#slashcommand) does.
 - `{"type": "input_edit", "event_id", "content"}` and
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that

@@ -29,7 +29,7 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup :title="t('settings.workspace.title')">
+      <SettingsGroup data-place="open-file" :title="t('settings.workspace.title')">
         <SettingsRow data-test="settings-open-file" :title="t('settings.workspace.openFile')" :hint="t('settings.workspace.openFileHint')" inline>
           <el-switch :model-value="tellsOpenFile" @change="tellsOpenFile = $event" />
         </SettingsRow>

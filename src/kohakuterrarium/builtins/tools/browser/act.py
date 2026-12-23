@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from kohakuterrarium.browser.actions import BUTTONS, KINDS
+from kohakuterrarium.browser.actions.kinds import BUTTONS, CONDITIONS, KINDS
 from kohakuterrarium.builtins.tools.browser.common import (
     BODY_ARG,
     TAB_ARG,
@@ -50,14 +50,17 @@ class BrowserActTool(BrowserTool):
                 "actions": {
                     "type": "array",
                     "description": (
-                        "Run in order; stops at the first failure. Unused fields: "
-                        '"", 0, [], false'
+                        "Stops at the first failure. Unused fields: "
+                        '"", 0, [], {}, false'
                     ),
                     "items": {
                         "type": "object",
                         "properties": {
                             "kind": {"type": "string", "enum": list(KINDS)},
                             "ref": {"type": "string"},
+                            "role": {"type": "string"},
+                            "name": {"type": "string"},
+                            "nth": {"type": "integer"},
                             "text": {"type": "string"},
                             "secret": {"type": "string"},
                             "submit": {"type": "boolean"},
@@ -66,8 +69,7 @@ class BrowserActTool(BrowserTool):
                                 "type": "array",
                                 "items": {"type": "string"},
                                 "description": (
-                                    'For select: visible option labels (e.g. ["Two"]), '
-                                    "not HTML value attributes."
+                                    "visible option labels, not HTML value attributes"
                                 ),
                             },
                             "checked": {"type": "boolean"},
@@ -87,7 +89,13 @@ class BrowserActTool(BrowserTool):
                             "to_y": {"type": "number"},
                             "files": {"type": "array", "items": {"type": "integer"}},
                             "seconds": {"type": "number"},
-                            "text_gone": {"type": "string"},
+                            "until": {
+                                "type": "object",
+                                "description": "One of " + ", ".join(CONDITIONS),
+                            },
+                            "timeout": {"type": "number"},
+                            "steps": {"type": "array", "items": {"type": "object"}},
+                            "times": {"type": "integer"},
                             "accept": {"type": "boolean"},
                         },
                         "required": ["kind"],
@@ -96,7 +104,7 @@ class BrowserActTool(BrowserTool):
                 FILES_ARG: {
                     "type": "array",
                     "items": {"type": "string"},
-                    "description": "Paths upload actions index into; [] = none",
+                    "description": "Paths for upload; [] = none",
                 },
                 TAB_ARG: tab_schema(),
             },

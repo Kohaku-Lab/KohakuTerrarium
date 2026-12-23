@@ -6,13 +6,13 @@ import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { setupAPI } from "@/features/setup/setupApi"
 
-/** Open a session with the creature of `choice` and a first message to send. */
-export async function openFirstSession(choice = "") {
+/** Open a session with the creature of `choice` and a first message to send, in the practice folder unless `where` names one. */
+export async function openFirstSession(choice = "", where = "") {
   const { creature, folder, message } = await setupAPI.start(choice)
   const id = await useTabsStore().createSession({
     kind: "creature",
     configPath: creature,
-    pwd: folder,
+    pwd: where || folder,
     onNode: "_host",
   })
   leaveFirstMessage(id, { text: message, send: false })

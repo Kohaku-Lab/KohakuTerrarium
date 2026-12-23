@@ -96,7 +96,7 @@
           </div>
         </div>
 
-        <div v-if="draftPresetData && !contextClash" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
+        <div v-if="draftPresetData && !contextClash && !ctx.setting" class="flex flex-col gap-1 pt-2 border-t border-warm-100 dark:border-warm-800" data-test="model-context">
           <div class="flex items-center gap-1.5 flex-wrap">
             <span class="text-[10px] uppercase tracking-wide text-warm-400 mr-1">{{ t("switcher.context") }}</span>
             <el-input :model-value="contextInput" size="small" class="context-input" clearable :placeholder="contextPlaceholder ? t('switcher.presetDefaultIs', { size: contextPlaceholder }) : t('switcher.presetDefault')" :aria-label="t('switcher.contextLength')" data-test="model-context-input" @update:model-value="contextDraft.edit" />
@@ -593,7 +593,8 @@ async function applySelection() {
     // backend accepted so the pill matches what ``/model`` would show.
     const canonical = await ctx.switchModel({ target, selector: modelName })
     const label = wasTerrarium ? t("switcher.switchedTarget", { target, model: canonical }) : t("switcher.switched", { model: canonical })
-    ElMessage.success(label)
+    // A host that keeps a setting says itself what was saved.
+    if (!ctx.setting) ElMessage.success(label)
     popoverVisible.value = false
   } catch (err) {
     ElMessage.error(t("switcher.switchFailed", { error: err?.response?.data?.detail || err?.message || err }))
@@ -690,6 +691,9 @@ onUnmounted(() => {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
+  color: var(--kg-muted);
+}
+html.dark .model-switcher-heading {
   color: #a09a92;
 }
 
@@ -818,6 +822,9 @@ html.dark .provider-tabs {
   font-size: 10px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+  color: var(--kg-muted);
+}
+html.dark .provider-tab-count {
   color: #a09a92;
 }
 html.dark .provider-tab {

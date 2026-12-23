@@ -19,6 +19,18 @@ const LINES = {
   accent: "accent-color",
 }
 
+// Gems as words: ink on a light page, the gem itself on a dark one and on an icon.
+const WORD_INK = {
+  amber: "amber",
+  "amber-shadow": "amber",
+  aquamarine: "aquamarine",
+  sage: "sage",
+  coral: "coral",
+  taaffeite: "taaffeite",
+}
+const WORDS = Object.keys(WORD_INK)
+const words = (value) => WORDS.map((name) => `--kt-word-${name}: ${value(name)};`).join(" ")
+
 export default defineConfig({
   // Class names also live in .js modules (icon and accent tables), not only in templates.
   // Only such modules are listed: in other code an attribute like font-size="11" reads as a class.
@@ -56,8 +68,10 @@ export default defineConfig({
             declarations.push(`--kt-color-${name}${suffix}: ${hex};`)
           }
         }
-        const dark = "html.dark {\n  --kt-color-warm-500: var(--kg-muted);\n}"
-        return `:root {\n  ${declarations.join("\n  ")}\n}\n${gemTokensCss()}\n${dark}`
+        const quiet = ":root {\n  --kt-color-warm-500: var(--kg-muted);\n}"
+        const inks = `:root { ${words((name) => `var(--kg-ink-${WORD_INK[name]})`)} }`
+        const gems = `html.dark, [class*="i-carbon-"] { ${words((name) => `var(--kt-color-${name})`)} }`
+        return `:root {\n  ${declarations.join("\n  ")}\n}\n${gemTokensCss()}\n${quiet}\n${inks}\n${gems}`
       },
     },
   ],
@@ -67,13 +81,20 @@ export default defineConfig({
       /^(border(?:-[trbl])?|outline|ring|stroke|fill|accent)-iolite(?:\/(\d+))?$/,
       ([, line, percent]) => ({ [LINES[line]]: token("mark-iolite", percent) }),
     ],
-    // The quiet grey of words is brighter on a dark page; lines and fills keep the stone.
+    // The quiet grey of words is a token; lines and fills keep the stone.
     [/^text-warm-500$/, () => ({ color: "var(--kt-color-warm-500)" })],
     ["fill-warm-500", { fill: "var(--kt-color-warm-500)" }],
+    [
+      new RegExp(`^text-(${WORDS.join("|")})/(\\d+)$`),
+      ([, name, percent]) => ({
+        color: `color-mix(in srgb, var(--kt-word-${name}) ${percent}%, transparent)`,
+      }),
+    ],
     [/^text-sage-ink$/, () => ({ color: token("ink-sage") })],
     ["bg-iolite-mark", { "background-color": token("mark-iolite") }],
   ],
   theme: {
+    textColor: Object.fromEntries(WORDS.map((name) => [name, `var(--kt-word-${name})`])),
     colors: {
       // Gem accent colors
       sapphire: {

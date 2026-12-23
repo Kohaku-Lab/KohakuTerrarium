@@ -124,7 +124,7 @@ server shows the types.
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/tasks/{job_id}/stop` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/triggers` |  |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  |  |
-| `PUT /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  | `{path*}` |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/working-dir` |  | `{path*, with_unused}` |
 | `GET /api/sessions/{session_id}/input` | As the list of one creature, for every creature of a session. |  |
 | `GET /api/sessions/{session_id}/pearls` | The pearls of every creature of the session, by creature id. |  |
 
@@ -372,6 +372,8 @@ server shows the types.
 | `POST /api/settings/codex-reset-consume` | Redeem a Codex reset credit on the targeted node. | `?node` `{idempotency_key, credit_id}` |
 | `GET /api/settings/codex-status` | Return Codex authentication status from the targeted node. | `?node` |
 | `GET /api/settings/codex-usage` | Return live Codex rate limits and reset credits for the target node. | `?node` |
+| `GET /api/settings/compact-model` | Return the model for the compactions of every creature, empty for its own. |  |
+| `POST /api/settings/compact-model` | Choose the model for compactions; an empty name means the creature's own. | `{name*}` |
 | `GET /api/settings/computer` | The choices, and under `known` every place with its state. | `?node` |
 | `PUT /api/settings/computer` | Store `places`, `network` and `project_folder`, or some of them. | `?node` |
 | `GET /api/settings/computer/desks` |  | `?node` |

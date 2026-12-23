@@ -658,10 +658,10 @@ export const terrariumAPI = {
     return data
   },
 
-  async setWorkingDir(id, target, path) {
+  async setWorkingDir(id, target, path, { withUnused = false } = {}) {
     const { data } = await api.put(
       `/sessions/${id}/creatures/${encodeTarget(target)}/working-dir`,
-      { path },
+      { path, with_unused: withUnused },
     )
     return data
   },
@@ -1589,6 +1589,15 @@ export const settingsAPI = {
   },
   async setDefaultModel(name) {
     const { data } = await api.post("/settings/default-model", { name })
+    return data
+  },
+  async getCompactModel() {
+    const { data } = await api.get("/settings/compact-model")
+    return data
+  },
+  /** An empty name means the creature's own model. */
+  async setCompactModel(name) {
+    const { data } = await api.post("/settings/compact-model", { name })
     return data
   },
   // Raw config files (Settings → Advanced)

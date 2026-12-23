@@ -17,6 +17,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `commands.py`    | `COMMANDS` (name, options, handler) and `build_parser()`                                                                 |
 | `parser/`        | The options and help texts of all commands, by topic                                                                     |
 | `run.py`         | `kt run`: launch a creature or recipe through the Terrarium engine (rich CLI / TUI modes)                               |
+| `piped_input.py` | `kt run` / `kt resume` without a terminal: lines of standard input in, answers out, exit code                             |
 | `resume.py`      | `kt resume`: resume an agent or terrarium from a `.kohakutr` session file                                               |
 | `session_file.py` | Which session file `kt resume`, `kt history` and `kt drive` mean: by path, name, part of a name, or picked from a list |
 | `entry/command.py` | `kt run` / `resume` / `attach` / `web` / `app` as called from the table; `kt attach`: ktui on a session running in a KT server (`terrarium/engine/cli/ktui_remote.py`)                       |

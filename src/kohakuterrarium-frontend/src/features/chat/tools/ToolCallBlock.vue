@@ -57,19 +57,12 @@
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
         <div v-else-if="tc.status === 'running'" class="px-3 py-2 text-xs text-warm-400 bg-taaffeite/4 dark:bg-taaffeite/6">{{ away ? t("machine.callAway", { machine: chat.awayMachine }) : t("chat.call.running") }}</div>
         <!-- Sub-agent stats bar (solid dark strip) -->
-        <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 text-[10px] text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex gap-3">
-          <template v-if="tc.status === 'running'">
-            <span v-if="tc.children?.length">{{ t("chat.call.toolCalls", { count: tc.children.length }) }}</span>
-            <span v-if="tc.total_tokens">{{ t("chat.call.tokens", { count: tc.total_tokens.toLocaleString() }) }}</span>
-            <span v-if="tc.prompt_tokens">{{ t("chat.call.inOut", { in: tc.prompt_tokens.toLocaleString(), out: (tc.completion_tokens || 0).toLocaleString() }) }}</span>
-            <span v-if="elapsed">{{ elapsed }}</span>
-          </template>
-          <template v-else>
-            <span v-if="tc.turns">{{ t("chat.call.turns", { count: tc.turns }) }}</span>
-            <span v-if="tc.total_tokens">{{ t("chat.call.tokens", { count: tc.total_tokens.toLocaleString() }) }}</span>
-            <span v-if="tc.prompt_tokens">{{ t("chat.call.inOut", { in: tc.prompt_tokens.toLocaleString(), out: (tc.completion_tokens || 0).toLocaleString() }) }}</span>
-            <span v-if="tc.duration">{{ tc.duration.toFixed(1) }}s</span>
-          </template>
+        <div v-if="tc.turns || tc.total_tokens || tc.duration || tc.status === 'running'" class="px-3 py-1 text-[10px] text-taaffeite-shadow dark:text-taaffeite-light font-mono border-t border-taaffeite/20 dark:border-taaffeite/25 bg-taaffeite/15 dark:bg-taaffeite/20 flex flex-wrap gap-x-3">
+          <span v-if="tc.status !== 'running' && tc.turns">{{ t("chat.call.turns", { count: tc.turns }) }}</span>
+          <span v-if="tc.status === 'running' && tc.children?.length">{{ t("chat.call.toolCalls", { count: tc.children.length }) }}</span>
+          <span v-if="tc.total_tokens">{{ t("chat.call.tokens", { count: tc.total_tokens.toLocaleString() }) }}</span>
+          <SubagentUsage :call="tc" />
+          <span v-if="elapsed">{{ elapsed }}</span>
         </div>
 
         <!-- Sub-agent inner conversation (read) + send to a live run -->
@@ -134,6 +127,7 @@ import { useMediaParts } from "@/features/chat/markdown/mediaResolver.js"
 import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
 import { useI18n } from "@/platform/i18n/i18n"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
+import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"

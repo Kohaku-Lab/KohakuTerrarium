@@ -79,6 +79,8 @@ Without an account, choose the demo at the end of the list: five short lessons i
 
 The web dashboard and the desktop app ask the same on their start page until a first session has answered. Settings → Setup and tutorial changes the answers later. On a server with accounts only an administrator sets up; the others are told that the host is not ready yet.
 
+An empty chat names the folder its creature works in, below "What should … work on?". Until your first message you can choose another there; creatures beside it that have not worked yet go along. Later, the session's settings change the folder of one creature under Workspace.
+
 The next two sections do the same by hand.
 
 ## 3. Install the default creature pack

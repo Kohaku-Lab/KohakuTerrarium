@@ -12,6 +12,7 @@ interrupted sub-agents visible in trace and cost totals.
 from collections.abc import Iterable
 from typing import Any
 
+from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
@@ -258,6 +259,16 @@ def derive_own_turns_from_events(events: list[dict], agent: str) -> list[dict]:
     return [by_turn[k] for k in sorted(by_turn.keys())]
 
 
+def _compaction_usage(events: list[dict]) -> dict[int, dict[str, Any]]:
+    """What the summaries of compactions used, by turn; 0 is outside of any."""
+    by_turn: dict[int, dict[str, Any]] = {}
+    for evt in without_carried(events):
+        if evt.get("type") in COMPACTION_ENDS and "prompt_tokens" in evt:
+            turn = _event_turn_index(evt) or 0
+            _add_usage_bucket(by_turn, turn, _usage_from_event(evt))
+    return by_turn
+
+
 def _subagent_label(parent: str, name: str, index: int) -> str:
     return f"{parent}:subagent:{name}:{index}"
 
@@ -400,7 +411,7 @@ def _usage_from_event_for_row(row: dict) -> dict[str, Any]:
 
 def derive_turns_from_events(events: list[dict], agent: str) -> list[dict]:
     """Derive per-turn rows including creature and vertical sub-agent usage."""
-    own_rows = derive_own_turns_from_events(events, agent)
+    own_rows = _own_rollups_from_events(agent, events, [])
     sub_rows = derive_subagent_turns_from_events(events, agent)
     return _merge_subagents(own_rows, sub_rows, agent)
 
@@ -435,9 +446,15 @@ def _merge_own_rollups(stored: list[dict], derived: list[dict]) -> list[dict]:
 def _own_rollups_from_events(
     agent: str, events: list[dict], stored: list[dict]
 ) -> list[dict]:
-    """Merge stored own-turn rows with diagnostics from preloaded deduped events."""
-    derived = derive_own_turns_from_events(events, agent)
-    return _merge_own_rollups(stored, derived) if stored else derived
+    """Own-turn rows, stored or derived, with what the compactions of a turn used."""
+    rows = derive_own_turns_from_events(events, agent)
+    if stored:
+        rows = _merge_own_rollups(stored, rows)
+    by_turn = {row.get("turn_index"): row for row in rows}
+    for turn, usage in _compaction_usage(events).items():
+        if turn in by_turn:
+            _add_usage(by_turn[turn], usage)
+    return rows
 
 
 def _own_rollups_or_derived(
@@ -622,7 +639,7 @@ def usage_totals(usage: dict[str, Any]) -> dict[str, Any]:
 
 
 def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, Any]:
-    """Return turn-agnostic creature and sub-agent usage.
+    """Return turn-agnostic usage of a creature, its sub-agents and compactions.
 
     Channel-driven cycles may have no positive ``turn_index``, so their usage
     must remain in a turn-less bucket. ``turn_token_usage`` takes precedence
@@ -653,6 +670,8 @@ def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, 
     for cost in saved.values():
         _add_usage(total, cost)
     _add_usage(total, subagent_total_usage(events))
+    for usage in _compaction_usage(events).values():
+        _add_usage(total, usage)
     return total
 
 

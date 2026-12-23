@@ -154,6 +154,10 @@ class InboundCells:
         return [w for w in self._waiting if str(w.get("id", "")) not in self._queued]
 
     @property
+    def waiting_ids(self) -> set[str]:
+        return {str(w.get("id", "")) for w in self._waiting}
+
+    @property
     def unsent(self) -> list[dict]:
         """The user's messages that a restart left unsent."""
         return [w for w in self._waiting if w.get("unsent")]
