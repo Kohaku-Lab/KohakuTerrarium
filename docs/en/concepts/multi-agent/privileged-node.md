@@ -60,6 +60,7 @@ just the convention.
 | `group_add_node` | while its limit has room | always |
 | `group_remove_node`, `group_control_node` | the creatures below it | every creature that is not privileged |
 | `group_channel` | see below | every channel |
+| `send_channel` | on the channels it is wired to send on | on every channel, without a wire |
 | `group_wire` | from its own team, to its own team, its creator or a privileged node | any |
 | `group_send` | to its creator, its own team or a privileged node | any |
 
@@ -73,6 +74,10 @@ its team made, or one that only its team uses. It may take outsiders off a
 channel its team made, or delete it under them; they get a message about it.
 It never puts an outsider on a channel. The inbox channel each creature of a
 recipe has belongs to that creature and is closed.
+
+A privileged node sends on every channel of the group, closed ones and those
+that only creatures on another machine use included. Wiring says who hears
+whom, and that it does not change: it hears only the channels it listens to.
 
 **Removal.** The children and the channels of a removed creature go to the
 creature that spawned it. `subtree: true` removes everything below it too.
@@ -126,7 +131,8 @@ terrarium:
 The recipe loader builds the node, marks it privileged, opens (or
 reuses) a `report_to_root` channel, makes every other creature wired
 to send on it, and makes the node listen on every other channel in the
-graph. It is also mounted as the user-facing surface (TUI / CLI / web
+graph. Like every privileged node it sends on all of them without being
+wired to. It is also mounted as the user-facing surface (TUI / CLI / web
 tab). To the group tools it is a privileged node like any other.
 
 ### 2. Inline `privileged: true` on a recipe member

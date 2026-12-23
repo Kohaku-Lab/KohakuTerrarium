@@ -553,7 +553,7 @@ terrarium:
 | `base_config` (或 `config`) | str |（無）| Config 路徑 (代理 config)。 |
 | `privileged` | bool | `false` | 讓這個成員成為[特權節點](../concepts/multi-agent/privileged-node.md)。沒有它，成員只能管理自己生成的生物。 |
 | `channels.listen` | list[str] | `[]` | 生物消費的頻道。 |
-| `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。 |
+| `channels.can_send` | list[str] | `[]` | 生物能發佈的頻道。特權生物能發佈到每一條頻道。 |
 | `output_log` | bool | `false` | 每隻生物抓 stdout。 |
 | `output_log_size` | int | `100` | 每隻生物 log buffer 最大行數。 |
 | `output_wiring` | list | `[]` | 框架層級把這隻生物回合結束的輸出自動送給其他生物。條目形狀見 [輸出接線](#輸出接線)。 |
@@ -577,6 +577,7 @@ Root（面向使用者的特權節點）：
 
 - 特權：在整張圖上使用[群組工具](../concepts/glossary.md#group-tools--群組工具)。
 - 自動 listen 每一條生物頻道、收 `report_to_root`。
+- 能在每一條頻道上發送，不需要 `can_send`。
 - 繼承 / 合併規則跟生物相同。
 
 ---
