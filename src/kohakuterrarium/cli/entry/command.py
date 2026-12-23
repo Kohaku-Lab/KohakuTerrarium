@@ -14,6 +14,7 @@ run_web_server = deferred("kohakuterrarium.serving.web:run_web_server")
 launch_desktop_app = deferred(
     "kohakuterrarium.serving.desktop.desktop:launch_desktop_app"
 )
+quit_waiting = deferred("kohakuterrarium.serving.desktop.stay.window:quit_waiting")
 
 
 def task_input(args: argparse.Namespace) -> str | None:
@@ -86,8 +87,19 @@ def web_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _quit_app() -> int:
+    ended, left = quit_waiting()
+    if left:
+        print("KT is still open in a window; quit it there.")
+        return 1
+    print("KT has ended." if ended else "KT was not running.")
+    return 0
+
+
 def app_command(args: argparse.Namespace) -> int:
     """``kt app``."""
+    if args.quit:
+        return _quit_app()
     launch_desktop_app(port=args.port, log_level=args.log_level)
     return 0
 

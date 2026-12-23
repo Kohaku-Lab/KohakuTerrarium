@@ -16,6 +16,7 @@ from kohakuterrarium.api.auth.launch_token import (
 )
 
 TOKEN = "launch-secret"
+BASE = "http://127.0.0.1:8001"
 WS_URL = "ws://127.0.0.1:8001/ws/echo"
 
 
@@ -93,6 +94,26 @@ def test_token_works_once():
     assert _exchange(client).status_code == 302
     other = TestClient(client.app, base_url="http://127.0.0.1:8001")
     assert other.get(f"/?{QUERY_PARAM}={TOKEN}").status_code == 401
+
+
+def test_a_shut_gate_lets_nobody_in_until_a_new_token_is_used_once():
+    app = _client().app
+    first, second = (TestClient(app, base_url=BASE) for _ in range(2))
+    for client in (first, second):
+        client.follow_redirects = False
+    _exchange(first)
+    gate = app._gate
+    gate.shut()
+    assert first.get("/api/ping").status_code == 401
+    assert _exchange(first).status_code == 401
+    assert first.get("/healthz").text == "page"
+    token = gate.new_token()
+    assert token != TOKEN
+    assert second.get(f"/?{QUERY_PARAM}=nope").status_code == 401
+    assert second.get(f"/?{QUERY_PARAM}={token}").status_code == 302
+    assert second.get("/api/ping").text == "page"
+    assert first.get(f"/?{QUERY_PARAM}={token}").status_code == 401
+    assert first.get("/api/ping").status_code == 401
 
 
 def test_websocket_without_the_cookie_is_closed_with_4401():
