@@ -107,10 +107,16 @@ body {
   position: absolute;
 }
 
-.tall .word b {
-  font-size: 13.5px;
+.world:not(.narrow) .w-say {
+  max-width: none;
+  white-space: nowrap;
 }
 
-.tall .word span {
-  font-size: 12px;
+.tall .word b {
+  font-size: 15px;
+}
+
+.tall .word span,
+.w-say .who {
+  font-size: 13.5px;
 }

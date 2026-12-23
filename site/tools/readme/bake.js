@@ -164,7 +164,7 @@ export function bake({ world, length, advance, caption, width, height, css }) {
     return [first, `<${tag} attributeName="${name}"${type ? ` type="${type}"` : ''} dur="${seconds}s" repeatCount="indefinite" keyTimes="${keys.map(([i]) => time(i)).join(';')}" values="${keys.map(([, v]) => write(v)).join(';')}"/>`]
   }
 
-  const text = 1.18 * (world.r >= 50 ? 1 : 0.86)
+  const text = 1.18
   const c = Object.fromEntries(Object.entries({
     card: 'var(--kg-card)', rim: 'var(--kg-line-strong)', inner: 'color-mix(in oklab, var(--kg-text) 13%, transparent)', water: 'color-mix(in oklab, var(--kg-mark-aquamarine) 15%, transparent)',
     earth: 'color-mix(in oklab, var(--kg-mark-amber) 24%, var(--kg-card))', moss: 'color-mix(in oklab, var(--kg-mark-aquamarine) 60%, var(--kg-mark-amber))',
@@ -241,11 +241,11 @@ export function bake({ world, length, advance, caption, width, height, css }) {
   for (const one of bubbles.values()) {
     const [x, y, w, h] = [one.box.x - host.x, one.box.y - host.y, one.box.width, one.box.height]
     const mid = x + w / 2
-    const rows = one.side === 'top' ? [[one.who, 11.5, 0.75, y + 21], [one.text, 14.5, 1, y + 41]] : null
+    const rows = one.side === 'top' ? [[one.who, 13.5, 0.75, y + 21], [one.text, 14.5, 1, y + 41]] : null
     const points = { above: [x + one.tail, y + h], below: [x + one.tail, y], left: [x + w, y + one.tail], right: [x, y + one.tail] }[one.side]
     said += `<g>${shown(one)}<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" rx="12" fill="${c.text}"/>${points ? `<path d="M${n1(points[0])} ${n1(points[1] - 7)}l7 7-7 7-7-7z" fill="${c.text}"/>` : ''}${rows
       ? rows.map(([t, s, o, at]) => `<text x="${n1(mid)}" y="${n1(at)}" font-size="${s}" fill="${c.canvas}" opacity="${o}">${escape(t)}</text>`).join('')
-      : `<text x="${n1(mid)}" y="${n1(y + h / 2 + 5)}" font-size="14.5" fill="${c.canvas}">${one.who ? `<tspan font-size="11.5" opacity=".75">${escape(one.who)}</tspan><tspan dx="7">${escape(one.text)}</tspan>` : escape(one.text)}</text>`}</g>`
+      : `<text x="${n1(mid)}" y="${n1(y + h / 2 + 5)}" font-size="14.5" fill="${c.canvas}">${one.who ? `<tspan font-size="13.5" opacity=".75">${escape(one.who)}</tspan><tspan dx="7">${escape(one.text)}</tspan>` : escape(one.text)}</text>`}</g>`
   }
   const titles = captions.map((one) => `<text x="${width / 2}" y="${height - 9}" font-size="16" font-weight="600" fill="${c.text}">${shown(one)}${escape(one.text)}</text>`).join('')
   const sea = `<g id="sea"><path d="${world.water.getAttribute('d')}" fill="${c.water}"/>${land}</g>`

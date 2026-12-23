@@ -30,8 +30,8 @@ export const NARROW = 820
 let worlds = 0
 
 export class World {
-  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName, level = null, headroom = 0 } = {}) {
-    Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName, level, headroom })
+  constructor(host, { r = 26, cell = 10, words, onTap, labels = true, glassPad = 24, groupName, level = null, headroom = 0, large = r >= LARGE } = {}) {
+    Object.assign(this, { host, r, cell, words, onTap, labels, glassPad, groupName, level, headroom, large })
     host.classList.add('world')
     this.svg = svg('svg', 'w-svg', host)
     this.svg.setAttribute('aria-hidden', 'true')
@@ -79,9 +79,9 @@ export class World {
     this.still = false
   }
 
-  /** Large creatures have larger names; `lines` is the height of a name with its state. */
+  /** Large creatures have larger names, small ones when asked; `lines` is the height of a name with its state. */
   letters() {
-    const text = this.r >= LARGE ? 1.18 : 1
+    const text = this.large ? 1.18 : 1
     this.lines = 42 * text
     this.host.style.setProperty('--text', text)
   }
