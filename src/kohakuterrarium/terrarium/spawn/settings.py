@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.utils.config_dir import config_dir, config_path
+from kohakuterrarium.utils.file.look import stat_of
 
 # Generations ``by_generation`` lists at most.
 MOST_SHOWN = 12
@@ -69,7 +70,9 @@ def load_settings() -> SpawnSettings:
     global _read
     path = settings_path()
     try:
-        stat = path.stat()
+        stat = stat_of(path)
+        if stat is None:
+            return SpawnSettings()
         stamp = (str(path), stat.st_mtime_ns, stat.st_size)
         if _read is None or _read[0] != stamp:
             _read = (stamp, _parse(json.loads(path.read_text("utf-8"))))

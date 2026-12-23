@@ -16,9 +16,12 @@ uses its own pool.
 
 import asyncio
 import concurrent.futures
+import contextvars
 import threading
 
 import pytest
+
+from kohakuterrarium.api._io_executor import run_in_io_executor
 
 
 @pytest.fixture(autouse=True)
@@ -95,3 +98,9 @@ class TestPersistenceExecutor:
             held.set()
             await gathered
             default_pool.shutdown(wait=True)
+
+
+async def test_a_call_sees_the_context_of_its_caller():
+    name = contextvars.ContextVar("name", default="nobody")
+    name.set("alice")
+    assert await run_in_io_executor(name.get) == "alice"

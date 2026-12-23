@@ -156,7 +156,10 @@ html.dark {
 :where(input, textarea, select) {
   border-style: solid;
 }
-/* The browser's own check boxes, sliders and pickers follow the dark page. */
+/* The browser's own check boxes and sliders are iolite, and follow the dark page. */
+:where(input) {
+  accent-color: var(--kg-mark-iolite);
+}
 html.dark :where(input, textarea, select) {
   color-scheme: dark;
 }

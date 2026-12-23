@@ -1,10 +1,10 @@
 """Shared scan coordination for consumers of a session-directory index."""
 
-import os
 import threading
-from pathlib import Path
+from collections.abc import Collection
 
 from kohakuterrarium.studio.persistence.session_index.reconcile import reconcile
+from kohakuterrarium.utils.file.look import file_key
 
 # Per-session-directory reconcile state: a lock serialising scans, plus a
 # count of scans started (freshness marker — see ``reconcile_guarded``).
@@ -27,7 +27,9 @@ def _reconcile_lock_for(key: str) -> threading.Lock:
         return lock
 
 
-def reconcile_guarded(session_dir, index, *, full_rescan: bool) -> None:
+def reconcile_guarded(
+    session_dir, index, *, full_rescan: bool, running: Collection[str] = ()
+) -> None:
     """Run one reconcile for a burst of concurrent refresh requests.
 
     Every reconcile opens read snapshots of changed session files, so a
@@ -45,8 +47,10 @@ def reconcile_guarded(session_dir, index, *, full_rescan: bool) -> None:
     ``aborted`` (directory-walk failure) or raising — does not count as
     that fresher scan: the start is rolled back so queued waiters run
     their own pass instead of skipping on a start that reflected no work.
+    Nor does one that left out the files of ``running`` sessions (see
+    ``reconcile``), since others may need those.
     """
-    key = os.path.normcase(str(Path(session_dir).expanduser().resolve(strict=False)))
+    key = file_key(session_dir)
     lock = _reconcile_lock_for(key)
     # Scans started before our arrival cannot reflect the change that
     # made us ask for a refresh; scans started after it can.
@@ -56,11 +60,12 @@ def reconcile_guarded(session_dir, index, *, full_rescan: bool) -> None:
             return
         # Mark the start before scanning so waiters compare against this
         # scan, not against a count that lags the work being done.
-        _RECONCILE_STARTED[key] = _RECONCILE_STARTED.get(key, 0) + 1
+        counts = 0 if running else 1
+        _RECONCILE_STARTED[key] = _RECONCILE_STARTED.get(key, 0) + counts
         try:
-            report = reconcile(index, session_dir, full=full_rescan)
+            report = reconcile(index, session_dir, full=full_rescan, running=running)
         except BaseException:
-            _RECONCILE_STARTED[key] -= 1
+            _RECONCILE_STARTED[key] -= counts
             raise
         if getattr(report, "aborted", False):
-            _RECONCILE_STARTED[key] -= 1
+            _RECONCILE_STARTED[key] -= counts

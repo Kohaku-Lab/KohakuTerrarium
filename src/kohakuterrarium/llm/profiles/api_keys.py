@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium.llm.profiles import secret_store
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.env_interp import interpolate_env_vars
 from kohakuterrarium.utils.file.parsed import ParsedFile
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
@@ -29,7 +29,7 @@ _keys_file = ParsedFile(yaml.safe_load)
 
 def _keys_path() -> Path:
     """Resolve the API key store against the current configuration root."""
-    return config_dir() / "api_keys.yaml"
+    return config_path() / "api_keys.yaml"
 
 
 # Standalone fallback environment variables for built-in providers.
@@ -242,12 +242,12 @@ def _write_file_keys(keys: dict[str, str]) -> None:
 def _load_file_keys() -> dict[str, str]:
     """Load API keys from file."""
     path = _keys_path()
-    if not path.exists():
-        return {}
-    restrict_to_owner(path)
     try:
+        restrict_to_owner(path)
         data = _keys_file.read(path)
         return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
     except Exception as e:
         logger.warning("Failed to load API keys file", error=str(e), exc_info=True)
         return {}
