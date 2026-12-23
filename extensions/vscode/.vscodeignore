@@ -4,6 +4,7 @@ scripts/**
 node_modules/**
 *.vsix
 package-lock.json
+RELEASING.md
 dist/**/*.map
 dist/page/ext-shared/testing/**
 

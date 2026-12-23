@@ -44,7 +44,7 @@ cd src/kohakuterrarium-frontend && npm ci
 cd ../../extensions/vscode && npm ci && npm run package
 ```
 
-`npm test` runs the tests. `node scripts/build.cjs --code` builds all but the page.
+`npm test` runs the tests. [RELEASING.md](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/extensions/vscode/RELEASING.md) says how a version reaches the stores. `node scripts/build.cjs --code` builds all but the page.
 
 | Folder | What is there |
 | --- | --- |
