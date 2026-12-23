@@ -261,7 +261,7 @@ function formatTime(ts) {
 }
 
 function formatDuration(ms) {
-  if (ms < 1000) return `${ms}ms`
+  if (ms < 1000) return `${ms < 10 ? Number(ms.toFixed(1)) : Math.round(ms)}ms`
   return `${(ms / 1000).toFixed(2)}s`
 }
 </script>

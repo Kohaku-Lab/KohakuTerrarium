@@ -29,6 +29,7 @@
       <section class="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 px-5 pt-3.5 pb-4 overflow-hidden">
         <LabRestoreBanner @restored="live.refresh()" />
         <template v-if="sessions.length">
+          <ConnectLine />
           <h2 class="shrink-0 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-warm-500">
             {{ t("lab.running") }}<span class="font-mono font-normal tracking-normal text-warm-400">{{ sessions.length }}</span>
           </h2>
@@ -68,6 +69,7 @@ import LabFocus from "@/features/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/features/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/features/lab/desktop/LabSessionTile.vue"
 import { TILE, graphHeights, tileColumns } from "@/features/lab/model/labSessions"
+import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useI18n } from "@/platform/i18n/i18n"
