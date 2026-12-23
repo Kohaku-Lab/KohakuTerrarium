@@ -703,6 +703,8 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
+- 带 `session` 和 `creature` 时，文件是消息的附件，大小不限：`path` 是文件名，存进该生物工作目录的
+  `attachments/`，不会覆盖同名文件，响应里的 `path` 是完整路径。
 - 错误：`path` 已存在且没有设置 `replace` → `409`；超过 512 MB → `413`。
 
 ### `POST /api/files/rename`

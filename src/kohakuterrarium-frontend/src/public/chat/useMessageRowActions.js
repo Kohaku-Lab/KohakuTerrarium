@@ -49,7 +49,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
     alive = false
   })
 
-  const seamOwner = useMessageActions()?.getViewOwner
+  const { getViewOwner: seamOwner, saverFor } = useMessageActions() || {}
   const viewOwner = getViewOwner ?? seamOwner
   const captureViewOwner = () => (typeof viewOwner === "function" ? viewOwner() : null)
   const targetKey = () =>
@@ -313,6 +313,7 @@ export function useMessageRowActions({ props, chat, messageTab, writeClipboard, 
         capturedSource,
         capturedText,
         capturedAttachments,
+        { saveFile: saverFor?.(sourceTab) },
       )
       if (!viewIsCurrent()) return
       const index = resolveEditIndex()

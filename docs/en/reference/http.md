@@ -804,6 +804,9 @@ complete.
 
 - Query params: `path` (required), `replace` (default `false`).
 - Response: `{"success": true, "size"}`.
+- With `session` and `creature` the file is an attachment of a message, of any size:
+  `path` is its name, it is saved in `attachments/` of that creature's working
+  directory under a name not taken yet, and the response carries the full `path`.
 - Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
 
 ### `POST /api/files/rename`

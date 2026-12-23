@@ -1,4 +1,5 @@
 // Host adapters for clipboard, UI replies, site adornment and Markdown origin.
+// An optional saverFor(tab) gives `saveFile` for files too big for an edited message.
 // An optional getViewOwner identity supplements shared instance, tab and row guards.
 import { inject, provide } from "vue"
 

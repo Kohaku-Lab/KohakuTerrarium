@@ -23,6 +23,7 @@ import { _parseSlashCommand } from "@/stores/chat"
 import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
 import { terrariumAPI } from "@/utils/api"
+import { attachmentSaver } from "@/utils/attachmentSaver"
 import { buildMessageParts } from "@/utils/chatAttachments"
 import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 import { useI18n } from "@/utils/i18n"
@@ -214,10 +215,13 @@ export function useComposerSend({
 
       let parts
       try {
-        parts = await buildMessageParts(sendText, sendAttachments)
+        parts = await buildMessageParts(sendText, sendAttachments, {
+          saveFile: attachmentSaver(chat, sendTab),
+        })
       } catch (err) {
         clearOwnedSlashTarget()
-        throw err
+        ElMessage.error(errorText(err))
+        return
       }
       if (!sameComposer()) return clearOwnedSlashTarget()
 
