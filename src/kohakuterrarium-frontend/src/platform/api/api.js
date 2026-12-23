@@ -1476,6 +1476,15 @@ export const settingsAPI = {
     const { data } = await api.put("/settings/node", values)
     return data
   },
+  /** How long log files are kept: `{keep_days}`, 0 is for ever. */
+  async getLogs() {
+    const { data } = await api.get("/settings/logs")
+    return data
+  },
+  async saveLogs(values) {
+    const { data } = await api.put("/settings/logs", values)
+    return data
+  },
   async getKeys(node = "_host") {
     const { data } = await api.get("/settings/keys", _nodeQuery(node))
     return data
