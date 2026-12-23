@@ -22,11 +22,11 @@ it("a removed device goes to the pairing page, but not for another host's answer
 
 it("a page that shows the server's words gets readable ones", async () => {
   const adapter = async (config) => {
-    const { response } = refusal("only_at_computer")
+    const { response } = refusal("foreign_page")
     throw Object.assign(new Error("403"), { config, response: { ...response, status: 403 } })
   }
   const error = await api.post("/settings/keys", {}, { adapter }).catch((err) => err)
-  expect(error.response.data.detail).toBe("This can only be changed at the computer where KT runs.")
+  expect(error.response.data.detail).toBe("The request came from another page and was refused.")
 })
 
 it("leaves every other error as it is", () => {

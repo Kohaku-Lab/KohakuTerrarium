@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -133,7 +134,12 @@ class WorkerSessionAttacher:
 
     def _end(self, graph_id: str) -> None:
         """Send the rest of a session that no longer runs, then forget it."""
-        pump = self._graph_tees.pop(graph_id).finish()
+        tee = self._graph_tees.pop(graph_id)
+        if not tee._store._closed:
+            run_state.set_lifecycle(
+                tee._store, live=False, stop_reason=run_state.STOP_USER
+            )
+        pump = tee.finish()
 
         async def finish() -> None:
             await pump
@@ -179,7 +185,9 @@ class WorkerSessionAttacher:
         return next((sid for sid, at in known if Path(at).resolve() == wanted), None)
 
     def _new_tee(self, graph_id: str, store: SessionStore, **held) -> None:
-        """Mirror the graph's store from now on."""
+        """Record that the graph's session runs here, and mirror its store from now on."""
+        run_state.thaw(store)
+        run_state.set_lifecycle(store, live=True)
         tee = SessionEventTee(
             graph_id, store, self._node, session_at=self._session_at, **held
         )
@@ -233,6 +241,9 @@ class WorkerSessionAttacher:
 
         What is left is sent by :meth:`catch_up` at the next start.
         """
+
+        for tee in self._graph_tees.values():
+            run_state.mark_shutdown(tee._store)
 
         async def arrive() -> None:
             sending = [tee.finish() for tee in self._graph_tees.values()]

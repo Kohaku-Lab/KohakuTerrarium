@@ -1,0 +1,190 @@
+"""All Gems of one engine: found on disk, let live, made and removed."""
+
+import asyncio
+import re
+from pathlib import Path
+from typing import Any
+
+from kohakuterrarium.errors import (
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
+)
+from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.gems.host import letters
+from kohakuterrarium.studio.gems.host.gem import LivingGem
+from kohakuterrarium.studio.gems.record.folder import (
+    GemFolder,
+    gems_folder,
+    saved_gems,
+)
+from kohakuterrarium.studio.gems.record.model import Gem, GemState
+from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.studio.gems.rhythm.clock import Clock
+from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.utils.file.lock import FileLockBusy
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+ABOUT = ("name", "creature", "model", "color", "purpose", "looks_after")
+NAME_CHARS = 60
+ELSEWHERE = "This Gem lives in another KT that is running now"
+
+
+class GemHost:
+    """Lets the Gems of one account live in its engine."""
+
+    def __init__(self, service: Any, reach: Reach, clock: Clock | None = None) -> None:
+        self.engine = as_engine(service)
+        self.service = service
+        self._reach = reach
+        self._clock = clock or Clock()
+        self._root = gems_folder(reach.session_dir)
+        self._living: dict[str, LivingGem] = {}
+        self._elsewhere: dict[str, Gem] = {}
+        self._broken: set[str] = set()
+        self._lock = asyncio.Lock()
+
+    async def start(self) -> None:
+        letters.register(self.engine, self)
+        await self.tend()
+
+    async def tend(self) -> None:
+        """Let every saved Gem live that does not live yet."""
+        async with self._lock:
+            for path in await asyncio.to_thread(saved_gems, self._root):
+                if path.name not in self._living:
+                    self._wake_up(path)
+
+    async def stop(self) -> None:
+        """End every life in this process; another one may go on with them."""
+        letters.unregister(self.engine)
+        async with self._lock:
+            living, self._living = list(self._living.values()), {}
+            for gem in living:
+                await gem.stop()
+                gem.folder.lock.release()
+
+    def _wake_up(self, path: Path) -> LivingGem | None:
+        folder = GemFolder(path)
+        gem = folder.load()
+        if gem is None:
+            if path.name not in self._broken:
+                self._broken.add(path.name)
+                logger.error("The file of a Gem cannot be read", path=str(path))
+            return None
+        try:
+            folder.lock.acquire()
+        except FileLockBusy:
+            self._elsewhere[gem.id] = gem
+            return None
+        self._elsewhere.pop(gem.id, None)
+        living = LivingGem(self.service, folder, gem, self._reach, self._clock)
+        self._living[gem.id] = living
+        living.start()
+        logger.info("A Gem lives", gem=gem.name)
+        return living
+
+    # Asking
+
+    def living(self) -> list[LivingGem]:
+        return list(self._living.values())
+
+    def elsewhere(self) -> list[Gem]:
+        """Gems that another process lets live."""
+        return list(self._elsewhere.values())
+
+    def get(self, gem_id: str) -> LivingGem:
+        """A living Gem by its id or its name."""
+        for gem in self._living.values():
+            if gem_id == gem.gem.id or gem_id.casefold() == gem.name.casefold():
+                return gem
+        if gem_id in self._elsewhere:
+            raise ConflictError(ELSEWHERE)
+        raise NotFoundError(f"There is no Gem {gem_id!r}")
+
+    # Changing
+
+    async def create(self, values: dict[str, Any]) -> LivingGem:
+        """A new Gem; it wakes at once."""
+        gem = Gem(id="", name="")
+        async with self._lock:
+            self._describe(gem, values)
+            gem.id = self._free_id(gem.name)
+            gem.state = GemState(created=self._clock.now())
+            folder = GemFolder(self._root / gem.id)
+            await asyncio.to_thread(folder.save, gem)
+            living = self._wake_up(folder.path)
+        if living is None:
+            raise ConflictError(ELSEWHERE)
+        return living
+
+    def change(self, gem_id: str, values: dict[str, Any]) -> LivingGem:
+        """Change what the user has set; it holds from the next wake on."""
+        living = self.get(gem_id)
+        living.change(lambda: self._describe(living.gem, values))
+        return living
+
+    async def remove(self, gem_id: str) -> None:
+        """Remove a Gem with its list and diary; every session stays."""
+        living = self.get(gem_id)
+        async with self._lock:
+            await living.stop()
+            try:
+                await living.session.leave()
+            except Exception:  # noqa: BLE001 - the Gem goes all the same
+                logger.exception("The session of a Gem was not unloaded")
+            living.folder.lock.release()
+            await asyncio.to_thread(living.folder.delete)
+            self._living.pop(living.gem.id, None)
+
+    def _describe(self, gem: Gem, values: dict[str, Any]) -> None:
+        """Take over what the user says about a Gem, all of it or nothing."""
+        about = {key: values[key] for key in ABOUT if values.get(key) is not None}
+        for key, value in about.items():
+            if key == "looks_after":
+                about[key] = self._places(value)
+            elif not isinstance(value, str):
+                raise InvalidRequestError(f"{key!r} is text")
+            else:
+                about[key] = value.strip()
+        name = about.get("name", gem.name)
+        if not name or len(name) > NAME_CHARS:
+            raise InvalidRequestError(
+                f"A Gem needs a name of 1 to {NAME_CHARS} letters"
+            )
+        for living in self._living.values():
+            if living.gem is not gem and living.name.casefold() == name.casefold():
+                raise ConflictError(f"There is a Gem called {name!r} already")
+        if about.get("creature") and self._reach.refuses(about["creature"]):
+            raise InvalidRequestError(f"{about['creature']!r} cannot be used")
+        settings = GemSettings.from_dict(gem.settings.to_dict())
+        settings.change(values.get("settings") or {})
+        for key, value in about.items():
+            setattr(gem, key, value)
+        gem.settings = settings
+
+    def _places(self, value: Any) -> list[str]:
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise InvalidRequestError("'looks_after' is a list of folders")
+        for place in value:
+            folder = Path(place)
+            if self._reach.refuses(place) or not (
+                folder.is_absolute() and folder.is_dir()
+            ):
+                raise InvalidRequestError(f"There is no folder {place!r}")
+        return list(dict.fromkeys(value))
+
+    def _free_id(self, name: str) -> str:
+        """A short id for a folder name, from the name where it has Latin letters."""
+        base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "gem"
+        taken = {path.name.lower() for path in self._root.glob("*")}
+        number, gem_id = 1, base
+        while gem_id in taken:
+            number += 1
+            gem_id = f"{base}-{number}"
+        return gem_id
+
+
+__all__ = ["GemHost"]

@@ -4,6 +4,8 @@ from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.session_creature import earlier_names
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
+from kohakuterrarium.terrarium.multi_node.routing import unheard_home
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
@@ -42,7 +44,8 @@ async def resolve_creature_id(
     was also its creature's name means the creature now shown under that name,
     unless ``by_id``. Session-scoped callers
     must pass ``session_id`` so duplicate names in different sessions cannot resolve
-    to the wrong transcript or runtime state. Cluster scope includes worker-local
+    to the wrong transcript or runtime state. When its machine does not answer or is
+    away, the error names the machine. Cluster scope includes worker-local
     graph identifiers; ``None`` retains global lookup for legacy callers. A creature
     outside the requested scope is treated as not found.
     """
@@ -80,6 +83,12 @@ async def resolve_creature_id(
             409,
             f"creature name {name_or_id!r} is ambiguous in this session",
         )
+    if isinstance(service, MultiNodeTerrariumService):
+        if (home := unheard_home(service, name_or_id, session_id)) is not None:
+            node, connected = home
+            if connected:
+                raise HTTPException(504, f"machine {node!r} does not answer")
+            raise HTTPException(404, f"machine {node!r} is not connected")
     raise HTTPException(404, f"creature {name_or_id!r} not found")
 
 

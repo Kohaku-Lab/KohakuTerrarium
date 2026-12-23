@@ -5,7 +5,8 @@ import time
 
 import pytest
 
-from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
+from kohakuterrarium.api.schemas import ChannelSend
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
@@ -21,7 +22,6 @@ from kohakuterrarium.studio.sessions.remote_meta import (
     refresh_all_remote_creature_meta,
 )
 from kohakuterrarium.terrarium import Terrarium
-from kohakuterrarium.terrarium.channels.channels import nodes_not_reached
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import Wire, join, laboratory
 from tests.helpers.waiting import wait_until
@@ -93,9 +93,15 @@ async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
             there = engines["w2"]._environments[b.graph_id].shared_channels
 
             async def send(text):
-                message = ChannelMessage(sender="a", content=text)
-                await shared.get("news").send(message)
-                return await asyncio.wait_for(nodes_not_reached(message), 5)
+                request = ChannelSend(content=text)
+                sending = send_session_channel(a.graph_id, "news", request, service)
+                answer = await asyncio.wait_for(sending, 5)
+                assert (
+                    answer.pop("message_id")
+                    == shared.get("news").history[-1].message_id
+                )
+                assert answer.pop("status") == "sent"
+                return answer
 
             assert await send("one") == {}
             news = there.get("news")
@@ -114,9 +120,9 @@ async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
             news.send = take_in
             wire.cut_at_worker()
             service.drop_remote("w2")
-            assert await sending == {"held": ["w2"]}
-            assert await send("three") == {"held": ["w2"]}
-            assert await send("four") == {"held": ["w2"]}
+            assert await sending == {"held_for": ["w2"]}
+            assert await send("three") == {"held_for": ["w2"]}
+            assert await send("four") == {"held_for": ["w2"]}
             assert len(news.history) == 2
 
             wire.repair()
@@ -125,6 +131,10 @@ async def test_a_channel_message_waits_for_a_machine_that_is_away(monkeypatch):
             assert [m.content for m in news.history] == ["one", "two", "three", "four"]
             assert len({m.message_id for m in news.history}) == 4
             assert await send("five") == {}
+
+            await engines["w2"].remove_creature(b.creature_id)
+            assert await send("six") == {"not_delivered_to": ["w2"]}
+            assert await send("seven") == {}
         finally:
             await w2.stop()
             for engine in (*engines.values(), service._coordination_engine):

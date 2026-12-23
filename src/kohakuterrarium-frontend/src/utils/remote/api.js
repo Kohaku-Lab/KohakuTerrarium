@@ -19,5 +19,7 @@ export const remoteAccessAPI = {
   close: () => send("post", "/close"),
   newCode: () => send("post", "/code"),
   answer: (id, allow) => send("post", `/requests/${encodeURIComponent(id)}`, { allow }),
+  /** Whether requests from the internet get in while KT has no login. */
+  setPublic: (allow) => send("post", "/public", { allow }),
   removeDevice: (id) => send("delete", `/devices/${encodeURIComponent(id)}`),
 }

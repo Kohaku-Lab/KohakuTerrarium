@@ -107,6 +107,8 @@ const earlierStatus = computed(() => {
   const state = viewport.earlierState.value
   const first = !pageState.value?.initialized
   if (state === "loading") return t(first ? "transcript.loading" : "transcript.earlierLoading")
+  const error = first && pageState.value?.loadError
+  if (state === "failed" && error) return t("transcript.historyFailed", { error })
   if (state === "failed") return t(first ? "transcript.loadFailed" : "transcript.earlierFailed")
   return state === "start" ? t("transcript.start") : ""
 })

@@ -40,6 +40,7 @@ async def _retire(
         "graph_id": graph_id,
         "known": None if resumed.known is None else dict(resumed.known),
         "label": node_id,
+        "resumed_on": resumed.node,
     }
     try:
         answer = await _ask(service, node_id, "set_aside", body)

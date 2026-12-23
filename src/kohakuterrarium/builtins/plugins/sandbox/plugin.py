@@ -490,8 +490,9 @@ class SandboxPlugin(BasePlugin):
         self, tool_name: str, tool: Any, args: dict[str, Any]
     ) -> None:
         """Check the hosts and URL arguments the name tables and ``tool`` declare."""
-        tabled_hosts = ["duckduckgo.com"] if tool_name in NETWORK_TOOLS else []
-        hosts = [*tabled_hosts, *_declared_names(tool, "network_hosts")]
+        hosts = _declared_names(tool, "network_hosts")
+        if not hosts and tool_name in NETWORK_TOOLS:
+            hosts = ("duckduckgo.com",)
         for host in dict.fromkeys(host.lower() for host in hosts):
             self._check_network(tool_name, f"https://{host}/")
         url_args = [

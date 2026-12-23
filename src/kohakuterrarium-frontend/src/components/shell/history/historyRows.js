@@ -36,13 +36,13 @@ function repeats(line, label) {
 
 /**
  * Whether a saved session runs now: `running`, `crashed` (the server went
- * down under it), `shutdown` (the server was stopped), or "" (stopped by
- * the user, or a session too old to say).
+ * down under it), `shutdown` (the server was stopped), `away` (its machine is
+ * not connected), or "" (stopped by the user, or a session too old to say).
  */
 export function sessionStatus(session) {
   const reason = session?.stop_reason
   if (reason === "crash") return "crashed"
-  if (reason === "shutdown") return "shutdown"
+  if (reason === "shutdown" || reason === "away") return reason
   if (!reason && session?.lifecycle?.live) return "running"
   return ""
 }

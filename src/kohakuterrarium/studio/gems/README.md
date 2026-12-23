@@ -1,0 +1,31 @@
+# gems
+
+A Gem is a creature that looks after the whole KT of one account and always wakes
+again. User documentation: `docs/en/guides/gems.md`.
+
+```
+gems/
+├── record/      what is on disk, one folder per Gem: gem.json (model, settings), work,
+│                results, diary and news (log); folder.py puts them together
+├── rhythm/      times (every way to write a time), plan (next_wake, due), clock
+├── watch/       watcher (which sessions did something), read (their news), questions
+│                (closes what nobody answered)
+├── talk/        prompt (the system prompt section), wake_text (what a wake reads)
+├── host/        host (all Gems of one engine), gem (one life: the loop and its wakes),
+│                session, turn, desk (its tools' other side), letters (group_send to it)
+├── creature/    the default creature of a Gem and of the sessions it starts
+└── view.py      what HTTP clients are shown
+```
+
+- The tools and the prompt section reach the creature through the builtin plugin
+  `gems`, which finds the `Desk` in the environment of the graph.
+- What the tools do is in `studio/manage/`, which knows no Gem: its caller brings a
+  `Book` (list, user, whom it follows).
+- `rhythm/plan.py:next_wake` is a pure function of the record and the present time. It
+  returns a time for every state, at the latest on the local day after the last wake.
+- One process lets a Gem live: `host.py` holds the lock of its folder. The API server
+  keeps one `GemHost` per account engine (`api/gems/keeper.py`).
+- State that must survive is saved before a wake begins (`open_wake`), so a cut wake is
+  found at the next start and counts as a failed one.
+- The session of a Gem has the metadata `kept_by: gem:<id>` and is not restored by the
+  live-session registry; sessions it starts have `started_by`.
