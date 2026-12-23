@@ -102,7 +102,8 @@ no session. It has the place of a [Gem](gems.md) and manages KT from outside:
 - It keeps a list of what it has taken on, which you see.
 - [Ask it how KT works](gems.md#ask-it-about-kt) or where something is set: it reads the documentation of your version and
   what is set now. When you ask for it, it [changes a setting](gems.md#ask-it-about-kt) too, and
-  its timeline shows the old value and the new one.
+  its timeline shows the old value and the new one. It can [show you in the page](gems.md#ask-it-about-kt)
+  where to press.
 - It hears when a session it started or wrote to ends its turn, fails or asks something. What
   happens in your own sessions, and an approval that waits, does not wake it; it finds both when
   it looks.

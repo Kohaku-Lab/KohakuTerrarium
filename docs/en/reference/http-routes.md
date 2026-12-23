@@ -565,6 +565,7 @@ server shows the types.
 | `WS /ws/extensions/owner` | Multiplexed push channel: one socket carries every owner subscription. |  |
 | `WS /ws/files/{agent_id}` | Watch file changes in a creature's working directory. |  |
 | `WS /ws/logs` | The last lines of the server and of the caller's node process, then new ones. |  |
+| `WS /ws/page` | Let the managers of the account know this page while it is open. |  |
 | `WS /ws/runtime/graph` | Stream runtime graph events for graph-editor data wiring. |  |
 | `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat` | Bidirectional engine-backed chat for one creature. |  |
 | `WS /ws/sessions/{session_id}/observer` | Stream every shared-channel message from a session in real time. |  |

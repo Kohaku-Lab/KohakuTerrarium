@@ -80,7 +80,7 @@ const took = computed(() => {
 })
 const many = computed(() => props.quiet?.quiet.length > 1)
 
-const KNOWN = ["noted", "finished", "wrote", "answered"]
+const KNOWN = ["noted", "finished", "wrote", "answered", "point"]
 function deedText(one) {
   const where = one.title || one.session || ""
   if (KNOWN.includes(one.do)) return t(`gems.did.${one.do}`, { what: one.text || "", where })
