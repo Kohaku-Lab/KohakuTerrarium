@@ -94,7 +94,8 @@ Restoring needs a running session. An earlier page runs on its own: using it cha
 
 The pencil opens the title and the text of a page, a document or code while the session runs. Saving adds
 a version of yours. If the creature made one meanwhile, nothing is overwritten: **Compare** shows both, and
-you take **Use the new one** or **Keep mine**. What you have not saved yet stays in this browser, also after
+you take **Use the new one** or **Keep mine**. When the two changes touch different places, **Keep both** puts
+them together in the editor, for you to read and save. What you have not saved yet stays in this browser, also after
 a reload. An image has no text to change.
 
 The creature learns of your change with your next message; the change alone does not wake it. Its own
@@ -130,7 +131,7 @@ or creature. Opening one opens its session with the pearl on the canvas.
 ## On a phone
 
 A card opens the pearl on the whole screen. The session's name at the top opens a sheet with **Canvas**
-in it, which lists all of them. Pearls cannot be edited there.
+in it, which lists all of them. A reload opens the pearl you were looking at again. Pearls cannot be edited there.
 
 ## See also
 

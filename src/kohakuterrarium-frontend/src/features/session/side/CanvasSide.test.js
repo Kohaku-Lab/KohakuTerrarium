@@ -284,6 +284,33 @@ describe("CanvasSide", () => {
       expect(at("canvas-versions").text()).toBe("Version 3")
     })
 
+    it("puts both changes together when they touch different places, and only then", async () => {
+      const texts = { v1: "# Plan\n\nMonday\n\nTuesday", v2: "# Plan\n\nMonday\n\nTuesday: museum" }
+      pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({ text: texts[id] }))
+      await open([doc(v1)])
+      await click("canvas-edit")
+      await at("monaco").setValue("# Plan\n\nMonday\n\nTuesday: rest")
+      await at("pearl-edit-title").setValue("Our plan")
+      const theirs = version(2, { kind: "edited", edits: 1 }, text)
+      pearlsAPI.list.mockResolvedValue(pearlsNow(v1, theirs))
+      pearlsAPI.save.mockRejectedValueOnce({ response: { status: 409 } })
+      await click("pearl-edit-save")
+      expect(at("pearl-edit-behind").exists()).toBe(true)
+      expect(at("pearl-edit-both").exists()).toBe(false)
+
+      await at("monaco").setValue("# Kyoto\n\nMonday\n\nTuesday")
+      await click("pearl-edit-both")
+      expect(at("monaco").element.value).toBe("# Kyoto\n\nMonday\n\nTuesday: museum")
+      expect(at("pearl-edit-behind").exists()).toBe(false)
+      pearlsAPI.save.mockResolvedValue(pearlsNow(v1, theirs, version(3, { kind: "edited" }, text)))
+      await click("pearl-edit-save")
+      expect(pearlsAPI.save.mock.lastCall[2]).toEqual({
+        based_on: "v2",
+        content: "# Kyoto\n\nMonday\n\nTuesday: museum",
+        title: "Our plan",
+      })
+    })
+
     it("can be dropped, and is not offered where nothing can be saved", async () => {
       await open([doc(v1)], { state: "paused" })
       expect(at("canvas-edit").exists()).toBe(false)
