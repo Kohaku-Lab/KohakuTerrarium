@@ -19,10 +19,12 @@
       </button>
     </section>
 
+    <p v-if="editable && (endWaits || waits)" class="m-0 text-xs text-warm-500" data-test="edge-waits">{{ endWaits || waits }}</p>
+
     <template v-if="edge.kind === 'channel' && editable">
       <div class="flex gap-1.5">
-        <button class="kt-graph-toggle" :class="sends ? 'kt-graph-toggle--on' : ''" @click="toggle('send', !sends)">{{ t("graph.edge.mode.send") }}</button>
-        <button class="kt-graph-toggle" :class="listens ? 'kt-graph-toggle--on' : ''" @click="toggle('listen', !listens)">{{ t("graph.edge.mode.listen") }}</button>
+        <button class="kt-graph-toggle" :class="sends ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" @click="toggle('send', !sends)">{{ t("graph.edge.mode.send") }}</button>
+        <button class="kt-graph-toggle" :class="listens ? 'kt-graph-toggle--on' : ''" :disabled="!!waits" @click="toggle('listen', !listens)">{{ t("graph.edge.mode.listen") }}</button>
       </div>
     </template>
 
@@ -30,8 +32,8 @@
       <div class="flex items-center gap-2 text-xs">
         <span class="text-warm-500">{{ t("graph.edge.payload") }}</span>
         <div class="flex rounded-md border border-warm-200 dark:border-warm-700 overflow-hidden">
-          <button class="px-2 h-6" :class="edge.withContent !== false ? 'bg-sapphire text-white' : 'text-warm-600 dark:text-warm-300'" @click="setPayload(true)">{{ t("graph.edge.content") }}</button>
-          <button class="px-2 h-6" :class="edge.withContent === false ? 'bg-sapphire text-white' : 'text-warm-600 dark:text-warm-300'" @click="setPayload(false)">{{ t("graph.edge.ping") }}</button>
+          <button class="px-2 h-6" :class="edge.withContent !== false ? 'bg-sapphire text-white' : 'text-warm-600 dark:text-warm-300'" :disabled="!!endWaits" @click="setPayload(true)">{{ t("graph.edge.content") }}</button>
+          <button class="px-2 h-6" :class="edge.withContent === false ? 'bg-sapphire text-white' : 'text-warm-600 dark:text-warm-300'" :disabled="!!endWaits" @click="setPayload(false)">{{ t("graph.edge.ping") }}</button>
         </div>
       </div>
       <label class="flex flex-col gap-1 text-xs">
@@ -39,8 +41,8 @@
         <textarea id="graph-wire-prompt" v-model="prompt" rows="3" class="input-field text-xs font-mono" :placeholder="t('graph.edge.promptPlaceholder')" />
       </label>
       <div class="flex justify-between gap-2">
-        <button class="kt-graph-action" @click="actions.reverseWire(edge)"><span class="i-carbon-arrows-horizontal" />{{ t("graph.edge.reverse") }}</button>
-        <button class="kt-graph-action kt-graph-action--primary" :disabled="!promptDirty" @click="savePrompt">{{ t("graph.action.save") }}</button>
+        <button class="kt-graph-action" :disabled="!!endWaits" @click="actions.reverseWire(edge)"><span class="i-carbon-arrows-horizontal" />{{ t("graph.edge.reverse") }}</button>
+        <button class="kt-graph-action kt-graph-action--primary" :disabled="!promptDirty || !!endWaits" @click="savePrompt">{{ t("graph.action.save") }}</button>
       </div>
     </template>
 
@@ -48,7 +50,7 @@
     <div v-if="edge.kind === 'direct'" class="text-xs text-warm-500">{{ t(edge.implicit ? "graph.edge.explain.direct" : "graph.edge.explain.directAssigned") }}</div>
 
     <section v-if="editable" class="pt-2 border-t border-warm-200 dark:border-warm-700">
-      <button class="kt-graph-action kt-graph-action--danger" @click="actions.removeEdge(edge)"><span class="i-carbon-unlink" />{{ t("graph.action.disconnect") }}</button>
+      <button class="kt-graph-action kt-graph-action--danger" :disabled="!!waits" @click="actions.removeEdge(edge)"><span class="i-carbon-unlink" />{{ t("graph.action.disconnect") }}</button>
     </section>
   </div>
 </template>
@@ -56,6 +58,7 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -95,6 +98,12 @@ const members = computed(() =>
       return { id: m.id, text: t(key, params) }
     }),
 )
+
+const { changeWaits } = useMachineTexts()
+const waitsAt = (id) => changeWaits(props.view.model.creatures.find((c) => c.id === id))
+const waits = computed(() => waitsAt(props.edge.source))
+// A wire is changed by making a new one, which needs both of its creatures.
+const endWaits = computed(() => (props.edge.kind === "wire" ? waits.value || waitsAt(props.edge.target) : ""))
 
 const prompt = ref(props.edge.prompt || "")
 watch(

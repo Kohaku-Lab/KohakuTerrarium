@@ -56,13 +56,15 @@ def render_new(form: dict) -> str:
     )
 
 
-def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+def update_existing(
+    source: str, form: dict, execute_body: str | None, class_name: str = ""
+) -> str:
     """Write what the form changed into the source, leaving the rest of it.
 
     A prompt kept in a module-level constant is written there.
-    ``execute_body`` is ignored because sub-agent modules have no execute method.
+    A sub-agent has neither an execute method nor a class.
     """
-    del execute_body
+    del execute_body, class_name
 
     tree = parse(source)
     call = _find_subagent_config_call(tree)
@@ -112,8 +114,9 @@ def _prompt_constant(tree: cst.Module, call: cst.Call) -> cst.Assign | None:
     return found
 
 
-def parse_back(source: str) -> dict:
+def parse_back(source: str, class_name: str = "") -> dict:
     """Extract the sub-agent form state."""
+    del class_name
     try:
         tree = parse(source)
     except Exception as e:

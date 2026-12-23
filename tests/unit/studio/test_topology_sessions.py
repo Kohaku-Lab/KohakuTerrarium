@@ -52,7 +52,7 @@ class _FakeService:
         self.calls.append(("disconnect", sender, receiver, channel))
         return self._disconnect
 
-    async def wire_creature(self, sid, cid, ch, direction, *, enabled):
+    async def wire_creature(self, sid, cid, ch, direction, *, enabled, join):
         self.calls.append(("wire", sid, cid, ch, direction, enabled))
 
 

@@ -12,10 +12,11 @@ vi.mock("@/platform/api/api", () => ({
   terrariumAPI: {
     wireCreature: vi.fn(),
     unwireCreature: vi.fn(),
-    mergeGraphs: vi.fn(),
+    joinByChannel: vi.fn(),
     connect: vi.fn(),
     addChannel: vi.fn(),
     removeChannel: vi.fn(),
+    updateChannel: vi.fn(),
     interruptCreature: vi.fn(),
     startCreature: vi.fn(),
     stopCreature: vi.fn(),
@@ -66,12 +67,13 @@ describe("connectionIntent", () => {
 })
 
 describe("graph actions", () => {
-  it("merges sessions before wiring a creature to another session's channel", async () => {
-    terrariumAPI.mergeGraphs.mockResolvedValue({ session_id: "g2", merged: true })
+  it("asks for one creature and one direction on another session's channel", async () => {
+    terrariumAPI.joinByChannel.mockResolvedValue({ session_id: "g2", merged: true })
     const actions = useGraphActions(makeView())
     await actions.connect("listen", channel("x", "g2"), creature("a", "g1"))
-    expect(terrariumAPI.mergeGraphs).toHaveBeenCalledWith("g2", "g1", "x")
-    expect(terrariumAPI.wireCreature).toHaveBeenCalledWith("g2", "a", "x", "listen")
+    const pulled = expect.objectContaining({ id: "a", sessionId: "g1" })
+    expect(terrariumAPI.joinByChannel.mock.calls).toEqual([["g2", "x", pulled, "listen"]])
+    expect(terrariumAPI.wireCreature).not.toHaveBeenCalled()
   })
 
   it("says which machines did not get a posted message", async () => {
@@ -86,7 +88,7 @@ describe("graph actions", () => {
   it("wires within one session without merging", async () => {
     const actions = useGraphActions(makeView())
     await actions.connect("send", creature("a"), channel("x"))
-    expect(terrariumAPI.mergeGraphs).not.toHaveBeenCalled()
+    expect(terrariumAPI.joinByChannel).not.toHaveBeenCalled()
     expect(terrariumAPI.wireCreature).toHaveBeenCalledWith("g1", "a", "x", "send")
   })
 
@@ -201,6 +203,39 @@ describe("graph actions", () => {
     terrariumAPI.stopCreature.mockResolvedValueOnce({ status: "stopped", waiting })
     await actions.stop({ id: "a", sessionId: "g1" })
     expect(store.toasts.at(-1).title).toBe("kid on desk: stopped as soon as that machine is back")
+  })
+
+  const far = { id: "far", name: "far", sessionId: "g1", hostId: "desk", status: "away" }
+  const farNode = { kind: "creature", creature: far }
+  const wire = { kind: "wire", sessionId: "g1", source: "b", target: "far", edgeId: "w" }
+  const lone = { ...far, id: "lone", name: "lone", sessionId: "g3" }
+
+  it.each([
+    ["a line to a channel", (a) => a.connect("send", farNode, channel("x"))],
+    ["a line from a channel", (a) => a.connect("listen", channel("x"), farNode)],
+    ["a wire to it", (a) => a.connect("wire", creature("b"), farNode)],
+    ["a line to another creature", (a) => a.connect("bridge", farNode, creature("b"))],
+    ["a cell of the bus", (a) => a.setMembership(far, "x", "none", "listen")],
+    [
+      "its membership taken off",
+      (a) => a.removeEdge({ kind: "channel", mode: "both", sessionId: "g1", source: "far" }),
+    ],
+    ["the payload of a wire", (a) => a.updateWire(wire, { withContent: false })],
+    ["a wire turned around", (a) => a.reverseWire(wire)],
+    ["a new channel for it", (a) => a.addChannelFrom(far, "new")],
+    ["a new creature that hears it", (a) => a.addCreature("g1", { name: "n", wireFrom: "far" })],
+    ["a channel of a session without a machine", (a) => a.addChannel("g3", "new"), "lone"],
+    ["closing one there", (a) => a.updateChannel(channel("x", "g3").channel, {}), "lone"],
+    ["removing one there", (a) => a.removeChannel(channel("x", "g3").channel), "lone"],
+    ["a line to one there", (a) => a.connect("send", creature("b"), channel("x", "g3")), "lone"],
+  ])("says that %s has to wait for the machine, and asks nothing", async (_what, change, who) => {
+    const creatures = [{ id: "b", name: "b", sessionId: "g1" }, far, lone]
+    expect(await change(useGraphActions(makeView({ model: { creatures } })))).toBeFalsy()
+    for (const group of [terrariumAPI, sessionAPI, wiringAPI])
+      for (const asked of Object.values(group)) expect(asked).not.toHaveBeenCalled()
+    expect(useNotificationsStore().toasts).toMatchObject([
+      { level: "info", title: who || "far", body: "can be changed once desk is back" },
+    ])
   })
 
   it("never touches the backend while showing sample data", async () => {

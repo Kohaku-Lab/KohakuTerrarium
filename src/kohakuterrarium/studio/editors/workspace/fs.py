@@ -19,6 +19,10 @@ from kohakuterrarium.studio.catalog.packages.scan import (
     package_ref,
 )
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
+from kohakuterrarium.studio.editors.codegen.module_class import (
+    class_of_module,
+    classes_of,
+)
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
 from kohakuterrarium.studio.editors.utils_paths import (
     ensure_in_root,
@@ -28,7 +32,9 @@ from kohakuterrarium.studio.editors.utils_paths import (
 from kohakuterrarium.studio.editors.workspace.manifest import (
     KNOWN_KINDS,
     compute_effective,
+    detect_class_name,
     find_module_file,
+    forget_file,
     load_sidecar_doc,
     modules_summary,
     read_sidecar_schema,
@@ -305,7 +311,7 @@ class LocalWorkspace:
         schema = read_sidecar_schema(path) if kind == "plugins" else None
         source = path.read_text(encoding="utf-8")
         return {
-            **modules_crud.read_module(kind, source, schema),
+            **modules_crud.read_module(kind, source, schema, self._class(kind, name)),
             "kind": kind,
             "name": name,
             "path": str(path.relative_to(self.root_path)).replace("\\", "/"),
@@ -314,7 +320,8 @@ class LocalWorkspace:
     def view_module(self, kind: str, name: str, data: dict) -> dict:
         """Unsaved ``data`` as source and as form; see ``modules_crud``."""
         path = self._find_module_file(kind, sanitize_name(name))
-        return modules_crud.view_module(kind, name, data, path)
+        declared = self._class(kind, name) if path is not None else ""
+        return modules_crud.view_module(kind, name, data, path, declared)
 
     def scaffold_module(
         self,
@@ -359,6 +366,7 @@ class LocalWorkspace:
             name, lambda new: self._find_module_file(kind, new) is not None
         )
         modules_crud.copy_module(path, self.module_kind_dir(kind), free)
+        self._keep_class(kind, free, source._class(kind, name))
         invalidate_scan_caches()
         return self.load_module(kind, free)
 
@@ -392,14 +400,40 @@ class LocalWorkspace:
         kind_dir = self.module_kind_dir(kind)
         existing = self._find_module_file(kind, sanitize_name(name))
         fallback = kind_dir / f"{sanitize_name(name)}.py"
-        modules_crud.save_module(
-            kind, name, data, existing_path=existing, fallback_path=fallback
+        declared = self._class(kind, name) if existing is not None else ""
+        was_here = existing is not None and declared in _class_names(existing)
+        path = modules_crud.save_module(
+            kind,
+            name,
+            data,
+            existing_path=existing,
+            fallback_path=fallback,
+            declared=declared,
         )
+        if was_here and declared not in _class_names(path):
+            new = (data.get("form") or {}).get("class_name")
+            self._keep_class(
+                kind, name, class_of_module(path.read_text("utf-8"), kind, new)
+            )
         return self.load_module(kind, name)
+
+    def _class(self, kind: str, name: str) -> str:
+        return workspace_wiring.declared_class(self, kind, sanitize_name(name))
+
+    def _keep_class(self, kind: str, name: str, class_name: str | None) -> None:
+        """Let the manifest name ``class_name`` when the file alone does not tell it."""
+        path = self._find_module_file(kind, name)
+        if class_name not in _class_names(path):
+            return
+        if self._class(kind, name) or detect_class_name(path, kind) != class_name:
+            sync_manifest_entry(
+                self.root_path, kind, name, path, KNOWN_KINDS, class_name
+            )
 
     def delete_module(self, kind: str, name: str) -> None:
         path = self._find_module_file(kind, sanitize_name(name))
         modules_crud.delete_module(kind, name, path)
+        forget_file(self.root_path, path)
 
     def load_module_doc(self, kind: str, name: str) -> dict:
         name = sanitize_name(name)
@@ -427,6 +461,10 @@ class LocalWorkspace:
         return find_module_file(
             self.root_path, self.module_kind_dir(kind), kind, name, self
         )
+
+
+def _class_names(path: Path) -> set[str]:
+    return {klass.name for klass in classes_of(path.read_text(encoding="utf-8"))}
 
 
 def _find_config_file(creature_dir: Path) -> Path | None:
