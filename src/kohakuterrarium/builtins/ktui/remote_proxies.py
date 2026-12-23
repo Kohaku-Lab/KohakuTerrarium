@@ -504,10 +504,12 @@ class RemoteEngine:
 
     async def remove_creature(
         self, cid: str, *, subtree: bool = False, **_: Any
-    ) -> None:
+    ) -> list[dict[str, str]]:
+        """Remove a creature; returns those that go when their machine is back."""
         path = f"/api/sessions/active/{self.session.session_id}/creatures/{cid}"
-        await self.session.delete(f"{path}?subtree=true" if subtree else path)
+        body = await self.session.delete(f"{path}?subtree=true" if subtree else path)
         await self.session.refresh_creatures()
+        return (body or {}).get("waiting") or []
 
     async def guests(self) -> dict[str, Any]:
         """The agents outside KT that were invited (``guests``) and the invitations nobody
