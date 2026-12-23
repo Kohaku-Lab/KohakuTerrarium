@@ -309,7 +309,7 @@ async def end_open_conversation(
     conversation_id: str,
     service: TerrariumService = Depends(get_service),
     session_dir: Path = Depends(resolve_request_session_dir),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """End a live or dormant conversation without implicitly resuming it."""
     rows = await asyncio.to_thread(
         build_open_session_rows, service, session_dir, await live_facts(service)
@@ -341,13 +341,15 @@ async def end_open_conversation(
         )
     )
 
-    async def _end() -> dict[str, str]:
-        runtime_id = row.get("runtime_id")
-        if runtime_id:
-            await lifecycle.end_session(service, str(runtime_id))
-            return {"status": "ended", "conversation_id": conversation_id}
+    async def _end() -> dict[str, Any]:
+        ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
+        if row.get("runtime_id"):
+            waiting = await lifecycle.end_session(service, str(row["runtime_id"]))
+            return {**ended, "waiting": waiting}
+        # A session of a machine that is away is saved under the id it runs by there.
+        if waiting := lifecycle.end_absent_part(service, saved_name):
+            return {**ended, "waiting": waiting}
 
-        saved_name = str(row.get("saved_name") or "")
         path = resolve_session_path_in(saved_name, session_dir=session_dir)
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
@@ -356,7 +358,7 @@ async def end_open_conversation(
         await run_in_persistence_executor(
             reconcile_guarded, session_dir, index, full_rescan=False
         )
-        return {"status": "ended", "conversation_id": conversation_id}
+        return ended
 
     try:
         return await resume_coordinator.run(

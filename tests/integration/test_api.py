@@ -1964,7 +1964,7 @@ class TestApiIntegration:
         # Legacy ``DELETE /agents/{id}`` stops the solo session.
         resp = client.delete(f"/api/sessions/active/agents/{alias_cid}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert alias_sid not in {
             s["session_id"] for s in client.get("/api/sessions/active").json()
         }
@@ -2036,7 +2036,7 @@ class TestApiIntegration:
         # 6. DELETE the session — it leaves the active list.
         resp = client.delete(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert client.get("/api/sessions/active").json() == []
         # Deleting it again → 404.
         resp = client.delete(f"/api/sessions/active/{session_id}")

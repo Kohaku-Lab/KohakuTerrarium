@@ -31,7 +31,7 @@ tags:
 | `DELETE /api/sessions/active/terrariums/{session_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/terrariums/{session_id}` | Return a graph or creature identifier in the legacy terrarium shape. |  |
 | `POST /api/sessions/active/terrariums/{session_id}/rename` |  | `{name*}` |
-| `DELETE /api/sessions/active/{session_id}` |  | `?wait, operation` |
+| `DELETE /api/sessions/active/{session_id}` | Stop a session. | `?wait, operation` |
 | `GET /api/sessions/active/{session_id}` | Return one unified session by graph or creature identifier. |  |
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, those of its team on other machines included. |  |
 | `POST /api/sessions/active/{session_id}/creatures` |  | `?wait, operation` `{name*, config_path, config_yaml, listen_channels, send_channels, watched}` |
@@ -39,6 +39,7 @@ tags:
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` |  | `{name*}` |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change how many creatures may live below a creature or in its line. | `{limit, first, ratio}` |
 | `POST /api/sessions/active/{session_id}/end` | Explicitly end a conversation and remove its runtime. | `?wait, operation` |
+| `POST /api/sessions/active/{session_id}/keep` | Take back that a session stops or ends once its machine is back. |  |
 | `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*}` |
 | `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. |  |
 | `POST /api/sessions/open/{conversation_id}/end` | End a live or dormant conversation without implicitly resuming it. | `?wait, operation` |

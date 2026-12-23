@@ -17,7 +17,7 @@ from kohakuterrarium.studio.node.sessions.known import keep_facts
 from kohakuterrarium.studio.sessions.live.after_start import at_work
 from kohakuterrarium.studio.sessions.deleting import refuse_deleted
 from kohakuterrarium.studio.sessions.registry import get_session_meta
-from kohakuterrarium.studio.sessions.rejoined import learn_sessions
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_level_name
@@ -72,6 +72,7 @@ def make_node(
         )
     refuse_deleted(node.service)
     node.service.group.learn = partial(learn_sessions, node.service)
+    node.service.group.stop_session = partial(stop_returned, node.service)
     # The metadata is found through the service, which the Terrarium cannot import.
     node.service.set_runtime_graph_meta_lookup(partial(get_session_meta, node.service))
     return node

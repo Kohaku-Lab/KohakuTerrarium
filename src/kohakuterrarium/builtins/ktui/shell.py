@@ -142,6 +142,8 @@ class KtuiShell(ShellInput):
         # on screen: a conversation can be drawn
         self.mounted = asyncio.Event()
         self._done = asyncio.Event()
+        # what became of a session in a server that was stopped from here
+        self.stopped = ""
 
     def _models_read(self) -> None:
         self.chrome.pages.settings.models_changed()
