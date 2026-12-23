@@ -126,7 +126,7 @@ its OpenAI key in:
    namespace), only if (1) and (2) miss.
 
 The host lends a login only while it starts a creature, applies a
-recipe or switches a model on that worker, and only the login that
+recipe, resumes a session or switches a model on that worker, and only the login that
 model uses. If the creature's config lies on the worker, the host
 cannot read which one that is and lends at most two.
 
@@ -404,7 +404,7 @@ time so cluster topology survives a complete restart.
 
 > Resume requires every named worker to be connected. If one is
 > offline you get `404 not a connected lab node`; reconnect the
-> worker and retry.
+> worker and retry, or name another worker.
 
 What actually happens on the wire (see the [concept doc](../concepts/laboratory.md)
 for the full mechanism): the host opens each member's mirror file,
@@ -413,6 +413,31 @@ worker's `config://resume/` scope, then calls the worker's
 `terrarium.session.resume` adapter; the worker rebuilds the engine
 graph and reattaches the session store. Subsequent events flow
 back to the host mirror as normal.
+
+## When a worker is away
+
+A worker that loses its connection keeps running its creatures and joins
+again by itself. Until then the host remembers what it runs:
+
+- Its creatures, their ids and its sessions stay its own. Another worker
+  that names one of them is ignored, and new creatures get other ids.
+- A team that spans it is a team again as soon as it is back.
+- What was recorded meanwhile is sent to the host's mirror.
+- Channel messages and wired outputs for its creatures wait on the sender's
+  machine and arrive in order, each once, when it is back. After an hour they
+  are given up, and the sender of a channel message is told. They do not
+  outlive the sender's process.
+
+You need not wait for it: resume its session on another connected worker.
+The session belongs to that worker from then on. When the first one comes
+back, it stops its copy. If that copy did anything after the host's mirror
+ends, all of it is kept as a separate saved session, named after the worker
+(`alpha (worker-1)`), which you can open and resume like any other. The two
+are never merged.
+
+The host remembers this until it is restarted. After a restart the saved
+session still says which worker it belongs to, so of two running copies the
+other one stops, and is always kept as a separate session.
 
 ## Common workflows
 

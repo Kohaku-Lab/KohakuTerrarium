@@ -408,12 +408,6 @@
     "reason": "Drive host configuration is loaded only in lab-host mode."
   },
   {
-    "file": "src/kohakuterrarium/api/app.py",
-    "function": "lifespan",
-    "target": "kohakuterrarium.terrarium.multi_node.channels",
-    "reason": "Cluster membership lookup is loaded only in lab-host mode."
-  },
-  {
     "file": "src/kohakuterrarium/api/auth/engine_pool.py",
     "function": "get_or_create",
     "target": "kohakuterrarium",

@@ -239,7 +239,6 @@ async def lifespan(app: FastAPI):
         from kohakuterrarium.studio.sessions.registry import get_session_meta
         from kohakuterrarium.terrarium import MultiNodeTerrariumService, Terrarium
         from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-        from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 
         # Initialize shared mutable state before request tasks begin, avoiding
         # concurrent first-write handling in the lab-clients route.
@@ -285,18 +284,17 @@ async def lifespan(app: FastAPI):
             coordination_engine, host_engine
         )
         output_wire_adapter.set_name_cache(multi_node_service._creature_name_cache)
+        record = multi_node_service._record
         output_wire_adapter.set_cluster_members(
-            lambda graph_id: {
-                member_graph_id
-                for _node_id, member_graph_id in cluster_members_for(
-                    multi_node_service, graph_id
-                )
-            }
+            lambda graph_id: record.team_of(multi_node_service, graph_id)
         )
+        output_wire_adapter.set_is_away(record.is_away)
         # Mirror worker events under the host session directory so Studio reads
         # do not require a remote round trip.
         mirror_dir = Path(_session_dir()) / "mirror"
         mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
+        record.saved_owner = mirror_writer.owner_of
+        app.state.lab_record = record
         # Membership events are the source of truth for the service's remote registry.
         membership_task = asyncio.create_task(
             _watch_membership(host_engine, multi_node_service)
