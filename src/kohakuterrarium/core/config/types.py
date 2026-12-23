@@ -1,12 +1,15 @@
 """Agent configuration type definitions."""
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.modules.tool.doc_mode import DEFAULT_DOC_MODE
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 @dataclass
@@ -59,18 +62,30 @@ class OutputConfigItem:
 
 @dataclass
 class OutputConfig:
-    """Configuration for output modules."""
+    """Configuration for output modules.
+
+    ``controller_direct`` is accepted and not stored.
+    """
 
     # Default output (for model "thinking" / stdout)
     type: str = "stdout"  # builtin type or "custom"/"package"
     module: str | None = None  # Custom file path or package module reference.
     class_name: str | None = None  # Class instantiated from ``module``.
-    controller_direct: bool = True
+    controller_direct: InitVar[bool | None] = None
     options: dict[str, Any] = field(default_factory=dict)
 
     # Named outputs for explicit [/output_<name>] blocks
     # Maps name -> OutputConfigItem (e.g., {"discord": OutputConfigItem(...)})
     named_outputs: dict[str, OutputConfigItem] = field(default_factory=dict)
+
+    def __post_init__(self, controller_direct: bool | None) -> None:
+        # ``true`` asks for what happens anyway.
+        if controller_direct is not None and not controller_direct:
+            logger.warning(
+                "The output config sets controller_direct: false, which has no "
+                "effect: the creature's text goes to its default output. Remove "
+                "it from the config."
+            )
 
 
 @dataclass

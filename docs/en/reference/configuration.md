@@ -422,7 +422,7 @@ channels (e.g. a Discord webhook).
 | `module` | str | (none) | For `custom`/`package` output modules. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
 | `options` | dict | `{}` | Module-specific options. |
-| `controller_direct` | bool | `true` | Route controller text through the default output. |
+| `controller_direct` | bool | — | No effect. An older config with `false` loads with a warning; the text goes to the default output. |
 | `named_outputs` | dict[str, OutputConfigItem] | `{}` | Named side outputs. Each item has the same shape as the default. |
 
 ### Tools
@@ -476,6 +476,7 @@ tools:
 | `can_modify` | bool | `false` | Whether the sub-agent can perform mutating operations. |
 | `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
 | `output_to`, `output_module` | str | — | No effect. An older config that sets them loads with a warning; the result goes to the parent. |
+| `return_as_context` | bool | `false` | No effect. An older config with `true` loads with a warning; the result always goes to the parent. |
 | Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. Put them directly on the entry, not under a nested YAML `options:` block. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
