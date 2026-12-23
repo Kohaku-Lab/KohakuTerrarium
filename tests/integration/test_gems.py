@@ -13,14 +13,16 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.errors import NotFoundError
-from kohakuterrarium.llm.profiles.api_keys import stored_key
+from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.testing.chat_app import FakeChat
+from kohakuterrarium.utils import log_files
 
 from tests.helpers.fake_chat import install_fake_chat, until
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
@@ -152,6 +154,7 @@ class TestGemsIntegration:
         await self._sessions(life, minds)
         await self._questions(life, minds)
         await self._others(life, minds)
+        await self._asked_about_kt(life, minds)
         await self._chat_apps(life, minds, install_fake_chat(monkeypatch))
 
         # Rest: nothing until the next morning; then removed, its session stays.
@@ -271,6 +274,29 @@ class TestGemsIntegration:
         assert '"please help me"' in read
         history = creature.agent.controller.conversation.snapshot_messages()
         assert any("[direct from Ruby] Here I am." in str(m) for m in history)
+
+    async def _asked_about_kt(self, life: Life, minds: Minds) -> None:
+        """The user asks about KT: the guide says it, with what is set in this KT."""
+        save_prefs({"kt-locale": "en"})
+        log_files.save_settings({"keep_days": 9})
+        save_api_key("anthropic", "sk-not-for-anyone")
+        minds.gem = [
+            call("kt_look", at="guide", search="how long are log files kept"),
+            call("kt_look", at="guide/settings"),
+            call("kt_look", at="settings"),
+            "Nine days.",
+        ]
+        before = len(minds.read)
+        await life.ruby.session.creature.agent.inject_input("logs?", source="chat")
+        await until(lambda: not minds.gem)
+        await life.settled()
+        _, found, page, settings = minds.read[before:]
+        link = "(/?open=settings/software/logs)"
+        assert "settings#Where to set it" in found
+        for text in (found, page, settings):
+            assert "deleted after 9 days" in text and link in text
+        assert "Now: set for anthropic" in settings
+        assert not any("not-for-anyone" in text for text in minds.read[before:])
 
     async def _chat_apps(self, life: Life, minds: Minds, chat: FakeChat) -> None:
         """The user talks to it from a chat app; a group there is something else."""
