@@ -106,10 +106,12 @@ class TestValidateCreature:
         config = _write_creature(tmp_path) / "config.yaml"
         with config.open("a", encoding="utf-8") as f:
             f.write("subagents:\n  - {name: explore, prompt: Map., max_turns: 3}\n")
+            f.write("  - response\n")
         report = validate.creature(tmp_path, llm_binding=ScriptedLLM(["x"]))
         assert "explore" in report.subagents
-        (warning,) = report.warnings
-        assert "'explore' sets `prompt`" in warning
+        unused, gone = report.warnings
+        assert "'explore' sets `prompt`" in unused
+        assert "'response'" in gone and "response" not in report.subagents
 
     def test_unknown_tool_fails_loudly(self, tmp_path):
         from kohakuterrarium.errors import ConfigError
