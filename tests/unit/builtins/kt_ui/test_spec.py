@@ -124,7 +124,7 @@ class TestErrors:
         }
         errors = _errors(spec)
         assert "must be 1" in errors["version"]
-        assert "inline" in errors["layout"]
+        assert "inline" in errors["layout"] and "line" in errors["layout"]
         assert errors["extra"] == "unknown top-level key"
         assert "identifier" in errors["state.and"]
         assert "already a key" in errors["computed.x"]
