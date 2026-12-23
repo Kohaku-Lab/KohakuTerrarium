@@ -520,8 +520,9 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   做冪等，所以已經有 recipe 的 worker 不會重新下載。
 - **`terrarium.node`**：節點操作。Studio 以名稱呼叫，在生物所在
   的節點上執行，本機引擎與 worker 使用同一套程式碼：聊天、終端機、
-  檔案監看，以及外掛、工具和觸發器的頁面。節點斷線時，其生物的
-  WebSocket 以代碼 1012 關閉，它為主機執行的 shell 也隨之結束。
+  檔案讀取與監看、子代理對話，以及外掛、工具和觸發器的頁面。節點斷線時，
+  其生物的 WebSocket 以代碼 1012 關閉，正透過 HTTP 給出的聊天回答以 503
+  結束，它為主機執行的 shell 也隨之結束。
 - 路徑形式的 `add_creature("./my-creature/")` 在 worker 檔案系統
   看不到該路徑時會被拒絕。請先用 `studio.deploy` 推送 bundle，
   然後用 worker 側的 `recipe://` 路徑生成。
