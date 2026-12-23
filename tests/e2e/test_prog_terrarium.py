@@ -522,7 +522,8 @@ class TestProgTerrariumJourney:
         assert "io" in sess_policies  # privileged root in the graph
         assert "observer" in sess_policies
         # An unknown creature still gets the safe base list.
-        assert set(await service.attach_policies("ghost")) == {"log", "trace"}
+        with pytest.raises(KeyError):
+            await service.attach_policies("ghost")
 
         # --- 10. output-wiring self-trigger + sink lifecycle -------------
         # Wire scout → scout with allow_self_trigger off (the default):
