@@ -14,13 +14,21 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.adapters.terrarium.attach import (
     TerrariumAttachAdapter,
     _AttachSession,
 )
 from kohakuterrarium.laboratory.ws_proxy import WSFrameSink
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetRecord
+from kohakuterrarium.modules.user_command.base import (
+    BaseUserCommand,
+    UserCommandResult,
+)
+from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
@@ -611,3 +619,71 @@ class TestOnCloseDefensive:
         finally:
             adapter.detach()
             await t.shutdown()
+
+
+# ── _consume_input: typed commands ──────────────────────────────
+
+
+class _WhoAmI(BaseUserCommand):
+    name = "whoami"
+    description = "Tell whose rights a command has"
+
+    async def _execute(self, args, context):
+        extra = context.extra
+        assert extra["engine"].get_creature(extra["creature_id"])
+        assert extra["service"].node_id == "w1"
+        return UserCommandResult(output=f"{extra['principal']} {extra['is_operator']}")
+
+
+@pytest.mark.parametrize(
+    ("opener", "rights", "expected"),
+    [
+        (HOST_NODE_ID, {"principal": "user:7", "is_operator": True}, "user:7 True"),
+        (HOST_NODE_ID, {"principal": "user:8", "is_operator": False}, "user:8 False"),
+        (HOST_NODE_ID, {}, "user:local False"),
+        ("w2", {"principal": "user:7", "is_operator": True}, "user:local False"),
+    ],
+)
+async def test_a_typed_command_has_the_rights_the_host_gave(
+    tmp_path, opener, rights, expected
+):
+    engine = Terrarium()
+    node = _FakeLabNode()
+    node.client_id = "w1"
+    adapter = TerrariumAttachAdapter(engine, node)
+
+    async def send(kind, sender=opener, **body):
+        message = AppMessage(
+            adapter.NAMESPACE, kind, {"stream_id": "s", **body}, sender, "r", None
+        )
+        return await node.app_extensions[adapter.NAMESPACE](message)
+
+    try:
+        creature = await engine.add_creature(
+            AgentConfig(name="ann", system_prompt="hi", agent_path=tmp_path), io="none"
+        )
+        creature.agent._extra_user_commands = {"whoami": _WhoAmI()}
+        creature.agent.refresh_user_commands()
+        assert (await send("start", creature_id=creature.creature_id, **rights))[
+            "started"
+        ]
+        claim = {"principal": "user:root", "is_operator": True}
+        text = [{"type": "text", "text": "/whoami"}]
+        frame = {"type": "input", "content": text, **claim}
+        stolen = await send("input", sender="w3", frame=frame)
+        assert "another node" in stolen["error"]["message"]
+        await send("input", frame=frame)
+        for _ in range(200):
+            if any(f["type"] == "idle" for f in node.notifications):
+                break
+            await asyncio.sleep(0.01)
+        kinds = [f["type"] for f in node.notifications]
+        assert kinds.count("user_input") == 1 and kinds[-1] == "idle"
+        assert [
+            (f["source"], f["detail"])
+            for f in node.notifications
+            if f.get("activity_type") == "command_result"
+        ] == [("ann", expected)]
+    finally:
+        await adapter.adetach()
+        await engine.shutdown()

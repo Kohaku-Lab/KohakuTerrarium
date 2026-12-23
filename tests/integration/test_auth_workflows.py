@@ -210,6 +210,24 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     refused("POST", f"{active}/{sid}/recipes", json={"config_path": source})
     refused("PUT", f"{at}/working-dir", json={"path": folder})
     refused("POST", f"{at}/command", json={"command": "workspace", "args": folder})
+    # Typed into the chat, the command is refused as well; talk about a path is not.
+    typed = f"/workspace {folder}"
+    refused("POST", f"{at}/chat", json={"message": typed})
+    chat = f"/ws/sessions/{sid}/creatures/mine/chat"
+    token = headers["Authorization"].split()[1]
+    with client.websocket_connect(f"{chat}?token={token}") as socket:
+        for content in (typed, [{"type": "text", "text": typed}]):
+            socket.send_json({"type": "input", "content": content})
+            answers = [socket.receive_json()]
+            while answers[-1]["type"] != "error":
+                answers.append(socket.receive_json())
+            assert answers[-1]["content"] == "this path belongs to the host's own data"
+            assert "user_input" not in {a["type"] for a in answers}
+        for content in (f"what is in {folder}?", f"/tmp/x is not {folder}"):
+            socket.send_json({"type": "input", "content": content})
+            while (answer := socket.receive_json())["type"] != "user_input":
+                assert "host's own data" not in str(answer)
+            assert answer["content"] == content
     refused("GET", f"{at}/changes", params={"root": folder})
     refused("GET", f"{at}/diff", params={"root": folder, "path": "notes.txt"})
     for base in ("/api/sessions", "/api/persistence/resume"):
@@ -264,7 +282,6 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     assert str(code.root) in paths and str(config) not in paths
     tree = ask("GET", f"{files}/tree", params={"root": str(config.parent)}).json()
     assert str(config) not in [entry["path"] for entry in tree["children"]]
-    token = headers["Authorization"].split()[1]
     agent.executor._working_dir = folder
     with client.websocket_connect(f"/ws/files/mine?token={token}") as socket:
         assert socket.receive_json()["type"] == "error"

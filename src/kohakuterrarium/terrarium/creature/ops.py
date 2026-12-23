@@ -584,6 +584,21 @@ def agent_command_inventory(agent: Any) -> dict[str, Any]:
     return build_command_inventory(agent).to_dict()
 
 
+def find_user_command(agent: Any, name: str) -> Any | None:
+    """Return the command a name or alias means on ``agent``.
+
+    The agent's live registry is first, so a declared override of a built-in holds.
+    """
+    lister = getattr(agent, "list_user_commands", None)
+    registry = lister() if callable(lister) else {}
+    if name in registry:
+        return registry[name]
+    for candidate in registry.values():
+        if name in (getattr(candidate, "aliases", None) or []):
+            return candidate
+    return get_builtin_user_command(name)
+
+
 async def agent_execute_command(
     agent: Any,
     command: str,
@@ -597,7 +612,7 @@ async def agent_execute_command(
 ) -> dict[str, Any]:
     """Run a slash command against ``agent`` with a trusted context.
 
-    Resolves a built-in first, then the agent's LIVE aggregated registry so
+    The agent's LIVE aggregated registry decides what a name means, so
     plugin-contributed commands (e.g. ``/goal``) are reachable over web/Lab.
     The trusted context DTO (service / engine / focused creature / principal /
     operator) rides in ``UserCommandContext.extra`` so Drive-aware commands can
@@ -605,23 +620,16 @@ async def agent_execute_command(
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
     Raises ``ValueError`` for an unknown command name.
     """
-    cmd = get_builtin_user_command(command)
-    if cmd is None:
-        lister = getattr(agent, "list_user_commands", None)
-        registry = lister() if callable(lister) else {}
-        cmd = registry.get(command)
-        if cmd is None:
-            cmd = next(
-                (
-                    candidate
-                    for candidate in registry.values()
-                    if command in (getattr(candidate, "aliases", None) or [])
-                ),
-                None,
-            )
+    cmd = find_user_command(agent, command)
     if cmd is None:
         raise ValueError(f"Unknown command: /{command}")
-    extra: dict[str, Any] = {"principal": principal, "is_operator": is_operator}
+    lister = getattr(agent, "list_user_commands", None)
+    extra: dict[str, Any] = {
+        "principal": principal,
+        "is_operator": is_operator,
+        "command_registry": lister() if callable(lister) else {},
+        "terminal": False,
+    }
     if service is not None:
         extra["service"] = service
     if engine is not None:
