@@ -40,8 +40,6 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
 )
 from kohakuterrarium.core.jobs.output import job_output
-from kohakuterrarium.core.notes.model import USER
-from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.naming import record_key
@@ -99,54 +97,6 @@ def agent_set_working_dir(agent: Any, new_path: str) -> str:
     if ws is None:
         raise RuntimeError("agent has no workspace helper")
     return ws.set(new_path)
-
-
-# ---------------------------------------------------------------------------
-# Scratchpad
-# ---------------------------------------------------------------------------
-
-
-def agent_scratchpad(agent: Any) -> dict[str, str]:
-    return agent.scratchpad.to_dict()
-
-
-def _save_scratchpad(agent: Any) -> None:
-    """Persist the scratchpad at once: no turn may follow that would do it."""
-    if getattr(agent, "_session_output", None) is not None:
-        agent.save_scratchpad()
-        return
-    store = getattr(agent, "session_store", None)
-    if store is None or not hasattr(store, "save_state"):
-        return
-    pad = agent.scratchpad
-    try:
-        store.save_state(
-            agent.config.name, scratchpad=pad.to_dict(), notes=pad.saved_entries()
-        )
-    except Exception as e:  # pragma: no cover - defensive
-        logger.warning(
-            "scratchpad snapshot persist skipped",
-            agent=getattr(getattr(agent, "config", None), "name", "?"),
-            error=str(e),
-            exc_info=True,
-        )
-
-
-def agent_patch_scratchpad(
-    agent: Any,
-    updates: dict[str, str | None],
-) -> dict[str, str]:
-    pad = agent.scratchpad
-    for key, value in updates.items():
-        if is_reserved_scratchpad_key(key):
-            raise ValueError(f"Reserved scratchpad key: {key}")
-        if value is None:
-            pad.delete(key, USER)
-        else:
-            pad.set_as(key, value, USER)
-    result = pad.to_dict()
-    _save_scratchpad(agent)
-    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1059,9 +1009,7 @@ __all__ = [
     "agent_list_modules",
     "agent_list_plugins",
     "agent_native_tool_inventory",
-    "agent_patch_scratchpad",
     "agent_plugin_inventory",
-    "agent_scratchpad",
     "agent_set_module_options",
     "agent_set_native_tool_options",
     "agent_set_plugin_options",

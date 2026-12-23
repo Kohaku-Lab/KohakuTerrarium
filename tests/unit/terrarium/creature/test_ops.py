@@ -13,8 +13,6 @@ import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
-from kohakuterrarium.core.notes.model import USER
-from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.modules.user_command.base import UserCommandResult
@@ -88,66 +86,6 @@ class TestPromptWorkingDir:
         out = co.agent_set_working_dir(ag, "/x")
         assert out == "/x"
         assert called["p"] == "/x"
-
-
-# ── scratchpad ─────────────────────────────────────────────────
-
-
-class TestScratchpad:
-    def test_scratchpad_reads(self):
-        ag = SimpleNamespace(scratchpad=Scratchpad())
-        ag.scratchpad.set("k", "v")
-        assert co.agent_scratchpad(ag) == {"k": "v"}
-
-    def test_patch_set_and_delete(self):
-        ag = SimpleNamespace(scratchpad=Scratchpad())
-        ag.scratchpad.set("old", "x")
-        out = co.agent_patch_scratchpad(ag, {"new": "v", "old": None})
-        assert out == {"new": "v"}
-        assert ag.scratchpad.notes.get("new").by == USER
-
-    def test_patch_reserved_key_raises(self):
-        ag = SimpleNamespace(scratchpad=Scratchpad())
-        with pytest.raises(ValueError, match="Reserved"):
-            co.agent_patch_scratchpad(ag, {"__reserved__": "x"})
-
-    def test_patch_persists_snapshot_to_session_store(self, tmp_path):
-        """A patch is in the file at once: no turn may follow that saves it."""
-        from kohakuterrarium.session.store import SessionStore
-
-        store = SessionStore(str(tmp_path / "g.kohakutr"))
-        store.init_meta(
-            session_id="g",
-            config_type="agent",
-            config_path="",
-            pwd="",
-            agents=["padkeeper"],
-        )
-        ag = SimpleNamespace(
-            scratchpad=Scratchpad(),
-            session_store=store,
-            config=SimpleNamespace(name="padkeeper"),
-        )
-        out = co.agent_patch_scratchpad(ag, {"recall": "kept"})
-        assert out == {"recall": "kept"}
-        # In-process the same store sees it immediately.
-        assert store.load_scratchpad("padkeeper") == {"recall": "kept"}
-        # A SEPARATE connection sees it WITHOUT the first store being
-        # closed — this is the resume path against a still-open worker
-        # store. This is the assertion that fails if the checkpoint is
-        # dropped.
-        fresh = SessionStore(str(tmp_path / "g.kohakutr"))
-        try:
-            assert fresh.load_scratchpad("padkeeper") == {"recall": "kept"}
-        finally:
-            fresh.close()
-        store.close()
-
-    def test_patch_without_session_store_is_noop_persist(self):
-        """No attached store → patch still mutates in-memory, never raises."""
-        ag = SimpleNamespace(scratchpad=Scratchpad(), session_store=None)
-        out = co.agent_patch_scratchpad(ag, {"k": "v"})
-        assert out == {"k": "v"}
 
 
 # ── triggers ───────────────────────────────────────────────────

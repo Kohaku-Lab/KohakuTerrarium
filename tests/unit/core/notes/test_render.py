@@ -4,6 +4,7 @@ from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.notes.model import (
     CODE,
     CREATURE,
+    EARLIER,
     USER,
     NoteChange,
     subagent_author,
@@ -11,7 +12,7 @@ from kohakuterrarium.core.notes.model import (
 from kohakuterrarium.core.notes.render import (
     END,
     PLAIN,
-    author,
+    author_name,
     block_budget,
     first_line,
     list_lines,
@@ -43,9 +44,9 @@ def test_a_title_says_who_changed_the_note_and_that_it_may_repeat_a_page():
     assert (
         "## a (last changed by the user, written after reading outside pages)\nx" in out
     )
-    assert author(note("a", "x", subagent_author("explore"))) == "sub-agent explore"
-    assert author(note("a", "x", CODE)) == "a program"
-    assert author(note("a", "x")) == ""
+    assert author_name(subagent_author("explore")) == "sub-agent explore"
+    assert author_name(CODE) == "a program"
+    assert author_name(CREATURE) == author_name(EARLIER) == ""
 
 
 def test_a_note_too_long_comes_by_its_beginning_the_next_by_name():

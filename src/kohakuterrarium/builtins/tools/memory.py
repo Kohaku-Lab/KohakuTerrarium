@@ -4,7 +4,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.notes.model import CREATURE, TOOL_NAME, subagent_author
-from kohakuterrarium.core.notes.render import author, list_lines
+from kohakuterrarium.core.notes.render import author_name, list_lines
 from kohakuterrarium.core.notes.store import NoteConflict
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.core.session import get_scratchpad
@@ -34,7 +34,7 @@ def caller(context: ToolContext | None) -> str:
 def conflict_result(conflict: NoteConflict) -> ToolResult:
     """Answer a write over a change the creature has not seen."""
     note = conflict.current
-    who = author(note) or "you"
+    who = author_name(note.by) or "you"
     return ToolResult(
         error=(
             f"Not saved: {who} changed note '{note.name}' after you last saw it. "

@@ -668,7 +668,6 @@ export default {
   "creatures.notInChannel": "不在此頻道中",
 
   "state.tab.drives": "驅動",
-  "state.tab.scratchpad": "草稿區",
   "state.noDrives": "此生物尚無驅動。",
   "state.noDrivesInGraph": "此圖尚無驅動。",
   "state.drivesUnavailable": "此節點未啟用驅動。",
@@ -679,8 +678,6 @@ export default {
   "state.tab.history": "歷史",
   "state.tab.compact": "壓縮",
   "state.loading": "載入中...",
-  "state.scratchpadEmpty": "草稿區是空的",
-  "state.scratchpadUnavailable": "草稿區僅在根與生物分頁中可用。",
   "state.searchHistory": "搜尋此工作階段...",
   "state.searching": "搜尋中...",
   "state.noHistoryResults": '找不到 "{query}" 的結果',

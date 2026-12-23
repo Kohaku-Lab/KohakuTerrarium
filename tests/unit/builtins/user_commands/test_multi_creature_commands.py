@@ -209,10 +209,10 @@ class TestChannels:
         assert "send" in result.output
 
 
-# ── /notes ───────────────────────────────────────────────────────────
+# ── /memory ──────────────────────────────────────────────────────────
 
 
-class TestNotes:
+class TestMemory:
     @pytest.mark.asyncio
     async def test_a_creature_without_session_state_is_an_error(self):
         c = _FakeCreature(creature_id="c1", name="alice")
@@ -233,9 +233,38 @@ class TestNotes:
         c.agent.session.scratchpad.set("skills.enabled", "{}")
 
         out = (await command.execute("", ctx)).output
-        assert out == f"## budget (the user)\n300 EUR\n\n## plan\n{long}"
+        assert out == f"## budget (you)\n300 EUR\n\n## plan\n{long}"
         assert (await command.execute(" plan ", ctx)).output == long
         assert "no note 'x'" in (await command.execute("x", ctx)).error
+
+    @pytest.mark.asyncio
+    async def test_the_user_sets_and_deletes_notes(self):
+        c = _FakeCreature(creature_id="c1", name="alice")
+        c.agent.session = Session(key="memory")
+        c.agent.scratchpad = c.agent.session.scratchpad
+        notes, command = c.agent.scratchpad.notes, MemoryCommand()
+
+        async def run(text):
+            return await command.execute(text, _ctx(agent=c.agent))
+
+        assert (await run('set "my plan" one\n  two')).success
+        note = notes.get("my plan")
+        assert (note.text, note.by) == ("one\n  two", USER)
+        assert (await run('"my plan"')).output == "one\n  two"
+        assert "What should 'x' say" in (await run("set x")).error
+        assert "usage: /memory delete" in (await run("delete")).error
+        assert "no note 'x'" in (await run("delete x")).error
+        assert (await run("set __x__ y")).error
+
+        assert (await run("delete my")).error and notes.get("my plan")
+        assert (await run('delete "my plan"')).success
+        assert notes.current() == {}
+
+        c.agent.scratchpad.set("skills.enabled", "{}")
+        for name in ("a", "b"):
+            notes.write(name, name, CREATURE)
+        assert (await run("clear")).output == "Deleted 2 notes"
+        assert (notes.current(), c.agent.scratchpad.get("skills.enabled")) == ({}, "{}")
 
     def test_the_former_names_still_reach_it(self):
         for name in ("memory", "scratchpad", "pad"):

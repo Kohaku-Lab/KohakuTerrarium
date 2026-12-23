@@ -8,7 +8,7 @@ from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 
 def entry(cid, privileged=False, busy=False, running=True):
     view = SimpleNamespace(name=cid, usage=Usage(), jobs={}, queued_count=0)
-    agent = SimpleNamespace(_running=running, busy=busy)
+    agent = SimpleNamespace(_running=running, busy=busy, remote_notes=[])
     creature = SimpleNamespace(
         creature_id=cid, is_privileged=privileged, agent=agent, graph_id="g"
     )

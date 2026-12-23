@@ -1,0 +1,47 @@
+"""Read and change the memory of a creature."""
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.terrarium.service.service import TerrariumService
+
+router = APIRouter()
+
+
+class NoteWrite(BaseModel):
+    """One note as the user leaves it; without ``text`` it is deleted.
+
+    ``base`` is the ``change_id`` of the note the user edited, empty for a new
+    one. Without it the note is replaced whatever it says.
+    """
+
+    name: str
+    text: str | None = None
+    base: str | None = None
+
+
+@router.get("/{session_id}/creatures/{creature_id}/memory")
+async def read_memory(
+    session_id: str,
+    creature_id: str,
+    service: TerrariumService = Depends(get_service),
+):
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    return await service.node_call("memory.read", {"creature_id": cid}, creature=cid)
+
+
+@router.put("/{session_id}/creatures/{creature_id}/memory")
+async def write_memory(
+    session_id: str,
+    creature_id: str,
+    req: NoteWrite,
+    service: TerrariumService = Depends(get_service),
+):
+    cid = await resolve_creature_id(service, creature_id, session_id)
+    args = {"creature_id": cid, **req.model_dump()}
+    try:
+        return await service.node_call("memory.write", args, creature=cid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))

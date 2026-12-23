@@ -13,7 +13,7 @@ from kohakuterrarium.core.notes.model import (
 )
 from kohakuterrarium.core.notes.render import (
     PLAIN,
-    author,
+    author_name,
     block_budget,
     first_line,
     render_block,
@@ -85,7 +85,7 @@ def _budget(agent: Any) -> int:
 
 
 def _change_slip(change: NoteChange, budget: int) -> Slip:
-    who = author(change)
+    who = author_name(change.by)
     head = f"[{who[:1].upper()}{who[1:]} changed your memory."
     meta: dict[str, Any] = {"name": change.name, "where": "session"}
     key = f"{_CHANGE_KEY}{change.name}"

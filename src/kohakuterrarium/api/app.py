@@ -150,6 +150,9 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     ctl as sessions_creatures_ctl,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    memory as sessions_creatures_memory,
+)
+from kohakuterrarium.api.routes.sessions_v2.creatures import (
     model as sessions_creatures_model,
 )
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
@@ -923,6 +926,9 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     )
     app.include_router(
         sessions_creatures_chat.router, prefix="/api/sessions", tags=["sessions"]
+    )
+    app.include_router(
+        sessions_creatures_memory.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         sessions_creatures_state.router, prefix="/api/sessions", tags=["sessions"]

@@ -687,7 +687,6 @@ export default {
   "creatures.notInChannel": "Not in this channel",
 
   "state.tab.drives": "Drives",
-  "state.tab.scratchpad": "Scratchpad",
   "state.tab.history": "History",
   "state.tab.compact": "Compaction",
   "state.noDrives": "No drives for this creature yet.",
@@ -698,8 +697,6 @@ export default {
   "state.drivesScope.mine": "this creature",
   "state.drivesScope.graph": "whole graph",
   "state.loading": "Loading...",
-  "state.scratchpadEmpty": "Scratchpad is empty",
-  "state.scratchpadUnavailable": "Scratchpad is only available for root and creature tabs.",
   "state.searchHistory": "Search this session...",
   "state.searching": "Searching...",
   "state.noHistoryResults": 'No results for "{query}"',
@@ -778,7 +775,7 @@ export default {
   "layout.panelDesc.jobs": "Model, context usage, and running jobs.",
   "layout.panelDesc.settings": "Per-instance settings.",
   "layout.panelDesc.creatureState":
-    "Drives, scratchpad, history search, and compaction for the focused creature.",
+    "Drives, memory, history search, and compaction for the focused creature.",
   "layout.panelDesc.creatures": "Graph members and channels for a multi-creature session.",
   "layout.panelDesc.canvas": "Pages and images the creature made.",
   "layout.panelDesc.debug": "Runtime logs and diagnostics.",

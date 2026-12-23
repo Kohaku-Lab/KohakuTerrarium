@@ -2424,6 +2424,8 @@ const _chatStoreOptions = {
     messagesByTab: {},
     /** @type {Record<string, Record<string, object>>} Per-tab inline ``<ui>`` block state by ``turn:branch:block`` */
     inlineUiStateByTab: {},
+    /** @type {number} Grows whenever a creature's memory may say something else. */
+    memoryRevision: 0,
     /** @type {string | null} */
     activeTab: null,
     /** @type {string | null} The conversation beside the active one, see chatSecondTab.js. */
@@ -2803,7 +2805,7 @@ const _chatStoreOptions = {
     },
     /** Active creature target for per-creature endpoints. Returns the
      *  active tab name when the user is on a creature tab (not a
-     *  channel tab). Used by side panels (scratchpad, env, …) to
+     *  channel tab). Used by side panels (memory, env, …) to
      *  route to the correct creature within the session. */
     terrariumTarget: (state) => {
       const tab = state.activeTab
@@ -3875,6 +3877,10 @@ const _chatStoreOptions = {
         // Accumulate the turn's raw stream text before any branch-view
         // gating drops frames from the displayed message list. Bounded by
         // the accumulator ceiling — no full-response second copy is kept.
+        // Another turn or branch may leave other notes in memory.
+        if (data.type === "processing_start" || data.type === "processing_end") {
+          this.memoryRevision += 1
+        }
         if (data.type === "processing_start") {
           this._attentionStreamTextByTab[source] = ""
         } else if (data.type === "text" && typeof data.content === "string") {
@@ -4456,6 +4462,11 @@ const _chatStoreOptions = {
         this.tokenUsage[source]
       ) {
         this.tokenUsage[source] = { ...this.tokenUsage[source], lastPrompt: data.context_tokens }
+      }
+
+      if (at === "note_changed") {
+        this.memoryRevision += 1
+        return
       }
 
       if (at === "assistant_reasoning") {
@@ -6052,6 +6063,7 @@ const _chatStoreOptions = {
      *     right value.
      */
     async _resyncHistory(tab = this.activeTab, options = {}) {
+      this.memoryRevision += 1
       const hostId = this._instanceHostId
       const hostCurrent = () =>
         hostId === this._instanceHostId && hostId === useHostsStore().activeHostId

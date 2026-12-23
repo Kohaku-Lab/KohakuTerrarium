@@ -47,10 +47,11 @@ def test_the_cell_in_a_sentence(here, row, column, said):
 
 
 def test_a_cell_is_told_as_its_channel_and_its_creature(here):
-    here.entries["coder"].agent.scratchpad = SimpleNamespace(to_dict=lambda: {"k": 1})
+    here.entries["coder"].agent.remote_notes = [{"name": "plan", "text": "one\ntwo"}]
     team = read(here)
     told = about(here, team, Spot("channel:review", "coder"))
-    assert [title for title, _ in told] == ["# review", "coder", "Scratchpad"]
+    assert [title for title, _ in told] == ["# review", "coder", "Memory"]
+    assert told[2][1] == [("plan", "one")]
     assert told[0][1] == [("sends", "coder"), ("listens", "kid")]
     facts = dict(told[1][1])
     assert (facts["sends"], facts["listens"]) == ("#review", "nobody")

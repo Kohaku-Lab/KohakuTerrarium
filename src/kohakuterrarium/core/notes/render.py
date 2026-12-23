@@ -6,6 +6,7 @@ from datetime import datetime
 from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.notes.model import (
     CREATURE,
+    EARLIER,
     USER,
     NoteChange,
 )
@@ -37,20 +38,20 @@ def first_line(text: str) -> str:
     return line if len(line) <= _LINE_CHARS else f"{line[:_LINE_CHARS]}..."
 
 
-def author(change: NoteChange) -> str:
-    """Who last changed a note, empty for the creature itself."""
-    if change.by == CREATURE:
+def author_name(by: str) -> str:
+    """Who made a change, in words; empty for the creature itself."""
+    if by in (CREATURE, EARLIER):
         return ""
-    if change.by == USER:
+    if by == USER:
         return "the user"
-    if change.by.startswith("subagent:"):
-        return f"sub-agent {change.by.partition(':')[2]}"
+    if by.startswith("subagent:"):
+        return f"sub-agent {by.partition(':')[2]}"
     return "a program"
 
 
 def _title(note: NoteChange) -> str:
     facts = []
-    if who := author(note):
+    if who := author_name(note.by):
         facts.append(f"last changed by {who}")
     if note.after_web:
         facts.append("written after reading outside pages")

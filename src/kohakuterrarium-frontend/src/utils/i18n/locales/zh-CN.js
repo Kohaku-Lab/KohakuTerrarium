@@ -698,7 +698,6 @@ export default {
   "creatures.notInChannel": "不在此频道中",
 
   "state.tab.drives": "驱动",
-  "state.tab.scratchpad": "草稿区",
   "state.noDrives": "此智能体尚无驱动。",
   "state.noDrivesInGraph": "此图尚无驱动。",
   "state.drivesUnavailable": "此节点未启用驱动运行时。",
@@ -709,8 +708,6 @@ export default {
   "state.tab.history": "历史",
   "state.tab.compact": "压缩",
   "state.loading": "加载中...",
-  "state.scratchpadEmpty": "草稿区是空的",
-  "state.scratchpadUnavailable": "草稿区仅在根与智能体分页中可用。",
   "state.searchHistory": "搜索此会话...",
   "state.searching": "搜索中...",
   "state.noHistoryResults": '找不到 "{query}" 的结果',

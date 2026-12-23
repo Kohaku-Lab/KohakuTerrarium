@@ -60,6 +60,10 @@ from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
 )
+from kohakuterrarium.terrarium.creature.memory import (
+    agent_patch_scratchpad as _agent_patch_scratchpad,
+    agent_scratchpad as _agent_scratchpad,
+)
 from kohakuterrarium.terrarium.creature.ops import (
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
@@ -68,8 +72,6 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_list_modules as _agent_list_modules,
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
-    agent_patch_scratchpad as _agent_patch_scratchpad,
-    agent_scratchpad as _agent_scratchpad,
     agent_set_module_options as _agent_set_module_options,
     agent_set_native_tool_options as _agent_set_native_tool_options,
     agent_set_working_dir as _agent_set_working_dir,
