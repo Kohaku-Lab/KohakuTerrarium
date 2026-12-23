@@ -26,6 +26,7 @@ from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
+from kohakuterrarium.api.auth.engine_pool import user_data_dir
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.ext import (
@@ -112,6 +113,11 @@ def _raise(exc: Exception) -> None:
     raise HTTPException(status_code=status, detail={"error": code, "message": message})
 
 
+def _account_dir(user: User | None) -> str | None:
+    folder = user_data_dir(user.id if user else None)
+    return str(folder) if folder else None
+
+
 def _context(
     conn: HTTPConnection, user: User | None, resolved: PackageOwner | CreatureOwner
 ) -> UICallContext:
@@ -122,6 +128,7 @@ def _context(
         creature_id=resolved.creature_id,
         multi_user=get_auth_config(conn).multi_user_enabled,
         is_admin=caller_is_admin(conn, user),
+        account_dir=_account_dir(user),
     )
 
 
