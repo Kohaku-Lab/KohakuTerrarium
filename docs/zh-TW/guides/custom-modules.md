@@ -119,6 +119,17 @@ class LookupTool(BaseTool):
 
 這樣的類別只透過 `ToolContext.resolve_path` 存取檔案，並在 `path_arguments` 中宣告。子類別需要自己宣告。
 
+### 需要 UI 渲染器的工具
+
+只有在用戶端能畫出它的介面時才有意義的工具（`kt.app` 這類元件渲染器，或套件自己的 renderer id），用 `requires_renderers` 宣告：
+
+```python
+class ShowBoardTool(BaseTool):
+    requires_renderers = frozenset({"mypkg.board"})
+```
+
+沒有任何連著的輸出回報全部列出的 renderer 時，模型看不到這個工具：原生工具 schema 與提示詞裡所有列出工具的區段（`## Available Functions`、`## Function Documentation`、`## Tool guidance`、`{{ tools }}`）都不含它。用戶端連上或離開而使可見的工具改變時，system prompt 會重建；一輪進行中時等到下一次 LLM 請求才重建。工具一直保持註冊，所以恰好在離開時送出的呼叫仍會到達它；那時請回傳文字內容。
+
 ### 工具結果裡的媒體
 
 回傳 `ImagePart` / `FilePart` 媒體的工具，可用

@@ -148,7 +148,7 @@ The aggregator appends tool-list, framework hints, env info, and `CLAUDE.md` aut
 - `tool_doc_mode: standard` (default): tools reach the model as a name, a one-line description, and a parameter schema. The controller loads full docs on demand with the `info` tool.
 - `tool_doc_mode: full`: every tool's usage tier is inlined upfront (larger prompt, fewer round-trips). Set `doc_mode: full` on a single `tools:` entry to pay it for one tool only.
 
-Use `dynamic` unless you want a fixed, auditable prompt.
+Use `standard` unless you want every tool documented in the prompt itself.
 
 Procedural skills are separate from tool docs. Discovered package skills default
 disabled until the creature opts them in with `skills:`; the prompt only gets a
@@ -341,7 +341,7 @@ These are how the agent reads streaming tool output, looks up docs it didn't mem
 
 ## User commands
 
-Slash commands the *user* types at the CLI/TUI prompt. Built-ins:
+Slash commands the *user* types at the CLI/TUI prompt. The most used ones ([all of them](../reference/builtins.md#user-commands)):
 
 | Command | Alias | Effect |
 |---|---|---|
@@ -350,7 +350,7 @@ Slash commands the *user* types at the CLI/TUI prompt. Built-ins:
 | `/clear` | | Clear conversation |
 | `/model [name]` | `/llm` | List or switch LLM profile |
 | `/compact` | | Manual compaction |
-| `/regen` | `/regenerate` | Rerun last assistant turn |
+| `/regen` | `/regenerate`, `/retry` | Rerun last assistant turn |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | Manage lifecycle plugins |
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | Manage procedural skills |
 | `/<skill-name> [args]` | (none) | Direct user-invoke path for an enabled skill |
@@ -358,8 +358,8 @@ Slash commands the *user* types at the CLI/TUI prompt. Built-ins:
 
 Custom user commands live under `builtins/user_commands/` or ship inside packages. Authoring: [Custom Modules](custom-modules.md).
 
-`/model` now prefers canonical provider-qualified names, so in mixed-backend
-installs `codex/gpt-6-sol` and `openai/gpt-5.4` are the least ambiguous forms.
+`/model` takes a provider-qualified name such as `codex/gpt-6-sol` or
+`openai/gpt-5.4`; with several providers set up this is the unambiguous form.
 
 ## Input and output
 

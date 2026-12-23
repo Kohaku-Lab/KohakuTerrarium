@@ -100,7 +100,7 @@ unchanged data costs a 304 with no body, and backs off (10 minutes,
 doubling, up to a day) while it is unreachable; a manual catalog refresh can
 recheck after an hour. The request carries no provider credentials, and if
 the registry is unreachable the discovery waits at most ~30 seconds and
-then behaves exactly as before.
+then uses the values of the endpoint.
 
 A saved preset is identified by `provider/name`. When a catalog suggestion
 has the same name as your preset, switching uses your preset's model and
@@ -139,8 +139,7 @@ After `kt login codex`, select `codex/gpt-6.2-sol`, `codex/gpt-6.2-astra`,
 through the Codex model catalog: their default and selectable reasoning
 levels follow the catalog (for example GPT-6.3 Astra defaults to `low` and
 offers `persistent`), and you first save the model from the catalog's model
-list before it can be selected as `codex/<model>`; a preset you saved
-earlier keeps working unchanged. Speed options (fast/ultrafast) follow
+list before it can be selected as `codex/<model>`. Speed options (fast/ultrafast) follow
 [models.dev](https://models.dev), which marks these modes experimental;
 normal stays the default. A
 discovered model's `context_window` is
@@ -163,8 +162,8 @@ KT's compaction threshold. The presets record the 1M window as
 GPT-6 presets expose low through max reasoning.
 These are subscription controls, separate from direct OpenAI API settings.
 
-Existing aliases such as `sol` continue to resolve to their previous models;
-use the explicit provider/model identifiers to select the new presets.
+Aliases such as `sol` point to earlier models; use the explicit provider/model
+identifiers to select these presets.
 
 ### Daybreak Blue through Codex OAuth
 
@@ -267,8 +266,7 @@ In the web and desktop GUI:
   Explicit creature options and plugin enablement take precedence.
 
 Global defaults never change existing, resumed, or forked sessions. Session edits
-update only the selected creature and supplied fields. Other settings keep their
-existing behavior. Defaults configure available components; they do not add tools
+update only the selected creature and supplied fields. Defaults configure available components; they do not add tools
 or install plugins. The global catalog lists configurable built-in tools and
 discovered plugins; session settings also include loaded configurable custom tools.
 
@@ -280,7 +278,7 @@ The Rich CLI also offers `/module edit web_search` and `/module edit web_fetch`.
 Search accepts `max_results` (1–50), `need_content`, and
 optional `ori_question` (1–128 characters). Its optional `localization` setting
 is an IP address, not a region code. Fetch accepts `max_length` (1–100000).
-The default Fetch backend remains `auto` (the existing extractor chain).
+The default Fetch backend is `auto` (a chain of extractors).
 `fallback: auto` explicitly enables that chain after transient DeepSeek failures;
 policy refusals and missing-page errors do not trigger it.
 
@@ -299,9 +297,7 @@ tools:
 ```
 
 The search selector also includes `gpt-6-sol`, `gpt-6-luna`, and
-`gpt-6-astra`, alongside the existing 5.x choices. Its default remains
-`gpt-5.6-luna`; adding presets does not switch an existing creature's search
-backend or model.
+`gpt-6-astra`, and the 5.x models. Its default is `gpt-5.6-luna`.
 
 Custom (local module):
 
@@ -396,8 +392,7 @@ the parent's model through an isolated provider; providers unable to create a
 distinct instance are rejected. Service presets retain
 `default_plugins: ["auto-compact"]`, `turn_budget: [40, 60]`, and
 `tool_call_budget: [75, 100]`. See [Sub-agents](sub-agents.md) for limits and the
-`/btw` open/continue/stop commands. The existing `/fork` session-copy command is
-unchanged.
+`/btw` open/continue/stop commands. `/fork` is something else: it copies the session.
 
 For YAML-only specialists, use `type: custom` without `module`/`config` and put
 `SubAgentConfig` fields directly in the entry:
