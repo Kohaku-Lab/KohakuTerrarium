@@ -2,6 +2,7 @@
 
 import asyncio
 
+from kohakuterrarium.studio.identity.ui_prefs import save_prefs
 from kohakuterrarium.terrarium.service.direct import question_of
 from tests.helpers.waiting import wait_until
 
@@ -63,3 +64,17 @@ async def test_a_project_is_there_with_its_first_session(desk, tmp_path):
     await desk("kt_start", task="count", title="Count", project=folder)
     found = (await desk("kt_look", at="projects")).text
     assert f"newcomer: {folder}, 1 sessions" in found
+
+
+async def test_a_user_who_asks_about_kt_gets_the_page_and_the_value(desk):
+    save_prefs({"kt-locale": "en"})
+    creature = await desk.life.creature("helper", "Old work")
+    await creature.agent.run("hello")
+    found = (await desk("kt_look", at="guide", search="where are my old sessions")).text
+    assert "guide/NAME" in found and "Now: 1 there, in " in found
+    page = (await desk("kt_look", at="guide/sessions")).text
+    assert page.startswith("# Sessions") and "(/?open=history)" in page
+    assert "sessions: " in (await desk("kt_look", at="settings", search="old")).text
+    ghost = await desk("kt_look", at="guide/ghost")
+    assert ghost.failed and "No page is called 'ghost'" in ghost.text
+    assert (await desk("kt_look", at="settings/ghost")).failed

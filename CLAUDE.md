@@ -598,7 +598,8 @@ src/kohakuterrarium/
 │   ├── attach/               # attach policies, I/O streams, pty/, workspace/
 │   ├── node/                 # what runs where the creature lives; code that touches an engine
 │   ├── manage/               # the operations (kt_look, kt_start, kt_send, ...) and news of
-│   │                         #   whoever manages a whole KT: gems/ and symbionts/
+│   │                         #   whoever manages a whole KT: gems/ and symbionts/; know/ = the
+│   │                         #   documentation and every group of settings, for their user
 │   ├── gems/                 # Gems: creatures that wake by themselves and look after KT
 │   └── symbionts/            # agents outside KT that manage it through kt-link
 │
