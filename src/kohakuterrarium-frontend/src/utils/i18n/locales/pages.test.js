@@ -43,7 +43,10 @@ import InstallConfirmModal from "@/components/panels/catalog/InstallConfirmModal
 import InstallFromSourceModal from "@/components/panels/catalog/InstallFromSourceModal.vue"
 import InstalledPackagesAccordion from "@/components/panels/catalog/InstalledPackagesAccordion.vue"
 import SourceListSettings from "@/components/panels/catalog/SourceListSettings.vue"
-import QrScanner from "@/components/host-picker/QrScanner.vue"
+import AdminTokenModal from "@/components/auth/AdminTokenModal.vue"
+import LoginPane from "@/components/auth/LoginPane.vue"
+import AddHost from "@/components/hosts/add/AddHost.vue"
+import HostRow from "@/components/hosts/list/HostRow.vue"
 import NewTabMenu from "@/components/shell/NewTabMenu.vue"
 import TabItem from "@/components/shell/TabItem.vue"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
@@ -149,7 +152,13 @@ const PAGES = [
   [ConversationMessage, { message: { role: "compact", round: 2, messagesCompacted: 4 } }],
   [ConversationMessage, { message: { role: "compact", status: "running" } }],
   [ConversationMessage, { message: { role: "compact", status: "skipped" } }],
-  [QrScanner, {}],
+  [AdminTokenModal, {}],
+  [LoginPane, { cancellable: true }],
+  [AddHost, {}],
+  ...["ok", "token", "login", "unreachable", "mixed"].map((status) => [
+    HostRow,
+    { host: { id: null, url: "" }, answer: { status }, active: true },
+  ]),
   [NewTabMenu, {}],
   [ConfirmStopDialog, { instance: { id: "1", config_name: "@@", type: "@@" } }],
   [StatsTab, { tab: {} }],

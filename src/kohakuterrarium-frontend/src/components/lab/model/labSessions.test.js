@@ -2,14 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { buildGraphModel } from "@/utils/graph/data/model"
 
-import {
-  TILE,
-  TILE_LEVELS,
-  buildSessions,
-  sessionStatus,
-  tileColumns,
-  tileLevel,
-} from "./labSessions"
+import { TILE, buildSessions, graphHeights, sessionStatus, tileColumns } from "./labSessions"
 
 const creature = (id, extra = {}) => ({
   creature_id: id,
@@ -61,29 +54,24 @@ describe("lab sessions", () => {
     expect(sessionStatus([])).toBe("stopped")
   })
 
-  it("derives each level's tile height from the parts it shows", () => {
-    const { head, summary, line, graph } = TILE
-    expect(TILE_LEVELS).toEqual(["full", "brief", "compact"])
-    expect(TILE.height).toEqual({
-      full: head + summary + graph + 2,
-      brief: head + summary + 2,
-      compact: head + line + 2,
-    })
+  it("fits as many columns as the grid", () => {
+    const w = 3 * TILE.minWidth + 2 * TILE.gap
+    expect([w, w - 1, 10].map(tileColumns)).toEqual([3, 2, 1])
   })
 
-  it("picks the richest level whose rows all fit the region's height", () => {
-    const w = 3 * TILE.minWidth + 2 * TILE.gap
-    expect(tileColumns(w)).toBe(3)
-    expect(tileColumns(w - 1)).toBe(2)
-    expect(tileColumns(10)).toBe(1)
-    const rows = (n, level) => n * TILE.height[level] + (n - 1) * TILE.gap
-    expect(tileLevel(6, w, rows(2, "full"))).toBe("full")
-    expect(tileLevel(6, w, rows(2, "full") - 1)).toBe("brief")
-    expect(tileLevel(7, w, rows(2, "full"))).toBe("brief")
-    expect(tileLevel(7, w, rows(3, "brief"))).toBe("brief")
-    expect(tileLevel(7, w, rows(3, "brief") - 1)).toBe("compact")
-    expect(tileLevel(40, w, 100)).toBe("compact")
-    expect(tileLevel(0, w, 1)).toBe("full")
-    expect(tileLevel(3, 0, 0)).toBe("full")
+  it("gives a creature alone a low graph, except in a row with a team", () => {
+    const solo = { size: 1, channels: [] }
+    const team = { size: 3, channels: [] }
+    const wired = { size: 1, channels: [{}] }
+    const { graph, graphLow } = TILE
+    expect(graphHeights([solo, team, solo, solo, solo], 2)).toEqual([
+      graph,
+      graph,
+      graphLow,
+      graphLow,
+      graphLow,
+    ])
+    expect(graphHeights([solo, wired], 1)).toEqual([graphLow, graph])
+    expect(graphHeights([], 3)).toEqual([])
   })
 })

@@ -3,8 +3,12 @@
 from typing import Any
 
 from kohakuterrarium.studio.identity.module_defaults import load_defaults
-from kohakuterrarium.studio.setup.approvals import decide
-from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.studio.setup.approvals import decide, gate_defaults
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.service import (
+    LocalTerrariumService,
+    TerrariumService,
+)
 
 
 def session_defaults(watched: bool) -> dict[str, Any]:
@@ -15,6 +19,12 @@ def session_defaults(watched: bool) -> dict[str, Any]:
     if watched:
         decide()
     return load_defaults(watched=watched)
+
+
+async def ask_first(engine: Terrarium, creature_id: str) -> None:
+    """Give a creature that a person added by hand the approvals of this install."""
+    service = LocalTerrariumService(engine)
+    await initialize_modules(service, creature_id, gate_defaults())
 
 
 async def initialize_modules(

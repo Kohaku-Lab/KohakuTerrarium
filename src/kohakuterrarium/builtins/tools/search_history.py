@@ -68,6 +68,7 @@ def _window_side(args: dict[str, Any], name: str, default: int) -> int:
 class SearchHistoryTool(BaseTool):
     """Search recorded session events by keyword or semantic similarity."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

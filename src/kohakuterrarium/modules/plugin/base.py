@@ -75,6 +75,10 @@ class ToolVisibility:
         return self.allowed_tools is None or name in self.allowed_tools
 
 
+# environment key of the session state of plugins while nothing is saved
+_SHARED_STATE = "plugin_session_state"
+
+
 class PluginContext:
     """Expose host runtime state and safe helper operations to a loaded plugin."""
 
@@ -282,6 +286,30 @@ class PluginContext:
             return
         state[self._state_key(key)] = value
 
+    @property
+    def _shared_state(self) -> Any:
+        """Where state of the whole session is kept; in memory without a store."""
+        state = self._saved_state
+        environment = getattr(self._host_agent, "environment", None)
+        if state is not None or environment is None:
+            return state
+        held = environment.get(_SHARED_STATE)
+        if held is None:
+            held = {}
+            environment.register(_SHARED_STATE, held)
+        return held
+
+    def get_session_state(self, key: str) -> Any:
+        """Read plugin state that all creatures of the session share."""
+        state = self._shared_state
+        return None if state is None else state.get(f"plugin:{self._plugin_name}:{key}")
+
+    def set_session_state(self, key: str, value: Any) -> None:
+        """Write plugin state that all creatures of the session share."""
+        state = self._shared_state
+        if state is not None:
+            state[f"plugin:{self._plugin_name}:{key}"] = value
+
     def spawn_child_agent(
         self,
         config_path_or_dict: "str | dict[str, Any]",
@@ -369,6 +397,10 @@ class BasePlugin(UIOwnerMixin):
                 exc_info=True,
             )
         return self.get_options()
+
+    def turned_on_by_hand(self) -> None:
+        """A user switched this plugin on in a running creature; ``on_load`` follows."""
+        return None
 
     def refuses_disable(self) -> bool:
         """Whether a runtime request to disable this plugin must be refused."""

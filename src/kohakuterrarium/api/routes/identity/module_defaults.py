@@ -10,6 +10,7 @@ from kohakuterrarium.studio.identity.module_defaults import (
     list_defaults,
     patch_defaults,
 )
+from kohakuterrarium.studio.setup.approvals import default_changed
 from kohakuterrarium.utils.file.lock import FileLockBusy
 
 router = APIRouter()
@@ -34,7 +35,9 @@ def get_module_defaults():
 def update_module_defaults(module_type: str, name: str, req: ModuleDefaultsPatch):
     """Save one module without applying anything to existing sessions."""
     try:
-        return patch_defaults(module_type, name, req.values, enabled=req.enabled)
+        saved = patch_defaults(module_type, name, req.values, enabled=req.enabled)
+        default_changed(module_type, name, req.enabled)
+        return saved
     except KeyError as exc:
         raise HTTPException(404, "Unknown configurable module") from exc
     except FileLockBusy as exc:

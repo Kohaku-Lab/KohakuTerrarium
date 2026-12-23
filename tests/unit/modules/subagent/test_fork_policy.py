@@ -104,7 +104,7 @@ class ReplyRouter:
 
 
 @pytest.mark.asyncio
-async def test_permgate_private_approvals_live_options_and_missing_output(tmp_path):
+async def test_permgate_shared_approvals_live_options_and_missing_output(tmp_path):
     router = ReplyRouter("allow_session")
     host = SimpleNamespace(output_router=router, controller=object())
     parent = PluginManager()
@@ -116,21 +116,21 @@ async def test_permgate_private_approvals_live_options_and_missing_output(tmp_pa
     await gate.check({"path": "a"}, tool_name="read")
     await gate.check({"path": "b"}, tool_name="read")
     assert len(router.events) == 1
-    assert policy._session_approvals == set()
+    # What the sub-agent was allowed holds for its parent and later sub-agents.
+    await policy.pre_tool_execute({"path": "c"}, tool_name="read")
+    await ForkToolPolicy(parent).check({"path": "d"}, tool_name="read")
+    assert len(router.events) == 1
     assert policy._context is context
     assert policy._context.host_agent is host
 
     router.action = "deny"
-    with pytest.raises(PluginBlockError, match="blocked by user"):
-        await ForkToolPolicy(parent).check({"path": "a"}, tool_name="read")
     await gate.check({"url": "https://example.com"}, tool_name="web_fetch")
     policy.set_options({"gated_tools": ["read", "web_fetch"]})
     with pytest.raises(PluginBlockError, match="blocked by user"):
         await gate.check({"url": "https://example.com"}, tool_name="web_fetch")
-    assert policy._session_approvals == set()
     policy._context = None
     with pytest.raises(PluginBlockError, match="unavailable"):
-        await ForkToolPolicy(parent).check({}, tool_name="read")
+        await ForkToolPolicy(parent).check({}, tool_name="web_fetch")
     policy.set_options({"allowlist": ["read"]})
     await ForkToolPolicy(parent).check({}, tool_name="read")
 

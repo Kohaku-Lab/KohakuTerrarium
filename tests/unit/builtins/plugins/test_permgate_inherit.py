@@ -1,6 +1,7 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.plugins.permgate.inherit`."""
 
 from itertools import product
+from types import SimpleNamespace
 
 import pytest
 
@@ -8,6 +9,7 @@ from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 
 TOOLS = ("bash", "write", "read", "glob")
+READING = ("read", "glob")
 GATED = ([], ["*"], ["bash"], ["bash", "write"], ["*", "read"])
 ALLOWED = ([], ["bash"], ["write", "read"], ["bash", "write"])
 CONFIGS = [
@@ -18,13 +20,28 @@ CONFIGS = [
 
 def _asks(options):
     gate = PermGatePlugin(**options)
-    return {tool for tool in (*TOOLS, "other") if gate._gates_tool(tool)}
+    return {
+        name
+        for name in (*TOOLS, "other")
+        if gate._gates_tool(name, SimpleNamespace(changes_nothing=name in READING))
+    }
 
 
 @pytest.mark.parametrize("parent", CONFIGS)
 def test_a_child_asks_wherever_either_of_the_two_asks(parent):
     for own in CONFIGS:
         assert _asks(child_options(parent, own)) == _asks(parent) | _asks(own), own
+
+
+@pytest.mark.parametrize("parent", CONFIGS)
+def test_tools_that_change_nothing_pass_only_where_both_let_them(parent):
+    parent = {**parent, "skip_unchanging": True}
+    for own in CONFIGS:
+        skipping = {**own, "skip_unchanging": True}
+        asked = _asks(child_options(parent, skipping))
+        assert asked == _asks(parent) | _asks(skipping), own
+        for one, other in ((parent, own), (own, parent)):
+            assert _asks(child_options(one, other)) >= _asks(one) | _asks(other), own
 
 
 @pytest.mark.parametrize("parent", CONFIGS)

@@ -36,6 +36,7 @@ def build(
         "found": [source.view(lang) for source in sources.found] if sources else [],
         "other": [source.view(lang) for source in sources.other] if sources else [],
         "start": _start(lang),
+        "approvals": _approvals(lang),
         "defaults": {
             "creature": creature,
             "folder": str(folder),
@@ -101,6 +102,24 @@ def _start(lang: str) -> dict[str, Any]:
         "options": options,
         "package": start.STARTER_PACKAGE,
         "available": start.ready_made_available(),
+    }
+
+
+def _approvals(lang: str) -> dict[str, Any]:
+    """The question whether creatures ask, and what holds now."""
+    return {
+        "answered": approvals.answered(),
+        "chosen": "ask" if approvals.asks() else "free",
+        "title": message("approvals.title", lang),
+        "detail": message("approvals.detail", lang),
+        "options": [
+            {
+                "id": name,
+                "title": message(f"approvals.{name}.title", lang),
+                "detail": message(f"approvals.{name}.detail", lang),
+            }
+            for name in ("ask", "free")
+        ],
     }
 
 

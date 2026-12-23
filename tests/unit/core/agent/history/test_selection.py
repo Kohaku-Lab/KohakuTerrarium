@@ -42,7 +42,7 @@ class _PluginManager:
     def is_enabled(self, name):
         return name not in self._disabled
 
-    def enable(self, name):
+    def enable(self, name, *, by_hand=True):
         self._disabled.discard(name)
 
     def disable(self, name):

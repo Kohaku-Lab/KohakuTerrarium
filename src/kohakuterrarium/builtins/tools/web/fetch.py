@@ -53,6 +53,7 @@ _HOP_HOOKS = {"request": [_check_hop]}
 class WebFetchTool(BaseTool):
     """Return a web page as bounded Markdown using the best available backend."""
 
+    changes_nothing = True
     supports_background = True
     url_arguments = ("url",)
 

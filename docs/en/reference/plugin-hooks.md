@@ -151,9 +151,9 @@ approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
-The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy
-and existing parent approvals, but new approvals granted in a sub-agent run stay
-private to that run; they do not approve tools for the parent or for siblings.
+The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
+and "Always allow" counts for the whole session: parent, sub-agents and the other
+creatures of the graph.
 
 `copied_to_subagents = False` (default: `True`) keeps a plugin listed in the
 parent's `default_plugins` from being instantiated again in each sub-agent.

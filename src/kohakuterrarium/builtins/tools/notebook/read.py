@@ -47,6 +47,7 @@ def _int_arg(value: Any, default: int) -> int:
 class NotebookReadTool(BaseTool):
     """Read a Jupyter notebook as a concise cell listing."""
 
+    changes_nothing = True
     needs_context = True
     path_arguments = {"path": "read"}
 

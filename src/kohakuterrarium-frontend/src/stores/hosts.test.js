@@ -235,6 +235,37 @@ describe("hosts store — persistence", () => {
   })
 })
 
+describe("hosts store — the page's own server", () => {
+  it("keeps its tokens beside the hosts, in a form older pages read", () => {
+    const hosts = useHostsStore()
+    hosts.updateHost(null, { token: " t ", adminToken: "a" })
+    expect(hosts.activeHost).toBeNull()
+    expect(hosts.loginHost).toMatchObject({
+      id: null,
+      url: window.location.origin,
+      token: "t",
+      adminToken: "a",
+    })
+    const saved = JSON.parse(storage.get("kt.hosts.v1"))
+    expect(saved).toEqual({
+      schema: 2,
+      hosts: [],
+      activeHostId: null,
+      page: { token: "t", adminToken: "a" },
+    })
+    setActivePinia(createPinia())
+    expect(useHostsStore().activeToken).toBe("t")
+    hosts.setActive(hosts.addHost({ name: "X", url: "http://kt", token: "far" }))
+    expect([hosts.loginHost.token, hosts.activeAdminToken]).toEqual(["far", ""])
+  })
+
+  it("has no tokens after a page that did not know them", () => {
+    storage.set("kt.hosts.v1", JSON.stringify({ schema: 2, hosts: [], activeHostId: null }))
+    setActivePinia(createPinia())
+    expect(useHostsStore().page).toEqual({ token: "", adminToken: "" })
+  })
+})
+
 describe("hosts store — L3 admin token", () => {
   it("addHost stores adminToken when supplied", () => {
     const store = useHostsStore()

@@ -46,7 +46,9 @@ def connected(state: SetupState) -> bool:
 
 def needed(state: SetupState) -> bool:
     """Whether setup opens by itself."""
-    return not (state.dismissed or connected(state) or any_saved_session())
+    if state.dismissed or state.first_answer or connected(state):
+        return False
+    return state.begun or not any_saved_session()
 
 
 __all__ = ["connected", "needed", "own_creature", "usable_model"]

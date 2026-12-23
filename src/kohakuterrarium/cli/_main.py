@@ -23,6 +23,8 @@ from kohakuterrarium.cli.auth import login_cli
 from kohakuterrarium.cli.config.config import add_config_subparser, config_cli
 from kohakuterrarium.cli.doctor import add_doctor_subparser, dispatch_doctor
 from kohakuterrarium.cli.entry.cli import main as cli_door
+from kohakuterrarium.cli.entry.follow import run_and_follow
+from kohakuterrarium.cli.entry.start import main as start_cli
 from kohakuterrarium.cli.entry.tui import main as tui_door
 from kohakuterrarium.cli.entry.ui import main as ui_door
 from kohakuterrarium.cli.drive import add_drive_subparser, drive_cli
@@ -47,7 +49,6 @@ from kohakuterrarium.cli.packages import (
     update_cli,
 )
 from kohakuterrarium.cli.resume import resume_cli
-from kohakuterrarium.terrarium.engine.cli.ktui_support import take_next_session
 from kohakuterrarium.cli.run import TASK_BACKGROUND_WAIT, run_agent_cli
 from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
@@ -564,32 +565,26 @@ def _dispatch_run(args: argparse.Namespace) -> int:
     except OSError as exc:
         print(f"Error: cannot read the task: {exc}", file=sys.stderr)
         return 2
-    code = run_agent_cli(
-        agent_path,
-        args.log_level,
-        session=session,
-        io_mode=args.mode,
-        llm=args.llm,
-        log_stderr=args.log_stderr,
-        extra_creatures=extra_creatures,
-        extra_channels=list(getattr(args, "add_channels", None) or []),
-        task=task,
-        task_timeout=getattr(args, "task_timeout", None),
-        task_background_wait=args.task_background_wait,
-        task_foreground=bool(getattr(args, "task_foreground", False)),
-    )
-    # ktui's /resume picked a session to continue with
-    following = take_next_session()
-    if following:
-        return resume_cli(
-            following,
-            None,
+
+    def start() -> int:
+        return run_agent_cli(
+            agent_path,
             args.log_level,
+            session=session,
             io_mode=args.mode,
             llm=args.llm,
             log_stderr=args.log_stderr,
+            extra_creatures=extra_creatures,
+            extra_channels=list(getattr(args, "add_channels", None) or []),
+            task=task,
+            task_timeout=getattr(args, "task_timeout", None),
+            task_background_wait=args.task_background_wait,
+            task_foreground=bool(getattr(args, "task_foreground", False)),
         )
-    return code
+
+    return run_and_follow(
+        start, llm=args.llm, log_level=args.log_level, log_stderr=args.log_stderr
+    )
 
 
 def _dispatch_attach(args: argparse.Namespace) -> int:
@@ -738,11 +733,9 @@ def main() -> int:
         print(format_version_report(verbose=args.verbose))
         return 0
 
-    # No command given: launch desktop app (used by Briefcase and double-click)
     if not args.command:
-        mark_startup("dispatch_selected", surface="desktop", command="desktop")
-        launch_desktop_app(log_level="INFO")
-        return 0
+        mark_startup("dispatch_selected", surface="ktui", command="start")
+        return start_cli(parser.print_help)
 
     handler = COMMANDS.get(args.command)
     if handler:
