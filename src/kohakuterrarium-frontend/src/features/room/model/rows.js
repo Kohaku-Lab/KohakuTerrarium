@@ -1,9 +1,13 @@
 /** What the page reads from the rows of a channel (see `chat/store/channelRow.js`). */
 
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
 
 const PAUSE_MS = 25 * 60 * 1000
 const QUOTE_CHARS = 160
+const INLINE_UI = "[inline UI]"
+// A fence is matched first, so the `<ui>` of an example stays.
+const UI_IN_LINE = /((`{3,}|~{3,})[\s\S]*?(?:\2|$))|<ui(?=[\s>/])[\s\S]*?(?:<\/ui>|$)/g
 
 /** The channel a conversation key names, or "" for a creature's conversation. */
 export const channelOf = (tabKey) => (tabKey?.startsWith("ch:") ? tabKey.slice(3) : "")
@@ -62,9 +66,24 @@ export function textOf(row) {
   return extractTextPreview(parts, Infinity)
 }
 
+const withoutUi = (text, word) =>
+  splitMarkup(text)
+    .map((part) =>
+      part.kind === "ui" ? word : part.text.replace(UI_IN_LINE, (_, fence) => fence || word),
+    )
+    .join("")
+
+/** The text of a message to read outside its row, inline UI as a short word. */
+export const readableOf = (row) => withoutUi(textOf(row), INLINE_UI)
+
+/** The text of a message to copy, without inline UI; one that is only that stays as written. */
+export function copyableOf(row) {
+  const text = textOf(row)
+  return withoutUi(text, "").trim() || text
+}
+
 const plain = (text) =>
   text
-    .replace(/<ui\b[\s\S]*?(<\/ui>|$)/g, " ")
     .replace(/```\w*/g, " ")
     .replace(/[*`]/g, "")
     .replace(/\s+/g, " ")
@@ -72,7 +91,7 @@ const plain = (text) =>
 
 /** The quote of a row on one line. */
 export function quoteOf(row) {
-  const text = Array.from(plain(textOf(row))).slice(0, QUOTE_CHARS)
+  const text = Array.from(plain(readableOf(row))).slice(0, QUOTE_CHARS)
   return { sender: row.sender, sender_id: row.senderId || "", text: text.join("") }
 }
 

@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest"
 
-import { findRow, isMine, momentOf, opensRun, opensTime, quoteOf, textOf } from "./rows"
+import {
+  copyableOf,
+  findRow,
+  isMine,
+  momentOf,
+  opensRun,
+  opensTime,
+  quoteOf,
+  readableOf,
+  textOf,
+} from "./rows"
 
 const at = (time, extra = {}) => ({
   role: "channel",
@@ -44,12 +54,31 @@ describe("rows of a channel", () => {
     expect(momentOf({ timestamp: "" }, "en", now)).toBe("")
   })
 
-  it("quote on one line without marks or inline UI, and copy as written", () => {
+  it("quote on one line without marks, inline UI as a word, and copy without it", () => {
     const text = "**Which** one?\n\n<ui>\n<button>Go</button>\n</ui>\n`a`"
     const row = { sender: "ann", senderId: "ann_1", content: text }
-    expect(quoteOf(row)).toEqual({ sender: "ann", sender_id: "ann_1", text: "Which one? a" })
+    expect(quoteOf(row)).toEqual({
+      sender: "ann",
+      sender_id: "ann_1",
+      text: "Which one? [inline UI] a",
+    })
     expect(textOf(row)).toBe(text)
+    expect(readableOf(row)).toBe("**Which** one?\n\n[inline UI]\n`a`")
+    expect(copyableOf(row)).toBe("**Which** one?\n\n\n`a`")
     expect(quoteOf({ sender: "a", content: "x".repeat(500) }).text).toHaveLength(160)
+  })
+
+  it("give inline UI behind text as a word too, not the one of an example", () => {
+    const says = (content) => readableOf({ content })
+    expect(says('Which? <ui title="Pick"><button>Go</button></ui> Now.')).toBe(
+      "Which? [inline UI] Now.",
+    )
+    const example = "Write:\n```\n<ui>\n<button>Go</button>\n</ui>\n```\nthen <uint8>"
+    expect(says(example)).toBe(example)
+    expect(copyableOf({ content: example })).toBe(example)
+    const only = "<ui>\n<button>Go</button>\n</ui>"
+    expect(says(only)).toBe("[inline UI]")
+    expect(copyableOf({ content: only })).toBe(only)
   })
 
   it("are found by the id answers name, old ones by the page's", () => {

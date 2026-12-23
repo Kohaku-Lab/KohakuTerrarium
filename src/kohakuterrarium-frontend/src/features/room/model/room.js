@@ -11,7 +11,7 @@ import { provideMentions } from "@/features/chat/markdown/mentions"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { isCreatureBusy } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { channelOf, findRow, isMine, messageId, textOf } from "@/features/room/model/rows"
+import { channelOf, copyableOf, findRow, isMine, messageId } from "@/features/room/model/rows"
 import { useRoomMembers } from "@/features/room/model/useRoomMembers"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -125,7 +125,7 @@ export function provideRoom({ ctx, tabKey, touch }) {
 
   async function copy(row) {
     try {
-      await copyText(textOf(row))
+      await copyText(copyableOf(row))
       notes.push({ level: "ok", title: t("room.copied"), timeoutMs: 1800 })
     } catch {
       notes.push({ level: "error", title: t("room.copyFailed") })
