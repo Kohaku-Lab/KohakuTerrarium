@@ -104,11 +104,11 @@ subagents:
 
 ## 服務型 preset
 
-`response`、`summarize`、`memory_read` 與 `memory_write` 仍可使用，保有各自的服務行為。它們不會自動加入 kt-biome 的 general 生物。它們的預設預算是 40/60 次模型呼叫與 75/100 次工具呼叫，並選用 `auto-compact` 外掛包。
+`summarize`、`memory_read` 與 `memory_write` 仍可使用，保有各自的服務行為。它們不會自動加入 kt-biome 的 general 生物。它們的預設預算是 40/60 次模型呼叫與 75/100 次工具呼叫，並選用 `auto-compact` 外掛包。
 
 ## 從舊設定遷移
 
-`worker`、`plan`、`research` 與 `coordinator` 不是內建子代理。未知或已移除的內建條目會產生一則寫明條目名稱的警告並被略過，嚴格啟動時也一樣。有效的條目仍會註冊，生物也仍可執行。因此先更新 KT 再更新 kt-biome，不會讓舊的生物設定壞掉。
+`worker`、`plan`、`research`、`coordinator` 與 `response` 不是內建子代理。未知或已移除的內建條目會產生一則寫明條目名稱的警告並被略過，嚴格啟動時也一樣。有效的條目仍會註冊，生物也仍可執行。因此先更新 KT 再更新 kt-biome，不會讓舊的生物設定壞掉。
 
 請更新 kt-biome 或移除過時的條目。規劃留給父代理，大量工作交給圖中的生物；應用確實需要時，再宣告自訂子代理。從已移除的內建 preset 模組 import 的 Python 程式碼必須遷移；這項相容行為只涵蓋設定載入。
 

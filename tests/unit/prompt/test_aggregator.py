@@ -179,7 +179,7 @@ class TestGraphSectionsAreNotOwnedHere:
         out = aggregate_system_prompt("base", reg, tool_format="native")
         assert "Internal Channels" not in out
         assert "Working with the group" not in out
-        assert "Growing the group" not in out
+        assert "## Your team" not in out
 
 
 class TestAlwaysOnSections:

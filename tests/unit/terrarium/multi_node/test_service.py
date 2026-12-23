@@ -91,8 +91,14 @@ class _FakeService:
             send_channels=(),
         )
 
-    async def remove_creature(self, cid):
-        self.calls.append(("remove_creature", cid))
+    async def remove_creature(self, cid, *, subtree=False):
+        self.calls.append(("remove_creature", cid, subtree))
+
+    async def set_spawn_budget(self, cid, **limits):
+        self.calls.append(("set_spawn_budget", cid, limits))
+
+    async def update_channel(self, graph_id, name, **changes):
+        self.calls.append(("update_channel", graph_id, name, changes))
 
     async def start_creature(self, cid):
         self.calls.append(("start_creature", cid))
@@ -484,8 +490,15 @@ class TestLifecycle:
     async def test_remove_creature_drops_home(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
         await svc.list_creatures()
-        await svc.remove_creature("c1")
+        await svc.remove_creature("c1", subtree=True)
+        assert ("remove_creature", "c1", True) in svc._remotes["w1"].calls
         assert "c1" not in svc._home
+
+    async def test_a_spawn_budget_goes_to_the_creatures_node(self):
+        svc = _make_service(remote_specs={"w1": [_info("c1")]})
+        await svc.set_spawn_budget("c1", generations=0)
+        call = ("set_spawn_budget", "c1", {"generations": 0})
+        assert call in svc._remotes["w1"].calls
 
     async def test_start_stop(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})

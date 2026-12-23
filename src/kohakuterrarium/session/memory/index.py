@@ -345,8 +345,9 @@ class SessionMemory:
             added += step
             self._make_room()
             if progress is not None:
-                number = self._index.agent_number(agent)
-                progress("events", self._index.cursor(number)["count"], len(source))
+                number = self._index.known_agent(agent)
+                done = 0 if number is None else self._index.cursor(number)["count"]
+                progress("events", done, len(source))
         embedded = self.update_vectors(progress)
         self.tidy()
         return max(added, embedded)

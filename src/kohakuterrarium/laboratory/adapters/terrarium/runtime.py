@@ -370,7 +370,7 @@ class TerrariumRuntimeAdapter:
                     llm=msg.body.get("llm"),
                     pwd=msg.body.get("pwd"),
                     start=start and self._session_attacher is None,
-                    is_privileged=msg.body.get("is_privileged", False),
+                    is_privileged=msg.body.get("is_privileged"),
                     parent_creature_id=msg.body.get("parent_creature_id"),
                     # Studio display names override the packaged config name.
                     name=msg.body.get("name"),
@@ -392,7 +392,15 @@ class TerrariumRuntimeAdapter:
                 cid = msg.body["creature_id"]
                 # Validate routing before mutation so inner failures cannot trigger a retry.
                 self._require_hosted(cid)
-                await self._engine.remove_creature(cid)
+                await self._engine.remove_creature(
+                    cid, subtree=bool(msg.body.get("subtree", False))
+                )
+                return {}
+
+            case "set_spawn_budget":
+                cid = msg.body["creature_id"]
+                self._require_hosted(cid)
+                await self._engine.set_spawn_budget(cid, **msg.body["limits"])
                 return {}
 
             case "start_creature":
@@ -416,6 +424,15 @@ class TerrariumRuntimeAdapter:
                     msg.body["graph_id"],
                     msg.body["name"],
                     msg.body.get("description", ""),
+                )
+                return {"channel": pack_channel_info(info)}
+
+            case "update_channel":
+                info = await self._engine.update_channel(
+                    msg.body["graph_id"],
+                    msg.body["name"],
+                    description=msg.body.get("description"),
+                    closed=msg.body.get("closed"),
                 )
                 return {"channel": pack_channel_info(info)}
 

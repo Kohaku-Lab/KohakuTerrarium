@@ -10,6 +10,7 @@ from kohakuterrarium.core.agent.history.selection import persist_tool_selection
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import current_tool_names
 
 logger = get_logger(__name__)
 
@@ -107,7 +108,7 @@ class AgentToolEnablementMixin:
     def restore_disabled_tools(self, names: list[str]) -> None:
         """Replace the turned-off set with saved names, registered or not."""
         registry = self.registry
-        wanted = set(names)
+        wanted = set(current_tool_names(names))
         for name in registry.disabled_tools - wanted:
             registry.set_tool_enabled(name, True)
         for name in wanted:

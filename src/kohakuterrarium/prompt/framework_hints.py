@@ -161,26 +161,68 @@ You are one creature in a running graph of creatures.
 """
 
 
-# ``{population}`` carries the live member count and cap; it is dropped when the
-# graph declares no cap.
-_DEFAULT_GROUP_GROWTH = """
-## Growing the group
+# Stands for the block :func:`team_block` composes for each creature.
+_DEFAULT_GROUP_GROWTH = "## Your team"
 
-You can change the graph while it runs:
-
-- `group_add_node` / `group_remove_node` — add or remove a creature
-- `group_start_node` / `group_stop_node` — start or stop a member
-- `group_channel` — create, delete, and rewire channels
-- `group_wire` — create and delete output wires
-- `group_status` — snapshot the current graph
-
-Spawn a creature when the work is ongoing and needs its own inbox and session.
-Delegate to a sub-agent when the work is one-shot and private to you.
-{population}
-Remove members with no inbound work and no outbound consumers. Removing a
-creature that bridges two halves of the graph splits it — check `group_status`
-before you do.
+_TEAM_PRIVILEGED = """
+You are privileged: you may change every creature and channel of the group. Only
+the user removes, stops or pauses another privileged creature.
 """
+
+_TEAM_OWN = """
+The creatures you spawn, and the ones they spawn, are your team. You start, stop,
+wire and remove them. Other creatures are not yours to change.
+"""
+
+_TEAM_CHANNELS = """
+You may join any open channel, alone or with your team. You can change or delete a
+channel that your team created or that only your team uses.
+"""
+
+_TEAM_SPAWN = """
+Spawn a creature when the work needs its own inbox and session. Use a sub-agent for
+one-shot work. A creature's plain text does not reach you: ask it to answer with
+`group_send`, or wire its output to you with `group_wire` before you send it work.
+Remove members when their work is done.
+"""
+
+
+def team_block(
+    *,
+    privileged: bool,
+    may_spawn: bool,
+    child_generations: int | None,
+    creator: str | None,
+    has_team: bool,
+) -> str:
+    """Tell a creature which others are its own and how its team may grow.
+
+    ``child_generations`` is what its next child may still grow; None is
+    unlimited. ``creator`` is the name of the creature that spawned it.
+    """
+    lines: list[str] = []
+    if privileged:
+        lines += _TEAM_PRIVILEGED.strip().splitlines()
+    elif may_spawn or has_team:
+        lines += _TEAM_OWN.strip().splitlines()
+    if may_spawn and child_generations is not None:
+        if child_generations:
+            plural = "" if child_generations == 1 else "s"
+            lines.append(
+                "Your children can grow their own teams for "
+                f"{child_generations} more generation{plural}."
+            )
+        else:
+            lines.append("Your children cannot spawn creatures themselves.")
+    if not privileged:
+        lines += _TEAM_CHANNELS.strip().splitlines()
+    if may_spawn:
+        lines += _TEAM_SPAWN.strip().splitlines()
+    elif creator:
+        lines.append(
+            f"`{creator}` created you. Ask it when the work needs another creature."
+        )
+    return "\n".join([_DEFAULT_GROUP_GROWTH, "", *lines])
 
 
 _DEFAULTS: dict[str, str] = {

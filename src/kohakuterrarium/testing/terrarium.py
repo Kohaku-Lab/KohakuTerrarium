@@ -206,7 +206,9 @@ class TestTerrariumBuilder:
                 if self._all_in_one_graph and first_graph_id is not None
                 else None
             )
-            added = await engine.add_creature(creature, graph=graph)
+            added = await engine.add_creature(
+                creature, graph=graph, is_privileged=False
+            )
             if first_graph_id is None:
                 first_graph_id = added.graph_id
         if first_graph_id is not None:

@@ -460,6 +460,21 @@ export function returnPopoutWindow(showInMain = false) {
   return callBoolean("popout_return", Boolean(showInMain))
 }
 
+/** Show, move or hide the tab-sized chip the shell follows the pointer with (`null` hides it). */
+export function popoutChip(spec) {
+  return callBoolean("popout_chip", spec ?? null)
+}
+
+/** Close the session window showing `scope` without handing its session back to the main window. */
+export function dockPopoutWindow(scope) {
+  return callBoolean("popout_dock", String(scope))
+}
+
+/** Make the session window showing `scope` translucent (`ghosted`) or solid again; Windows only. */
+export function ghostPopoutWindow(scope, ghosted) {
+  return callBoolean("popout_ghost", String(scope), Boolean(ghosted))
+}
+
 /** Open (or raise) a native window for one session: `{ label, scope, title, x?, y? }`. */
 export function openPopoutWindow(spec) {
   return callBoolean("open_popout_window", spec)

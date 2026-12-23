@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/utils/api", () => ({
   runtimeGraphAPI: { snapshot: vi.fn(() => Promise.resolve({ graphs: [] })) },
-  sessionAPI: { removeCreature: vi.fn(), addCreature: vi.fn(), stopActive: vi.fn() },
+  sessionAPI: {
+    removeCreature: vi.fn(),
+    setSpawnBudget: vi.fn(),
+    addCreature: vi.fn(),
+    stopActive: vi.fn(),
+  },
   terrariumAPI: {
     wireCreature: vi.fn(),
     unwireCreature: vi.fn(),

@@ -138,8 +138,8 @@ Built-in tools include shell (`bash`), Python (`python`), file ops
 (`send_message`), memory (`scratchpad`,
 `search_history`), introspection (`info`, `stop_task`), provider-native
 media (`image_gen` with a Codex login), and graph management
-(`group_add_node`, `group_channel`, `group_wire`, …; registered on
-privileged nodes only).
+(`group_add_node`, `group_channel`, `group_wire`, …; registered on every
+creature of a terrarium).
 
 ## What you can therefore do
 

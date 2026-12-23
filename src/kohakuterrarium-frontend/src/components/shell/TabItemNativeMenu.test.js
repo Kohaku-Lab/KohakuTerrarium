@@ -170,7 +170,7 @@ describe("TabItem in the Tauri shell", () => {
       await wrapper.get(".truncate").trigger("click")
       expect(wrapper.emitted("activate")).toHaveLength(1)
       await wrapper.get(".truncate").trigger("dblclick")
-      expect(wrapper.get(".group").attributes("draggable")).toBe("false")
+      expect(wrapper.get(".group").attributes("draggable")).toBeUndefined()
       await wrapper.get("input").trigger("click")
       await wrapper.get("input").trigger("mousedown", { button: 1 })
       await wrapper.get(".group").trigger("mousedown", { button: 1 })

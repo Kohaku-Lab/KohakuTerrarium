@@ -44,7 +44,6 @@ from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.lifecycle import (
-    GroupAddNodeTool,
     GroupRemoveNodeTool,
     GroupStartNodeTool,
     GroupStopNodeTool,
@@ -53,6 +52,7 @@ from kohakuterrarium.terrarium.tools.send import (
     GroupSendTool,
     SendChannelTool,
 )
+from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -357,7 +357,7 @@ class TestProgTerrariumJourney:
         status_res = await GroupStatusTool()._execute({}, context=ctx)
         assert status_res.error is None
         head, members = status_res.output.split("\n\n")[:2]
-        assert head.endswith("You are root (privileged).")
+        assert "You are root (privileged)." in head
         assert members.splitlines()[0] == "## Members (4)"
         for member in ("- scout: ", "- writer: ", "- root (you): ", analyst_id):
             assert member in members
@@ -431,8 +431,7 @@ class TestProgTerrariumJourney:
         deny = await GroupRemoveNodeTool()._execute(
             {"creature_id": "root"}, context=ctx
         )
-        assert deny.error is not None
-        assert "privileged" in deny.error
+        assert "cannot remove yourself" in deny.error
 
         # --- 5. hot-plug a creature into the running session --------------
         helper = await service.add_creature(
@@ -492,22 +491,25 @@ class TestProgTerrariumJourney:
         # --- 8. runtime-graph prompt block on the evolved team -----------
         # ``RuntimeGraphPrompt.refresh_creature`` splices the group sections
         # into a creature's system prompt: ``## Working with the group`` for
-        # every member, ``## Growing the group`` only for a privileged node.
+        # every member and ``## Your team`` with what it may change.
         root_creature = engine.get_creature("root")
         await engine._runtime_prompt.refresh_creature(root_creature)
         root_prompt = root_creature.agent.get_system_prompt()
         assert "## Working with the group" in root_prompt
-        assert "## Growing the group" in root_prompt
-        assert "privileged" in root_prompt
+        assert "## Your team" in root_prompt
+        assert "You are privileged" in root_prompt
         assert "<!-- runtime-graph -->" in root_prompt
-        # The hot-plugged helper's block reflects its single recipe wire and,
-        # not being privileged, carries no growth section.
+        # The user hot-plugged the helper, so it is privileged as well; the
+        # recipe's writer is an ordinary member.
         helper_creature = engine.get_creature("helper")
         await engine._runtime_prompt.refresh_creature(helper_creature)
         helper_prompt = helper_creature.agent.get_system_prompt()
         assert "findings" in helper_prompt
         assert "## Working with the group" in helper_prompt
-        assert "## Growing the group" not in helper_prompt
+        assert "You are privileged" in helper_prompt
+        writer = engine.get_creature("writer")
+        await engine._runtime_prompt.refresh_creature(writer)
+        assert "You are privileged" not in writer.agent.get_system_prompt()
 
         # --- 9. attach-policy surface on the evolved team ----------------
         # The graph has wired channels + a privileged root, so the full

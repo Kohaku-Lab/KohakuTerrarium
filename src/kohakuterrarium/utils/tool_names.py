@@ -1,4 +1,4 @@
-"""Current names of tools that were renamed.
+"""Current names of tools that were renamed or merged.
 
 A configuration, a recorded session or a model that still says the former name
 reaches the same tool. Only the current name is listed and shown.
@@ -7,7 +7,10 @@ reaches the same tool. Only the current name is listed and shown.
 from collections.abc import Iterable
 
 # Former name -> current name.
-RENAMED_TOOLS = {"search_memory": "search_history"}
+RENAMED_TOOLS = {
+    "group_spawn_child": "group_add_node",
+    "search_memory": "search_history",
+}
 
 
 def current_tool_name(name: str) -> str:

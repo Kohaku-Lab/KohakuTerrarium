@@ -211,42 +211,42 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 ### 组工具（图编辑器）
 
-这些工具会变更或检查呼叫者所在的[图](../concepts/glossary.md#graph--图)。
-分两层：
-
-**基本**：注册在图中每只 Creature 上。工具内部按呼叫情境闸门
-（例如 `group_send` 会对非特权呼叫者强制「目标必须是特权 Creature」
-规则）：
+这些工具检查或变更呼叫者所在的[图](../concepts/glossary.md#graph--图)。terrarium
+的每只 Creature 都有，会造成变更的那些用在自己的团队上：自己、它生成的 Creature，
+以及它们再生成的 Creature。
+[特权节点](../concepts/glossary.md#privileged-node--特权节点)则用在整张图上，其他特权
+节点除外。完整规则见
+[特权节点](../concepts/multi-agent/privileged-node.md#谁可以做什么)。
 
 - **`send_channel`**：把消息广播到呼叫者已接线为 send 的频道。
   参数：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
-- **`group_send`**：直接点对点送给图中另一只 Creature（绕过频道）。
-  非特权呼叫者只能指定特权目标（工人向主管回报，不能向同侪工人送）。
+- **`group_send`**：绕过频道，直接送消息给一只 Creature：呼叫者的创建者、自己的团队
+  或特权节点。
   参数：`to`（必填）、`message`（必填）。
-
-**特权**：仅注册在
-[特权节点](../concepts/glossary.md#privileged-node--特权节点)上：
-
-- **`group_add_node`**：把一只 Creature 生成到呼叫者的图。参数：
-  `config_path`（档案或 `@pkg/ref`）、可选 `name`、`llm`、`pwd`。回传
-  新 Creature 的 id。
-- **`group_remove_node`**：停止并把 Creature 从图里移除。若它原是
-  桥，可能触发[自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。参数：`creature_id`。
-- **`group_start_node`** / **`group_stop_node`**：在不移除的前提下启
-  动 / 停止 Creature。参数：`creature_id`。
-- **`group_channel`**：频道与 per-creature 接线的 CRUD。
-  参数：`action`（`create`、`delete`、`wire` 或 `unwire`）、
-  `channel`（必填）、`description`、`creature_id`、`creature_ids`、
-  `direction`（`send`、`listen` 或 `both`）。跨图的 wire 会路由到
-  `Terrarium.connect` 并可能自动合并。
-- **`group_wire`**：输出接线边的 CRUD。
-  参数：`action`（`add` 或 `remove`）、`from`（默认为呼叫者）、`to`、
+- **`group_status`**：成员（状态、由谁生成、剩余代数）、频道（监听者、发送者、由谁
+  建立、是否关闭）、输出接线、还能生成多少，以及可生成的 Creature。
+  参数：`include_history`、`history_limit`、`include_spawnable`。
+- **`group_add_node`**：生成一只 Creature 作为呼叫者的孩子，可附上第一件任务。呼叫者
+  没有剩余代数时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
+  参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、
+  `channels`、`generations`、`llm`、`pwd`。
+- **`group_remove_node`**：移除一只 Creature。它的孩子与频道交给它的创建者，除非
+  `subtree` 为 true。会把图切成两半的变更留给特权节点，此时图会
+  [自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。
+  参数：`creature_id`（必填）、`subtree`。
+- **`group_start_node`** / **`group_stop_node`**：在不移除的前提下启动或停止 Creature。
+  参数：`creature_id`（必填）。
+- **`group_pause_node`** / **`group_resume_node`**：暂停与继续一只运行中的 Creature。
+  参数：`creature_id`（必填）。
+- **`group_kill_node`**：立刻停止 Creature，不等它的回合结束。参数：`creature_id`（必填）。
+- **`group_channel`**：建立、变更或删除频道，加入或离开频道。
+  参数：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
+  `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、
+  `direction`（`send`、`listen` 或 `both`）。
+- **`group_wire`**：加入或移除一条输出接线。
+  参数：`action`（必填：`add` 或 `remove`）、`from`（默认为呼叫者）、`to`、
   `edge_id`（`remove` 用）、`with_content`、`prompt`、`prompt_format`、
   `allow_self_trigger`。
-- **`group_status`**：呼叫者图的快照：Creature（连同 status、特权、
-  父）、频道（连同 history pointer、连接的 Creature）、输出接线、可
-  生成的 catalog。
-  参数：`include_history`、`history_limit`、`include_spawnable`。
 
 ---
 
@@ -256,7 +256,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 `src/kohakuterrarium/builtins/subagents/`。在 creature 配置中的 `subagents:`
 下面，以名称引用即可。
 
-内置的 `worker`、`plan`、`research`、`coordinator` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
+内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
 
 `explore`、`critic` 与 `fork` 用 `budget` 插件限制：模型调用软/硬限制 `8/12`、工具调用 `24/40`，`max_turns: 14`，整次执行 `timeout: 600` 秒，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
@@ -265,7 +265,6 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 | `explore` | `glob`, `grep`, `read`, `tree` | 范围有限的工作区查询，附上证据。 |
 | `critic` | `read`, `glob`, `grep`, `tree` | 范围有限的独立审查；不修改，也不跑测试套件。 |
 | `fork` | `read`, `glob`, `grep`, `tree` | 带着父代理上下文快照的小型支线任务，默认启用。不能写入、不能用 shell、不能协调图，也不能再往下委派。 |
-| `response` | `read` | 面向用户的文案产生器。通常设置为 `output_to: external`。 |
 | `memory_read` | 在 memory 目录上使用 `tree`、`read`、`grep` | 从 agent 记忆中回想内容。 |
 | `memory_write` | `tree`, `read`, `write` | 将发现持久化到记忆中。 |
 | `summarize` | （无工具） | 为交接或重置压缩对话。 |

@@ -13,7 +13,7 @@ Block content per design.md Section 8:
 - listen channels (one bullet per channel + description)
 - send channels (with ``use send_channel`` reminder)
 - output wires (inbound from / outbound to)
-- spawned children not yet in caller's graph (privileged only)
+- the creature's own team: whom it may change and how far it may grow
 - closing reminder line + arrival-tag legend so the model can
   disambiguate ``[Channel '...' from X]`` / ``[output-wire from X]`` /
   ``[direct from X]``
@@ -27,9 +27,12 @@ from kohakuterrarium.prompt.framework_hints import (
     HINT_GROUP_MODEL,
     get_framework_hint,
     is_default_hint,
+    team_block,
 )
 from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.events import EventKind
+from kohakuterrarium.terrarium.graph.ownership import children_of
+from kohakuterrarium.terrarium.spawn.budget import child_generations, may_spawn
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -116,10 +119,6 @@ class RuntimeGraphPrompt:
                     target_ids.update(graph.creature_ids)
             target_ids.update(payload.get("affected", []))
         if ev.kind == EventKind.PARENT_LINK_CHANGED:
-            # Spawned children sit in their own singleton graph until
-            # wired, so the parent's graph won't show them via the
-            # graph-id lookup above. Pull the parent in explicitly so
-            # its ``Spawned (not yet wired):`` section refreshes.
             payload = ev.payload or {}
             parent = payload.get("parent")
             if parent:
@@ -207,20 +206,10 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         if target == "root" or target in graph.creature_ids:
             output_out.append(target)
 
-    spawned: list[tuple[str, str]] = []
-    if creature.is_privileged:
-        for c in engine._creatures.values():
-            if (
-                getattr(c, "parent_creature_id", None) == creature.creature_id
-                and c.graph_id != creature.graph_id
-            ):
-                cfg_name = getattr(getattr(c, "config", None), "name", "")
-                spawned.append((c.name, cfg_name or c.creature_id))
-
-    if not (
-        listens or sends or output_in or output_out or spawned or creature.is_privileged
-    ):
-        return ""
+    team = _build_team_block(engine, creature, graph)
+    leads_others = creature.is_privileged and len(graph.creature_ids) > 1
+    if not (listens or sends or output_in or output_out or leads_others):
+        return team
 
     privileged_suffix = " — privileged" if creature.is_privileged else ""
 
@@ -251,11 +240,6 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         if output_out:
             lines.append(f"- outbound to: {', '.join(sorted(set(output_out)))}")
         lines.append("")
-    if spawned:
-        lines.append("Spawned (not yet wired):")
-        for name, cfg_ref in spawned:
-            lines.append(f"- `{name}` ({cfg_ref})")
-        lines.append("")
     lines.append(
         "For channels above use `send_channel`. For one-shot point-to-point "
         "messaging use `group_send`."
@@ -265,10 +249,8 @@ def build_runtime_graph_section(engine: "Terrarium", creature: "Creature") -> st
         "direct sends are tagged `[direct from <source>]`; channel messages "
         "are tagged `[Channel '<name>' from <sender>]`."
     )
-    if creature.is_privileged:
-        growth = _build_growth_block(engine, creature, graph)
-        if growth:
-            lines.extend(["", growth])
+    if team:
+        lines.extend(["", team])
     return "\n".join(lines).rstrip()
 
 
@@ -278,24 +260,21 @@ def _hint_overrides(creature: "Creature") -> dict[str, str] | None:
     return getattr(config, "framework_hint_overrides", None) or None
 
 
-def _build_growth_block(engine: "Terrarium", creature: "Creature", graph: Any) -> str:
-    """Render the self-grow guidance with the graph's live population state."""
-    template = get_framework_hint(HINT_GROUP_GROWTH, _hint_overrides(creature))
-    if not template:
+def _build_team_block(engine: "Terrarium", creature: "Creature", graph: Any) -> str:
+    """Render what the creature may change; empty for one alone in its graph."""
+    if len(graph.creature_ids) < 2:
         return ""
+    template = get_framework_hint(HINT_GROUP_GROWTH, _hint_overrides(creature))
     if not is_default_hint(HINT_GROUP_GROWTH, template):
-        return template.strip()
-
-    current = len(graph.creature_ids)
-    cap = getattr(graph, "max_creatures", 0) or 0
-    if cap > 0:
-        population = (
-            f"\nThe group holds {current} of at most {cap} creatures. "
-            "Prune before you spawn once it is full.\n"
-        )
-    else:
-        population = f"\nThe group holds {current} creatures.\n"
-    return template.format(population=population).strip()
+        return (template or "").strip()
+    creator = engine._creatures.get(creature.parent_creature_id or "")
+    return team_block(
+        privileged=creature.is_privileged,
+        may_spawn=may_spawn(creature),
+        child_generations=child_generations(creature),
+        creator=creator.name if creator is not None else None,
+        has_team=bool(children_of(graph, creature.creature_id)),
+    )
 
 
 def apply_managed_section(agent: Any, content: str) -> None:

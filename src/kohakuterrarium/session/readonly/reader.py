@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.conversation.model_notes import without_model_notes
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
@@ -82,7 +83,7 @@ class SessionReader:
     def conversation(self, agent: str | None = None) -> list[dict[str, Any]]:
         """The final conversation snapshot (OpenAI message dicts)."""
         name = agent or (self.agents[0] if self.agents else "")
-        return self._store.load_conversation(name) or []
+        return without_model_notes(self._store.load_conversation(name) or [])
 
     def channel_messages(self, channel: str) -> list[dict[str, Any]]:
         """Message history of one terrarium channel."""

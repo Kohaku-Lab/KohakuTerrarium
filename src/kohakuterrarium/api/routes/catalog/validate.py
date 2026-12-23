@@ -8,6 +8,7 @@ from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
 from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.studio.editors.validators import AgentConfigIn
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.utils.tool_names import current_tool_name
 
 router = APIRouter()
 
@@ -46,7 +47,7 @@ async def validate_creature(
     builtin_subagents = set(list_builtin_subagents())
 
     for i, t in enumerate(cfg.tools):
-        if t.type == "builtin" and t.name not in builtin_tools:
+        if t.type == "builtin" and current_tool_name(t.name) not in builtin_tools:
             errors.append(
                 {
                     "code": "unknown_builtin_tool",

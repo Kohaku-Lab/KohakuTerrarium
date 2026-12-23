@@ -5,6 +5,7 @@ populated via ``TestTerrariumBuilder``; the lab transport is replaced
 by a fake ``LabRegistrar`` so the test never touches a real socket.
 """
 
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
@@ -13,7 +14,8 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
-from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
+from kohakuterrarium.terrarium.creature.host import Creature
+from kohakuterrarium.testing.terrarium import TestTerrariumBuilder, _FakeAgent
 from tests.helpers.waiting import wait_until
 
 
@@ -321,6 +323,34 @@ class TestLifecycleOps:
         finally:
             await adapter._engine.shutdown()
 
+    async def test_a_budget_is_set_and_a_line_is_removed(self):
+        adapter = await _make_adapter()
+        engine = adapter._engine
+        try:
+            alice = engine.get_creature("alice")
+            for creature in engine.list_creatures():
+                creature.agent.config = AgentConfig(name=creature.name)
+            kid = _FakeAgent(name="kid")
+            kid.config = AgentConfig(name="kid")
+            await engine.add_creature(
+                Creature(creature_id="kid", name="kid", agent=kid),
+                graph=alice.graph_id,
+                parent_creature_id="alice",
+            )
+            body = {"creature_id": "kid", "limits": {"generations": 0}}
+            assert await adapter._dispatch(_msg("set_spawn_budget", body)) == {}
+            assert engine.get_creature("kid").generations == 0
+            body["limits"] = {"generations": -3}
+            out = await adapter._dispatch(_msg("set_spawn_budget", body))
+            assert out["error"]["kind"] == "invalid"
+            out = await adapter._dispatch(
+                _msg("remove_creature", {"creature_id": "alice", "subtree": True})
+            )
+            assert out == {}
+            assert not {"alice", "kid"} & {c.creature_id for c in engine}
+        finally:
+            await engine.shutdown()
+
     async def test_discard_recipe_removes_worker_store_and_releases_lock(
         self, tmp_path
     ):
@@ -431,6 +461,19 @@ class TestChannelOps:
                 )
             )
             assert out["channel"]["name"] == "extra"
+            out = await adapter._dispatch(
+                _msg(
+                    "update_channel",
+                    {"graph_id": gid, "name": "extra", "closed": True},
+                )
+            )
+            assert out["channel"] == {
+                "name": "extra",
+                "description": "d",
+                "direct": False,
+                "creator": None,
+                "closed": True,
+            }
         finally:
             await adapter._engine.shutdown()
 

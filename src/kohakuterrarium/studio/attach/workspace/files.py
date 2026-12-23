@@ -5,7 +5,10 @@ Every public coroutine runs its filesystem work on a worker thread.
 
 import asyncio
 import mimetypes
+import os
 import shutil
+import uuid
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,6 +16,8 @@ from fastapi import HTTPException
 
 from kohakuterrarium.studio.attach.workspace.roots import BrowseRoots
 from kohakuterrarium.utils.file.path import coerce_fs_path
+
+MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 
 # Editor language IDs are derived from lowercase filename extensions.
 _EXT_LANG: dict[str, str] = {
@@ -110,12 +115,13 @@ def _dir_entry(path: Path) -> dict:
     }
 
 
+def root_entry(root: Path) -> dict:
+    """Describe a folder to start browsing at, without touching it."""
+    return {"name": root.name or str(root), "path": str(root), "type": "directory"}
+
+
 def _root_entries(roots: list[Path]) -> list[dict]:
-    """Describe filesystem roots, which are directories, without touching them."""
-    return [
-        {"name": root.name or str(root), "path": str(root), "type": "directory"}
-        for root in roots
-    ]
+    return [root_entry(root) for root in roots]
 
 
 def _has_visible_children(path: Path) -> bool:
@@ -397,3 +403,31 @@ async def delete_file(path: str):
 async def make_directory(path: str):
     """Create a new directory and any missing parents."""
     return await asyncio.to_thread(_make_directory_sync, path)
+
+
+async def upload_file(
+    path: str, chunks: AsyncIterator[bytes], *, replace: bool = False
+) -> dict:
+    """Save bytes as they arrive; the file appears once it is complete."""
+    target = _validate_path(path)
+    if target.is_dir() or (target.exists() and not replace):
+        raise HTTPException(409, f"Already exists: {path}")
+    partial = target.with_name(f".{uuid.uuid4().hex}.upload")
+    size = 0
+    try:
+        await asyncio.to_thread(target.parent.mkdir, parents=True, exist_ok=True)
+        with await asyncio.to_thread(partial.open, "xb") as out:
+            async for chunk in chunks:
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    limit = MAX_UPLOAD_BYTES // (1024 * 1024)
+                    raise HTTPException(413, f"A file may have at most {limit} MB")
+                await asyncio.to_thread(out.write, chunk)
+        await asyncio.to_thread(os.replace, partial, target)
+    except PermissionError:
+        raise HTTPException(400, f"Permission denied: {path}")
+    except OSError as e:
+        raise HTTPException(500, f"Upload error: {e}")
+    finally:
+        partial.unlink(missing_ok=True)
+    return {"success": True, "size": size}

@@ -57,8 +57,7 @@ recipe 里特殊处理。
   `Environment` 里；只有图中的 Creature 看得见。
 - **Session。** 一个 `.kohakutr` 文件撑住一个图。同一个图里的
   Creature 共享历史；不同图的不会。
-- **组工具。** 特权操作（生成、移除、频道 CRUD、输出接线 CRUD）作用
-  于呼叫者的图。
+- **组工具。** 生成、移除、频道 CRUD、输出接线 CRUD 都作用于呼叫者的图。
 
 分量不需宣告。它们是从任意当下的频道相邻关系**推导**出来的。一次连
 通性变化就会重新推导。
@@ -77,8 +76,8 @@ recipe 里特殊处理。
 同样的 mutation 也透过[组工具](../glossary.md#group-tools--组工具)
 （`group_add_node`、`group_remove_node`、`group_start_node`、
 `group_stop_node`、`group_channel`、`group_wire`）暴露给图中的
-[特权节点](privileged-node.md)。它们合在一起就是图内的**图编辑器**：
-LLM 驱动的特权节点可以靠呼叫工具在执行中演化团队，每一次 mutation
+Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼叫工具在执行中
+演化自己的团队，[特权节点](privileged-node.md)则演化整张图，每一次 mutation
 都会发出 `EngineEvent`，让 observer 与运行时提示词保持同步。
 
 ## 自动合并
@@ -137,20 +136,13 @@ LLM 驱动的特权节点可以靠呼叫工具在执行中演化团队，每一�
   仍可以透过 `parent_session_ids` 追踪过去合并 / 分裂到当前 store 的
   历史。
 
-## 特权门槛
+## 谁可以变更什么
 
-不是每一只 Creature 都该能变更图。引擎区分：
-
-- **特权 Creature**：recipe 的 `root:` 节点、recipe 内 inline 标记
-  `privileged: true` 的成员、以及以 `is_privileged=True` 建立的
-  Creature。它们持有[组工具](../glossary.md#group-tools--组工具)。
-- **工人**：由特权呼叫者透过 `group_add_node` 生成的 Creature。它
-  们落在呼叫者的图里，但**不**拥有组工具。工人没被引擎显式提权前不
-  能再分叉同侪或图边。
-
-特权是运行时 Creature handle 的属性，与底层 agent 配置无关。同一份
-配置可以在某个 terrarium 里以特权身份运行、在另一个里以非特权身份运
-行。
+Creature 变更自己的团队：它生成的 Creature、它们再生成的 Creature，以及它们建立的
+频道。[特权节点](privileged-node.md)变更整张图，其他特权节点除外。用户加入的
+Creature 是特权；生成出来的不是，它们还能再生成多少受代数与总数限制。会把图切成
+两半的变更留给特权节点与用户。完整表格见
+[特权节点](privileged-node.md#谁可以做什么)。
 
 ## 可观测性
 

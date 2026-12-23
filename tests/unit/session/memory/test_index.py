@@ -386,6 +386,15 @@ class TestStoredHistory:
         assert memory.event_coverage(["alice"]) == (5, 6)
         assert memory.update("alice") == 1
 
+    def test_an_agent_without_events_reports_no_progress_and_is_not_added(
+        self, open_memory, store
+    ):
+        memory = open_memory(store=store)
+        steps = []
+        assert memory.update("alice", lambda *step: steps.append(step)) == 0
+        assert steps == [("events", 0, 0)]
+        assert memory.event_coverage(["alice"]) == (0, 0)
+
     def test_blocks_indexed_without_their_rows_are_bound_when_a_store_reads_them(
         self, open_memory, store
     ):
