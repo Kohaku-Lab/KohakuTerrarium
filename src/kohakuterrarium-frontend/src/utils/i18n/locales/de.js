@@ -1694,7 +1694,7 @@ export default {
   "graph.confirm.splits": "Die Sitzung teilt sich in {n} Sitzungen:",
   "graph.confirm.removeCreature": "{name} entfernen?",
   "graph.confirm.removeCreatureBody":
-    "{name} stoppt und verlässt die Sitzung, samt Kanälen und Verbindungen.",
+    "{name} stoppt und verlässt die Sitzung, samt Verbindungen; Kanäle bleiben.",
   "graph.confirm.interruptsTurn": "Die laufende Runde wird abgebrochen.",
   "graph.confirm.privileged":
     "Das ist ein privilegierter Knoten; die von ihm geführten Kreaturen verlieren ihre Leitung.",

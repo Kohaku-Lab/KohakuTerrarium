@@ -1491,7 +1491,7 @@ export default {
   "graph.confirm.splits": ({ n }) => `工作階段將分裂為 ${n} 個：`,
   "graph.confirm.removeCreature": ({ name }) => `移除 ${name}？`,
   "graph.confirm.removeCreatureBody": ({ name }) =>
-    `${name} 會停止並離開工作階段，其頻道與接線一併移除。`,
+    `${name} 會停止並離開工作階段，其連線一併移除，頻道保留。`,
   "graph.confirm.interruptsTurn": "目前的回合會被中斷。",
   "graph.confirm.privileged": "這是特權節點；它管理的生物將失去管理者。",
   "graph.confirm.removeChannel": ({ name }) => `移除頻道 ${name}？`,
