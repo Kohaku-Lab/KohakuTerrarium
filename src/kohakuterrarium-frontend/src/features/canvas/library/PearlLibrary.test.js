@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/features/canvas/store/pearlsApi", () => ({ pearlsAPI: { everywhere: vi.fn() } }))
-vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
+vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn(), warning: vi.fn() } }))
 
 import { ElMessage } from "element-plus"
 
@@ -86,12 +86,20 @@ describe("PearlLibrary", () => {
 
   it("filters by kind and words, drops an older answer, and pages", async () => {
     vi.useFakeTimers()
-    pearlsAPI.everywhere.mockResolvedValue(answer([made("d1", "s1")], 0, 90))
+    const all = Array.from({ length: 90 }, (_, i) => made(`d${i}`, "s1"))
+    // One answer holds at most 50 here.
+    pearlsAPI.everywhere.mockImplementation(async ({ limit, offset }) =>
+      answer(all.slice(offset, offset + Math.min(limit, 50)), 0, all.length),
+    )
     const w = mount(PearlLibrary, { props: { query: "" } })
     await flushPromises()
+    const shown = () => w.findAll(".pearl-tile b").map((b) => b.text())
+    expect(shown()).toEqual(all.slice(0, 60).map((p) => p.title))
+    all.unshift(made("new", "s1"))
     await w.find('[data-test="pearl-library-more"]').trigger("click")
     await flushPromises()
-    expect(pearlsAPI.everywhere.mock.lastCall[0].limit).toBe(120)
+    expect(shown()).toEqual(all.map((p) => p.title))
+    expect(w.find('[data-test="pearl-library-more"]').exists()).toBe(false)
 
     let old
     pearlsAPI.everywhere.mockReturnValueOnce(new Promise((resolve) => (old = resolve)))
@@ -107,7 +115,54 @@ describe("PearlLibrary", () => {
     old(answer([made("old", "s1")]))
     await flushPromises()
     expect(w.find('[data-test="pearl-library-empty"]').text()).toBe("No pearls match.")
-    expect(w.emitted("count").at(-1)).toEqual([90])
+    expect(w.emitted("count").at(-1)).toEqual([91])
+  })
+
+  it("goes on where the user left, and says when a session is gone", async () => {
+    const of = { s1: "Reports", s2: "make me a map" }
+    const sessions = {
+      s1: { name: "s1", title: of.s1 },
+      s2: { name: "s2", agents: ["lead"], preview: of.s2 },
+    }
+    let there = [made("d1", "s1"), made("d2", "s2")]
+    pearlsAPI.everywhere.mockImplementation(async ({ kind }) => {
+      const pearls = there.filter((p) => !kind || p.kind === kind)
+      const names = pearls.map((p) => [p.session, sessions[p.session]])
+      return { pearls, sessions: Object.fromEntries(names), total: pearls.length, unread: 0 }
+    })
+    const frame = document.createElement("div")
+    document.body.append(frame)
+    const open = (query) => mount(PearlLibrary, { attachTo: frame, props: { query } })
+    let w = open("map")
+    await w.find('[data-test="pearl-kind-doc"]').trigger("click")
+    await flushPromises()
+    expect(tile(w, "d2").text()).toContain(of.s2)
+    w.element.parentElement.scrollTop = 70
+    w.unmount()
+
+    w = open("map")
+    expect(tile(w, "d2").exists()).toBe(true)
+    expect(w.find('[data-test="pearl-kind-doc"]').attributes("aria-pressed")).toBe("true")
+    await flushPromises()
+    expect(w.element.parentElement.scrollTop).toBe(70)
+
+    there = there.slice(0, 1)
+    const gone = Object.assign(new Error("404"), { response: { status: 404 } })
+    tabs.createSession.mockRejectedValue(gone)
+    await tile(w, "d2").trigger("click")
+    await flushPromises()
+    expect(tile(w, "d2").exists()).toBe(false)
+    expect(ElMessage.warning).toHaveBeenCalledOnce()
+    // One that is still listed failed for another reason.
+    await tile(w, "d1").trigger("click")
+    await flushPromises()
+    expect(ElMessage.error).toHaveBeenCalledOnce()
+    w.unmount()
+
+    w = open("other words")
+    expect(w.findAll(".pearl-tile")).toEqual([])
+    w.unmount()
+    frame.remove()
   })
 
   it("opens a pearl in its running session, or resumes the session first", async () => {
