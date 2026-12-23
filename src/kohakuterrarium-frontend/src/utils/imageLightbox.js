@@ -1,3 +1,4 @@
+import { windowOpened } from "@/nav/windowBack"
 import { useLocaleStore } from "@/stores/locale"
 import { translate } from "@/utils/i18n"
 
@@ -52,7 +53,7 @@ export function closeImageLightbox() {
 
 /**
  * Show the image at `url` over the app in a full-window viewer with Save and
- * Close; Escape or a click on the backdrop closes it. Returns the close function.
+ * Close; Escape, a click on the backdrop or Back closes it. Returns the close function.
  */
 export function openImageLightbox(url) {
   closeImageLightbox()
@@ -85,6 +86,7 @@ export function openImageLightbox(url) {
     }
   }
   function dismiss() {
+    gone()
     document.removeEventListener("keydown", onKey, true)
     overlay.remove()
   }
@@ -96,6 +98,7 @@ export function openImageLightbox(url) {
   close.addEventListener("click", dismiss)
   document.addEventListener("keydown", onKey, true)
   document.body.appendChild(overlay)
+  const gone = windowOpened(dismiss)
   close.focus()
   return dismiss
 }

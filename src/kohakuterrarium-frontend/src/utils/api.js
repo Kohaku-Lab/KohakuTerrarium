@@ -853,36 +853,69 @@ export const wiringAPI = {
 }
 
 /** File operations */
+const fileCalls = (node) => {
+  const on = (params = {}) => (node ? { ...params, node } : params)
+  const post = async (what, body) => (await api.post(`/files/${what}`, body, { params: on() })).data
+  return {
+    async getTree(root, depth = 1) {
+      const { data } = await api.get("/files/tree", { params: on({ root, depth }) })
+      return data
+    },
+
+    async readFile(path) {
+      const { data } = await api.get("/files/read", { params: on({ path }) })
+      return data
+    },
+
+    async readBlob(path) {
+      const { data } = await api.get("/files/raw", {
+        params: on({ path }),
+        responseType: "blob",
+        timeout: 0,
+      })
+      return data
+    },
+
+    /** Free bytes of the disk that holds `path` or would hold it. */
+    async freeSpace(path) {
+      const { data } = await api.get("/files/space", { params: on({ path }) })
+      return data.free
+    },
+
+    writeFile: (path, content) => post("write", { path, content }),
+
+    /** Save a file's bytes; 409 when `path` exists and `replace` is not set. */
+    async upload(path, body, { replace = false } = {}) {
+      const { data } = await api.post("/files/upload", body, {
+        params: on(replace ? { path, replace } : { path }),
+        headers: { "Content-Type": "application/octet-stream" },
+        timeout: 0,
+      })
+      return data
+    },
+
+    makeFolder: (path) => post("mkdir", { path }),
+
+    rename: (path, to) => post("rename", { old_path: path, new_path: to }),
+
+    /** Delete a file, or a folder with all it holds. */
+    async remove(path) {
+      const { data } = await api.post("/files/delete", { path }, { params: on(), timeout: 0 })
+      return data
+    },
+  }
+}
+
 export const filesAPI = {
+  ...fileCalls(""),
+
+  /** The same calls for the files of a connected machine. */
+  at: (node) => fileCalls(node),
+
   async browseDirectories(path = null, { signal } = {}) {
     const params = {}
     if (path) params.path = path
     const { data } = await api.get("/files/browse", { params, signal })
-    return data
-  },
-
-  async getTree(root, depth = 1) {
-    const { data } = await api.get("/files/tree", { params: { root, depth } })
-    return data
-  },
-
-  async readFile(path) {
-    const { data } = await api.get("/files/read", { params: { path } })
-    return data
-  },
-
-  async writeFile(path, content) {
-    const { data } = await api.post("/files/write", { path, content })
-    return data
-  },
-
-  /** Save a file's bytes; 409 when `path` exists and `replace` is not set. */
-  async upload(path, body, { replace = false } = {}) {
-    const { data } = await api.post("/files/upload", body, {
-      params: replace ? { path, replace } : { path },
-      headers: { "Content-Type": "application/octet-stream" },
-      timeout: 0,
-    })
     return data
   },
 
@@ -893,31 +926,6 @@ export const filesAPI = {
       headers: { "Content-Type": "application/octet-stream" },
       timeout: 0,
     })
-    return data
-  },
-
-  async readBlob(path) {
-    const { data } = await api.get("/files/raw", {
-      params: { path },
-      responseType: "blob",
-      timeout: 0,
-    })
-    return data
-  },
-
-  async makeFolder(path) {
-    const { data } = await api.post("/files/mkdir", { path })
-    return data
-  },
-
-  async rename(path, to) {
-    const { data } = await api.post("/files/rename", { old_path: path, new_path: to })
-    return data
-  },
-
-  /** Delete a file, or a folder with all it holds. */
-  async remove(path) {
-    const { data } = await api.post("/files/delete", { path })
     return data
   },
 }

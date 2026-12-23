@@ -702,6 +702,14 @@ Drive sidecar（`<name>.kohakutr.drives`）讀取而不 resume 它。列是遮�
 
 ## 檔案
 
+除 `browse` 外，這裡的每個端點都接受 query 參數 `node`：指已連線的哪一台機器的檔案。
+不帶時是本伺服器的檔案。另一台機器的上傳與下載會經由本伺服器串流傳輸。
+
+錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
+`exists` → `409`；`remote`（那台機器上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；
+`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
+對帳戶未開放的路徑，有些會改為回傳[認證](../guides/authentication.md)中說明的 `403`。
+
 ### `GET /api/files/tree`
 
 巢狀檔案樹。
@@ -727,19 +735,25 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
-- 錯誤：binary 檔、權限不足 → `400`；不存在 → `404`。
 
 提供 `session` 與 `creature` 時，讀取範圍限於該 creature：`path` 可以相對於其工作目錄，
-也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）一律拒絕。
-creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶 `{"code", "detail"}`：
-`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台機器上）→ `409`；
-`too_large`（超過 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）以 `outside` 拒絕，
+超過 2 MB 的文字以 `too_large` 拒絕。creature 只在發出請求的使用者自己的 engine 中尋找，
+檔案在執行該 creature 的機器上讀取。
 
 ### `GET /api/files/raw`
 
-傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB。
+傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB，
+帶 `download=true` 時沒有上限。
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
 限定範圍時 HTML 以 `text/plain` 傳回。
+
+### `GET /api/files/space`
+
+還能放下多大的檔案；`path` 可以尚不存在。
+
+- Query 參數：`path` (必填)。
+- Response：`{"free"}`，單位為位元組。
 
 ### `POST /api/files/write`
 
@@ -754,8 +768,9 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 - Query 參數：`path` (必填)、`replace` (預設 `false`)。
 - Response：`{"success": true, "size"}`。
 - 帶 `session` 和 `creature` 時，檔案是訊息的附件，大小不限：`path` 是檔名，存進該生物工作目錄的
-  `attachments/`，不會蓋掉同名檔案，回應裡的 `path` 是完整路徑。
-- 錯誤：`path` 已存在且沒有設定 `replace` → `409`；超過 512 MB → `413`。
+  `attachments/`，在執行該生物的機器上，不會蓋掉同名檔案，回應裡的 `path` 是那裡的完整路徑。
+- 錯誤：`path` 已存在且沒有設定 `replace` → `409`。沒有大小限制；
+  磁碟寫滿時回傳 `507`，不留下任何部分檔案。
 
 ### `POST /api/files/rename`
 

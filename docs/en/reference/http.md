@@ -810,6 +810,17 @@ Error bodies are `{"detail": "<message>"}` like every other route.
 
 ## Files
 
+Every route here except `browse` takes the query parameter `node`: the connected
+machine whose files are meant. Without it they are the files of this server.
+Uploads and downloads of another machine are streamed through this server.
+
+Errors carry `{"code", "detail"}`: `outside`, `denied` → `403`; `missing`,
+`not_running` → `404`; `exists` → `409`; `remote` (the other machine runs a version
+of KohakuTerrarium that is too old for this) → `409`; `too_large` → `413`;
+`binary` → `415`; `no_space` → `507`; `invalid`, `directory`, `not_a_folder` →
+`400`; `failed` → `500`. Some paths that are not open to an account get the `403`
+described in [Authentication](../guides/authentication.md) instead.
+
 ### `GET /api/files/tree`
 
 Nested file tree.
@@ -840,22 +851,26 @@ Read a text file.
 
 - Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
-- Errors: binary files, permission denied → `400`; missing → `404`.
 
 With `session` and `creature` the read is confined to that creature: `path` may
 be relative to its working directory, or be an artifact URL of its session, and
-anything outside (through `..`, links, network shares or URLs) is refused. The
-creature is looked up in the requesting user's own engine. Errors then carry
-`{"code", "detail"}`: `outside`, `denied` → `403`; `missing`, `not_running` →
-`404`; `remote` (the creature runs on another machine) → `409`; `too_large`
-(over 2 MB) → `413`; `binary` → `415`; `invalid`, `directory` → `400`.
+anything outside (through `..`, links, network shares or URLs) is refused as
+`outside`, and a text over 2 MB as `too_large`. The creature is looked up in the
+requesting user's own engine, and the file is read on the machine that runs it.
 
 ### `GET /api/files/raw`
 
 A file's bytes with its media type. Same query params, confinement and errors as
-`GET /api/files/read`, with a 32 MB limit when confined. Responses carry
+`GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
 `Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+
+### `GET /api/files/space`
+
+How much room there is for a file; `path` need not exist yet.
+
+- Query params: `path` (required).
+- Response: `{"free"}`, in bytes.
 
 ### `POST /api/files/write`
 
@@ -872,8 +887,10 @@ complete.
 - Response: `{"success": true, "size"}`.
 - With `session` and `creature` the file is an attachment of a message, of any size:
   `path` is its name, it is saved in `attachments/` of that creature's working
-  directory under a name not taken yet, and the response carries the full `path`.
-- Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
+  directory under a name not taken yet, on the machine that runs the creature, and the
+  response carries the full `path` there.
+- Errors: `path` exists and `replace` is not set → `409`. There is no size limit; a
+  disk that fills up answers `507` and keeps nothing of the file.
 
 ### `POST /api/files/rename`
 

@@ -6,6 +6,7 @@ import { defineComponent, h, nextTick, reactive, ref } from "vue"
 import { fileScope } from "@/components/session-v2/model/files/conversationFiles"
 import { besideFile, fileKind } from "@/components/session-v2/model/files/fileKind"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
+import { useEditorStore } from "@/stores/editor"
 import api from "@/utils/api"
 
 import FileSide from "./FileSide.vue"
@@ -53,7 +54,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function open(payload) {
+async function open(payload, instance = {}) {
   const Host = defineComponent({
     setup() {
       session = provideSessionV2(
@@ -62,6 +63,7 @@ async function open(payload) {
             id: "g1",
             creatures: [{ name: "alice", creature_id: "a1" }, { name: "bob" }],
             channels: [],
+            ...instance,
           }),
           instanceId: ref("g1"),
           chat: reactive({ activeTab: "alice", _rootSourceName: "alice" }),
@@ -158,7 +160,7 @@ describe("FileSide", () => {
 
   it.each([
     ["outside", "outside the creature's working directory"],
-    ["remote", "another machine"],
+    ["remote", "too old"],
     ["not_running", "Start this session"],
     ["too_large", "too large"],
     ["binary", "not a text file"],
@@ -166,6 +168,35 @@ describe("FileSide", () => {
     files["../k.txt"] = fail(code)
     await open({ path: "../k.txt" })
     expect(wrapper.get("[data-test=file-error]").text()).toContain(words)
+  })
+
+  it("downloads a file that is too large to show", async () => {
+    files["big.log"] = fail("too_large")
+    await open({ path: "big.log" })
+    files["big.log"] = "text/plain"
+    const names = []
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function () {
+      names.push(this.download)
+    })
+    await wrapper.get("[data-test=file-download]").trigger("click")
+    await flushPromises()
+    expect(api.get.mock.lastCall[1].params).toMatchObject({ path: "big.log", download: true })
+    expect(names).toEqual(["big.log"])
+  })
+
+  it("opens a file in the workspace only from the workspace's machine", async () => {
+    const openFile = vi.spyOn(useEditorStore(), "openFile").mockResolvedValue()
+    files["a.py"] = "a"
+    const on = (home_node, alice) => ({
+      home_node,
+      creatures: [{ name: "alice", home_node: alice }],
+    })
+    await open({ path: "a.py" }, on("_host", "gpu-box"))
+    expect(wrapper.find("[data-test=file-workspace]").exists()).toBe(false)
+    wrapper.unmount()
+    await open({ path: "a.py" }, on("gpu-box", "gpu-box"))
+    await wrapper.get("[data-test=file-workspace]").trigger("click")
+    expect(openFile).toHaveBeenCalledWith("/w/a.py", "gpu-box")
   })
 
   it("shows an SVG outside the app's origin, and an artifact by its name", async () => {
