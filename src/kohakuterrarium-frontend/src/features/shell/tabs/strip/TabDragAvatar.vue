@@ -1,6 +1,6 @@
 <template>
   <Teleport to="body">
-    <div v-if="shown" class="fixed z-[10000] pointer-events-none flex items-center gap-1.5 h-8 pl-3 pr-1.5 text-xs rounded-md border border-warm-300 dark:border-warm-600 shadow-lg select-none" :class="active ? 'bg-[var(--kt-shell-tab-active)] text-warm-800 dark:text-warm-200' : 'bg-warm-50 dark:bg-warm-800 text-warm-700 dark:text-warm-200'" :style="style" data-test="tab-drag-avatar">
+    <div v-if="shown" class="fixed z-[10000] pointer-events-none flex items-center gap-1.5 h-8 pl-3 pr-1.5 text-xs rounded-md border border-solid border-warm-300 dark:border-warm-600 shadow-lg select-none" :class="active ? 'bg-[var(--kt-shell-tab-active)] text-warm-800 dark:text-warm-200' : 'bg-warm-50 dark:bg-warm-800 text-warm-700 dark:text-warm-200'" :style="style" data-test="tab-drag-avatar">
       <span :class="icon" class="text-sm shrink-0" />
       <span class="truncate max-w-32">{{ title }}</span>
     </div>

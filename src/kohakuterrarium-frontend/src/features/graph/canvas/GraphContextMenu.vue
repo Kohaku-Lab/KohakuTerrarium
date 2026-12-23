@@ -1,7 +1,7 @@
 <template>
   <Teleport to="body">
     <div ref="backdropEl" class="fixed inset-0 z-[60]" @pointerdown.self="$emit('close')" @contextmenu.prevent.stop.self="$emit('close')">
-      <div ref="menuEl" class="graph-menu absolute rounded-lg border border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-xl py-1 text-xs" role="menu" @contextmenu.prevent.stop>
+      <div ref="menuEl" class="graph-menu absolute rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-xl py-1 text-xs" role="menu" @contextmenu.prevent.stop>
         <div v-if="title" class="px-3 pt-1 pb-1.5 text-[10px] uppercase tracking-wider text-warm-500 truncate">{{ title }}</div>
         <template v-for="item in items" :key="item.id">
           <div v-if="item.divider" class="my-1 border-t border-warm-200 dark:border-warm-700" />

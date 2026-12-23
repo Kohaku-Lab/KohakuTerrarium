@@ -1,5 +1,5 @@
 <template>
-  <div v-if="visible" class="fixed bottom-8 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 shadow-lg p-4 flex flex-col gap-3 text-xs" role="dialog" data-test="desktop-first-run">
+  <div v-if="visible" class="fixed bottom-8 right-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 shadow-lg p-4 flex flex-col gap-3 text-xs" role="dialog" data-test="desktop-first-run">
     <div class="flex items-center gap-2 text-sm font-medium text-warm-800 dark:text-warm-200">
       <span class="i-carbon-screen text-iolite" />
       {{ t("desktop.firstRun.title") }}
