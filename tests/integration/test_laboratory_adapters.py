@@ -794,33 +794,35 @@ class TestWorkerSessionResume:
             title = {"title": "Meeting notes"}
             renamed = await http.put(f"/sessions/{sid}/title", json=title)
             assert renamed.json() == title
-            for _ in range(2):
+            # Renaming the creature renames it, and the session it is alone in, for good.
+            for title, called in (("Meeting notes", "own"), ("Other", "Other")):
                 moved = await http.post(
                     f"/sessions/{sid}/resume", json={"on_node": "w1"}
                 )
                 graph_id = moved.json()["session"]["session_id"]
                 rows = (await http.get("/active")).json()
-                assert [r["name"] for r in rows] == ["Meeting notes"]
+                assert [r["name"] for r in rows] == [title]
                 graphs = (await service.runtime_graph_snapshot())["graphs"]
                 assert [g["session_name"] for g in graphs] == [sid]
                 opened = (await http.get("/sessions/open")).json()
                 [live] = [row for row in opened if row["is_live"]]
                 assert (live["saved_name"], live["config_name"]) == (
                     sid,
-                    "Meeting notes",
+                    title,
                 )
                 shown = [
                     lifecycle.get_session(service, graph_id).creatures,
                     lifecycle.list_creatures(service, graph_id),
                     (await http.get(f"/active/{graph_id}")).json()["creatures"],
                 ]
-                assert [[c["name"] for c in each] for each in shown] == [["own"]] * 3
-                page = await http.get(f"/active/{graph_id}/creatures/own/history")
+                assert [[c["name"] for c in each] for each in shown] == [[called]] * 3
+                page = await http.get(f"/active/{graph_id}/creatures/{called}/history")
                 assert page.status_code == 200, page.text
                 assert _users(page.json()["events"]) == told
                 creature_id = shown[0][0]["creature_id"]
-                called = lifecycle.rename_creature(service, creature_id, "Other")
-                assert called["name"] == "own"
+                status = await lifecycle.rename_creature(service, creature_id, "Other")
+                assert status["name"] == "Other"
+                assert workers["w1"][1].get_creature(creature_id).name == "Other"
                 assert lifecycle.get_session(service, graph_id).name == "Other"
                 await lifecycle.stop_session(service, graph_id)
 

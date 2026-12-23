@@ -5,6 +5,7 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 from kohakuterrarium.studio.sessions.naming import (  # noqa: F401 — re-exports
     persist_session_name,
     rename_remote_creature,
+    rename_remote_session,
     show_creature_as,
 )
 from kohakuterrarium.studio.sessions.registry import (  # noqa: F401 — re-exports
@@ -474,38 +476,32 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     return sess
 
 
-def rename_session(service: "TerrariumService", session_id: str, name: str) -> Session:
-    """Update the display name of a session. When the session has a
-    single creature, the creature is shown under it too.
-
-    Lab-host path: the session lives on a worker, so we cannot reach
-    in and mutate the live ``Creature``.  We update the host-side
-    ``_meta`` (which drives the rail label) and synthesise the
-    Session handle from there.  The worker-side agent keeps its
-    config name — a known limitation until a Protocol-level rename
-    verb exists.
-    """
+async def rename_session(
+    service: "TerrariumService", session_id: str, name: str
+) -> Session:
+    """Change the display name of a session; a creature alone in it takes it too."""
     name = (name or "").strip()
     if not name:
         raise ValueError("name must not be empty")
     here = local_service(service)
     if here is not None and has_session(here.engine, session_id):
-        return _node_members.rename_session(here, session_id, name)
-    meta_registry = meta_for(service)
-    # Remote sessions can update only host-side metadata until rename is service-routed.
-    meta = meta_registry.get(session_id)
-    if meta is None:
-        raise KeyError(f"session {session_id!r} not found")
-    meta["name"] = name
+        return await asyncio.to_thread(
+            _node_members.rename_session, here, session_id, name
+        )
+    await rename_remote_session(service, session_id, name)
     return get_session(service, session_id)
 
 
-def rename_creature(service: "TerrariumService", creature_id: str, name: str) -> dict:
+async def rename_creature(
+    service: "TerrariumService", creature_id: str, name: str
+) -> dict:
     """Rename a creature and return its status; a solo one's session goes with it."""
     here = local_service(service)
     if here is not None:
-        return _node_members.rename_creature(here, creature_id, name)
-    return rename_remote_creature(service, creature_id, name)
+        return await asyncio.to_thread(
+            _node_members.rename_creature, here, creature_id, name
+        )
+    return await rename_remote_creature(service, creature_id, name)
 
 
 async def stop_session(service: "TerrariumService", session_id: str) -> None:
