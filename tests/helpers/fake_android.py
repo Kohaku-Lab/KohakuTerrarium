@@ -44,6 +44,8 @@ class FakePhone:
     broken: int = 0
     # whether the control server falls silent instead of taking a paste
     mute: bool = False
+    # how many times it is asked before its storage is there
+    mounting: int = 0
 
     def drop(self, away: int = 0) -> None:
         """End every control connection, as the emulator does now and then."""
@@ -57,7 +59,10 @@ class FakePhone:
     def shell(self, command: str) -> tuple[int, str]:
         """What the shell of the phone does with the commands KohakuTerrarium gives."""
         self.said.append(command)
-        if command == "getprop sys.boot_completed":
+        if command == "[ -d /sdcard/ ] && getprop sys.boot_completed":
+            if self.mounting:
+                self.mounting -= 1
+                return 1, ""
             return 0, "1\n"
         if command == "id -un":
             return 0, f"{self.user}\n"

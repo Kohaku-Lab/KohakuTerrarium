@@ -26,7 +26,8 @@ QUIET = (
     *("-no-window", "-no-audio", "-no-boot-anim", "-no-metrics"),
     "-no-location-ui",
 )
-BOOTED = "getprop sys.boot_completed"
+# The storage of the user appears some seconds after Android says it is up.
+BOOTED = "[ -d /sdcard/ ] && getprop sys.boot_completed"
 
 
 class RunningPhone:

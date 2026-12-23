@@ -8,6 +8,7 @@ from kohakuterrarium.computer.android.phone import running
 from kohakuterrarium.computer.android.phone.adb import AdbServer
 from kohakuterrarium.computer.android.phone.running import Starter
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
+from tests.helpers.fake_android import FakePhone
 
 
 @pytest.fixture
@@ -35,6 +36,12 @@ async def test_it_starts_without_a_window_or_a_sound(starter, android):
     await starter.start("one", "host")
     argv, _ = android.started[-1]
     assert {"-no-window", "-no-audio"} <= set(argv)
+
+
+async def test_a_phone_is_up_when_its_storage_is_there(starter, android):
+    android.asleep["one"] = FakePhone("one", mounting=3)
+    await starter.start("one", "host")
+    assert android.phone.mounting == 0
 
 
 async def test_only_the_phone_of_that_name_is_found(starter):
