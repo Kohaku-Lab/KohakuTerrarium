@@ -38,7 +38,8 @@ export function isOpenQuestion(message) {
   )
 }
 
-export function widgetFromLegacyMessage(message) {
+/** The widget of a legacy UI event; `awayAt` names the machine it waits for. */
+export function widgetFromLegacyMessage(message, awayAt = "") {
   const resolution = {
     replied: message.replied === true,
     superseded: message.superseded === true,
@@ -48,6 +49,7 @@ export function widgetFromLegacyMessage(message) {
     repliedValues: message.repliedValues || null,
     // Who answered in the user's place, as a Gem or an outside agent.
     repliedBy: message.repliedBy || "",
+    awayAt: message.interactive === true ? awayAt : "",
   }
   return {
     id: message.eventId,

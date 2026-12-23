@@ -91,9 +91,10 @@
           <textarea ref="editTextareaEl" v-model="editText" class="message-edit-textarea message-edit-inline" :rows="Math.min(16, Math.max(6, editText.split('\n').length))" :disabled="editSaving" :readonly="editTextRestricted" @keydown.meta.enter="confirmEdit" @keydown.ctrl.enter="confirmEdit" @keydown.esc="cancelEdit" />
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="text-warm-400 dark:text-warm-500 mr-auto">{{ t("chat.row.editHint") }}</span>
+          <span v-if="awayAt" class="text-warm-500 mr-auto" data-test="edit-away">{{ t("machine.rerunThen", { machine: awayAt }) }}</span>
+          <span v-else class="text-warm-400 dark:text-warm-500 mr-auto">{{ t("chat.row.editHint") }}</span>
           <button class="px-2.5 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">{{ t("common.cancel") }}</button>
-          <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" :aria-label="t('chat.row.saveRerunLabel')" :disabled="editSaving || branchOperationBusy || (!editText.trim() && editAttachments.length === 0 && !editTextRestricted)" @click="confirmEdit">
+          <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" :aria-label="t('chat.row.saveRerunLabel')" :disabled="editSaving || branchOperationBusy || !!awayAt || (!editText.trim() && editAttachments.length === 0 && !editTextRestricted)" @click="confirmEdit">
             {{ editSaving ? t("chat.row.starting") : t("chat.row.saveRerun") }}
           </button>
         </div>
@@ -133,7 +134,7 @@
       <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyMessage')" @click="copyMessage">
         <span class="i-carbon-copy text-xs" />
       </button>
-      <button v-if="historyEditSupported" class="msg-action-btn" :title="t('chat.row.edit')" :aria-label="t('chat.row.editLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
+      <button v-if="canRerun" class="msg-action-btn" :title="t('chat.row.edit')" :aria-label="t('chat.row.editLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
         <span class="i-carbon-edit text-xs" />
       </button>
       <ActionButtons target="message" role="user" :context="actionContext" button-class="msg-action-btn" />
@@ -195,7 +196,7 @@
            button was identical and only hid the affordance when an
            interrupt left the turn in a non-"last" state. Hidden when
            the tab's creature cannot mutate history (harness creatures). -->
-      <button v-if="historyEditSupported" class="msg-action-btn" :title="t('chat.row.regenerate')" :aria-label="t('chat.row.regenerateLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
+      <button v-if="canRerun" class="msg-action-btn" :title="t('chat.row.regenerate')" :aria-label="t('chat.row.regenerateLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
         <span class="i-carbon-renew text-xs" />
       </button>
       <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
@@ -373,7 +374,7 @@ function renderSharedAssistantPart(part) {
 }
 
 function renderSharedUIEvent(message, reply) {
-  return h(UIEventBlock, { message, onReply: reply })
+  return h(UIEventBlock, { message, awayAt: awayAt.value, onReply: reply })
 }
 
 function renderSharedContentPart(part) {
@@ -402,6 +403,9 @@ provide("messageTab", messageTab)
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.
 const historyEditSupported = computed(() => chat.historyEditSupported?.(messageTab.value) ?? true)
+// The machine that the creature of this conversation is on, while that is away: nothing reruns or is answered then.
+const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
+const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))
 
 // The answer to a UI event goes through the page around the row, else through the chat store.

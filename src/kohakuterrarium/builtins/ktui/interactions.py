@@ -34,6 +34,11 @@ SETTLE_SECONDS = 0.5
 NOTICE_ROWS = 5
 
 
+def away_at(pending: Pending) -> str:
+    """The machine of who asks, while that is away; empty when it can be answered."""
+    return getattr(pending.router, "away_at", "")
+
+
 class LocalRouter:
     """Takes the reply to a question ktui itself asks."""
 
@@ -67,6 +72,11 @@ class Interactions:
     @property
     def count(self) -> int:
         return len(self.items)
+
+    @property
+    def answerable(self) -> int:
+        """How many can be answered now: not those of a machine that is away."""
+        return sum(not away_at(p) for p in self.items)
 
     def find(self, item_id: str) -> Pending | None:
         return next((p for p in self.items if p.id == item_id), None)
@@ -155,6 +165,14 @@ class Interactions:
         self._changed = time.monotonic()
         self.redraw()
 
+    def machines_changed(self) -> None:
+        """A machine left or is back: what can be answered now is announced first."""
+        if self.current is not None and self._open is None and away_at(self.current):
+            ready = next((p for p in self.items if not away_at(p)), self.current)
+            self._announce(ready)
+        else:
+            self.redraw()
+
     def redraw(self) -> None:
         """The notice, fitted to the screen: the question, what it is about, how to answer."""
         if self._notice is not None:
@@ -192,10 +210,15 @@ class Interactions:
 
     def _hint(self, pending: Pending, opened: bool) -> str:
         lang = system_language()
-        said = [word("answer below" if opened else "F2 to answer", lang)]
+        machine = away_at(pending)
+        if machine:
+            when = word("answer once {machine} is back", lang)
+            said = [when.format(machine=machine)]
+        else:
+            said = [word("answer below" if opened else "F2 to answer", lang)]
         if self.count > 1 and not opened:
             said.append(word("alt+j the next one", lang))
-        if until := pending.deadline():
+        if not machine and (until := pending.deadline()):
             said.append(word("answer by {time}", lang).format(time=until))
         return " · ".join(said)
 
@@ -230,6 +253,9 @@ class Interactions:
     def open(self, pending: Pending | None) -> None:
         """Opens ``pending``'s dialog in place of the open one."""
         if pending is None or pending not in self.items:
+            return
+        if away_at(pending):
+            self.app.notify(self._hint(pending, False), "info")
             return
         self._close_dialog()
         self.current = pending
@@ -282,6 +308,9 @@ class Interactions:
                 self._open = None
         if pending not in self.items:
             return
+        if away_at(pending) and answer not in (None, LATER):
+            self.app.notify(self._hint(pending, False), "warning")
+            answer = LATER
         if answer is None or answer == LATER:
             self.redraw()
             return
