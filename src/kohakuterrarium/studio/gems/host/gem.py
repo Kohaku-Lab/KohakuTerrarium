@@ -18,6 +18,7 @@ from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.look import creature_state
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.targets import members, session_path
+from kohakuterrarium.terrarium.service.direct import send_direct
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -30,6 +31,7 @@ STOP_PATIENCE_S = 60
 CUT = "KT stopped in the middle of it"
 TOO_LONG = "it took too long and was stopped"
 ASKED = "the user woke you"
+WROTE = "a creature wrote to you meanwhile"
 
 
 class LivingGem:
@@ -50,6 +52,8 @@ class LivingGem:
         self._busy_since: float | None = None
         # Whether the running wake was stopped for taking too long.
         self._too_long = False
+        # News it was handed in the turn it is in; a failed turn may not have read it.
+        self._just_handed: list[int] = []
         self.watcher = Watcher(service, self._engine, gem, clock.now, self._changed.set)
         self.desk = Desk(
             service,
@@ -110,6 +114,7 @@ class LivingGem:
         state = self.gem.state
         if self._engine._shutting_down:
             return self._clock.now() + AGAIN_AFTER_ERROR_S
+        await self.session.follow()
         for entry in await self.watcher.read():
             self.hear(entry)
         now = self._clock.now()
@@ -117,9 +122,11 @@ class LivingGem:
         if self._wake_task is not None and self._wake_task.done():
             self._close_wake(self._wake_task)
         if self._is_busy():
+            self._hand_letters()
             times.append(await self._watch_over(now))
             return min(times)
         self._busy_since = None
+        self._take_back_letters()
         if state.rest_until is not None and not self._asked:
             if now < state.rest_until:
                 return min(*times, state.rest_until)
@@ -167,8 +174,37 @@ class LivingGem:
 
     def _has_news(self) -> bool:
         """Whether something happened that no wake was tried for."""
-        news = self.folder.news.after(self.gem.state.news_tried)
-        return any(entry["wake"] for entry in news)
+        return any(entry["wake"] for entry in self._news(self.gem.state.news_tried))
+
+    def _news(self, seq: int) -> list[dict[str, Any]]:
+        """What happened after the entry ``seq`` and is not in a turn yet."""
+        handed = self.gem.state.news_handed
+        return [e for e in self.folder.news.after(seq) if e["seq"] not in handed]
+
+    def _hand_letters(self) -> None:
+        """Queue what creatures wrote for the turn it is in, like every message."""
+        creature, state = self.session.creature, self.gem.state
+        if creature is None or not creature.agent._processing_lock.locked():
+            return
+        letters = [e for e in self._news(state.news_tried) if e["kind"] == "message"]
+        for letter in letters:
+            sender = f"{letter['creature']} ({letter['session']})"
+            send_direct(creature, letter["text"], sender=sender, kind="group_send")
+            state.news_handed.append(letter["seq"])
+            self._just_handed.append(letter["seq"])
+        if letters:
+            if state.open_wake is not None:
+                state.open_wake["reasons"].append(WROTE)
+            self.save()
+
+    def _take_back_letters(self) -> None:
+        """After its turn: what a failed one was handed will wake it again."""
+        handed, self._just_handed = self._just_handed, []
+        creature, state = self.session.creature, self.gem.state
+        turn = creature.turn_status() if handed and creature is not None else None
+        if (turn or {}).get("state") == "failed":
+            state.news_handed = [n for n in state.news_handed if n not in handed]
+            self.save()
 
     def _begin_wake(self, now: float, cause: Cause) -> None:
         """Use up every time until now, note the wake as open, and start its turn."""
@@ -198,7 +234,7 @@ class LivingGem:
 
     async def _wake(self, now: float, reasons: list[str], since: float | None) -> None:
         state, told = self.gem.state, self.folder.news.last_seq
-        news = self.folder.news.after(state.news_seen)
+        news = self._news(state.news_seen)
         self.desk.did = []
         replaced = ""
         try:
@@ -228,6 +264,7 @@ class LivingGem:
         else:
             state.failures, state.unfinished, state.error = 0, [], ""
             state.news_seen = max(state.news_seen, told)
+            state.news_handed = [n for n in state.news_handed if n > state.news_seen]
         state.open_wake, state.last_end = None, self._clock.now()
         self._note(now, reasons, report, self.desk.did, replaced)
         self.folder.work.forget_finished(now - self.gem.settings.keep_done_days * DAY_S)
@@ -250,6 +287,7 @@ class LivingGem:
     def _failed(self, error: str, reasons: list[str]) -> None:
         state = self.gem.state
         state.failures += 1
+        state.news_handed = []
         state.unfinished, state.error = reasons, error
         state.open_wake, state.last_end = None, self._clock.now()
 

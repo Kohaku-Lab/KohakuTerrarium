@@ -12,6 +12,8 @@ class GemState:
 
     created: float = 0.0
     session_path: str = ""
+    # Its creature in that session, which may have others in it.
+    creature_id: str = ""
     last_wake: float | None = None
     last_end: float | None = None
     # Times up to here belong to a wake that has happened.
@@ -29,6 +31,8 @@ class GemState:
     news_seen: int = 0
     # News up to here has already woken it, also if that wake failed.
     news_tried: int = 0
+    # Later news that went straight into a turn it was in.
+    news_handed: list[int] = field(default_factory=list)
     # Session files it hears from: "always", or "once" until the next end.
     follows: dict[str, str] = field(default_factory=dict)
 

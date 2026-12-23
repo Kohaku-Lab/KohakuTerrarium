@@ -72,6 +72,8 @@ async def test_letters_reach_only_the_gems_of_that_engine(life, ruby):
     assert not letters.deliver(life.engine, creature, "Ruby", "x")
     letters.register(life.engine, life.host)
     start = life.clock.now()
+    twin = await life.creature("helper", "Ruby")
+    assert not letters.deliver(life.engine, twin, "Ruby", "for my own group")
     assert letters.deliver(life.engine, creature, "ruby", "help")
     await life.settled()
     assert len(life.wakes(start)) == 1

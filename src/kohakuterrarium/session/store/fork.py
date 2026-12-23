@@ -41,6 +41,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# Its forks, what a resume made of it, and which manager of the whole KT started it.
+_PARENT_ONLY_META = frozenset({"forked_children", "resume_successor", "started_by"})
+
 
 # Fork stability pairs each call event with its corresponding result event.
 _OPEN_CALL_TYPES = {"tool_call", "subagent_call"}
@@ -402,13 +405,13 @@ def perform_fork(
     dest = type(source)(str(target))
     try:
         # Child identity and lineage replace parent-local metadata after copying;
-        # child discovery records belong only to the parent.
+        # some records belong only to the parent.
         write_rows(
             dest.meta,
             [
                 (key, value)
                 for key, value in parent_meta.items()
-                if key not in ("forked_children", "resume_successor")
+                if key not in _PARENT_ONLY_META
             ],
             what="child meta key",
         )

@@ -3,7 +3,8 @@
 from typing import TYPE_CHECKING, Any
 from weakref import WeakKeyDictionary
 
-from kohakuterrarium.studio.manage.targets import running, session_name
+from kohakuterrarium.studio.manage.targets import members, running, session_name
+from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.terrarium.tools.hooks import register_outside
 
 if TYPE_CHECKING:
@@ -30,9 +31,17 @@ def names(engine: Any) -> list[str]:
 
 
 def deliver(engine: Any, sender: Any, name: str, message: Any) -> bool:
-    """Hand a message to the Gem ``name``, which wakes it; whether there is one."""
+    """Hand a message to the Gem ``name``, which wakes it; whether there is one.
+
+    A name that somebody in the group of ``sender`` has is never meant for a Gem.
+    """
     host = _hosts.get(engine)
-    for gem in host.living() if host is not None else []:
+    if host is None or any(
+        name in creature_name_aliases(creature)
+        for creature in members(host.service, sender.graph_id)
+    ):
+        return False
+    for gem in host.living():
         if gem.name.casefold() != name.casefold():
             continue
         store = engine._session_stores.get(sender.graph_id)

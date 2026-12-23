@@ -15,9 +15,9 @@ from kohakuterrarium.api.account_folder import account_folder
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
-from kohakuterrarium.api.auth.host_paths import HostPaths
+from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.users import list_users
+from kohakuterrarium.api.auth.users import get_user_by_id, list_users
 from kohakuterrarium.api.deps import _session_dir, get_service_legacy
 from kohakuterrarium.studio.gems.host.host import GemHost
 from kohakuterrarium.studio.gems.record.folder import gems_folder, saved_gems
@@ -38,8 +38,6 @@ class GemKeeper:
     def __init__(self, app: Any) -> None:
         self._app = app
         self._hosts: dict[str, GemHost] = {}
-        # The role each host was started for; it decides what its Gems may name.
-        self._roles: dict[str, str] = {}
         self._lock = asyncio.Lock()
         self._task: asyncio.Task | None = None
 
@@ -97,13 +95,11 @@ class GemKeeper:
 
     async def _host_for(self, user: User | None) -> GemHost:
         service = self._service(user)
-        host, role = self._hosts.get(_name(user)), user.role if user else ""
+        host = self._hosts.get(_name(user))
         if host is not None:
-            same = self._roles.get(_name(user)) == role
-            if same and host.engine is service.engine:
+            if host.engine is service.engine:
                 return host
             await host.stop()
-        self._roles[_name(user)] = role
         reach = await asyncio.to_thread(self._reach, user)
         host = self._hosts[_name(user)] = GemHost(service, reach)
         await host.start()
@@ -120,7 +116,9 @@ class GemKeeper:
         if user is None:
             return get_service_legacy()
         pool: EnginePool = self._app.state.engine_pool
-        engine = pool.get_or_create(user.id, is_admin=user.role == "admin")
+        engine = pool.get_or_create(
+            user.id, is_admin=user.role == "admin", limited=user.limited
+        )
         service = LocalTerrariumService(engine)
         service.set_runtime_graph_meta_lookup(partial(get_session_meta, service))
         return service
@@ -131,14 +129,21 @@ class GemKeeper:
     def _reach(self, user: User | None) -> Reach:
         if user is None:
             return Reach(session_dir=self._folder(None))
-        paths = HostPaths(user.id, everything=user.role == "admin")
         return Reach(
             session_dir=self._folder(user),
             owner=str(user.id),
             user_id=user.id,
             folder=str(account_folder(user.id) or ""),
-            refuses=paths.refuses,
+            refuses=lambda path: self._paths_now(user.id).refuses(path),
         )
+
+    def _paths_now(self, user_id: int) -> HostPaths:
+        """What an account may name at present; its administrator can change it."""
+        with connection() as conn:
+            user = get_user_by_id(conn, user_id)
+        if user is not None and user.role == "admin":
+            return HostPaths(everything=True)
+        return user_paths(self._app, user)
 
 
 def _name(user: User | None) -> str:

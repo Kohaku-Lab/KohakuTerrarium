@@ -2,6 +2,11 @@
 
 import asyncio
 
+from kohakuterrarium.studio.gems.host import letters
+from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.sessions.live.registry import live_sessions
+from kohakuterrarium.studio.sessions.live.tracking import mark_live
+
 from tests.helpers.gem_life import HOUR, call
 from tests.helpers.waiting import wait_until
 
@@ -96,3 +101,78 @@ async def test_its_own_question_is_closed_too(life, ruby):
     ruby.wake_now()
     await life.pass_time(31 * 60)
     assert life.wakes()[-1]["outcome"] == "done"
+
+
+async def test_a_letter_goes_into_the_turn_it_is_in(life, ruby):
+    start = life.clock.now()
+    creature = await life.creature("helper", "Mine")
+    await _hang(life, ruby)
+    assert letters.deliver(life.engine, creature, "Ruby", "help me")
+    await wait_until(lambda: ruby.gem.state.news_handed)
+    life.minds.release()
+    await life.settled()
+    assert f"[direct from Mine ({life.file_of(creature)})] help me" in str(
+        life.minds.read
+    )
+    await life.pass_time(HOUR)
+    (wake,) = life.wakes(start)
+    assert wake["reasons"][-1] == "a creature wrote to you meanwhile"
+
+    # A failed turn may not have read it: it is told again.
+    start = life.clock.now() + 1
+    await life.pass_time(2)
+    await _hang(life, ruby)
+    letters.deliver(life.engine, creature, "Ruby", "once more")
+    await wait_until(lambda: ruby.gem.state.news_handed)
+    life.minds.down = True
+    life.minds.release()
+    await life.settled()
+    life.minds.down = False
+    await life.pass_time(10 * 60)
+    assert life.wakes(start)[0]["outcome"] == "failed"
+    told = [text for text in life.minds.read if '> "once more"' in text]
+    assert told and "Mine writes to you" in told[-1]
+    assert life.wakes()[-1]["outcome"] == "done"
+
+
+async def test_joined_with_a_session_of_the_user_it_stays_itself(life, ruby):
+    creature = await life.creature("helper", "Mine")
+    own = ruby.session.creature
+    await life.engine.connect(creature, own, channel="talk")
+    await life.settled()
+    assert creature.graph_id == own.graph_id == ruby.session.id
+    path = str(life.engine._session_stores[own.graph_id].path)
+    assert ruby.gem.state.session_path == path
+    assert path not in [row["path"] for row in live_sessions().rows()]
+    start = life.clock.now()
+    ruby.wake_now()
+    await life.settled()
+    assert life.wakes(start)[0]["outcome"] == "done"
+    assert ruby.session.creature is own
+
+    # After a restart it is still that creature, and the other one is back too.
+    await life.end()
+    await life.begin()
+    await life.settled()
+    assert life.ruby.session.creature.creature_id == own.creature_id
+    assert len(life.members(life.ruby.session.id)) == 2
+
+    # Without the Gem it is a session of the user like any other.
+    await life.host.remove("ruby")
+    assert path in [row["path"] for row in live_sessions().rows()]
+    assert len(life.engine.list_creatures()) == 2
+
+
+async def test_a_fork_of_its_session_and_of_its_work_is_the_users(life, ruby):
+    life.minds.gem = [call("kt_start", task="sum up", title="Sum"), "Started."]
+    ruby.wake_now()
+    await life.settled()
+    (work,) = ruby.watcher.own_sessions()
+    for session_id in (work, ruby.session.id):
+        store = life.engine._session_stores[session_id]
+        fork = store.fork(str(life.folder / f"{session_id}.kohakutr"), at_event_id=1)
+        try:
+            assert started_by(fork) == {}
+            assert mark_live(life.engine, "fork", fork) is not None
+        finally:
+            fork.close(update_status=False)

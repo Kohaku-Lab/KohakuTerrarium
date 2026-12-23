@@ -1,6 +1,7 @@
 """``api/gems/keeper.py`` and the ``/api/gems`` routes of a server that runs."""
 
 import time
+from functools import partial
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,8 +14,9 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
 )
 from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
+from kohakuterrarium.api.auth.host_paths import creature_limits
 from kohakuterrarium.api.auth.tokens import create_token
-from kohakuterrarium.api.auth.users import create_user
+from kohakuterrarium.api.auth.users import create_user, set_folders
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from tests.helpers.gem_life import CREATURE
@@ -137,6 +139,39 @@ def test_every_account_has_its_own_gems(accounts, monkeypatch):
         refused = client.post(GEMS, json=body, headers=ben)
         assert refused.status_code == 403
         _until(lambda: client.get(f"{GEMS}/ruby/diary", headers=ann).json()["entries"])
+
+
+def test_the_gem_of_a_limited_account_stays_in_its_folders(accounts):
+    with connection() as conn:
+        create_user(conn, "cat", "x", bcrypt_rounds=4, kind="limited")
+    cat, app = _headers(3), create_app()
+    outside = accounts / "elsewhere"
+    outside.mkdir()
+    with TestClient(app) as client:
+        app.state.engine_pool = EnginePool(
+            max_active=4,
+            admin_resolver=user_is_admin,
+            limits_resolver=partial(creature_limits, app),
+        )
+        app.state.auth_config = AuthConfig(multi_user="optional", bcrypt_rounds=4)
+        body = {"name": "Agate", "looks_after": [str(outside)]}
+        assert client.post(GEMS, json=body, headers=cat).status_code == 403
+        assert client.post(GEMS, json={"name": "Agate"}, headers=cat).status_code == 200
+        entries = _until(
+            lambda: client.get(f"{GEMS}/agate/diary", headers=cat).json()["entries"]
+        )
+        assert entries[0]["outcome"] == "done", entries[0]
+        host = app.state.gem_keeper._hosts["3"]
+        (gem,) = host.living()
+        agent = gem.session.creature.agent
+        assert agent.limits is not None
+        assert agent.registry.get_tool("bash") is None
+        assert agent.registry.get_tool("kt_look") is not None
+        assert host._reach.refuses(str(outside))
+        # Its administrator opens the folder: it holds without a restart.
+        with connection() as conn:
+            set_folders(conn, 3, [str(outside)])
+        assert not host._reach.refuses(str(outside))
 
 
 def test_a_laboratory_host_has_none(folder):

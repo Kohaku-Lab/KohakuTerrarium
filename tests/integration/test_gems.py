@@ -60,6 +60,7 @@ class TestGemsIntegration:
         assert own_file not in [row["path"] for row in live_sessions().rows()]
 
         # A week in which nobody speaks: three wakes a day, each with its reason.
+        asked = len(minds.read)
         await life.pass_time(7 * DAY)
         week = life.wakes(MONDAY + 8.5 * HOUR)
         assert [
@@ -71,6 +72,10 @@ class TestGemsIntegration:
         ] * 7
         assert {e["outcome"] for e in week} == {"done"}
         assert all(e["nothing"] and e["said"] == "Nothing to do." for e in week)
+        # Nothing found: one answer of the model per wake, no message, no session.
+        assert len(minds.read) - asked == len(week)
+        assert ruby.folder.results.newest(5) == []
+        assert len(life.engine.list_creatures()) == 1
         assert week[1]["reasons"] == ["g1 is due: look at the tests"]
         assert week[-1]["reasons"] == ["end of the week: look back at it"]
         life.ruby.change(lambda: life.ruby.folder.work.remove("g1"))

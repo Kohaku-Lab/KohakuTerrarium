@@ -11,12 +11,15 @@ from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.manage.catalog import OWN_KIND, find_startable
-from kohakuterrarium.studio.manage.targets import main_creature
+from kohakuterrarium.studio.manage.targets import (
+    main_creature,
+    members,
+    session_path,
+)
 from kohakuterrarium.studio.manage.unattended import GATE
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.live.registry import live_sessions
-from kohakuterrarium.studio.sessions.live.tracking import KEPT_BY
+from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
 from kohakuterrarium.utils.logging import get_logger
@@ -40,16 +43,13 @@ class GemSession:
     @property
     def id(self) -> str:
         """The id of the session while it is loaded, else empty."""
-        path = self._gem.state.session_path
-        for session_id, store in self._engine._session_stores.items():
-            if path and str(store.path) == path:
-                return session_id
-        return ""
+        creature = self.creature
+        return creature.graph_id if creature is not None else ""
 
     @property
     def creature(self) -> Any:
         """The creature of the Gem while its session is loaded."""
-        return main_creature(self._service, self.id) if self.id else None
+        return self._engine._creatures.get(self._gem.state.creature_id)
 
     async def ready(self) -> Any:
         """The creature, running, with the tools and words of the Gem."""
@@ -64,20 +64,35 @@ class GemSession:
             await self._equip(creature.agent)
             return creature
 
+    async def follow(self) -> None:
+        """Know the file again when its graph was joined with another one, or split."""
+        async with self._lock:
+            session_id = self.id
+            path = session_path(self._service, session_id) if session_id else ""
+            if path and path != self._gem.state.session_path:
+                await self._keep(session_id)
+
     def take_replaced(self) -> str:
         """Why it had to start a new session since the last call; mostly empty."""
         reason, self._replaced = self._replaced, ""
         return reason
 
     async def leave(self) -> None:
-        """Unload the session; it stays saved and is no longer kept for a Gem."""
+        """Unload the session, which is an ordinary saved one from now on.
+
+        With other creatures in it, it goes on running as a session of the user.
+        """
         async with self._lock:
+            release(self._gem.state.session_path)
             session_id = self.id
             if not session_id:
                 return
+            if len(members(self._service, session_id)) == 1:
+                await lifecycle.stop_session(self._service, session_id)
+                return
             store = self._engine._session_stores[session_id]
-            await store.run(store.meta.__setitem__, KEPT_BY, "")
-            await lifecycle.stop_session(self._service, session_id)
+            await asyncio.to_thread(mark_live, self._engine, session_id, store)
+            await agent_toggle_plugin(self.creature.agent, GemsPlugin.name, False)
 
     async def reload(self) -> None:
         """Unload a session that hangs; the next :meth:`ready` loads it again."""
@@ -88,13 +103,14 @@ class GemSession:
     async def _bring(self) -> None:
         path = self._gem.state.session_path
         if path and Path(path).exists():
+            await asyncio.to_thread(keep, path)
             try:
                 session = await resume_session(self._service, path, restore_runs=False)
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
                 logger.exception("The session of a Gem cannot be loaded", gem=path)
                 self._replaced = f"its session could not be loaded ({exc})"
             else:
-                await self._keep(session.session_id)
+                await self._enter(session.session_id)
                 return
         elif path:
             self._replaced = "its session file is gone"
@@ -114,15 +130,26 @@ class GemSession:
             name=self._gem.name,
             watched=False,
         )
-        await self._keep(session.session_id)
+        await self._enter(session.session_id)
         await record_owner(self._service, session, self._reach.owner)
 
+    async def _enter(self, session_id: str) -> None:
+        """Find its creature in a session that was just loaded."""
+        known = [
+            creature.creature_id for creature in members(self._service, session_id)
+        ]
+        if self._gem.state.creature_id not in known:
+            main = main_creature(self._service, session_id)
+            self._gem.state.creature_id = main.creature_id
+        await self._keep(session_id)
+
     async def _keep(self, session_id: str) -> None:
-        """Note whose session it is, so that nobody else restores it."""
-        store = self._engine._session_stores[session_id]
-        self._gem.state.session_path = str(store.path)
-        await store.run(store.meta.__setitem__, KEPT_BY, f"gem:{self._gem.id}")
-        await asyncio.to_thread(live_sessions().remove, str(store.path))
+        """Note the file it lives in, so that nobody else restores the session."""
+        path, state = session_path(self._service, session_id), self._gem.state
+        if path != state.session_path:
+            release(state.session_path)
+            state.session_path = path
+        await asyncio.to_thread(keep, path)
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
