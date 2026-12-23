@@ -15,6 +15,8 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
 | `models/picker.py` | `ModelPicker`: the presets at once, then each provider's own list as it arrives; saves a listed model and gives its selector |
+| `models/book.py` | `ModelBook`: presets and providers' lists per creature, for the Settings page and ctrl+k; uses a listed model |
+| `models/lists.py` | Reads the providers' lists side by side, each given out as it arrives |
 | `models/items.py` | Picker items from KT presets, answers back to selectors |
 | `models/offers.py` | Picker items from a provider's list (`catalog_rows`), and what choosing one saves |
 | `models/sources.py` | Where the lists come from and a choice is saved: this machine, or the server of the session |

@@ -8,9 +8,9 @@ from kohakuterrarium.builtins.ktui.channels import ChannelView
 from kohakuterrarium.builtins.ktui.commands import command_list
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
+from kohakuterrarium.builtins.ktui.models.offers import offer_items
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
-from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -38,6 +38,7 @@ def entries(shell: "KtuiShell") -> list[Entry]:
         plugins,
         settings,
         pages,
+        offers,
     ):
         try:
             out += source(shell)
@@ -130,14 +131,32 @@ def commands(shell: "KtuiShell") -> list[Entry]:
 def models(shell: "KtuiShell") -> list[Entry]:
     """Every model the creature on screen can use; the kind says whose model it changes."""
     entry = shell.focused
+    presets = shell.models.listed(entry).presets
     return [
-        _model(item, f"model for {entry.view.name}")
-        for item in model_items(list_all_presets(), model_id(entry.agent))
+        _model(item, f"model for {entry.view.name}", f"model:{item['value']}")
+        for item in model_items(presets, model_id(entry.agent))
         if item["available"]
     ]
 
 
-def _model(item: dict[str, Any], kind: str) -> Entry:
+def offers(shell: "KtuiShell") -> list[Entry]:
+    """What the providers list besides the models above: those without a preset, and those
+    whose preset is behind the provider's facts."""
+    entry = shell.focused
+    now, kind = model_id(entry.agent), f"model for {entry.view.name}"
+    out = []
+    for got in shell.models.listed(entry).lists.values():
+        new = [
+            row
+            for row in got.rows or []
+            if row.get("latest_preset") or not row.get("has_preset")
+        ]
+        items = offer_items(got.name, new, now)
+        out += [_model(item, kind, item["value"]) for item in items]
+    return out
+
+
+def _model(item: dict[str, Any], kind: str, action: str) -> Entry:
     about = " · ".join(p for p in (item["group"], item["detail"]) if p)
     if item["current"]:
         about = f"in use · {about}"
@@ -145,7 +164,7 @@ def _model(item: dict[str, Any], kind: str) -> Entry:
         name=item["label"],
         about=about,
         kind=kind,
-        action=f"model:{item['value']}",
+        action=action,
         icon="●" if item["current"] else "○",
     )
 

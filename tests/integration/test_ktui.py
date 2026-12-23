@@ -1124,7 +1124,11 @@ class TestKtuiWorkflow:
                 )
 
             app.inject({"key": "alt+5"})
-            await says("Your KT", "Model for helper", "1 of ")
+            await says("Your KT", "Model for helper", "1 of ", "openai · all")
+            # what still arrives would change the page like a tab does
+            await _until(
+                lambda: "reading its list" not in "\n".join(app.screen()), "the lists"
+            )
             await tab_shows("settings", 3)
             await find("repeat_guard", "Plugins for helper")
             plugins = helper.agent.plugins
@@ -1637,21 +1641,27 @@ class TestKtuiWorkflow:
         assert Path(focus.agent.pwd) == tmp_path
         app.inject({"key": "alt+1"})
         await _until(lambda: shell.chrome.page == "chat", "the chat again")
-        # /model: the server's presets, and what a provider itself lists; choosing such a
-        # model saves it in the server and the creature uses it at once
-        picking = asyncio.create_task(shell.settings.pick_model(shell.focused))
-        await _until(lambda: "acme · all" in screen(), "the provider's group")
-        await _until(lambda: "reading" not in screen(), "every list read")
+        # /model: the server's presets, and what a provider itself lists; ctrl+k has such a
+        # model too: choosing it saves it in the server and the creature uses it at once
+        await _type(app, "/model")
+        await _until(lambda: shell.chrome.page == "settings", "the model settings")
+        await _until(
+            lambda: "acme · all" in screen() and "64k context" in screen(),
+            "the provider's list",
+        )
+        app.inject({"key": "esc"}, {"key": "alt+1"})
+        await _until(lambda: shell.chrome.page == "chat", "the chat once more")
+        app.inject({"key": "ctrl+k"})
+        await _until(lambda: shell.palette.covers, "the palette")
         app.inject({"text": "fresh"})
         await _until(
-            lambda: "› fresh-model" in screen() and "64k context" in screen(),
+            lambda: [e.name for e in shell.palette.shown[:1]] == ["fresh-model"],
             "the listed model",
         )
         app.inject({"key": "enter"})
         await _until(
             lambda: "Model switched to acme/fresh-model" in screen(), "the switch"
         )
-        await picking
         assert load_presets()[("acme", "fresh-model")].max_context == 64000
         (info,) = await session.get(f"/api/sessions/active/{session_id}/creatures")
         assert info["llm_name"] == "acme/fresh-model"

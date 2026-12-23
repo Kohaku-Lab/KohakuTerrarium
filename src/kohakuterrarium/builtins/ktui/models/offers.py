@@ -12,6 +12,7 @@ from kohakuterrarium.llm.profiles.context import format_context_size
 OFFER = "offer:"
 AGAIN = "again:"
 SAVED_AS = "preset"
+READ_AGAIN = "read this list again"
 
 
 def group_of(provider: str) -> str:
@@ -92,7 +93,7 @@ def with_lists(items: list[dict[str, Any]], names: list[str]) -> list[dict[str, 
     presets. A group starts with the line that reads the list again."""
     out = list(items)
     for name in names:
-        line = {**notice_item(name, "read this list again"), "detail": None}
+        line = {**notice_item(name, READ_AGAIN), "detail": None}
         last = max((i for i, it in enumerate(out) if it["group"] == name), default=None)
         out.insert(len(out) if last is None else last + 1, line)
     return out

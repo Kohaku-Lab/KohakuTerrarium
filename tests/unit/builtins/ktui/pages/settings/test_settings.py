@@ -6,6 +6,7 @@ import pytest
 from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.keys.stack import MAIN, Place
+from kohakuterrarium.builtins.ktui.models.sources import LocalModels
 from kohakuterrarium.builtins.ktui.pages.settings.rows import (
     Choice,
     Row,
@@ -15,7 +16,12 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
-from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.llm.profiles.resolve import (
+    get_default_model,
+    load_presets,
+    save_backend,
+)
+from kohakuterrarium.llm.profiles.types import LLMBackend
 from tests.helpers.ktui_settings import hosted, inside
 
 SECRET = "sk-proj-0123456789abcdefghij"
@@ -114,6 +120,41 @@ async def test_a_model_is_used_by_the_creature_shown_not_the_focused_one(
         await shell.settle()
         model = row.action.partition(":")[2]
         assert asked == [("bob", f"/model {model}")] and not shell.commands
+    finally:
+        await engine.shutdown()
+
+
+async def test_a_providers_own_models_come_after_the_presets(tmp_path, monkeypatch):
+    save_backend(LLMBackend(name="acme", backend_type="openai", base_url="http://x/v1"))
+    save_api_key("acme", SECRET)
+    row = {"id": "m", "name": "m", "has_preset": False}
+    row["preset"] = {"provider": "acme", "name": "m", "model": "m"}
+    answers = {"acme": [row]}
+    asked = []
+
+    async def offered(self, provider, **how):
+        asked.append((provider, how.get("refresh")))
+        return {"models": answers.get(provider, [])}
+
+    monkeypatch.setattr(LocalModels, "offered", offered)
+    engine, shell, page = await _shown(tmp_path, Place(page="settings", item="look"))
+    try:
+        assert not asked, "nobody looks at models yet"
+        page.show(inside("default"))
+        await shell.settle()
+        rows = page._rows()
+        head = next(i for i, r in enumerate(rows) if r.label == "acme · all")
+        listed, again = rows[head + 1 : head + 3]
+        assert (listed.action, listed.enter) == ("offer:acme/m", "use it")
+        page.picked(page._tree.id, again.key)
+        page.picked(page._tree.id, again.key)
+        await shell.settle()
+        assert asked.count(("acme", True)) == 1
+        page.picked(page._tree.id, listed.key)
+        page.picked(page._tree.id, listed.key)
+        await shell.settle()
+        assert get_default_model() == "acme/m"
+        assert load_presets()[("acme", "m")].model == "m"
     finally:
         await engine.shutdown()
 

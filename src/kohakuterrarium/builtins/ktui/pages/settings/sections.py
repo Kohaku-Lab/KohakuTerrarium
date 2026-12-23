@@ -7,10 +7,19 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.attach import working_dir
+from kohakuterrarium.builtins.ktui.models.book import Listed
 from kohakuterrarium.builtins.ktui.models.items import (
     model_id,
     model_items,
     selector_of,
+)
+from kohakuterrarium.builtins.ktui.models.lists import ProviderList
+from kohakuterrarium.builtins.ktui.models.offers import (
+    AGAIN,
+    READ_AGAIN,
+    SAVED_AS,
+    group_of,
+    offer_items,
 )
 from kohakuterrarium.builtins.ktui.pages.settings.facts import (
     cost_rows,
@@ -24,7 +33,6 @@ from kohakuterrarium.builtins.ktui.pages.settings.modules import (
 )
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Choice, Row
 from kohakuterrarium.llm.profiles.resolve import get_default_model
-from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -39,6 +47,7 @@ PLUGINS = "plugins"
 LOOK = "look"
 KEYS = "keys"
 DEFAULT_MODEL = "default"
+PACKAGES = "packages"
 LAYOUT = "renderer"
 READING = "…"
 NONE = "none"
@@ -65,15 +74,9 @@ class Source:
         self.modules = modules
         # installed packages; None until they are read
         self.packages: list[Any] | None = None
-        self._presets: list[dict] | None = None
-
-    def presets(self) -> list[dict]:
-        if self._presets is None:
-            self._presets = list_all_presets()
-        return self._presets
 
     def forget(self) -> None:
-        self._presets = None
+        self.shell.models.forget()
 
 
 Read = Callable[[Source, "Entry"], Reading]
@@ -103,9 +106,10 @@ def short(model: str) -> str:
 # -- models -------------------------------------------------------------
 
 
-def _model_rows(source: Source, current: str) -> list[Row]:
-    """The variations of the model in use, then every model there is a key for."""
-    items = model_items(source.presets(), current)
+def _model_rows(listed: Listed, current: str) -> list[Row]:
+    """The variations of the model in use, every model there is a key for, then what each
+    provider itself lists."""
+    items = model_items(listed.presets, current)
     used = next((i for i in items if i["current"]), None)
     rows: list[Row] = []
     if used is not None:
@@ -129,6 +133,8 @@ def _model_rows(source: Source, current: str) -> list[Row]:
                 current=item["current"],
             )
         )
+    if listed.why:
+        rows.append(Row(f"not read: {listed.why}", faint=True))
     locked = sum(not i["available"] for i in items)
     if locked:
         more = Row(
@@ -138,12 +144,40 @@ def _model_rows(source: Source, current: str) -> list[Row]:
             faint=True,
         )
         rows += [Row("without a key", head=True), more]
+    if listed.no_names:
+        rows.append(Row(f"providers not read: {listed.no_names}", faint=True))
+    for got in listed.lists.values():
+        rows += _listed_rows(got, current)
     return rows
 
 
-def with_variation(source: Source, current: str, group: str, option: str) -> str:
+def _listed_rows(got: ProviderList, current: str) -> list[Row]:
+    again = f"{AGAIN}{got.name}"
+    head = Row(group_of(got.name), head=True)
+    if got.rows is None:
+        return [head, Row("reading its list…", action=again, faint=True)]
+    if got.why:
+        return [head, Row(got.why, action=again, enter="read again", faint=True)]
+    rows = []
+    for item in offer_items(got.name, got.rows, current):
+        # only a model saved more than once has choices of its name
+        names = dict(item["choices"]).get(SAVED_AS)
+        detail = f"saved as {', '.join(names)}" if names else item["detail"]
+        rows.append(
+            Row(
+                item["label"],
+                detail or "",
+                action=item["value"],
+                enter="use it",
+                current=item["current"],
+            )
+        )
+    return [head, *rows, Row(READ_AGAIN, action=again, enter="read again", faint=True)]
+
+
+def with_variation(listed: Listed, current: str, group: str, option: str) -> str:
     """The id of the model ``current`` names, with one of its variations changed."""
-    items = model_items(source.presets(), current)
+    items = model_items(listed.presets, current)
     used = next(i for i in items if i["current"])
     chosen = {**used["chosen"], group: option}
     return selector_of({"value": used["value"], "choices": chosen})
@@ -152,12 +186,13 @@ def with_variation(source: Source, current: str, group: str, option: str) -> str
 def _model(source: Source, entry: "Entry") -> Reading:
     current = model_id(entry.agent)
     value = short(current or entry.view.usage.model) or NONE
-    return Reading(value, _model_rows(source, current))
+    return Reading(value, _model_rows(source.shell.models.listed(entry), current))
 
 
 def _default_model(source: Source, entry: "Entry") -> Reading:
     current = get_default_model()
-    return Reading(short(current) or NONE, _model_rows(source, current))
+    rows = _model_rows(source.shell.models.listed(None), current)
+    return Reading(short(current) or NONE, rows)
 
 
 # -- this session -------------------------------------------------------
@@ -385,7 +420,7 @@ SECTIONS = (
         seen=lambda source, entry: cost_rows(source.shell),
     ),
     Section(
-        "packages",
+        PACKAGES,
         "Packages",
         "Installed with `kt install`.",
         READ_ONLY,

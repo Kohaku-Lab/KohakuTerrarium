@@ -4,6 +4,7 @@ or the server a session runs in."""
 import asyncio
 from typing import TYPE_CHECKING, Any, Protocol
 
+from kohakuterrarium.builtins.ktui.models.offers import offer_selector, save_request
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.external.access import row_selectable, selectable_entries
 from kohakuterrarium.llm.profiles.resolve import PresetAlreadyExists
@@ -19,11 +20,18 @@ if TYPE_CHECKING:
 LIST_SECONDS = 90
 
 
+CHANGED = "the saved models changed meanwhile: choose again"
+
+
 class PresetsChanged(Exception):
     """The presets changed since the list was read: the choice has to be made again."""
 
 
 class ModelSource(Protocol):
+    agent: Any
+
+    def presets_now(self) -> list[dict[str, Any]] | None: ...
+
     async def presets(self) -> list[dict[str, Any]]: ...
 
     async def providers(self) -> list[dict[str, Any]]: ...
@@ -42,6 +50,9 @@ class LocalModels:
 
     def __init__(self, agent: Any = None):
         self.agent = agent
+
+    def presets_now(self) -> list[dict[str, Any]]:
+        return selectable_entries(self.agent, list_all_presets())
 
     async def presets(self) -> list[dict[str, Any]]:
         return selectable_entries(self.agent, await asyncio.to_thread(list_all_presets))
@@ -67,6 +78,10 @@ class ServerModels:
         self.agent = agent
         self.session = agent.session
 
+    def presets_now(self) -> None:
+        """They are the server's: only :meth:`presets` has them."""
+        return None
+
     def _usable(self, rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
         return [row for row in rows or [] if row_selectable(row, self.agent.access)]
 
@@ -91,6 +106,16 @@ class ServerModels:
             if exc.status == 409:
                 raise PresetsChanged(exc.detail) from exc
             raise
+
+
+async def take(
+    source: ModelSource, provider: str, row: dict[str, Any], answer: Any = None
+) -> str:
+    """Saves what a listed model needs before it can be used; its ``/model`` argument."""
+    preset = save_request(row)
+    if preset is not None:
+        await source.save(preset)
+    return offer_selector(provider, row, answer)
 
 
 def source_for(agent: Any) -> ModelSource:

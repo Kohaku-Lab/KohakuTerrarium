@@ -31,6 +31,7 @@ from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
 from kohakuterrarium.builtins.ktui.interactions import Interactions
 from kohakuterrarium.builtins.ktui.keys.driver import Keys
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT
+from kohakuterrarium.builtins.ktui.models.book import ModelBook
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.palette.palette import Palette
@@ -113,9 +114,14 @@ class KtuiShell(ShellInput):
         self._dialogs: list[asyncio.Task] = []
         self.keys = Keys(self)
         self.palette = Palette(self)
+        self.models = ModelBook(self, self._models_read)
         # columns and rows, as the app last reported them
         self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
         self._done = asyncio.Event()
+
+    def _models_read(self) -> None:
+        self.chrome.pages.settings.models_changed()
+        self.palette.reread()
 
     # -- creatures ------------------------------------------------------
 

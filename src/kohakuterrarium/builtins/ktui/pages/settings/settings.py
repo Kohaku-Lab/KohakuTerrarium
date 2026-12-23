@@ -28,6 +28,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     DEFAULT_MODEL,
     GROUPS,
     MODEL,
+    PACKAGES,
     SECTIONS,
     Reading,
     Source,
@@ -132,6 +133,19 @@ class SettingsPage:
         if self.frame.shown and not self._covered:
             self._draw()
 
+    def models_changed(self) -> None:
+        """More of the models was read."""
+        self._reread(MODEL, DEFAULT_MODEL)
+
+    def _reread(self, *sections: str) -> None:
+        for section in sections:
+            self._readings.pop(section, None)
+        if self.frame.shown and not self._covered:
+            self._draw()
+
+    def _whose_model(self) -> "Entry | None":
+        return self.entry() if self.at == MODEL else None
+
     def entry(self) -> "Entry":
         return self.shell.entries.get(self.target) or self.shell.focused
 
@@ -145,7 +159,7 @@ class SettingsPage:
             except Exception as exc:
                 logger.debug("packages not listed", error=str(exc))
                 self.source.packages = []
-            self.reload()
+            self._reread(PACKAGES)
 
     # -- reading --------------------------------------------------------
 
@@ -198,6 +212,8 @@ class SettingsPage:
 
     def _draw(self) -> None:
         self.frame.rows(self._groups(), self.at)
+        if self.at in (MODEL, DEFAULT_MODEL) and self.frame.reading:
+            self.shell.models.look(self._whose_model())
         if not self.frame.reading:
             self._doc = self._tree = None
             self.frame.detail(None)
@@ -351,6 +367,10 @@ class SettingsPage:
             case "use":
                 settings.use_default(which)
                 self.reload()
+            case "offer":
+                self._start(self.shell.models.use(self._whose_model(), which))
+            case "again":
+                self.shell.models.look(self._whose_model(), again=which)
             case "pick":
                 self._start(self._pick(which))
             case "section":
@@ -375,10 +395,12 @@ class SettingsPage:
         entry, settings = self.entry(), self.shell.settings
         if self.at == MODEL:
             now = model_id(entry.agent)
-            wanted = with_variation(self.source, now, name, option)
+            listed = self.shell.models.listed(entry)
+            wanted = with_variation(listed, now, name, option)
             await settings.use_model(entry, wanted)
         elif self.at == DEFAULT_MODEL:
-            wanted = with_variation(self.source, get_default_model(), name, option)
+            listed = self.shell.models.listed(None)
+            wanted = with_variation(listed, get_default_model(), name, option)
             settings.use_default(wanted)
         else:
             await settings.apply(name, option)

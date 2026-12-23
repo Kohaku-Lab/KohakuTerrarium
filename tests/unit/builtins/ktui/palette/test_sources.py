@@ -11,9 +11,8 @@ PRESETS = [
 ]
 
 
-def _shell(monkeypatch, mode="fullscreen"):
+def _shell(mode="fullscreen"):
     """Two creatures in one graph, with a direct channel each as a recipe makes them."""
-    monkeypatch.setattr(sources, "list_all_presets", lambda: PRESETS)
 
     def entry(name, *jobs):
         view = SimpleNamespace(
@@ -48,8 +47,10 @@ def _shell(monkeypatch, mode="fullscreen"):
     ]
     module = {"type": "plugin", "name": "repeat_guard", "enabled": True}
     modules = SimpleNamespace(loaded={"id-coder": [module, {**module, "type": "tool"}]})
+    listed = SimpleNamespace(presets=PRESETS, lists={})
     return SimpleNamespace(
         mode=mode,
+        models=SimpleNamespace(listed=lambda entry: listed),
         engine=SimpleNamespace(get_graph=lambda gid: graph),
         entries=entries,
         focus_id="id-coder",
@@ -64,9 +65,9 @@ def _shell(monkeypatch, mode="fullscreen"):
     )
 
 
-def test_the_order_with_no_words(monkeypatch):
+def test_the_order_with_no_words():
     kinds = []
-    for entry in sources.entries(_shell(monkeypatch)):
+    for entry in sources.entries(_shell()):
         if not kinds or kinds[-1] != entry.kind:
             kinds.append(entry.kind)
     assert kinds == [
@@ -82,20 +83,20 @@ def test_the_order_with_no_words(monkeypatch):
     ]
 
 
-def test_what_waits_comes_oldest_first_and_only_opens(monkeypatch):
-    first, second = sources.waiting(_shell(monkeypatch))
+def test_what_waits_comes_oldest_first_and_only_opens():
+    first, second = sources.waiting(_shell())
     assert (first.action, second.action) == ("waiting:q1", "waiting:q2")
 
 
-def test_direct_channels_never_appear(monkeypatch):
-    shell = _shell(monkeypatch)
+def test_direct_channels_never_appear():
+    shell = _shell()
     assert [e.name for e in sources.channels(shell)] == ["#review"]
     actions = [e.action for e in sources.entries(shell)]
     assert "channel:coder" not in actions and "channel:lead" not in actions
 
 
-def test_the_conversation_on_screen_is_left_out(monkeypatch):
-    shell = _shell(monkeypatch)
+def test_the_conversation_on_screen_is_left_out():
+    shell = _shell()
     (lead,) = sources.creatures(shell)
     assert lead.name == "lead" and lead.about.startswith("working · 2 new")
     shell.chrome.channel = SimpleNamespace(name="review")
@@ -103,25 +104,25 @@ def test_the_conversation_on_screen_is_left_out(monkeypatch):
     assert sources.channels(shell) == []
 
 
-def test_models_that_cannot_be_used_are_left_out(monkeypatch):
-    (model,) = sources.models(_shell(monkeypatch))
+def test_models_that_cannot_be_used_are_left_out():
+    (model,) = sources.models(_shell())
     assert model.action == "model:openai/gpt-6-luna"
     assert model.about.startswith("in use") and model.kind == "model for coder"
 
 
-def test_a_command_that_needs_more_is_filled_in_not_run(monkeypatch):
-    actions = {e.name: e.action for e in sources.commands(_shell(monkeypatch))}
+def test_a_command_that_needs_more_is_filled_in_not_run():
+    actions = {e.name: e.action for e in sources.commands(_shell())}
     assert actions["/focus"] == "fill:focus" and actions["/theme"] == "command:theme"
 
 
-def test_inline_has_no_pages(monkeypatch):
-    listed = sources.entries(_shell(monkeypatch, mode="inline"))
+def test_inline_has_no_pages():
+    listed = sources.entries(_shell(mode="inline"))
     assert not [e for e in listed if e.action.startswith("page:")]
     assert "settings:keys" in [e.action for e in listed]
 
 
-def test_a_source_that_fails_leaves_the_others(monkeypatch):
-    shell = _shell(monkeypatch)
-    monkeypatch.setattr(sources, "list_all_presets", lambda: 1 / 0)
+def test_a_source_that_fails_leaves_the_others():
+    shell = _shell()
+    shell.models.listed = lambda entry: 1 / 0
     kinds = {e.kind for e in sources.entries(shell)}
     assert "plugin" in kinds and "model for coder" not in kinds

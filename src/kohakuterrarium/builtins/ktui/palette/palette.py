@@ -78,15 +78,21 @@ class Palette:
     async def _everything(self, focus: Any) -> None:
         shell = self.shell
         await shell.close_dialogs()
+        shell.models.forget()
         self._open(entries(shell), ANYTHING, self._act, focus)
+        shell.models.look(shell.focused)
         modules = shell.chrome.pages.settings.modules
         cid = shell.focused.creature.creature_id
         if cid not in modules.loaded:
             await modules.load(cid)
-            if self.covers and self._choose == self._act:
-                here = self._here()
-                self._entries = entries(shell)
-                self._draw(keep=here)
+            self.reread()
+
+    def reread(self) -> None:
+        """More is known of what ctrl+k lists; the list stays on its entry."""
+        if self.covers and self._choose == self._act:
+            here = self._here()
+            self._entries = entries(self.shell)
+            self._draw(keep=here)
 
     async def pick(
         self, hint: str, loading: str, read: Callable[[], list[Entry]]
@@ -312,6 +318,8 @@ class Palette:
                 shell.spawn(shell.command(entry.name))
             case "model":
                 shell.spawn(shell.settings.use_model(shell.focused, which))
+            case "offer":
+                shell.spawn(shell.models.use(shell.focused, which))
             case "plugin":
                 modules = shell.chrome.pages.settings.modules
                 shell.spawn(modules.menu(shell.focused, f"plugin:{which}"))

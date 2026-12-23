@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import kohakuterrarium as kt
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, Place
+from kohakuterrarium.builtins.ktui.models.book import ModelBook
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SettingsPage
 from kohakuterrarium.builtins.ktui.settings import Settings
@@ -151,6 +152,7 @@ class Shell:
         self.settings = Settings(self)
         self.entries = {}
         self.focus_id = "alice"
+        self.models = ModelBook(self, lambda: self.page.models_changed())
         self.page = SettingsPage(self)
         self.page.frame = Frame()
         self.chrome = SimpleNamespace(
