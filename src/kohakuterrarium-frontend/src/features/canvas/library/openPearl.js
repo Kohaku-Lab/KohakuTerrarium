@@ -1,6 +1,7 @@
 /** Open a pearl of any session where it was made: in its session, on the canvas. */
 
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { resumeNode } from "@/features/history/list/historyRows"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -18,7 +19,7 @@ export async function openPearl(pearl, session) {
   }
   const id = live
     ? await conversations.openSurface(live, "chat")
-    : await openSaved(session.name, resumeNode(session))
+    : await openSaved(session.name, resumeNode(session, "", useClusterStore().connected))
   if (!id) return false
   useWantedPearl().want(id, { pearlId: pearl.pearl_id, creature: pearl.creature })
   return true

@@ -3,6 +3,7 @@ import { defineStore } from "pinia"
 
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useClusterStore } from "@/features/cluster/store/cluster"
+import { resumeNode } from "@/features/history/list/historyRows"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -256,7 +257,7 @@ export const useConversationsStore = defineStore("conversations", {
           kind: "resume",
           sessionName: row.saved_name,
           attachMode: "none",
-          onNode: row.node_id || "_host",
+          onNode: resumeNode(row, "", useClusterStore().connected),
         })
         if (runtimeId === null) return null
         this._syncHostScope()

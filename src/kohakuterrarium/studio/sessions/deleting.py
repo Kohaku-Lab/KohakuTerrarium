@@ -1,12 +1,13 @@
 """Delete the copies that other machines have of a deleted session."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.studio.persistence.artifact_use import is_shared
 from kohakuterrarium.studio.persistence.deletion import (
     Deletion,
     WorkerCopy,
@@ -113,11 +114,13 @@ async def delete_session(
     session_dir: Path,
     *,
     artifacts: bool = False,
+    shared: bool | None = None,
     run: Run = asyncio.to_thread,
 ) -> tuple[Deletion, list[str]]:
     """Delete a session that does not run, here and on the machines that ran it.
 
-    With ``artifacts`` its pictures, other files and desktops go too.
+    With ``artifacts`` its pictures, other files and desktops go too; ``shared`` says
+    that another session may show its files, when that is known.
     Returns what was deleted and the machines that still have to delete their copy.
     """
     mirror = mirror_of(service, session_dir)
@@ -129,7 +132,9 @@ async def delete_session(
             ids = copies[0].session_ids
             mirror.drop(ids)
     try:
-        done = await run(partial(delete_saved, name, session_dir, artifacts=artifacts))
+        done = await run(
+            partial(delete_saved, name, session_dir, artifacts=artifacts, shared=shared)
+        )
     except BaseException:
         if mirror is not None:
             mirror.take_again(ids)
@@ -146,6 +151,64 @@ async def delete_session(
         if not await delete_copy(service, session_dir, copy):
             waiting.append(copy.node)
     return done, waiting
+
+
+async def describe_team(
+    service: Any, names: Sequence[str], session_dir: Path, *, run: Run
+) -> dict[str, Any] | None:
+    """:func:`describe` of the sessions of a team, the leading one first, as of one."""
+    each = [await describe(service, name, session_dir, run=run) for name in names]
+    found = [one for one in each if one is not None]
+    if len(found) < 2:
+        return found[0] if found else None
+    away = [one["node"] for one in found if one["node_away"]]
+    nodes = away or [one["node"] for one in found if one["node"]]
+    return {
+        **{
+            key: sum(one[key] for one in found)
+            for key in ("files", "bytes", "pearls", "desks")
+        },
+        "shown_elsewhere": await run(_shared, names, session_dir),
+        "node": ", ".join(dict.fromkeys(nodes)),
+        "node_away": bool(away),
+    }
+
+
+async def delete_team(
+    service: Any,
+    names: Sequence[str],
+    session_dir: Path,
+    *,
+    artifacts: bool,
+    run: Run,
+) -> tuple[Deletion, list[str]]:
+    """:func:`delete_session` for the sessions of a team, the leading one last.
+
+    So a deletion that fails halfway leaves the team in the list by the same name.
+    """
+    shared = await run(_shared, names, session_dir) if artifacts else None
+    done, waiting = [], []
+    for name in reversed(names):
+        deleted, waits = await delete_session(
+            service, name, session_dir, artifacts=artifacts, shared=shared, run=run
+        )
+        done.append(deleted)
+        waiting += waits
+    told = {one.artifacts for one in done}
+    return (
+        Deletion(
+            tuple(path for one in done for path in one.files),
+            next((one for one in ("kept", "deleted") if one in told), "none"),
+            tuple(copy for one in done for copy in one.workers),
+            sum(one.desks_left for one in done),
+        ),
+        list(dict.fromkeys(waiting)),
+    )
+
+
+def _shared(names: Sequence[str], session_dir: Path) -> bool:
+    """Whether a session that is none of these may show a file of them."""
+    return is_shared([p for one in names for p in session_targets_of(one, session_dir)])
 
 
 async def delete_copy(service: Any, session_dir: Path, copy: WorkerCopy) -> bool:
@@ -225,8 +288,10 @@ def refuse_deleted(service: "MultiNodeTerrariumService") -> None:
 __all__ = [
     "delete_copy",
     "delete_session",
+    "delete_team",
     "delete_waiting_copies",
     "describe",
+    "describe_team",
     "is_connected",
     "mirror_of",
     "refuse_deleted",

@@ -2,7 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
-import { historyRow, knownBy } from "@/features/history/list/historyRows"
+import { historyRow, knownBy, liveOf } from "@/features/history/list/historyRows"
 import {
   editSummary,
   regenerateSummary,
@@ -67,7 +67,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const rows = computed(() =>
     sessions.value.map((session) => {
       const row = historyRow(session)
-      const live = conversations.liveBySavedName.get(session.name) || null
+      const live = liveOf(session, conversations.liveBySavedName)
       // One that another machine has taken runs before the list is read again.
       const status = live && row.status === "away" ? "running" : row.status
       const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))

@@ -1288,15 +1288,16 @@ export const sessionAPI = {
     return withBranchPaths(data)
   },
 
-  /** Delete a session; `artifacts` includes its pictures, videos and other files. */
+  /** Delete a session, a team on all its machines; `artifacts` includes its pictures, videos and other files. */
   async delete(sessionName, { artifacts = false } = {}) {
-    const { data } = await detached.delete(`/sessions/${sessionName}`, { params: { artifacts } })
+    const params = { artifacts, team: true }
+    const { data } = await detached.delete(`/sessions/${sessionName}`, { params })
     return data
   },
 
   /** What deleting a session concerns: its other files, its pearls, its machine. */
   async describeDeletion(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/deletion`)
+    const { data } = await api.get(`/sessions/${sessionName}/deletion`, { params: { team: true } })
     return data
   },
 

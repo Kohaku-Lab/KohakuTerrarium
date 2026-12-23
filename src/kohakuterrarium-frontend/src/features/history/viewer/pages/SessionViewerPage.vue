@@ -13,6 +13,7 @@
           <template v-else>—</template>
         </p>
         <p v-if="away" class="m-0 mt-1 flex items-start gap-1.5 text-[13px] leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="saved-away"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ awaySentence(away) }}</p>
+        <p v-for="part in missing" :key="part.name" class="m-0 mt-1 flex items-start gap-1.5 text-[13px] leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="missing-part"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ part.text }}</p>
       </div>
     </div>
 
@@ -34,7 +35,7 @@
       <div class="h-full min-h-0 grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-3">
         <!-- Tree pane (collapses on small screens) -->
         <div class="hidden lg:block min-h-0 overflow-hidden">
-          <SessionTreePane :display-name="detail.meta?.name || row.recipe || displayName" />
+          <SessionTreePane :display-name="detail.meta?.name || team || row.recipe || displayName" />
         </div>
         <!-- Tab content -->
         <div class="min-h-0 overflow-hidden">
@@ -42,7 +43,7 @@
         </div>
       </div>
     </div>
-    <ResumeBar v-if="touch" :name="sessionName" :label="displayName" :meta="detail.meta" :line="detail.activeTab !== 'conv'" />
+    <ResumeBar v-if="touch" :name="sessionName" :label="displayName" :meta="detail.meta" :parts="detail.parts" :line="detail.activeTab !== 'conv'" />
   </div>
 </template>
 
@@ -113,12 +114,24 @@ const { machine } = useSessionMachine(
   () => true,
 )
 /** The machine this session waits for, as the page of the open session names it. */
-const away = computed(() => (props.live || machine.value?.silent ? null : machine.value))
+const away = computed(() => (props.live || machine.value?.silent || detail.parts.length ? null : machine.value))
+/** What is not there of a team on several machines. */
+const missing = computed(() =>
+  detail.parts
+    .filter((part) => part.state)
+    .map(({ name, node_id: node, agents, state }) => {
+      const machine = node === "_host" ? t("cluster.site.host") : node
+      return { name, text: t(state === "gone" ? "machine.partGone" : "machine.partAway", { machine, names: agents.join(", ") }) }
+    }),
+)
+
+/** The creatures of a team on several machines, "" for any other session. */
+const team = computed(() => (detail.parts.length > 1 ? detail.parts.flatMap((part) => part.agents).join(", ") : ""))
 
 /** What the session is, with the name of its creature or team when the heading is another one. */
 const kind = computed(() => {
-  const word = t(detail.meta?.config_type === "terrarium" ? "common.terrarium" : "common.agent")
-  const { recipe } = row.value
+  const word = t(team.value || detail.meta?.config_type === "terrarium" ? "common.terrarium" : "common.agent")
+  const recipe = team.value || row.value.recipe
   return recipe && recipe !== displayName.value ? `${word} ${recipe}` : word
 })
 

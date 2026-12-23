@@ -1,6 +1,8 @@
 import { ElMessage } from "element-plus"
 import { ref } from "vue"
 
+import { useClusterStore } from "@/features/cluster/store/cluster"
+import { resumeNode } from "@/features/history/list/historyRows"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -32,7 +34,11 @@ export function useResumeSession() {
         kind: "resume",
         sessionName: row.key,
         attachMode,
-        onNode: onNode || row.node || "_host",
+        onNode: resumeNode(
+          { node_id: row.node, parts: row.parts },
+          onNode,
+          useClusterStore().connected,
+        ),
       })
       if (id) {
         await instances.fetchAll()
