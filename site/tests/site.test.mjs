@@ -290,10 +290,13 @@ test('a shared link brings a picture in the language of the page', async () => {
   assert.match(await picture('index.html'), /home-en\.png$/)
 })
 
-test('every page of the site links its own styles', async () => {
+test('every page of the site links its own styles, after those it shares', async () => {
+  const OWN = { 'en.html': '.install h2', 'en/examples.html': '.facts', 'en/examples/session.html': '#timeline', 'en/build.html': '.atlas', 'en/download.html': '.ways' }
   for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/examples/session.html', '.kc-skin'], ['en/examples/session.html', '.tty'], ['en/build.html', '.kc-skin'], ['en/build.html', '.atlas'], ['en/examples.html', '.kc-skin'], ['en/examples.html', '.facts'], ['en.html', '.source'], ['en/download.html', '.ways']]) {
     const styles = [...(await read(name)).matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((match) => match[1])
-    assert.ok((await Promise.all(styles.map(read))).join('').includes(rule), `${name} ${rule}`)
+    const css = (await Promise.all(styles.map(read))).join('')
+    assert.ok(css.includes(rule), `${name} ${rule}`)
+    assert.ok(css.indexOf('.site h2') > 0 && css.indexOf('.site h2') < css.indexOf(OWN[name]), `${name}: its own styles come after the shared ones`)
   }
 })
 
