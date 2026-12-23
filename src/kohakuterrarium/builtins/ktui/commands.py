@@ -6,7 +6,7 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.builtins.ktui.models import model_id
+from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.servers import stop_session
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context

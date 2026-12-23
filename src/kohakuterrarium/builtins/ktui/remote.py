@@ -45,7 +45,12 @@ POLL_SECONDS = 5.0
 
 
 class RemoteError(RuntimeError):
-    pass
+    """A call the server did not take: its HTTP status (0: no answer) and its own words."""
+
+    def __init__(self, detail: str, status: int = 0):
+        super().__init__(f"{status}: {detail}" if status else detail)
+        self.status = status
+        self.detail = detail
 
 
 class RemoteSession(FrameDispatch):
@@ -84,10 +89,17 @@ class RemoteSession(FrameDispatch):
     # -- REST -----------------------------------------------------------
 
     async def _call(
-        self, method: str, path: str, body: Any = None, timeout: Any = 30
+        self,
+        method: str,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
     ) -> Any:
         try:
-            response = await self.http.request(method, path, json=body, timeout=timeout)
+            response = await self.http.request(
+                method, path, json=body, timeout=timeout, params=params
+            )
         except httpx.HTTPError as exc:
             raise RemoteError(f"server not reachable: {exc}") from exc
         if response.status_code >= 400:
@@ -95,7 +107,9 @@ class RemoteSession(FrameDispatch):
                 detail = response.json().get("detail")
             except Exception:
                 detail = response.text
-            raise RemoteError(f"{response.status_code}: {detail}")
+            if isinstance(detail, dict):
+                detail = detail.get("message") or detail
+            raise RemoteError(str(detail), response.status_code)
         try:
             return response.json()
         except ValueError:
@@ -106,9 +120,16 @@ class RemoteSession(FrameDispatch):
             path = f"{path}?{httpx.QueryParams(params)}"
         return await self._call("GET", path)
 
-    async def post(self, path: str, body: Any = None, timeout: Any = 30) -> Any:
+    async def post(
+        self,
+        path: str,
+        body: Any = None,
+        timeout: Any = 30,
+        params: dict[str, str] | None = None,
+    ) -> Any:
         """``timeout=None`` for calls that last a whole turn (a re-run)."""
-        return await self._call("POST", path, body if body is not None else {}, timeout)
+        body = body if body is not None else {}
+        return await self._call("POST", path, body, timeout, params)
 
     async def put(self, path: str, body: Any = None) -> Any:
         return await self._call("PUT", path, body)

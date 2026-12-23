@@ -26,7 +26,7 @@ from kohakuterrarium.builtins.ktui.format import tokens
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.builtins.ktui.forms import Forms
 from kohakuterrarium.builtins.ktui.interactions import Interactions
-from kohakuterrarium.builtins.ktui.models import model_id
+from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
 from kohakuterrarium.builtins.ktui.page_settings import estimate
 from kohakuterrarium.builtins.ktui.onboarding import first_run

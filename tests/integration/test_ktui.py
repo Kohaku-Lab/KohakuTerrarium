@@ -6,10 +6,12 @@ real ``Agent`` on a ``ScriptedLLM`` inside a real ``Terrarium``.
 """
 
 import asyncio
+import json
 import socket
 import threading
 import time
 from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import httpx
 import pytest
@@ -27,6 +29,9 @@ from kohakuterrarium.builtins.ktui import KtuiConfig, KtuiShell
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
+from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -118,6 +123,23 @@ async def _until(
 
 def _seen(app: App) -> str:
     return "\n".join(app.history())
+
+
+class _ModelList(BaseHTTPRequestHandler):
+    """A provider's ``/models``: one model no preset knows."""
+
+    def do_GET(self) -> None:
+        body = json.dumps(
+            {"data": [{"id": "fresh-model", "context_window": 64000}]}
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args) -> None:
+        pass
 
 
 async def _type(app: App, text: str, key: str = "enter") -> None:
@@ -738,6 +760,16 @@ class TestKtuiWorkflow:
         )
         thread = threading.Thread(target=server.run, daemon=True)
         thread.start()
+        provider = ThreadingHTTPServer(("127.0.0.1", 0), _ModelList)
+        threading.Thread(target=provider.serve_forever, daemon=True).start()
+        save_backend(
+            LLMBackend(
+                name="acme",
+                backend_type="openai",
+                base_url=f"http://127.0.0.1:{provider.server_port}/v1",
+            )
+        )
+        save_api_key("acme", "test-key")
         url = f"http://127.0.0.1:{port}"
         try:
             for _ in range(200):
@@ -753,6 +785,7 @@ class TestKtuiWorkflow:
             ).json()
             asyncio.run(self._attached(url, created["session_id"]))
         finally:
+            provider.shutdown()
             server.should_exit = True
             thread.join(10)
             set_service(None)
@@ -817,6 +850,24 @@ class TestKtuiWorkflow:
         assert "served again" not in screen(), "the chosen version is kept"
         await _type(app, "here again")
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
+
+        # /model: the server's presets, and what a provider itself lists; choosing such a
+        # model saves it in the server and the creature uses it at once
+        await _type(app, "/model")
+        await _until(lambda: "acme · all" in screen(), "the provider's group")
+        await _until(lambda: "reading" not in screen(), "every list read")
+        app.inject({"text": "fresh"})
+        await _until(
+            lambda: "› fresh-model" in screen() and "64k context" in screen(),
+            "the listed model",
+        )
+        app.inject({"key": "enter"})
+        await _until(
+            lambda: "Model switched to acme/fresh-model" in screen(), "the switch"
+        )
+        assert load_presets()[("acme", "fresh-model")].max_context == 64000
+        (info,) = await session.get(f"/api/sessions/active/{session_id}/creatures")
+        assert info["llm_name"] == "acme/fresh-model"
 
         # /stop: confirmed, the session stops in the server (it stays saved), ktui leaves;
         # /exit would have left it running
