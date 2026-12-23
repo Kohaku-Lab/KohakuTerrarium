@@ -387,3 +387,35 @@ class TestPostSetup:
         trigger = ChannelTrigger(channel_name="inbox", ignore_sender="explicit")
         ChannelTrigger.post_setup(trigger, _Ctx())
         assert trigger.ignore_sender == "explicit"
+
+
+class TestAnswers:
+    async def _read(self, quote, sender="human", prompt="{content}", content="and?"):
+        trigger = ChannelTrigger(
+            channel_name="room", prompt=prompt, ignore_sender_id="me_1"
+        )
+        return trigger._message_to_event(
+            ChannelMessage(sender, content, reply_to="m1", quote=quote)
+        )
+
+    async def test_the_reader_learns_whose_message_was_answered(self):
+        mine = {"sender": "me", "sender_id": "me_1", "text": "done"}
+        other = {"sender": "bob", "sender_id": "bob_1", "text": "done"}
+        own = {"sender": "human", "sender_id": None, "text": "go"}
+        for quote, words in (
+            (mine, '(in reply to your message: "done")\nand?'),
+            (other, '(in reply to bob\'s message: "done")\nand?'),
+            (own, '(in reply to their own message: "go")\nand?'),
+            (None, "and?"),
+        ):
+            event = await self._read(quote)
+            assert event.prompt_override == words
+            assert event.context["raw_content"] == "and?"
+            assert event.context["reply_to"] == "m1"
+
+    async def test_a_picture_answer_keeps_picture_and_quote(self):
+        quote = {"sender": "bob", "sender_id": "bob_1", "text": "which?"}
+        event = await self._read(quote, prompt=None, content=_IMAGE_MESSAGE)
+        text, image = event.content
+        assert text.text == '(in reply to bob\'s message: "which?")\nlook'
+        assert isinstance(image, ImagePart)

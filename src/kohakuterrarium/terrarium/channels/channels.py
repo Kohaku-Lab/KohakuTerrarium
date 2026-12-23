@@ -136,14 +136,13 @@ def _ensure_channel_persistence(
         )
         # Persistence payload — same shape for engine event, store
         # write, and cross-node forward.
-        wire_payload = {
-            "sender": getattr(message, "sender", ""),
-            "sender_id": getattr(message, "sender_id", None),
+        shared = {
+            **message.fields(),
             "content": content,
-            "message_id": getattr(message, "message_id", ""),
-            "timestamp": timestamp_str,
+            "metadata": dict(message.metadata or {}),
             "ts": ts,
         }
+        wire_payload = {**shared, "timestamp": timestamp_str}
         # Emit ``CHANNEL_MESSAGE`` for engine subscribers.
         live._emit(
             EngineEvent(
@@ -174,18 +173,7 @@ def _ensure_channel_persistence(
         if store is None:
             return
         try:
-            store.save_channel_message(
-                channel_name,
-                {
-                    "sender": getattr(message, "sender", ""),
-                    "sender_id": getattr(message, "sender_id", None),
-                    "content": content,
-                    "message_id": getattr(message, "message_id", ""),
-                    "metadata": dict(getattr(message, "metadata", None) or {}),
-                    "reply_to": getattr(message, "reply_to", None),
-                    "ts": ts,
-                },
-            )
+            store.save_channel_message(channel_name, shared)
         except Exception as exc:
             logger.warning(
                 "channel persistence failed",
@@ -194,7 +182,17 @@ def _ensure_channel_persistence(
                 exc_info=True,
             )
 
+    async def _find_recorded(message_id: str) -> dict | None:
+        live = engine_ref()
+        gid = getattr(channel, "_terrarium_graph_id", None)
+        store = live._session_stores.get(gid) if live is not None else None
+        if store is None:
+            return None
+        found = await store.run(store.find_channel_message, channel.name, message_id)
+        return found[1] if found else None
+
     channel.on_send(_persist)
+    channel.find_recorded = _find_recorded
     channel._terrarium_persistence_installed = True
 
 
@@ -243,7 +241,7 @@ def inject_channel_trigger(
     ``ignore_sender_id`` is the creature id whose own messages are skipped; it
     tells creatures of one name apart, which ``ignore_sender`` cannot.
     """
-    prompt = prompt or "[Channel '{channel}' from {sender}]: {content}"
+    prompt = prompt or "[Channel '{channel}' from {sender}, id {short_id}]: {content}"
     if ignore_sender_id is None:
         # ``install_output_wiring_resolver`` stamps ``_creature_id`` on
         # the agent at wiring time; fall back to that so we don't need

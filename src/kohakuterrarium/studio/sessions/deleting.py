@@ -16,7 +16,9 @@ from kohakuterrarium.studio.persistence.deletion import (
     worker_copy,
 )
 from kohakuterrarium.studio.persistence.store import session_targets_of
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.utils.logging import get_logger
 
@@ -102,6 +104,8 @@ async def delete_session(
         if mirror is not None:
             mirror.take_again(ids)
         raise
+    gone = {normalize_session_stem(path) for path in done.files}
+    record_of(service).deleted_channels.forget(gone)
     if done.worker is None:
         return done, True
     return done, await delete_copy(service, session_dir, done.worker)

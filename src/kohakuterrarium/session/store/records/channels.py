@@ -4,6 +4,7 @@ import threading
 import time
 from typing import Any
 
+from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.session.store.events.flush import insert_fts_rows
 from kohakuterrarium.session.store.events.counters import restore_suffix_counters
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
@@ -121,6 +122,16 @@ class ChannelRecordsMixin:
             return messages
 
         return view(channel, len(records))
+
+    def find_channel_message(
+        self, channel: str, message_id: str
+    ) -> tuple[str, dict] | None:
+        """``(key, message)`` of a whole or short message id; the newest one counts."""
+        keys = self.get_channel_message_keys(channel)[::-1]
+        for key, row in read_values(self.channels, keys, what="channel message"):
+            if isinstance(row, dict) and is_message(row.get("message_id"), message_id):
+                return key, row
+        return None
 
     def get_channel_messages(self, channel: str) -> list[dict]:
         """Read channel history through rename records and name reuse boundaries."""

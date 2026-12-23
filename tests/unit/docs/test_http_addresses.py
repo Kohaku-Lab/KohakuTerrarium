@@ -10,7 +10,7 @@ from scripts.http_routes import routes_of
 from tests.unit.cli.documented.reading import ROOT
 
 _METHOD = r"(?:GET|POST|PUT|PATCH|DELETE|WS)"
-_PATH = r"/(?:api|ws)/[\w\-./{}<>$]*"
+_PATH = r"/(?:api|ws)/[\w\-./{}<>$:]*"
 _NAMED = re.compile(rf"({_METHOD}(?:\s*[|/]\s*{_METHOD})*)\s+({_PATH})")
 _BARE = re.compile(rf"(?<![\w.}}/])(?:https?://([\w.\-]+)(?::\d+)?)?({_PATH})")
 _SHORT = re.compile(r"(\{\w+\})\s+(?:stands for|代表)\s+(/api/[\w\-./{}]+)")
@@ -47,7 +47,7 @@ def _written_out(text: str) -> str:
 def _tidy(path: str) -> str:
     """``path`` without the punctuation around it, up to an ellipsis."""
     path = path.split("...")[0]
-    return re.match(r"(?:[^{}]|\{[^{}]*\})*", path)[0].rstrip("./<>")
+    return re.match(r"(?:[^{}]|\{[^{}]*\})*", path)[0].rstrip("./<>:")
 
 
 def _segments(path: str) -> tuple[str, ...]:

@@ -247,11 +247,12 @@ def session_history_payload(
             "messages": [],
             "events": [
                 {
+                    "sender": "",
+                    "content": "",
+                    "ts": 0,
+                    **m,
                     "type": "channel_message",
                     "channel": channel,
-                    "sender": m.get("sender", ""),
-                    "content": m.get("content", ""),
-                    "ts": m.get("ts", 0),
                 }
                 for m in messages
             ],

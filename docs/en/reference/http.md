@@ -505,6 +505,8 @@ privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
+| `POST /api/sessions/topology/{session_id}/channels/{channel}/send` | Send a message: body `content`, `sender` (default `"human"`) and `reply_to`, the id of the message it answers. Returns `message_id`, with `held_for` / `not_delivered_to` naming machines that do not have it. |
+| `GET /api/sessions/{session_id}/creatures/ch:{channel}/history` | A page of the channel's messages; `around=<message_id>` gives the page that shows that message. A message that answers another has `reply_to` and `quote` (`sender`, `sender_id` and the first 120 characters). |
 
 ### Live creature jobs
 
@@ -1149,7 +1151,7 @@ From the server:
   for the running turn. `input_waits`: it waits for a machine that is away.
 - `processing_start`, `text` (a piece of the answer), `processing_end`, `idle`.
 - `activity`: tool calls, results, tokens and more; see [Event types](#event-types).
-- `channel_message`: `channel`, `sender`, `content`, `message_id`, `timestamp`.
+- `channel_message`: `channel`, `sender`, `content`, `message_id`, `reply_to`, `quote`, `timestamp`.
 - `widget`, `widget_state`, `widget_close`, `widget_ack`, `ui_supersede`,
   `pearl_version`: interfaces and [pearls](#pearls-what-a-creature-made-with-versions).
 - `error`: `content` says what is wrong.
@@ -1511,7 +1513,7 @@ and `ts` (Unix seconds).
 - `processing_start`, `processing_end`.
 - `user_input`: `content: str | list[dict]`.
 - `channel_message`: `channel`, `sender`, `content`, `message_id`,
-  `timestamp`.
+  `reply_to`, `quote`, `timestamp`.
 
 ## Session storage
 

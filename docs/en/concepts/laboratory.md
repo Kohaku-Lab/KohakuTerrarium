@@ -276,7 +276,8 @@ may be starting on another node.
   restarted in between.
 - A channel that you delete yourself is deleted on the nodes that are there. One
   that is away deletes it when it is back, unless the graph has a new channel of
-  that name by then. A host that is restarted meanwhile no longer knows of it.
+  that name by then. A note in the host's session folder waits for that, also over
+  a restart of the host.
 - Without the host a creature still changes the part of its team on its own node.
 - When a node's part of a graph falls apart but creatures elsewhere still connect
   the pieces, they stay one graph.
