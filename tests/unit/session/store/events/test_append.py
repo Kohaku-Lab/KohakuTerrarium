@@ -40,9 +40,6 @@ def test_append_events_keeps_fields_and_assigns_ids_in_order(store):
     )
     assert (two["ts"], two["turn_index"], two["event_id"]) == (5.0, 3, first + 2)
     assert store.append_event("a", "text_chunk", {"content": "after"})[1] == first + 3
-    assert [hit["meta"]["event_id"] for hit in store.search("greetings everyone")] == [
-        first + 1
-    ]
 
 
 def test_append_events_lets_a_row_refer_to_an_earlier_one(store):

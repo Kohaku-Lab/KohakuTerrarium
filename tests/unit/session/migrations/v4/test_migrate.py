@@ -21,6 +21,7 @@ from kohakuterrarium.session.store.records.snapshot import (
     records_checkpoints,
     saved_agents,
 )
+from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
@@ -120,6 +121,10 @@ def _save_conversations(store, turns):
         )
     store.save_conversation("bob", messages[:5])
     store.state["carol:branch_snapshots"] = []
+    store.state[f"{TYPED_PREFIX}{AGENT}"] = {
+        "taken": ["e1"],
+        "waiting": [{"id": "e2", "content": "later"}],
+    }
     store.state["dave:branch_snapshots"] = [{"path": "damaged"}]
 
 
@@ -132,8 +137,7 @@ def _contents(store):
         "channel": store.get_channel_messages("ops"),
         "job": store.load_job("job-1"),
         "state": store.state.get("custom:key"),
-        "search": sorted(hit["meta"]["event_id"] for hit in store.search("turn 7")),
-        "carried is searched": bool(store.search("repeated")),
+        "typed": store.state.get(f"{TYPED_PREFIX}{AGENT}"),
         "max_id": store.global_max_event_id,
         "agents": sorted(saved_agents(store)),
         "conversations": {
@@ -163,7 +167,7 @@ def test_migrated_file_reads_the_same_and_stores_nodes(tmp_path):
     store = SessionStore(target)
     try:
         assert _contents(store) == before
-        assert before["search"], "the search must have something to find"
+        assert before["typed"]["waiting"], "a typed message must be there to keep"
         meta = store.load_meta()
         assert meta["format_version"] == 4
         assert meta["migrated_from"]["source_version"] == 2

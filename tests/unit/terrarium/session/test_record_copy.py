@@ -252,7 +252,7 @@ class TestRenamedAgent:
 
 
 class TestChannels:
-    def test_messages_are_appended_once_and_searchable(self, stores):
+    def test_messages_are_appended_once(self, stores):
         src, dst = stores
         shared = {"sender": "a", "content": "shared history", "message_id": "m1"}
         for store in stores:
@@ -270,9 +270,6 @@ class TestChannels:
                 "only in destination",
                 "zebra from the source",
             ]
-        [hit] = dst.search("zebra")
-        assert hit["meta"]["channel"] == "ops"
-        assert dst.channels[hit["meta"]["channel_key"]]["sender"] == "a"
         # The next message takes a new row.
         dst.save_channel_message("ops", {"sender": "b", "content": "later", "ts": 4})
         assert len(dst.get_channel_messages("ops")) == 4

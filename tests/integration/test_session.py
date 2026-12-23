@@ -713,13 +713,6 @@ class TestSessionIntegration:
         )
         assert store.next_subagent_run("scribe", "research") == 2
 
-        # FTS keyword search over the live store finds the channel text.
-        search_hits = store.search("channel", k=5)
-        assert search_hits
-        assert any(
-            "channel" in str(h.get("meta", {}).get("type", "")) for h in search_hits
-        )
-
         # The append-only event log is the source of truth on resume.
         # The ``user_input`` events ARE exactly the real user turns
         # (tool-feedback messages never get a ``user_input`` event).

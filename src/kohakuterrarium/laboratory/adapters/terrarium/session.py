@@ -1,6 +1,6 @@
 """Expose a worker's live session stores through ``terrarium.session``.
 
-The adapter supports history, search, store discovery, and adoption of a
+The adapter supports history, store discovery, and adoption of a
 ``.kohakutr`` file that the controller has already copied to the worker.
 """
 
@@ -153,8 +153,6 @@ class TerrariumSessionAdapter:
         match msg.type:
             case "history":
                 return self._op_history(msg.body)
-            case "search":
-                return self._op_search(msg.body)
             case "stores":
                 return self._op_stores(msg.body)
             case "workspace_preflight":
@@ -197,18 +195,6 @@ class TerrariumSessionAdapter:
         if isinstance(limit, int) and limit > 0:
             events = events[:limit]
         return {"events": events}
-
-    def _op_search(self, body: dict[str, Any]) -> dict[str, Any]:
-        session_id = body.get("session_id")
-        query = body.get("query")
-        if not isinstance(session_id, str) or not session_id:
-            raise ValueError("session_id is required")
-        if not isinstance(query, str) or not query:
-            raise ValueError("query is required")
-        store = self._resolve_store(session_id)
-        k = int(body.get("k") or 10)
-        hits = store.search(query, k=k)
-        return {"hits": hits}
 
     def _op_stores(self, body: dict[str, Any]) -> dict[str, Any]:
         # Only attached stores are authoritative for sessions owned by this worker.

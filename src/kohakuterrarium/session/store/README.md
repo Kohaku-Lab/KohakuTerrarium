@@ -15,8 +15,7 @@ store/
 ├── __init__.py          lazy facade: SessionStore
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
-├── derived.py           StoreDerivedMixin       search, token usage, fork entry points
-├── text_index.py        TextIndex               keyword search, in memory and built on demand
+├── derived.py           StoreDerivedMixin       token usage, fork entry points
 ├── fork.py              perform_fork            fork implementation
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
@@ -92,7 +91,7 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → `_init_joined` → `_init_derived` → open
+`_init_channels` → `_init_subagents` → `_init_joined` → open
 tables → restore counters → join record names (restores the event counters again if it joined any).
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter

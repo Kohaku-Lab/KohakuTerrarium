@@ -1,7 +1,7 @@
 """Unit tests for :class:`TerrariumSessionAdapter`.
 
 The adapter exposes worker-local session operations (``history``,
-``search``, ``stores``, ``resume``) over the ``terrarium.session`` APP
+``stores``, ``resume``) over the ``terrarium.session`` APP
 namespace.  Tests drive it with a fake engine carrying real
 :class:`SessionStore` instances so the read ops verify actual event
 data, not stubbed shapes.
@@ -607,14 +607,6 @@ class TestErrorMapping:
         )
         assert out["error"]["kind"] == "not_found"
 
-    async def test_search_missing_query_is_invalid(self, _adapter):
-        out = await _adapter._dispatch(_msg("search", {"session_id": "s1"}))
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_search_missing_session_id_is_invalid(self, _adapter):
-        out = await _adapter._dispatch(_msg("search", {"query": "x"}))
-        assert out["error"]["kind"] == "invalid"
-
 
 # ── history ─────────────────────────────────────────────────────
 
@@ -667,33 +659,6 @@ class TestHistory:
         )
         # Only alice's event — bob's is not leaked into the response.
         assert [e["chunk"] for e in out["events"]] == ["a"]
-
-
-# ── search ──────────────────────────────────────────────────────
-
-
-class TestSearch:
-    async def test_search_returns_matching_hits(self, _adapter, _engine, tmp_path):
-        store = SessionStore(str(tmp_path / "srch.kohakutr"))
-        # ``text``-keyed event data is what the FTS index ingests.
-        eid_fox, _ = store.append_event(
-            "alice", "text", {"text": "the quick brown fox"}
-        )
-        store.append_event("alice", "text", {"text": "lazy dog sleeps"})
-        _engine._session_stores["s5"] = store
-        out = await _adapter._dispatch(
-            _msg("search", {"session_id": "s5", "query": "fox", "k": 5})
-        )
-        # The FTS query surfaces the matching event by its metadata.
-        assert isinstance(out["hits"], list)
-        matched_ids = {h["meta"]["event_key"] for h in out["hits"]}
-        assert eid_fox in matched_ids
-
-    async def test_search_unknown_session_is_not_found(self, _adapter):
-        out = await _adapter._dispatch(
-            _msg("search", {"session_id": "ghost", "query": "x"})
-        )
-        assert out["error"]["kind"] == "not_found"
 
 
 # ── stores ──────────────────────────────────────────────────────

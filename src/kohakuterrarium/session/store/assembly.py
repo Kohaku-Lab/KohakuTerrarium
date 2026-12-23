@@ -76,7 +76,6 @@ class SessionStore(
         self._init_channels()
         self._init_subagents()
         self._init_joined()
-        self._init_derived()
 
         # Construction failures must not strand tables or the writer lock.
         try:
