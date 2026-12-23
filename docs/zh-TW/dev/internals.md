@@ -170,7 +170,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 **事件 bus**。`terrarium/events.py:EngineEvent` 是統一的可觀測面。kind 涵蓋 text chunk、頻道訊息、拓樸變更、session fork、creature 生命週期、processing start / end、error。`Terrarium.subscribe(filter)` 回傳與 `EventFilter` 匹配的事件 async iterator。每個訂閱者各有一個 queue；取消 iterator 會自動撤銷訂閱。
 
-舊版的 `TerrariumRuntime` 與 `KohakuManager` 那兩疊已經移除；引擎與 `group_*` 工具面是僅存的路徑。HTTP route 走 `api/deps.py:get_engine()` 與 Studio 的 route / session 模組。
+舊版的 `TerrariumRuntime` 與 `KohakuManager` 那兩疊已經移除；引擎與 `group_*` 工具面是僅存的路徑。HTTP route 走 `api/deps.py:get_service()` 與 Studio 的 route / session 模組。
 
 細節參考 [concepts/multi-agent/terrarium.md](../concepts/multi-agent/terrarium.md) 與 [concepts/multi-agent/privileged-node.md](../concepts/multi-agent/privileged-node.md)。
 
@@ -198,7 +198,7 @@ Resume (`session/resume/resume.py`)：載入 `meta`、每個代理的 conversati
 
 `studio/` 是 Terrarium 引擎之上的管理門面。它擁有目錄、身份 / 設定、活動工作階段、已儲存工作階段的持久化、attach 政策與編輯器流程。`api/` 路由與 CLI 指令應該把這些政策委派給 Studio 的命名空間，而不是各自複製。
 
-`api/deps.py:get_engine()` 暴露行程內的 `Terrarium` singleton，給需要存取執行期圖的 route handler 用。Session 的聊天 / 控制路由走 Studio 的 session 模組與引擎支撐的 `Creature.chat()` 語意。
+`api/deps.py:get_service()` 給 route handler 發出請求的帳戶的 `TerrariumService`；需要這台電腦的執行期圖時使用它的引擎。Session 的聊天 / 控制路由走 Studio 的 session 模組與引擎支撐的 `Creature.chat()` 語意。
 
 `serving/` 只剩 `web.py` 的啟動輔助 (加上 `process_metrics.py` 與舊式事件 dataclass)；舊的 `AgentSession` / `KohakuManager` wrapper 已經刪除，改用 `Creature.chat()`、`Agent.build` 或 Studio 的 session 模組。
 

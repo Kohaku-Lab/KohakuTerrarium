@@ -1,19 +1,7 @@
-"""Deep e2e probes for reported-but-not-yet-reproducing multinode bugs.
+"""A graph on two workers, watched closely: edges, wires, chat, saving.
 
-Each test targets a SPECIFIC user-reported bug that the existing fat
-journey passes through cleanly.  These probes drill into the exact
-code paths an agent investigation flagged as plausible failure modes:
-
-- ``#150`` — "wired A→B but no edge in graph"
-- ``#151`` — "Cannot route to creature ... not found in this session"
-- ``#152`` — worker hangs / timeouts after wire ops
-- ``#143`` — wire b→ch2 fails after a→1→b setup
-- ``#145`` — cross-node direct output wire returns 400
-- new — ``_fold_clusters`` doesn't union ``output_edges`` across members
-
-Each probe uses the real HTTP/WebSocket API plus targeted internal
-inspection (e.g. ``service._cluster_links``) when needed to make the
-failure visible in a behavior-asserting way — not a shape check.
+Each test uses the HTTP and WebSocket API and, where a fact is not shown there,
+the service's own records.
 """
 
 import asyncio
@@ -108,21 +96,14 @@ async def _spawn_alpha_bravo_cluster(host, w1, w2, cfg_alpha, cfg_bravo):
 
 
 class TestMultinodeDeepProbes:
-    """Each method probes one reported-but-not-reproducing bug at
-    a deeper level than the main journey reaches."""
+    """One method per property of a graph that two workers share."""
 
-    async def test_bug_150_channel_in_creature_lists_must_appear_in_cluster_channels(
+    async def test_channel_in_creature_lists_must_appear_in_cluster_channels(
         self, tmp_path, monkeypatch
     ):
-        """#150 deep probe: every channel name appearing in any cluster
-        creature's send/listen MUST also appear in cluster.channels.
+        """Every channel a creature of the cluster uses is among the cluster's channels.
 
-        The frontend renders channel edges by looking up the channel
-        NODE built from `graph.channels` and connecting the creature
-        node via `send_channels`/`listen_channels`. If the channel
-        appears in the creature's lists but is MISSING from the cluster
-        graph's `channels`, the frontend draws nothing → "wired but no
-        edge" symptom.
+        The graph editor draws an edge only to a channel it has a node for.
         """
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(
@@ -176,31 +157,19 @@ class TestMultinodeDeepProbes:
                 # same cluster.
                 missing = referenced - cluster_channels
                 assert not missing, (
-                    f"BUG #150: channels {missing!r} appear in creature "
+                    f"channels {missing!r} appear in creature "
                     f"send/listen lists but NOT in cluster.channels; "
                     f"frontend renders no edge.\n"
                     f"cluster_channels={cluster_channels!r}\n"
                     f"referenced={referenced!r}"
                 )
 
-    async def test_bug_150_cluster_creature_graph_id_must_match_cluster_primary(
+    async def test_cluster_creature_graph_id_must_match_cluster_primary(
         self, tmp_path, monkeypatch
     ):
-        """#150 deep probe (theory B): in a cross-node cluster, every
-        creature dict surfaced by the runtime-graph snapshot MUST carry
-        ``graph_id == cluster.graph_id`` (the cluster's primary id).
+        """Each creature of a cluster carries the cluster's own ``graph_id``.
 
-        Frontend ``runtimeGraphModel.js::addChannelEdges`` keys the
-        channel NODE id by the cluster-level ``graph.graph_id`` and
-        connects creature nodes to it. If the per-creature ``graph_id``
-        stamped by ``_creatures_for_graph`` is the worker's LOCAL engine
-        graph (e.g. bravo's graph_b while the cluster surfaces graph_a),
-        downstream lookups that match by per-creature ``graph_id``
-        instead of cluster id will fail and the bravo↔channel edge will
-        never render.
-
-        Probe: assert the snapshot's per-creature ``graph_id`` agrees
-        with the cluster's top-level ``graph_id``.
+        The graph editor finds the channel nodes of a creature by it.
         """
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(
@@ -250,7 +219,7 @@ class TestMultinodeDeepProbes:
                     if cgid != cluster_gid:
                         mismatches.append((cid, cgid))
                 assert not mismatches, (
-                    f"BUG #150 (theory B): per-creature graph_id != "
+                    f"per-creature graph_id != "
                     f"cluster.graph_id; frontend builds channel edges "
                     f"keyed by cluster gid={cluster_gid!r} but creatures "
                     f"carry {mismatches!r} — any downstream code that "
@@ -258,20 +227,8 @@ class TestMultinodeDeepProbes:
                     f"the channel node."
                 )
 
-    async def test_bug_151_chat_ws_by_id_via_cluster_primary(
-        self, tmp_path, monkeypatch
-    ):
-        """#151 deep probe: chat WS targeting BRAVO BY CREATURE_ID via
-        the CLUSTER PRIMARY graph_id (graph_a — alpha's graph, not
-        bravo's actual graph_b).
-
-        The journey tested chat-by-name via cluster primary — works.
-        But the WS handler in ``api/ws/io.py`` calls
-        ``attach_io(service, session_id, creature_id)`` which goes
-        through ``service.chat(creature_id, ...)`` — does it accept
-        a creature_id that lives on a DIFFERENT physical engine graph
-        than the session_id in the URL?
-        """
+    async def test_chat_ws_by_id_via_cluster_primary(self, tmp_path, monkeypatch):
+        """Bravo is reached by its id under the id of the cluster, which is alpha's graph."""
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(
             monkeypatch,
@@ -306,7 +263,7 @@ class TestMultinodeDeepProbes:
                 except asyncio.TimeoutError:
                     text, frames = "", []
                 assert text and "ERROR:" not in text, (
-                    f"BUG #151 (variant 1): chat WS to bravo BY ID via "
+                    f"chat WS to bravo BY ID via "
                     f"cluster primary graph_id failed; text={text!r}, "
                     f"frames={[f.get('type') for f in frames]}"
                 )
@@ -342,23 +299,13 @@ class TestMultinodeDeepProbes:
                     except asyncio.TimeoutError:
                         text3 = ""
                     assert text3 and "ERROR:" not in text3, (
-                        f"BUG #151 (variant 2): after cluster split, "
+                        f"after cluster split, "
                         f"bravo unreachable on its OWN canonical graph; "
                         f"got text={text3!r}"
                     )
 
-    async def test_bug_152_concurrent_wires_dont_hang_chat(self, tmp_path, monkeypatch):
-        """#152 deep probe: fire MULTIPLE wire operations concurrently
-        via asyncio.gather, then verify chat to alpha/bravo still
-        responds within OP_TIMEOUT.
-
-        The user reports "remote creature session always timeout/cannot
-        connect after wiring operation". My theory: the host's
-        ``_ensure_channel_replicated`` does synchronous ``list_channels``
-        + ``add_channel`` + ``proxy_subscribe`` per wire — if two wires
-        race against the same channel name they may deadlock on the
-        cross-node broadcast subscription.
-        """
+    async def test_concurrent_wires_dont_hang_chat(self, tmp_path, monkeypatch):
+        """Six wires at once leave alpha and bravo answering within the time limit."""
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(
             monkeypatch,
@@ -436,7 +383,7 @@ class TestMultinodeDeepProbes:
                     return_exceptions=True,
                 )
                 exc = [r for r in wire_results if isinstance(r, Exception)]
-                assert not exc, f"BUG #152 (variant): concurrent wires raised: {exc}"
+                assert not exc, f"concurrent wires raised: {exc}"
 
                 # Now verify alpha and bravo BOTH respond within timeout.
                 async def _ping(graph, cid, msg):
@@ -455,26 +402,14 @@ class TestMultinodeDeepProbes:
                     _ping(gb, b_id, "bravo post wires"),
                 )
                 assert alpha_text and "ERROR:" not in alpha_text, (
-                    f"BUG #152: alpha hung after 6 concurrent wires; "
-                    f"got text={alpha_text!r}"
+                    f"alpha hung after 6 concurrent wires; " f"got text={alpha_text!r}"
                 )
                 assert bravo_text and "ERROR:" not in bravo_text, (
-                    f"BUG #152: bravo hung after 6 concurrent wires; "
-                    f"got text={bravo_text!r}"
+                    f"bravo hung after 6 concurrent wires; " f"got text={bravo_text!r}"
                 )
 
-    async def test_bug_143_wire_immediately_after_channel_add(
-        self, tmp_path, monkeypatch
-    ):
-        """#143 deep probe: after a→ch1→b setup, add ch2 to cluster
-        primary, then IMMEDIATELY wire b→ch2 (no warm-up gap).
-
-        The agent investigation flagged a read-after-write race in
-        ``_ensure_channel_replicated`` / ``find_channel_elsewhere`` —
-        ch2 may not yet be visible via fan-out ``list_channels``
-        immediately after ``add_channel`` returns, causing the wire
-        to fail with 400.
-        """
+    async def test_wire_immediately_after_channel_add(self, tmp_path, monkeypatch):
+        """Bravo can be wired to a channel as soon as it was added to the cluster."""
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(monkeypatch, script=[ScriptEntry(response="ack")])
         cfg_a = _write_cfg(tmp_path, "alpha")
@@ -504,7 +439,7 @@ class TestMultinodeDeepProbes:
                     json={"channel": "ch2", "direction": "send"},
                 )
                 assert wire_resp.status_code == 200, (
-                    f"BUG #143: wire b→ch2 via cluster primary returned "
+                    f"wire b→ch2 via cluster primary returned "
                     f"{wire_resp.status_code} {wire_resp.text} "
                     f"(possible read-after-write race in "
                     f"_ensure_channel_replicated)"
@@ -521,18 +456,15 @@ class TestMultinodeDeepProbes:
                     json={"channel": "ch3", "direction": "send"},
                 )
                 assert wire_resp2.status_code == 200, (
-                    f"BUG #143 (variant): wire b→ch3 via bravo's actual "
+                    f"wire b→ch3 via bravo's actual "
                     f"graph_b returned {wire_resp2.status_code} "
                     f"{wire_resp2.text}"
                 )
 
-    async def test_bug_145_cross_node_output_wire_url_variants(
-        self, tmp_path, monkeypatch
-    ):
-        """#145 deep probe: cross-node direct output wire b→a using
+    async def test_cross_node_output_wire_url_variants(self, tmp_path, monkeypatch):
+        """cross-node direct output wire b→a using
         the CLUSTER PRIMARY URL (graph_a) AND using BRAVO'S OWN URL
-        (graph_b). User reported 400; check both URL forms + try
-        targeting by NAME (not just ID).
+        (graph_b). The target may be named by id or by name.
         """
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(monkeypatch, script=[ScriptEntry(response="ack")])
@@ -559,10 +491,7 @@ class TestMultinodeDeepProbes:
                         "allow_self_trigger": False,
                     },
                 )
-                assert r1.status_code == 200, (
-                    f"BUG #145 (variant 1: by id, own URL): "
-                    f"{r1.status_code} {r1.text}"
-                )
+                assert r1.status_code == 200, r1.text
 
                 # ── Variant 2: URL uses CLUSTER PRIMARY graph_a ──
                 r2 = await host.http.post(
@@ -574,18 +503,8 @@ class TestMultinodeDeepProbes:
                         "allow_self_trigger": False,
                     },
                 )
-                # Both URL forms should accept the wire — user-reported
-                # 400 may live here.
-                assert r2.status_code == 200, (
-                    f"BUG #145 (variant 2: cluster primary URL): "
-                    f"{r2.status_code} {r2.text}"
-                )
-                if r2.status_code != 200:
-                    pytest.fail(
-                        f"BUG #145: output wire via cluster primary URL "
-                        f"returned {r2.status_code} {r2.text} — UI uses "
-                        f"cluster primary, so this fails the user flow"
-                    )
+                # Both URL forms accept the wire.
+                assert r2.status_code == 200, r2.text
 
                 # ── Variant 3: target by NAME instead of ID ──
                 r3 = await host.http.post(
@@ -597,18 +516,10 @@ class TestMultinodeDeepProbes:
                         "allow_self_trigger": False,
                     },
                 )
-                assert r3.status_code == 200, (
-                    f"BUG #145 (variant 3: by name): " f"{r3.status_code} {r3.text}"
-                )
+                assert r3.status_code == 200, r3.text
 
     async def test_cluster_fold_must_union_output_edges(self, tmp_path, monkeypatch):
-        """Cross-cutting structural bug (new, not previously reported):
-        ``MultiNodeTerrariumService._fold_clusters`` does NOT union
-        ``output_edges`` across cluster members. If alpha has an output
-        wire on w1 AND bravo has one on w2, only ONE of them will
-        survive in the cluster snapshot — the user sees the wrong
-        topology.
-        """
+        """The cluster shows the output wires of every worker."""
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(monkeypatch, script=[ScriptEntry(response="ack")])
         cfg_a = _write_cfg(tmp_path, "alpha")
@@ -649,7 +560,7 @@ class TestMultinodeDeepProbes:
                 assert r2.status_code == 200, f"bravo→alpha: {r2.text}"
 
                 # Cluster snapshot — both edges should appear in the
-                # cluster's output_edges.  (Pre-fix, only one side does.)
+                # cluster's output_edges.
                 snap = (await host.http.get("/api/runtime/graph")).json()
                 graphs = snap.get("graphs") or []
                 cluster = next(
@@ -674,25 +585,16 @@ class TestMultinodeDeepProbes:
                     if src and dst:
                         pairs.add((src, dst))
                 assert (a_id, b_id) in pairs, (
-                    f"NEW BUG: cluster fold lost alpha→bravo output edge; "
+                    f"cluster fold lost alpha→bravo output edge; "
                     f"pairs in cluster: {pairs}"
                 )
                 assert (b_id, a_id) in pairs, (
-                    f"NEW BUG: cluster fold lost bravo→alpha output edge "
-                    f"(_fold_clusters does not union output_edges across "
-                    f"cluster members); pairs in cluster: {pairs}"
+                    f"cluster fold lost bravo→alpha output edge; "
+                    f"pairs in cluster: {pairs}"
                 )
 
     async def test_many_channels_topology_snapshot_stress(self, tmp_path, monkeypatch):
-        """Stress probe: create 10 channels and wire 3 creatures to them
-        in mixed send/listen patterns. Verify the runtime-graph snapshot
-        reflects every channel and every wire — no entries lost in the
-        cluster fold under load.
-
-        This probes ``_fold_clusters`` for channel-list completeness when
-        many channels coexist on a single cluster — a regression in the
-        fold logic might drop later-created channels.
-        """
+        """Ten channels in mixed directions: the snapshot shows each one and each wire."""
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(monkeypatch, script=[ScriptEntry(response="ack")])
         cfg_a = _write_cfg(tmp_path, "alpha")
@@ -780,7 +682,7 @@ class TestMultinodeDeepProbes:
                 names = {ch.get("name") for ch in (cluster.get("channels") or [])}
                 missing = {f"chan{i}" for i in range(1, 11)} - names
                 assert not missing, (
-                    f"NEW BUG: snapshot lost channels {sorted(missing)} "
+                    f"snapshot lost channels {sorted(missing)} "
                     f"under 10-channel stress; cluster has {sorted(names)}"
                 )
 
@@ -794,19 +696,19 @@ class TestMultinodeDeepProbes:
                 expected_a_send = {f"chan{i}" for i in range(1, 11) if i % 2}
                 expected_a_listen = {f"chan{i}" for i in range(1, 11) if not i % 2}
                 assert expected_a_send <= a_send, (
-                    f"NEW BUG: alpha lost odd-channel sends; "
+                    f"alpha lost odd-channel sends; "
                     f"missing {expected_a_send - a_send}"
                 )
                 assert expected_a_listen <= a_listen, (
-                    f"NEW BUG: alpha lost even-channel listens; "
+                    f"alpha lost even-channel listens; "
                     f"missing {expected_a_listen - a_listen}"
                 )
                 assert expected_a_listen <= b_send, (
-                    f"NEW BUG: bravo lost even-channel sends; "
+                    f"bravo lost even-channel sends; "
                     f"missing {expected_a_listen - b_send}"
                 )
                 assert expected_a_send <= b_listen, (
-                    f"NEW BUG: bravo lost odd-channel listens; "
+                    f"bravo lost odd-channel listens; "
                     f"missing {expected_a_send - b_listen}"
                 )
 
@@ -896,7 +798,7 @@ class TestMultinodeDeepProbes:
                     for m in history
                 )
                 assert got_in_history or saw_channel_msg, (
-                    f"NEW BUG: cross-node broadcast did not reach receiver; "
+                    f"cross-node broadcast did not reach receiver; "
                     f"saw_channel_msg={saw_channel_msg}, "
                     f"channel ch1 history={history}"
                 )
@@ -965,7 +867,7 @@ class TestMultinodeDeepProbes:
                         break
                     await asyncio.sleep(0.1)
                 assert sessions, (
-                    f"NEW BUG: saved sessions list empty after closing "
+                    f"saved sessions list empty after closing "
                     f"a worker creature session; body={body}"
                 )
                 sid = (
@@ -981,7 +883,7 @@ class TestMultinodeDeepProbes:
                     json={"on_node": "w1"},
                 )
                 assert rr.status_code == 200, (
-                    f"NEW BUG: worker resume returned " f"{rr.status_code} {rr.text}"
+                    f"worker resume returned " f"{rr.status_code} {rr.text}"
                 )
 
                 # Behavior assert: the resumed session must surface our
@@ -1059,7 +961,7 @@ class TestMultinodeDeepProbes:
                                 if target_cid:
                                     break
                 assert target_sid and target_cid, (
-                    f"NEW BUG: after resume on worker, alpha creature "
+                    f"after resume on worker, alpha creature "
                     f"not enumerable via /active or /active/{{sid}}; "
                     f"active={active}"
                 )
@@ -1078,7 +980,7 @@ class TestMultinodeDeepProbes:
                     # id) — exercises the persistence viewer route.
                     hh = await host.http.get(f"/api/sessions/{target_sid}/history")
                 assert hh.status_code == 200, (
-                    f"NEW BUG: post-resume history not reachable via "
+                    f"post-resume history not reachable via "
                     f"any known path (per-creature or session-level); "
                     f"status={hh.status_code} body={hh.text} "
                     f"(target_cid={target_cid!r}, a_id={a_id!r}, "
@@ -1088,18 +990,12 @@ class TestMultinodeDeepProbes:
                 messages = hbody.get("messages") or hbody.get("events") or []
                 joined = " ".join(str(m.get("content", "")) for m in messages)
                 assert "remember me" in joined or "reply pre close" in joined, (
-                    f"NEW BUG: post-resume worker history lost prior turn; "
+                    f"post-resume worker history lost prior turn; "
                     f"history={messages}"
                 )
 
     async def test_worker_creature_stop_then_respawn(self, tmp_path, monkeypatch):
-        """Remote creature lifecycle: spawn on w1, chat, stop (DELETE),
-        then re-spawn a fresh creature on w1 from the same config — the
-        new creature must accept chats independently.
-
-        Probes lifecycle cleanup of worker creature state — a leak in
-        engine bookkeeping after DELETE would block respawn.
-        """
+        """A creature started again from the same config after a stop answers on its own."""
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(
             monkeypatch,
@@ -1145,9 +1041,7 @@ class TestMultinodeDeepProbes:
                 ).json()
                 ga2 = sa2.get("session_id")
                 a2_id = sa2.get("creatures", [{}])[0].get("creature_id")
-                assert (
-                    ga2 and a2_id
-                ), f"NEW BUG: respawn after stop failed: response={sa2}"
+                assert ga2 and a2_id, f"respawn after stop failed: response={sa2}"
                 # Chat must work on the fresh creature.
                 async with host.api_ws(
                     f"/ws/sessions/{ga2}/creatures/{a2_id}/chat"
@@ -1158,4 +1052,4 @@ class TestMultinodeDeepProbes:
                     )
                 assert (
                     t2 and "ERROR:" not in t2
-                ), f"NEW BUG: respawned creature unresponsive; reply={t2!r}"
+                ), f"respawned creature unresponsive; reply={t2!r}"

@@ -72,7 +72,7 @@ Creature 的笔记：用 `memory` 工具写下、有名字的短文本。旧消�
 
 ## Slip / 纸条
 
-放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉 Creature 你改了哪条笔记；插件用 `PluginContext.add_slip()` 加入。
+放在某条消息旁边、只给模型看的文本，你看到的对话里不会出现。KT 用纸条告诉 Creature 你改了哪条笔记、几条消息是分别发送的，或“立即发送”打断了哪项工作；插件用 `PluginContext.add_slip()` 加入。
 
 ## Plugin / 插件
 
@@ -211,8 +211,8 @@ Studio 与 Terrarium 之间的网络层，让一个主机能够协调远端工
 ## Host / 主机
 
 运行 `kt serve start --mode lab-host` 的进程。拥有 Studio + HostEngine
-（Lab 的服务端）。接受工作节点连接；在 lab-host 模式下 **默
-认不运行任何生物**（recipe 可使用 coordination engine）。
+（Lab 的服务端）。接受工作节点连接，自己也运行生物：它就是节点
+`_host`。其他服务器也是主机，只是没有供工作节点连接的地址。
 
 ## Worker / 工作节点
 

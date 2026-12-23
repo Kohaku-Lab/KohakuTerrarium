@@ -87,6 +87,9 @@ Edit and Cancel. It stops that conversation's current reply so the existing
 queue can continue. It does not cancel, duplicate, or reorder queued messages;
 when several are pending, the action interrupts the conversation rather than
 promoting just the clicked message. Other conversations are not interrupted.
+The creature is told which request was cut off, so that it returns to it after
+your message or says that it is still open. **Stop** does not say this: it means
+that you do not want the work any more.
 The button is disabled while that message's cancellation is pending.
 
 Cancelling a queued message puts its text back into the composer input and

@@ -343,7 +343,7 @@ gets its own queue; cancelling the iterator de-registers.
 
 The legacy `TerrariumRuntime` and `KohakuManager` stacks have been
 removed; the engine and the `group_*` tool surface are the only
-paths. The HTTP route path uses `api/deps.py:get_engine()` and the
+paths. The HTTP route path uses `api/deps.py:get_service()` and the
 Studio route/session modules.
 
 See [concepts/multi-agent/terrarium.md](../concepts/multi-agent/terrarium.md)
@@ -390,8 +390,9 @@ catalog, identity/settings, active sessions, saved-session persistence, attach
 policies, and editor workflows. `api/` routes and CLI commands should delegate
 those policies to Studio namespaces rather than duplicating them.
 
-`api/deps.py:get_engine()` exposes the per-process `Terrarium` singleton for
-route handlers that need runtime graph access. Session chat/control routes use
+`api/deps.py:get_service()` gives route handlers the `TerrariumService` of
+the account a request comes from; its engine is there for what needs the runtime
+graph of this computer. Session chat/control routes use
 Studio session modules and engine-backed `Creature.chat()` semantics.
 
 `serving/` remains for `web.py` launch helpers (plus `process_metrics.py`

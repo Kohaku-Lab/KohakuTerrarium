@@ -17,7 +17,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.deps import get_service, set_service
 
 
@@ -30,7 +30,7 @@ def app(tmp_path, monkeypatch) -> FastAPI:
     set_service(None)
 
     app = FastAPI()
-    app.state.engine_pool = EnginePool(max_active=4)
+    app.state.scopes = Scopes(max_active=4)
     app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=4)
 
     router = APIRouter()

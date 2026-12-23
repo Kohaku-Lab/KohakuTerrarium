@@ -22,9 +22,7 @@ class _Host:
 
 
 def _request_without_mirror():
-    return SimpleNamespace(
-        app=SimpleNamespace(state=SimpleNamespace(session_mirror=None))
-    )
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
 
 
 def test_index_failure_rolls_back_store_and_index(monkeypatch, tmp_path):

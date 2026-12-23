@@ -55,19 +55,19 @@ from kohakuterrarium.laboratory._internal.envelope import (
     EnvelopeDecodeError,
     EnvelopeKind,
 )
+from kohakuterrarium.laboratory._internal.handshake import (
+    read_hello,
+    refuse,
+    refuse_token,
+)
 from kohakuterrarium.laboratory._internal.membership import Membership
 from kohakuterrarium.laboratory._internal.protocol import (
     HOST_NODE_ID,
     LAB_PROTOCOL_VERSION,
     HelloPayload,
-    ProtocolError,
-    RejectPayload,
     WelcomePayload,
-    build_reject,
     build_welcome,
-    host_can_serve,
     is_node_name,
-    parse_hello,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -144,6 +144,8 @@ class HostEngine:
         self._joining: set[str] = set()
         # Connections their process replaced, on their way to be closed.
         self._closing: set[asyncio.Task] = set()
+        # Notifications of the host to itself that are being handled.
+        self._serving_self: set[asyncio.Task] = set()
         self.rights = WorkerRights()
         self._server: Server | None = None
         self._accept_task: asyncio.Task | None = None
@@ -163,11 +165,22 @@ class HostEngine:
 
     @property
     def is_running(self) -> bool:
+        return self._reaper_task is not None and not self._stopped
+
+    @property
+    def is_listening(self) -> bool:
+        """Whether other machines can connect."""
         return self._server is not None and not self._stopped
 
-    async def start(self) -> None:
-        if self._server is not None:
+    async def start(self, *, listen: bool = True) -> None:
+        """Start; without ``listen`` only what :meth:`accept` is given connects."""
+        if self._reaper_task is not None:
             raise RuntimeError("HostEngine already started")
+        if listen:
+            await self._listen()
+        self._reaper_task = asyncio.create_task(self._reaper_loop())
+
+    async def _listen(self) -> None:
         bind_host = self._config.bind_host
         if (
             self._auth.is_disabled
@@ -181,7 +194,6 @@ class HostEngine:
         bind_addr = f"{bind_host}:{self._config.bind_port}"
         self._server = await self._transport.serve(bind_addr)
         self._accept_task = asyncio.create_task(self._accept_loop())
-        self._reaper_task = asyncio.create_task(self._reaper_loop())
         _log.info(
             "lab host engine started",
             bind_addr=bind_addr,
@@ -337,7 +349,13 @@ class HostEngine:
         type: str,
         body: Any = None,
     ) -> None:
-        """Send an APP notification to a connected client."""
+        """Send an APP notification to a connected client, or to the host itself."""
+        if to_node == HOST_NODE_ID:
+            message = AppMessage(namespace, type, body, HOST_NODE_ID, None, None)
+            serving = asyncio.create_task(self._serve_self(message))
+            self._serving_self.add(serving)
+            serving.add_done_callback(self._serving_self.discard)
+            return
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
         env = build_app_envelope(
@@ -361,8 +379,19 @@ class HostEngine:
         """Send a host-originated APP request and await its response.
 
         Raises as :meth:`ClientConnector.request` does, and ``KeyError`` for a
-        node that is not connected.
+        node that is not connected. A request to the host itself is served in place.
         """
+        if to_node == HOST_NODE_ID:
+            message = AppMessage(
+                namespace, type, body, HOST_NODE_ID, new_request_id(), None
+            )
+            try:
+                reply = await asyncio.wait_for(self._serve_self(message), timeout)
+            except asyncio.TimeoutError as exc:
+                raise RequestTimeoutError(
+                    f"{namespace}/{type} took longer than {timeout}s"
+                ) from exc
+            return checked_reply(reply, to_node=to_node, namespace=namespace, type=type)
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
         request_id = new_request_id()
@@ -404,6 +433,17 @@ class HostEngine:
             self._pending_request_targets.pop(request_id, None)
             self._pending_asks.pop(request_id, None)
 
+    async def _serve_self(self, msg: AppMessage) -> Any:
+        """The answer of the host's own extension, without a connection between."""
+        handler = self._app_extensions.get(msg.namespace, answer_not_available)
+        try:
+            return await handler(msg)
+        except Exception:
+            _log.exception(
+                "APP extension for %r raised handling %r", msg.namespace, msg.type
+            )
+            return handler_failed(msg)
+
     def lab_version_of(self, node_id: str) -> str:
         """The laboratory version of a connected client, empty for any other."""
         client = self._clients.get(node_id)
@@ -443,14 +483,13 @@ class HostEngine:
     async def _handle_new_connection(self, conn: Connection) -> None:
         try:
             _log.debug("new connection accepted; starting handshake")
-            hello = await self._receive_hello(conn)
+            hello = await read_hello(conn)
             if hello is None:
                 return
-            self._joining.add(hello.client_name)
-            try:
-                await self._welcome(conn, hello)
-            finally:
-                self._joining.discard(hello.client_name)
+            if self._auth.validate_hello(hello):
+                await self.accept(conn, hello)
+            else:
+                await refuse_token(conn, hello)
         except Exception:
             _log.exception("new connection handler failed")
             try:
@@ -458,95 +497,44 @@ class HostEngine:
             except Exception:
                 pass
 
-    async def _receive_hello(self, conn: Connection) -> HelloPayload | None:
-        """The Hello of a client that may join, or None after refusing it.
+    async def accept(self, conn: Connection, hello: HelloPayload) -> None:
+        """Let a client join whose token was checked, or refuse its name."""
+        if not await self._may_join(conn, hello):
+            return
+        self._joining.add(hello.client_name)
+        try:
+            await self._welcome(conn, hello)
+        finally:
+            self._joining.discard(hello.client_name)
+
+    async def _may_join(self, conn: Connection, hello: HelloPayload) -> bool:
+        """Whether the name of a client is free here; refuses it otherwise.
 
         Nothing is awaited between the last check and the return, so the caller
         can take the name before another connection does.
         """
-        try:
-            raw = await conn.recv_frame()
-        except ConnectionClosed:
-            await conn.close()
-            return None
-        try:
-            env = Envelope.decode(raw)
-        except EnvelopeDecodeError as exc:
-            _log.warning("malformed first envelope: %s", exc)
-            await conn.close()
-            return None
-
-        if env.kind is not EnvelopeKind.HELLO:
-            _log.warning("first envelope is %s, not HELLO; closing", env.kind.value)
-            await conn.close()
-            return None
-
-        try:
-            hello = parse_hello(env)
-        except ProtocolError as exc:
-            _log.warning("invalid Hello: %s", exc)
-            await conn.close()
-            return None
-
-        _log.debug(
-            "received HELLO",
-            client_name=hello.client_name,
-            protocol_version=hello.protocol_version,
-            framework_version=hello.framework_version,
-            capabilities=list(hello.capabilities),
-        )
-
-        if not host_can_serve(hello.protocol_version):
-            _log.warning(
-                "a worker is newer than this host: update KohakuTerrarium here",
-                client_name=hello.client_name,
-                worker_laboratory=hello.protocol_version,
-                host_laboratory=LAB_PROTOCOL_VERSION,
-                worker_kt=hello.framework_version,
-            )
-            await self._send_reject(
-                conn,
-                hello.client_name,
-                reason="protocol_mismatch",
-                detail=(
-                    f"laboratory version of the host {LAB_PROTOCOL_VERSION}, "
-                    f"of this machine {hello.protocol_version}"
-                ),
-            )
-            return None
-
-        if not self._auth.validate_hello(hello):
-            _log.warning("rejecting client: auth failed", client_name=hello.client_name)
-            await self._send_reject(
-                conn,
-                hello.client_name,
-                reason="auth_failed",
-                detail="token validation failed",
-            )
-            return None
-
         client_id = hello.client_name
         if not is_node_name(client_id):
             _log.warning("rejecting client: invalid name", client_name=client_id)
-            await self._send_reject(
+            await refuse(
                 conn,
-                client_id,
+                hello,
                 reason="invalid_name",
                 detail=(
                     f"{client_id!r} cannot be the name of a worker: a name is not "
                     "empty and does not begin with '_'"
                 ),
             )
-            return None
+            return False
         if client_id in self._blocked_clients:
             _log.warning("rejecting client: blocked", client_name=client_id)
-            await self._send_reject(
+            await refuse(
                 conn,
-                client_id,
+                hello,
                 reason="blocked",
                 detail=f"client name {client_id!r} is blocked by operator policy",
             )
-            return None
+            return False
         # The process that has the name connects again: its old connection is dead.
         while (
             hello.instance
@@ -559,14 +547,14 @@ class HostEngine:
             closing.add_done_callback(self._closing.discard)
         if client_id in self._clients or client_id in self._joining:
             _log.warning("rejecting client: name conflict", client_name=client_id)
-            await self._send_reject(
+            await refuse(
                 conn,
-                client_id,
+                hello,
                 reason="name_conflict",
                 detail=f"client name {client_id!r} already connected",
             )
-            return None
-        return hello
+            return False
+        return True
 
     async def _welcome(self, conn: Connection, hello: HelloPayload) -> None:
         """Send the Welcome and register the client."""
@@ -620,24 +608,6 @@ class HostEngine:
             _log.warning(
                 "a worker is connected without encryption", client_name=client_id
             )
-
-    async def _send_reject(
-        self,
-        conn: Connection,
-        to_node: str,
-        *,
-        reason: str,
-        detail: str,
-    ) -> None:
-        reject = build_reject(
-            RejectPayload(reason=reason, detail=detail),
-            to_node=to_node,
-        )
-        try:
-            await conn.send_frame(reject.encode())
-        except ConnectionClosed:
-            pass
-        await conn.close()
 
     async def _client_read_loop(self, client: ConnectedClient) -> None:
         try:

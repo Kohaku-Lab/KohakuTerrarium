@@ -43,6 +43,7 @@ from kohakuterrarium.api.deps import (
     get_service_factory,
     resolve_request_session_dir,
 )
+from kohakuterrarium.api.node import make_node
 from kohakuterrarium.api.routes.persistence import open_sessions, summary_edit
 from kohakuterrarium.api.routes.persistence.resume import resume as persistence_resume
 from kohakuterrarium.api.routes.sessions_v2 import active
@@ -68,12 +69,12 @@ from kohakuterrarium.laboratory._internal.client import (
     ClientConnector,
     ServiceNotAvailableError,
 )
+from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
     StudioDeployAdapter,
-    TeamNotesEar,
     TeamNotesLink,
     TerrariumBroadcastAdapter,
     TerrariumFilesAdapter,
@@ -96,10 +97,9 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
-from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
@@ -597,7 +597,7 @@ class TestTerrariumSessionAdapter:
 
 @asynccontextmanager
 async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
-    """A controller with its resume route and mirror, and workers called ``names``.
+    """The node of a server with its resume route, and workers called ``names``.
 
     ``autosession`` gives the worker engines a session folder of their own;
     without it they are set up like the workers that ``kt`` starts.
@@ -605,14 +605,12 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     sessions = tmp_path / "sessions"
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
-    host = await _start_host(port=3)
-    coordination = Terrarium(drive_config=DriveRuntimeConfig(enabled=False))
-    service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
+    node = make_node(sessions)
+    service, host = node.service, await node.open()
+    door = Door(InProcTransport(), lambda _token: asyncio.sleep(0, host))
+    await door.open("adapt", 3)
     app = FastAPI()
     app.state.lab_mode = "lab-host"
-    mirror = app.state.session_mirror = SessionMirrorWriter(host, sessions / "mirror")
-    service._record.saved_owner = mirror.owner_of
-    service._record.saved_title = mirror.title_of
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[get_service_factory] = lambda: lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
@@ -636,12 +634,10 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         files = TerrariumFilesAdapter(engine, client)
         StudioDeployAdapter(engine, client, files_adapter=files)
         TerrariumBroadcastAdapter(engine, client)
+        TerrariumOutputWireAdapter(engine, client)
         TeamNotesLink(engine, client)
-        await _wait_joined(host, name)
-        service.add_remote(name)
+        await wait_until(lambda: name in service.connected_nodes())
         workers[name] = (client, engine, attacher)
-    TerrariumBroadcastAdapter(coordination, host)
-    TeamNotesEar(host, service.team_sync.wake)
     try:
         yield SimpleNamespace(
             host=host,
@@ -656,9 +652,8 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
             await client.stop()
             await engine.shutdown()
             attacher.close_all()
-        app.state.session_mirror.close()
-        await coordination.shutdown()
-        await host.stop()
+        await door.close()
+        await node.stop()
 
 
 def _users(events):
@@ -676,7 +671,7 @@ class TestWorkerSessionResume:
 
     async def _resume_again(self, cluster, tmp_path, monkeypatch):
         sessions, service, app = cluster.sessions, cluster.service, cluster.app
-        workers, mirror = cluster.workers, app.state.session_mirror
+        workers, mirror = cluster.workers, service.mirror
 
         async def say(node, graph_id, text):
             """Run one turn on the worker; return every user turn it holds."""
@@ -800,35 +795,165 @@ class TestWorkerSessionResume:
             title = {"title": "Meeting notes"}
             renamed = await http.put(f"/sessions/{sid}/title", json=title)
             assert renamed.json() == title
-            for _ in range(2):
+            # Renaming the creature renames it, and the session it is alone in, for good.
+            for title, called in (("Meeting notes", "own"), ("Other", "Other")):
                 moved = await http.post(
                     f"/sessions/{sid}/resume", json={"on_node": "w1"}
                 )
                 graph_id = moved.json()["session"]["session_id"]
                 rows = (await http.get("/active")).json()
-                assert [r["name"] for r in rows] == ["Meeting notes"]
+                assert [r["name"] for r in rows] == [title]
                 graphs = (await service.runtime_graph_snapshot())["graphs"]
                 assert [g["session_name"] for g in graphs] == [sid]
                 opened = (await http.get("/sessions/open")).json()
                 [live] = [row for row in opened if row["is_live"]]
                 assert (live["saved_name"], live["config_name"]) == (
                     sid,
-                    "Meeting notes",
+                    title,
                 )
                 shown = [
                     lifecycle.get_session(service, graph_id).creatures,
                     lifecycle.list_creatures(service, graph_id),
                     (await http.get(f"/active/{graph_id}")).json()["creatures"],
                 ]
-                assert [[c["name"] for c in each] for each in shown] == [["own"]] * 3
-                page = await http.get(f"/active/{graph_id}/creatures/own/history")
+                assert [[c["name"] for c in each] for each in shown] == [[called]] * 3
+                page = await http.get(f"/active/{graph_id}/creatures/{called}/history")
                 assert page.status_code == 200, page.text
                 assert _users(page.json()["events"]) == told
                 creature_id = shown[0][0]["creature_id"]
-                called = lifecycle.rename_creature(service, creature_id, "Other")
-                assert called["name"] == "own"
+                status = await lifecycle.rename_creature(service, creature_id, "Other")
+                assert status["name"] == "Other"
+                assert workers["w1"][1].get_creature(creature_id).name == "Other"
                 assert lifecycle.get_session(service, graph_id).name == "Other"
                 await lifecycle.stop_session(service, graph_id)
+
+    async def test_this_computer_works_beside_its_workers(
+        self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
+    ):
+        """A team of this computer and a worker, stopped, resumed and brought home."""
+        async with _worker_cluster(tmp_path, monkeypatch, "w1") as cluster:
+            await self._team_of_both(cluster)
+
+    async def _team_of_both(self, cluster):
+        service, sessions = cluster.service, cluster.sessions
+        engines = {"_host": service.engine, "w1": cluster.workers["w1"][1]}
+        http = httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=cluster.app), base_url="http://kt"
+        )
+
+        def told(node, name):
+            creature = engines[node].get_creature(ids[name])
+            return _users(creature.agent.session_store.get_events(record_key(creature)))
+
+        async def listed():
+            return {
+                row["session_id"]: row["node_id"]
+                for row in (await http.get("/active")).json()
+            }
+
+        # A creature here asks no worker anything.
+        asked, request = [], cluster.host.request
+
+        async def note(**message):
+            asked.append((message["to_node"], message["type"]))
+            return await request(**message)
+
+        # What is asked when a worker joins is answered first.
+        await asyncio.sleep(0.2)
+        cluster.host.request = note
+        here = await lifecycle.start_creature(service, config=AgentConfig(name="ann"))
+        ids = {"ann": here.creatures[0]["creature_id"]}
+        await service.inject_input(ids["ann"], "alone")
+        await wait_until(lambda: told("_host", "ann") == ["alone"])
+        assert [one for one in asked if one[0] != "_host"] == []
+        cluster.host.request = request
+
+        there = await lifecycle.start_creature(
+            service, config=AgentConfig(name="bob"), on_node="w1"
+        )
+        ids["bob"] = there.creatures[0]["creature_id"]
+        assert service.home_of(ids["ann"]) == "_host"
+        assert service.home_of(ids["bob"]) == "w1"
+        places = {here.session_id: "_host", there.session_id: "w1"}
+        assert await listed() == places
+
+        # Channels and the ends of turns reach the other side, both ways.
+        await service.connect(ids["ann"], ids["bob"], channel="news")
+        await service.connect(ids["bob"], ids["ann"], channel="back")
+        for source, target, name in ((here, there, "news"), (there, here, "back")):
+            sid, other = source.session_id, target.session_id
+            await service.send_channel_message(sid, name, f"by {name}")
+            channels = engines[places[other]]._environments[other].shared_channels
+            await wait_until(
+                lambda: [m.content for m in channels.get(name).history],
+                timeout=5,
+                what=f"the message on {name} at the other machine",
+            )
+            assert [m.content for m in channels.get(name).history] == [f"by {name}"]
+        # The team's notes too.
+        team = {
+            node: engines[node].get_creature(ids[name]).agent
+            for node, name in (("_host", "ann"), ("w1", "bob"))
+        }
+        for node, other in (("_host", "w1"), ("w1", "_host")):
+            await agent_change_memory(team[node], f"from{node}", "A", where="team")
+            await wait_until(
+                lambda: f"from{node}" in team[other].team_notes.current(),
+                timeout=5,
+                what=f"the note of {node} at the other machine",
+            )
+        for source, target, node in (("ann", "bob", "w1"), ("bob", "ann", "_host")):
+            await service.wire_output(ids[source], ids[target])
+            wired, prompt = engines[node].get_creature(ids[target]), f"{source} says"
+            before = len(wired.agent.conversation_history)
+            sender = engines["_host" if node == "w1" else "w1"].get_creature(
+                ids[source]
+            )
+            assert (await sender.run(prompt, timeout=5)).ok
+            await wait_until(
+                lambda: len(wired.agent.conversation_history) > before,
+                timeout=5,
+                what=f"what {source} said",
+            )
+            for edge in await service.list_output_wiring(ids[source]):
+                await service.unwire_output(ids[source], edge["id"])
+        assert cluster_groups(service) == {min(places): set(places)}
+        [team] = (await http.get("/active")).json()
+        assert (team["session_id"], team["creatures"]) == (min(places), 2)
+        ann_file = Path(
+            engines["_host"].get_creature(ids["ann"]).agent.session_store.path
+        ).stem
+
+        # Stopped as one and resumed as one, each where it was.
+        primary = min(places)
+        before = {"ann": told("_host", "ann"), "bob": told("w1", "bob")}
+        await lifecycle.stop_session(service, primary)
+        assert not engines["_host"].list_graphs() and not engines["w1"].list_graphs()
+        names = {here.session_id: ann_file, there.session_id: there.session_id}
+        resumed = await http.post(
+            f"/sessions/{names[primary]}/resume", json={"on_node": places[primary]}
+        )
+        assert resumed.status_code == 200, resumed.text
+        assert {
+            m["sid"]: m["on_node"] for m in resumed.json()["cluster_members"]
+        } == places
+        assert cluster_groups(service) == {primary: set(places)}
+        assert (told("_host", "ann"), told("w1", "bob")) == tuple(before.values())
+        await lifecycle.stop_session(service, primary)
+
+        # The session of the worker goes on here, and is of this computer now.
+        moved = await http.post(
+            f"/sessions/{there.session_id}/resume",
+            json={"on_node": "_host", "members": []},
+        )
+        assert moved.status_code == 200, moved.text
+        assert service.home_of(ids["bob"]) == "_host"
+        assert told("_host", "bob") == before["bob"]
+        meta = _saved_meta(sessions, there.session_id)
+        assert meta.get("on_node", "_host") == "_host"
+        assert service.mirror.owner_of(there.session_id) == "_host"
+        await lifecycle.stop_session(service, there.session_id)
+        await http.aclose()
 
     async def test_teams_of_one_recipe_run_and_resume_on_two_workers(
         self, tmp_path, _reset_inproc, scripted_llm, monkeypatch
@@ -851,7 +976,7 @@ class TestWorkerSessionResume:
 
     async def _take_over(self, cluster, monkeypatch):
         service, workers = cluster.service, cluster.workers
-        mirror = cluster.app.state.session_mirror
+        mirror = cluster.service.mirror
         asked, prepare = [], cluster.sessions_of["w2"]
 
         async def note_model(selector):
@@ -869,6 +994,24 @@ class TestWorkerSessionResume:
             [one["creature_id"] for one in session.creatures]
             for session in (moved, stays)
         ]
+        # A channel is closed and removed on both machines; with it goes the team.
+        await service.connect(alpha, bravo, channel="first")
+        graphs = {
+            workers["w1"][1].get_graph(graph_id).graph_id: workers["w1"][1],
+            workers["w3"][1].get_graph(stays.session_id).graph_id: workers["w3"][1],
+        }
+        closed = await service.update_channel(graph_id, "first", closed=True)
+        assert closed.closed
+        for gid, engine in graphs.items():
+            assert engine.get_graph(gid).channels["first"].closed
+        gone = await service.remove_channel(stays.session_id, "first")
+        assert gone.kind == "split" and gone.affected_creatures == {alpha, bravo}
+        for gid, engine in graphs.items():
+            assert "first" not in engine.get_graph(gid).channels
+        assert cluster_groups(service) == {} and not service._cross_subs
+        with pytest.raises(KeyError):
+            await service.remove_channel(graph_id, "first")
+
         await service.connect(alpha, bravo, channel="team")
         team = cluster_groups(service)
 
@@ -1039,9 +1182,7 @@ class TestWorkerSessionResume:
         # A host that starts again learns what its workers run when they join.
         await refresh_all_remote_creature_meta(meta_for(service), service)
         service.demux.detach()
-        again = MultiNodeTerrariumService(
-            host=cluster.host, coordination_engine=service.coordination_engine
-        )
+        again = MultiNodeTerrariumService(host=cluster.host, engine=service.engine)
         again._record.saved_owner = mirror.owner_of
         again._record.saved_title = mirror.title_of
 
@@ -1202,7 +1343,7 @@ class TestWorkerSessionResume:
                 store = engine._session_stores[graph_id]
 
                 def difference():
-                    copy = app.state.session_mirror.store_for(graph_id)
+                    copy = service.mirror.store_for(graph_id)
                     ends = store.event_ends(), copy.event_ends()
                     if ends[0] != ends[1]:
                         return f"events: worker {ends[0]}, mirror {ends[1]}"
@@ -1259,7 +1400,7 @@ class TestWorkerSessionResume:
         await say("three", alpha, bravo)
         await mirrored(alpha.graph_id, bravo.graph_id)
         for graph_id in (alpha.graph_id, bravo.graph_id):
-            mine = app.state.session_mirror.store_for(graph_id)
+            mine = service.mirror.store_for(graph_id)
             assert _users(mine.get_events("alpha"))[:2] == ["one", "two"]
 
         # A merge that brings more events than the outbound queue holds.
@@ -1333,10 +1474,8 @@ class TestWorkerSessionResume:
         own = back["own"][0]
         await say("before", own)
         await mirrored(session_id)
-        app.state.session_mirror.close()
-        app.state.session_mirror = SessionMirrorWriter(
-            cluster.host, sessions / "mirror"
-        )
+        service.mirror.close()
+        service.mirror = SessionMirrorWriter(cluster.host, sessions / "mirror")
         await say("after", own)
         await mirrored(session_id)
         [saved] = sessions.rglob(f"{session_id}.kohakutr")

@@ -43,9 +43,7 @@ def _resume_boundaries(monkeypatch):
 
 
 def _request():
-    return SimpleNamespace(
-        app=SimpleNamespace(state=SimpleNamespace(session_mirror=None))
-    )
+    return SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
 
 
 class _Host:
@@ -62,6 +60,8 @@ class _Host:
 
 
 class _Service:
+    mirror = None
+
     def __init__(self, host, nodes=("w1",)):
         self.host = host
         self._nodes = nodes

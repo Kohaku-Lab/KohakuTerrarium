@@ -1,25 +1,17 @@
 """Unit tests for :mod:`kohakuterrarium.core.controller.context`."""
 
 from kohakuterrarium.core.controller.context import (
-    folded_message_slips,
     format_events_for_context,
+    message_slips,
 )
-from kohakuterrarium.core.conversation.slips import (
-    WORKING_SLIP,
-    render_slips,
-)
+from kohakuterrarium.core.conversation.slips import render_slips
 from kohakuterrarium.core.events import (
     TriggerEvent,
     create_tool_complete_event,
     create_user_input_event,
 )
-from kohakuterrarium.llm.message import (
-    FilePart,
-    ImagePart,
-    TextPart,
-    join_user_contents,
-    normalize_content_parts,
-)
+from kohakuterrarium.core.slips.model import Slip
+from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 
 
 def test_user_event_keeps_original_part_order():
@@ -94,113 +86,38 @@ def test_prompt_override_keeps_structured_parts():
     assert any(isinstance(part, ImagePart) for part in out)
 
 
-def _folded_view(entries):
-    content, _ = join_user_contents(
-        [normalize_content_parts(content) for _, content in entries]
-    )
-    return render_slips(content, folded_message_slips(entries))
+class TestMessageSlips:
+    def _events(self, *contents):
+        events = [create_user_input_event(content) for content in contents]
+        events.insert(1, create_tool_complete_event(job_id="bash_1", content="out"))
+        for number, event in enumerate(events):
+            if event.type == "user_input":
+                event.slip = Slip(f"<{number}>", "t")
+        return events
 
-
-class TestFoldedMessageNotes:
-    def test_working_note_goes_before_the_first_user_message(self):
-        entries = [
-            (
-                create_tool_complete_event(job_id="bash_1", content="early"),
-                "[Tool bash_1 completed]\nearly",
-            ),
-            (create_user_input_event("TASK B"), "TASK B"),
-            (
-                create_tool_complete_event(job_id="bash_2", content="late"),
-                "[Tool bash_2 completed]\nlate",
-            ),
-        ]
-        assert _folded_view(entries) == (
-            "[Tool bash_1 completed]\nearly\n\n"
-            + WORKING_SLIP
-            + "\n\nTASK B\n\n[Tool bash_2 completed]\nlate"
+    def test_each_slip_stands_before_its_own_message(self):
+        events = self._events("A", "", "C")
+        content = "[jobs] none\n\n" + format_events_for_context(events)
+        assert render_slips(content, message_slips(events, content)) == (
+            "[jobs] none\n\n<0>\n\nA\n\n[Tool bash_1 completed]\nout\n\n"
+            "<2>\n\n\n\n<3>\n\nC"
         )
 
-    def test_several_messages_share_one_note_and_stay_blank_line_joined(self):
-        entries = [
-            (create_user_input_event("TASK B"), "TASK B"),
-            (create_user_input_event("TASK C"), "TASK C"),
-        ]
-        assert folded_message_slips(entries) == [[0, WORKING_SLIP + "\n\n"]]
-        view = _folded_view(entries)
-        assert view == WORKING_SLIP + "\n\nTASK B\n\nTASK C"
-        assert "[User message" not in view
-
-    def test_resume_and_blank_messages_get_no_slip(self):
-        entries = [
-            (
-                create_user_input_event("The server restarted.", source="resume"),
-                "The server restarted.",
-            ),
-            (create_user_input_event("   "), "   "),
-            (
-                create_tool_complete_event(job_id="bash_1", content="out"),
-                "[Tool bash_1 completed]\nout",
-            ),
-        ]
-        assert folded_message_slips(entries) == []
-
-    def test_note_goes_after_leading_non_user_entries(self):
-        entries = [
-            (create_user_input_event("   "), "   "),
-            (create_user_input_event("TASK B"), "TASK B"),
-        ]
-        content, _ = join_user_contents(
-            [normalize_content_parts(content) for _, content in entries]
-        )
-        slips = folded_message_slips(entries)
-        assert slips == [[content.index("TASK B"), WORKING_SLIP + "\n\n"]]
-        assert _folded_view(entries).endswith(WORKING_SLIP + "\n\nTASK B")
-
-    def test_no_note_without_a_user_message(self):
-        entries = [
-            (
-                create_tool_complete_event(job_id="bash_1", content="one"),
-                "[Tool bash_1 completed]\none",
-            ),
-            (
-                TriggerEvent(
-                    type="timer", content="", prompt_override="Check the build."
-                ),
-                "Check the build.",
-            ),
-        ]
-        assert folded_message_slips(entries) == []
-
-    def test_list_and_text_folds_render_the_same_note_spacing(self):
-        tool = create_tool_complete_event(job_id="bash_1", content="early")
-        user = create_user_input_event("TASK B")
-        text_entries = [(tool, "[Tool bash_1 completed]\nearly"), (user, "TASK B")]
-        assert _folded_view(text_entries) == (
-            "[Tool bash_1 completed]\nearly\n\n" + WORKING_SLIP + "\n\nTASK B"
-        )
-        parts_entries = [
-            (tool, [{"type": "text", "text": "[Tool bash_1 completed]\nearly"}]),
-            (user, [{"type": "text", "text": "TASK B"}]),
-        ]
-        view = _folded_view(parts_entries)
-        assert view == [
-            {"type": "text", "text": "[Tool bash_1 completed]\nearly"},
-            {"type": "text", "text": "\n\n"},
-            {"type": "text", "text": WORKING_SLIP + "\n\n"},
-            {"type": "text", "text": "TASK B"},
-        ]
-        assert "".join(part.get("text", "") for part in view) == (
-            "[Tool bash_1 completed]\nearly\n\n" + WORKING_SLIP + "\n\nTASK B"
-        )
-
-    def test_a_parts_message_gets_the_note_as_its_first_part(self):
+    def test_parts_are_counted_like_the_message_holds_them(self):
         image = ImagePart(url="https://x/a.png")
-        entries = [
-            (create_user_input_event([image]), [image]),
-            (create_user_input_event("TASK C"), "TASK C"),
+        events = self._events([TextPart(text="A"), image], "C")
+        content = [TextPart(text="[jobs] none"), *format_events_for_context(events)]
+        seen = render_slips(content, message_slips(events, content))
+        assert [p["text"] if isinstance(p, dict) else p for p in seen] == [
+            content[0],
+            "<0>\n\n",
+            content[1],
+            image,
+            content[3],
+            "<2>\n\n",
+            content[4],
         ]
-        assert folded_message_slips(entries) == [[0, WORKING_SLIP + "\n\n"]]
-        view = _folded_view(entries)
-        assert view[0] == {"type": "text", "text": WORKING_SLIP + "\n\n"}
-        assert view[1] == image.to_dict()
-        assert view[3] == {"type": "text", "text": "TASK C"}
+
+    def test_events_without_slips_give_none(self):
+        events = [create_user_input_event("A")]
+        assert message_slips(events, "A") == []

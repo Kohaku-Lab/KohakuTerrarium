@@ -19,7 +19,8 @@ class Slip:
 
     ``source`` and ``key`` name what it is about. ``in_summary`` says whether a
     compaction may use it. ``meta`` is kept with it and never shown to the model.
-    ``pair`` is the turn and branch it was written for.
+    ``pair`` is the turn and branch it was written for. ``back`` binds it to a
+    message of the user, counted back from the newest one recorded before it.
     """
 
     text: str
@@ -28,6 +29,7 @@ class Slip:
     in_summary: bool = False
     meta: dict[str, Any] = field(default_factory=dict)
     pair: Pair | None = None
+    back: int | None = None
     id: str = field(default_factory=_new_id)
 
     def info(self) -> dict[str, Any]:
@@ -38,6 +40,7 @@ class Slip:
             "key": self.key,
             "in_summary": self.in_summary,
             "meta": dict(self.meta),
+            **({"back": self.back} if self.back is not None else {}),
         }
 
     def payload(self) -> dict[str, Any]:
@@ -48,12 +51,13 @@ class Slip:
 
 def slip_from_info(text: str, info: dict[str, Any]) -> Slip:
     """The slip a message or an event describes."""
-    meta = info.get("meta")
+    meta, back = info.get("meta"), info.get("back")
     return Slip(
         text=text,
         source=str(info.get("source") or ""),
         key=info.get("key"),
         in_summary=bool(info.get("in_summary")),
         meta=dict(meta) if isinstance(meta, dict) else {},
+        back=back if isinstance(back, int) else None,
         id=str(info.get("id") or info.get("slip_id") or _new_id()),
     )

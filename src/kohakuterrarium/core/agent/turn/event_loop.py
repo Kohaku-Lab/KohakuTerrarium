@@ -234,6 +234,7 @@ class AgentEventLoopMixin:
         completion = asyncio.get_running_loop().create_future()
         self._turn_completion = completion
         self._active_event_run = run
+        self._answered_events = 0
         self._active_event_captures = captures
         interrupted = False
         attached = False
@@ -283,9 +284,11 @@ class AgentEventLoopMixin:
                     if not keeps_own_turn(primary):
                         self._join_claimed(self._claim_foldable())
                     events = [env.event for env in run]
+                    begun = len(events)
                     await self._begin_batch(events)
                     if not keeps_own_turn(primary):
                         await self._take_late_arrivals(events)
+                    self._open_requests(events, begun)
                     await self._process_batch_with_controller(events, self.controller)
                     interrupted = bool(
                         primary.context.get("interrupted_by_user")

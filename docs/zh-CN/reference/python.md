@@ -133,7 +133,7 @@ except kt.errors.KTError as e:
 - `await agent.run_forever()`：传统的自治主循环
   （由输入模块 + 触发器驱动 Agent，直到输入退出）。
   `kt run` 用的就是它；一次性脚本请改用 `run`。
-- `agent.interrupt()`：取消当前轮次（非阻塞）。
+- `agent.interrupt()`：取消当前轮次（非阻塞）。加上 `send_now=True` 时，模型会随用户的下一条消息得知哪些请求被打断，以便回到那里。
 
 轮次驱动（见[轮次结果与事件](#轮次结果与事件)）：
 

@@ -14,7 +14,7 @@ the worker's live ``Terrarium`` engine + session stores directly,
 asserting behaviour rather than shape.  Behaviour asserts only:
 
 - bravo's local session store records the cross-node broadcast
-  (channel history visibility, bug #155).
+  (channel history visibility).
 - bravo's listen-trigger fires (cross-node delivery, the load-bearing
   property).
 - alpha completing a turn fires an output-wire delivery on bravo across
@@ -161,15 +161,9 @@ async def _setup_cross_node_a_to_b(host, w1_name, w2_name, cfg_a, cfg_b, channel
 async def test_cross_node_broadcast_lands_in_receiver_channel_store(
     tmp_path, monkeypatch
 ):
-    """After alpha@w1 sends on ``ch1``, bravo@w2's session store must
-    record the channel message under bravo's graph.
+    """After alpha@w1 sends on ``ch1``, bravo@w2's session store has the message.
 
-    This is the property bug #155 reports failing: the worker hosting the
-    receiver shows an empty channel history because the cross-node
-    forwarder either skips the persistence path or writes to the wrong
-    graph_id.  Asserts directly against the worker's
-    ``SessionStore.get_channel_messages`` so the API gap (no history on
-    GET /channels/{ch}) doesn't mask the underlying behaviour.
+    It is read from the worker's own store, under bravo's graph.
     """
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(
@@ -222,7 +216,7 @@ async def test_cross_node_broadcast_lands_in_receiver_channel_store(
             contents = [m.get("content", "") for m in msgs]
             assert any("hello from alpha" in str(c) for c in contents), (
                 "cross-node broadcast did not land in bravo's channel "
-                f"history (bug #155).  messages: {msgs}"
+                f"history.  messages: {msgs}"
             )
 
 
@@ -502,15 +496,7 @@ async def test_cross_node_output_wire_fires_on_target_worker(tmp_path, monkeypat
 
 
 async def test_cross_subs_cleared_when_worker_drops(tmp_path, monkeypatch):
-    """When a worker disconnects, the host's ``_cross_subs`` registry
-    must not retain entries pointing at the gone worker.
-
-    Property: after w2 drops, no entry in
-    ``service._cross_subs`` references ``w2`` (either as ``my_node`` or
-    ``peer_node``).  Today ``drop_remote`` clears the ``_home`` map and
-    the ``_remotes`` dict but leaves ``_cross_subs`` untouched —
-    subsequent re-connects then re-record on top of stale entries.
-    """
+    """When a worker disconnects, no entry of ``_cross_subs`` names it any more."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch, script=["a", "b"])
     cfg_a = _write_creature_config(tmp_path, "alpha", "You are alpha.")

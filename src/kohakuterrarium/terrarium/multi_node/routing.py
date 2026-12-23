@@ -19,6 +19,7 @@ update its caches atomically with worker membership.
 """
 
 import asyncio
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 from kohakuterrarium.core.output_wiring import ROOT_TARGET
@@ -31,6 +32,7 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.terrarium.multi_node.names import is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
     is_being_resumed,
     record_of,
@@ -105,14 +107,20 @@ def purge_node_caches(service: "MultiNodeTerrariumService", node_id: str) -> Non
 def bind_home(service: object, creature_id: str, node_id: str) -> bool:
     """Record that ``creature_id`` runs on ``node_id``.
 
-    False when another worker holds that creature, connected or away: it stays there.
+    False when another node holds that creature, connected or away: it stays there.
     """
     home = getattr(service, "_home", None)
     if not isinstance(home, dict):
         return False
-    holder = home.get(creature_id)
-    if holder not in getattr(service, "_remotes", {}):
-        holder = record_of(service).holder(creature_id)
+    if is_here(service, creature_id=creature_id):
+        holder = service.node_id
+    elif node_id == getattr(service, "node_id", ""):
+        # Removed since it was listed.
+        return False
+    else:
+        holder = home.get(creature_id)
+        if holder not in service._remotes or holder == service.node_id:
+            holder = record_of(service).holder(creature_id)
     if holder not in (None, node_id):
         _note_disputed(service, node_id, holder, creature_id)
         return False
@@ -121,14 +129,10 @@ def bind_home(service: object, creature_id: str, node_id: str) -> bool:
 
 
 def graph_homes(service: object) -> dict[str, str]:
-    """The connected worker that holds each graph, as the workers reported last."""
+    """The connected node that holds each graph, as the nodes reported last."""
     remotes = getattr(service, "_remotes", {})
-    cache = getattr(service, "_creature_name_cache", None) or {}
     return {
-        graph_id: node
-        for entries in cache.values()
-        for graph_id, node, _creature_id in entries
-        if node in remotes
+        graph: node for graph, node, _creature in places(service) if node in remotes
     }
 
 
@@ -295,30 +299,41 @@ async def ids_elsewhere(service: object, node_id: str) -> set[str]:
 
 def cached_ids(service: object, *, without: str | None = None) -> set[str]:
     """Creature ids the nodes reported last, except those on node ``without``."""
-    cache = getattr(service, "_creature_name_cache", None) or {}
-    found = (entry for entries in cache.values() for entry in entries)
-    return {creature_id for _graph, node, creature_id in found if node != without}
+    return {
+        creature_id for _graph, node, creature_id in places(service) if node != without
+    }
 
 
 def graph_members(service: object, graph_id: str) -> set[str]:
     """Creature ids the nodes reported last in one graph."""
-    cache = getattr(service, "_creature_name_cache", None) or {}
-    found = (entry for entries in cache.values() for entry in entries)
-    return {creature_id for graph, _node, creature_id in found if graph == graph_id}
+    return {
+        creature_id
+        for graph, _node, creature_id in places(service)
+        if graph == graph_id
+    }
 
 
 async def resolve_home(
     service: "MultiNodeTerrariumService", creature_id: str
 ) -> str | None:
+    if is_here(service, creature_id=creature_id):
+        return service.node_id
     node_id = service._home.get(creature_id)
-    # ``_home`` only ever maps to connected workers — the host runs no
-    # agents.  A stale entry pointing at a departed worker is refreshed
-    # below.
-    if node_id is not None and node_id in service._remotes:
+    # An entry of this computer is stale here, and one of a departed worker is
+    # refreshed below.
+    if node_id in service.connected_nodes():
         return node_id
     # Cache miss or stale — refresh via list_creatures fan-out.
     await service.list_creatures()
-    return service._home.get(creature_id)
+    node_id = service._home.get(creature_id)
+    return node_id if node_id in service.connected_nodes() else None
+
+
+async def creatures_in(service: Any, graph_ids: Collection[str]) -> list[CreatureInfo]:
+    """The creatures of these graphs; workers are asked only for graphs of theirs."""
+    here = all(is_here(service, graph_id=graph_id) for graph_id in graph_ids)
+    found = await (service.local if here else service).list_creatures()
+    return [creature for creature in found if creature.graph_id in graph_ids]
 
 
 class Unheard(NamedTuple):
@@ -363,14 +378,16 @@ async def holder_of_graph(service: "MultiNodeTerrariumService", graph_id: str) -
 async def resolve_graph_home(
     service: "MultiNodeTerrariumService", graph_id: str
 ) -> str:
-    """The single worker that homes ``graph_id``.
+    """The single node that homes ``graph_id``.
 
-    The worker the host has on record for the graph is asked alone; others that name
-    it are ignored. For an unknown graph every connected worker is asked at once.
-    ``KeyError`` when no worker hosts the graph; the timeout of a worker when none of
-    the others does; :class:`GraphHomeIntegrityError` when several name one that is
-    not on record.
+    A graph of this computer is found without asking anybody. The worker the host has
+    on record for another one is asked alone; others that name it are ignored. For an
+    unknown graph every connected worker is asked at once. ``KeyError`` when no node
+    hosts the graph; the timeout of a worker when none of the others does;
+    :class:`GraphHomeIntegrityError` when several name one that is not on record.
     """
+    if is_here(service, graph_id=graph_id):
+        return service.node_id
     record = service._record
     holder = graph_homes(service).get(graph_id) or record.holder(graph_id)
     if holder is not None and holder not in service._remotes:
@@ -386,7 +403,7 @@ async def resolve_graph_home(
         nodes = [
             (node_id, svc)
             for node_id, svc in service._remotes.items()
-            if not record.is_elsewhere(graph_id, node_id)
+            if node_id != service.node_id and not record.is_elsewhere(graph_id, node_id)
         ]
         answers = await ask_each(
             ((node_id, svc.get_graph(graph_id)) for node_id, svc in nodes),
@@ -422,7 +439,7 @@ async def resolve_graph_home(
             return homes[0]
         if silent is not None:
             raise silent
-        raise KeyError(f"graph {graph_id!r} not found on any connected worker")
+        raise KeyError(f"graph {graph_id!r} not found on any connected node")
     raise AssertionError("unreachable")
 
 
@@ -518,9 +535,7 @@ async def resolve_cluster_target(
 
 
 async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
-    """Fan-out: start a subscription on every worker, merge into one
-    stream.  The host runs no agents, so there is nothing local to
-    subscribe to."""
+    """Fan-out: start a subscription on every node, merge into one stream."""
     queue: asyncio.Queue = asyncio.Queue()
     active = 0
 
@@ -538,7 +553,6 @@ async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
         tasks.append(asyncio.create_task(pump(svc)))
         active += 1
     if active == 0:
-        # No workers connected — nothing to stream.
         return
 
     try:
@@ -587,8 +601,10 @@ __all__ = [
     "Unheard",
     "bind_home",
     "creature_graph_id",
+    "creatures_in",
     "graph_homes",
     "holder_of_graph",
+    "is_here",
     "list_creatures_fanout",
     "purge_node_caches",
     "resolve_cluster_target",

@@ -59,6 +59,7 @@ class PathList:
     def _write(self) -> None:
         if self._target is None:
             return
+        self._target.parent.mkdir(parents=True, exist_ok=True)
         fresh = self._target.with_name(f"{self._target.name}.new")
         try:
             fresh.write_text(

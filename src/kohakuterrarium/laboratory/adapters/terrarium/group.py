@@ -1,4 +1,4 @@
-"""The group tools of a graph on several machines, between a worker and the host."""
+"""The group tools of a graph on several machines, between the machines and the host."""
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -100,7 +100,10 @@ class _Direct:
 
 
 class TerrariumGroupAdapter:
-    """Asks on a worker; a message for a machine that is away waits here."""
+    """Asks for the creatures of one machine, a worker or the host itself.
+
+    A message for a machine that is away waits here.
+    """
 
     def __init__(self, engine: "Terrarium", lab_node: LabNode) -> None:
         self._engine = engine
@@ -115,7 +118,7 @@ class TerrariumGroupAdapter:
 
     @property
     def machine(self) -> str:
-        return str(getattr(self._node, "client_id", "") or "")
+        return getattr(self._node, "client_id", None) or HOST_NODE_ID
 
     async def parts(self, creature_id: str) -> list[dict[str, Any]] | None:
         try:
@@ -180,7 +183,7 @@ class TerrariumGroupAdapter:
         self, type_: str, caller: Any, tool: str, args: dict[str, Any]
     ) -> dict[str, Any] | None:
         """The host's answer; None only when nothing can have been changed."""
-        if not self._node.link:
+        if self.machine != HOST_NODE_ID and not self._node.link:
             return None
         body = {"creature_id": caller.creature_id, "tool": tool, "args": args}
         try:

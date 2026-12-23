@@ -64,6 +64,7 @@ def _keep_dropped_slips(before: list[dict], retained: list[dict]) -> None:
         [AT_END, f"\n\n{entry[1].strip()}", *entry[2:]]
         for msg in dropped
         for entry in (msg.get("metadata") or {}).get(SLIPS_KEY) or []
+        if len(entry) < 3 or entry[2].get("back") is None
     ]
     if lost:
         retained[place]["metadata"] = {SLIPS_KEY: lost}

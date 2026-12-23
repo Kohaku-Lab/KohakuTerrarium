@@ -24,8 +24,7 @@ NODE_SIDE = (
 
 # File → what it still does itself.
 EXCEPTIONS = {
-    "api/app.py": "builds the engine of a standalone server",
-    "api/deps.py": "hands out the engine of a standalone server",
+    "api/deps.py": "starts and stops the node of a server without accounts",
     "api/gems/keeper.py": "gives each account's engine its Gem",
     "api/ext/__init__.py": "current_engine for packages",
     "studio/_runtime.py": "wraps an engine given in place of a service",

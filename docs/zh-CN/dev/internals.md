@@ -166,7 +166,7 @@ Session 都保存在单个 `.kohakutr` 文件中，底层是 KohakuVault（SQLit
 
 **事件 bus**。`terrarium/events.py:EngineEvent` 是统一的可观测面。kind 涵盖 text chunk、频道消息、拓扑变更、session fork、creature 生命周期、processing start / end、error。`Terrarium.subscribe(filter)` 返回与 `EventFilter` 匹配的事件 async iterator。每个订阅者各有一个 queue；取消 iterator 会自动撤销订阅。
 
-旧版的 `TerrariumRuntime` 与 `KohakuManager` 栈已经删除，引擎和 `group_*` 工具是仅有的路径。HTTP route 路径使用 `api/deps.py:get_engine()` 与 Studio 的 route / session 模块。
+旧版的 `TerrariumRuntime` 与 `KohakuManager` 栈已经删除，引擎和 `group_*` 工具是仅有的路径。HTTP route 路径使用 `api/deps.py:get_service()` 与 Studio 的 route / session 模块。
 
 相关文档见 [concepts/multi-agent/terrarium.md](../concepts/multi-agent/terrarium.md) 和 [concepts/multi-agent/privileged-node.md](../concepts/multi-agent/privileged-node.md)。
 
@@ -194,7 +194,7 @@ Channel 都保存在 `ChannelRegistry` 中，要么挂在 `environment.shared_ch
 
 `studio/` 是 Terrarium 引擎之上的管理门面。它掌管目录、身份/设置、活动会话、已保存会话的持久化、挂载策略和编辑器工作流。`api/` 路由和 CLI 命令应该把这些策略委托给 Studio 的命名空间，而不是各自复制。
 
-`api/deps.py:get_engine()` 为需要访问运行时图的路由处理器暴露进程级 `Terrarium` 单例。会话聊天/控制路由使用 Studio 的 session 模块和引擎支撑的 `Creature.chat()` 语义。
+`api/deps.py:get_service()` 为路由处理器提供发出请求的账户的 `TerrariumService`；需要这台电脑的运行时图时使用它的引擎。会话聊天/控制路由使用 Studio 的 session 模块和引擎支撑的 `Creature.chat()` 语义。
 
 `serving/` 保留的是 `web.py` 启动辅助（外加 `process_metrics.py` 和旧的事件 dataclass）；旧的 `AgentSession` / `KohakuManager` 包装层已经删除，请改用 `Creature.chat()`、`Agent.build` 或 Studio 的 session 模块。
 

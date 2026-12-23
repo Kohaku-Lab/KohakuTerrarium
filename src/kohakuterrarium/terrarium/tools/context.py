@@ -129,14 +129,12 @@ def machine_links(engine: "Terrarium", graph_id: str) -> dict[str, list[str]]:
 
 
 def engine_is_in_cluster(engine: "Terrarium") -> bool:
-    """Heuristic: is this engine part of a Lab cluster?
+    """Whether creatures on other machines can belong to a team of this engine.
 
-    Workers stash :class:`TerrariumBroadcastAdapter` and
-    :class:`TerrariumOutputWireAdapter` on the engine when they wire it
-    into a multi-node Lab cluster (see ``cli/lab_client.py``).  Their
-    presence tells a cluster member from a standalone engine.
+    The adapters a node hangs on its engine know it; an engine without them runs
+    alone.
     """
-    return (
-        getattr(engine, "_broadcast_adapter", None) is not None
-        or getattr(engine, "_output_wire_adapter", None) is not None
-    )
+    wires = getattr(engine, "_output_wire_adapter", None)
+    if wires is not None:
+        return getattr(wires, "has_peers", True)
+    return getattr(engine, "_broadcast_adapter", None) is not None

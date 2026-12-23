@@ -52,7 +52,10 @@ class TestPerCreatureDelegatesLocal:
     async def test_interrupt_routes(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
         await svc.interrupt("c1")
-        assert ("interrupt", "c1") in svc._remotes["w1"].calls
+        await svc.interrupt("c1", send_now=True)
+        calls = svc._remotes["w1"].calls
+        assert ("interrupt", "c1", False) in calls
+        assert ("interrupt", "c1", True) in calls
 
     async def test_list_jobs(self):
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
@@ -383,7 +386,7 @@ class TestRoutePerCreatureRetry:
 
         svc = _make_service(remote_specs={"w1": [_info("c1")]})
 
-        async def _boom(cid):
+        async def _boom(cid, **_):
             raise CreatureNotHostedHere("nope")
 
         svc._remotes["w1"].creature_status = _boom
@@ -460,21 +463,15 @@ class TestConstructorAndProps:
         monkeypatch.setattr(mns_mod, "StreamDemux", _StubDemux)
         engine = Terrarium()
         host = _StubHost()
-        # The lab-host runs no agents — the engine passed in is a
-        # coordination engine, not an agent runtime.
-        svc = MultiNodeTerrariumService(host=host, coordination_engine=engine)
+        svc = MultiNodeTerrariumService(host=host, engine=engine)
         try:
             assert svc.node_id == HOST_NODE
-            # ``engine`` raises — no host agent engine — but the
-            # coordination engine is reachable for the broadcast/wire
-            # forwarders.
-            with pytest.raises(RuntimeError, match="no host agent engine"):
-                _ = svc.engine
-            assert svc.coordination_engine is engine
+            assert svc.engine is engine
             assert svc.demux is not None
             assert svc.host is host
             assert svc._cross_subs == {}
-            assert svc._remotes == {}
+            assert svc.connected_nodes() == ()
+            assert svc.service_for(HOST_NODE) is svc.local
         finally:
             asyncio_loop_close(engine)
 

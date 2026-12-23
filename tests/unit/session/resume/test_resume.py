@@ -29,7 +29,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.conversation.slips import WORKING_SLIP
+from kohakuterrarium.core.conversation.slips import SEPARATE_SLIP, WORKING_SLIP
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.branch import (
     snapshot_mismatches_branch,
@@ -3609,7 +3609,10 @@ def _with_key(value, old, new):
 class TestResumedMessageSlips:
     """What a resumed agent shows the model for messages folded while working."""
 
-    WORKING_VIEW = WORKING_SLIP + "\n\nTASK B\n\nTASK C"
+    WORKING_VIEW = (
+        f"{WORKING_SLIP}\n{SEPARATE_SLIP}\n[Message 1]\n\nTASK B\n\n"
+        "[Message 2]\n\nTASK C"
+    )
 
     async def _record(self, tmp_path):
         """Fold two messages into a turn, close the session, return the last request."""
@@ -3662,7 +3665,6 @@ class TestResumedMessageSlips:
         )
         assert folded.startswith(self.WORKING_VIEW)
         assert folded.count(WORKING_SLIP) == 1
-        assert "[User message" not in folded
         assert after[1 : len(before)] == before[1:]
         assert user_contents(after)[-1] == "NEXT"
 
@@ -3698,7 +3700,7 @@ class TestResumedMessageSlips:
             await agent.stop()
             store.close()
 
-    async def test_event_replay_restores_what_the_user_typed(self, tmp_path):
+    async def test_event_replay_restores_the_exact_text_the_model_had(self, tmp_path):
         path, _ = await self._record(tmp_path)
         store = SessionStore(path)
         try:
@@ -3707,9 +3709,5 @@ class TestResumedMessageSlips:
         finally:
             store.close()
         after = user_contents(await self._next_request(path))
-        assert [text for text in after if text.startswith("TASK")] == [
-            "TASK A",
-            "TASK B\n\nTASK C",
-        ]
-        assert WORKING_SLIP not in repr(after)
-        assert "[User message" not in repr(after)
+        assert "TASK A" in after and self.WORKING_VIEW in after
+        assert repr(after).count(WORKING_SLIP) == 1

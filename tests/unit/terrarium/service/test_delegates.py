@@ -260,8 +260,11 @@ class TestJobs:
         try:
             agent = engine.get_creature("alice").agent
             agent.is_processing = True
+            told = []
+            agent.interrupt = lambda *, send_now=False: told.append(send_now)
             await svc.interrupt("alice")
-            assert agent.is_processing is False
+            await svc.interrupt("alice", send_now=True)
+            assert told == [False, True]
         finally:
             await engine.shutdown()
 

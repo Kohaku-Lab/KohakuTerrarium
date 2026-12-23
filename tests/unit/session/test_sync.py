@@ -101,8 +101,8 @@ class TestSessionMirrorWriter:
         writer = SessionMirrorWriter(node, tmp_path / "mirror")
         try:
             assert NAMESPACE in node.registered
-            # Mirror dir created.
-            assert (tmp_path / "mirror").is_dir()
+            # A host without workers leaves no folder behind.
+            assert not (tmp_path / "mirror").exists()
         finally:
             writer.close()
 

@@ -420,3 +420,20 @@ def test_a_folder_given_twice_is_one(tmp_path):
         assert (
             len(SessionFolders(tmp_path, Path(str(tmp_path).upper())).attempts()) == 1
         )
+
+
+def test_only_these_modules_know_the_folder_of_the_whole_server():
+    """A route that finds it by itself would show one account the sessions of all."""
+    package = Path(folders_mod.__file__).parent
+    knowing = {
+        path.relative_to(package).as_posix()
+        for path in package.rglob("*.py")
+        if "_session_dir()" in path.read_text(encoding="utf-8")
+    }
+    assert knowing == {
+        "auth/namespace.py",
+        "boot_restore.py",
+        "deps.py",
+        "gems/keeper.py",
+        "session_folders.py",
+    }

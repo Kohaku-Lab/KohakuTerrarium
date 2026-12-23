@@ -25,7 +25,7 @@ from kohakuterrarium.api.auth.db import (
     connection,
     ensure_migrated,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
+from kohakuterrarium.api.auth.scopes import Scopes, _user_session_dir
 from kohakuterrarium.api.auth.routes import router as auth_router
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
@@ -90,7 +90,7 @@ def l4_app(tmp_path, monkeypatch):
     set_service(None)
 
     app = FastAPI()
-    app.state.engine_pool = EnginePool(max_active=4)
+    app.state.scopes = Scopes(max_active=4)
     app.state.auth_config = AuthConfig(
         multi_user="required", bcrypt_rounds=_TEST_ROUNDS
     )

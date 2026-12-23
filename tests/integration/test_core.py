@@ -48,6 +48,7 @@ from kohakuterrarium.builtins.tools.files.write import WriteTool
 from kohakuterrarium.builtins.tools.app.show import ShowAppTool
 from kohakuterrarium.builtins.tools.stop_task import StopTaskTool
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.agent.turn.requests import cut_off_slip
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     load_persisted_branch_view,
@@ -2845,7 +2846,7 @@ class TestCoreIntegration:
                     and agent._active_event_run[0].event.content == "discard web input",
                     timeout=5,
                 )
-                agent.interrupt()
+                agent.interrupt(send_now=True)
                 await asyncio.wait_for(web, 5)
                 assert [frames.get_nowait()["type"] for _ in range(frames.qsize())] == [
                     "idle"
@@ -2866,6 +2867,9 @@ class TestCoreIntegration:
             out = await _drain_chat(creature, "are you ok")
             assert "recovered fine" in out
             assert agent.llm.call_count == 2
+            # Only what "Send now" cut off is named; the plain stops say nothing.
+            asked = agent.llm.call_log[-1][-1]["content"]
+            assert asked == f'{cut_off_slip(["discard web input"])}\n\nare you ok'
             assert (
                 sum(
                     "echoed:saved-before-interrupt" in str(message.get("content", ""))

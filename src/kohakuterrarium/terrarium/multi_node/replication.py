@@ -11,7 +11,7 @@ graph isolated; cross-node ``connect`` / ``disconnect`` and lazy
 - Record the subscriptions for clean teardown.
 
 Each helper receives the service explicitly because replication mutates its
-cluster-link and cross-subscription caches and uses its coordination adapter.
+cluster-link and cross-subscription caches.
 """
 
 import asyncio
@@ -39,13 +39,11 @@ logger = get_logger(__name__)
 async def local_broadcast_adapter(service: "MultiNodeTerrariumService"):
     """Reach the host-side cross-node broadcast adapter.
 
-    The adapter is hung on the coordination engine by ``api/app.py``
-    (``TerrariumBroadcastAdapter(coordination_engine, host)``).
-    Returns ``None`` when no coordination engine is wired (unit-test
-    setups, or a lab-host built without cross-node channels)."""
-    if service._coordination_engine is None:
+    The adapter hangs on the engine of this computer. ``None`` for a service
+    without an engine or without the adapter."""
+    if service.local is None:
         return None
-    return getattr(service._coordination_engine, "_broadcast_adapter", None)
+    return getattr(service.local.engine, "_broadcast_adapter", None)
 
 
 def record_cross_sub(

@@ -178,7 +178,7 @@ class TestAttachSessionStoreForCreature:
         t = await TestTerrariumBuilder().with_creature("alice").build()
         svc = LocalTerrariumService(t)
         try:
-            monkeypatch.setattr(lifecycle, "_session_dir", lambda: str(tmp_path))
+            monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
             creature = t.get_creature("alice")
             # Track attach calls.
             creature.agent.attach_session_store = lambda s: setattr(
@@ -258,7 +258,7 @@ class TestStartTerrarium:
             SimpleNamespace(graph_id="g-new", creature_ids=set())
         ]
         engine._environments = {}
-        monkeypatch.setattr(lifecycle, "_session_dir", lambda: str(tmp_path))
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         try:
             sess = await lifecycle.start_terrarium(svc, config=cfg)
             assert sess.session_id == "g-new"
@@ -380,7 +380,7 @@ class TestRename:
             c.agent.executor = SimpleNamespace(_agent_name="alice", _working_dir=".")
             c.agent.trigger_manager._agent_name = "alice"
             c.agent.compact_manager = SimpleNamespace(_agent_name="alice")
-            lifecycle.rename_creature(svc, "alice", "renamed")
+            await lifecycle.rename_creature(svc, "alice", "renamed")
             assert c.name == "renamed"
             assert c.agent.executor._agent_name == "renamed"
             assert c.agent.config.name == "alice"
@@ -396,7 +396,7 @@ class TestRename:
         svc = LocalTerrariumService(t)
         try:
             with pytest.raises(ValueError):
-                lifecycle.rename_session(svc, "any", "")
+                await lifecycle.rename_session(svc, "any", "")
         finally:
             await t.shutdown()
 
@@ -405,7 +405,7 @@ class TestRename:
         svc = LocalTerrariumService(t)
         try:
             with pytest.raises(KeyError):
-                lifecycle.rename_session(svc, "ghost", "name")
+                await lifecycle.rename_session(svc, "ghost", "name")
         finally:
             await t.shutdown()
 
@@ -414,7 +414,7 @@ class TestRename:
         svc = LocalTerrariumService(t)
         try:
             gid = t.get_creature("alice").graph_id
-            sess = lifecycle.rename_session(svc, gid, "Renamed")
+            sess = await lifecycle.rename_session(svc, gid, "Renamed")
             assert sess.name == "Renamed"
         finally:
             await t.shutdown()
@@ -424,7 +424,7 @@ class TestRename:
         svc = LocalTerrariumService(t)
         try:
             with pytest.raises(ValueError):
-                lifecycle.rename_creature(svc, "alice", "")
+                await lifecycle.rename_creature(svc, "alice", "")
         finally:
             await t.shutdown()
 
@@ -437,7 +437,7 @@ class TestRename:
         svc = LocalTerrariumService(t)
         try:
             with pytest.raises(GraphNameConflictError):
-                lifecycle.rename_creature(svc, "bob", "alice")
+                await lifecycle.rename_creature(svc, "bob", "alice")
             assert t.get_creature("bob").name == "bob"
         finally:
             await t.shutdown()
@@ -448,7 +448,7 @@ class TestRename:
         try:
             gid = t.get_creature("alice").graph_id
             lifecycle.meta_for(svc)[gid] = {"name": "old"}
-            lifecycle.rename_creature(svc, "alice", "new")
+            await lifecycle.rename_creature(svc, "alice", "new")
             assert lifecycle.meta_for(svc)[gid]["name"] == "new"
         finally:
             await t.shutdown()

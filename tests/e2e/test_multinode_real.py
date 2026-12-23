@@ -23,6 +23,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.api.deps import shared_node
 from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 
@@ -338,29 +339,10 @@ async def test_node_targeted_drive_settings_over_real_ws(tmp_path, monkeypatch):
 
 
 async def test_cross_node_user_named_channel_wires_both_sides(tmp_path, monkeypatch):
-    """User-named channel must survive the cross-node wire path.
+    """A channel the user named in A's graph can be wired to B on another worker.
 
-    Repro of the "VERY BAD" cross-node channel bug:
-
-      * Spawn creature ``A`` on worker-1.
-      * Spawn creature ``B`` on worker-2.
-      * User declares channel ``my_channel`` in A's graph
-        (POST /api/sessions/topology/{graph_A}/channels).
-      * User wires ``A → my_channel`` on A's graph — succeeds today.
-      * User wires ``my_channel → B`` on B's graph — **today returns 400**
-        because ``my_channel`` doesn't exist on worker-2's graph, and
-        :meth:`MultiNodeTerrariumService.wire_creature` simply forwards
-        to the receiver's home node without replicating the channel.
-
-    Expected behavior: wire succeeds, and listing channels on both
-    graphs shows ``my_channel`` — the user's named channel survives the
-    cross-node boundary instead of being orphaned and replaced by an
-    auto-named ``a_to_b`` via the frontend's connect-fallback.
-
-    Runs on the real **subprocess** harness so two workers really do
-    have separate engines / processes / event loops — the bug cannot
-    manifest in the shared-loop in-process harness because every
-    "node" sees the same channel registry.
+    Both graphs then list the channel under that name. The workers are processes of
+    their own, so each has its own channels.
     """
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch, script=["A reply", "B reply"])
@@ -452,17 +434,7 @@ async def test_cross_node_user_named_channel_wires_both_sides(tmp_path, monkeypa
 async def test_worker_graphs_report_their_worker_node_id_not_host(
     tmp_path, monkeypatch
 ):
-    """Worker-hosted graphs must report their own ``node_id`` in the
-    snapshot — NOT ``"_host"``.
-
-    Regression for: "in graph editor it shows those graph as 'host'
-    which is weird".  The worker's own snapshot reports ``_host``
-    because, from the worker's side, IT is the host of its engine.
-    The host-side aggregator (in ``MultiNodeService.runtime_graph_snapshot``
-    via ``RemoteTerrariumService``) must rewrite that to the worker's
-    actual lab ``node_id`` so the graph editor renders the correct
-    site chip.
-    """
+    """A graph on a worker is shown with that worker's ``node_id``, not ``_host``."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch, script=["hi"])
     cfg = _write_creature_config(tmp_path, "nodeid_test", "You are nodeid_test.")
@@ -501,17 +473,7 @@ async def test_worker_graphs_report_their_worker_node_id_not_host(
 
 
 async def test_wire_new_channel_after_cross_node_setup(tmp_path, monkeypatch):
-    """After a→ch1→b cross-node, creating a new channel + wiring b → ch2
-    must succeed.
-
-    User report: "after a→1→b then try to b→2 failed".  Sequence:
-
-      1. spawn a on w1, b on w2.
-      2. create channel ch1 in a's graph; wire a→ch1 + ch1→b
-         (channel cross-node replicates ch1 onto b's graph).
-      3. create channel ch2 in the cluster.
-      4. wire b → ch2 (either direction).  Currently 400s.
-    """
+    """After a → ch1 → b across two workers, b can be wired to a new channel."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch, script=["a", "b"])
     cfg_a = _write_creature_config(tmp_path, "cw_a", "You are A.")
@@ -575,9 +537,7 @@ async def test_wire_new_channel_after_cross_node_setup(tmp_path, monkeypatch):
 
             # Step 4: wire b → ch2, using the CLUSTER PRIMARY graph_id
             # in the URL (this is what the frontend posts from the
-            # cluster view).  Pre-fix the service used the URL's graph_id
-            # verbatim for the worker call, so worker-2 (which has its
-            # own graph_b, not graph_a) raised "graph not found" → 400.
+            # cluster view).
             r_wire = await asyncio.wait_for(
                 host.http.post(
                     f"/api/sessions/topology/{graph_a}/creatures/{b_id}/wire",
@@ -683,15 +643,9 @@ async def test_cross_node_direct_output_wire(tmp_path, monkeypatch):
 
 
 async def test_cross_node_wire_renders_as_single_cluster_graph(tmp_path, monkeypatch):
-    """Two workers + cross-node wire = ONE graph in the runtime snapshot.
+    """Two workers with a wire between them are one graph in the runtime snapshot.
 
-    The "Laboratory makes N terrariums look like 1" UX invariant.  After
-    the user wires creature B on worker-2 to a user-named channel that
-    lives on creature A's graph on worker-1, the runtime-graph snapshot
-    must return ONE cluster graph (with both creatures + the shared
-    channel) — NOT two separate graphs.  Pre-fix the graph editor
-    rendered two disconnected nodes and the user-created channel
-    appeared to be ignored.
+    It holds both creatures and the channel they share.
     """
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch, script=["A reply", "B reply"])
@@ -792,18 +746,7 @@ async def test_cross_node_wire_renders_as_single_cluster_graph(tmp_path, monkeyp
 
 
 async def test_spawn_response_carries_resolved_model(tmp_path, monkeypatch):
-    """The session spawn must surface the resolved model name.
-
-    Regression for "session shows 'no model'" bug: even when the host's
-    default profile has a token and creation succeeds, the UI was
-    rendering "no model" because the spawn response's ``creatures[0]``
-    had no ``model`` field — UI fell back to requiring manual selection.
-
-    Property: spawn response includes ``creatures[0].model`` equal to
-    the model the agent actually resolved.  Works for worker-hosted
-    spawns too — the wire-pack for :class:`CreatureInfo` carries the
-    model across nodes.
-    """
+    """The answer to a spawn names the model the creature really uses."""
     import json
 
     import yaml
@@ -882,14 +825,7 @@ async def test_spawn_response_carries_resolved_model(tmp_path, monkeypatch):
 
 
 async def test_subprocess_creation_succeeds_with_no_key(tmp_path, monkeypatch):
-    """Creature creation must succeed even when no credentials are set.
-
-    Regression for: "TO be fair you should never CHECK token in
-    creation, as user can select model in runtime!".  Spawning a
-    creature whose profile has no api key (or no profile at all)
-    must NOT fail — the agent boots with a deferred provider, the
-    user can pick a model later via switch_model.
-    """
+    """A creature is created without any credentials; the model can be chosen later."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
 
     cfg_dir = tmp_path / "creature_nokey"
@@ -1179,10 +1115,7 @@ async def test_model_switch_does_not_break_session_sync_mirror(
                 r
                 for r in caplog.records
                 if "session-sync mirror" in r.getMessage()
-                and (
-                    "append failed" in r.getMessage()
-                    or "meta apply failed" in r.getMessage()
-                )
+                and "failed" in r.getMessage()
             ]
             assert not failures, (
                 "model switch triggered SessionMirrorWriter append failures: "
@@ -1254,10 +1187,7 @@ async def test_session_sync_mirror_no_append_failures(tmp_path, monkeypatch, cap
                 r
                 for r in caplog.records
                 if "session-sync mirror" in r.getMessage()
-                and (
-                    "append failed" in r.getMessage()
-                    or "meta apply failed" in r.getMessage()
-                )
+                and "failed" in r.getMessage()
             ]
             assert not failures, (
                 "SessionMirrorWriter logged append/meta failures during "
@@ -1271,14 +1201,9 @@ async def test_session_sync_mirror_no_append_failures(tmp_path, monkeypatch, cap
 async def test_session_sync_mirror_survives_multi_turn_load(
     tmp_path, monkeypatch, caplog
 ):
-    """Strong guard for the session-sync mirror: drive multi-turn load
-    + a model switch + a topology event, then assert no
-    ``session-sync mirror: append failed`` / ``meta apply failed``
-    surfaced in the host's logs.
+    """Several turns, a model switch and a topology event reach the host's copy.
 
-    Each event type exercises a different payload shape that the
-    mirror writer has to round-trip through kohakuvault.  A regression
-    in any of them shows up here before users hit it in production.
+    No ``session-sync mirror`` failure is logged meanwhile.
     """
     import logging
 
@@ -1327,10 +1252,7 @@ async def test_session_sync_mirror_survives_multi_turn_load(
                 r
                 for r in caplog.records
                 if "session-sync mirror" in r.getMessage()
-                and (
-                    "append failed" in r.getMessage()
-                    or "meta apply failed" in r.getMessage()
-                )
+                and "failed" in r.getMessage()
             ]
             assert not failures, (
                 "SessionMirrorWriter logged failures under multi-turn load: "
@@ -1706,59 +1628,76 @@ async def test_worker_disconnect_drops_creature_and_keeps_api_responsive(
 
 
 # ---------------------------------------------------------------------------
-# Goal #3: local is local, multi-node is multi-node — NEVER MIX. In
-# lab-host mode the host is a coordinator (Studio + lab server); ONLY a
-# worker process may run an agent. Spawning a creature with no worker
-# target must be rejected, not silently run on the host.
+# The host is a node like its workers: creatures run on it, and a session
+# saved here resumes here.
 # ---------------------------------------------------------------------------
 
 
-async def test_lab_host_runs_no_agents(tmp_path, monkeypatch):
-    """In lab-host mode the host must not host creatures of its own.
-
-    A spawn with no ``on_node`` (or ``on_node="_host"``) has nowhere
-    legitimate to run — the host process is a coordinator, not an agent
-    runtime. It must be rejected with a clear error, NOT silently
-    spawned on a host-local engine (the dual local/remote path is the
-    root of the multi-node deadlocks).
-    """
+async def test_the_host_works_beside_its_worker(tmp_path, monkeypatch):
+    """Start here, chat, stop, resume here, and move to the worker and back."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
-    install_scripted_llm(monkeypatch)
-    cfg_dir = _write_creature_config(tmp_path, "stray", "You are stray.")
+    install_scripted_llm(monkeypatch, script=["said the creature"])
+    cfg_dir = _write_creature_config(tmp_path, "homely", "You are at home.")
 
     async with RealLabHost(tmp_path) as host:
-        # No worker connected — and even so, a host-targeted spawn must fail.
-        resp = await asyncio.wait_for(
-            host.http.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(cfg_dir)},  # no on_node → host
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        assert resp.status_code >= 400, (
-            "lab-host accepted a host-local creature spawn — only worker "
-            f"processes may run agents (got {resp.status_code}: {resp.text})"
-        )
 
-        # Explicit on_node="_host" is equally illegal in lab-host mode.
-        resp_explicit = await asyncio.wait_for(
-            host.http.post(
-                "/api/sessions/active/creature",
-                json={"config_path": str(cfg_dir), "on_node": "_host"},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        assert (
-            resp_explicit.status_code >= 400
-        ), "lab-host accepted on_node='_host' — the host runs no agents"
+        async def ask(method, path, **body):
+            answer = await asyncio.wait_for(
+                host.http.request(method, path, json=body or None), timeout=OP_TIMEOUT
+            )
+            assert answer.is_success, f"{method} {path}: {answer.text}"
+            return answer.json()
 
-        # The active list must be empty — nothing ran on the host.
-        listed = await asyncio.wait_for(
-            host.http.get("/api/sessions/active"), timeout=OP_TIMEOUT
+        async def running():
+            rows = await ask("GET", "/api/sessions/active")
+            return [(row["session_id"], row["node_id"]) for row in rows]
+
+        async def turns(name):
+            page = await ask("GET", f"/api/sessions/{name}/history/homely")
+            return str(page).count("said the creature")
+
+        # Alone, without a machine named.
+        started = await ask(
+            "POST", "/api/sessions/active/creature", config_path=str(cfg_dir)
         )
-        assert (
-            listed.json() == []
-        ), f"host has live sessions in lab-host mode: {listed.json()}"
+        sid = started["session_id"]
+        assert await running() == [(sid, "_host")]
+        [saved] = [
+            path.stem for path in (tmp_path / "host-sessions").glob("*.kohakutr")
+        ]
+
+        async def chat():
+            [creature] = (await ask("GET", f"/api/sessions/active/{sid}"))["creatures"]
+            path = f"/ws/sessions/{sid}/creatures/{creature['creature_id']}/chat"
+            async with host.api_ws(path) as ws:
+                reply = await asyncio.wait_for(
+                    _drain_chat_ws(ws, "hello"), timeout=OP_TIMEOUT
+                )
+            assert "said the creature" in reply
+
+        await chat()
+        await ask("DELETE", f"/api/sessions/active/{sid}")
+        assert await running() == []
+
+        async with RealLabWorker("worker-1", host.lab_ws_url, tmp_path / "worker-1"):
+            await RealLabHost._wait_for(
+                lambda: "worker-1" in set(host.host_engine.alive_clients()),
+                "worker-1 join",
+            )
+            before = await turns(saved)
+            assert before
+            for node in ("_host", "worker-1", None):
+                named = {"on_node": node} if node else {}
+                resumed = await ask("POST", f"/api/sessions/{saved}/resume", **named)
+                sid = resumed["instance_id"]
+                assert await running() == [(sid, node or "_host")]
+                await chat()
+                await ask("DELETE", f"/api/sessions/active/{sid}")
+                assert await turns(saved) > before
+                before = await turns(saved)
+
+            missing = await host.http.post("/api/sessions/unknown-one/resume")
+            assert missing.status_code == 404, missing.text
 
 
 # ---------------------------------------------------------------------------
@@ -2410,52 +2349,6 @@ async def test_connect_two_creatures_on_one_worker(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Resume — must NOT adopt a session into the host engine in lab-host
-# mode (goal #3: host runs no agents). A host-targeted resume has to be
-# rejected; resume belongs on a worker.
-# ---------------------------------------------------------------------------
-
-
-async def test_resume_into_host_rejected_in_lab_host_mode(tmp_path, monkeypatch):
-    """``POST .../resume`` with the default host target is rejected.
-
-    The resume request defaults to ``on_node="_host"``. In lab-host
-    mode that would adopt the saved session into the host's own engine
-    — running an agent on the host. It must be rejected with a clear
-    error before any path resolution, so the operator is steered to
-    resume on a worker instead.
-    """
-    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
-    install_scripted_llm(monkeypatch)
-
-    async with RealLabHost(tmp_path) as host:
-        # Default body → on_node="_host" → must be rejected in lab-host
-        # mode, BEFORE the 404 path-resolution (it's a 400, not a 404).
-        resp = await asyncio.wait_for(
-            host.http.post("/api/sessions/any-session/resume"),
-            timeout=OP_TIMEOUT,
-        )
-        assert resp.status_code == 400, (
-            f"host-targeted resume not rejected in lab-host mode: "
-            f"{resp.status_code} {resp.text}"
-        )
-        assert (
-            "host" in resp.text.lower()
-        ), f"resume rejection message unclear: {resp.text}"
-
-        # Explicit on_node="_host" is equally rejected.
-        resp_explicit = await asyncio.wait_for(
-            host.http.post(
-                "/api/sessions/any-session/resume", json={"on_node": "_host"}
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        assert (
-            resp_explicit.status_code == 400
-        ), "explicit on_node='_host' resume not rejected in lab-host mode"
-
-
-# ---------------------------------------------------------------------------
 # Persistence read surface for a worker session — history + memory
 # search. A worker creature's events are mirrored to the host; the
 # session-viewer / memory endpoints must read that mirror, not 404.
@@ -2858,28 +2751,13 @@ async def test_resume_happy_path_on_worker(tmp_path, monkeypatch):
 
 
 # ===========================================================================
-# REGRESSION REPRODUCTION — reported real-deployment failures (lab-host):
-#   * GET /api/attach/policies/<id>  →  404 right after creating a creature
-#   * the chat WebSocket accepts then immediately closes ("can't attach")
-#   * the frontend banner stuck on "worker-1 is offline"
-# Per the project methodology these are reproduced as FAILING e2e tests
-# first (the symptom, end to end), narrowed to integration + unit after,
-# and only then fixed.
+# A creature that was just created on a worker: its attach policies, its chat
+# WebSocket and the state of its node.
 # ===========================================================================
 
 
 async def test_attach_policies_endpoint_for_worker_creature(tmp_path, monkeypatch):
-    """``GET /api/attach/policies/<id>`` must resolve a worker target.
-
-    Reproduces the reported ``GET /api/attach/policies/graph_... 404
-    Not Found`` seen right after creating a remote creature. The
-    frontend hits ``/api/attach/policies/<id>`` where ``<id>`` is the
-    session/graph id (the Inspector Overview's target key), but the
-    route only resolves ``<id>`` as a *creature* id — against a
-    host engine that, in lab-host mode, has neither the creature nor
-    the graph. It must instead resolve worker targets through the
-    service so the hint isn't a permanent 404.
-    """
+    """``GET /api/attach/policies/<id>`` knows a creature, and a session, of a worker."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch)
     cfg_dir = _write_creature_config(tmp_path, "policyholder", "You hold policy.")
@@ -2926,12 +2804,7 @@ async def test_attach_policies_endpoint_for_worker_creature(tmp_path, monkeypatc
 
 
 async def test_nodes_endpoint_reports_connected_worker_online(tmp_path, monkeypatch):
-    """``GET /api/nodes`` must report a connected worker as online.
-
-    Reproduces the frontend's persistent "worker-1 is offline" banner:
-    the worker IS connected (the host's membership confirms it), so the
-    node listing must not report it offline / unreachable.
-    """
+    """``GET /api/nodes`` reports a connected worker as online."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch)
 
@@ -3088,13 +2961,8 @@ async def test_frontend_create_then_chat_attach_sequence_on_worker(
 
 
 # ===========================================================================
-# REGRESSION REPRODUCTION — reported multi-node routing failures:
-#   * cross-node connect (creature on w1 ↔ creature on w2) → merge 404
-#   * two workers each with a creature → ``list_creatures failed on
-#     worker-1`` and w1 then reported "offline" in the node list
-#   * a worker creature's events failing to reach the host's
-#     session-sync mirror right after creation
-# Reproduced as failing e2e tests first, then narrowed + fixed.
+# Two workers with a creature each: connecting them, listing them, and the
+# host's copy of what happens there.
 # ===========================================================================
 
 
@@ -3113,15 +2981,7 @@ async def _spawn_on(host, cfg_dir, node):
 
 
 async def test_cross_node_connect_does_not_404(tmp_path, monkeypatch):
-    """Connecting a creature on worker-1 to one on worker-2 must not 404.
-
-    Reproduces ``POST /api/sessions/topology/{a}/merge/{b} 404`` — the
-    frontend graph editor's cross-node wire. The ``merge_sessions``
-    route resolves both ids against the *host* engine, which in
-    lab-host mode is the agent-free coordination engine with NO graphs
-    — so every cross-node merge / connect 404s even though both
-    sessions are live on workers.
-    """
+    """Sessions on two workers are merged, and their creatures connected, by the routes."""
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
     install_scripted_llm(monkeypatch)
     cfg_a = _write_creature_config(tmp_path, "wireleft", "You wire left.")
@@ -3141,17 +3001,13 @@ async def test_cross_node_connect_does_not_404(tmp_path, monkeypatch):
             sid_b, cid_b = await _spawn_on(host, cfg_b, "worker-2")
 
             # The graph editor's cross-node wire posts a merge of the
-            # two sessions.  It must resolve the worker-hosted graphs,
-            # not dead-end on the empty host coordination engine.
+            # two sessions.
             merge = await asyncio.wait_for(
                 host.http.post(f"/api/sessions/topology/{sid_a}/merge/{sid_b}"),
                 timeout=OP_TIMEOUT,
             )
-            assert merge.status_code != 404, (
-                f"cross-node merge {sid_a} + {sid_b} returned 404 — the "
-                f"route resolves session ids against the agent-free host "
-                f"coordination engine: {merge.text}"
-            )
+            assert merge.status_code == 200, merge.text
+            assert merge.json() == {"session_id": sid_a, "merged": True}
 
             # The direct ``connect`` route must likewise reach the
             # worker-hosted creatures, not 404.
@@ -3162,10 +3018,10 @@ async def test_cross_node_connect_does_not_404(tmp_path, monkeypatch):
                 ),
                 timeout=OP_TIMEOUT,
             )
-            assert conn.status_code != 404, (
-                f"cross-node connect of {cid_a} (w1) → {cid_b} (w2) "
-                f"returned 404: {conn.text}"
-            )
+            assert conn.status_code == 200, conn.text
+            graphs = (await host.http.get("/api/runtime/graph")).json()["graphs"]
+            members = [{c["creature_id"] for c in g["creatures"]} for g in graphs]
+            assert {cid_a, cid_b} in members
 
 
 async def test_two_workers_both_stay_online_under_concurrent_list(
@@ -3267,7 +3123,7 @@ async def test_worker_creature_events_reach_host_mirror(tmp_path, monkeypatch):
 
             # The host's session mirror must have recorded the turn's
             # events — give the tee a beat to drain to the mirror.
-            mirror = host.app.state.session_mirror
+            mirror = shared_node().service.mirror
 
             def _mirror_has_events() -> bool:
                 store = mirror._stores.get(session_id)

@@ -196,10 +196,9 @@ class TestReconcileSingleFlight:
         def location_counts(self):
             return {}
 
-    @staticmethod
-    def _install(monkeypatch, tmp_path, calls, block=None):
+    def _install(self, monkeypatch, tmp_path, calls, block=None):
         """Point the module at a fake index/dir and a recording reconcile."""
-        monkeypatch.setattr(saved_mod, "_session_dir", lambda: tmp_path)
+        self._folder = tmp_path
         monkeypatch.setattr(
             saved_mod,
             "get_session_index_default",
@@ -228,6 +227,7 @@ class TestReconcileSingleFlight:
             offset=0,
             refresh=False,
             full_rescan=False,
+            listed=[(self._folder, None)],
         )
         kw.update(params)
         return saved_mod._list_via_index(**kw)

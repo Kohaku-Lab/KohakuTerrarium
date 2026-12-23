@@ -23,15 +23,16 @@ async def two_workers(beat: float = 5.0):
     """A service with an engine on ``w1``, whose line can be cut, and on ``w2``."""
     async with laboratory("w2", beat=beat) as (host, w2), Wire(host) as wire:
         w1 = await join(host, "w1", over=wire)
-        coordination = Terrarium()
-        service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
-        TerrariumBroadcastAdapter(coordination, host)
-        relay = TerrariumOutputWireAdapter(coordination, host)
-        relay.set_name_cache(service._creature_name_cache)
+        here = Terrarium()
+        service = MultiNodeTerrariumService(host=host, engine=here)
+        TerrariumBroadcastAdapter(here, host)
+        relay = TerrariumOutputWireAdapter(here, host)
+        relay.set_names(service.names)
         relay.set_cluster_members(lambda one: service._record.team_of(service, one))
         relay.set_is_away(service._record.is_away)
         operations.load()
         TerrariumGroupHostAdapter(service.group, host)
+        TerrariumGroupAdapter(here, host)
         engines, links = {}, []
         for node in (w1, w2):
             engine = engines[node.client_id] = Terrarium()
@@ -58,7 +59,7 @@ async def two_workers(beat: float = 5.0):
             yield service, engines, w1, w2
         finally:
             await w1.stop()
-            for engine in (*engines.values(), coordination):
+            for engine in (*engines.values(), here):
                 await engine.shutdown()
 
 

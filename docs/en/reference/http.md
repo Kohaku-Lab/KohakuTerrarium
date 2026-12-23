@@ -206,10 +206,12 @@ Add a creature at runtime.
 
 Remove a creature. Response: `{"status": "removed"}`.
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-Interrupt the creature's current `agent.process()` without terminating
-it. Response: `{"status": "interrupted", "creature": <name>}`.
+Interrupt the creature's current turn without terminating it. Optional body:
+`{"send_now": true}` says that the turn makes way for a message of the user, and
+the model is told which requests were cut off. Without it the turn is only
+stopped. Response: `{"status": "interrupted"}`.
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -745,7 +747,7 @@ token needed).
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
-logged in gets 401; a laboratory host answers 409.
+logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|

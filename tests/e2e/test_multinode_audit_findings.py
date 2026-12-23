@@ -1,15 +1,7 @@
-"""Audit findings against ``terrarium/multi_node/service.py``.
+"""What the host remembers of graphs, names and links, on real workers.
 
-Each test method targets ONE specific suspected bug found during a
-static read of :class:`MultiNodeTerrariumService`, exercised through
-the real lab-host + worker stack (``RealLabHost`` + ``RealLabWorker``)
-and the real public HTTP API.  All assertions are behavior asserts —
-each observes a concrete side effect (cluster fold result, channel
-delivery, name resolver result) rather than a shape check.
-
-These tests are written to FAIL on the current implementation;
-each failure is a concrete bug-report receipt.  Fixes belong in a
-follow-up — this file pins behavior only.
+Each test drives the host and its workers through the HTTP API and observes the
+service's graph fold, name lookup and links.
 """
 
 import asyncio
@@ -122,7 +114,7 @@ def _get_service(host):
 
 
 class TestMultiNodeAuditFindings:
-    """One method per suspected bug — each fails on current impl."""
+    """The host's records follow what happens on the workers."""
 
     async def test_cross_graph_wire_does_not_create_cluster_link(
         self, tmp_path, monkeypatch
@@ -152,19 +144,9 @@ class TestMultiNodeAuditFindings:
                 assert not service._cluster_links
 
     async def test_remove_creature_must_purge_name_cache(self, tmp_path, monkeypatch):
-        """``remove_creature`` (line 380) clears ``_home`` but NOT
-        ``_creature_name_cache``.  The output-wire target resolver
-        installed by ``api/app.py`` reads that cache *synchronously*
-        (it can't fan-out async) to translate a target name into a
-        ``(node_id, creature_id)``.
+        """A removed creature is no longer found by its name.
 
-        User-facing symptom: after a creature is removed, any source
-        creature still configured to output-wire to its NAME continues
-        to resolve to the dead ``(node_id, creature_id)`` for as long
-        as nothing has called ``list_creatures`` (which would re-key
-        the cache from the workers' fresh state).  Cross-node emits
-        target a dead address; the host then forwards to a worker that
-        no longer hosts the creature.
+        Output wires resolve their target from this cache without asking the workers.
         """
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(monkeypatch, script=[ScriptEntry(response="ack")])
@@ -216,18 +198,10 @@ class TestMultiNodeAuditFindings:
     async def test_drop_remote_must_purge_name_cache_and_cluster_links(
         self, tmp_path, monkeypatch
     ):
-        """``drop_remote`` (line 195) clears ``_home`` for the
-        departing node's creatures, but leaves ``_creature_name_cache``
-        and ``_cluster_links`` alone.
+        """A worker that leaves takes its names and links with it.
 
-        User-facing symptom: when a worker disconnects (network
-        partition / kt lab-client exit), the sync output-wire resolver
-        keeps returning ``(dead_node_id, creature_id)`` pairs that
-        ``service_for(dead_node_id)`` will then raise ``KeyError`` for —
-        every output-wire emit targeted at the dead worker fails
-        loudly, instead of cleanly being a "no target" miss.  And
-        runtime_graph_snapshot keeps trying to fold around the dead
-        member.
+        Otherwise an output wire goes to a worker that is gone, and the runtime graph
+        folds around a missing member.
         """
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "host-sessions"))
         install_scripted_llm(
@@ -258,7 +232,7 @@ class TestMultiNodeAuditFindings:
                 # w2 disconnects (clean shutdown — host gets LEFT).
                 await w2.__aexit__(None, None, None)
                 w2 = None
-                # Give the host's _watch_membership a moment to call
+                # Give the node a moment to call
                 # drop_remote on the multi-node service.
                 deadline = asyncio.get_event_loop().time() + OP_TIMEOUT
                 while asyncio.get_event_loop().time() < deadline:
@@ -270,9 +244,6 @@ class TestMultiNodeAuditFindings:
                     f"got {service.connected_nodes()}"
                 )
 
-                # BEHAVIOR ASSERTION: drop_remote should have purged
-                # bravo from the name cache and removed the cluster
-                # link pointing at w2.
                 cache_after = dict(service._creature_name_cache)
                 links_after = set(service._cluster_links)
                 bravo_in_cache = (
@@ -290,18 +261,11 @@ class TestMultiNodeAuditFindings:
                     if any(endpoint[0] == "w2" for endpoint in link)
                 }
                 assert not bravo_in_cache and not links_pointing_at_w2, (
-                    "BUG: drop_remote leaves stale name-cache entries "
-                    "and cluster_links pointing at the departed worker.\n"
+                    "names or links of the departed worker are left.\n"
                     f"cache_after={cache_after}\n"
-                    f"links pointing at w2 ={links_pointing_at_w2}\n"
-                    f"file:line — multi_node_service.py:195-200 "
-                    f"(drop_remote) only purges self._home; "
-                    f"_creature_name_cache and _cluster_links survive."
+                    f"links pointing at w2 ={links_pointing_at_w2}"
                 )
 
-                # And the resolver returns a dead address — the most
-                # User-visible consequence: no graph-scoped identity can
-                # retain the disconnected peer.
                 entries = service._creature_name_cache.get(b_name, set())
                 assert all(entry[1] != "w2" for entry in entries), (
                     "BUG: output-wire cache still routes to the dead "

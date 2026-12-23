@@ -7,11 +7,8 @@ This boots the **actual** ``kt serve --mode lab-host`` stack and **actual**
   a real ``uvicorn.Server`` on an ephemeral port. Its lifespan starts a
   real :class:`HostEngine` over a real :class:`WebSocketTransport` (also
   on an ephemeral port). HTTP + WebSocket are served on a real socket.
-* :class:`RealLabWorker` replicates ``cli/lab_client.py::_run_worker``
-  verbatim — a real :class:`ClientConnector` over a real
-  :class:`WebSocketTransport`, the full adapter stack, a real
-  :class:`Terrarium` engine, :class:`WorkerSessionAttacher`, and
-  :class:`IdentityCache`.  Shares the test's event loop — fast, but
+* :class:`RealLabWorker` runs ``cli/lab_client.py::running_worker``, which is
+  what ``kt lab-client`` runs.  Shares the test's event loop — fast, but
   cannot exhibit cross-process timing / concurrency bugs.
 * :class:`RealLabSubprocessWorker` runs the worker as a **real OS
   subprocess** via ``python -m kohakuterrarium lab-client ...``.  Each
@@ -48,33 +45,15 @@ import uvicorn
 import websockets
 
 from kohakuterrarium.api.app import create_app
+from kohakuterrarium.api.deps import shared_node
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
+from kohakuterrarium.cli.lab_client import running_worker
 from kohakuterrarium.core.agent.history import compact as _agent_compact_mod
 from kohakuterrarium.core.agent import model as _agent_model_mod
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
-from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.adapters import (
-    StudioCatalogAdapter,
-    StudioDeployAdapter,
-    StudioSettingsAdapter,
-    TeamNotesLink,
-    TerrariumBroadcastAdapter,
-    TerrariumEventsAdapter,
-    TerrariumFilesAdapter,
-    TerrariumGroupAdapter,
-    TerrariumNodeAdapter,
-    TerrariumOutputWireAdapter,
-    TerrariumRuntimeAdapter,
-    TerrariumSessionAdapter,
-)
-from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
-from kohakuterrarium.llm.profiles.api_keys import (
-    clear_api_key_resolver,
-    register_api_key_resolver,
-)
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.drive.config import (
     DriveRuntimeConfig,
@@ -154,8 +133,8 @@ class RealLabHost:
     * ``http`` — an :class:`httpx.AsyncClient` bound to the API base URL.
     * ``http_base`` / ``http_port`` — the API's real address.
     * ``lab_ws_url`` — the ``ws://`` URL workers connect to.
-    * ``app`` — the FastAPI app (``app.state.lab_host_engine`` is the
-      live :class:`HostEngine` once startup finishes).
+    * ``app`` — the FastAPI app (``app.state.lab_door`` lets the workers in
+      once startup finishes).
     """
 
     def __init__(self, tmp_path, *, token: str = LAB_TOKEN) -> None:
@@ -195,14 +174,12 @@ class RealLabHost:
         self.http_base = f"http://127.0.0.1:{self.http_port}"
         self.http = httpx.AsyncClient(base_url=self.http_base, timeout=OP_TIMEOUT)
 
-        # The lifespan stashes the live HostEngine on app.state; its
-        # transport's real bound port is what workers dial.
+        # The real bound port of the door is what workers dial.
         await self._wait_for(
-            lambda: getattr(self.app.state, "lab_host_engine", None) is not None,
-            "HostEngine start",
+            lambda: getattr(self.app.state, "lab_door", None) is not None,
+            "the door for workers",
         )
-        host_engine = self.app.state.lab_host_engine
-        addr = host_engine._server.local_addr  # (host, port)
+        addr = self.app.state.lab_door._server.local_addr  # (host, port)
         self.lab_ws_url = f"ws://127.0.0.1:{addr[1]}"
         return self
 
@@ -227,8 +204,8 @@ class RealLabHost:
 
     @property
     def host_engine(self):
-        """The live :class:`HostEngine` (after startup)."""
-        return self.app.state.lab_host_engine
+        """The live :class:`HostEngine` of the shared node (after startup)."""
+        return shared_node().laboratory
 
     def api_ws(self, path: str):
         """Open a real WebSocket against the API (e.g. a chat stream).
@@ -245,11 +222,9 @@ class RealLabHost:
 
 
 class RealLabWorker:
-    """Replicates ``cli/lab_client.py::_run_worker`` as an in-loop worker.
+    """The worker of ``kt lab-client`` in the test's own event loop.
 
-    Real :class:`ClientConnector` over a real :class:`WebSocketTransport`,
-    a real :class:`Terrarium` engine, and the full adapter stack a
-    production worker installs. Use as an async context manager::
+    Use as an async context manager::
 
         async with RealLabWorker("worker-1", host.lab_ws_url, tmp_path) as w:
             ...
@@ -275,18 +250,14 @@ class RealLabWorker:
         self.engine: Terrarium | None = None
         self.client: ClientConnector | None = None
         self.identity_cache: IdentityCache | None = None
-        self._session_attacher: WorkerSessionAttacher | None = None
-        self._registered_resolver = False
+        self._running: Any = None
 
     async def __aenter__(self) -> "RealLabWorker":
-        self.client = ClientConnector(
-            ClientConfig(
-                client_name=self.node_id,
-                host_url=self._host_ws_url,
-                token=self._token,
-                heartbeat_interval_seconds=5.0,
-            ),
-            WebSocketTransport(),
+        config = ClientConfig(
+            client_name=self.node_id,
+            host_url=self._host_ws_url,
+            token=self._token,
+            heartbeat_interval_seconds=5.0,
         )
         drive_kwargs = (
             {
@@ -296,60 +267,19 @@ class RealLabWorker:
             if self._drive_enabled
             else {}
         )
-        self.engine = Terrarium(session_dir=self._session_dir, **drive_kwargs)
-        self._session_attacher = WorkerSessionAttacher(
-            self.engine, self.client, session_dir=self._session_dir
+        self._running = running_worker(
+            config, session_dir=self._session_dir, drive_kwargs=drive_kwargs
         )
-        identity_cache = IdentityCache(self.client)
-        self.identity_cache = identity_cache
-        register_api_key_resolver(identity_cache.sync_api_key)
-        self._registered_resolver = True
-
-        # The full adapter stack — verbatim from _run_worker.
-        TerrariumRuntimeAdapter(
-            self.engine,
-            self.client,
-            session_attacher=self._session_attacher,
-            identity_cache=identity_cache,
-        )
-        TerrariumEventsAdapter(self.engine, self.client)
-        TerrariumNodeAdapter(self.engine, self.client)
-        TerrariumBroadcastAdapter(self.engine, self.client)
-        TerrariumOutputWireAdapter(self.engine, self.client)
-        TeamNotesLink(self.engine, self.client)
-        TerrariumGroupAdapter(self.engine, self.client)
-        files_adapter = TerrariumFilesAdapter(self.engine, self.client)
-        StudioDeployAdapter(self.engine, self.client, files_adapter=files_adapter)
-        TerrariumSessionAdapter(self.engine, self.client)
-        StudioCatalogAdapter(self.client)
-        StudioSettingsAdapter(self.engine, self.client)
-
-        await asyncio.wait_for(self.client.start(), timeout=OP_TIMEOUT)
+        worker = await asyncio.wait_for(self._running.__aenter__(), timeout=OP_TIMEOUT)
+        self.client, self.engine = worker.client, worker.engine
+        self.identity_cache = worker.identity_cache
         return self
 
     async def __aexit__(self, *exc) -> None:
-        if self._session_attacher is not None:
-            with contextlib.suppress(Exception):
-                self._session_attacher.close_all()
-        if self._registered_resolver:
-            with contextlib.suppress(Exception):
-                clear_api_key_resolver()
-        if self.client is not None:
-            with contextlib.suppress(asyncio.TimeoutError, Exception):
-                await asyncio.wait_for(self.client.stop(), timeout=OP_TIMEOUT)
-        if self.engine is not None:
-            with contextlib.suppress(asyncio.TimeoutError, Exception):
-                await asyncio.wait_for(self.engine.shutdown(), timeout=OP_TIMEOUT)
-
-    async def disconnect_hard(self) -> None:
-        """Drop the worker's transport without graceful teardown.
-
-        Simulates a worker process being killed / network-partitioned:
-        the host must notice via heartbeat loss, not a clean LEFT.
-        """
-        if self.client is not None:
-            with contextlib.suppress(asyncio.TimeoutError, Exception):
-                await asyncio.wait_for(self.client.stop(), timeout=OP_TIMEOUT)
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(
+                self._running.__aexit__(None, None, None), timeout=OP_TIMEOUT * 2
+            )
 
 
 # ---------------------------------------------------------------------------

@@ -17,6 +17,7 @@ from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import acting_as
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.utils.limits import Limits
 from tests.helpers.node_link import WORKER, node_under_test
@@ -266,12 +267,13 @@ async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
         folder.mkdir()
         (folder / "who.txt").write_text(member.creature_id, encoding="utf-8")
         member.agent.executor = SimpleNamespace(_working_dir=folder)
+    service = LocalTerrariumService(engine)
     rename_creature(engine, sam, "max")
     rename_creature(engine, rex, "sam")
     for shown, owner in (("sam", "rex"), ("max", "sam")):
-        got = await scoped.read_file(engine, sam.graph_id, shown, "who.txt")
+        got = await scoped.read_file(service, sam.graph_id, shown, "who.txt")
         assert got["content"] == owner
-        raw = await read_raw(engine, sam.graph_id, shown, "who.txt")
+        raw = await read_raw(service, sam.graph_id, shown, "who.txt")
         assert raw[0] == owner.encode()
 
 

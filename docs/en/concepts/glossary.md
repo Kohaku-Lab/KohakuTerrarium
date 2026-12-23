@@ -128,7 +128,8 @@ later sessions, usually those in the same project folder. Full:
 
 Text for the model that stands beside a message and that the
 conversation shown to you does not contain. KT uses slips to tell a
-creature that you changed a note; plugins add them with
+creature that you changed a note, that several messages of yours were
+sent separately, or which work "Send now" cut off; plugins add them with
 `PluginContext.add_slip()`.
 
 ## Plugin
@@ -325,9 +326,9 @@ and Terrarium are designed to not notice the Lab is there. Full:
 ## Host
 
 The process running `kt serve start --mode lab-host`. Owns Studio + the
-HostEngine (the Lab's server side). Accepts worker connections; runs
-**no creatures by default** in lab-host mode (recipes may use the
-coordination engine).
+HostEngine (the Lab's server side). Accepts worker connections, and runs
+creatures itself: it is the node `_host`. Every other server is a host too,
+without an address for workers.
 
 ## Worker
 

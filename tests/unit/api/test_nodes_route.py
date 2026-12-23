@@ -24,12 +24,6 @@ def _info(cid="cid", name="alice"):
     )
 
 
-class _StandaloneService:
-    """No ``connected_nodes`` attribute → lab routes 404."""
-
-    pass
-
-
 class _PerNode:
     def __init__(self, creatures=None, raise_on=None):
         self._creatures = creatures or []
@@ -45,6 +39,8 @@ class _PerNode:
 
 
 class _MultiNode:
+    node_id = "_host"
+
     def __init__(self, nodes=None):
         self._nodes: dict[str, _PerNode] = nodes or {
             "_host": _PerNode([_info()]),
@@ -53,14 +49,15 @@ class _MultiNode:
         self.host = object()
 
     def connected_nodes(self):
-        return tuple(self._nodes.keys())
+        return tuple(node for node in self._nodes if node != "_host")
 
     def service_for(self, node_id):
         return self._nodes[node_id]
 
 
-def _client(service):
+def _client(service, lab_mode="lab-host"):
     app = FastAPI()
+    app.state.lab_mode = lab_mode
     app.dependency_overrides[get_service] = lambda: service
     app.include_router(nodes_mod.router, prefix="/nodes")
     return TestClient(app)
@@ -71,7 +68,7 @@ def _client(service):
 
 class TestListNodes:
     def test_standalone_returns_404(self):
-        client = _client(_StandaloneService())
+        client = _client(_MultiNode(), "standalone")
         resp = client.get("/nodes")
         assert resp.status_code == 404
 

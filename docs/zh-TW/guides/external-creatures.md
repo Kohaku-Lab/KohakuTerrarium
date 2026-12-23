@@ -58,7 +58,7 @@ class MyHarnessCreature(ExternalCreature):
 | `async open_harness()` | 一律 | Agent 啟動之後（失敗時於下一回合重試） |
 | `async close_harness()` | 一律 | Agent 停止之後 |
 | `async run_turn(inputs)` | `converse` | 每回合一次，參數是 `ExternalInput` 列表 |
-| `async steer(inputs)` | `steer` | 回合執行中到達的輸入 |
+| `async steer(inputs)` | `steer` | 回合執行中到達的輸入；使用者的訊息以 KT 的附註開頭，說明手上的任務依然有效 |
 | `async interrupt_turn()` | `interrupt` | 使用者中斷正在執行的回合 |
 | `harness_state() -> dict` | `resume` | 每回合之後與停止時；儲存在工作階段中 |
 | `async restore_harness(state)` | `resume` | 恢復的工作階段的第一個回合之前 |

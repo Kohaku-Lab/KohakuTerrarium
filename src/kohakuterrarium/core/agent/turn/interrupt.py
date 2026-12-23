@@ -39,14 +39,18 @@ class AgentInterruptMixin:
         # this turn spawned; the output-wiring guard defers only on these.
         self._turn_dispatched_bg: set[str] = set()
 
-    def interrupt(self) -> None:
+    def interrupt(self, *, send_now: bool = False) -> None:
         """Cancel the active turn; background jobs untouched.
+
+        ``send_now`` makes way for a message of the user: with it the model is
+        told which requests were cut off, so that it returns to them.
 
         The consumer's turn body swallows the cancellation, finalizes, and
         loops — so any events still queued on the inbox process as the next
         fresh turn (no explicit re-fire needed). Queued Drive deliveries
         are dropped WITHOUT running and settle as user-interrupted, so the
         dispatcher pauses their drive until the user's next turn."""
+        self._note_cut_off(send_now)
         active = getattr(self, "_active_event_run", None)
         if active:
             active[0].event.context["interrupted_by_user"] = True
