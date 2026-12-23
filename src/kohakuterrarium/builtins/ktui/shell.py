@@ -125,6 +125,8 @@ class KtuiShell(ShellInput):
         # turns started from here run to completion or interrupt, never get cancelled by us
         self._turns: set[asyncio.Task] = set()
         self._sending: dict[str, int] = {}
+        # the last messages as they were typed, by their id in the queue
+        self._typed: dict[str, str] = {}
         self._picker_open = False
         # the dialogs open now
         self._dialogs: list[asyncio.Task] = []
@@ -133,6 +135,8 @@ class KtuiShell(ShellInput):
         self.models = ModelBook(self, self._models_read)
         # columns and rows, as the app last reported them
         self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
+        # on screen: a conversation can be drawn
+        self.mounted = asyncio.Event()
         self._done = asyncio.Event()
 
     def _models_read(self) -> None:
@@ -313,6 +317,7 @@ class KtuiShell(ShellInput):
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
             self._mount()
+            self.mounted.set()
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
             self.spawn(update_notice(self.app))

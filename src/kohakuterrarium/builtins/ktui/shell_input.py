@@ -13,6 +13,9 @@ from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput, run_detach
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry
 
+# messages of which the typed text is kept until they are surely taken
+KEEP_TYPED = 20
+
 
 class ShellInput:
     """Mixed into ``KtuiShell``; uses its ``entries``, ``focused``, ``app`` and tasks."""
@@ -48,20 +51,21 @@ class ShellInput:
         if await self.chrome.submit(text):
             return
 
-        target = self.focused
+        target, typed = self.focused, text
         name, _, rest = text[1:].partition(" ")
         match = self._by_name(name)
         if text.startswith("@") and match is None and self.splits.open(name, rest):
             return
         if text.startswith("@") and self.multi:
             if match is None:
-                self.app.notify(f"no creature named @{name}", "error")
+                self.app.notify(f"no creature named @{name} · not sent", "error")
+                self.back_to_input(text)
                 return
             target, text = match, rest.strip()
             if not text:
                 self.focus(target.creature.creature_id)
                 return
-        self.send(target, text, now)
+        self.send(target, text, now, typed)
 
     async def submit_command(self, text: str) -> None:
         """The command under the input box, sent as if enter had been typed there."""
@@ -75,11 +79,32 @@ class ShellInput:
         self.history.add(text)
         self.composer.update(history=self.history.recall(text))
 
-    def send(self, target: "Entry", text: str, now: bool = False) -> None:
-        """Sends a message; while the agent works it is queued (``now``: interrupt first)."""
+    def send(
+        self, target: "Entry", text: str, now: bool = False, typed: str = ""
+    ) -> None:
+        """Sends a message; while the agent works it is queued (``now``: interrupt first).
+        ``typed`` is what stood in the input box."""
         if self.setup.hold(target, text):
             return
-        self.deliver(target, text, self.composing.content(text, target), now)
+        content = self.composing.content(text, target)
+        self.deliver(target, text, content, now, typed=typed or text)
+
+    def back_to_input(self, text: str) -> None:
+        """Puts a message that was not sent where it was typed; beside another draft it
+        is what ↑ brings back."""
+        if self.composing.has_draft:
+            self.composer.update(history=self.history.recall(text))
+            self.app.notify("not sent · ↑ brings it back", "info")
+        else:
+            self.composing.set_text(text)
+
+    def give_back(self, pending_id: str) -> None:
+        """The server did not take a message."""
+        for entry in self.entries.values():
+            entry.view.unqueue(pending_id)
+        if text := self._typed.pop(pending_id, ""):
+            self.back_to_input(text)
+        self.refresh()
 
     def deliver(
         self,
@@ -88,16 +113,23 @@ class ShellInput:
         content: Any,
         now: bool = False,
         kept: KeptInput | None = None,
+        typed: str = "",
     ) -> None:
         """Hands a message to the creature; ``text`` is what the queue shows of it.
 
         ``kept`` is its record in the session file, which goes once a turn had it.
         """
         pending_id = kept.input_id if kept is not None else None
-        if self.is_busy(target):
+        busy = self.is_busy(target)
+        if busy or getattr(self.engine, "keeps_running", False):
+            # a server names it by this id when it does not take it
+            pending_id = pending_id or uuid.uuid4().hex
+            self._typed[pending_id] = typed or text
+            for old in list(self._typed)[:-KEEP_TYPED]:
+                del self._typed[old]
+        if busy:
             if now:
                 target.agent.interrupt(send_now=True)
-            pending_id = pending_id or uuid.uuid4().hex
             target.view.queue(pending_id, text)
         cid = target.creature.creature_id
         self._sending[cid] = self._sending.get(cid, 0) + 1
