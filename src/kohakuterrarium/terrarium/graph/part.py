@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
-from kohakuterrarium.terrarium.spawn.budget import spawn_limit
+from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -67,6 +67,7 @@ def _member(creature: Any) -> dict[str, Any]:
         "is_privileged": creature.is_privileged,
         "parent_id": creature.parent_creature_id,
         "spawn_limit": spawn_limit(creature),
+        "place": Place.of(creature).to_dict(),
         "graph_id": creature.graph_id,
         "listen_channels": list(creature.listen_channels),
         "send_channels": list(creature.send_channels),
@@ -86,6 +87,7 @@ def part_from_infos(graph_id: str, infos: "Iterable[CreatureInfo]") -> dict[str,
             "status": "unknown",
             "is_privileged": info.is_privileged,
             "parent_id": info.parent_creature_id,
+            "place": info.place,
             "graph_id": info.graph_id,
             "listen_channels": list(info.listen_channels),
             "send_channels": list(info.send_channels),

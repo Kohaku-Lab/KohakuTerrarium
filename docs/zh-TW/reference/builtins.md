@@ -241,7 +241,8 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 - **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者底下
   不能有生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。
   參數：`config_path`（必填；路徑或 `@pkg/creatures/<name>`）、`name`、`task`、
-  `channels`、`spawn_limit`、`llm`、`pwd`。
+  `channels`、`spawn_limit`、`llm`、`pwd`；主機連接多台機器時還有 `machine`：孩子在
+  那台機器上執行，它的資料夾會一起送去。
 - **`group_remove_node`**：移除一隻生物。它的孩子與頻道交給它的創建者，除非
   `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會
   [自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。

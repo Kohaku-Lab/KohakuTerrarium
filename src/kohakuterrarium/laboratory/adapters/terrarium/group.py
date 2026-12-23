@@ -17,12 +17,17 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
+from kohakuterrarium.laboratory.bundle import in_requests
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.delivery.telling import absent_sender, tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.modules.tool.base import ToolResult
-from kohakuterrarium.terrarium.tools.across import DrivesElsewhere, SentDirect
+from kohakuterrarium.terrarium.tools.across import (
+    HOST_SILENT,
+    DrivesElsewhere,
+    SentDirect,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -36,11 +41,18 @@ _PARTS = "parts"
 _SEND = "send"
 _ACT = "act"
 _DRIVES = "drives"
+_MACHINES = "machines"
+_RESERVE = "reserve"
+_RELEASE = "release"
+_FILES = "files"
+_SPAWN = "spawn"
 _NOT_THERE = "not_there"
 
 REQUEST_SECONDS = 15.0
 # A change may stop a creature on another machine and wait for a change before it.
 CHANGE_SECONDS = 120.0
+# A start may send a folder over, load a model and wait for a change before it.
+SPAWN_SECONDS = 240.0
 _UNSURE = (
     "the host stopped answering, so it is not known whether this was done; "
     "group_status shows it once the host is back"
@@ -82,9 +94,43 @@ class TerrariumGroupHostAdapter:
                         tool=body["tool"],
                         args=body["args"],
                     )
+                case "machines" | "reserve" | "release" | "files" | "spawn":
+                    return await self._spawning(msg.sender_node, msg.type, body)
         except PermissionError as exc:
             return error_body(_NOT_THERE, str(exc))
         return error_body("unknown_type", f"unknown group request {msg.type!r}")
+
+    async def _spawning(
+        self, machine: str, type_: str, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        spawns = self._group.spawns
+        match type_:
+            case "machines":
+                return {"machines": await spawns.machines()}
+            case "reserve":
+                return await spawns.reserve(
+                    machine,
+                    creature_id=body["creature_id"],
+                    name=body["name"],
+                    channels=body["channels"],
+                )
+            case "release":
+                spawns.release(machine, body["ticket"])
+                return {}
+            case "files":
+                return await spawns.take_files(
+                    machine,
+                    creature_id=body["creature_id"],
+                    to=body["to"],
+                    folder=body["folder"],
+                    files=body["files"],
+                )
+        return await spawns.spawn(
+            machine,
+            creature_id=body["creature_id"],
+            to=body["to"],
+            order=body["order"],
+        )
 
 
 @dataclass(eq=False)
@@ -133,6 +179,10 @@ class TerrariumGroupAdapter:
     @property
     def machine(self) -> str:
         return getattr(self._node, "client_id", None) or HOST_NODE_ID
+
+    def _has_host(self) -> bool:
+        """Whether this is the host, or a worker that is connected to it."""
+        return self.machine == HOST_NODE_ID or bool(self._node.link)
 
     async def parts(self, creature_id: str) -> list[dict[str, Any]] | None:
         try:
@@ -213,18 +263,75 @@ class TerrariumGroupAdapter:
         self, type_: str, caller: Any, tool: str, args: dict[str, Any]
     ) -> dict[str, Any] | None:
         """The host's answer; None only when nothing can have been changed."""
-        if self.machine != HOST_NODE_ID and not self._node.link:
+        if not self._has_host():
             return None
         body = {"creature_id": caller.creature_id, "tool": tool, "args": args}
+        return await self._carry_out(type_, body, CHANGE_SECONDS)
+
+    async def machines(self, caller: Any) -> list[str]:
+        answer = await self._look_up(_MACHINES, {}) or {}
+        return answer.get("machines", [])
+
+    async def reserve(
+        self, caller: Any, name: str, channels: list[str]
+    ) -> dict[str, Any] | None:
+        body = {"creature_id": caller.creature_id, "name": name, "channels": channels}
+        answer = await self._look_up(_RESERVE, body) or {}
+        return answer if "ticket" in answer or "refused" in answer else None
+
+    async def release(self, ticket: str) -> None:
+        await self._look_up(_RELEASE, {"ticket": ticket})
+
+    async def send_folder(
+        self, caller: Any, to: str, folder: str, files: dict[str, Any]
+    ) -> str:
+        for group in in_requests(files):
+            body = {"creature_id": caller.creature_id, "to": to, "folder": folder}
+            answer = await self._carry_out(
+                _FILES, {**body, "files": group}, SPAWN_SECONDS
+            )
+            if answer is None:
+                return HOST_SILENT
+            if "error" in answer:
+                return answer["error"]["message"]
+            if "refused" in answer:
+                return answer["refused"]
+        return ""
+
+    async def spawn(
+        self, caller: Any, to: str, order: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        if not self._has_host():
+            return None
+        body = {"creature_id": caller.creature_id, "to": to, "order": order}
+        answer = await self._carry_out(_SPAWN, body, SPAWN_SECONDS)
+        if answer is None or not isinstance(answer.get("error"), dict):
+            return answer
+        return {"refused": answer["error"]["message"]}
+
+    async def _look_up(self, type_: str, body: dict[str, Any]) -> dict[str, Any] | None:
+        """An answer of the host; None when it gives none, whatever the reason."""
+        if not self._has_host():
+            return None
         try:
-            return await self._ask(type_, body, CHANGE_SECONDS)
+            return await self._ask(type_, body)
+        except Exception as exc:  # noqa: BLE001 - this machine goes on by itself
+            logger.info("no answer from the host", asked=type_, reason=str(exc))
+            return None
+
+    async def _carry_out(
+        self, type_: str, body: dict[str, Any], seconds: float
+    ) -> dict[str, Any] | None:
+        """Have the host change something; None when nothing can have been changed."""
+        try:
+            return await self._ask(type_, body, seconds)
         except (RequestRefusedError, ServiceNotAvailableError) as exc:
             logger.info("the host does not run group tools now", reason=str(exc))
             return None
         except RequestFailedError as exc:
             return error_body("failed", f"the host failed: {exc}")
         except RequestTimeoutError as exc:
-            logger.warning("no answer from the host", tool=tool, reason=str(exc))
+            logger.warning("no answer from the host", asked=type_, reason=str(exc))
             return error_body("no_answer", _UNSURE)
 
     async def _ask(

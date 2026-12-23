@@ -30,7 +30,7 @@ from kohakuterrarium.session.store.events.counters import (
     MAX_EVENT_ID_KEY,
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
-from kohakuterrarium.session.store.joined.names import JOINED_KEY
+from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.vault.io import (
     copy_rows,
@@ -55,6 +55,27 @@ _CLOSE_RESULT_TYPES = {
     "tool_call": "tool_result",
     "subagent_call": "subagent_result",
 }
+
+
+def _of_no_team(manifest: Any) -> Any:
+    """A graph record without creators on other machines; those keep the original."""
+    if not isinstance(manifest, dict):
+        return manifest
+    out = dict(manifest)
+    for part, key in (
+        ("creatures", "parent_elsewhere"),
+        ("channels", "creator_elsewhere"),
+    ):
+        if isinstance(out.get(part), list):
+            out[part] = [
+                (
+                    {k: v for k, v in one.items() if k != key}
+                    if isinstance(one, dict)
+                    else one
+                )
+                for one in out[part]
+            ]
+    return out
 
 
 def _decode_key(key_bytes: bytes | str) -> str:
@@ -413,7 +434,7 @@ def perform_fork(
         write_rows(
             dest.meta,
             [
-                (key, value)
+                (key, _of_no_team(value) if key == MANIFEST_KEY else value)
                 for key, value in parent_meta.items()
                 if key not in _PARENT_ONLY_META
             ],

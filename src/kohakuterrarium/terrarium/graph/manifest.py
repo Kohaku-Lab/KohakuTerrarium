@@ -21,7 +21,12 @@ from kohakuterrarium.terrarium.creature.naming import (
     record_key,
     saved_first_name,
 )
-from kohakuterrarium.terrarium.graph.topology import is_legacy_direct_channel
+from kohakuterrarium.terrarium.graph.ownership import parent_elsewhere
+from kohakuterrarium.terrarium.graph.topology import (
+    ChannelInfo,
+    GraphTopology,
+    is_legacy_direct_channel,
+)
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -53,6 +58,8 @@ class ManifestCreature:
     former_ids: tuple[str, ...] = ()
     # Its place in the line of creators; None for a privileged one.
     generation: int | None = None
+    # Its creator, when that one lives on another machine.
+    parent_elsewhere: str | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -68,6 +75,8 @@ class ManifestChannel:
     direct: bool = False
     creator: str | None = None
     closed: bool = False
+    # Its creator, when that one lives on another machine.
+    creator_elsewhere: str | None = None
 
 
 @dataclass(frozen=True)
@@ -180,6 +189,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
             _string(value, f"{prefix}.former_ids") for value in former_ids
         ),
         generation=_optional_count(data.get("generation"), f"{prefix}.generation"),
+        parent_elsewhere=_optional_string(
+            data.get("parent_elsewhere"), f"{prefix}.parent_elsewhere"
+        ),
     )
 
 
@@ -205,10 +217,13 @@ def _parse_channel(
         direct=direct,
         creator=_optional_string(data.get("creator"), f"{prefix}.creator"),
         closed=direct if closed is None else closed,
+        creator_elsewhere=_optional_string(
+            data.get("creator_elsewhere"), f"{prefix}.creator_elsewhere"
+        ),
     )
 
 
-def _channel_dict(channel: Any) -> dict[str, Any]:
+def _channel_dict(channel: ManifestChannel) -> dict[str, Any]:
     out: dict[str, Any] = {"name": channel.name, "description": channel.description}
     if channel.direct:
         out["direct"] = True
@@ -216,6 +231,8 @@ def _channel_dict(channel: Any) -> dict[str, Any]:
         out["creator"] = channel.creator
     if channel.closed != channel.direct:
         out["closed"] = channel.closed
+    if channel.creator_elsewhere is not None:
+        out["creator_elsewhere"] = channel.creator_elsewhere
     return out
 
 
@@ -241,6 +258,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["former_ids"] = list(creature.former_ids)
     if creature.generation is not None:
         out["generation"] = creature.generation
+    if creature.parent_elsewhere is not None:
+        out["parent_elsewhere"] = creature.parent_elsewhere
     return out
 
 
@@ -506,6 +525,7 @@ def capture_manifest(
                 "member_group": graph.member_groups.get(creature_id),
                 "former_ids": list(getattr(creature, "former_ids", ())),
                 "generation": (None if creature.is_privileged else creature.generation),
+                "parent_elsewhere": parent_elsewhere(engine, creature),
             }
         )
 
@@ -517,11 +537,7 @@ def capture_manifest(
         "graph_id": graph_id,
         "creatures": creatures,
         "channels": [
-            _channel_dict(
-                replace(channel, creator=None)
-                if channel.creator in graph.guests
-                else channel
-            )
+            _channel_dict(_saved_channel(channel, graph))
             for channel in graph.channels.values()
         ],
         "listen": [
@@ -538,6 +554,19 @@ def capture_manifest(
         ],
     }
     return parse_manifest(raw)
+
+
+def _saved_channel(channel: ChannelInfo, graph: GraphTopology) -> ManifestChannel:
+    """A channel as it is saved; a guest that made it is not resumed."""
+    creator, here = channel.creator, graph.resident_ids
+    return ManifestChannel(
+        name=channel.name,
+        description=channel.description,
+        direct=channel.direct,
+        creator=creator if creator in here else None,
+        closed=channel.closed,
+        creator_elsewhere=creator if creator not in graph.creature_ids else None,
+    )
 
 
 def _store_path(store: Any) -> str:
