@@ -21,6 +21,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import { changedText } from "@/features/settings/changed/changedText"
 import { clockTime, shown } from "@/features/symbionts/model/timeline"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -31,7 +32,10 @@ defineEmits(["open"])
 
 const { t } = useI18n()
 const open = ref(false)
-const view = computed(() => shown(props.entry))
+const view = computed(() => {
+  const entry = props.entry
+  return shown(entry.do === "set" ? { ...entry, text: changedText(entry, t) } : entry)
+})
 const session = computed(() => view.value.title || props.titles[view.value.session] || view.value.session)
 // A session of one creature has its name: it is said once, inside the sentence.
 const once = computed(() => !!view.value.session && session.value === view.value.who)

@@ -40,8 +40,13 @@ async def adjust(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
         changes = await asyncio.to_thread(entry.write.write, here, values)
     if not changes:
         return Outcome("It is so already; nothing changed.")
-    text = "; ".join(change.text for change in changes)
-    did = {"do": "set", "setting": entry.id, "text": text, "page": entry.page}
+    did = {
+        "do": "set",
+        "setting": entry.id,
+        "text": "; ".join(change.text for change in changes),
+        "changes": [{"name": c.name, "was": c.was, "now": c.now} for c in changes],
+        "page": entry.page,
+    }
     return Outcome("\n".join(_told(here, entry, changes)), did=did)
 
 

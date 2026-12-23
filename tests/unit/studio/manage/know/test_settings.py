@@ -11,6 +11,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.studio.identity.llm.backends import save_backend_record
+from kohakuterrarium.studio.identity.llm.profiles import save_profile_record
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
 from kohakuterrarium.studio.identity.ui_prefs import (
     load_prefs,
@@ -28,6 +29,9 @@ from kohakuterrarium.utils import log_files
 
 FRONTEND = Path(kohakuterrarium.__file__).parents[1] / "kohakuterrarium-frontend/src"
 SECTIONS = FRONTEND / "features/settings/builtinSections.js"
+CHANGED = FRONTEND / "features/settings/changed/changedText.js"
+# Their values are named by what the user calls them: a plugin, a package, a server.
+NAMED_BY_THINGS = {"modules", "packages", "mcp"}
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
 IDS = [entry.id for entry in ENTRIES]
 
@@ -320,12 +324,26 @@ def test_every_entry_says_whether_a_manager_changes_it():
             "session-summary",
         ),
         *("models", "modules", "mcp", "packages", "approvals", "logs"),
+        "compaction-model",
     }
     for entry in ENTRIES:
         assert (entry.write is None) == bool(entry.by_user), entry.id
     hands = {e.id for e in ENTRIES if e.by_user == ACCESS}
     assert {"keys", "subscriptions", "ways", "public-requests", "account"} <= hands
     assert {"devices", "machines", "own-providers"} <= hands
+
+
+def test_the_page_has_words_for_every_value_a_manager_changes(tmp_path):
+    here = _here(tmp_path)
+    labels = re.findall(
+        r'^  "([a-z_.-]+)": "[\w.]+",$', CHANGED.read_text("utf-8"), re.M
+    )
+    assert sorted(labels) == sorted(
+        f"{entry.id}.{name}"
+        for entry in ENTRIES
+        if entry.write and entry.id not in NAMED_BY_THINGS
+        for name in entry.write.takes(here)
+    )
 
 
 # A value each writer takes, and one that it refuses.
@@ -337,6 +355,7 @@ CHANGES = {
     "image-context": ({"count": 7}, {"count": 0}),
     "session-summary": ({"source": "off"}, {"source": "tea"}),
     "models": (None, {"default": "no/such"}),
+    "compaction-model": ({"model": "acme/cheap"}, {"model": "no/such"}),
     "modules": ({"name": "permgate", "on": False}, {"name": "nothing", "on": True}),
     "mcp": ({"add": {"name": "files", "command": "srv"}}, {"add": {"name": "x"}}),
     "packages": (None, {"remove": "nothing"}),
@@ -350,6 +369,13 @@ async def test_a_change_tells_the_old_value_and_the_call_it_gives_undoes_it(tmp_
     assert set(CHANGES) == {entry.id for entry in ENTRIES if entry.write}
     approvals.choose(True)
     save_prefs({"kt-locale": "en"})
+    save_backend_record(
+        name="acme",
+        backend_type="openai",
+        base_url="https://acme.example/v1",
+        api_key_env="",
+    )
+    save_profile_record("cheap", "acme-small", "acme")
 
     async def change(name, values):
         args = {"setting": name, "values": values}
@@ -369,6 +395,9 @@ async def test_a_change_tells_the_old_value_and_the_call_it_gives_undoes_it(tmp_
             " → " in done.did["text"] and done.did["text"].split("; ")[0] in done.text
         )
         assert done.did["page"].startswith(("settings/", "library/"))
+        assert [
+            f"{c['name']}: {c['was']} → {c['now']}" for c in done.did["changes"]
+        ] == (done.did["text"].split("; "))
         assert (await change(name, good)).did is None, "it is so already"
         assert await show(_here(tmp_path), name) != before, name
         for back in re.findall(

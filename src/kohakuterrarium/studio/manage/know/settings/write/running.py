@@ -11,8 +11,10 @@ from kohakuterrarium.llm.codex.image.budget import (
     save_image_count,
     valid_image_count,
 )
+from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.studio.identity import session_summary
 from kohakuterrarium.studio.identity.llm.default import (
+    choose_compact_model,
     get_default,
     resolve_and_set_default,
     set_default,
@@ -30,13 +32,19 @@ from kohakuterrarium.utils import log_files
 
 
 def _use_model(here: Any, new: dict[str, Any]) -> None:
-    name = str(new["default"] or "").strip()
+    name = _model(new["default"])
     if not name:
         set_default("")
         return
     _, error = resolve_and_set_default(name)
     if error:
         raise InvalidRequestError(error)
+
+
+def _model(given: Any) -> str:
+    """The name of a model; empty for none."""
+    name = str(given or "").strip()
+    return "" if name.lower() == "none" else name
 
 
 MODELS = group(
@@ -49,6 +57,27 @@ MODELS = group(
     ],
     _use_model,
     "New creatures start with it; the ones there are keep their model.",
+)
+
+
+def _use_compact_model(here: Any, new: dict[str, Any]) -> None:
+    _, error = choose_compact_model(_model(new["model"]))
+    if error:
+        raise InvalidRequestError(error)
+
+
+COMPACTIONS = group(
+    [
+        Value(
+            "model",
+            "a model as provider/name from kt_look at='settings/models', or none: each "
+            "creature's own",
+            lambda here: get_compact_model(),
+        )
+    ],
+    _use_compact_model,
+    "It holds from the next compaction on, for running creatures too. A creature that "
+    "names a model for it in its own settings keeps that one.",
 )
 
 
@@ -176,4 +205,12 @@ APPROVALS = group(
     "is being asked now.",
 )
 
-__all__ = ["APPROVALS", "IMAGES", "LOGS", "MODELS", "SPAWN", "SUMMARIES"]
+__all__ = [
+    "APPROVALS",
+    "COMPACTIONS",
+    "IMAGES",
+    "LOGS",
+    "MODELS",
+    "SPAWN",
+    "SUMMARIES",
+]

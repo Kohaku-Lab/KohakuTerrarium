@@ -188,6 +188,7 @@ ENTRIES = (
         "cost",
         words=("compact", "summary", "cheap", "context"),
         matters_in=("cost",),
+        write=running.COMPACTIONS,
     ),
     setting(
         "mcp",

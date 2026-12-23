@@ -96,8 +96,8 @@ opens the settings at that very place; in ktui and in chat apps it names the pla
 Keys, tokens and passwords it only knows as set or not set.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the
-default model, who writes summaries, how long log files stay, options of tools and
-plugins, asking before changes, how many creatures a team may have, packages and MCP
+default model, the model for compaction, who writes summaries, how long log files stay,
+options of tools and plugins, asking before changes, how many creatures a team may have, packages and MCP
 servers. Every open page and ktui follow within seconds. It tells you what it was, what
 it is now and how to change it back, and its diary keeps both values. With accounts, it
 changes what you could change on the page yourself. Keys, logins, use from outside,
