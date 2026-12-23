@@ -119,6 +119,7 @@ from kohakuterrarium.terrarium.graph.topology import (
     GraphTopology,
     TopologyDelta,
 )
+from kohakuterrarium.utils.language import DEFAULT
 
 _normalize_command_args = normalize_command_args
 
@@ -499,6 +500,7 @@ class TerrariumService(
         principal: str = "user:local",
         is_operator: bool = False,
         folders: OpenFolders | None = None,
+        language: str = DEFAULT,
     ) -> dict[str, Any]: ...
 
     async def wire_creature(

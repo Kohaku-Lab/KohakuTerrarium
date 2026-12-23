@@ -462,6 +462,7 @@ src/kohakuterrarium/
 │   ├── user_commands/        # Slash commands (branch, channels, clear, compact, edit,
 │   │                         # env, exit, fork, help, jobs, model, module, plugin,
 │   │                         # regen, registry, scratchpad, …)
+│   ├── command_words/        # What those commands say, in the six languages of the web page
 │   ├── cli_rich/             # Rich-based CLI UI (default `kt run` frontend)
 │   │                         #: app/ (RichCLIApp + output, multi, pickers, drive parts), runtime,
 │   │                         #   input, output, composer, completer, live_region, blocks/,

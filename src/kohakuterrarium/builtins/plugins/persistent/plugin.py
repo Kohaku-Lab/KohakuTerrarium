@@ -12,6 +12,7 @@ from typing import Any
 from uuid import uuid4
 from collections.abc import Callable
 
+from kohakuterrarium.builtins.command_words import ENGLISH, Say
 from kohakuterrarium.builtins.plugins.persistent.command import PersistentCommand
 from kohakuterrarium.builtins.plugins.persistent.hint import (
     INSTRUCTIONS,
@@ -128,12 +129,12 @@ class PersistentPlugin(BasePlugin):
 
     # ── the user's switch ────────────────────────────────────────────
 
-    def set_mode(self, on: bool) -> str:
+    def set_mode(self, on: bool, say: Say = ENGLISH) -> str:
         """Switch the mode and return the line shown to the user."""
         self._adopt_store()
         state = self._state
         if on == state.on:
-            return self.status()
+            return self.status(say)
         now = self._clock()
         if on:
             self._state = PersistentState(on=True, since=now, last_turn_end=now)
@@ -145,11 +146,11 @@ class PersistentPlugin(BasePlugin):
         self._refresh_prompt()
         self._sync_scheduler()
         logger.info("Persistent mode switched", persistent_on=on)
-        return self.status()
+        return self.status(say)
 
-    def status(self) -> str:
+    def status(self, say: Say = ENGLISH) -> str:
         self._adopt_store()
-        return status_text(self._state, self._clock())
+        return status_text(self._state, self._clock(), say)
 
     # ── the agent's wakes ────────────────────────────────────────────
 

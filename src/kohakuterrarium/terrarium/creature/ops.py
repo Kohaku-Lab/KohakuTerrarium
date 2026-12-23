@@ -54,6 +54,8 @@ from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.multi_node.cluster import leading_name
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.language import DEFAULT
+from kohakuterrarium.builtins.command_words import Say
 
 logger = get_logger(__name__)
 
@@ -573,6 +575,7 @@ async def agent_execute_command(
     principal: str = "user:local",
     is_operator: bool = False,
     folders: OpenFolders | None = None,
+    language: str = DEFAULT,
 ) -> dict[str, Any]:
     """Run a slash command against ``agent`` with a trusted context.
 
@@ -583,16 +586,20 @@ async def agent_execute_command(
     act; the caller derives ``principal`` / ``is_operator`` from its authenticated
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
     A caller limited to ``folders`` cannot run ``closed_to_limited`` commands.
-    Raises ``ValueError`` for an unknown command name.
+    The answer is in ``language``. Raises ``ValueError`` for an unknown command name.
     """
+    say = Say(language)
     cmd = find_user_command(agent, command)
     if cmd is None:
-        raise ValueError(f"Unknown command: /{command}")
+        raise ValueError(say("Unknown command: /{name}", name=command))
     if folders is not None and getattr(cmd, "closed_to_limited", False):
         return {
             "command": command,
             "output": "",
-            "error": f"Your account is limited on this server and cannot run /{command}.",
+            "error": say(
+                "Your account is limited on this server and cannot run /{name}.",
+                name=command,
+            ),
             "success": False,
         }
     lister = getattr(agent, "list_user_commands", None)
@@ -611,7 +618,10 @@ async def agent_execute_command(
     if creature_id is not None:
         extra["creature_id"] = creature_id
     ctx = UserCommandContext(
-        agent=agent, session=getattr(agent, "session", None), extra=extra
+        agent=agent,
+        session=getattr(agent, "session", None),
+        extra=extra,
+        language=language,
     )
     result = await cmd.execute(args, ctx)
     resp: dict[str, Any] = {
