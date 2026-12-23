@@ -4,6 +4,7 @@ import asyncio
 import json
 import subprocess
 import sys
+from pathlib import PureWindowsPath
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.linux.names import desk_name, time_zone
@@ -167,11 +168,13 @@ class WslPlace:
 
     def _start_command(self, name: str, desk: Desk) -> list[str]:
         about = {"session": desk.session, "creature": desk.creature}
+        folder = PureWindowsPath(desk.folder or "")
         return self._script(
             "start",
             name,
             NAME=json.dumps(about),
-            FOLDER=str(desk.folder or ""),
+            DRIVE=folder.drive,
+            FOLDER=folder.relative_to(folder.anchor).as_posix(),
             NETWORK="yes" if desk.network else "no",
         )
 
