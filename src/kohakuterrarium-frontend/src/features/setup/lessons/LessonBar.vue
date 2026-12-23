@@ -10,7 +10,7 @@
           <p class="m-0 mt-1 text-[13px] leading-5 text-warm-600 dark:text-warm-300">{{ lesson.say.text }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button v-if="!lesson.done" type="button" :class="PRIMARY" :disabled="busy || working" data-test="lesson-act" @click="act"><span v-if="busy || working" class="i-carbon-circle-dash animate-spin" />{{ lesson.action.text }}</button>
+          <button v-if="!lesson.done" type="button" :class="PRIMARY" :disabled="busy || working" data-test="lesson-act" @click="act"><span v-if="busy || (working && !stopped)" class="i-carbon-circle-dash animate-spin" />{{ working && stopped ? t("chat.processingAsk") : lesson.action.text }}</button>
           <button type="button" :class="lesson.done ? PRIMARY : SECONDARY" :disabled="busy" data-test="lesson-next" @click="next">{{ view.texts[lesson.last ? "finish" : "next"].text }}</button>
           <button v-if="!(lesson.done && lesson.last)" type="button" :class="LINK" :disabled="busy" data-test="lesson-leave" @click="leave">{{ view.texts.leave.text }}</button>
         </div>
@@ -59,6 +59,7 @@ import { useGemsStore } from "@/features/gems/store/gems"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { openSettingsSection } from "@/features/settings/store/settingsNav"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
+import { holdsTurn } from "@/features/shell/waiting/model"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
 import { setupAPI } from "@/features/setup/setupApi"
@@ -86,6 +87,8 @@ const { isCompact } = useDensity()
 // A step was sent and the guide has not finished with it; a background job leaves the button free.
 const sent = ref(false)
 const working = computed(() => sent.value || chat.processing)
+// The creature stands still until the user answers it in the chat.
+const stopped = computed(() => Object.values(chat.messagesByTab).some((rows) => rows.some(holdsTurn)))
 const connected = computed(() => setup.view?.connected && !view.value?.demo)
 /** Where to go after the last lesson; `absent` is left out, `closed` is told without its button. */
 const ways = computed(() =>

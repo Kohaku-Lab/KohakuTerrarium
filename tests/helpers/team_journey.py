@@ -1,6 +1,7 @@
 """The notes of a graph through merge, split, resume and changes by everybody."""
 
 import asyncio
+import time
 from pathlib import Path
 from typing import Any
 
@@ -148,6 +149,12 @@ async def exercise_team_notes(folder: Path) -> None:
         assert (note.text, note.by) == (None, USER)
 
 
+async def _later() -> None:
+    """Wait until a note gets another time than one written before."""
+    now = round(time.time(), 3)
+    await wait_until(lambda: round(time.time(), 3) > now, interval=0.001)
+
+
 async def exercise_team_on_two_machines(cluster: Any, configs: list[Any]) -> None:
     """The same notes on both workers, also after one was away; apart, each its own."""
     service, here, there = cluster.service, *cluster.workers.values()
@@ -157,7 +164,7 @@ async def exercise_team_on_two_machines(cluster: Any, configs: list[Any]) -> Non
         pair.append(engine.get_creature(info.creature_id))
     ada, bob = pair
     await agent_change_memory(ada.agent, "api", "A", where="team")
-    await asyncio.sleep(0.01)
+    await _later()
     await agent_change_memory(bob.agent, "api", "B", where="team")
     assert not ada.agent.team_notes.shared()
     assert PLAIN in await _do(ada) and PLAIN in await _do(bob)
@@ -186,7 +193,7 @@ async def exercise_team_on_two_machines(cluster: Any, configs: list[Any]) -> Non
     await wait_until(lambda: node not in cluster.host._clients)
     service.drop_remote(node)
     await agent_change_memory(ada.agent, "plan", "C-HERE", where="team")
-    await asyncio.sleep(0.01)
+    await _later()
     await agent_change_memory(bob.agent, "plan", "C-THERE", where="team")
     await agent_change_memory(bob.agent, "api-2", None, where="team")
     await wait_until(lambda: node in cluster.host._clients)

@@ -96,12 +96,18 @@ def change(store: Any, agent: str, input_id: str, content: Any) -> None:
 
 
 def left_waiting(store: Any, agent: str) -> list[dict[str, Any]]:
-    """What the last process that hosted ``agent`` took and gave to no turn, or left unsent."""
-    boot_id = run_state.read_lifecycle(store).get("boot_id")
+    """What the last process that hosted ``agent`` took and gave to no turn, or left unsent.
+
+    Only a server notes that it hosts a session: what came later is of a terminal.
+    """
+    lifecycle = run_state.read_lifecycle(store)
+    hosted_at = lifecycle.get("hosted_at") or lifecycle.get("updated_at") or 0.0
     waiting = [
         one
         for one in _read(store, agent)["waiting"]
-        if one.get("unsent") or one["boot_id"] == boot_id
+        if one.get("unsent")
+        or one["boot_id"] == lifecycle.get("boot_id")
+        or one["ts"] > hosted_at
     ]
     if not waiting:
         return []

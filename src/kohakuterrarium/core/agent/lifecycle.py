@@ -24,6 +24,7 @@ from kohakuterrarium.core.agent.shutdown import (
     log_late_failure,
     spawn_stage,
 )
+from kohakuterrarium.core.agent.turn.input import stop_input
 from kohakuterrarium.core.jobs.job import JobState, JobType
 from kohakuterrarium.utils.logging import get_logger
 
@@ -382,7 +383,7 @@ class AgentLifecycleMixin:
         if jobs is not None:
             jobs.discard_outputs()
         await self._run_stage(state, "triggers", self.trigger_manager.stop_all())
-        await self._run_stage(state, "input", self.input.stop())
+        await self._run_stage(state, "input", stop_input(self, current))
         if self.compact_manager:
             await self._run_stage(state, "compact", self.compact_manager.cancel())
         await self._run_stage(state, "output", self.output_router.stop())

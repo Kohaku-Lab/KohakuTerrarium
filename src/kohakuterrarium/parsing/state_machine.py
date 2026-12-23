@@ -51,6 +51,11 @@ _INSIDE = frozenset(
     }
 )
 
+# HTML tags without an end tag; one of these opens no block unless it is a call.
+_NEVER_ENDS = frozenset(
+    "area base br col embed hr img input link meta source track wbr".split()
+)
+
 
 def _in_name(char: str) -> bool:
     return char.isalnum() or char == "_"
@@ -262,7 +267,10 @@ class StreamParser:
     def _handle_in_self_closing(self, char: str) -> list[ParseEvent]:
         """Complete an XML self-closing tag or return its slash to attributes."""
         if char == self._fmt.end_char:
-            return self._open_block(char) + self._complete_block()
+            events = self._open_block(char)
+            if self.state is ParserState.IN_BLOCK:
+                events += self._complete_block()
+            return events
         # A slash only closes the tag when immediately followed by the delimiter.
         self._hold(char)
         self.attrs_buffer += "/" + char
@@ -276,6 +284,9 @@ class StreamParser:
             self._become_plain()
             if not self._plain:
                 return []
+        if self._plain and self.name_buffer.lower() in _NEVER_ENDS:
+            self._leave_block()
+            return []
         self.current_name, self.name_buffer = self.name_buffer, ""
         self.inline_args = parse_attributes(self.attrs_buffer)
         self.state = ParserState.IN_BLOCK

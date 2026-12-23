@@ -887,10 +887,10 @@ async def test_one_shared_failure_counts_one_backoff_step(monkeypatch, tmp_path)
 
     transport = httpx.MockTransport(refuse)
     callers = [asyncio.ensure_future(load_index(transport)) for _ in range(4)]
-    await _wait_for(lambda: _cache_obj._check_task is not None)
-    await _land_registry_check()
+    await _wait_for(lambda: calls["n"] == 1)
     released.set()
     await asyncio.gather(*callers, return_exceptions=True)
+    await _land_registry_check()
     assert calls["n"] == 1
     assert _cache_obj.failures == 1
     assert _cache_obj.backoff is not None

@@ -38,16 +38,18 @@ def _real(path: str, cwd: Path) -> Path:
     return Path(os.path.realpath(expand(path, cwd)))
 
 
-def _within(path: Path, base: Path) -> bool:
-    return path == base or base in path.parents
+def _grant_beneath(
+    path: str, denied: set[str], above_denied: set[str], out: list[str]
+) -> None:
+    """Grant ``path`` whole, or its entries one by one around denied paths.
 
-
-def _grant_beneath(path: Path, denied: list[Path], out: list[str]) -> None:
-    """Grant ``path`` whole, or its entries one by one around denied paths."""
-    if any(_within(path, d) for d in denied):
+    No directory above ``path`` is denied; ``above_denied`` holds every
+    directory that has a denied path somewhere beneath it.
+    """
+    if path in denied:
         return
-    if not any(_within(d, path) for d in denied):
-        out.append(str(path))
+    if path not in above_denied:
+        out.append(path)
         return
     try:
         entries = list(os.scandir(path))
@@ -55,7 +57,7 @@ def _grant_beneath(path: Path, denied: list[Path], out: list[str]) -> None:
         return
     for entry in entries:
         if not entry.is_symlink():
-            _grant_beneath(Path(entry.path), denied, out)
+            _grant_beneath(entry.path, denied, above_denied, out)
 
 
 def write_grants(
@@ -72,12 +74,14 @@ def write_grants(
     stay writable. ``write_allow`` entries are granted even inside
     ``fs_deny``. Paths that do not exist yet cannot be granted.
     """
-    denied = [_real(p, workspace) for p in denied_paths(profile)]
+    denied_real = [_real(p, workspace) for p in denied_paths(profile)]
+    denied = {str(p) for p in denied_real}
+    above_denied = {str(parent) for p in denied_real for parent in p.parents}
     grants: list[str] = []
     for root in write_roots(profile, workspace):
         real = _real(root, workspace)
-        if real.exists():
-            _grant_beneath(real, denied, grants)
+        if real.exists() and denied.isdisjoint(map(str, real.parents)):
+            _grant_beneath(str(real), denied, above_denied, grants)
     if profile.fs_write != "deny":
         grants += [str(_real(p, workspace)) for p in write_allow]
     return list(dict.fromkeys(grants))
