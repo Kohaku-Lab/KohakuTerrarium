@@ -238,6 +238,14 @@ class Executor(ExecutorContextMixin):
             status.waiting_for = holder.job_id if holder else ""
         self._emit_waiting_for(call, holder)
 
+    def lock_waits(self) -> dict[str, dict[str, str]]:
+        """For each job shown as waiting for the lock, the job that holds it."""
+        holder = self._serial_lock.holder
+        if holder is None:
+            return {}
+        shown = {"id": holder.job_id, "tool": holder.tool_name, "about": holder.about}
+        return {job.job_id: shown for job in self.get_running_jobs() if job.waiting_for}
+
     @contextmanager
     def _moving_to_background(self, move: Callable[[], Any] | None, seconds: float):
         """Call ``move`` once the work inside the block has taken ``seconds``."""

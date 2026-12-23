@@ -22,6 +22,14 @@ NOT_ACCEPTED: dict[str, str] = {
     "ko": "⚠️ 여기서 받아들여지지 않은 메시지가 있습니다. KT에서 볼 수 있습니다.",
     "de": "⚠️ Eine Nachricht wurde hier nicht angenommen. In KT ist sie zu lesen.",
 }
+CONNECTED: dict[str, str] = {
+    "en": "✅ Connected to KohakuTerrarium.",
+    "zh-TW": "✅ 已連接到 KohakuTerrarium。",
+    "zh-CN": "✅ 已连接到 KohakuTerrarium。",
+    "ja": "✅ KohakuTerrarium に接続しました。",
+    "ko": "✅ KohakuTerrarium에 연결되었습니다.",
+    "de": "✅ Mit KohakuTerrarium verbunden.",
+}
 LANGUAGES = tuple(SORRY)
 
 _KANA = re.compile(r"[\u3041-\u30ff]")
@@ -33,9 +41,14 @@ _SIMPLIFIED = frozenset("们这个来时说对会过还没为什样么现开关�
 _TRADITIONAL = frozenset("們這個來時說對會過還沒為什樣麼現開關問間讓給請嗎應該無發經")
 
 
+def text_language(setup: str) -> str:
+    """``setup`` where there are texts for it, else English."""
+    return setup if setup in LANGUAGES else "en"
+
+
 def language_of(text: str, setup: str) -> str:
     """The language ``text`` is written in; ``setup`` decides where that is open."""
-    setup = setup if setup in LANGUAGES else "en"
+    setup = text_language(setup)
     if _KANA.search(text):
         return "ja"
     if _HANGUL.search(text):
@@ -51,4 +64,11 @@ def language_of(text: str, setup: str) -> str:
     return setup
 
 
-__all__ = ["LANGUAGES", "NOT_ACCEPTED", "SORRY", "language_of"]
+__all__ = [
+    "CONNECTED",
+    "LANGUAGES",
+    "NOT_ACCEPTED",
+    "SORRY",
+    "language_of",
+    "text_language",
+]

@@ -4431,6 +4431,23 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Note that `job` waits for the job `id`, or for nothing without one. */
+    _setWait(job, id, tool = "", about = "") {
+      const name = this.runningJobs[id]?.name || tool || id
+      job.waitingFor = id ? { id, name, about } : null
+      job.waitChangedAt = Date.now()
+    },
+
+    /** Take the waits (`{job: {id, tool, about}}`) of a history read at `fetchedAt`; what the stream said since is newer. */
+    _restoreWaits(tab, waits, fetchedAt) {
+      for (const [id, job] of Object.entries(this.runningJobs)) {
+        if (job.tab !== tab || job.waitChangedAt >= fetchedAt) continue
+        const holder = waits?.[id]
+        if (holder?.id !== job.waitingFor?.id)
+          this._setWait(job, holder?.id, holder?.tool, holder?.about)
+      }
+    },
+
     _trackRunningJob(source, data) {
       if (data.replay || data.history) return null
       const at = data.activity_type
@@ -4453,9 +4470,7 @@ const _chatStoreOptions = {
       if (at === "tool_waiting") {
         const job = this.runningJobs[data.job_id]
         if (job?.tab === source) {
-          job.waitingFor = data.waiting_for
-            ? { name: data.waiting_for_tool || "", about: data.waiting_for_about || "" }
-            : null
+          this._setWait(job, data.waiting_for, data.waiting_for_tool, data.waiting_for_about)
         }
         return data.job_id || ""
       }
@@ -4990,6 +5005,14 @@ const _chatStoreOptions = {
           }
         }
       }
+    },
+
+    /** Stop a running job; throws when the server did not take it. */
+    async stopTask(jobId) {
+      const target = this.runningJobs[jobId]?.tab || this.activeTab
+      const { terrariumAPI } = await import("@/utils/api")
+      await terrariumAPI.stopCreatureTask(this._instanceGraphId, target, jobId)
+      if (this.runningJobs[jobId]) this.runningJobs[jobId].cancelling = true
     },
 
     /** Promote a running direct task to background via API. */
@@ -7835,6 +7858,7 @@ const _chatStoreOptions = {
         this._setHistoryDetails(tab, records)
         if (controller.kind !== "saved") {
           this._reconcileRunningJobs(tab, {}, fetchedAt, payload.live_job_ids)
+          this._restoreWaits(tab, payload.waits, fetchedAt)
           this._joinLiveTail(tab, payload.live)
           this._publishWorkSnapshot(tab)
         }
@@ -7859,6 +7883,7 @@ const _chatStoreOptions = {
       }
       const openRowId = this._rebuildMessages(tab, fetchedAt, prepared, payload.live_job_ids)
       if (controller.kind !== "saved") {
+        this._restoreWaits(tab, payload.waits, fetchedAt)
         this._joinLiveTail(tab, payload.live, openRowId)
         this.attentionByTab[tab] = restoreAttentionFromHistory(
           events,

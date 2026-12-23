@@ -11,7 +11,9 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatFile,
     ChatMessage,
     ChatRefused,
+    ChatEvent,
     Connected,
+    Moved,
     Outgoing,
     PlaceInfo,
     Typing,
@@ -35,9 +37,13 @@ class FakeChat:
         self._next_id = 100
 
     def bot(self, token: str, name: str, owner: str) -> ChatAccount:
-        """Register a bot whose owner has the id and name ``owner``."""
+        """Register a bot; ``owner`` is id and name, or empty where the app is silent."""
         account = ChatAccount(
-            id=f"bot-{name}", name=name, owner_id=owner, owner_name=owner
+            id=f"bot-{name}",
+            name=name,
+            owner_id=owner,
+            owner_name=owner,
+            pair_url="" if owner else "https://fake/start?code={code}",
         )
         self.bots[token] = account
         return account
@@ -90,6 +96,13 @@ class FakeChat:
         """Somebody is writing in a place."""
         for app in self.online:
             app.events.put_nowait(Typing(place, author, seconds))
+
+    def move(self, place: str, to: str) -> None:
+        """The place goes on under another id."""
+        self.places[to] = self.places.pop(place)
+        self.messages[to] = self.messages.pop(place)
+        for app in self.online:
+            app.events.put_nowait(Moved(place, to))
 
     def cut(self) -> None:
         """Break every connection; the bots do not hear what comes until they are back."""
@@ -148,7 +161,7 @@ class FakeChatApp(ChatApp):
             raise ChatRefused("The token is wrong.", "Copy it again.")
         return self.chat.bots[self.token]
 
-    async def receive(self) -> AsyncIterator[ChatMessage | Connected | Typing]:
+    async def receive(self) -> AsyncIterator[ChatEvent]:
         await self.check()
         self.events = asyncio.Queue()
         self.chat.online.append(self)
