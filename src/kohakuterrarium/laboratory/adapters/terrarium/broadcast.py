@@ -75,11 +75,29 @@ class TerrariumBroadcastAdapter:
         for (own_graph, channel), peers in self._subs.items():
             for peer in peers if own_graph == graph_id else ():
                 links.setdefault(peer, set()).add(channel)
-        members = self._members(graph_id)
         for (peer, _graph, channel), targets in self._targets.items():
-            if graph_id in targets or any(m & members for m in targets.values()):
+            if any(graph_id in self._fed(*one, channel) for one in targets.items()):
                 links.setdefault(peer, set()).add(channel)
         return links
+
+    def _fed(
+        self, target: str | None, recorded: frozenset[str], channel: str
+    ) -> set[str]:
+        """The local graphs a target means now.
+
+        One that merged or split is followed through its creatures to the graphs
+        that have the channel.
+        """
+        graphs = self._engine._topology.graphs
+        if target is None:
+            return set()
+        if target in graphs and channel in graphs[target].channels:
+            return {target}
+        return {
+            graph_id
+            for graph_id, graph in graphs.items()
+            if channel in graph.channels and recorded & set(graph.creature_ids)
+        }
 
     async def forward_send(
         self,
@@ -165,16 +183,14 @@ class TerrariumBroadcastAdapter:
     def _drop_target(self, key: tuple[str, str, str], graph_id: str | None) -> bool:
         """Stop feeding ``graph_id``; return whether other graphs still are.
 
-        A graph recorded under its id from before a merge is found by its
-        creatures. ``None`` drops every graph.
+        ``None`` drops every graph.
         """
-        members = self._members(graph_id)
         remaining = {
             target: recorded
             for target, recorded in self._targets.pop(key, {}).items()
             if graph_id is not None
-            and target not in (graph_id, None)
-            and (target in self._engine._topology.graphs or not recorded & members)
+            and target != graph_id
+            and self._fed(target, recorded, key[2]) - {graph_id}
         }
         if remaining:
             self._targets[key] = remaining

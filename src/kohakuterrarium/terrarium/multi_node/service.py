@@ -422,6 +422,10 @@ class MultiNodeTerrariumService(
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
+        self.forget_creature(creature_id)
+
+    def forget_creature(self, creature_id: str) -> None:
+        """Drop what is known of a creature that was removed."""
         self._home.pop(creature_id, None)
         # Also purge every name-cache entry whose value's creature_id
         # matches the removed creature.  The sync output-wire resolver
