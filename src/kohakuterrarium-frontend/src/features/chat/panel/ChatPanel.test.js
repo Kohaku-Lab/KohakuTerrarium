@@ -832,7 +832,7 @@ describe("ChatPanel theme", () => {
           dark ? "var(--kt-color-warm-200,#e0dbd4)" : "var(--kt-color-warm-700,#4a4540)",
         )
         expect(computed.getPropertyValue("--kt-conversation-muted")).toBe(
-          dark ? "var(--kt-color-warm-400,#a09a92)" : "var(--kt-color-warm-500,#8a8480)",
+          "var(--kt-color-warm-500,#8a8480)",
         )
         expect(computed.getPropertyValue("--kt-conversation-surface")).toBe(
           dark ? "var(--kt-color-warm-800,#3a3632)" : "var(--kt-color-warm-50,#f7f5f2)",

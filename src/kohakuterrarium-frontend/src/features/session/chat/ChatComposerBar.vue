@@ -11,9 +11,9 @@
             <button class="text-xs text-warm-500 hover:underline shrink-0" @click="editingId = null">{{ t("composer.cancelEdit") }}</button>
           </template>
           <template v-else>
-            <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
+            <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
             <span v-if="qm.undelivered" class="text-coral-shadow dark:text-coral-light text-xs shrink-0" :title="it('machine.undeliveredHint', { machine: qm.waitsFor })" data-test="queue-undelivered">{{ it("machine.undelivered") }}</span>
-            <span v-else-if="qm.waitsFor" class="text-warm-500 dark:text-warm-400 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
+            <span v-else-if="qm.waitsFor" class="text-warm-500 text-xs shrink-0" :title="it('machine.waitsForHint', { machine: qm.waitsFor })" data-test="queue-waits">{{ it("machine.waitsFor", { machine: qm.waitsFor, time: momentLabel(qm.waitsSince, locale) }) }}</span>
             <span v-else-if="qm.unsent" class="text-coral-shadow dark:text-coral-light text-xs shrink-0" :title="it('chat.unsentHint')" data-test="queue-unsent">{{ it("chat.unsent") }}</span>
             <span v-else class="text-warm-500 text-xs shrink-0">{{ it("chat.queued") }}</span>
             <button v-if="qm.unsent && reachable(qm)" class="i-carbon-send text-warm-400 hover:text-iolite text-sm shrink-0" :title="it('chat.unsentSend')" :aria-label="it('chat.unsentSend')" :disabled="qm.cancelling" data-test="queue-send-unsent" @click="chat.sendUnsentMessage(tabKey, qm.eventId)" />

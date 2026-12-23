@@ -1,28 +1,28 @@
 <template>
   <form class="px-4 pb-4 flex flex-col items-start gap-3" :data-setup="setup.step" @submit.prevent="submit">
     <template v-if="setup.step === 'login'">
-      <p class="kt-text-caption text-warm-500 dark:text-warm-400">{{ t("remote.setup.login.hint") }}</p>
-      <p v-if="setup.link" class="kt-text-caption text-warm-500 dark:text-warm-400">
+      <p class="kt-text-caption text-warm-500">{{ t("remote.setup.login.hint") }}</p>
+      <p v-if="setup.link" class="kt-text-caption text-warm-500">
         {{ t("remote.setup.login.link") }}
         <a :href="setup.link" target="_blank" rel="noopener noreferrer" class="text-iolite dark:text-iolite-light break-all" data-login-link>{{ t("remote.setup.login.page") }}</a>
       </p>
     </template>
     <template v-else-if="setup.step === 'name'">
-      <label class="w-full max-w-md kt-text-caption text-warm-500 dark:text-warm-400 flex flex-col gap-1">
+      <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.name.label") }}
         <el-input v-model="name" size="small" placeholder="kt.example.com" spellcheck="false" autocomplete="off" data-field="name" />
       </label>
     </template>
     <template v-else>
-      <p class="kt-text-caption text-warm-500 dark:text-warm-400">
+      <p class="kt-text-caption text-warm-500">
         {{ t("remote.setup.key.hint") }}
         <a href="https://dashboard.ngrok.com/get-started/your-authtoken" target="_blank" rel="noopener noreferrer" class="text-iolite dark:text-iolite-light">dashboard.ngrok.com</a>
       </p>
-      <label class="w-full max-w-md kt-text-caption text-warm-500 dark:text-warm-400 flex flex-col gap-1">
+      <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.label") }}
         <el-input v-model="key" size="small" type="password" autocomplete="off" data-field="key" />
       </label>
-      <label class="w-full max-w-md kt-text-caption text-warm-500 dark:text-warm-400 flex flex-col gap-1">
+      <label class="w-full max-w-md kt-text-caption text-warm-500 flex flex-col gap-1">
         {{ t("remote.setup.key.name") }}
         <el-input v-model="name" size="small" spellcheck="false" autocomplete="off" data-field="name" />
       </label>

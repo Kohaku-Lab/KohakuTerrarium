@@ -46,7 +46,7 @@ export const TONE_TEXT = {
   info: "text-sapphire dark:text-sapphire-light",
   warn: "text-amber-shadow dark:text-amber-light",
   bad: "text-coral",
-  neutral: "text-warm-500 dark:text-warm-400",
+  neutral: "text-warm-500",
 }
 
 export const TONE_CHIP = {
@@ -55,7 +55,7 @@ export const TONE_CHIP = {
   info: "bg-sapphire/15 text-sapphire dark:text-sapphire-light",
   warn: "bg-amber/15 text-amber-shadow dark:text-amber-light",
   bad: "bg-coral/15 text-coral-shadow dark:text-coral-light",
-  neutral: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500 dark:text-warm-400",
+  neutral: "bg-warm-200/60 dark:bg-warm-700/60 text-warm-500",
 }
 
 export const TONE_BORDER = {

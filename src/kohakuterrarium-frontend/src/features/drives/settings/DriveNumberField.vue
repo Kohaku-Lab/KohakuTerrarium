@@ -1,6 +1,6 @@
 <template>
   <label class="flex items-center justify-between gap-2">
-    <span class="text-[11px] text-warm-500 dark:text-warm-400 shrink-0">{{ label }}</span>
+    <span class="text-[11px] text-warm-500 shrink-0">{{ label }}</span>
     <el-input-number :model-value="modelValue" size="small" controls-position="right" :min="min" :max="max" :step="step" class="!w-28 shrink-0" @update:model-value="onUpdate" />
   </label>
 </template>

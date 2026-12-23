@@ -5,7 +5,7 @@
       <input v-model="form.kind" type="radio" :name="name" :value="option.kind" class="mt-0.5 accent-iolite" :data-test="`kind-${option.kind}`" />
       <span class="min-w-0">
         <span class="block font-medium text-warm-700 dark:text-warm-200">{{ t(option.label) }}</span>
-        <span class="block text-[12px] text-warm-500 dark:text-warm-400">{{ t(option.hint) }}</span>
+        <span class="block text-[12px] text-warm-500">{{ t(option.hint) }}</span>
       </span>
     </label>
     <div v-if="form.kind === LIMITED" class="flex flex-col gap-1">

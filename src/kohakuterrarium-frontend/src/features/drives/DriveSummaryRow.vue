@@ -5,13 +5,13 @@
       <span class="font-medium text-[13px] text-warm-700 dark:text-warm-200 truncate flex-1">{{ record.title || record.drive_id }}</span>
       <el-tag size="small" effect="plain" class="shrink-0">{{ record.kind }}</el-tag>
     </div>
-    <div class="flex items-center gap-2 text-[11px] text-warm-500 dark:text-warm-400 min-w-0">
+    <div class="flex items-center gap-2 text-[11px] text-warm-500 min-w-0">
       <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
       <span class="truncate">{{ actorLabel(record.owner) }} → {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>
     </div>
-    <div v-if="change" class="text-[11px] text-warm-500 dark:text-warm-400 truncate" data-test="drive-change">{{ change }}</div>
+    <div v-if="change" class="text-[11px] text-warm-500 truncate" data-test="drive-change">{{ change }}</div>
     <!-- Attention badges: never rendered as success -->
     <div v-if="badges.length" class="flex flex-wrap gap-1">
       <span v-for="b in badges" :key="b.label" class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded" :class="TONE_CHIP[b.tone]"> <span :class="b.icon" />{{ b.label }} </span>

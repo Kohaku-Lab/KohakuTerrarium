@@ -31,7 +31,7 @@
 
       <div v-if="activeTokens > 0 || (!isCompact && viewModelDisplay) || (!props.instance?.id && viewModelDisplay) || readOnly" class="flex items-center gap-2 px-2 py-2 -mb-px text-[10px] text-warm-400 font-mono">
         <template v-if="(!isCompact || !props.instance?.id || readOnly) && viewModelDisplay">
-          <span class="text-warm-500 dark:text-warm-400">{{ viewModelDisplay }}</span>
+          <span class="text-warm-500">{{ viewModelDisplay }}</span>
           <span v-if="activeTokens > 0" class="text-warm-300 dark:text-warm-600">|</span>
         </template>
         <template v-if="activeTokens > 0">
@@ -76,7 +76,7 @@
               <button class="text-xs text-warm-400 hover:underline flex-shrink-0" @click="cancelEditQueue">{{ t("common.cancel") }}</button>
             </template>
             <template v-else>
-              <span class="text-warm-500 dark:text-warm-400 truncate flex-1">{{ qm.content }}</span>
+              <span class="text-warm-500 truncate flex-1">{{ qm.content }}</span>
               <template v-if="qm.unsent">
                 <span class="text-coral-shadow dark:text-coral-light text-xs flex-shrink-0" :title="t('chat.unsentHint')">{{ t("chat.unsent") }}</span>
                 <button class="i-carbon-send text-warm-400 hover:text-iolite text-sm flex-shrink-0" :title="t('chat.unsentSend')" :aria-label="t('chat.unsentSend')" :disabled="qm.cancelling" @click="chat.sendUnsentMessage(viewActiveTab, qm.eventId)" />

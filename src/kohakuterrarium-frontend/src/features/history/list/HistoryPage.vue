@@ -80,7 +80,7 @@
                 </button>
                 <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ r.config || r.agents || r.turns ? "· " : "" }}{{ r.pwdName }}</span>
               </div>
-              <p v-if="takeoverOf(r)" class="m-0 mt-1 text-xs text-warm-500 dark:text-warm-400" data-test="history-takeover">{{ takeoverOf(r) }}</p>
+              <p v-if="takeoverOf(r)" class="m-0 mt-1 text-xs text-warm-500" data-test="history-takeover">{{ takeoverOf(r) }}</p>
             </div>
             <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div class="history-actions flex items-center gap-1.5">

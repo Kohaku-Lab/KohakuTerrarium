@@ -19,7 +19,7 @@
       <div ref="displayEl" class="relative">
         <button class="kt-graph-chip" :class="displayOpen ? 'kt-graph-chip--on' : ''" :aria-expanded="displayOpen" aria-haspopup="menu" :title="t('graph.toolbar.displayHint')" data-test="graph-display" @click="displayOpen = !displayOpen">
           <span class="i-carbon-view" />{{ t("graph.toolbar.display") }}
-          <span v-if="layerDefs.length" class="text-warm-500 dark:text-warm-400 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
+          <span v-if="layerDefs.length" class="text-warm-500 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
           <span :class="displayOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
         </button>
         <div v-if="displayOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="displayOpen = false">

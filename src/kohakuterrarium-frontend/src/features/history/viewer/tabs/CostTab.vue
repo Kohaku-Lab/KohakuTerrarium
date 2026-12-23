@@ -67,7 +67,7 @@
           <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 mb-2 pl-3 border-l border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
             <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="grid grid-cols-[3rem_1fr_5rem_5rem_5rem_5rem_2rem] items-center gap-2 text-[11px] py-0.5">
               <span class="font-mono text-[10px]" :class="b.kind === 'attached' ? 'text-aquamarine' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
-              <span class="font-mono text-warm-500 dark:text-warm-400 truncate">{{ b.agent }}</span>
+              <span class="font-mono text-warm-500 truncate">{{ b.agent }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
               <span class="text-right font-mono" :class="b.tokens_cached ? 'text-aquamarine' : 'text-warm-400'">{{ formatTokens(b.tokens_cached) }}</span>
