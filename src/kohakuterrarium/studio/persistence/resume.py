@@ -184,13 +184,14 @@ async def _resume(
         "has_root": kind == "terrarium" and _graph_has_recipe_root(engine, sid),
         "resumed_from": str(file),
     }
+    # Before the row of the list, which is made of what this writes.
+    _live.track(engine)
     if store is not None:
         stores_for(service)[sid] = store
         index_dir = Path(store.path).parent
         if index_dir.name == "mirror":
             index_dir = index_dir.parent
         await asyncio.to_thread(_index_hooks.attach, sid, store, index_dir)
-    _live.track(engine)
     _summary.track(engine)
     if classes or inputs:
         await apply_run_classes(

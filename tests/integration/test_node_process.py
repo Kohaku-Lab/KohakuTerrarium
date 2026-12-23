@@ -347,6 +347,11 @@ class TestNodeProcessIntegration:
             assert keeper.status.pid != first_pid and not psutil.pid_exists(first_pid)
             assert get("/api/node")["crashes"] == 0
             _until(lambda: turn_of(sid).get("state") is not None)
+            # What came back is no longer listed as stopped with the server.
+            _until(
+                lambda: {r["stop_reason"] for r in get("/api/sessions")["sessions"]}
+                == {None}
+            )
             at_work = partial(client.portal.call, sessions_at_work, client.app.state)
             _until(lambda: not at_work())
             with client.websocket_connect(chat) as ws:
