@@ -72,6 +72,15 @@ def _build(path, version, turns=40):
         branch_id=1,
         parent_branch_path=lineage[:-1],
     )
+    on_first = {"turn_index": turns, "branch_id": 1}
+    on_first["parent_branch_path"] = lineage[:-1]
+    for kind, data in (
+        ("note_changed", {"key": "k", "value": "v"}),
+        ("inbound_message", {"content": "from a channel", "message_id": "m1"}),
+        ("context_rewound", {"turn": turns, "kept": 1, "messages_removed": 1}),
+    ):
+        store.append_event(AGENT, kind, data, **on_first)
+    store.meta["started_by"] = {"kind": "gem", "id": "g", "call": "c", "seen": False}
     _save_conversations(store, turns)
     store.save_channel_message("ops", {"sender": AGENT, "content": "channel note"})
     store.save_job("job-1", {"status": "completed"})
@@ -92,10 +101,12 @@ def _save_conversations(store, turns):
         for turn in range(1, turns + 1)
         for role in ("user", "assistant")
     ]
+    summary = {"role": "assistant", "content": "so far"}
+    summary["metadata"] = {"compact_reattached": True}
     for branch in (1, 2):
         store.save_branch_snapshot(
             AGENT,
-            [*messages, {"role": "user", "content": f"branch {branch}"}],
+            [summary, *messages, {"role": "user", "content": f"branch {branch}"}],
             branch={"turn_index": 3, "branch_id": branch, "parent_branch_path": []},
             watermark=5,
             compact_state={"compact_count": branch, "last_compact_time": 1.5},
@@ -108,6 +119,7 @@ def _save_conversations(store, turns):
 def _contents(store):
     return {
         "events": store.get_events(AGENT),
+        "started_by": store.meta.get("started_by"),
         "keys": [key.decode() for key in store.events.keys()],
         "channel": store.get_channel_messages("ops"),
         "job": store.load_job("job-1"),
