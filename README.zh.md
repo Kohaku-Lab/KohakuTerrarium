@@ -14,8 +14,9 @@
 </picture>
 
 <p align="center">
-  <a href="https://pypi.org/project/kohakuterrarium/"><img src="https://img.shields.io/pypi/v/kohakuterrarium?color=0f52ba&amp;labelColor=4a4038" alt="PyPI 上的最新版本"></a>
+  <a href="https://pypi.org/project/kohakuterrarium/"><img src="https://img.shields.io/pypi/v/kohakuterrarium?color=5a4fcf&amp;labelColor=4a4038" alt="PyPI 上的最新版本"></a>
   <a href="https://pypi.org/project/kohakuterrarium/"><img src="https://img.shields.io/pypi/pyversions/kohakuterrarium?color=0f52ba&amp;labelColor=4a4038" alt="支援的 Python 版本"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-KohakuTerrarium%201.0-4c9989?labelColor=4a4038" alt="授權條款"></a>
 </p>
 
 <p align="center">
@@ -45,8 +46,10 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 裝好會帶你接上模型，打開第一個 session。
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/readme/app-wide-dark-zh.webp">
-  <img src="images/readme/app-wide-light-zh.webp" alt="KohakuTerrarium 的網頁：左邊是三隻生物和牠們的頻道，右邊是和領隊的對話">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/layers-tall-dark-zh.svg">
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/layers-tall-light-zh.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="images/readme/layers-wide-dark-zh.svg">
+  <img src="images/readme/layers-wide-light-zh.svg" alt="laboratory 裡有生態瓶，生態瓶裡有生物，生物的內部是提示詞、模型、工具、外掛、記憶、觸發器、子代理和輸入輸出">
 </picture>
 
 不想碰終端機？[桌面程式](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的視窗：`.exe` 或 `.msi`、`.dmg`、`.AppImage`、`.deb`、`.rpm`。
@@ -147,13 +150,6 @@ async with Terrarium() as engine:
 ## Laboratory
 
 Laboratory 是生物住的那幾台電腦，合起來像一台。其中一台當主機，其他的連過來，一隊生物可以分住在每一台。
-
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/lab-tall-dark-zh.webp">
-  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/lab-tall-light-zh.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="images/readme/lab-wide-dark-zh.webp">
-  <img src="images/readme/lab-wide-light-zh.webp" alt="一個生態瓶橫跨三台電腦：root 在你的電腦，trainer 在有顯示卡的那台，tester 在辦公室那台">
-</picture>
 
 每隻生物用的是牠那台電腦的檔案和指令，頻道自己會跨過去。[怎麼接第二台](https://terrarium.kohaku-lab.org/zh-TW/docs/guides/laboratory)
 

@@ -14,8 +14,9 @@
 </picture>
 
 <p align="center">
-  <a href="https://pypi.org/project/kohakuterrarium/"><img src="https://img.shields.io/pypi/v/kohakuterrarium?color=0f52ba&amp;labelColor=4a4038" alt="Latest version on PyPI"></a>
+  <a href="https://pypi.org/project/kohakuterrarium/"><img src="https://img.shields.io/pypi/v/kohakuterrarium?color=5a4fcf&amp;labelColor=4a4038" alt="Latest version on PyPI"></a>
   <a href="https://pypi.org/project/kohakuterrarium/"><img src="https://img.shields.io/pypi/pyversions/kohakuterrarium?color=0f52ba&amp;labelColor=4a4038" alt="Python versions"></a>
+  <a href="https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-KohakuTerrarium%201.0-4c9989?labelColor=4a4038" alt="License"></a>
 </p>
 
 <p align="center">
@@ -45,8 +46,10 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 It helps you connect a model and opens your first session.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/app-wide-dark-en.webp">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/app-wide-light-en.webp" alt="The web page of KohakuTerrarium: three creatures and their channels on the left, the conversation with the lead on the right">
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-dark-en.svg">
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-light-en.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-dark-en.svg">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-light-en.svg" alt="A laboratory holds terrariums, a terrarium holds creatures, and inside a creature are its prompt, model, tools, plugins, memory, triggers, sub-agents, input and output">
 </picture>
 
 Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own: `.exe` or `.msi`, `.dmg`, `.AppImage`, `.deb` or `.rpm`.
@@ -147,13 +150,6 @@ async with Terrarium() as engine:
 ## A laboratory
 
 A laboratory is the computers your creatures live on, working as one. One of them is the host; the others join it, and a team can spread over all of them.
-
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/lab-tall-dark-en.webp">
-  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/lab-tall-light-en.webp">
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/lab-wide-dark-en.webp">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/lab-wide-light-en.webp" alt="One terrarium across three computers: root on yours, trainer on the one with the GPU, tester on the one at the office">
-</picture>
 
 Each creature uses the files and commands of the computer it runs on, and channels reach across by themselves. [How to join a second computer](https://terrarium.kohaku-lab.org/en/docs/guides/laboratory)
 

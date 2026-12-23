@@ -236,55 +236,10 @@ function body() {
   return { step() {} }
 }
 
-/** What the Python piece with two creatures makes. */
-function pair() {
-  size(tall ? 358 : 830, tall ? 170 : 210)
-  const world = plant({ r: tall ? 38 : 50, glassPad: 20, level: 0.5 })
-  world.jump(() => {
-    world.creature('writer', [tall ? 0.17 : 0.2, 0.42], { body: WORKER, land: true, state: 'working' })
-    world.channel('drafts', [0.5, 0.42])
-    world.creature('editor', [tall ? 0.83 : 0.8, 0.42], { body: WORKER, flip: true, state: 'working' })
-    world.edge('writer', 'drafts', 'send')
-    world.edge('drafts', 'editor', 'listen')
-  })
-  return { step: (dt) => world.step(dt) }
-}
-
-/** One team on three computers. */
-function lab() {
-  const [w, h] = tall ? [358, 560] : [830, 300]
-  size(w, h)
-  const gap = tall ? 14 : 22
-  const boxes = ['host', 'gpu', 'office'].map((id, i) => {
-    const wide = tall ? w - 2 : (w - 2 - 2 * gap) / 3
-    const high = tall ? (h - 2 - 2 * gap) / 3 : h - 2
-    return { id, wide, high, x: 1 + (tall ? 0 : i * (wide + gap)), y: 1 + (tall ? i * (high + gap) : 0) }
-  })
-  const world = plant({ r: tall ? 38 : 48, glassPad: tall ? 14 : 18, level: tall ? 0.32 : 0.62 })
-  const at = tall
-    ? { root: [0.82, 0.17], models: [0.58, 0.34], trainer: [0.82, 0.515], results: [0.58, 0.685], tester: [0.82, 0.85] }
-    : { root: [0.16, 0.6], models: [0.335, 0.6], trainer: [0.5, 0.6], results: [0.665, 0.6], tester: [0.84, 0.6] }
-  world.jump(() => {
-    world.creature('root', at.root, { body: LEAD, land: true })
-    world.creature('trainer', at.trainer, { body: WORKER, state: 'working', flip: tall })
-    world.creature('tester', at.tester, { body: WORKER, flip: true })
-    world.channel('models', at.models)
-    world.channel('results', at.results)
-    world.edge('root', 'models', 'both')
-    world.edge('trainer', 'models', 'both')
-    world.edge('trainer', 'results', 'send')
-    world.edge('results', 'tester', 'listen')
-  })
-  const frames = boxes.map(({ x, y, wide, high }) => `<rect class="machine" x="${x}" y="${y}" width="${wide}" height="${high}" rx="16"/>`)
-  stage.insertAdjacentHTML('afterbegin', `<svg class="sheet">${frames.join('')}</svg>`)
-  for (const { id, x, y } of boxes) note(x + 16, y + (tall ? 30 : 32), `<b>${t(`lab.${id}`)}</b><span>${t(`lab.${id}.p`)}</span>`, 'right')
-  return { step: (dt) => world.step(dt) }
-}
-
 document.documentElement.lang = lang === 'zh' ? 'zh-TW' : lang
 document.documentElement.dataset.theme = asked.get('theme')
 await document.fonts.ready
-const { step, file } = { story, spawn, join, kin, body, pair, lab }[asked.get('name')]()
+const { step, file } = { story, spawn, join, kin, body }[asked.get('name')]()
 Object.assign(window, { step_: step, file_: file })
 if (!file) step(0.01)
 document.body.dataset.ready = ''
