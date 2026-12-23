@@ -7,7 +7,7 @@ import ConversationRail from "../../chat/ConversationRail.vue"
 import ConversationStrip from "../../chat/ConversationStrip.vue"
 import { createSessionV2, provideSessionV2 } from "../../model/sessionContext"
 import { useChatStore } from "@/stores/chat"
-import { agentAPI } from "@/utils/api"
+import { agentAPI, terrariumAPI } from "@/utils/api"
 
 let wrapper
 beforeEach(() => {
@@ -27,8 +27,12 @@ it.each([false, true])("renames a live agent across widget and chat, solo=%s", a
     })
   const within = vi.spyOn(agentAPI, "renameWithin").mockImplementation(response)
   const single = vi.spyOn(agentAPI, "rename").mockImplementation(response)
+  const history = vi.spyOn(terrariumAPI, "getHistoryPage").mockResolvedValue({
+    events: [],
+    messages: [{ role: "assistant", content: "Keep transcript" }],
+  })
   const chat = useChatStore()
-  chat._instanceId = "g1"
+  chat._instanceId = chat._instanceGraphId = "g1"
   chat.tabs = ["alice", "bob"]
   chat.activeTab = "alice"
   chat.messagesByTab.alice = [{ id: "m", role: "assistant", content: "Keep transcript" }]
@@ -68,4 +72,5 @@ it.each([false, true])("renames a live agent across widget and chat, solo=%s", a
   expect(chat.queuedMessagesByTab.renamed[0].content).toBe("queued")
   expect(localStorage.getItem("kt.chat.draft.g1.renamed")).toBe("draft")
   expect(refresh).toHaveBeenCalledOnce()
+  expect(history).toHaveBeenCalledWith("g1", "renamed", expect.anything())
 })
