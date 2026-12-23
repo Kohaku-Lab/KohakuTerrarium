@@ -6,6 +6,8 @@ import { defineConfig } from 'vite'
 import UnoCSS from 'unocss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 
+import { texts } from '../../src/kohakuterrarium-frontend/scripts/vite-texts.mjs'
+
 const here = path.dirname(fileURLToPath(import.meta.url))
 const frontendRoot = path.resolve(here, '../../src/kohakuterrarium-frontend')
 const frontend = path.resolve(frontendRoot, 'src')
@@ -49,6 +51,7 @@ export default defineConfig({
   },
   plugins: [
     vue(),
+    texts(),
     // Reuse the Dashboard's real utility + Carbon icon atoms so shared
     // components (CommandResultMessage, ConversationMessage, UIEventBlock) keep
     // their production styling instead of a second hand-rolled stylesheet.
@@ -67,7 +70,8 @@ export default defineConfig({
         replacement: fileURLToPath(import.meta.resolve('@vscode/markdown-it-katex')),
       },
       {
-        find: /^highlight\.js$/,
+        // One bundle on disk: every language is there from the start.
+        find: /^highlight\.js(\/lib\/common)?$/,
         replacement: fileURLToPath(import.meta.resolve('highlight.js')),
       },
       // Diagrams load Mermaid's browser build on first use instead of bundling it.

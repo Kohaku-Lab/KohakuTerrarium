@@ -139,6 +139,7 @@ class DriveServiceMixin(DriveHistoryReadMixin):
             availability=availability.value,
             durability=manager.repository.durability,
             allowed_actions=tuple(actions),
+            pending_proposal_id=manager.pending_proposal_id(record),
         )
 
     async def get_drive(

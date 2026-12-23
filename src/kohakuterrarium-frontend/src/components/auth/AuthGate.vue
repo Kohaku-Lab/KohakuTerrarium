@@ -8,7 +8,7 @@
   <template v-if="!isBlocked">
     <slot />
   </template>
-  <div v-else class="fixed inset-0 z-50 bg-warm-50 dark:bg-warm-950 flex items-center justify-center p-4">
+  <div v-else class="fixed inset-0 z-50 bg-warm-50 dark:bg-warm-950 flex items-center justify-center kt-safe [--kt-safe-pad:1rem]">
     <div class="w-full max-w-md flex flex-col gap-3 p-5 rounded-lg border border-warm-200 dark:border-warm-700 bg-warm-100 dark:bg-warm-900 shadow-lg">
       <p class="text-[12px] text-warm-400 italic px-1">
         {{ t("auth.gate.required") }}

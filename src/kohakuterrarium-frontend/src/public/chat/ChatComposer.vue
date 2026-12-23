@@ -16,7 +16,8 @@
         <input ref="fileInput" class="kt-chat-composer__file-input" type="file" :disabled="disabled" @change="onFileChange($event, 'file')" />
       </template>
 
-      <button v-if="showAttachmentActions && compactMode && active" type="button" :aria-label="label('moreActions')" :title="label('moreActions')" :disabled="disabled" @click="secondaryOpen = !secondaryOpen"><slot name="more-icon">＋</slot></button>
+      <button v-if="showAttachmentActions && hostAttach" type="button" class="kt-chat-composer__action--attach" :aria-label="label('attach', {}, 'Attach')" :title="label('attach', {}, 'Attach')" :disabled="disabled" @click="$emit('attach')"><slot name="more-icon">＋</slot></button>
+      <button v-else-if="showAttachmentActions && compactMode && active" type="button" :aria-label="label('moreActions')" :title="label('moreActions')" :disabled="disabled" @click="secondaryOpen = !secondaryOpen"><slot name="more-icon">＋</slot></button>
       <template v-else-if="showAttachmentActions">
         <button type="button" class="kt-chat-composer__action--file" :aria-label="label('attachFile')" :title="label('attachFile')" :disabled="disabled" @click="openFile"><slot name="file-icon">＋</slot></button>
         <button type="button" class="kt-chat-composer__action--image" :aria-label="label('attachImage')" :title="label('attachImage')" :disabled="disabled" @click="openImage"><slot name="image-icon">▧</slot></button>
@@ -31,7 +32,7 @@
         <button type="button" class="kt-chat-composer__action--clear" :aria-label="label('clear')" :title="label('clear')" :disabled="disabled || contextActionsDisabled" @click="$emit('clear')"><slot name="clear-icon">⌫</slot></button>
       </template>
       <button v-if="processing" type="button" class="kt-chat-composer__primary is-stop" :aria-label="label('stop')" :title="label('stop')" :disabled="disabled && !allowInterruptWhenDisabled" @click="$emit('interrupt')"><slot name="stop-icon">■</slot></button>
-      <button v-if="!processing || canSubmit" type="button" class="kt-chat-composer__primary" :aria-label="label('send')" :title="label('send')" :disabled="disabled || !canSubmit" @click="submit"><slot name="send-icon">➤</slot></button>
+      <button v-if="!processing || canSubmit" type="button" class="kt-chat-composer__primary" :aria-label="label('send')" :title="label('send')" :disabled="disabled || !canSubmit" @mousedown.prevent @click="submit"><slot name="send-icon">➤</slot></button>
 
       <template v-if="compactMode && secondaryOpen">
         <div class="kt-chat-composer__menu-backdrop" @click="secondaryOpen = false" />
@@ -68,6 +69,8 @@ const props = defineProps({
   showContextActions: { type: Boolean, default: true },
   contextActionsDisabled: { type: Boolean, default: false },
   showAttachmentActions: { type: Boolean, default: true },
+  // One button that emits `attach`: the host asks what to attach and calls `addFiles`.
+  hostAttach: { type: Boolean, default: false },
   touch: { type: Boolean, default: false },
   managedSubmit: { type: Boolean, default: false },
   attachments: { type: Array, default: () => [] },
@@ -86,7 +89,7 @@ const props = defineProps({
   ariaActivedescendant: { type: String, default: undefined },
   inputRole: { type: String, default: undefined },
 })
-const emit = defineEmits(["update:modelValue", "submit", "interrupt", "update:attachments", "remove", "compact", "clear", "error", "input", "keydown", "focus", "blur", "paste", "drag-state"])
+const emit = defineEmits(["update:modelValue", "submit", "interrupt", "update:attachments", "attach", "remove", "compact", "clear", "error", "input", "keydown", "focus", "blur", "paste", "drag-state"])
 const textarea = ref(null)
 const imageInput = ref(null)
 const fileInput = ref(null)

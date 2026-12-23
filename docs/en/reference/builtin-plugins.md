@@ -475,8 +475,13 @@ Implementation: `src/kohakuterrarium/builtins/plugins/permgate/plugin.py`.
 ### Behaviour
 
 `pre_tool_execute` emits an interactive `confirm` output event on the
-configured `surface`, naming the tool and summarising its arguments, and
-waits for the reply. The choices are `allow_once`, `allow_session`
+configured `surface` and waits for the reply. Its payload names the `tool`,
+the sub-agent that asks (`subagent`, empty for the creature itself),
+the folder it runs in (`cwd`) and every argument: as text in `detail`, and
+as `args`, a list of `{name, value}`. Invisible and control characters are
+written as escapes. A value over 64 KB is cut: its entry then has
+`truncated: true` and `size`, the bytes of the whole value, `detail` says so
+at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
 ("Always allow") and `deny`. `allow_session` stops asking about that tool
 for the life of the plugin instance; it is not persisted. Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)

@@ -1,5 +1,5 @@
 import { webSearchPresentation } from "./searchPresentation"
-import strings from "@/utils/i18n/locales/settingsModules"
+import { messages } from "@/utils/i18n/locales"
 
 function translated(t, key, fallback) {
   const value = t(key)
@@ -14,9 +14,10 @@ export function moduleDescription(module, t) {
   )
 }
 
+/** What a search looks through: the name, and the description in every loaded language. */
 export function moduleSearchText(module) {
   const key = `settings.moduleInfo.${module.type}.${module.name}`
-  return [module.name, module.description, ...Object.values(strings).map((locale) => locale[key])]
+  return [module.name, module.description, ...Object.values(messages).map((locale) => locale[key])]
     .filter(Boolean)
     .join(" ")
 }

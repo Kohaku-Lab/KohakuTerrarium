@@ -100,6 +100,7 @@
 import { computed, ref } from "vue"
 import { ElButton, ElMessage, ElMessageBox, ElTag } from "element-plus"
 
+import { copyText } from "@/public/chat/clipboard"
 import { authApi } from "@/utils/authApi"
 import { useAuthStore } from "@/stores/auth"
 import { useI18n } from "@/utils/i18n"
@@ -200,7 +201,7 @@ async function onLogout() {
 // ── helpers ────────────────────────────────────────────────────────
 async function copy(text) {
   try {
-    await navigator.clipboard.writeText(text)
+    await copyText(text)
     ElMessage.success(t("auth.account.copied"))
   } catch {
     ElMessage.warning(t("auth.account.copyFailed"))

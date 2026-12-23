@@ -5,37 +5,32 @@
  * before the first ``client_hello`` and ``WidgetBlock`` before the first
  * lookup, so both the dashboard and the shared chat package see them. An id a
  * host registered first (the VS Code ``kt.app`` stand-in) is left to the host.
+ * The components come from ``builtinViews.js``, which the chat surfaces load:
+ * the store announces renderers without pulling in what draws them.
  */
 
+import { markRaw } from "vue"
+
 import { findWidgetRenderer, registerWidgetRenderer } from "../../../ext/widgets.js"
-import AppFrame from "./app/AppFrame.vue"
-import UiTree from "./ktui/UiTree.vue"
-import AskTextRenderer from "./legacy/AskTextRenderer.vue"
-import CardRenderer from "./legacy/CardRenderer.vue"
-import ConfirmRenderer from "./legacy/ConfirmRenderer.vue"
 import { LEGACY_CHROME } from "./legacy/legacyShared.js"
-import NotificationRenderer from "./legacy/NotificationRenderer.vue"
-import ProgressRenderer from "./legacy/ProgressRenderer.vue"
-import SelectionRenderer from "./legacy/SelectionRenderer.vue"
 
 export const BUILTIN_KEY = "builtin"
 
-const LEGACY_COMPONENTS = {
-  "kt.card": CardRenderer,
-  "kt.ask_text": AskTextRenderer,
-  "kt.confirm": ConfirmRenderer,
-  "kt.selection": SelectionRenderer,
-  "kt.progress": ProgressRenderer,
-  "kt.notification": NotificationRenderer,
-}
+const LEGACY_IDS = Object.keys(LEGACY_CHROME)
+
+/** Drawn for a renderer whose view is not provided. */
+const NoView = () => null
+
+const views = {}
+const viewOf = (id) => views[id] || NoView
 
 let registered = false
 
 export function ensureBuiltinWidgetRenderers() {
   if (registered) return
   registered = true
-  for (const [id, component] of Object.entries(LEGACY_COMPONENTS)) {
-    registerWidgetRenderer(id, component, {
+  for (const id of LEGACY_IDS) {
+    registerWidgetRenderer(id, viewOf(id), {
       key: BUILTIN_KEY,
       trust: "builtin",
       surfaces: ["chat"],
@@ -43,7 +38,7 @@ export function ensureBuiltinWidgetRenderers() {
     })
   }
   if (!findWidgetRenderer("kt.app"))
-    registerWidgetRenderer("kt.app", AppFrame, {
+    registerWidgetRenderer("kt.app", viewOf("kt.app"), {
       key: BUILTIN_KEY,
       trust: "sandboxed",
       version: 1,
@@ -51,7 +46,7 @@ export function ensureBuiltinWidgetRenderers() {
       summary: (widget) => widget.title || "App",
       icon: () => "i-carbon-application-web text-warm-500",
     })
-  registerWidgetRenderer("kt.ui", UiTree, {
+  registerWidgetRenderer("kt.ui", viewOf("kt.ui"), {
     key: BUILTIN_KEY,
     trust: "builtin",
     version: 1,
@@ -59,6 +54,15 @@ export function ensureBuiltinWidgetRenderers() {
     icon: () => "i-carbon-dashboard text-iolite",
     summary: (w) => w.title || "Widget",
   })
+}
+
+/** Give the built-in renderers their components, registered already or not. */
+export function provideBuiltinViews(components) {
+  for (const [id, component] of Object.entries(components)) {
+    views[id] = markRaw(component)
+    const entry = findWidgetRenderer(id)
+    if (entry?.key === BUILTIN_KEY) entry.component = views[id]
+  }
 }
 
 /** Forget the one-time registration flag (tests that clear the registry). */

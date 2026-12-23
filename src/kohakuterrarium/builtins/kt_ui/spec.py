@@ -7,6 +7,7 @@ its JSON path, so a model can fix the spec in one more call.
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -23,10 +24,13 @@ from kohakuterrarium.builtins.kt_ui.expr import (
     template_expressions,
 )
 from kohakuterrarium.builtins.kt_ui.shapes import (
+    FILE_PROBLEM,
+    IMAGE_SRC_PROBLEM,
     ITEM_SHAPES,
     NODE_CHECKS,
     NODE_ITEM_SHAPES,
     NODE_LIST_CHECKS,
+    is_file_path,
     is_outward_url,
     is_safe_src,
     state_name_problem,
@@ -155,7 +159,9 @@ class _Checker:
                 else:
                     self.send_names.add(value)
             case "src":
-                self._src(path, value, scope)
+                self._src(path, value, scope, is_safe_src, IMAGE_SRC_PROBLEM)
+            case "file":
+                self._src(path, value, scope, is_file_path, FILE_PROBLEM)
             case "url":
                 self._url(path, value, scope)
             case "list" | "map":
@@ -176,11 +182,20 @@ class _Checker:
         if spec.high is not None and value > spec.high:
             self.error(path, f"must be <= {spec.high:g}")
 
-    def _src(self, path: str, value: Any, scope: set) -> None:
+    def _src(
+        self,
+        path: str,
+        value: Any,
+        scope: set,
+        accepts: Callable[[Any], bool],
+        problem: str,
+    ) -> None:
         if self.dynamic(path, value, scope):
             return
-        if not is_safe_src(value):
-            self.error(path, "must be a data:image/ URL or a same-origin path")
+        if not accepts(value):
+            self.error(path, problem)
+            return
+        self.templates(path, value, scope)
 
     def _url(self, path: str, value: Any, scope: set) -> None:
         if self.dynamic(path, value, scope):
@@ -440,7 +455,7 @@ def build_scope(
 def _prop_schema(prop: Prop) -> dict[str, Any]:
     template = {"type": "string", "pattern": r"^\s*\{\{.*\}\}\s*$"}
     match prop.kind:
-        case "text" | "literal" | "expr" | "var" | "src" | "url":
+        case "text" | "literal" | "expr" | "var" | "src" | "file" | "url":
             return {"type": "string"}
         case "name":
             return {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,64}$"}

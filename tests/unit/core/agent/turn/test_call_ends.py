@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from collections import deque
 
 import pytest
 
@@ -18,6 +19,7 @@ from kohakuterrarium.modules.plugin.calls import CallEnd, StopTurn
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.attach._event_stream import StreamOutput
 from kohakuterrarium.testing.llm import ScriptedLLM
 
 LIMIT = 4
@@ -151,6 +153,8 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
     agent.attach_session_store(store)
     observer = TurnObserver()
     agent.output_router.add_secondary(observer)
+    frames = asyncio.Queue()
+    agent.output_router.add_secondary(StreamOutput("host", frames, deque()))
     if kind == "failed start":
 
         def refuse(config):
@@ -171,7 +175,13 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
                 if stops and not agent.is_processing:
                     break
                 await asyncio.sleep(0.01)
-            assert [e["error"] for e in stops] == [line]
+            assert [(e["error"], e["stopped"]) for e in stops] == [(line, True)]
+            shown = [frames.get_nowait() for _ in range(frames.qsize())]
+            assert [
+                (f["error"], f["stopped"])
+                for f in shown
+                if f.get("activity_type") == "processing_error"
+            ] == [(line, True)]
             assert observer.outcome == "stopped"
             assert len(agent.llm.call_log) == LIMIT
             assert agent.is_running
@@ -362,16 +372,48 @@ async def test_any_plugin_can_end_a_turn_and_sees_every_call(tmp_path):
         assert agent._open_calls == {} and agent._ended_calls == []
 
 
-async def test_a_stopped_turn_is_wired_on_like_any_other(tmp_path):
+class _Wait(BaseTool):
+    """Runs until it is cancelled, and tells when it began."""
+
+    tool_name = "wait"
+    description = "Waits."
+    execution_mode = ExecutionMode.DIRECT
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.began = asyncio.Event()
+
+    async def _execute(self, args, **kwargs):
+        self.began.set()
+        await asyncio.Event().wait()
+
+
+async def test_a_receiver_is_told_when_the_turn_was_cut_short(tmp_path):
     sent = []
 
     class Resolver:
         async def emit(self, **kwargs):
             sent.append(kwargs)
 
-    agent = _agent(tmp_path, _always("probe"), _Execute())
+    wait = _Wait()
+    plans = iter([_always("probe"), _always("wait", {"ok": True}), lambda number: []])
+    llm = _LLM(None)
+    agent = _agent(tmp_path, None, _Execute(), llm=llm, extra_tools=[wait])
     agent.config.output_wiring = [type("Entry", (), {"with_content": True})()]
     agent._wiring_resolver = Resolver()
     async with agent:
+        llm.plan = next(plans)
         await agent.run("go", timeout=20)
-    assert len(sent) == 1
+
+        llm.plan = next(plans)
+        turn = asyncio.create_task(agent.run("go", timeout=20))
+        await asyncio.wait_for(wait.began.wait(), 20)
+        agent.interrupt()
+        await turn
+
+        llm.plan = next(plans)
+        await agent.run("go", timeout=20)
+    stopped, interrupted, finished = [call["note"] for call in sent]
+    assert "stopped" in stopped and "refused 4 times (probe)" in stopped
+    assert "interrupted" in interrupted
+    assert finished == ""

@@ -81,6 +81,28 @@ export function creatureStatus(c) {
   return c?.running === false || c?.status === "stopped" ? "stopped" : "running"
 }
 
+/** Whether the creature of chat tab `key` streams or has a tool or sub-agent running. */
+export function isCreatureBusy(chat, key) {
+  return (
+    !!chat?.processingByTab?.[key] ||
+    Object.values(chat?.runningJobs || {}).some((job) => job?.tab === key)
+  )
+}
+
+/** Whether any creature of the session works or has a job running. */
+export function isSessionBusy(chat) {
+  return (
+    Object.values(chat?.processingByTab || {}).some(Boolean) ||
+    Object.keys(chat?.runningJobs || {}).length > 0
+  )
+}
+
+/** "stopped", "processing" or "idle", for the mark of a creature or session with this status. */
+export function creatureState(status, busy) {
+  if (status === "stopped") return "stopped"
+  return busy ? "processing" : "idle"
+}
+
 /**
  * Dock items with content right now, in display order. `facts`:
  * {drives, jobs, artifacts} — counts, shown past zero — plus optional
@@ -121,3 +143,10 @@ export const MORE_ITEMS = [
   { id: "terminal", icon: "i-carbon-terminal", target: "side" },
   { id: "graph", icon: "i-carbon-network-3", target: "side" },
 ]
+
+const DRIVES_ITEM = { id: "drives", icon: "i-carbon-task", target: "widget" }
+
+/** The "More" menu now: with no drive yet the dock shows no Drives item, so the menu is the way to the first one. */
+export function moreItems(facts = {}) {
+  return facts.drives ? MORE_ITEMS : [DRIVES_ITEM, ...MORE_ITEMS]
+}

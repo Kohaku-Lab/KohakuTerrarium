@@ -85,17 +85,31 @@ describe("NewSessionDialog: creature", () => {
     expect(submit(w).element.disabled).toBe(false)
     await submit(w).trigger("click")
     await flushPromises()
-    expect(w.find('[data-test="new-open-none"]').attributes("aria-checked")).toBe("true")
+    expect(w.find('[data-test="new-open-chat"]').attributes("aria-checked")).toBe("true")
     expect(createSession).toHaveBeenCalledWith({
       kind: "creature",
       configPath: "@pkg/creatures/general",
       pwd: "/host",
       name: "random-creature",
-      attachMode: "none",
+      attachMode: "chat",
       onNode: "_host",
     })
-    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: false }]])
+    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: true }]])
     expect(w.emitted("close")).toHaveLength(1)
+    w.unmount()
+  })
+
+  it("stays where it is when the user picks to open nothing", async () => {
+    const w = mount(NewSessionDialog, {
+      props: { initialConfig: "/my/creature" },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    await w.find('[data-test="new-open-none"]').trigger("click")
+    await submit(w).trigger("click")
+    await flushPromises()
+    expect(createSession).toHaveBeenCalledWith(expect.objectContaining({ attachMode: "none" }))
+    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: false }]])
     w.unmount()
   })
 
@@ -353,7 +367,7 @@ describe("NewSessionDialog: last working directory", () => {
     })
     await start(w, "/work/app")
     full.mockRestore()
-    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: false }]])
+    expect(w.emitted("started")).toEqual([[{ id: "sid", opened: true }]])
     expect(w.emitted("close")).toHaveLength(1)
     expect(w.find('[data-test="new-error"]').exists()).toBe(false)
     w.unmount()

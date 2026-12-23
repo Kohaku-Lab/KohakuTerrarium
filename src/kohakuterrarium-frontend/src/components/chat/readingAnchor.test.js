@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { captureReadingAnchor, restoreReadingAnchor } from "./readingAnchor"
+import {
+  capturePrependAnchor,
+  captureReadingAnchor,
+  restorePrependAnchor,
+  restoreReadingAnchor,
+} from "./readingAnchor"
 
 // jsdom lays nothing out: each element reports the rectangle it is given.
 function box(element, top, height) {
@@ -76,5 +81,53 @@ describe("restoreReadingAnchor", () => {
     messages[0].paragraph.remove()
     expect(restoreReadingAnchor(viewport, anchor)).toBe(false)
     expect(restoreReadingAnchor(viewport, null)).toBe(false)
+  })
+})
+
+describe("restorePrependAnchor", () => {
+  function reading() {
+    const { viewport, messages } = transcript([
+      [-300, 300],
+      [-100, 400],
+    ])
+    for (const { message } of messages) message.setAttribute("data-message-key", "k")
+    let height = 2000
+    Object.defineProperty(viewport, "scrollHeight", { get: () => height })
+    viewport.scrollTop = 400
+    return { viewport, messages, grow: (px) => (height += px) }
+  }
+
+  it("follows the line at the top, whatever was added below the view meanwhile", () => {
+    const { viewport, messages, grow } = reading()
+    const anchor = capturePrependAnchor(viewport)
+    grow(700)
+    box(messages[1].paragraph, 400, 400)
+    restorePrependAnchor(viewport, anchor)
+    expect(viewport.scrollTop).toBe(900)
+  })
+
+  it("keeps the distance to the end when the line was drawn anew or grew upwards", () => {
+    for (const change of [
+      ({ paragraph }) => paragraph.remove(),
+      ({ paragraph }) => box(paragraph, -100, 900),
+    ]) {
+      const { viewport, messages, grow } = reading()
+      const anchor = capturePrependAnchor(viewport)
+      grow(500)
+      change(messages[1])
+      restorePrependAnchor(viewport, anchor)
+      expect(viewport.scrollTop).toBe(900)
+    }
+  })
+
+  it("does not hold on to the status line above the first message", () => {
+    const { viewport, messages, grow } = reading()
+    messages[0].message.removeAttribute("data-message-key")
+    messages[1].message.removeAttribute("data-message-key")
+    const anchor = capturePrependAnchor(viewport)
+    expect(anchor.line).toBeNull()
+    grow(500)
+    restorePrependAnchor(viewport, anchor)
+    expect(viewport.scrollTop).toBe(900)
   })
 })

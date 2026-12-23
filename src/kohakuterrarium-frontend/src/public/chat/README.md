@@ -22,3 +22,10 @@ instance generation, graph id, and tab key as `pasteContext`. This invalidates
 pending pastes even when a session is rebound with the same tab key. It resolves
 native clipboard paths through `hostBridge`. Windows Tauri reads Explorer file
 paths; unsupported shells and clipboard formats retain attachment behavior.
+
+## What to attach
+
+With `hostAttach` (default `false`) the composer has one attach button, labelled
+`labels.attach`, that emits `attach`. The host asks what to attach in its own way
+and passes the chosen files to the exposed `addFiles(files, kind)`, where `kind` is
+`"image"` or `"file"`. The size limits and `attachmentTransform` apply as usual.

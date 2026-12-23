@@ -14,10 +14,11 @@ override any file by placing a same-named file in their agent's
 | `tools/*.md`     | One markdown doc per builtin tool (bash, read, edit, write, glob, grep, etc.)                     |
 | `subagents/*.md` | One markdown doc per builtin sub-agent (explore, critic, and service presets)                      |
 
-## Tool Docs (25)
+## Tool Docs (27)
 
 ask_user, bash, edit, glob, grep, image_gen, info,
-mcp_call, mcp_connect, mcp_disconnect, mcp_list, multi_edit, python, read,
+mcp_call, mcp_connect, mcp_disconnect, mcp_list, mcp_list_resources,
+mcp_read_resource, multi_edit, python, read,
 scratchpad, search_memory, send_message, skill, stop_task, tree, web_fetch,
 web_search, write
 

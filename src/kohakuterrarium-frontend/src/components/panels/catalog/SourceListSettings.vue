@@ -1,7 +1,7 @@
 <template>
-  <el-dialog v-model="visible" title="Marketplace sources" width="560px" align-center :close-on-click-modal="true" @close="$emit('close')">
+  <el-dialog v-model="visible" :title="t('library.sources')" width="560px" align-center :close-on-click-modal="true" @close="$emit('close')">
     <div class="flex flex-col gap-4 text-[13px]">
-      <p class="text-warm-500 dark:text-warm-400 text-[12px]">Configure which TerrariumMarket-compatible <code class="font-mono">registry.yaml</code> URLs the app consults. Sources are merged in order; the first occurrence of a package name wins (shadowing logged).</p>
+      <p class="text-warm-500 dark:text-warm-400 text-[12px]">{{ t("library.sources.hint", { file: "registry.yaml" }) }}</p>
 
       <!-- List -->
       <ul class="flex flex-col gap-1.5">
@@ -11,30 +11,30 @@
             <div class="font-medium text-warm-700 dark:text-warm-300 text-[12px] truncate">{{ src.alias }}</div>
             <div class="font-mono text-[10px] text-warm-500 dark:text-warm-400 truncate">{{ src.url }}</div>
           </div>
-          <button v-if="src.alias !== 'default'" type="button" class="btn-icon !w-6 !h-6" :title="`Remove ${src.alias}`" @click="onRemove(src)">
+          <button v-if="src.alias !== 'default'" type="button" class="btn-icon !w-6 !h-6" :title="t('library.sources.removeOf', { name: src.alias })" @click="onRemove(src)">
             <span class="i-carbon-trash-can text-[12px]" />
           </button>
         </li>
-        <li v-if="!marketplace.sources.length" class="text-warm-400 italic text-[12px] py-2 text-center">No sources configured.</li>
+        <li v-if="!marketplace.sources.length" class="text-warm-400 italic text-[12px] py-2 text-center">{{ t("library.sources.none") }}</li>
       </ul>
 
       <!-- Add form -->
       <section class="border-t border-warm-200 dark:border-warm-700 pt-3 flex flex-col gap-2">
-        <label class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400">Add source</label>
+        <label class="text-[11px] uppercase tracking-wider text-warm-500 dark:text-warm-400">{{ t("library.sources.add") }}</label>
         <input v-model="form.url" type="url" class="input-field font-mono" placeholder="https://raw.githubusercontent.com/<owner>/<repo>/main/registry.yaml" />
-        <input v-model="form.alias" type="text" class="input-field" :placeholder="`Alias (default: URL)`" />
+        <input v-model="form.alias" type="text" class="input-field" :placeholder="t('library.sources.alias')" />
         <p v-if="errorMessage" class="text-coral text-[12px]">{{ errorMessage }}</p>
         <div class="flex items-center justify-end gap-2">
           <el-button size="small" :disabled="!form.url.trim() || busy" :loading="busy" type="primary" @click="onAdd">
             <span class="i-carbon-add text-[11px] mr-1" />
-            Add
+            {{ t("library.sources.addDo") }}
           </el-button>
         </div>
       </section>
     </div>
 
     <template #footer>
-      <el-button size="small" @click="$emit('close')">Close</el-button>
+      <el-button size="small" @click="$emit('close')">{{ t("library.close") }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -44,12 +44,14 @@ import { computed, reactive, ref } from "vue"
 import { ElMessageBox } from "element-plus"
 
 import { useMarketplaceStore } from "@/stores/marketplace"
+import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({
   open: { type: Boolean, default: false },
 })
 const emit = defineEmits(["close"])
 
+const { t } = useI18n()
 const marketplace = useMarketplaceStore()
 
 const form = reactive({ url: "", alias: "" })
@@ -79,10 +81,10 @@ async function onAdd() {
 
 async function onRemove(src) {
   try {
-    await ElMessageBox.confirm(`Remove source ${src.alias}?`, "Confirm", {
+    await ElMessageBox.confirm(t("library.sources.removeAsk", { name: src.alias }), t("library.confirm"), {
       type: "warning",
-      confirmButtonText: "Remove",
-      cancelButtonText: "Cancel",
+      confirmButtonText: t("library.sources.remove"),
+      cancelButtonText: t("library.cancel"),
     })
   } catch {
     return

@@ -74,6 +74,8 @@ describe("conversations store", () => {
         node_id: "_host",
         creatures: [{ name: "root" }],
         last_active: 123,
+        waiting: ["root"],
+        asks: [{ creature: "root", id: "q1", tool: "bash", subagent: "", text: "ls" }],
       },
     ])
 
@@ -89,6 +91,8 @@ describe("conversations store", () => {
         type: "terrarium",
         status: "completed",
         is_live: false,
+        waiting: ["root"],
+        asks: [expect.objectContaining({ creature: "root", tool: "bash", text: "ls" })],
       }),
     ])
     expect(createSession).not.toHaveBeenCalled()

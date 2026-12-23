@@ -4,7 +4,7 @@ from typing import Any
 
 from kohakutui.ui import Field, Stack, Table, Text, Tree
 
-from kohakuterrarium.builtins.kt_ui.fallback import format_cell
+from kohakuterrarium.builtins.kt_ui.fallback import format_cell, node_text
 from kohakuterrarium.builtins.kt_ui.values import to_display
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import flag, is_number, items
@@ -14,6 +14,9 @@ TREE_ROWS = 12
 
 
 def _table(parent: Slot, node: dict, scope: dict) -> None:
+    if "src" in node:
+        parent.add(Text(node_text(node, scope)))
+        return
     ui = parent.ui
     columns = [
         c if isinstance(c, dict) else {"key": c}

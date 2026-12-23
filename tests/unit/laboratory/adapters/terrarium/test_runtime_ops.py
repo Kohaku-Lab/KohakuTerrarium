@@ -24,8 +24,11 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
+from kohakuterrarium.session.pearls.record import new_version, publish_version
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.git_tree import Tree
+from tests.helpers.pearl_agents import RecordedAgent
 
 
 class _FakeNode:
@@ -63,6 +66,46 @@ async def _make_adapter():
         .build()
     )
     return TerrariumRuntimeAdapter(engine, _FakeNode())
+
+
+# ── pearls ──────────────────────────────────────────────────────
+
+
+class TestPearls:
+    async def test_versions_are_listed_read_and_restored_on_the_worker(self, tmp_path):
+        adapter = await _make_adapter()
+        store = SessionStore(tmp_path / "s.kohakutr")
+        try:
+            agent = RecordedAgent(store)
+            creature = adapter._engine.get_creature("alice")
+            for part in ("config", "session_store", "output_router"):
+                setattr(creature.agent, part, getattr(agent, part))
+            for body in (b"one", b"two"):
+                rel = f"canvas_images/{body.decode()}/a.png"
+                store.write_artifact(rel, body)
+                version = new_version(
+                    "p", "image", "a.png", rel, media_type="image/png"
+                )
+                await publish_version(agent, version)
+            await agent.recorder.drain()
+
+            async def ask(verb, **body):
+                message = _msg(verb, {"creature_id": "alice", **body})
+                return await adapter._dispatch(message)
+
+            listed = await ask("list_pearls", branch_view=None)
+            first = listed["pearls"][0]["versions"][0]["version_id"]
+            where = {"pearl_id": "p", "version_id": first}
+            assert (await ask("read_pearl_version", **where))["title"] == "a.png"
+            assert await ask("read_pearl_content", **where) == {
+                "content_b64": "b25l",
+                "media_type": "image/png",
+            }
+            restored = await ask("restore_pearl", **where)
+            assert len(restored["pearls"][0]["versions"]) == 3
+        finally:
+            store.close()
+            await adapter._engine.shutdown()
 
 
 # ── connect / disconnect ────────────────────────────────────────

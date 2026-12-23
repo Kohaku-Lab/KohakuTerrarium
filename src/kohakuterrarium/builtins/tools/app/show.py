@@ -13,9 +13,12 @@ from kohakuterrarium.builtins.tools.app.documents import (
     PatchError,
     apply_patch,
     app_spec,
+    document_path,
+    recorded_document,
 )
 from kohakuterrarium.builtins.tools.app.hosts import parse_allowed_hosts
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.conversation.continuation import selected_branch_view
 from kohakuterrarium.errors import RendererUnavailable
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -24,6 +27,8 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.session.pearls.read import current_version
+from kohakuterrarium.session.pearls.record import new_version, publish_version
 
 RENDERER = "kt.app"
 SURFACES = ("canvas", "chat")
@@ -35,6 +40,15 @@ APP_ERROR = "__error__"
 
 def _json_size(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False, default=str))
+
+
+def _change(current: AppDocument | None, doc: AppDocument, patch: Any) -> dict:
+    """What an update did to the app, for the version's record."""
+    if current is not None and current.sha256 == doc.sha256:
+        return {"kind": "data"}
+    if isinstance(patch, list):
+        return {"kind": "edited", "edits": len(patch)}
+    return {"kind": "replaced"}
 
 
 def _fallback(title: str) -> str:
@@ -136,7 +150,7 @@ class ShowAppTool(BaseTool):
         store = getattr(getattr(context, "agent", None), "session_store", None)
         try:
             if isinstance(args.get("read"), str):
-                return self._read(widgets, args["read"], store, context)
+                return await self._read(widgets, args["read"], store, context)
             if isinstance(args.get("update"), str):
                 return await self._update(widgets, args, store, context)
             return await self._open(widgets, args, store, context)
@@ -195,6 +209,9 @@ class ShowAppTool(BaseTool):
             fallback=_fallback(title),
         )
         self.documents.bind(handle.id, doc, store)
+        await self._record_version(
+            context, handle.id, doc, title, surface, {"kind": "made"}
+        )
         self._mark_seen(handle.id, doc, context)
         shown = f"app {handle.id} shown in {surface}"
         return await self._maybe_wait(handle, args, shown)
@@ -206,7 +223,7 @@ class ShowAppTool(BaseTool):
             raise ValueError(f"no app with id {widget_id!r}")
         if record.closed:
             raise ValueError(f"app {widget_id} is closed; open a new one")
-        current = self.documents.load(widget_id, store)
+        current = await self._current(widget_id, store, context)
         html = args.get("html")
         if args.get("patch") is not None:
             if current is None:
@@ -235,12 +252,66 @@ class ShowAppTool(BaseTool):
             fallback=_fallback(title) if title else None,
         )
         self.documents.bind(widget_id, doc, store)
+        if changed:
+            await self._record_version(
+                context,
+                widget_id,
+                doc,
+                title or record.title,
+                record.surface,
+                _change(current, doc, args.get("patch")),
+            )
         self._mark_seen(widget_id, doc, context)
         return await self._maybe_wait(handle, args, f"app {widget_id} updated")
 
-    def _read(self, widgets, widget_id, store, context) -> ToolResult:
+    async def _record_version(
+        self,
+        context: ToolContext | None,
+        widget_id: str,
+        doc: AppDocument,
+        title: str,
+        surface: str,
+        change: dict[str, Any],
+    ) -> None:
+        """Keep the document as a version of the app's pearl."""
+        if not doc.url:
+            return
+        version = new_version(
+            widget_id,
+            "page",
+            title,
+            document_path(doc.sha256),
+            media_type="text/html",
+            size=doc.size,
+            change=change,
+            data=doc.data,
+            allowed_hosts=list(self.allowed_hosts),
+            surface=surface,
+        )
+        await publish_version(context.agent, version)
+
+    async def _current(
+        self, widget_id: str, store: Any, context: ToolContext | None
+    ) -> AppDocument | None:
+        """The app's document on the conversation branch the agent is on."""
+        held = self.documents.load(widget_id, store)
+        agent = getattr(context, "agent", None)
+        if held is None or not held.url or not hasattr(store, "event_digest"):
+            return held
+
+        def newest() -> AppDocument | None:
+            view = selected_branch_view(agent)
+            version = current_version(store, agent.config.name, widget_id, view)
+            return recorded_document(version, store) if version else None
+
+        try:
+            return await store.run(newest) or held
+        except OSError:
+            return held
+
+    async def _read(self, widgets, widget_id, store, context) -> ToolResult:
         record = widgets.find(widget_id)
-        doc = self.documents.load(widget_id, store)
+        doc = await self._current(widget_id, store, context)
         if record is None or record.renderer != RENDERER or doc is None:
             return ToolResult(error=f"no app with id {widget_id!r}")
         self._mark_seen(widget_id, doc, context)

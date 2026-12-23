@@ -64,6 +64,7 @@ def raw_target_content(
         found if len(found) == 1 else store.get_events(name),
         selector=target,
         branch_view=branch_view,
+        copy=False,
     )
     return prefix.target.get("content", "")
 
@@ -169,6 +170,7 @@ def prepare_raw_prefix_for_target(
         all_events,
         selector=target,
         branch_view=branch_view,
+        copy=False,
     )
     parent = tuple(
         (turn, branch)

@@ -13,6 +13,7 @@ from kohakutui.ui import Cell, Composer, Stack, Text
 from kohakuterrarium.builtins.kt_ui.components import COMPONENTS
 from kohakuterrarium.builtins.kt_ui.inline_state import block_ids
 from kohakuterrarium.builtins.plugins.ui_declarative.reference import EXAMPLES
+from kohakuterrarium.builtins.ktui.ui import content
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
@@ -145,6 +146,28 @@ class TestReplyStream:
         reply.feed('```html\n<ui>\n<stat label="x">1</stat>\n</ui>\n```\n')
         reply.close()
         assert '<stat label="x">1</stat>' in _live(app)
+
+
+def test_a_computed_picture_source_outside_local_files_is_not_opened(app, monkeypatch):
+    opened = []
+
+    def cell(src, alt):
+        opened.append(src)
+        return Cell(children=[Text(f"<{src}>")])
+
+    monkeypatch.setattr(content, "image_cell", cell)
+    reply = _reply(app)
+    reply.feed(
+        '<ui><state share="//evil/s/x.png" web="https://evil.example/x.png" ok="out/a.png"/>'
+        '<image src={share} alt="share"/><image src={web} alt="web"/>'
+        "<gallery items={[{src: share}, {src: ok}]}/>"
+        '<table src="data/r.csv"/></ui>\n'
+    )
+    reply.close()
+    shown = _live(app)
+    assert opened == ["out/a.png"]
+    assert "[image: share]" in shown and "[image: web]" in shown
+    assert "data/r.csv" in shown
 
 
 def test_every_component_has_a_terminal_form():

@@ -9,6 +9,10 @@ from types import SimpleNamespace
 from typing import Any, Callable
 from uuid import uuid4
 
+from kohakuterrarium.builtins.plugins.permgate.arguments import (
+    describe_args,
+    shown_args,
+)
 from kohakuterrarium.builtins.plugins.permgate.inherit import child_options
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.plugin.base import (
@@ -169,6 +173,7 @@ class PermGatePlugin(BasePlugin):
 
         subagent = kwargs.get("subagent")
         asker = f" (sub-agent {subagent})" if subagent else ""
+        shown = shown_args(args)
         event_id = f"permgate_{uuid4().hex[:12]}"
         event = OutputEvent(
             type="confirm",
@@ -178,7 +183,12 @@ class PermGatePlugin(BasePlugin):
             timeout_s=self._timeout_s,
             payload={
                 "prompt": f"Allow tool: {tool_name}?{asker}",
-                "detail": _summarise_args(args),
+                "detail": describe_args(shown),
+                "tool": tool_name,
+                "subagent": subagent or "",
+                "args": shown,
+                "cwd": str(getattr(kwargs.get("context"), "working_dir", "") or ""),
+                "truncated": any("size" in arg for arg in shown),
                 "options": [
                     {
                         "id": "allow_once",
@@ -227,18 +237,3 @@ class PermGatePlugin(BasePlugin):
         raise PluginBlockError(
             f"permgate: tool {tool_name} blocked by user ({action})."
         )
-
-
-def _summarise_args(args: dict[str, Any]) -> str:
-    """Build a single-line ``key=value`` summary of tool arguments."""
-    if not args:
-        return ""
-    parts = []
-    for k, v in args.items():
-        if k.startswith("_"):
-            continue
-        sval = str(v)
-        if len(sval) > 80:
-            sval = sval[:77] + "..."
-        parts.append(f"{k}={sval}")
-    return "  ".join(parts)

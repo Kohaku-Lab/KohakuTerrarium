@@ -25,7 +25,7 @@ const options = computed(() => [
   {
     value: "simple",
     label: t("studio.module.mode.simple"),
-    icon: "i-carbon-form",
+    icon: "i-carbon-list-boxes",
     hint: t("studio.module.mode.simpleHint"),
   },
   {

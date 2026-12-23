@@ -12,13 +12,13 @@
         </div>
       </div>
       <span class="shrink-0 pt-0.5 text-[11px] font-mono text-warm-400" :class="resuming === row.key ? 'hidden' : 'group-hover:hidden'">{{ whenLabel(row.lastActive, t) }}</span>
-      <button type="button" class="shrink-0 px-2 py-0.5 rounded border border-iolite/40 bg-iolite/10 text-xs text-iolite dark:text-iolite-light hover:bg-iolite hover:text-white disabled:opacity-50" :class="resuming === row.key ? 'inline-flex' : 'hidden group-hover:inline-flex'" :disabled="!!resuming" data-test="lab-recent-resume" @click.stop="$emit('resume', row)">{{ resuming === row.key ? resumeLabel(t, resuming) : t("common.resume") }}</button>
+      <button type="button" class="shrink-0 px-2 py-0.5 rounded border border-iolite/40 bg-iolite/10 text-xs text-iolite dark:text-iolite-light hover:bg-iolite hover:text-white disabled:opacity-50" :class="resuming === row.key ? 'inline-flex' : 'hidden group-hover:inline-flex'" :disabled="!!resuming" data-test="lab-recent-resume" @click.stop="$emit('resume', row)">{{ resuming === row.key ? resumeLabel(t, resuming) : t(row.live ? "common.open" : "common.resume") }}</button>
     </div>
     <div v-if="open" class="pl-7 pr-3.5 pb-3 flex flex-col gap-2.5" data-test="lab-recent-detail">
       <HistoryQuote :session-key="row.key" :limit="3" :reload-key="row.lastActive" />
       <div class="flex items-center gap-1.5">
         <button type="button" class="kt-v2-edge kt-v2-card !rounded-lg h-7 px-2.5 border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5" data-test="lab-recent-view" @click="$emit('view', row)"><span class="i-carbon-view" />{{ t("lab.recentRow.viewHistory") }}</button>
-        <button type="button" class="h-7 px-2.5 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="lab-recent-resume-detail" @click="$emit('resume', row)"><span :class="resuming === row.key ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ resuming === row.key ? resumeLabel(t, resuming) : t("common.resume") }}</button>
+        <button type="button" class="h-7 px-2.5 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="lab-recent-resume-detail" @click="$emit('resume', row)"><span :class="resuming === row.key ? 'i-carbon-renew animate-spin' : row.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === row.key ? resumeLabel(t, resuming) : t(row.live ? "common.open" : "common.resume") }}</button>
       </div>
     </div>
   </div>
@@ -36,7 +36,7 @@ import { useI18n } from "@/utils/i18n"
 /**
  * One saved session in the Recent panel: what it was about (its summary,
  * else its label), a cut-off marker and the title the user gave it, and
- * when; hover offers Resume. Open, it shows the whole summary and quotes the
+ * when; hover offers Resume (Open when the session runs). Open, it shows the whole summary and quotes the
  * latest messages, with View history / Resume.
  */
 const props = defineProps({

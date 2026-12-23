@@ -156,6 +156,7 @@ html.dark .kt-graph-select {
   border-color: var(--kt-color-iolite);
 }
 .kt-graph-chip {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;

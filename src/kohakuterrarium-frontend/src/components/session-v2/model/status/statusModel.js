@@ -6,7 +6,7 @@
 
 import { tabKeyFor } from "../creatureKeys"
 import { visibleChannels } from "../sessionChannels"
-import { creatureStatus, isPrivileged } from "../sessionModel"
+import { creatureState, creatureStatus, isPrivileged } from "../sessionModel"
 
 /** A token count as "950", "12.3K", "400K", "1M", "2.5M". */
 export function formatTokens(n) {
@@ -100,14 +100,21 @@ export function contextRows(
     .sort((a, b) => Number(b.privileged) - Number(a.privileged))
 }
 
+/** The colours of a creature's state in words. */
+export const STATE_TONE = {
+  processing: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
+  idle: "bg-amber/15 text-amber-shadow dark:text-amber-light",
+  stopped: "bg-warm-100 dark:bg-warm-800 text-warm-500",
+}
+
 /**
- * One row per creature, privileged first: {name, key, status, model,
- * tokens, job, homeNode, privileged}. `job` is the newest running job owned
+ * One row per creature, privileged first: {name, key, status, state, model,
+ * tokens, job, homeNode, privileged}. `state` is its `creatureState`; `job` is the newest running job owned
  * by that creature's tab, or null. Store maps are read by chat tab key.
  */
 export function agentRows(
   instance,
-  { tokenUsage = {}, runningJobs = {}, modelByTab = {}, rootName = null } = {},
+  { tokenUsage = {}, runningJobs = {}, modelByTab = {}, processing = {}, rootName = null } = {},
 ) {
   const jobsByTab = new Map()
   for (const [id, job] of Object.entries(runningJobs)) {
@@ -125,6 +132,7 @@ export function agentRows(
         name: c.name,
         key,
         status: creatureStatus(c),
+        state: creatureState(creatureStatus(c), processing[key] || jobsByTab.has(key)),
         model: info.llmName || c.llm_name || info.model || c.model || "",
         tokens: (usage.prompt || 0) + (usage.completion || 0),
         job: jobsByTab.get(key) || null,

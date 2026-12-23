@@ -1,22 +1,24 @@
 /**
- * Panels that also open from the session dock.
+ * Extension panels in the session dock.
  *
- * A ``panel`` declared with ``dock: true`` gets a dock button that opens it as
- * the floating widget, and the widget can be pinned to the side view like the
- * built-in ones. ``dockPanels`` maps the contribution key to its host component.
+ * Every ``panel`` opens as the dock's floating widget and can be pinned to the
+ * side view like the built-in ones. One declared with ``dock: true`` has its own
+ * dock button; the others are in the dock's "More" menu. ``dockPanels`` maps the
+ * contribution key to its host component.
  */
 
 import { markRaw, reactive } from "vue"
 
 export const dockPanels = reactive(new Map())
 
-export function registerDockPanel({ key, label, icon, order, component }) {
+export function registerDockPanel({ key, label, icon, order, component, button = false }) {
   dockPanels.set(key, {
     key,
     label: label || key,
     icon: icon || "i-carbon-apps",
     order: Number.isFinite(order) ? order : 100,
     component: markRaw(component),
+    button,
   })
 }
 
@@ -24,13 +26,9 @@ export function clearDockPanels() {
   dockPanels.clear()
 }
 
-/** Dock panels in display order. */
+/** Every panel in display order; `button` says whether it has its own dock button. */
 export function dockPanelList() {
   return [...dockPanels.values()].sort((a, b) => a.order - b.order)
-}
-
-export function isDockPanel(id) {
-  return dockPanels.has(id)
 }
 
 /** Component of a dock panel, or ``null``. */

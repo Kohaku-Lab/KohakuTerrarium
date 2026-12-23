@@ -10,7 +10,8 @@ a component is defined once. Prop kinds:
 ``enum``    one of the listed strings
 ``var``     name of a ``state`` entry (``bind`` targets)
 ``name``    a message name (``send``)
-``src``     image source: ``data:image/...`` or a same-origin path
+``src``     image source: ``data:image/...`` or the path of an image file
+``file``    path of a data file (CSV, TSV, JSON, JSON Lines)
 ``url``     an outward ``http(s)://`` link, or a ``{{ expr }}`` template
 ``list``    a JSON array, or a ``{{ expr }}`` string that yields one
 ``map``     a JSON object, or a ``{{ expr }}`` string that yields one
@@ -189,8 +190,9 @@ COMPONENTS: dict[str, Component] = {
     "list": Component({"items": Prop("list", required=True), "ordered": Prop("bool")}),
     "table": Component(
         {
-            "columns": Prop("list", required=True),
-            "rows": Prop("list", required=True),
+            "columns": Prop("list"),
+            "rows": Prop("list"),
+            "src": Prop("file"),
             "sortable": Prop("bool"),
             "filter": Prop("bool"),
         }
@@ -208,7 +210,10 @@ COMPONENTS: dict[str, Component] = {
         {
             "kind": Prop("enum", required=True, choices=CHART_KINDS),
             "labels": Prop("list"),
-            "series": Prop("list", required=True),
+            "series": Prop("list"),
+            "src": Prop("file"),
+            "x": Prop("text"),
+            "y": Prop("list"),
             "title": Prop("text"),
             "height": Prop("int", low=80, high=800),
             "min": Prop("num"),

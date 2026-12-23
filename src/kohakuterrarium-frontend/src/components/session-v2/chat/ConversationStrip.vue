@@ -5,8 +5,7 @@
         <span v-if="i > 0 && o.kind !== options[i - 1].kind" class="kt-v2-edge mx-1 h-5 border-l shrink-0" />
         <button class="kt-v2-b h-7 px-3 rounded-full border flex items-center gap-1.5 text-xs shrink-0 transition-colors" :class="o.key === chat.activeTab ? 'bg-iolite/12 border-iolite/50 text-iolite dark:text-iolite-light font-medium' : 'kt-v2-panel kt-v2-line text-warm-600 dark:text-warm-300 hover:border-iolite/40 hover:text-warm-800 dark:hover:text-warm-100'" :title="o.privileged ? `${o.name} · ${t('privileged')}` : o.name" :data-test="`switch-${o.key}`" @click="chat.openTab(o.key)">
           <span v-if="o.kind === 'channel'" class="text-aquamarine">#</span>
-          <span v-else-if="chat.processingByTab[o.key]" class="i-carbon-circle-dash animate-spin text-aquamarine" />
-          <StatusDot v-else :status="o.status" />
+          <CreatureMark v-else :state="creatureState(o.status, isCreatureBusy(chat, o.key))" />
           <InlineName v-if="o.kind === 'creature'" :value="o.name" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
           <InlineName v-else :value="o.name" :disabled="!ctx.canRenameChannel?.(o.channel)" :rename="(name) => ctx.renameChannel(o.channel, name)" />
           <span v-if="o.privileged" class="i-carbon-security text-iolite/80" />
@@ -20,10 +19,10 @@
 <script setup>
 import { computed } from "vue"
 
+import CreatureMark from "@/components/common/CreatureMark.vue"
 import InlineName from "@/components/common/InlineName.vue"
-import StatusDot from "@/components/common/StatusDot.vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { conversationOptions } from "@/components/session-v2/model/sessionModel"
+import { conversationOptions, creatureState, isCreatureBusy } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 
 /**

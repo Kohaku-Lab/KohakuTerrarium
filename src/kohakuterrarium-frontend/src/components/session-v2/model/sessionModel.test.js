@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   MORE_ITEMS,
+  moreItems,
   SESSION_TABS,
   channelMembers,
   conversationOptions,
@@ -121,6 +122,8 @@ describe("dockItems", () => {
   it("keeps agent and channel controls reachable from More", () => {
     const widgets = MORE_ITEMS.filter((i) => i.target === "widget").map((i) => i.id)
     expect(widgets).toEqual(expect.arrayContaining(["usage", "agents", "channels"]))
+    expect(moreItems({ drives: 0 }).map((i) => i.id)).toContain("drives")
+    expect(moreItems({ drives: 2 }).map((i) => i.id)).not.toContain("drives")
   })
 
   it("shows usage first once tokens are spent, labelled and uncounted", () => {
@@ -139,7 +142,7 @@ describe("registries", () => {
     const busy = dockItems({ drives: 1, jobs: 1, artifacts: 1, usage: { tokens: 1, label: "1" } })
     expect(busy.length).toBe(4)
     for (const item of busy) expect(WIDGET_IDS, item.id).toContain(item.id)
-    for (const item of MORE_ITEMS)
+    for (const item of moreItems())
       expect(item.target === "widget" ? WIDGET_IDS : SIDE_KINDS, item.id).toContain(item.id)
     for (const tab of SESSION_TABS.filter((s) => s.id !== "chat")) expect(TAB_IDS).toContain(tab.id)
   })

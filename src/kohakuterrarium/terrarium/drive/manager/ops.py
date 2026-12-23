@@ -402,6 +402,18 @@ class DriveManagerOps:
             return stored
         return self._pending_proposals.get(proposal_id)
 
+    def pending_proposal_id(self, record: DriveRecord) -> str | None:
+        """The newest proposal awaiting approval at the record's current revision."""
+        waiting = [
+            proposal
+            for proposal in self._pending_proposals.values()
+            if proposal.drive_id == record.drive_id
+            and proposal.lifecycle_epoch == record.lifecycle_epoch
+            and proposal.expected_revision == record.revision
+        ]
+        newest = max(waiting, key=lambda proposal: proposal.created_at, default=None)
+        return newest.proposal_id if newest is not None else None
+
     async def approve_proposal(
         self,
         proposal_id: str,

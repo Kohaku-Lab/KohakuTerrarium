@@ -1,4 +1,4 @@
-"""MCP meta-tools: mcp_list, mcp_call, mcp_connect, mcp_disconnect.
+"""MCP meta-tools for discovery, tool calls, resources and connections.
 
 These tools let agents interact with external MCP servers without
 injecting MCP tools directly into the agent's tool list.
@@ -6,6 +6,8 @@ injecting MCP tools directly into the agent's tool list.
 
 import json
 from typing import Any
+
+from pydantic import ValidationError
 
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
@@ -94,6 +96,23 @@ def _server_header(
     return clamp_line(
         f"MCP server: {server_name} ({transport}, {status}, {tool_count} tools)"
     )
+
+
+def _resource_line(resource: dict[str, Any]) -> str:
+    """Render one resource; its URI is never shortened."""
+    line = f"  - {' '.join(resource['uri'].split())}"
+    if resource["template"]:
+        line += " (template)"
+    detail = one_line(resource["description"] or resource["name"])
+    return f"{line} — {detail}" if detail else line
+
+
+def _resource_error(action: str, exc: Exception, **fields: Any) -> ToolResult:
+    """Return a refused request's message as is; log and label other failures."""
+    if isinstance(exc, ValueError) and not isinstance(exc, ValidationError):
+        return ToolResult(error=str(exc))
+    logger.error(f"MCP resource {action} failed", error=str(exc), **fields)
+    return ToolResult(error=f"MCP resource {action} failed: {exc}")
 
 
 @register_builtin("mcp_list")
@@ -428,6 +447,144 @@ class MCPCallTool(BaseTool):
         except Exception as e:
             logger.error("MCP call failed", server=server, tool=tool, error=str(e))
             return ToolResult(error=f"MCP call failed: {e}")
+
+
+@register_builtin("mcp_list_resources")
+class MCPListResourcesTool(BaseTool):
+    """List the resources and resource templates of one MCP server."""
+
+    needs_context = True
+
+    @property
+    def tool_name(self) -> str:
+        return "mcp_list_resources"
+
+    @property
+    def description(self) -> str:
+        return (
+            "List the readable resources of one MCP server. Use it to find the URI of "
+            "live state or documents. Not for tools - use mcp_list."
+        )
+
+    @property
+    def execution_mode(self) -> ExecutionMode:
+        return ExecutionMode.DIRECT
+
+    def get_parameters_schema(self) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "properties": {
+                "server": {
+                    "type": "string",
+                    "description": "MCP server name (see mcp_list).",
+                },
+                "offset": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Pagination offset (default 0).",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "Maximum items to return (default 10, max 50).",
+                },
+            },
+            "required": ["server"],
+        }
+
+    async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
+        try:
+            mgr = _get_mcp_manager(kwargs.get("context"))
+        except RuntimeError as e:
+            return ToolResult(error=str(e))
+
+        server = _str_arg(args.get("server"))
+        if not server:
+            return ToolResult(
+                error="Missing 'server' argument. Specify which MCP server to list."
+            )
+        try:
+            resources = await mgr.list_resources(server)
+        except Exception as e:
+            return _resource_error("list", e, server=server)
+
+        offset, limit = parse_page(args)
+        total = len(resources)
+        page = resources[offset : offset + limit]
+        lines = [
+            clamp_line(f"Resources on MCP server: {server}"),
+            _page_status(total, offset, len(page), "resources"),
+        ]
+        if page:
+            lines.extend(["", *(_resource_line(resource) for resource in page)])
+        next_line = _next_page_line(offset, len(page), total, limit)
+        if next_line:
+            lines.extend(["", next_line])
+        return ToolResult(output="\n".join(lines), exit_code=0)
+
+
+@register_builtin("mcp_read_resource")
+class MCPReadResourceTool(BaseTool):
+    """Read one resource from a connected MCP server."""
+
+    needs_context = True
+
+    @property
+    def tool_name(self) -> str:
+        return "mcp_read_resource"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Read one resource from a connected MCP server by URI. Use it to get live "
+            "state or documents. Not for finding URIs - use mcp_list_resources."
+        )
+
+    @property
+    def execution_mode(self) -> ExecutionMode:
+        return ExecutionMode.DIRECT
+
+    def get_parameters_schema(self) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "properties": {
+                "server": {
+                    "type": "string",
+                    "description": "MCP server name (see mcp_list).",
+                },
+                "uri": {
+                    "type": "string",
+                    "description": (
+                        "Resource URI from mcp_list_resources, with any template "
+                        "{placeholders} filled in."
+                    ),
+                },
+            },
+            "required": ["server", "uri"],
+        }
+
+    async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
+        try:
+            mgr = _get_mcp_manager(kwargs.get("context"))
+        except RuntimeError as e:
+            return ToolResult(error=str(e))
+
+        server = _str_arg(args.get("server"))
+        uri = _str_arg(args.get("uri"))
+        if not server:
+            return ToolResult(
+                error="Missing 'server' argument. Specify which MCP server to read."
+            )
+        if not uri:
+            return ToolResult(
+                error="Missing 'uri' argument. Specify which resource to read."
+            )
+        try:
+            content = await mgr.read_resource(server, uri)
+        except Exception as e:
+            return _resource_error("read", e, server=server, uri=uri)
+        return ToolResult(output=content, exit_code=0)
 
 
 @register_builtin("mcp_connect")

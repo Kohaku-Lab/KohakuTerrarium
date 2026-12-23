@@ -7,7 +7,12 @@ import {
   meetsDensity,
   useDensity,
 } from "./useDensity.js"
-import { _resetUIPrefsForTests } from "@/utils/uiPrefs"
+import { settingsAPI } from "@/utils/api"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/utils/uiPrefs"
+
+vi.mock("@/utils/api", () => ({
+  settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn(async () => ({ values: {} })) },
+}))
 
 let storage
 
@@ -18,6 +23,9 @@ function setViewportWidth(w) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers()
+  settingsAPI.updateUIPrefs.mockClear()
+  settingsAPI.getUIPrefs.mockResolvedValue({ values: {} })
   storage = new Map()
   vi.stubGlobal("localStorage", {
     getItem: (key) => (storage.has(key) ? storage.get(key) : null),
@@ -31,6 +39,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   _resetUIPrefsForTests()
   setViewportWidth(1400)
@@ -80,6 +89,22 @@ describe("useDensity", () => {
     const { density, setOverride } = useDensity()
     setOverride("nonsense")
     expect(density.value).toBe("compact")
+  })
+
+  it("remembers a pin in this browser and tells the server nothing", () => {
+    setViewportWidth(500)
+    useDensity().setOverride("regular")
+    _resetDensityForTests()
+    expect(useDensity().density.value).toBe("regular")
+    vi.advanceTimersByTime(60000)
+    expect(settingsAPI.updateUIPrefs).not.toHaveBeenCalled()
+  })
+
+  it("does not take over a pin another device stored on the server", async () => {
+    settingsAPI.getUIPrefs.mockResolvedValue({ values: { "kt-density-override": "regular" } })
+    await ensureUIPrefsLoaded()
+    setViewportWidth(500)
+    expect(useDensity().density.value).toBe("compact")
   })
 
   it("updates reactively on resize", () => {

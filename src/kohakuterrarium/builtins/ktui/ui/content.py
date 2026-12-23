@@ -17,6 +17,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.fallback import node_text
 from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
+from kohakuterrarium.builtins.kt_ui.shapes import is_safe_src
 from kohakuterrarium.builtins.kt_ui.values import to_display
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
@@ -181,7 +182,11 @@ def _code(parent: Slot, node: dict, scope: dict) -> None:
 
 
 def _picture(parent: Slot, src: str, caption: str) -> None:
-    """An image (or what stands for one that cannot be drawn) over its caption."""
+    """An image (or what stands for one that cannot be drawn) over its caption. A source
+    that is not a data URL or a local file is named, never opened."""
+    if not is_safe_src(src):
+        parent.add(Text(f"[image: {caption or src}]"))
+        return
     box = parent.add(Stack(gap=0))
     for child in image_cell(src, caption).children:
         box.add(child)

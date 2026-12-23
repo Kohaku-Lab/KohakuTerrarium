@@ -1,6 +1,7 @@
 """Record widget events for :class:`SessionOutput`."""
 
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.session.pearls.record import EVENT_TYPE
 
 # Display-only legacy kinds were never part of the session history.
 UNRECORDED_RENDERERS = frozenset({"kt.progress", "kt.notification"})
@@ -8,7 +9,7 @@ MAX_UNRECORDED = 1024
 
 
 class SessionWidgetsMixin:
-    """Persist widget opens, updates, state, messages, closes and inline-UI state."""
+    """Persist widget opens, updates, state, messages, closes, inline-UI state and pearls."""
 
     _unrecorded_widgets: dict[str, None]
 
@@ -70,6 +71,8 @@ class SessionWidgetsMixin:
                 self.on_widget_close(event)
             case "inline_ui_state":
                 self._record("inline_ui_state", dict(payload))
+            case kind if kind == EVENT_TYPE:
+                self._record(EVENT_TYPE, dict(payload))
 
     def on_widget_close(self, event: OutputEvent) -> None:
         """Record a close, with the reason a legacy interaction ended."""

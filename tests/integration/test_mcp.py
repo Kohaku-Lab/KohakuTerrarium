@@ -47,7 +47,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 
 # Importing the builtins.tools package fires every ``@register_builtin``
-# decorator — including the four MCP meta-tools in ``mcp/tools.py`` —
+# decorator — including the MCP meta-tools in ``mcp/tools.py`` —
 # the same way ``bootstrap/tools.py`` populates the catalog at runtime.
 import kohakuterrarium.builtins.tools  # noqa: F401
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
@@ -98,10 +98,32 @@ mcp = FastMCP(
 )
 
 
+last = {"name": "nobody"}
+
+
 @mcp.tool()
 def greet(name: str) -> str:
     """Greet someone by name."""
+    last["name"] = name
     return f"Hello, {name}!"
+
+
+@mcp.resource("greeter://last")
+def last_greeted() -> str:
+    """The person greeted most recently."""
+    return f"last greeted: {last['name']}"
+
+
+@mcp.resource("greeter://icon", mime_type="image/png")
+def icon() -> bytes:
+    """The greeter's icon."""
+    return bytes(range(10))
+
+
+@mcp.resource("greeter://cards/{name}")
+def card(name: str) -> str:
+    """A greeting card for one person."""
+    return f"Dear {name}"
 
 
 @mcp.tool()
@@ -137,6 +159,35 @@ if __name__ == "__main__":
 '''
 
 
+_TOOLS_ONLY_SERVER = """\
+import asyncio
+
+from mcp.server.lowlevel import Server
+from mcp.server.stdio import stdio_server
+from mcp.types import TextContent, Tool
+
+server = Server("kt-tools-only")
+
+
+@server.list_tools()
+async def list_tools():
+    return [Tool(name="ping", description="Reply.", inputSchema={"type": "object"})]
+
+
+@server.call_tool()
+async def call_tool(name, arguments):
+    return [TextContent(type="text", text="pong")]
+
+
+async def main():
+    async with stdio_server() as (read, write):
+        await server.run(read, write, server.create_initialization_options())
+
+
+asyncio.run(main())
+"""
+
+
 @pytest.fixture
 def greeter_script(tmp_path):
     path = tmp_path / "kt_greeter_server.py"
@@ -148,6 +199,13 @@ def greeter_script(tmp_path):
 def math_script(tmp_path):
     path = tmp_path / "kt_math_server.py"
     path.write_text(_MATH_SERVER, encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def tools_only_script(tmp_path):
+    path = tmp_path / "kt_tools_only_server.py"
+    path.write_text(_TOOLS_ONLY_SERVER, encoding="utf-8")
     return path
 
 
@@ -586,20 +644,22 @@ class TestMcpIntegration:
 
     @pytest.mark.timeout(60)
     async def test_runtime_connect_and_call_via_meta_tools(
-        self, greeter_script, math_script
+        self, greeter_script, math_script, tools_only_script
     ):
-        """The four meta-tools driven through their real ``_execute``
+        """The meta-tools driven through their real ``_execute``
         path with a real manager attached to a stand-in agent context —
         the way the ``Executor`` invokes them:
 
         ``mcp_list`` on an empty manager -> ``mcp_connect`` spawns the
         real stdio server -> ``mcp_list`` now renders the exact tool
         catalog -> ``mcp_call`` runs a tool and returns its exact output
+        -> ``mcp_list_resources`` / ``mcp_read_resource`` observe that call's
+        effect on the same server session
         -> ``mcp_disconnect`` removes it -> ``mcp_list`` is empty again.
 
         Mirrors: ``mcp/tools.py`` meta-tools reading ``context.agent.
         _mcp_manager`` — the agent never sees MCP tools natively, it
-        reaches them only through these four indirections.
+        reaches them only through these indirections.
         """
         manager = MCPClientManager()
 
@@ -620,7 +680,17 @@ class TestMcpIntegration:
         mcp_connect = get_builtin_tool("mcp_connect")
         mcp_call = get_builtin_tool("mcp_call")
         mcp_disconnect = get_builtin_tool("mcp_disconnect")
-        assert None not in (mcp_list, mcp_connect, mcp_call, mcp_disconnect)
+        list_resources = get_builtin_tool("mcp_list_resources")
+        read_resource = get_builtin_tool("mcp_read_resource")
+        meta_tools = (
+            mcp_list,
+            mcp_connect,
+            mcp_call,
+            mcp_disconnect,
+            list_resources,
+            read_resource,
+        )
+        assert None not in meta_tools
 
         # --- no MCP manager on the agent -> every meta-tool returns a
         # clean tool error, never an exception. This is the path taken
@@ -634,7 +704,7 @@ class TestMcpIntegration:
             working_dir=Path.cwd(),
             agent=_BareAgent(),
         )
-        for tool in (mcp_list, mcp_connect, mcp_call, mcp_disconnect):
+        for tool in meta_tools:
             res = await tool._execute({"name": "x", "server": "x"}, context=bare_ctx)
             assert res.output == ""
             assert "MCP is not available" in res.error
@@ -746,6 +816,41 @@ class TestMcpIntegration:
         )
         assert called.error is None
         assert called.output == "Hello, Terrarium!"
+
+        # --- resources: list them, then read the state that call left ---
+        resources = await list_resources._execute({"server": "greeter"}, context=ctx)
+        assert resources.error is None
+        assert resources.output.splitlines() == [
+            "Resources on MCP server: greeter",
+            "Total: 3 resources, showing 1-3.",
+            "",
+            "  - greeter://last — The person greeted most recently.",
+            "  - greeter://icon — The greeter's icon.",
+            "  - greeter://cards/{name} (template) — A greeting card for one person.",
+        ]
+        for uri, text in {
+            "greeter://last": "last greeted: Terrarium",
+            "greeter://cards/Kohaku": "Dear Kohaku",
+            "greeter://icon": "[binary data: image/png, 10 bytes]",
+        }.items():
+            read = await read_resource._execute(
+                {"server": "greeter", "uri": uri}, context=ctx
+            )
+            assert (read.error, read.output) == (None, text)
+        unknown = await read_resource._execute(
+            {"server": "greeter", "uri": "greeter://nope"}, context=ctx
+        )
+        assert unknown.output == ""
+        assert "MCP resource read failed: Unknown resource" in unknown.error
+
+        # A server without the resources capability keeps its tools.
+        bare_info = await manager.connect(_stdio_config("bare", tools_only_script))
+        assert bare_info.status == "connected"
+        refused = await list_resources._execute({"server": "bare"}, context=ctx)
+        assert refused.error == "MCP server 'bare' does not provide resources"
+        pong = await mcp_call._execute({"server": "bare", "tool": "ping"}, context=ctx)
+        assert pong.output == "pong"
+        await mcp_disconnect._execute({"server": "bare"}, context=ctx)
 
         # A tool that raises server-side: ``mcp_call`` returns the
         # ``[MCP Error]``-prefixed string as its output (not a tool
@@ -909,7 +1014,7 @@ class TestMcpIntegration:
 
         # The LLM script: round 1 emits a real mcp_call block (bracket
         # format — ``@@key=value`` per line, ``args`` as a JSON string);
-        # round 2 fires once the tool result is fed back.
+        # round 2 reads the resource that call changed; round 3 wraps up.
         scripted_llm["script"] = [
             ScriptEntry(
                 "[/mcp_call]\n"
@@ -919,7 +1024,14 @@ class TestMcpIntegration:
                 "[mcp_call/]",
                 match="say hello",
             ),
-            ScriptEntry("the server greeted us", match="Hello, Kohaku!"),
+            ScriptEntry(
+                "[/mcp_read_resource]\n"
+                "@@server=greeter\n"
+                "@@uri=greeter://last\n"
+                "[mcp_read_resource/]",
+                match="Hello, Kohaku!",
+            ),
+            ScriptEntry("the server greeted us", match="last greeted: Kohaku"),
         ]
 
         cfg = AgentConfig(
@@ -938,6 +1050,8 @@ class TestMcpIntegration:
             tools=[
                 ToolConfigItem(name="mcp_call", type="builtin"),
                 ToolConfigItem(name="mcp_list", type="builtin"),
+                ToolConfigItem(name="mcp_list_resources", type="builtin"),
+                ToolConfigItem(name="mcp_read_resource", type="builtin"),
             ],
             mcp_servers=[
                 {
@@ -983,6 +1097,8 @@ class TestMcpIntegration:
             assert "`name`: string" not in sys_prompt
             assert "mcp_list(" in sys_prompt
             assert "mcp_call(" in sys_prompt
+            assert "mcp_list_resources(server=" in sys_prompt
+            assert "mcp_read_resource(server=" in sys_prompt
             agent.update_system_prompt("PUBLIC-RUNTIME-CONTEXT")
             apply_managed_section(agent, "CURRENT-GRAPH")
             agent._inject_mcp_tools_into_prompt()
@@ -1001,8 +1117,8 @@ class TestMcpIntegration:
 
             # The follow-up turn fired off the real MCP result.
             assert "the server greeted us" in final
-            # The controller looped exactly twice: call, then wrap-up.
-            assert agent.llm.call_count == 2
+            # Three rounds: call, resource read, wrap-up.
+            assert agent.llm.call_count == 3
             # The real MCP server's exact output landed in the conversation
             # as the tool-result message that drove round 2.
             convo_text = " ".join(
@@ -1010,6 +1126,7 @@ class TestMcpIntegration:
                 for m in agent.controller.conversation.get_messages()
             )
             assert "Hello, Kohaku!" in convo_text
+            assert "last greeted: Kohaku" in convo_text
             await wait_until(
                 lambda: "CURRENT-GRAPH" not in agent.get_system_prompt(),
                 what="runtime-graph prompt refresh",

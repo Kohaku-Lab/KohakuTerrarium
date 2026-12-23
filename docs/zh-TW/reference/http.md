@@ -381,7 +381,11 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 對話欄：正在執行的 runtime，加上仍標記為開啟的已存對話。回傳 JSON 陣列；每列有
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
-（`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同）。
+（`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同）。執行中的列另有 `turn`（`state`、
+`started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
+`null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
+`creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
+最多 200 個字元）。所列是該生物最早的一個未答問題，`count` 是它未答問題的總數。
 
 ### `DELETE /api/sessions/{session_name}`
 
@@ -477,6 +481,26 @@ job 不存在時回傳 404。
 
 ---
 
+### 珍珠：creature 做出來的東西，帶版本
+
+珍珠是 creature 做的網頁（`show_app`）或圖片（`canvas_image`）。每次改動都是一個
+版本，保存在工作階段裡。基礎路徑是
+`/api/sessions/{session_id}/creatures/{creature_id}/pearls`。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。creature 沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 creature 目前選取的分支。 |
+| `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`。 |
+| `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
+| `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
+
+版本包含 `version_id`、`number`、`title`、`media_type`、`size`、`made_by`
+（`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
+`replaced`、`updated`、`data` 或 `restored`）。未知版本回傳 `404`。每有新版本，
+已連線的用戶端會收到一個 `pearl_version` 訊框。
+
+---
+
 ## 專案 (Projects)
 
 專案是某個節點上的一個工作資料夾。工作階段屬於最深的那個專案：專案資料夾等於工作
@@ -564,7 +588,8 @@ Body 與語義：
   配不同內容也是 `409`。
 - detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
   + 衍生的 `availability`/`durability` + 按 actor 限定的
-  `allowed_actions`）。
+  `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
+  提案，沒有則為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
   審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然後用那個 `proposal_id` 呼叫 `approve`。
@@ -620,9 +645,21 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 讀一個文字檔。
 
-- Query 參數：`path` (必填)。
+- Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
 - 錯誤：binary 檔、權限不足 → `400`；不存在 → `404`。
+
+提供 `session` 與 `creature` 時，讀取範圍限於該 creature：`path` 可以相對於其工作目錄，
+也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）一律拒絕。
+creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶 `{"code", "detail"}`：
+`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台機器上）→ `409`；
+`too_large`（超過 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+
+### `GET /api/files/raw`
+
+傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB。
+回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
+限定範圍時 HTML 以 `text/plain` 傳回。
 
 ### `POST /api/files/write`
 
@@ -916,6 +953,17 @@ Response：`{"status": "removed", "name"}`。
 - `{"type": "ready", "root"}`：watcher 已啟動。
 - `{"type": "change", "changes": [{"path", "abs_path", "action": "added"|"modified"|"deleted"}]}`：每秒批次一次。隱藏 / 被忽略的資料夾 (`.git`、`node_modules`、`__pycache__`、`.venv`、`.mypy_cache` 等) 會被過濾。
 - `{"type": "error", "text"}`。
+
+### `WS /ws/changes`
+
+告知頁面所顯示的某個清單已變化，頁面隨後重新請求對應的一般路由，不必輪詢。不傳送任何內容。
+
+- 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
+  `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
+  `session:<id>`、`drives:<id>`。未知的 kind 不會出現在回應中。
+- 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
+  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
+- 清單以連線使用者的身分讀取，存取範圍與各路由相同。
 
 ### `WS /ws/logs`
 
