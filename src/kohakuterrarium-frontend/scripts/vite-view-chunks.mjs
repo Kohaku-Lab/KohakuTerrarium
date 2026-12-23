@@ -40,6 +40,12 @@ const SOON_ROOTS = [
 
 const DIALOGS = ["/src/design/dialog/laterDialogs.js"]
 
+/** What is on the screen first, by its paths under `src`. */
+export const FIRST_SCREEN = [
+  "/main.js",
+  ...[...TOUCH_ROOTS, ...SOON_ROOTS].map((root) => root.slice(4)),
+]
+
 const UTILITIES = ["uno.css", "/src/style.css", "/src/print.css"]
 
 /** Where the lazily opened views are declared; their styles belong before the utilities. */

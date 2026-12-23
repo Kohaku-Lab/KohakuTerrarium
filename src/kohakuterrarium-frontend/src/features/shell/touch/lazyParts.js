@@ -6,11 +6,12 @@ import { lazyView, loadView } from "@/platform/pageVersion/lazyView"
 
 const isTouch = () => useShellKind().compact.value
 const lazyPart = (loader) => lazyView(loader, { prefetch: isTouch })
+const firstPart = (loader) => lazyView(loader, { prefetch: isTouch, early: true })
 const lazySheet = (loader, frameProps) =>
   lazyView(loader, { prefetch: isTouch, frame: AppSheet, frameProps })
 
-export const TouchShell = lazyPart(() => import("@/features/shell/touch/TouchShell.vue"))
-export const LabTouch = lazyPart(() => import("@/features/lab/touch/LabTouch.vue"))
+export const TouchShell = firstPart(() => import("@/features/shell/touch/TouchShell.vue"))
+export const LabTouch = firstPart(() => import("@/features/lab/touch/LabTouch.vue"))
 export const FolderSheet = lazySheet(
   () => import("@/features/shell/newSession/touch/FolderSheet.vue"),
   { full: true, depth: 2 },

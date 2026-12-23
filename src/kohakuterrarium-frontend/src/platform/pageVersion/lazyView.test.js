@@ -5,7 +5,11 @@ import { h } from "vue"
 const page = (view) => mount({ render: () => h("div", h(view)) })
 const text = (word) => ({ default: { render: () => h("p", word) } })
 
-const { partFailed } = vi.hoisted(() => ({ partFailed: vi.fn() }))
+const { partFailed, loadLaterTexts } = vi.hoisted(() => ({
+  partFailed: vi.fn(),
+  loadLaterTexts: vi.fn(),
+}))
+vi.mock("@/platform/i18n/locales", () => ({ loadLaterTexts, messages: { en: {} } }))
 vi.mock("@/platform/pageVersion/pageVersion", () => ({ partFailed }))
 vi.mock("@/platform/pageVersion/MissingPart.vue", () => ({
   default: { template: "<p>missing</p>", render: () => "missing" },
@@ -18,6 +22,7 @@ let lazy
 beforeEach(async () => {
   vi.resetModules()
   partFailed.mockReset().mockResolvedValue(false)
+  loadLaterTexts.mockReset().mockResolvedValue()
   lazy = await import("./lazyView")
   vi.stubGlobal("requestIdleCallback", (run) => setTimeout(run, 0))
 })
@@ -35,6 +40,18 @@ describe("lazy views", () => {
     const shown = page(view)
     await flushPromises()
     expect(shown.text()).toBe("chat")
+  })
+
+  it("draws a view once its texts are here, and a part of the first screen without them", async () => {
+    let arrive
+    loadLaterTexts.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+    const late = page(lazy.lazyView(async () => text("settings")))
+    const early = page(lazy.lazyView(async () => text("lab"), { early: true }))
+    await flushPromises()
+    expect([late.text(), early.text()]).toEqual(["", "lab"])
+    arrive()
+    await flushPromises()
+    expect(late.text()).toBe("settings")
   })
 
   it("draws nothing in place of a quiet view that cannot load", async () => {

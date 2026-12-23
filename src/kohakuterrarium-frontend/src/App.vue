@@ -83,7 +83,7 @@ import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 
-const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
+const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, quiet: true })
 const PointLayer = lazyView(() => import("@/features/pointing/PointLayer.vue"), { quiet: true })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))

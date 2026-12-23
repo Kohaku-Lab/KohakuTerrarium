@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { computed } from "vue"
 
 import core from "@/features/session/model/strings/core"
 
@@ -8,11 +9,23 @@ import pearls from "./locales/pearls"
 import remote from "./locales/settings/remote"
 import zhTW from "./locales/zh-TW"
 
+// The texts of the build: those the first screen can ask for, and all others.
+const { others } = vi.hoisted(() => ({ others: { load: null } }))
+vi.mock("virtual:kt-texts/later", async (original) => {
+  const whole = (await original()).default
+  const rest = (locale) => async () => {
+    const [texts] = await Promise.all([whole[locale](), others.load?.()])
+    return { ...texts, app: { ...texts.app, "test.later": `later in ${locale}` } }
+  }
+  return { default: Object.fromEntries(Object.keys(whole).map((one) => [one, rest(one)])) }
+})
+
 // Fresh modules: the test setup loads every language into the shared ones.
 let locales, store, translate, v2
 beforeEach(async () => {
   vi.resetModules()
   localStorage.clear()
+  others.load = null
   setActivePinia(createPinia())
   locales = await import("./locales")
   store = await import("@/platform/i18n/locale")
@@ -48,11 +61,11 @@ describe("languages on demand", () => {
     expect(translate("de", key)).toBe(remote.de[key])
   })
 
-  it("loads the session shell's texts with the same language", async () => {
+  it("brings the session shell's texts with the first view that opens", async () => {
     const key = someKey(core["zh-TW"])
     expect(Object.keys(v2.V2_STRINGS)).toEqual(["en"])
     expect(v2.translate("zh-TW", key)).toBe(core.en[key])
-    await locales.loadLocale("zh-TW")
+    await Promise.all([locales.loadLaterTexts(), locales.loadLocale("zh-TW")])
     expect(v2.translate("zh-TW", key)).toBe(core["zh-TW"][key])
     expect(Object.keys(v2.V2_STRINGS).sort()).toEqual(["en", "zh-TW"])
   })
@@ -68,10 +81,30 @@ describe("languages on demand", () => {
   it("never shows a key while the language changes", async () => {
     const key = someKey(core.ja)
     const locale = store.useLocaleStore()
+    await locales.loadLaterTexts()
     const switched = locale.setLocale("ja")
     expect(v2.translate(locale.locale, key)).toBe(core.en[key])
     await switched
     expect(v2.translate(locale.locale, key)).toBe(core.ja[key])
+    expect(translate("ja", "test.later")).toBe("later in ja")
+  })
+
+  it("draws a text again that was asked for before it came", async () => {
+    let arrive
+    others.load = () => new Promise((resolve) => (arrive = resolve))
+    const shown = computed(() => translate("en", "test.later"))
+    expect(shown.value).toBe("test.later")
+    await vi.waitFor(() => expect(arrive).toBeTruthy())
+    arrive()
+    await vi.waitFor(() => expect(shown.value).toBe("later in en"))
+  })
+
+  it("tries again when the other texts could not be loaded", async () => {
+    others.load = () => Promise.reject(new Error("no line"))
+    await expect(locales.loadLaterTexts()).rejects.toThrow("no line")
+    others.load = null
+    await locales.loadLaterTexts()
+    expect(translate("en", "test.later")).toBe("later in en")
   })
 
   it("loads the remembered language before the first screen", async () => {

@@ -3,13 +3,14 @@
  *
  * `lazyView` wraps a dynamic import. `prefetchViews` loads every one while the
  * page is idle, so a view opened later draws at once, as if it had been part
- * of the first load. `loadView` loads one now. A view that takes long shows that
+ * of the first load. A view comes with all texts. `loadView` loads one now. A view that takes long shows that
  * it loads, and one that cannot load says so.
  */
 
 import { defineAsyncComponent, h } from "vue"
 
 import LoadingPart from "@/platform/pageVersion/LoadingPart.vue"
+import { loadLaterTexts } from "@/platform/i18n/locales"
 import MissingPart from "@/platform/pageVersion/MissingPart.vue"
 import { partFailed } from "@/platform/pageVersion/pageVersion"
 
@@ -35,17 +36,18 @@ const framed = (part, frame, frameProps) =>
 
 /**
  * @param {() => Promise<{default: object}>} loader  dynamic import of the component
- * @param {{prefetch?: boolean | (() => boolean), quiet?: boolean, frame?: object, frameProps?: object}} [opts]  whether `prefetchViews`
- *   loads it, asked at that time; `false` for a large library few pages open. `frame` is the page
+ * @param {{prefetch?: boolean | (() => boolean), early?: boolean, quiet?: boolean, frame?: object, frameProps?: object}} [opts]  whether `prefetchViews`
+ *   loads it, asked at that time; `false` for a large library few pages open. `early` is for a
+ *   part of the first screen (`FIRST_SCREEN` in `vite-view-chunks.mjs`), whose texts are here. `frame` is the page
  *   or sheet the view brings along, drawn around what stands in for it. `quiet` draws nothing in
  *   its place, for a part that is mostly invisible
  */
 export function lazyView(
   loader,
-  { prefetch = true, quiet = false, frame = null, frameProps = {} } = {},
+  { prefetch = true, early = false, quiet = false, frame = null, frameProps = {} } = {},
 ) {
   const view = defineAsyncComponent({
-    loader: async () => (await loader()).default,
+    loader: async () => (await Promise.all([loader(), early || loadLaterTexts()]))[0].default,
     delay: LOADING_AFTER_MS,
     loadingComponent: quiet ? Nothing : framed(LoadingPart, frame, frameProps),
     errorComponent: quiet ? Nothing : framed(MissingPart, frame, frameProps),

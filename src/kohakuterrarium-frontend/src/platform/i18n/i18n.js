@@ -1,7 +1,7 @@
 import { computed } from "vue"
 
 import { useLocaleStore } from "@/platform/i18n/locale"
-import { messages } from "@/platform/i18n/locales"
+import { loadLaterTexts, messages, textsComplete } from "@/platform/i18n/locales"
 
 function interpolate(text, params = {}) {
   return String(text).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? `{${name}}`))
@@ -9,7 +9,10 @@ function interpolate(text, params = {}) {
 
 function resolveMessage(locale, key) {
   const table = messages[locale] || messages.en
-  return table[key] ?? messages.en[key]
+  const message = table[key] ?? messages.en[key]
+  // Reading whether they are complete draws the text again once they are.
+  if (message == null && !textsComplete()) loadLaterTexts().catch(() => {})
+  return message
 }
 
 export function translate(locale, key, params = {}) {
