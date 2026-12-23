@@ -66,6 +66,7 @@ FOR_USERS = {
     # A session, project or saved session the caller names.
     "/api/sessions/": "session",
     "/api/persistence/": "session",
+    "/api/pearls/": "session",
     "/api/projects": "session",
     "/api/projects/": "session",
     "/ws/files/": "session",

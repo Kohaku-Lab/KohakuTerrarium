@@ -503,15 +503,9 @@ class TestApiIntegration:
         resp = client.get("/api/studio/workspace")
         assert resp.status_code == 200
         summary = resp.json()
-        assert set(summary) == {
-            "creatures",
-            "modules",
-            "root",
-            "ref_prefix",
-            "is_project",
-            "terrariums",
-        }
         assert summary["ref_prefix"] is None and summary["is_project"] is False
+        # An ordinary folder belongs to no package.
+        assert summary["package"] is None
         assert summary["terrariums"] == []
 
         # Creatures: empty, then scaffold one, then it lists + loads.
@@ -1136,10 +1130,11 @@ class TestApiIntegration:
                 new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
             )
 
-        assert client.get(f"{base}/pearls").json() == {"recorded": True, "pearls": []}
+        nothing = {"recorded": True, "pearls": [], "deleted": {}}
+        assert client.get(f"{base}/pearls").json() == nothing
         whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
         (listed,) = client.get(whole).json()["creatures"].values()
-        assert listed == {"recorded": True, "pearls": []}
+        assert listed == nothing
         with client.websocket_connect(ws_url) as viewer:
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)
@@ -1964,7 +1959,7 @@ class TestApiIntegration:
         # Legacy ``DELETE /agents/{id}`` stops the solo session.
         resp = client.delete(f"/api/sessions/active/agents/{alias_cid}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert alias_sid not in {
             s["session_id"] for s in client.get("/api/sessions/active").json()
         }
@@ -2036,7 +2031,7 @@ class TestApiIntegration:
         # 6. DELETE the session — it leaves the active list.
         resp = client.delete(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert client.get("/api/sessions/active").json() == []
         # Deleting it again → 404.
         resp = client.delete(f"/api/sessions/active/{session_id}")

@@ -17,10 +17,12 @@ from kohakuterrarium.terrarium.multi_node.group.node import CHANGE
 from kohakuterrarium.terrarium.multi_node.group.settle import Settled, as_known, settle
 from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
+from kohakuterrarium.terrarium.multi_node.stopped_sessions import keep_running
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.changes import (
     HOLDS,
+    SESSION_STOPS,
     TAKES_BACK,
     ChangeRefused,
     pick_messages,
@@ -79,12 +81,16 @@ class ClusterChanges:
                 notes.withdraw(creature_id)
                 return done
         noted = notes.held_back(member.graph_id).get(creature_id)
+        if noted in SESSION_STOPS and action == "start":
+            keep_running(self._service, member.graph_id)
+            notes.withdraw(creature_id)
+            return {"taken_back": noted, "creature_id": creature_id}
         if noted in TAKES_BACK.get(action, ()):
             notes.withdraw(creature_id)
             return {"taken_back": noted, "creature_id": creature_id}
         if action not in HOLDS:
             raise ChangeRefused(self.out_of_reach([member]))
-        if noted in ("stop", "kill"):
+        if noted in ("stop", "kill", *SESSION_STOPS):
             raise ChangeRefused(f"creature {member.name!r} is not running")
         if noted == action:
             raise ChangeRefused(f"creature {member.name!r} is already paused")

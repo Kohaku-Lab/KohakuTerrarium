@@ -5,6 +5,8 @@
 
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
@@ -14,6 +16,7 @@ export function useSessionActions() {
   const { t } = useI18n()
   const tabs = useTabsStore()
   const live = useGraphLiveStore()
+  const sayWhatWaits = useWaitingToast()
 
   function openChat(session) {
     tabs.openSurface(session.id, "chat", { config_name: session.name })
@@ -38,7 +41,9 @@ export function useSessionActions() {
       return
     }
     try {
-      await sessionAPI.stopActive(session.id)
+      const stopped = await sessionAPI.stopActive(session.id)
+      sayWhatWaits(stopped?.waiting, "machine.stoppedLater")
+      if (stopped?.waiting?.length) void useClusterStore().refreshAway()
       await live.refresh()
     } catch (err) {
       ElMessage.error(err?.response?.data?.detail || err?.message || String(err))

@@ -5,7 +5,7 @@
            ``$event.stopPropagation()`` on each button so clicking
            Update / Uninstall doesn't also toggle the expand state. -->
       <template #title>
-        <div class="flex items-center gap-2 w-full pr-2 max-sm:flex-wrap max-sm:gap-y-0">
+        <div class="flex items-center gap-2 w-full pr-2 max-sm:gap-y-0" :class="pkg.editable ? '' : 'max-sm:flex-wrap'">
           <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-gradient-to-br" :class="gradientFor(pkg)">
             <span class="i-carbon-cube text-white text-[12px]" aria-hidden="true" />
           </div>
@@ -31,7 +31,7 @@
             </span>
           </div>
 
-          <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0 max-sm:w-full max-sm:pl-7" @click.stop>
+          <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'max-sm:w-full max-sm:pl-7'" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
             <button v-if="pkg.editable && !compact" type="button" class="btn-ghost !text-[12px]" data-test="open-studio" @click="$emit('open-studio', pkg)">
               <span class="i-carbon-tool-box text-[12px] mr-1" />
@@ -40,7 +40,7 @@
             <button v-if="!pkg.editable" type="button" class="btn-ghost !text-[12px]" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
               <span class="i-carbon-edit text-[12px]" />
             </button>
-            <button v-if="canUpdate(pkg)" type="button" class="btn-primary !py-0.5 !px-1.5 !text-[12px]" :disabled="updatingSet.has(pkg.name)" :title="latestFor(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
+            <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !text-[12px]" :disabled="updatingSet.has(pkg.name)" :title="latestFor(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
               <span :class="updatingSet.has(pkg.name) ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="text-[12px] mr-1" />
               {{ t("library.update") }}
             </button>

@@ -80,13 +80,16 @@ async def _run_lifecycle_action(
     session_dir: Path,
     *,
     verb: str,
-) -> None:
-    """Serialize active stop/end with saved-session resume and rail end."""
+) -> list[dict[str, str]]:
+    """Serialize active stop/end with saved-session resume and rail end.
+
+    Returns the parts of the session that stop once their machine is back.
+    """
     conversation_id = await _runtime_conversation_id(service, session_id)
     key = conversation_coordination_key(conversation_id, session_dir)
     action = lifecycle.end_session if verb == "end" else lifecycle.stop_session
     try:
-        await resume_coordinator.run(
+        return await resume_coordinator.run(
             key,
             lambda: action(service, session_id),
             intent=f"{verb}:{conversation_id}",
@@ -296,7 +299,7 @@ async def stop_creature_by_id(
     if sid is None:
         raise HTTPException(404, f"Agent not found: {creature_id}")
     try:
-        await _run_lifecycle_action(
+        waiting = await _run_lifecycle_action(
             service,
             sid,
             session_dir,
@@ -304,7 +307,7 @@ async def stop_creature_by_id(
         )
     except KeyError as e:
         raise HTTPException(404, error_text(e))
-    return {"status": "stopped"}
+    return {"status": "stopped", "waiting": waiting}
 
 
 @router.delete("/terrariums/{session_id}")
@@ -315,7 +318,7 @@ async def stop_terrarium_session(
     session_dir: Path = Depends(resolve_request_session_dir),
 ):
     try:
-        await _run_lifecycle_action(
+        waiting = await _run_lifecycle_action(
             service,
             session_id,
             session_dir,
@@ -323,7 +326,7 @@ async def stop_terrarium_session(
         )
     except KeyError as e:
         raise HTTPException(404, error_text(e))
-    return {"status": "stopped"}
+    return {"status": "stopped", "waiting": waiting}
 
 
 @router.get("/agents")
@@ -424,13 +427,13 @@ async def end_active_session(
 ):
     """Explicitly end a conversation and remove its runtime."""
     try:
-        await _run_lifecycle_action(
+        waiting = await _run_lifecycle_action(
             service,
             session_id,
             session_dir,
             verb="end",
         )
-        return {"status": "ended"}
+        return {"status": "ended", "waiting": waiting}
     except KeyError as e:
         raise HTTPException(404, error_text(e))
 
@@ -442,16 +445,26 @@ async def stop_active_session(
     service: TerrariumService = Depends(get_service),
     session_dir: Path = Depends(resolve_request_session_dir),
 ):
+    """Stop a session. ``waiting`` names its parts on machines that are away: they stop
+    once their machine is back."""
     try:
-        await _run_lifecycle_action(
+        waiting = await _run_lifecycle_action(
             service,
             session_id,
             session_dir,
             verb="stop",
         )
-        return {"status": "stopped"}
+        return {"status": "stopped", "waiting": waiting}
     except KeyError as e:
         raise HTTPException(404, error_text(e))
+
+
+@router.post("/{session_id}/keep")
+async def keep_active_session(
+    session_id: str, service: TerrariumService = Depends(get_service)
+):
+    """Take back that a session stops or ends once its machine is back."""
+    return {"kept": lifecycle.keep_session(service, session_id)}
 
 
 @router.get("/{session_id}/creatures")

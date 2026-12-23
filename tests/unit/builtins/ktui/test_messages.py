@@ -5,8 +5,10 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium import Terrarium
+from kohakuterrarium.builtins.ktui.absence import Absence
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.view_state import Message
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import EventNotice
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -75,6 +77,31 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         # Drawing the transcript again is no new use of tokens.
         used = entry.view.usage
         assert (used.tokens_in, used.cost["cost_usd"]) == (1000, 0.5)
+
+
+@pytest.mark.parametrize("name", ["retry", "edit", "prev"])
+async def test_what_needs_a_machine_that_is_away_leaves_the_transcript(name):
+    asked, told, typed = [], [], []
+    view = _View()
+    view.messages = {1: Message("assistant", "A1", 1, None)}
+    view.rendered = ["what was said"]
+    creature = SimpleNamespace(creature_id="far", absence=Absence("desk", 0, ""))
+    agent = SimpleNamespace(session_store=object())
+    entry = SimpleNamespace(creature=creature, agent=agent, view=view)
+    shell = SimpleNamespace(
+        entries={"far": entry},
+        app=SimpleNamespace(notify=lambda text, *_: told.append(text)),
+        composer=SimpleNamespace(update=lambda value: typed.append(value)),
+        spawn=asked.append,
+    )
+    actions = MessageActions(shell)
+    assert actions.handle(f"msg:{name}", 1)
+    assert told == ["desk is away"] and not asked and actions.editing is None
+    # An edit that was begun before stays in the composer.
+    actions.editing = ("far", 1)
+    assert await actions.submit_edit("new words")
+    assert actions.editing == ("far", 1) and typed == ["new words"]
+    assert view.rendered == ["what was said"]
 
 
 async def test_a_retry_shows_and_sends_what_joined_the_turn(tmp_path):

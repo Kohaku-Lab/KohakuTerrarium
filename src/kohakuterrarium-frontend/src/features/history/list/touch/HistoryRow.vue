@@ -4,6 +4,7 @@
       <SessionJar :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline">{{ headline }}</span>
+        <span v-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
         <span class="block truncate mt-px text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
           <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }} · </template>
           <template v-else-if="asks.length"
@@ -35,7 +36,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 
 /**
- * One saved session: what it is about, then what it waits for or where it
+ * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
  * stands, when, on which other machine, its name and its project. A tap emits
  * `open`; the three dots and a held finger `more`.
  */

@@ -12,10 +12,19 @@ describe("recent row", () => {
     expect([recentHeadline(untitled), recentTitle(untitled)]).toEqual(["Triaging CI", ""])
   })
 
-  it("falls back to the label without a summary, never to a prompt", () => {
-    const row = historyRow({ name: "s_3", title: "Nightly", last_user: "Why is CI red?" })
-    expect([recentHeadline(row), recentTitle(row)]).toEqual(["Nightly", ""])
-    const bare = historyRow({ name: "s_4", terrarium_name: "swe_team", last_user: "Hi" })
-    expect(recentHeadline(bare)).toBe("swe_team")
+  it.each([
+    ["its title", { title: "Nightly", preview: "Why is CI red?" }, "Nightly", "Why is CI red?"],
+    ["its recipe", { terrarium_name: "swe_team", preview: "Hi" }, "swe_team", "Hi"],
+    [
+      "the prompt already",
+      { title: "Why is CI red", preview: "why is CI  red?" },
+      "Why is CI red",
+      "",
+    ],
+    ["its summary", { summary: "Triaging CI", preview: "Why is CI red?" }, "Triaging CI", ""],
+    ["a name with only a later prompt", { title: "Old", last_user: "Go on" }, "Old", "Go on"],
+  ])("leads with %s, and what was asked first stands below", (_, session, headline, asked) => {
+    const row = historyRow({ name: "s_3", last_user: "And now?", ...session })
+    expect([recentHeadline(row), row.asked]).toEqual([headline, asked])
   })
 })

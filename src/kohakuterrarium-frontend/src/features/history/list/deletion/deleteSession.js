@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from "element-plus"
 
 import DeleteSessionQuestion from "@/features/history/list/deletion/DeleteSessionQuestion.vue"
 import { sessionAPI } from "@/platform/api/api"
+import "@/platform/i18n/deletionTexts"
 
 /**
  * Resolves to whether the session kept as `name` was deleted; says itself how it went.

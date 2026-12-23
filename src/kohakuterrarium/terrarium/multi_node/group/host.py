@@ -81,6 +81,8 @@ class GroupHost:
         self.spawns = HostSpawns(self)
         #: Set by the server: enters the new session of a machine into its list.
         self.learn: Callable[[str], Awaitable[None]] = _not_listed
+        #: Set by the server: stops a session of a machine, or ends its conversation.
+        self.stop_session: Callable[[str, str, bool], Awaitable[None]] = _not_listed
 
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
@@ -308,7 +310,7 @@ class GroupHost:
         return parts, gctx
 
 
-async def _not_listed(_machine: str) -> None:
+async def _not_listed(*_asked: Any) -> None:
     """Stands in for a server that keeps no list of sessions."""
 
 

@@ -16,7 +16,8 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     state,
     waiting,
 )
-from kohakuterrarium.builtins.ktui.absence import absence_of
+from kohakuterrarium.builtins.ktui import servers
+from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.sessions import lifecycle
@@ -35,6 +36,11 @@ async def _page(service):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
         yield http
+
+
+@asynccontextmanager
+async def _kept_open(http):
+    yield http
 
 
 async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
@@ -123,3 +129,28 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await session.refresh_creatures()
         assert absence_of(shown) is None
         await wait_until(lambda: shown.agent.remote_env is not None)
+
+
+async def test_stopping_a_session_whose_machine_is_away_says_that_it_waits(
+    tmp_path, monkeypatch
+):
+    async with (
+        host_and_worker(tmp_path, monkeypatch) as one,
+        _page(one.service) as http,
+    ):
+        far = await lifecycle.start_creature(
+            one.service, config=AgentConfig(name="far"), on_node="w1"
+        )
+        await one.service.list_creatures()
+        monkeypatch.setattr(servers, "_client", lambda _url: _kept_open(http))
+        await one.leave()
+        error, later = await servers.stop_session("http://kt", far.session_id)
+        assert error is None and "on w1 stops once it is back" in later
+        (away,) = one.service._record.absent_workers()
+        ((_creature, held),) = away["creatures"].items()
+        there = absence_in({"away_since": 1, "home_node": "w1", "held": held})
+        assert there.stop_waits and there.later == "stops once it is back"
+        await one.come_back()
+        await wait_until(lambda: not one.service._record.removed_creatures, timeout=10)
+        error, later = await servers.stop_session("http://kt", far.session_id)
+        assert "404" in error and not later

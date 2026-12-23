@@ -71,6 +71,10 @@ from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
+    absent_sessions,
+    keep_running,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -531,20 +535,51 @@ async def rename_creature(
     return await rename_remote_creature(service, creature_id, name)
 
 
-async def stop_session(service: "TerrariumService", session_id: str) -> None:
-    """Stop a runtime while keeping the conversation open and dormant."""
-    await _stop_session(service, session_id, end_conversation=False)
+async def stop_session(
+    service: "TerrariumService", session_id: str
+) -> list[dict[str, str]]:
+    """Stop a runtime while keeping the conversation open and dormant.
+
+    Returns the ``name`` and ``machine`` of each part that stops once its machine is
+    back. Until then :func:`keep_session` takes that back.
+    """
+    return await _stop_session(service, session_id, end_conversation=False)
 
 
-async def end_session(service: "TerrariumService", session_id: str) -> None:
-    """Explicitly end a conversation and remove its runtime."""
-    await _stop_session(service, session_id, end_conversation=True)
+async def end_session(
+    service: "TerrariumService", session_id: str
+) -> list[dict[str, str]]:
+    """Explicitly end a conversation and remove its runtime; returns as a stop does."""
+    return await _stop_session(service, session_id, end_conversation=True)
 
 
-async def _stop_session(service, session_id: str, *, end_conversation: bool) -> None:
+def end_absent_part(
+    service: "TerrariumService", session_id: str
+) -> list[dict[str, str]]:
+    """End a session of a machine that is away, without the rest of its team.
+
+    Returns as a stop does, and nothing where the session is not on such a machine.
+    """
+    if not isinstance(service, MultiNodeTerrariumService):
+        return []
+    absent = absent_sessions(service, {session_id})
+    return _stop.stop_absent(service, absent, meta_for(service), end_conversation=True)
+
+
+def keep_session(service: "TerrariumService", session_id: str) -> bool:
+    """Take back that a session stops or ends once its machine is back."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return False
+    return keep_running(service, session_id)
+
+
+async def _stop_session(
+    service, session_id: str, *, end_conversation: bool
+) -> list[dict[str, str]]:
     team = session_scope(service, session_id)
-    if runs_here(service) and all(
-        not (meta_for(service).get(one) or {}).get("on_node") for one in team
+    if runs_here(service) and not (
+        _is_partly_away(service, session_id)
+        or any((meta_for(service).get(one) or {}).get("on_node") for one in team)
     ):
         for one in sorted(team):
             await ask_here(
@@ -553,14 +588,22 @@ async def _stop_session(service, session_id: str, *, end_conversation: bool) -> 
                 session_id=one,
                 end_conversation=end_conversation,
             )
-        return
-    await _stop.stop_session(
+        return []
+    return await _stop.stop_session(
         service,
         session_id,
         meta=meta_for(service),
         mirror_dir=mirror_dir(service),
         end_conversation=end_conversation,
     )
+
+
+def _is_partly_away(service, session_id: str) -> bool:
+    """Whether a part of the session's team is on a machine that is away."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return False
+    team = record_of(service).team_of(service, session_id)
+    return bool(absent_sessions(service, team))
 
 
 async def apply_recipe_to_session(

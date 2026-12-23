@@ -8,7 +8,7 @@ from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.tools.across import later_text
 from kohakuterrarium.terrarium.tools.base import MemberTool
-from kohakuterrarium.terrarium.tools.changes import HOLDS
+from kohakuterrarium.terrarium.tools.changes import HOLDS, SESSION_STOPS
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.permission import split_refusal
@@ -133,6 +133,6 @@ class GroupControlNodeTool(MemberTool):
             done["later"] = later
         if noted := done.get("taken_back"):
             done["note"] = (
-                f"It is not {HOLDS[noted]}: its machine is away and had not done it."
+                f"It is not {(HOLDS | SESSION_STOPS)[noted]}: its machine is away and had not done it."
             )
         return ok(done)

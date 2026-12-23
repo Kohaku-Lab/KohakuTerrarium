@@ -200,11 +200,14 @@ async def _running(app: App, value: str) -> tuple[str, str] | str | None:
             Confirm(question=f"Stop {session_id}? Its creatures stop; it stays saved.")
         )
         if sure:
-            error = await stop_session(url, session_id)
+            error, later = await stop_session(url, session_id)
             if error:
                 app.notify(f"not stopped: {error}", "error")
                 return None
-            app.notify(f"stopped {session_id}", "success")
+            if later:
+                app.notify(later, "info")
+            else:
+                app.notify(f"stopped {session_id}", "success")
             return "stopped"
     return None
 

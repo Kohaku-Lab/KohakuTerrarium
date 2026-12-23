@@ -220,6 +220,24 @@ class TestRecordedServer:
         assert f"Stopped daemon pid {process.pid}" in capsys.readouterr().out
         assert not serve.state_path().exists()
 
+    @pytest.mark.parametrize("soon", [True, False], ids=["at once", "later"])
+    def test_a_stop_says_whose_work_it_ended(self, monkeypatch, capsys, process, soon):
+        process.record(process=identity(process.pid))
+
+        def end(*_args):
+            process.kill()
+            process.wait()
+
+        def ask(state, _pid):
+            serve._save_state({**state, "ending": ["alice", "bob"]})
+            if soon:
+                end()
+
+        monkeypatch.setattr(serve, "_ask_to_end", ask)
+        monkeypatch.setattr(serve.time, "sleep", end)
+        assert _stop() == 0
+        assert capsys.readouterr().out.count("alice, bob") == 1
+
     def test_an_undecided_process_is_left_alone_and_named(
         self, monkeypatch, capsys, process
     ):

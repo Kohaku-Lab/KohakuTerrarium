@@ -598,6 +598,12 @@ class TestLaboratoryMultiNodeService:
             assert answer == {"told": True}
             slip = alpha.agent.waiting_slip("canvas_errors", page["pearl_id"])
             assert "line 2: x is undefined" in slip.text
+            gone = {"pearl_id": page["pearl_id"]}
+            left = await service.delete_pearl(alpha.creature_id, **gone)
+            assert list(left["deleted"]) == [page["pearl_id"]]
+            assert alpha.agent.waiting_slip("canvas_errors", page["pearl_id"]) is None
+            with pytest.raises(KeyError):
+                await service.delete_pearl(alpha.creature_id, **gone)
 
             # The worker reads its own disk; the host only passes the answer on.
             project = Tree(tmp_path / "worker-project")

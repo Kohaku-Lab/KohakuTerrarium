@@ -8,7 +8,10 @@ from typing import Any
 from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    artifacts_folder,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     normalize_session_stem,
@@ -90,7 +93,7 @@ def count_files(paths: Iterable[Path]) -> tuple[int, int]:
     """How many artifacts sessions have, and what they take on the disk.
 
     One that a session has beside its older file as well is one artifact. The
-    records KT keeps of the pages are not counted.
+    records KT keeps of the pages, and marks of deleted files, are not counted.
     """
     found: set[tuple[str, str]] = set()
     size = 0
@@ -100,6 +103,8 @@ def count_files(paths: Iterable[Path]) -> tuple[int, int]:
             if Path(root) == folder / "apps" / "widgets":
                 continue
             for name in files:
+                if name.endswith(DELETED_SUFFIX):
+                    continue
                 file = os.path.join(root, name)
                 try:
                     size += os.path.getsize(file)

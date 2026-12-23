@@ -5,7 +5,14 @@ from datetime import datetime
 from typing import Any
 
 MARK = "–"
-LATER = {"stop": "stops", "kill": "stops", "pause": "pauses"}
+LATER = {
+    "stop": "stops",
+    "kill": "stops",
+    "pause": "pauses",
+    # with its whole session
+    "stop_session": "stops",
+    "end_session": "ends",
+}
 
 
 @dataclass(frozen=True)
@@ -18,7 +25,7 @@ class Absence:
 
     @property
     def stop_waits(self) -> bool:
-        return self.held in ("stop", "kill")
+        return self.held not in ("", "pause")
 
     @property
     def later(self) -> str:
