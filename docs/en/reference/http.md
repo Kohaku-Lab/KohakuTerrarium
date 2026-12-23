@@ -117,7 +117,9 @@ Inject a message into a channel.
 
 - Body: `ChannelSend` (`content` as `str` or `list[ContentPartPayload]`,
   `sender` default `"human"`).
-- Response: `{"message_id": str, "status": "sent"}`.
+- Response: `{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`.
+  `held_for` names the machines the message waits for, `not_delivered_to` those
+  it did not reach; each is left out when there are none.
 - Side effects: message written to history; listeners fire their
   `on_send` callbacks.
 

@@ -96,7 +96,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 往頻道塞一則訊息。
 
 - Body：`ChannelSend` (`content` 可以是 `str` 或 `list[ContentPartPayload]`、`sender` 預設 `"human"`)。
-- Response：`{"message_id": str, "status": "sent"}`。
+- Response：`{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`。`held_for` 是訊息正在等待的機器，`not_delivered_to` 是沒有送達的機器；沒有時省略。
 - Side effect：訊息寫入歷程、listener 觸發 `on_send` callback。
 
 ### `POST /api/terrariums/{terrarium_id}/chat/{target}`
