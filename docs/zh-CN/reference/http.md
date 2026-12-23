@@ -713,8 +713,9 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 参数：`path` (必填)、`replace` (默认 `false`)。
 - Response：`{"success": true, "size"}`。
-- 带 `session` 和 `creature` 时，文件是消息的附件，大小不限：`path` 是文件名，存进该生物工作目录的
-  `attachments/`，在运行该生物的机器上，不会覆盖同名文件，响应里的 `path` 是那里的完整路径。
+- 带 `session` 和 `creature` 时，文件存进该生物的工作目录，在运行该生物的机器上，大小不限：`path` 是文件名，
+  `folder` 是目录里的文件夹 (默认 `attachments`，`.` 是工作目录本身)。不会覆盖同名文件，响应里的 `path`
+  是那里的完整路径。`folder` 在工作目录之外时会被拒绝。
 - 错误：`path` 已存在且没有设置 `replace` → `409`。没有大小限制；
   磁盘写满时返回 `507`，不留下任何部分文件。
 

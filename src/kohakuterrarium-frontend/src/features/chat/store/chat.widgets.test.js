@@ -413,6 +413,45 @@ describe("chat store: generic widgets", () => {
     ])
   })
 
+  it("keeps a state the history cannot hold yet, until the server has a newer one", () => {
+    vi.useFakeTimers()
+    const { chat } = store()
+    chat._onMessage(appFrame)
+    const state = () => chat.messagesByTab.main[0].state
+    const reread = () =>
+      chat._setMessages("main", [{ ...chat.messagesByTab.main[0], state: { turn: "x" } }])
+    const said = (frame) => chat._onMessage({ source: "main", event_id: "w_a", ...frame })
+    chat.setWidgetState("main", "w_a", { n: 1 })
+    reread()
+    expect(state()).toEqual({ turn: "x", n: 1 })
+    said({ type: "widget_state", state: { turn: "o" } })
+    expect(state()).toEqual({ turn: "o", n: 1 })
+    vi.advanceTimersByTime(600)
+    reread()
+    expect(state()).toEqual({ turn: "x", n: 1 })
+    said({ type: "widget_state", state: { turn: "x", n: 7 } })
+    reread()
+    expect(state()).toEqual({ turn: "x" })
+
+    chat.setWidgetState("main", "w_a", { n: 2 })
+    vi.advanceTimersByTime(600)
+    said({ type: "widget", update_target: "w_a", payload: { state: { n: 0 } } })
+    expect(state().n).toBe(0)
+    reread()
+    expect(state()).toEqual({ turn: "x" })
+
+    chat.setWidgetState("main", "w_a", { n: 3 })
+    vi.advanceTimersByTime(600)
+    said({ type: "widget_ack", kind: "state", status: "dropped" })
+    reread()
+    expect(state()).toEqual({ turn: "x" })
+
+    chat.setWidgetState("main", "w_a", { n: 4 })
+    vi.advanceTimersByTime(6000)
+    reread()
+    expect(state()).toEqual({ turn: "x" })
+  })
+
   it("origin is only ever renderer or app", () => {
     const { chat, sent } = store()
     chat.submitWidgetMessage("main", "w_a", "x", {}, "app")
