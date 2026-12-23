@@ -59,6 +59,7 @@ import { registerBuiltinSettingsSections } from "@/features/settings/builtinSect
 import { visibleSettingsSections } from "@/features/settings/store/settingsSectionRegistry"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { toPairing } from "@/platform/api/refusals"
+import { useAuthStore } from "@/platform/hosts/auth"
 
 const HERE = { can_manage: true, at_computer: true, device: null }
 const PHONE = { can_manage: true, at_computer: false, device: { id: "d1", name: "iPad, Safari" } }
@@ -452,6 +453,21 @@ describe("who sees it", () => {
     await flushPromises()
     expect(section.text()).not.toContain("cut off now")
     expect(section.find("[data-test=remote-switch]").exists()).toBe(true)
+  })
+
+  it.each([
+    ["at the computer", HERE, false, false],
+    ["at the computer of a host with an admin token", HERE, true, true],
+    ["on a paired device, to leave", PHONE, false, true],
+  ])("an ordinary account %s", async (_, self, token, visible) => {
+    const auth = useAuthStore()
+    auth.capabilitiesByHost = {
+      _same_origin: { multi_user: { enabled: true }, admin_token: { enabled: token } },
+    }
+    auth.sameOriginUser = { id: 2, username: "tom", role: "user" }
+    server.self = { ...self, can_manage: false }
+    await show(DeviceRequest)
+    expect(listed()).toBe(visible)
   })
 
   it("an account that may not manage this KT only leaves", async () => {
