@@ -806,4 +806,11 @@ describe("useTranscriptViewport loading earlier messages", () => {
     await s.viewport.loadEarlier()
     expect(s.chat.ensureVisibleHistory).toHaveBeenCalledWith("lead")
   })
+
+  it("does not call it a failure when the machine with the messages is away", () => {
+    const s = start({ loaded: 0, pages: 0 })
+    s.chat.machineAwayAt = () => "desk"
+    s.chat.historyPageByTab.lead = { pending: false, loadFailed: true }
+    expect(s.viewport.earlierState.value).toBe("away")
+  })
 })

@@ -41,7 +41,7 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
-import { cardSurface, pictureCards } from "@/features/chat/store/pictureCards"
+import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -60,6 +60,7 @@ import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
 import {
@@ -416,7 +417,8 @@ function _applyWidgetRow(message, type, evt) {
   }
 }
 
-function normalizeMessageContent(content) {
+function normalizeMessageContent(given) {
+  const content = withoutSymbolParts(given)
   const rawContent = Array.isArray(content) ? snapshotContent(content) : content
   const contentParts = normalizeContentParts(rawContent)
   return {
@@ -1244,7 +1246,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // materialization merges or re-keys it (page-boundary text merge, cross-
   // page duplicate collapse). The fallback is the row's stable ``id``; the
   // viewport anchor resolves by key containment first.
+  /** Note that `evt` belongs to the row `target`; the first one gives the row its time. */
   function addHistoryKey(target, evt) {
+    if (target.timestamp === "" && Number.isFinite(evt?.ts)) {
+      target.timestamp = new Date(evt.ts * 1000).toISOString()
+    }
     const k = evt?._history_key != null ? String(evt._history_key) : null
     if (k == null) return
     if (!target._historyKeys) target._historyKeys = []
@@ -1689,7 +1695,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (target) _applyWidgetRow(target, t, evt)
       else if (t === "widget_close") earlyCloses.set(evt.widget_id, evt)
     } else if (t === "pearl_version") {
-      if (!evt.version_id) continue
+      if (!evt.version_id || isPearlDeletion(evt)) continue
       const message = _pearlMessage(evt)
       pictures.add(evt)
       cur = null
@@ -2585,6 +2591,7 @@ const _chatStoreOptions = {
       configName: "",
       configRef: "",
       compactThreshold: 0,
+      contextLimit: 0,
       // Lab cluster site that hosts this session ("_host" or
       // worker-id). Set from the session payload at attach time.
       homeNode: "_host",
@@ -3074,6 +3081,7 @@ const _chatStoreOptions = {
         configName: instance.creature_config_name || instance.creatures?.[0]?.config_name || "",
         configRef: instance.config_ref || instance.creatures?.[0]?.config_ref || "",
         compactThreshold: instance.compact_threshold || 0,
+        contextLimit: instance.context_limit || 0,
         maxContext: instance.max_context || 0,
         contextWindow: instance.context_window || null,
         // Cluster site this session runs on.  Backend payload now
@@ -3101,6 +3109,7 @@ const _chatStoreOptions = {
           maxContext: c.max_context || 0,
           contextWindow: c.context_window || null,
           compactThreshold: c.compact_threshold || 0,
+          contextLimit: c.context_limit || 0,
         }
         this.modelByTab[c.name] = info
         this.capabilitiesByTab[c.name] = c.capabilities || null
@@ -3636,7 +3645,7 @@ const _chatStoreOptions = {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
         openedAt = Date.now()
-        this._noteSocketOpen(reconnect)
+        this._noteSocketOpen()
         this._sendClientHello()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))
@@ -4406,7 +4415,9 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Send a frame of a widget; false when it cannot reach its creature. */
     _sendWidgetFrame(frame) {
+      if (frame.target && this.machineAwayAt(frame.target)) return false
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
       try {
         this._ws.send(JSON.stringify({ ...frame, ts: Date.now() / 1000 }))
@@ -4448,6 +4459,7 @@ const _chatStoreOptions = {
      */
     submitUIReply(tab, eventId, actionId, values) {
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
+      if (this.machineAwayAt(tab)) return false
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === eventId)
       if (target?.viaWidget) {
@@ -4743,6 +4755,7 @@ const _chatStoreOptions = {
         if (data.max_context != null) info.maxContext = data.max_context
         if (data.context_window !== undefined) info.contextWindow = data.context_window
         if (data.compact_threshold != null) info.compactThreshold = data.compact_threshold
+        if (data.max_context != null) info.contextLimit = data.context_limit || data.max_context
         const tab = source || data.agent_name || ""
         if (tab && data.branch_view) this._adoptAuthoritativeBranchView(tab, data.branch_view)
         if (tab && data.token_usage)
@@ -4771,7 +4784,10 @@ const _chatStoreOptions = {
           if (data.agent_name) this.sessionInfo.agentName = data.agent_name
           if (data.config_name) this.sessionInfo.configName = data.config_name
           if (data.config_ref) this.sessionInfo.configRef = data.config_ref
-          if (data.max_context != null) this.sessionInfo.maxContext = data.max_context
+          if (data.max_context != null) {
+            this.sessionInfo.maxContext = data.max_context
+            this.sessionInfo.contextLimit = data.context_limit || data.max_context
+          }
           if (data.context_window !== undefined)
             this.sessionInfo.contextWindow = data.context_window
           if (data.compact_threshold != null)
@@ -6696,10 +6712,11 @@ const _chatStoreOptions = {
       this.pearlRevisionByTab[tab] = (this.pearlRevisionByTab[tab] || 0) + 1
     },
 
-    /** A creature made a version: add its card to the branch on view. */
+    /** A creature made a version: add its card to the branch on view. A deletion has none. */
     _handlePearlVersion(source, data) {
       if (!source || !data.version_id) return
       this._touchPearls(source)
+      if (isPearlDeletion(data)) return
       if (!this._frameMatchesViewedBranch(source, data)) return
       const message = _pearlMessage(data)
       if (!(this.messagesByTab[source] || []).some((row) => row.id === message.id))
@@ -7428,6 +7445,7 @@ const _chatStoreOptions = {
         configName: "",
         configRef: "",
         compactThreshold: 0,
+        contextLimit: 0,
         maxContext: 0,
         contextWindow: null,
         homeNode: "_host",

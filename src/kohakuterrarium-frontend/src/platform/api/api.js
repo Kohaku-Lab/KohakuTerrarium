@@ -1060,7 +1060,14 @@ export const sessionAPI = {
   },
 
   async stopActive(id) {
-    await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    const { data } = await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    return data
+  },
+
+  /** Take back that a session stops or ends once its machine is back. */
+  async keepActive(id) {
+    const { data } = await api.post(`/sessions/active/${encodeTarget(id)}/keep`)
+    return data
   },
 
   /** Add a creature from a config path into a running session. */
@@ -1137,7 +1144,7 @@ export const sessionAPI = {
   /** Inspect saved workspaces without creating a runtime. */
   async preflightResume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {
@@ -1156,7 +1163,7 @@ export const sessionAPI = {
   /** @returns {Promise<{instance_id: string, type: string, session_name: string}>} */
   async resume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {
@@ -1774,6 +1781,19 @@ export const registryAPI = {
   /** Update every git-backed installed package. */
   async updateAll() {
     const { data } = await api.post("/registry/update-all", undefined, DEPENDENCY_INSTALL)
+    return data
+  },
+  /** Its creatures and modules, `{kind, name, path}` each, and what a change of it means. */
+  async parts(name) {
+    const { data } = await api.get(`/registry/${encodeURIComponent(name)}/parts`)
+    return data
+  },
+  /** Copy a creature or module into the caller's own project: `{kind, name, path}` there. */
+  async copyPart(name, kind, part) {
+    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/copy`, {
+      kind,
+      name: part,
+    })
     return data
   },
   /** List files inside an installed package. */

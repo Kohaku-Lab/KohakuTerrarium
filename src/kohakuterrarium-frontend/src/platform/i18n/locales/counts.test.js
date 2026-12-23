@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 
 import { loadLocale, messages, sessionMessages } from "@/platform/i18n/locales"
 import english from "virtual:kt-texts/session/en"
+import deletionEnglish from "virtual:kt-texts/deletion/en"
 import gemsEnglish from "virtual:kt-texts/gems/en"
 import settingsEnglish from "virtual:kt-texts/settings/en"
 
@@ -27,7 +28,7 @@ let tables
 beforeAll(async () => {
   await loadLocale("de")
   tables = {
-    en: { ...messages.en, ...english, ...gemsEnglish, ...settingsEnglish },
+    en: { ...messages.en, ...english, ...deletionEnglish, ...gemsEnglish, ...settingsEnglish },
     de: { ...messages.de, ...sessionMessages.de },
   }
 })

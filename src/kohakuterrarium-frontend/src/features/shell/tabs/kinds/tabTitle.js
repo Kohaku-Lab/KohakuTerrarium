@@ -28,6 +28,8 @@ export function tabTitle(tab, t) {
       return t("lab.library.title")
     case "settings":
       return t("shell.quick.settings")
+    case "admin":
+      return t("admin.portal.title")
     case "stats":
       return t("shell.stats.title")
     case "symbiont":

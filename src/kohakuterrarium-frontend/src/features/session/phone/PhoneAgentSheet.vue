@@ -59,7 +59,6 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import CreatureMark from "@/design/CreatureMark.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
-import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { agentRows, formatTokens, STATE_TONE } from "@/features/session/model/status/statusModel"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -72,7 +71,6 @@ const props = defineProps({ name: { type: String, required: true } })
 const ctx = useSessionV2()
 const t = useV2T()
 const { t: it } = useI18n()
-const sayWhatWaits = useWaitingToast()
 const { absentLine } = useMachineTexts()
 const chat = ctx.chat
 const busy = ref(false)
@@ -95,7 +93,7 @@ async function lifecycle(verb) {
   error.value = ""
   try {
     if (verb === "start") await terrariumAPI.startCreature(ctx.sessionId.value, props.name)
-    else sayWhatWaits((await terrariumAPI.stopCreature(ctx.sessionId.value, props.name))?.waiting, "machine.stoppedLater")
+    else await terrariumAPI.stopCreature(ctx.sessionId.value, props.name)
     await ctx.refresh()
   } catch (err) {
     error.value = err?.response?.data?.detail || err?.message || String(err)

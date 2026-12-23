@@ -242,14 +242,17 @@ _LEGACY_MODEL_PROVIDER_PREFERENCE: list[str] = [
 ]
 
 
-def get_default_model() -> str:
-    """Return an unambiguous default identifier, upgrading legacy bare names."""
+def get_default_model(with_provider: str = "") -> str:
+    """Return an unambiguous default identifier, upgrading legacy bare names.
+
+    ``with_provider`` counts as available: what the default is once it has its key.
+    """
     backends: dict[str, LLMBackend] = {}
 
     def available(provider: str) -> bool:
         if not backends:
             backends.update(load_backends())
-        return _is_available(provider, backends)
+        return provider == with_provider or _is_available(provider, backends)
 
     return _default_model(available)
 
@@ -287,12 +290,13 @@ def _upgrade_bare_default(bare: str) -> str:
 
 @profile_update()
 def set_default_model(model_name: str) -> None:
-    if is_demo(model_name):
+    presets = load_presets(include_remote=False)
+    if is_demo(model_name, presets):
         raise ValueError("The demo is no model and cannot be the default")
     login_consent.choose(model_name.partition("/")[0])
     _save_yaml(
         _serialize_user_data(
-            load_presets(include_remote=False),
+            presets,
             load_backends(include_remote=False),
             **{**model_settings(), "default_model": model_name},
         )
@@ -643,12 +647,10 @@ def _get_profile_from_selector(
     extra_selections: dict[str, str] | None = None,
     provider: str = "",
 ) -> LLMProfile | None:
-    if is_demo(name):
-        return demo_profile(name)
     base_name, selector_selections = parse_variation_selector(name)
     preset = _get_preset_definition(base_name, provider)
     if preset is None:
-        return None
+        return demo_profile(name) if is_demo(name) else None
     merged_selections = dict(selector_selections)
     merged_selections.update(extra_selections or {})
     return _resolve_preset(preset, load_backends(), merged_selections)

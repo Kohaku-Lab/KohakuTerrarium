@@ -51,16 +51,37 @@ def team(tmp_path: Path) -> Path:
     return folder
 
 
+class _TeamLLM(ScriptedLLM):
+    """One model for a team; every creature has a script of its own."""
+
+    def __init__(self, scripts: dict[str, ScriptedLLM]):
+        super().__init__()
+        self.scripts = scripts
+
+    async def chat(self, messages, **kwargs):
+        system = str(messages[0])
+        name = next(name for name in self.scripts if f"You are {name}." in system)
+        async for chunk in self.scripts[name].chat(messages, **kwargs):
+            yield chunk
+
+
 @pytest.fixture
 def says(monkeypatch: pytest.MonkeyPatch):
-    """Sets what the one model of the whole team says, by what it was told."""
+    """Sets what each creature says, by what it was told.
 
-    def script(*answers: tuple[str, str]) -> ScriptedLLM:
-        entries = [ScriptEntry(text, match=told) for told, text in answers]
-        entries.append(STORY)
-        llm = ScriptedLLM([*entries, ScriptEntry("Nothing more to say.")])
+    A message in a channel reaches the root as well as the creature it is for.
+    """
+
+    def script(**answers: list[tuple[str, str]]) -> None:
+        scripts = {
+            name: ScriptedLLM(
+                [ScriptEntry(text, match=told) for told, text in said]
+                + [STORY, ScriptEntry("Nothing more to say.")]
+            )
+            for name, said in answers.items()
+        }
+        llm = _TeamLLM(scripts)
         install_llm_seam(monkeypatch, lambda: llm)
-        return llm
 
     return script
 
@@ -87,13 +108,15 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
     )
     ask = "[/group_send]\n@@to=extra\n@@message=How many pears?\n[group_send/]"
     says(
-        ("Hello root", "Welcome at the root."),
-        ("three apples", "Counted three."),
-        ("Make a helper", spawn),
-        ("Ask the helper", ask),
-        ("How many pears?", "None that I know of."),
-        ("What was that", "A story."),
-        ("After the break", "Back at work."),
+        root=[
+            ("Hello root", "Welcome at the root."),
+            ("Make a helper", spawn),
+            ("Ask the helper", ask),
+            ("What was that", "A story."),
+            ("After the break", "Back at work."),
+        ],
+        counter=[("three apples", "Counted three.")],
+        helper=[("How many pears?", "None that I know of.")],
     )
     session = tmp_path / "team.kohakutr"
     with full_screen(monkeypatch) as screen:
@@ -160,9 +183,11 @@ async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
     team, says, tmp_path, monkeypatch
 ):
     says(
-        ("Hello root", "Welcome at the root."),
-        ("three apples", "Counted three."),
-        ("After the break", "Back at work."),
+        root=[
+            ("Hello root", "Welcome at the root."),
+            ("After the break", "Back at work."),
+        ],
+        counter=[("three apples", "Counted three.")],
     )
     session = tmp_path / "team.kohakutr"
     with inline(monkeypatch) as terminal:

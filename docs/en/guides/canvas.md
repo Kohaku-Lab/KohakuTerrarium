@@ -21,6 +21,7 @@ version, and you can go back to any of them.
 | Have something made | Ask for it in the chat | Ask for it in the chat | |
 | Find what was made in any session | **Library** → **Pearls** | | |
 | Change a pearl yourself | The pencil on the canvas (**Edit**) | | |
+| Delete a pearl | **More** → **Delete** on the canvas, or the bin on its card in **Library** → **Pearls** | | |
 | Put a code block on it | **Open in canvas** on the block | | |
 | Switch it off or on for a running creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `ui.apps` | `/plugin` → `ui.apps` | |
 | Default for every new session | Settings → **Tools & Plugins** → **Plugins** → `ui.apps` | | |
@@ -69,8 +70,10 @@ The line at the top of the canvas holds:
 | **More** → **Download**, **Copy** | Takes the version you see with you. A page is one HTML file with its data in it, which opens without KohakuTerrarium. |
 | **More** → **Save to the working folder** | Puts that file into the creature's working folder, on the machine it runs on. A file of the same name stays: the new one gets a number. |
 | **More** → **Reload**, **Full screen**, **Open in a new tab** | For a page. |
+| **More** → **Delete** | [Deletes the pearl](#delete-one) with all its versions. |
 
-A page cannot reach the internet on its own, your files or the rest of KT. It loads scripts, styles and
+A page cannot reach the internet on its own, your files or the rest of KT. A creature whose page asks for a
+file is told so when it makes the page. A page loads scripts, styles and
 fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
 creature as a message, only after you click in the page. The chat then has a line with the name of the page
 and of the message; click it to see what was sent.
@@ -125,8 +128,25 @@ Pearls are kept in the [session](sessions.md), each creature's with that creatur
 session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
-**Library** → **Pearls** lists the pearls of every session, running or not, and finds them by name, project
-or creature. Opening one opens its session with the pearl on the canvas.
+**Library** → **Pearls** lists the pearls of every session, running or not and on every machine, and finds
+them by name, project, creature, or what the session is about. Opening one opens its session with the pearl
+on the canvas; back in the Library you are where you left it.
+
+When the machine of that session is away, **Read what was saved** in its tab shows the newest version of the
+pearl from the copy on this computer. It is only to look at, and pictures that a page or document takes from the
+working folder are missing.
+
+## Delete one
+
+**More** → **Delete** on the canvas deletes the pearl you see; the session has to run. In **Library** → **Pearls**
+it is the bin on the pearl's card, also for sessions that do not run. One question says where the pearl was made.
+Then it is gone with all its versions and their files, and cannot be brought back.
+
+- The conversation stays as it is. The pearl's cards in the chat say **Deleted**.
+- The creature learns of it with your next message. It can no longer read the pearl or change it.
+- A picture that a message shows stays in that message; it only leaves the canvas and the Library.
+- A fork keeps its own copy.
+- While the machine that may still run the session is away, nothing is deleted; do it once it is back.
 
 ## On a phone
 

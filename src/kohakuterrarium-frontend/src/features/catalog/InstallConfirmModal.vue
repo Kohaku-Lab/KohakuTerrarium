@@ -19,13 +19,13 @@
           <dd class="text-warm-700 dark:text-warm-300">{{ pkg.license || "—" }}</dd>
 
           <dt class="text-warm-500">{{ t("library.confirm.framework") }}</dt>
-          <dd class="font-mono text-[11px] text-warm-700 dark:text-warm-300">{{ pkg.framework || t("library.confirm.any") }}</dd>
+          <dd class="font-mono text-[12px] text-warm-700 dark:text-warm-300">{{ pkg.framework || t("library.confirm.any") }}</dd>
 
           <dt class="text-warm-500">{{ t("library.confirm.source") }}</dt>
           <dd class="text-warm-700 dark:text-warm-300 break-all">
             <a v-if="pkg.repo" :href="pkg.repo" target="_blank" rel="noopener noreferrer" class="text-iolite dark:text-iolite-light hover:underline inline-flex items-center gap-1">
               {{ pkg.repo }}
-              <span class="i-carbon-launch text-[10px]" />
+              <span class="i-carbon-launch text-[12px]" />
             </a>
             <span v-else>—</span>
           </dd>
@@ -34,7 +34,7 @@
 
       <!-- Version selector (when multiple non-yanked versions exist) -->
       <section v-if="selectableVersions.length > 1">
-        <label class="text-[11px] uppercase tracking-wider text-warm-500 block mb-1">{{ t("library.confirm.version") }}</label>
+        <label class="text-[12px] uppercase tracking-wider text-warm-500 block mb-1">{{ t("library.confirm.version") }}</label>
         <select v-model="selectedTag" class="input-field !text-[12px] cursor-pointer">
           <option v-for="v in selectableVersions" :key="v.tag" :value="v.tag">
             {{ v.tag }}<template v-if="v.released"> — {{ v.released }}</template>

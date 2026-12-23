@@ -3,9 +3,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.routes.catalog._deps import (
+    about_package,
     get_workspace,
+    get_workspace_optional,
     get_workspace_owner,
     set_workspace,
 )
@@ -23,7 +27,10 @@ router = APIRouter()
 
 
 class OpenBody(BaseModel):
+    """The folder to open; ``unless_open`` keeps the one that is open already."""
+
     path: str
+    unless_open: bool = False
 
 
 def _resolve_root(path: str, paths: HostPaths) -> str:
@@ -41,9 +48,19 @@ def _resolve_root(path: str, paths: HostPaths) -> str:
         raise HTTPException(400, detail={"code": "bad_ref", "message": str(e)})
 
 
+def _summary(ws: Workspace, paths: HostPaths, auth: AuthConfig) -> dict:
+    """What Studio lists, and the package it is of."""
+    summary = ws.summary()  # type: ignore[attr-defined]
+    return {**summary, "package": about_package(ws, paths, auth)}
+
+
 @router.get("")
-async def get_summary(ws: Workspace = Depends(get_workspace)) -> dict:
-    return ws.summary()  # type: ignore[attr-defined]
+async def get_summary(
+    ws: Workspace = Depends(get_workspace),
+    paths: HostPaths = Depends(get_host_paths),
+    auth: AuthConfig = Depends(get_auth_config),
+) -> dict:
+    return _summary(ws, paths, auth)
 
 
 @router.get("/project")
@@ -57,7 +74,11 @@ async def open_workspace(
     body: OpenBody,
     paths: HostPaths = Depends(get_host_paths),
     owner: int | None = Depends(get_workspace_owner),
+    auth: AuthConfig = Depends(get_auth_config),
 ) -> dict:
+    already = get_workspace_optional(paths, owner) if body.unless_open else None
+    if already is not None:
+        return _summary(already, paths, auth)
     root = _resolve_root(body.path, paths)
     if paths.limited:
         paths.check(root)
@@ -80,7 +101,7 @@ async def open_workspace(
             },
         )
     set_workspace(ws, owner)
-    return ws.summary()
+    return _summary(ws, paths, auth)
 
 
 @router.post("/close", status_code=204)

@@ -150,7 +150,8 @@ kt gem connect Ruby
    Content Intent" for the bot, so that it can read what you write.
 4. Open the invite link that KT shows, and add the bot to a server of yours. A server
    with nobody else in it is fine.
-5. Write to the bot in Discord: a direct message, or `@Ruby hi` in a channel.
+5. The Gem greets you there with a direct message; answer it. In a channel write
+   `@Ruby hi`.
 
 Every channel or direct message where you do step 5 becomes a **place**. There are two
 kinds; KT picks the likely one and you can change it:
@@ -181,7 +182,17 @@ to work; in a group only when somebody has spoken to it.
 
 What you write while KT is off is read when it starts. When the model is away, the bot
 says so once and answers as soon as it is back. Pictures the Gem makes come with its
-answer, files up to 10 MB. Other chat apps can be added by packages, see
+answer, files up to 10 MB.
+
+The Gem sees emoji of servers, stickers and GIFs as pictures, each one once in a
+conversation; a model without pictures reads their names. It can write the emoji of the
+servers its bot is in, and those you upload for the bot on Discord's page, by name:
+`:hypercat:` arrives as the emoji. It can also answer with a reaction. Your reactions
+to its messages do not wake it; it reads them with your next message. KT shows the same
+pictures in the conversation. A bot that was invited before KT asked for "Use External
+Emoji" and "Add Reactions" gets these rights when you open its invite link again.
+
+Other chat apps can be added by packages, see
 [Custom modules](custom-modules.md#chat-apps).
 
 ## In Telegram
@@ -209,6 +220,10 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
   when the connection breaks while an answer is sent, it can arrive twice.
 - What you write while KT is off is kept by Telegram for 24 hours.
 - The Gem can send files up to 50 MB and read files up to 20 MB.
+- The bot cannot write first: press **Start**.
+- The Gem can write the custom emoji that people used in its chats. They are drawn when
+  the account that made the bot has Telegram Premium; otherwise the ordinary emoji
+  appears. In a group it hears of reactions only as an administrator.
 - A bot has one reader. Use one that no other program uses.
 
 ## Settings
@@ -227,6 +242,7 @@ Places, who is heard and `kt gem chat` work as in Discord. What differs:
 | `app_notices` | `on` | `off`: results ring in no app, only in the chat apps. |
 | `quiet_from`, `quiet_to` | `22:00`, `08:00` | Results do not ring in this time. The same time twice: no quiet hours. |
 | `unanswered_minutes` | 30 | When an open question closes; 0 leaves it open. |
+| `compact_at` | 100000 | Its conversation is compacted at this many tokens, because every wake reads all of it again. 0: only when its model needs it. |
 | `collect_seconds` | 10 | How long news of a session is collected before it wakes. |
 | `calm_wakes_per_hour` | 6 | From this many wakes by one session on, the pause doubles each time, |
 | `longest_collect_seconds` | 300 | up to this one. |

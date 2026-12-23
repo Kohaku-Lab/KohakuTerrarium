@@ -1,16 +1,23 @@
-"""Name, summarize and fork running sessions through their open stores."""
+"""Name, summarize and fork running sessions, and delete their pearls."""
 
 import asyncio
 from pathlib import Path
 from typing import Any
 
 import kohakuterrarium.studio.sessions.summary.edit as _edit
+from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.store.owners import add_owners
 from kohakuterrarium.studio.node.sessions.members import rename_session
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.persistence.fork import fork_session_handler
 from kohakuterrarium.studio.sessions import index_hooks
+from kohakuterrarium.terrarium.creature.naming import graph_members, record_key
 from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.utils.deferred import deferred
+
+delete_saved_pearl = deferred(
+    "kohakuterrarium.session.pearls.deletion:delete_saved_pearl"
+)
 
 
 async def _show_in_lists(graph_id: str) -> None:
@@ -49,6 +56,19 @@ async def set_title(service: Any, *, name: str, title: str) -> dict[str, Any]:
     return {"title": title}
 
 
+@node_op("sessions.delete_pearl")
+async def delete_pearl(
+    service: Any, *, name: str, creature: str, pearl_id: str
+) -> None:
+    """Delete a pearl of ``creature``, by the name the session records it under."""
+    graph_id, store = require_open_store(service.engine, name)
+    for member in graph_members(service.engine, graph_id):
+        if record_key(member) == creature:
+            await service.delete_pearl(member.creature_id, pearl_id=pearl_id)
+            return
+    await store.run(delete_saved_pearl, store, creature, pearl_id)
+
+
 @node_op("sessions.add_owner")
 async def add_owner(service: Any, *, name: str, owner: str) -> None:
     """Note ``owner`` (an opaque name) as one who started the session."""
@@ -58,9 +78,12 @@ async def add_owner(service: Any, *, name: str, owner: str) -> None:
 
 @node_op("sessions.note_team")
 async def note_team(service: Any, *, name: str, members: list[Any]) -> None:
-    """Save which sessions, on which machines, are a team with this one."""
+    """Save which sessions, on which machines, are a team with this one; none if empty."""
     _, store = require_open_store(service.engine, name)
-    await store.run(store.meta.update, {"cluster_members": members})
+    if members:
+        await store.run(store.meta.update, {TEAM_KEY: members})
+    else:
+        await store.run(store.meta.pop, TEAM_KEY, None)
 
 
 @node_op("sessions.fork")

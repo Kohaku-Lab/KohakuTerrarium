@@ -4,9 +4,9 @@
       <div class="min-w-48 flex-1">
         <div class="text-[14px] font-semibold text-warm-800 dark:text-warm-100 truncate" data-test="viewer-title">{{ displayName }}</div>
         <div class="text-[12px] text-warm-600 dark:text-warm-300" data-test="viewer-summary">
-          <span v-if="info.summary">{{ plainLine(info.summary) }}</span>
-          <span v-else class="italic text-warm-400">{{ t("sessionViewer.overview.noSummary") }}</span>
-          <span v-if="info.summary && info.summary_source" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${info.summary_source}`) }}</span>
+          <span v-if="!summary" class="italic text-warm-400">{{ t("sessionViewer.overview.noSummary") }}</span>
+          <span v-else-if="summary !== displayName">{{ summary }}</span>
+          <span v-if="summary && info.summary_source" class="text-[11px] text-warm-400">{{ summary === displayName ? "" : " · " }}{{ t(`lab.history.summary.${info.summary_source}`) }}</span>
         </div>
       </div>
       <div class="kt-identity-actions flex flex-wrap items-center gap-2">
@@ -21,10 +21,11 @@
 </template>
 
 <script setup>
-import { inject, onMounted, ref, watch } from "vue"
+import { computed, inject, onMounted, ref, watch } from "vue"
 
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import { editSummary, regenerateSummary, renameSession } from "@/features/history/list/sessionLabelActions"
+import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
 import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/store/useSavedSessionTitle"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -39,10 +40,12 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const detail = useSessionDetailStore()
 const info = ref({})
+const summary = computed(() => plainLine(info.value.summary || ""))
 const localTitle = useSavedSessionTitle(
   () => props.sessionName,
-  () => info.value.title,
+  () => info.value.title || summary.value,
   (title) => {
     info.value = { ...info.value, title }
   },
@@ -62,7 +65,7 @@ async function load() {
 async function act(action) {
   if (await action) {
     reload.value++
-    await load()
+    await Promise.all([load(), detail.loadMeta()])
   }
 }
 

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.studio.gems.rhythm.plan import EVENING, LOOK, MORNING
 from kohakuterrarium.studio.gems.talk.wake_text import wake_text
 from kohakuterrarium.studio.manage.record.entries import ITEMS_SHOWN
 from kohakuterrarium.studio.manage.record.work import WorkItem
@@ -15,7 +16,8 @@ def _text(**over):
     gem = Gem(id="r", name="R", settings=GemSettings(timezone="Asia/Taipei"))
     gem.state = GemState(error=over.pop("error", ""))
     values = {"since": None, "news": [], "items": [], "states": {}}
-    return wake_text(gem, now=NOW, reasons=["a", "a", "b"], **{**values, **over})
+    values["reasons"] = ["a", "a", "b"]
+    return wake_text(gem, now=NOW, **{**values, **over})
 
 
 def test_a_quiet_wake_has_only_what_applies():
@@ -26,6 +28,15 @@ def test_a_quiet_wake_has_only_what_applies():
     for absent in ("This was due", "did not finish", "What happened"):
         assert absent not in text
     assert "Your list:\n- empty" in text
+
+
+def test_only_a_wake_for_nothing_in_particular_is_time_of_its_own():
+    own = "this time is your own"
+    news = [{"kind": "failed", "session": "", "title": "", "creature": "x"}]
+    assert own in _text(reasons=[MORNING]) and own in _text(reasons=[LOOK])
+    assert own not in _text(reasons=[MORNING, "g1 is due: x"])
+    assert own not in _text(reasons=[MORNING], news=news)
+    assert own not in _text(reasons=[EVENING])
 
 
 def test_a_late_wake_after_a_failure():

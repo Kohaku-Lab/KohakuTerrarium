@@ -1,4 +1,4 @@
-/** Texts of the History list on the touch screens. */
+/** Texts of the History list, most of them for the touch screens. */
 export default {
   en: {
     "history.today": "Today",
@@ -15,6 +15,7 @@ export default {
     "history.interrupted": "Interrupted",
     "history.actionsOf": "More about {name}",
     "history.unanswered": "Not answered",
+    "history.failed": "ended with an error",
   },
   "zh-TW": {
     "history.today": "今天",
@@ -31,6 +32,7 @@ export default {
     "history.interrupted": "已中斷",
     "history.actionsOf": "{name} 的更多操作",
     "history.unanswered": "沒有回答",
+    "history.failed": "以錯誤結束",
   },
   "zh-CN": {
     "history.today": "今天",
@@ -47,6 +49,7 @@ export default {
     "history.interrupted": "已中断",
     "history.actionsOf": "{name} 的更多操作",
     "history.unanswered": "没有回答",
+    "history.failed": "以错误结束",
   },
   ja: {
     "history.today": "今日",
@@ -63,6 +66,7 @@ export default {
     "history.interrupted": "中断",
     "history.actionsOf": "{name} のその他の操作",
     "history.unanswered": "未回答",
+    "history.failed": "エラーで終了",
   },
   ko: {
     "history.today": "오늘",
@@ -79,6 +83,7 @@ export default {
     "history.interrupted": "중단됨",
     "history.actionsOf": "{name} 더 보기",
     "history.unanswered": "답변하지 않음",
+    "history.failed": "오류로 끝남",
   },
   de: {
     "history.today": "Heute",
@@ -95,5 +100,6 @@ export default {
     "history.interrupted": "Unterbrochen",
     "history.actionsOf": "Mehr zu {name}",
     "history.unanswered": "Nicht beantwortet",
+    "history.failed": "mit einem Fehler beendet",
   },
 }

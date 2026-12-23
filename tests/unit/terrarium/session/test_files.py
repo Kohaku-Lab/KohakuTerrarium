@@ -2,6 +2,7 @@
 
 import os
 import time
+from pathlib import Path
 
 import pytest
 
@@ -29,7 +30,8 @@ def _leave(path, *, age=3600.0):
 
 
 def _present(directory):
-    return set(directory.iterdir())
+    settings = Path(os.environ["KT_CONFIG_DIR"])
+    return set(directory.iterdir()) - {settings}
 
 
 def test_only_unfinished_copies_are_removed(tmp_path):

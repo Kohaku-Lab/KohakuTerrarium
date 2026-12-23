@@ -77,7 +77,7 @@ class Attention:
         if force:
             self._title = ""
         busy = any(shell.is_busy(e) for e in shell.entries.values())
-        waiting = shell.interactions.count
+        waiting = shell.interactions.answerable
         name = shell.focused.view.name
         mark = "⚠ " if waiting else ("⟳ " if busy else "")
         title = f"{mark}{name} · kt"

@@ -187,7 +187,7 @@ different path; set the knob the provider actually honours:
 |---|---|---|
 | Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
 | OpenAI direct (`-api` presets) | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh`. |
-| OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Unified scale `minimal\|low\|medium\|high`; `xhigh` only honoured by a handful of models (Opus 4.7, GPT-5.x). |
+| OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Each model has its own scale out of `none\|minimal\|low\|medium\|high\|xhigh\|max`; a preset made in the model picker offers what OpenRouter reports for the model. |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Every Claude preset from Opus 4.7, Sonnet 5 and Haiku 5.5 on: `low\|medium\|high\|xhigh\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) or `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite). |
 
@@ -580,6 +580,7 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
 | `max_tokens` | int | profile-default | Target token ceiling. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
+| `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
@@ -1100,6 +1101,10 @@ it while its Drive records stay per-user.
 ---
 
 ## LLM profiles (`~/.kohakuterrarium/llm_profiles.yaml`)
+
+The file can be edited by hand. Saving a setting changes only that setting:
+comments, order, keys KT does not know and an entry for a built-in provider
+(for example another `base_url` for `openrouter`) stay.
 
 ```yaml
 version: 3

@@ -20,6 +20,7 @@ appropriate prefix.
 | `setup.py`         | Connecting a model and starting (`studio/setup`), with who may do it                     |
 | `runtime_graph.py` | Runtime graph snapshot for the graph editor                                             |
 | `nodes.py`, `lab_clients.py`, `lab_status.py` | Lab cluster: node discovery, per-client management, status snapshot |
+| `unknown.py`       | Answers `/api` and `/ws` paths of no route with 404 and `X-KT-Unknown-Route: <version>`, so that a page of another version knows what is missing |
 
 ## Dependency direction
 

@@ -39,6 +39,10 @@ class SymbiontBook:
         """A Symbiont is in no chat app."""
         return None
 
+    def react(self, address: str, emoji: str) -> Outcome:
+        """A Symbiont is in no chat app."""
+        return Outcome("There is no chat app to react in.", failed=True)
+
     def follow(self, session_path: str, *, always: bool) -> bool:
         self._watcher.follow(session_path, always=always)
         return True

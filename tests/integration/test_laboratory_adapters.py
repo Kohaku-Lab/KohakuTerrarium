@@ -1125,7 +1125,8 @@ class TestWorkerSessionResume:
         assert "not for ann" in [m.content for m in news.history]
         assert "not for ann" not in read_by(ann)
 
-        # The same through the page. Each half that runs is the answer as it is.
+        # The same through the page: the half that runs brings the other one along, and
+        # after that each is the answer as it is.
         primary = min(places)
         names = {here.session_id: ann_file, there.session_id: there.session_id}
         ran_on = engines["w1"].get_creature(ids["bob"])
@@ -1142,8 +1143,7 @@ class TestWorkerSessionResume:
             return answer.json()
 
         for sid, already in (
-            (there.session_id, True),
-            (here.session_id, False),
+            (there.session_id, False),
             (here.session_id, True),
             (there.session_id, True),
         ):
@@ -1558,7 +1558,9 @@ class TestWorkerSessionResume:
         service, workers = cluster.service, cluster.workers
         (alpha, graph_id), (bravo, other_id) = sender, receiver
         await service.connect(alpha, bravo, channel="team")
-        team, heard = cluster_groups(service), dict(service._cross_subs)
+        team = cluster_groups(service)
+        # Nobody uses the other channels any more.
+        heard = {key: n for key, n in service._cross_subs.items() if key[3] == "team"}
         await service.wire_output(alpha, bravo)
         await cluster.stop_worker("w3")
         await wait_until(lambda: "w3" not in service.connected_nodes())
@@ -1641,6 +1643,36 @@ class TestWorkerSessionResume:
         )
         back = workers["w1"][1].get_creature(alpha)
         assert "not_delivered" not in str(back.agent.conversation_history)
+
+        # Without one machine the others resume, and that one follows when it is there.
+        await lifecycle.stop_session(service, graph_id)
+        await cluster.stop_worker("w3")
+        await wait_until(lambda: "w3" not in service.connected_nodes())
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            named = await http.post(
+                f"/sessions/{other_id}/resume", json={"on_node": "w3"}
+            )
+            assert named.status_code == 404, named.text
+            asked = await http.post(f"/sessions/{graph_id}/resume/preflight", json={})
+            assert asked.json()["ready"], asked.text
+            members = [
+                {key: one[key] for key in ("sid", "on_node")}
+                for one in asked.json()["members"]
+            ]
+            assert {one["sid"] for one in members} == {graph_id, other_id}
+            for sid, already in ((graph_id, False), (other_id, True)):
+                resumed = await http.post(
+                    f"/sessions/{sid}/resume", json={"members": members}
+                )
+                assert resumed.status_code == 200, resumed.text
+                answer = resumed.json()
+                assert answer.get("already_running", False) is already
+                assert answer["instance_id"] == graph_id
+                [missing] = answer["absent"]
+                assert (missing["creature_id"], missing["home_node"]) == (bravo, "w3")
+        await cluster.start_worker("w3")
+        await wait_until(lambda: cluster_groups(service) == team, timeout=15)
+        assert workers["w3"][1].get_creature(bravo).is_running
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers

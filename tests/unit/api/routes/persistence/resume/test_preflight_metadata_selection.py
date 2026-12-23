@@ -290,7 +290,7 @@ def test_remote_and_cluster_never_invoke_local_reader(setup, monkeypatch):
 
     monkeypatch.setattr(preflight_metadata, "read_metadata_candidate", fail)
     app.dependency_overrides[get_service_factory] = lambda: lambda: SimpleNamespace(
-        host=object()
+        host=object(), connected_nodes=lambda: ("worker",)
     )
     calls = []
 

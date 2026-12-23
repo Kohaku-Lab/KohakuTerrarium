@@ -13,12 +13,16 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import verify_admin_token
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.dependencies import get_auth_config
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.routes.catalog._deps import about_package
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
     install_identity,
 )
-from kohakuterrarium.packages.locations import packages_dir
+from kohakuterrarium.packages.locations import packages_dir, project_dir
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     uninstall_package_op,
@@ -26,7 +30,12 @@ from kohakuterrarium.studio.catalog.packages.packages import (
     update_package_op,
 )
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
+
+_open_workspace = deferred(
+    "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
+)
 
 logger = get_logger(__name__)
 
@@ -63,6 +72,14 @@ class FileWrite(BaseModel):
     content: str
     sha256_expected: str | None = None  # Rejects writes against stale content.
 
+
+class PartToCopy(BaseModel):
+    kind: str  # "creatures", or the kind of a module.
+    name: str
+
+
+# The name of the local project where a package is named.
+LOCAL_PROJECT = "@"
 
 _TEXT_SUFFIXES = {
     ".yaml",
@@ -142,8 +159,8 @@ async def update_all():
 
 
 def _resolve_pkg_root(name: str) -> Path:
-    """Find ``<packages_dir()>/<name>`` or raise 404."""
-    root = packages_dir() / name
+    """Find ``<packages_dir()>/<name>``, or the local project for ``@``; else 404."""
+    root = project_dir() if name == LOCAL_PROJECT else packages_dir() / name
     if not root.is_dir():
         raise HTTPException(404, f"Package not found: {name}")
     return root
@@ -223,6 +240,48 @@ def _write_file_sync(name: str, rel_path: str, body: FileWrite) -> dict:
         "sha256": hashlib.sha256(new_bytes).hexdigest(),
         "size": len(new_bytes),
     }
+
+
+@router.get("/{name}/parts")
+async def list_parts(
+    name: str,
+    paths: HostPaths = Depends(get_host_paths),
+    auth: AuthConfig = Depends(get_auth_config),
+) -> dict:
+    """The creatures and modules of a package, and what a change of them means."""
+
+    def read() -> dict:
+        ws = _open_workspace(_resolve_pkg_root(name))
+        return {"package": about_package(ws, paths, auth), "parts": ws.parts()}
+
+    return await run_in_io_executor(read)
+
+
+@router.post("/{name}/copy", status_code=201)
+async def copy_part(
+    name: str, body: PartToCopy, paths: HostPaths = Depends(get_host_paths)
+) -> dict:
+    """Copy a creature or module of a package into the caller's own project.
+
+    Answers with its name and ``path`` there; the name is another one when it is taken.
+    """
+
+    def copy() -> dict:
+        ws = _open_workspace(_resolve_pkg_root(name))
+        project = _open_workspace(paths.own_project(create=True))
+        if body.kind == "creatures":
+            made = project.take_copy(ws, body.name)
+        else:
+            made = project.take_module_copy(ws, body.kind, body.name)
+        path = (Path(project.root) / made["path"]).relative_to(project.root)
+        return {"kind": body.kind, "name": made["name"], "path": path.as_posix()}
+
+    try:
+        return await run_in_io_executor(copy)
+    except FileNotFoundError as e:
+        raise HTTPException(404, f"Not found: {e}")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @router.get("/{name}/files", response_model=list[FileEntry])

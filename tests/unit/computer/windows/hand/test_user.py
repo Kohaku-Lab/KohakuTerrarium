@@ -19,7 +19,7 @@ def guard_of(api, *taken) -> FrontGuard:
     desk = WindowsDesk(api)
     for window in taken:
         desk.take_in(window)
-    return FrontGuard(api, desk.belongs)
+    return FrontGuard(api, desk)
 
 
 def test_the_front_goes_back_to_the_user_unless_they_took_it(api):
@@ -40,6 +40,30 @@ def test_the_front_that_is_given_back_is_the_users_latest(api):
     api.open(2, "Paint", (100, 50, 400, 300))
     api.front_window = 2
     assert guard.look() and api.front_window == 5
+
+
+def test_the_front_goes_back_each_time_a_program_opens(api):
+    guard = guard_of(api)
+    for window in (2, 3, 4):
+        api.open(window, "Notes", (100, 50, 400, 300))
+        api.front_window = window
+        # an earlier window of the creature may be next, and steps back as well
+        for _ in range(5):
+            guard.look()
+        assert api.front_window == 1
+        # still open for the creature
+        assert not any(api.is_minimised(there) for there in api.windows())
+
+
+def test_a_window_of_the_user_is_never_minimised(api):
+    api.open(5, "Krita", (0, 0, 900, 700), USERS)
+    guard = guard_of(api, 5)
+    api.may_set_front = 0
+    api.front_window = 1
+    guard.look()
+    api.front_window = 5
+    guard.look()
+    assert not api.is_minimised(5)
 
 
 def test_a_dialog_stays_in_front_only_over_the_window_the_user_has_there(api):

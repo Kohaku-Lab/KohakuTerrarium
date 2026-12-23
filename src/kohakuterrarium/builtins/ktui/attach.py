@@ -185,9 +185,7 @@ class ComposerHelper:
             self.shell.app.notify("edit cancelled", "info")
             self.end_edit(show=False)
         if self._showing is not None and self.shell.composer is not None:
-            self.shell.composer.update(
-                value=self.drafts.get(key, ""), placeholder=self.shell.placeholder()
-            )
+            self.shell.composer.update(value=self.drafts.get(key, ""))
         self._showing = key
 
     def set_text(self, text: str) -> None:

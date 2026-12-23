@@ -195,6 +195,7 @@ class AgentStartupMixin:
             default_compact_max = self.llm._profile_max_context
         compact_cfg = CompactConfig(
             max_tokens=compact_data.get("max_tokens", default_compact_max),
+            at_most=compact_data.get("at_most"),
             threshold=compact_data.get("threshold", CompactConfig.threshold),
             target=compact_data.get("target", CompactConfig.target),
             keep_recent_turns=compact_data.get(

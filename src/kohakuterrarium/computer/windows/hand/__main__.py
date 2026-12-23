@@ -65,7 +65,7 @@ async def main() -> None:
     stop, requests = threading.Event(), asyncio.Queue()
     desk, user = WindowsDesk(api), UserWatch(api)
     hand = Hand(desk, user, driver, run_script, stop)
-    keep_looking(FrontGuard(api, desk.belongs).look, user.look)
+    keep_looking(FrontGuard(api, desk).look, user.look)
     reader = (asyncio.get_running_loop(), requests, stop)
     threading.Thread(target=_read, args=reader, daemon=True).start()
     left = None

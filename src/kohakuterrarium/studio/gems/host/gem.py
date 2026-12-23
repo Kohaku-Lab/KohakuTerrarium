@@ -7,6 +7,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
 from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
+from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -178,8 +179,10 @@ class LivingGem:
             self._busy_since = now
         end = self._busy_since + self.gem.settings.longest_turn_hours * HOUR_S
         if now < end:
-            look = end if self._wake_task is not None else now + BUSY_LOOK_S
-            return min(end, look)
+            if self._wake_task is not None:
+                return end
+            self._look_when_over()
+            return min(end, now + BUSY_LOOK_S)
         self._busy_since, self._too_long = None, True
         logger.warning("A turn of a Gem takes too long and is stopped", gem=self.name)
         creature = self.session.creature
@@ -195,6 +198,16 @@ class LivingGem:
                 self._wake_task.cancel()
             await asyncio.wait_for(self.session.reload(), STOP_PATIENCE_S)
         return now + BUSY_LOOK_S
+
+    def _look_when_over(self) -> None:
+        """Have the next round come as soon as the turn of its creature has ended."""
+        turn = self.session.creature.agent._turn_completion
+        if turn is not None:
+            turn.remove_done_callback(self._turn_over)
+            turn.add_done_callback(self._turn_over)
+
+    def _turn_over(self, _turn: asyncio.Future) -> None:
+        self._changed.set()
 
     @property
     def name(self) -> str:
@@ -299,7 +312,9 @@ class LivingGem:
                 # Its creature has read nothing, so the next wake tells the same.
                 report, told, kept = TurnReport("interrupted"), state.news_seen, reasons
             else:
-                report = await run_turn(creature, store, text, reasons)
+                symbols = [one for e in news for one in e.get("symbols") or []]
+                pictures = symbol_parts(creature.agent, symbols)
+                report = await run_turn(creature, store, text, reasons, pictures)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gem failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")

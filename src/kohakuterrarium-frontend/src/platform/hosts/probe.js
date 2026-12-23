@@ -24,6 +24,9 @@ async function ask(url, headers = {}) {
   }
 }
 
+/** Whether a KT server answers there, whatever it says; an empty `url` is the page's own server. */
+export const isReachable = async (url = "") => (await ask(`${url}/api/auth/capabilities`)) !== null
+
 const wantsAccount = (answer) => answer?.body?.detail?.error === "auth_required"
 
 /** Who is logged in on a server that does not tell with its name; undefined without an answer. */

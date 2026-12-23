@@ -1,5 +1,6 @@
 """Build the node of this computer that one account, or the whole server, works in."""
 
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,11 @@ from typing import Any
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium import __version__
 from kohakuterrarium.api.restore_setting import auto_resume_enabled
+from kohakuterrarium.api.routes.persistence.resume.absent import (
+    bring_members_back,
+    know_folders,
+)
+from kohakuterrarium.api.work_folders import WorkFolders, every_folder
 from kohakuterrarium.laboratory.node.apart.node import ApartNode
 from kohakuterrarium.laboratory.node.apart.order import NodeOrder, Rights
 from kohakuterrarium.laboratory.node.host import HostNode
@@ -14,15 +20,23 @@ from kohakuterrarium.laboratory.node.settings import runs_separate
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.known import keep_facts
+from kohakuterrarium.studio.sessions.cluster.saved_teams import SavedTeams
 from kohakuterrarium.studio.sessions.live.after_start import at_work
 from kohakuterrarium.studio.sessions.deleting import refuse_deleted
 from kohakuterrarium.studio.sessions.registry import get_session_meta
-from kohakuterrarium.studio.sessions.rejoined import learn_sessions
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions, stop_returned
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_level_name
 
 operations.load()
+
+
+async def take_in(service: MultiNodeTerrariumService, node_id: str) -> None:
+    """Learn what a worker that joined runs, and resume what running teams miss of it."""
+    await learn_sessions(service, node_id)
+    await bring_members_back(service, node_id)
 
 
 def make_node(
@@ -31,11 +45,13 @@ def make_node(
     data_dir: str | None = None,
     host_resources: bool = True,
     limits: Limits | None = None,
+    folders: Callable[[], WorkFolders] = every_folder,
     **engine: Any,
 ) -> HostNode:
     """A node that saves its sessions in ``session_dir``.
 
     Its creatures run in this process or in one of their own, as the settings say.
+    ``folders`` tells where sessions work that come back to their team by themselves.
     ``engine`` configures an engine in this process; another process reads the
     settings for that itself.
     """
@@ -52,7 +68,7 @@ def make_node(
             ),
             at_work=partial(at_work, session_dir),
             version=__version__,
-            on_join=learn_sessions,
+            on_join=take_in,
         )
         keep_facts(node.service)
     else:
@@ -68,10 +84,13 @@ def make_node(
             ),
             session_dir,
             version=__version__,
-            on_join=learn_sessions,
+            on_join=take_in,
         )
     refuse_deleted(node.service)
+    node.service.saved_teams = SavedTeams(node.service)
+    know_folders(node.service, folders)
     node.service.group.learn = partial(learn_sessions, node.service)
+    node.service.group.stop_session = partial(stop_returned, node.service)
     # The metadata is found through the service, which the Terrarium cannot import.
     node.service.set_runtime_graph_meta_lookup(partial(get_session_meta, node.service))
     return node

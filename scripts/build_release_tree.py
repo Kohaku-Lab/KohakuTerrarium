@@ -27,6 +27,9 @@ Usage::
         --channel stable \\
         --out dist/
 
+``--only install`` stops before the tree is checked and packed, ``--only pack``
+goes on from there: CI signs the macOS libraries in between.
+
 CI runs this once per matrix cell. Locally you can run it without
 ``--platform`` / ``--py-abi`` — the script defaults to the current
 machine's tags (useful for smoke).
@@ -138,6 +141,11 @@ def parse_args() -> argparse.Namespace:
         "--source",
         default=str(REPO_ROOT),
         help="What to pass to `pip install` (default: the repo root).",
+    )
+    p.add_argument(
+        "--only",
+        choices=("install", "pack"),
+        help="Do one half: fill the tree, or check and pack the tree that is there.",
     )
     return p.parse_args()
 
@@ -288,16 +296,21 @@ def main() -> int:
     build_id = args.build_id or default_build_id()
 
     work = REPO_ROOT / "build" / "release-tree"
-    if work.exists():
-        shutil.rmtree(work)
     root_name = (
         f"kohakuterrarium-{args.version}-{args.platform}-py{_py_minor(args.py_abi)}"
     )
     root = work / root_name
     site = root / "site-packages"
-    site.mkdir(parents=True, exist_ok=True)
-
-    _pip_install_to(site, args.source, args.extras)
+    if args.only != "pack":
+        if work.exists():
+            shutil.rmtree(work)
+        site.mkdir(parents=True)
+        _pip_install_to(site, args.source, args.extras)
+        print(f"[release-tree] installed {site}")
+    if args.only == "install":
+        return 0
+    if not site.is_dir():
+        raise SystemExit(f"[release-tree] nothing to pack in {site}")
     check_tree(site)
 
     info = {

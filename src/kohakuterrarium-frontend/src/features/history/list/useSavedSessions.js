@@ -2,8 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
-import { deleteSession } from "@/features/history/list/deletion/deleteSession"
-import { historyRow } from "@/features/history/list/historyRows"
+import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import {
   editSummary,
   regenerateSummary,
@@ -69,7 +68,9 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
       const row = historyRow(session)
       const live = conversations.liveBySavedName.get(session.name) || null
       // One that another machine has taken runs before the list is read again.
-      return { ...row, live, status: live && row.status === "away" ? "running" : row.status }
+      const status = live && row.status === "away" ? "running" : row.status
+      const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))
+      return { ...row, live, status, failed: row.failed && !busy }
     }),
   )
   const filtered = computed(() => !!search.value.trim())
@@ -203,7 +204,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resumeRow(row, { attachMode, onNode: resumeOn.value })
 
   async function remove(row) {
-    if (await deleteSession(t, row.key, row.label)) await fetchSessions(true)
+    const { deleteSession } = await import("@/features/history/list/deletion/deleteSession")
+    if (await deleteSession(t, row.key, knownBy(row))) await fetchSessions(true)
   }
 
   async function relabel(saving) {

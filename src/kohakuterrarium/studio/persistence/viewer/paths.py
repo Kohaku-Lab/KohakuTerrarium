@@ -10,6 +10,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from kohakuterrarium.session.machines import MIRROR_FOLDER
+
 _VERSIONED_SUFFIX_RE = re.compile(r"\.kohakutr\.v[0-9]+\Z")
 
 
@@ -62,7 +64,7 @@ def scan_session_files(session_dir: Path) -> list[FoundFile]:
     if not session_dir.exists():
         return []
     scan_dirs = [session_dir]
-    mirror_dir = session_dir / "mirror"
+    mirror_dir = session_dir / MIRROR_FOLDER
     if mirror_dir.is_dir():
         scan_dirs.append(mirror_dir)
     found: list[FoundFile] = []

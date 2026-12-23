@@ -52,6 +52,18 @@ class LLMBackend:
             self.api_dialect, self.backend_type or "openai"
         )
 
+    def edited(
+        self, backend_type: str, base_url: str, api_key_env: str
+    ) -> "LLMBackend":
+        """This provider with what a short form asks for; the rest stays.
+
+        Another kind of backend starts anew: the rest was meant for the old one.
+        """
+        shown = {"base_url": base_url, "api_key_env": api_key_env}
+        if backend_type != self.backend_type:
+            return LLMBackend(self.name, backend_type, **shown)
+        return replace(self, **shown)
+
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"backend_type": self.backend_type}
         api_dialect = validate_api_dialect(

@@ -10,12 +10,15 @@ import json
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from kohakuterrarium.builtins.plugins.permgate import asking
 from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.llm.message import ImagePart
 from kohakuterrarium.llm.profiles.api_keys import save_api_key, stored_key
+from kohakuterrarium.modules.chat_app import ChatMessage, ChatSymbol
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.gems.host.gem import BUSY_LOOK_S
 from kohakuterrarium.studio.identity.ui_prefs import save_prefs
@@ -29,7 +32,7 @@ from kohakuterrarium.testing.chat_app import FakeChat
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_dir
 
-from tests.helpers.fake_chat import install_fake_chat, until
+from tests.helpers.fake_chat import install_fake_chat, picture_bytes, until
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
 
 pytestmark = pytest.mark.timeout(180)
@@ -91,6 +94,24 @@ class TestGemsIntegration:
         assert week[1]["reasons"] == ["g1 is due: look at the tests"]
         assert week[-1]["reasons"] == ["end of the week: look back at it"]
         life.ruby.change(lambda: life.ruby.folder.work.remove("g1"))
+
+        # Its conversation is kept short at the length the user sets, for the running
+        # one too; the wakes go on.
+        manager = ruby.session.creature.agent.compact_manager
+        assert (manager.config.starts_at, manager._compact_count) == (100_000, 0)
+        life.host.change("ruby", {"settings": {"compact_at": 900}})
+        await life.pass_time(DAY)
+        await manager.wait_for_current()
+        assert manager._compact_count == 1
+        # Every display hears what the conversation is measured against now.
+        assert ruby.session.creature.get_status()["context_limit"] == 900
+        told = SessionStore(own_file).get_events("Ruby")
+        sizes = [e["context_limit"] for e in told if "context_limit" in e]
+        assert sizes[-2:] == [100_000, 900]
+        life.host.change("ruby", {"settings": {"compact_at": 0}})
+        await life.pass_time(6 * DAY)
+        assert manager.config.starts_at == manager.config.window_share
+        assert life.wakes()[-1]["outcome"] == "done"
 
         # The model is away: tried again after 5 and 30 minutes, then all is well.
         minds.down = True
@@ -488,6 +509,8 @@ class TestGemsIntegration:
         assert len(chat.messages["dm"]) == before
         assert not any("status?" in text for text in chat.texts("#work"))
 
+        await self._emoji(life, minds, chat)
+
         # The connection breaks, KT goes away in the middle of an answer, and a
         # message is sent whose arrival nobody confirms: nothing is lost or doubled.
         chat.troubles = ["lost"]
@@ -515,6 +538,87 @@ class TestGemsIntegration:
         await life.ruby.places.door.remove_link(link.id)
         assert not stored_key(link.token_name)
         assert chat.online == []
+
+        # An app that lets the bot begin: it greets once, and answers what waited there.
+        chat.place("private", alone=True)
+        chat.private["ann"] = "private"
+        chat.write("private", "ann", "anybody?", at=clock.now())
+        minds.gem = [answer("Here I am.")]
+        await life.ruby.places.add_link("fake", "secret-1", "en")
+        await quiet()
+        await until(lambda: line("private", "Ruby: Here I am."))
+        assert "anybody?" in said[-1]
+        greeting = [text for text in chat.texts("private") if "Ruby is here" in text]
+        assert len(greeting) == 1
+
+    async def _emoji(self, life: Life, minds: Minds, chat: FakeChat) -> None:
+        """Emoji are seen once as pictures, written by name, and can be an answer."""
+        door, clock = life.ruby.places.door, life.clock
+        agent = life.ruby.session.creature.agent
+        chat.pictures = {"cat": picture_bytes(frames=6), "wave": picture_bytes()}
+        cat = ChatSymbol(":cat:", "e1", ref="cat")
+
+        async def hears(text: str, **more: Any) -> ChatMessage:
+            message = chat.write("dm", "ann", text, at=clock.now(), **more)
+            await until(lambda: door.record.heard)
+            await life.pass_time(10)
+            await until(lambda: not door.record.heard)
+            return message
+
+        def shown() -> list[str]:
+            return [
+                part.source_name
+                for message in agent.controller.conversation.get_messages()
+                if isinstance(message.content, list)
+                for part in message.content
+                if isinstance(part, ImagePart)
+            ]
+
+        chat.has_emoji(ChatSymbol(":wave:", "e2", ref="wave"))
+        await until(lambda: door.record.mine()[0].names)
+        minds.gem = [call("kt_send", to="user", react=":wave:"), ""]
+        before = len(chat.messages["dm"])
+        first = await hears(":cat: :cat:", symbols=(cat, cat))
+        await until(lambda: chat.reactions)
+        assert chat.reactions == [("dm", first.id, ":wave:")]
+        assert (
+            len(chat.messages["dm"]) == before + 1
+        ), "the reaction is the whole answer"
+        assert "arrive as emoji: :wave:" in minds.prompts[-1]
+        assert shown() == [":cat:"]
+
+        # Somebody's reaction wakes nobody; it is told with the next message.
+        own = next(m for m in chat.messages["dm"] if m.text == "Hello Ann.")
+        start = clock.now()
+        chat.react("dm", own.id, "ann", "❤️")
+        await until(lambda: door.record.mine()[0].reactions)
+        await life.pass_time(120)
+        assert life.wakes(start) == [] and not door.record.heard
+        minds.gem = ["Again the cat."]
+        await hears("and :cat:", symbols=(cat,))
+        await until(lambda: "Ruby: Again the cat." in chat.texts("dm"))
+        assert 'put ❤️ on your message "Hello Ann."' in minds.read[-1]
+        assert shown() == [":cat:"], "a picture is given once"
+
+        # In a group they come with the wake.
+        chat.pictures["dog"] = picture_bytes()
+        minds.gem = ["Nothing to say."]
+        dog = ChatSymbol(":dog:", "e3", ref="dog")
+        chat.write("#work", "ann", ":dog:", at=clock.now(), to_bot=True, symbols=(dog,))
+        await until(lambda: door.record.heard)
+        await life.pass_time(10)
+        await life.settled()
+        assert "ann (to you): :dog:" in minds.read[-1]
+        assert shown() == [":cat:", ":dog:"]
+        keys = {row["token"]: row["key"] for row in door.symbols.show()}
+        assert await door.symbols.picture(keys[":cat:"]) == (
+            chat.pictures["cat"],
+            "gif",
+        )
+        assert await door.symbols.picture(keys[":wave:"]) == (
+            chat.pictures["wave"],
+            "png",
+        )
 
 
 async def _status(creature) -> str:

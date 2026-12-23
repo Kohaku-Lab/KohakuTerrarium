@@ -52,7 +52,11 @@ Flow:
      the model for compaction in Settings, else the creature's own model.
      A chosen model that fails is replaced by the creature's own once,
      and the end of the compaction names both. Text over the window of
-     the chosen model is summarised in parts,
+     the chosen model is summarised in parts. The answer may take up to
+     four times the size of the summary where the model allows it, since
+     reasoning counts as output; a summary of a chosen model that is cut
+     off all the same counts as failed. It is written in the language of
+     the conversation,
    - produces a summary that preserves decisions, file paths, error
      strings, and other high-signal tokens verbatim.
 4. Meanwhile the controller keeps processing events: tools run,

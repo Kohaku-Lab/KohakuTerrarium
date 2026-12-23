@@ -131,6 +131,7 @@ import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { creatureAPI, manifestAPI } from "@/features/studio/api/api"
 import { useStudioNav } from "@/features/studio/store/useStudioNav"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/studioTexts"
 
 const props = defineProps({
   workspacePathProp: { type: String, required: true },

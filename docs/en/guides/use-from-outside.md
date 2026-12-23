@@ -155,7 +155,7 @@ The code works for 5 minutes and for one page. A website never makes the questio
 itself: it needs the code. The page is allowed in that browser only and stands under **Paired
 devices**, where **Remove** cuts it off at once. It can do what a paired device can.
 
-The desktop app has no such code: it answers only its own window.
+The desktop app has no such code: it answers no web page but its own window.
 
 With a [host token or required accounts](authentication.md), or after **I protect it myself**,
 no page needs a code.

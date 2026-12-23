@@ -167,7 +167,7 @@ TEXTS: dict[str, str] = {
     "start.own.title": "一から自分で作る",
     "start.own.detail": "シンプルなクリーチャーを 1 体受け取り、自分で育てます。kt-biome はあとから追加できます。",
     "approvals.title": "クリーチャーが何かを変える前に、確認しますか？",
-    "approvals.detail": "これから開くすべてのセッションに適用されます。設定でいつでも変えられます。",
+    "approvals.detail": "コマンドの実行とファイルの変更の両方について、これから開くすべてのセッションに適用されます。設定でいつでも変えられます。",
     "approvals.ask.title": "はい、先に確認する（おすすめ）",
     "approvals.ask.detail": "コマンドの実行やファイルの変更の前に、内容を見て許可します。読むだけなら確認はありません。",
     "approvals.free.title": "いいえ、確認しない",

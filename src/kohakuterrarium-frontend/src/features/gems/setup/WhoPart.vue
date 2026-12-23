@@ -22,10 +22,19 @@
         >{{ t("gems.setup.noModelHint") }} <a :href="CONNECT" :class="LINK">{{ t("gems.setup.connect") }}</a></span
       >
     </div>
+    <div class="flex flex-col gap-1.5">
+      <span :class="LABEL">{{ t("gems.setup.length") }}</span>
+      <el-select v-model="draft.settings.compact_at" :aria-label="t('gems.setup.length')" data-test="gem-length">
+        <el-option v-for="size in sizes" :key="size" :value="size" :label="size ? t('gems.setup.lengthTokens', { n: size / 1000 }) : t('gems.setup.lengthWhole')" />
+      </el-select>
+      <span :class="HINT">{{ t("gems.setup.lengthHint") }}</span>
+    </div>
   </div>
 </template>
 
 <script setup>
+import { computed } from "vue"
+
 import { CONNECT, HINT, LABEL, LINK } from "@/features/gems/setup/words"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -37,4 +46,11 @@ defineProps({
 })
 const draft = defineModel("draft", { type: Object, required: true })
 const { t } = useI18n()
+
+const SIZES = [50_000, 100_000, 200_000]
+// One set elsewhere stays in the list; 0 is as much as the model holds.
+const sizes = computed(() => {
+  const all = new Set([...SIZES, draft.value.settings.compact_at])
+  return [...[...all].filter(Boolean).sort((a, b) => a - b), 0]
+})
 </script>

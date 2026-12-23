@@ -35,6 +35,7 @@ from kohakuterrarium.llm.profiles.backend_registry import (
     package_backends,
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend
+from kohakuterrarium.llm.profiles.written import profile_text
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.file.parsed import ParsedFile
@@ -252,8 +253,9 @@ def write_profile_bytes(path: Path, content: bytes) -> None:
 
 
 def write_yaml_locked(data: dict[str, Any]) -> None:
-    content = yaml.safe_dump(data, default_flow_style=False, sort_keys=False)
-    write_profile_bytes(_profiles_path(), content.encode("utf-8"))
+    path = _profiles_path()
+    written = path.read_bytes() if path.exists() else b""
+    write_profile_bytes(path, profile_text(data, written))
 
 
 def save_yaml_store(data: dict[str, Any]) -> None:
@@ -472,6 +474,11 @@ def load_backends(*, include_remote: bool = True) -> dict[str, LLMBackend]:
         if not is_builtin_backend(backend) and not backend.provider_name:
             backend.provider_name = name
     return {**defaults, **backends}
+
+
+def shipped_backends() -> dict[str, LLMBackend]:
+    """The records of KT and of installed packages, which no file has to repeat."""
+    return {**package_provider_records(), **_built_in_providers()}
 
 
 def package_provider_records() -> dict[str, LLMBackend]:

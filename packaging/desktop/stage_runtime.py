@@ -116,7 +116,7 @@ WORKER_PROGRAM = "KohakuTerrarium worker.exe"
 
 
 def prune_python(root: Path) -> list[Path]:
-    """Remove standard-library parts an installed app never runs; return what went."""
+    """Remove parts an installed app never runs, static libraries too; return what went."""
     removed = []
     for lib in (root / "Lib", *(root / "lib").glob("python3*")):
         for name in PRUNED:
@@ -124,9 +124,26 @@ def prune_python(root: Path) -> list[Path]:
             if target.is_dir():
                 shutil.rmtree(target)
                 removed.append(target)
+    for archive in list(root.rglob("*.a")):
+        archive.unlink()
+        removed.append(archive)
     for cache in root.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
     return removed
+
+
+def compile_bytecode(python: Path, *roots: Path) -> None:
+    """Write the bytecode of every module under ``roots``, valid whatever the file times.
+
+    Python then writes none of its own, so a signed app stays as it was signed.
+    """
+    subprocess.run(
+        [
+            *(str(python), "-m", "compileall", "-q", "-f"),
+            *("--invalidation-mode", "unchecked-hash", *map(str, roots)),
+        ],
+        check=True,
+    )
 
 
 def extract_python(archive: Path, destination: Path) -> Path:
@@ -217,6 +234,10 @@ def main(argv: list[str] | None = None) -> int:
         args.stage / "bootstrap",
         python=shipped if shipped.is_file() else sys.executable,
     )
+    if args.platform.startswith("macos"):
+        compile_bytecode(
+            shipped, args.stage / "python" / "lib", args.stage / "bootstrap"
+        )
     stage_release(args.release_dir, args.stage / "bundled-release")
     if args.stamp_version:
         print("installer version", stamp_version(TAURI_CONF, project_version()))

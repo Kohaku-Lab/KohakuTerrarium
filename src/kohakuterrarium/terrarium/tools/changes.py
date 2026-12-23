@@ -33,6 +33,10 @@ HOLDS = {"pause": "paused", "stop": "stopped", "kill": "killed"}
 #: What takes back which of those, as long as the machine is not back.
 TAKES_BACK = {"start": ("stop", "kill"), "resume": ("pause",)}
 
+#: What the user may do later to a whole session whose machine is away. A start of
+#: one of its creatures takes it back.
+SESSION_STOPS = {"stop_session": "stopped", "end_session": "ended"}
+
 
 class ChangeRefused(KTError):
     """The graph or a member is not in a state for the change; nothing changed."""

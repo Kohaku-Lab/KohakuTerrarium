@@ -47,7 +47,7 @@ def check_module(ws: Any, kind: str, name: str) -> dict:
     loader = ModuleLoader()
     target = entry.get("config") if kind == "subagents" else entry.get("class")
     if not target:
-        missing = "a SubAgentConfig" if kind == "subagents" else "a class"
+        missing = "SubAgentConfig" if kind == "subagents" else "class"
         return _fail("nothing_to_load", f"{path.name} defines no {missing}")
     try:
         if kind == "subagents":

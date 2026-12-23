@@ -66,6 +66,7 @@ FOR_USERS = {
     # A session, project or saved session the caller names.
     "/api/sessions/": "session",
     "/api/persistence/": "session",
+    "/api/pearls/": "session",
     "/api/projects": "session",
     "/api/projects/": "session",
     "/ws/files/": "session",
@@ -111,6 +112,8 @@ FOR_USERS = {
     "/ws/daemon/logs": "no change",
     "/ws/logs": "no change",
     "/ws/runtime/graph": "no change",
+    # Where the user is in their own page, for the managers of their account.
+    "/ws/page": "own account",
     # An agent outside KT, in the session its invitation names.
     "/api/link/": "session",
     # Files of the host: every user reaches what the server process reaches.
@@ -120,6 +123,8 @@ FOR_USERS = {
     "/api/catalog/manifest/sync": "files",
     "/api/catalog/modules/": "files",
     "/api/catalog/workspace/": "files",
+    "/api/registry/x/copy": "files",
+    "/api/catalog/packages/x/copy": "files",
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",

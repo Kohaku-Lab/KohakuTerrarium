@@ -35,6 +35,13 @@ WORDS = {
         "아래에서 답하기",
         "unten antworten",
     ),
+    "answer once {machine} is back": (
+        "{machine} 回來後才能回答",
+        "{machine} 回来后才能回答",
+        "{machine} が戻ると回答できます",
+        "{machine}이(가) 돌아오면 답할 수 있음",
+        "Antwort möglich, sobald {machine} wieder da ist",
+    ),
     "answer by {time}": (
         "請在 {time} 前回答",
         "请在 {time} 前回答",

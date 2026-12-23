@@ -87,8 +87,21 @@ class FullScreen:
         await Pilot(self._app).click(control)
 
     async def open_tab(self, label: str) -> None:
-        """Click the tab, then the input below it."""
-        await self.click(label)
+        """Click the tab, again when the row moved under the pointer, then the input."""
+
+        def is_open() -> bool:
+            tabs = self._app.screen.query("Tab.-active")
+            return any(label in str(tab.label) for tab in tabs)
+
+        for _ in range(5):
+            await self.click(label)
+            try:
+                await wait_until(is_open, timeout=WAIT / 5, what=f"tab {label}")
+                break
+            except AssertionError:
+                continue
+        else:
+            raise AssertionError(f"tab {label} does not open: {self.text()}")
         await Pilot(self._app).click("#input-box")
 
 

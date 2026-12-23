@@ -113,8 +113,8 @@ class TestUnusableResponses:
 
     async def test_a_truncated_answer_with_text_is_kept(self, streaming):
         outcome = {"stop_reason": "max_tokens", "content": [THOUGHT, TEXT]}
-        _, text, error, _ = await answer(outcome, streaming)
-        assert error is None and text == "partial"
+        provider, text, error, _ = await answer(outcome, streaming)
+        assert error is None and text == "partial" and provider.answer_was_cut
 
     async def test_a_finished_tool_call_is_returned(self, streaming):
         outcome = {"stop_reason": "tool_use", "content": [CALL]}

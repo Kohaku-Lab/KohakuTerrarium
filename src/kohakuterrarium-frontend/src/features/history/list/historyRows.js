@@ -51,15 +51,17 @@ export function sessionStatus(session) {
 /**
  * Display fields of one saved session. `label` is the session's name, else
  * its one-line summary, else the recipe/creature it started from
- * (`labelFrom` says which); `key` is the storage name, never shown; `recipe` is shown as a chip when it is
- * not the label. `line` is the summary when not already the label, else the
- * latest prompt; both read as plain text, and `summaryText` is the summary as it
+ * (`labelFrom` says which); `key` is the storage name, never shown. `chip` is the
+ * recipe where neither the label nor the config says it. `line` is the summary when not already the label, else the
+ * latest prompt; `asked` is the first prompt of a session without a summary, unless the
+ * label says it. All read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, the members and their count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
- * the Gem that lives in it or who started it for the user, turn count and the
- * latest exchange.
+ * the Gem that lives in it or who started it for the user, turn count, the
+ * latest exchange and whether the last turn `failed`.
  */
 export function historyRow(session) {
+  const config = baseName(session?.config_path)
   const recipe = savedSessionLabel(session)
   const title = (session?.title || "").trim()
   const summaryText = (session?.summary || "").trim()
@@ -69,16 +71,20 @@ export function historyRow(session) {
   const preview = extractTextPreview(session?.preview, 200)
   const lastUser = (session?.last_user || "").trim()
   const line = (labelFrom !== "summary" && summary) || plainLine(lastUser || preview)
+  const asked = plainLine(preview || lastUser)
   return {
     key: session.name,
     label,
     labelFrom,
     recipe,
     line: repeats(line, label) ? "" : line,
+    asked: summary || repeats(asked, label) ? "" : asked,
     summary,
     summaryText,
     summaryFrom: session?.summary_source || "",
-    config: baseName(session?.config_path),
+    config,
+    chip: recipe !== label && recipe !== config ? recipe : "",
+    failed: Boolean(session?.last_turn_failed),
     agents: session?.agents?.length || 0,
     agentNames: session?.agents || [],
     pwd: session?.pwd || "",
@@ -102,6 +108,11 @@ export function historyRow(session) {
     createdAt: session?.created_at || "",
     hasVectorIndex: !!session?.has_vector_index,
   }
+}
+
+/** One line that tells the session of `row` from others: its label, else what was asked in it. */
+export function knownBy({ label, labelFrom, line }) {
+  return (labelFrom === "recipe" && line) || label
 }
 
 /**

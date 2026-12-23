@@ -55,7 +55,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
     { do: "started", session: "s1", title: "Fix the tests" },
     {
       do: "told",
-      text: "The tests pass again.",
+      text: "The tests pass again:\nrun `git merge gem/ruby`.",
       result: "r1",
       files: ["D:\\code\\out\\report.pdf"],
     },
@@ -73,7 +73,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   gems.results.mockResolvedValue([{ id: "r1", text: "The tests pass again.", opened: null }])
   await open()
   expect(part("diary-wake").text()).toContain("New")
-  expect(part("diary-wake").text()).toContain("The tests pass again.")
+  expect(part("diary-told").text()).toContain("run git merge gem/ruby.")
   expect(gems.opened).toHaveBeenCalledWith("ruby", "r1")
   expect(wrapper.findAll('[data-test="diary-quiet"]')).toHaveLength(1)
   expect(part("diary-quiet").text()).toContain("Looked around 2 times")
@@ -212,6 +212,22 @@ it("opens each of its views at the top", async () => {
   await part("gem-view-diary").trigger("click")
   await flushPromises()
   expect(wrapper.get("main").element.scrollTop).toBe(0)
+})
+
+it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {
+  gems.get.mockResolvedValue(gemRow({ settings: { ...gemRow().settings, compact_at: 60_000 } }))
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  const sizes = wrapper
+    .findAllComponents({ name: "ElSelect" })
+    .find((one) => one.attributes("data-test") === "gem-length")
+  expect(sizes.text()).toContain("60K")
+  sizes.vm.$emit("update:modelValue", 0)
+  await flushPromises()
+  await part("gem-save").trigger("click")
+  await flushPromises()
+  expect(gems.change.mock.calls.at(-1)[1].settings.compact_at).toBe(0)
 })
 
 it("saves quiet hours and notices with the settings", async () => {

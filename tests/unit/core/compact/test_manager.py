@@ -297,6 +297,37 @@ class TestShouldCompact:
         mgr._last_compact_time = _t.time()  # just now
         assert mgr.should_compact(prompt_tokens=900) is False
 
+    @pytest.mark.parametrize(
+        "window,at_most,starts,aims",
+        [
+            (1_000_000, None, 800_000, 500_000),
+            (1_000_000, 100_000, 100_000, 50_000),
+            (100_000, 400_000, 80_000, 50_000),
+        ],
+    )
+    def test_the_smaller_of_share_and_number_counts(
+        self, window, at_most, starts, aims
+    ):
+        config = CompactConfig(max_tokens=window, at_most=at_most)
+        mgr = CompactManager(config)
+        assert not mgr.should_compact(prompt_tokens=starts - 1)
+        assert mgr.should_compact(prompt_tokens=starts)
+        assert config.aims_at == aims
+
+    async def test_what_no_compaction_removes_is_not_compacted_every_turn(self):
+        # The tools and the system prompt alone are larger than ``at_most``.
+        fixed = 5000
+        conv = _build_conversation(n_user=12)
+        mgr = _build_mgr(conversation=conv, llm=_LLM(chunks=["S"]))
+        mgr.config.at_most, mgr.config.cooldown_seconds = 1000, -1
+        mgr._controller._last_usage = {"prompt_tokens": fixed + 1000}
+        await mgr._run_compact()
+        assert mgr._compact_count == 1
+        mgr._last_compact_time -= 3600
+        assert not mgr.should_compact(prompt_tokens=fixed)
+        assert not mgr.should_compact(prompt_tokens=int(fixed * 1.4))
+        assert mgr.should_compact(prompt_tokens=int(fixed * 1.5))
+
     def test_running_blocks(self):
         mgr = CompactManager()
         # Acquire the single-flight lease to mark "running".

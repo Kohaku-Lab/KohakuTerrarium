@@ -38,12 +38,10 @@ async def attach_ktui(
     following: tuple[str, str | None, str] | None = (session_id, creature, "")
     jumped = False
     while following:
-        code, session_id, following = await _attach_once(
-            url, *following, renderer, jumped
-        )
+        code, left, following = await _attach_once(url, *following, renderer, jumped)
         jumped = True
     if code == 0:
-        print(f"\n{attach_note(url, session_id)}")
+        print(f"\n{left}")
     return code
 
 
@@ -55,7 +53,7 @@ async def _attach_once(
     renderer: str | None,
     jumped: bool,
 ) -> tuple[int, str, tuple[str, str, str] | None]:
-    """One session: the exit code, what it is called at the end, and where to go on
+    """One session: the exit code, what is said on leaving it, and where to go on
     (session, creature, draft). ``jumped``: from another session, shown before."""
     config = KtuiConfig.load()
     renderer = renderer or os.environ.get(RENDERER_ENV)
@@ -68,7 +66,7 @@ async def _attach_once(
     except RemoteError as exc:
         await session.close()
         print(f"cannot attach to {session_id} at {url}: {exc}", file=sys.stderr)
-        return 1, session_id, None
+        return 1, "", None
     creatures = list(session.creatures.values())
     focus = next((c for c in creatures if creature in (c.name, c.creature_id)), None)
     if focus is None:
@@ -78,7 +76,7 @@ async def _attach_once(
                 f"no creature {creature!r} in {session_id} ({names})", file=sys.stderr
             )
             await session.close()
-            return 1, session_id, None
+            return 1, "", None
         focus = creatures[0]
 
     shell = KtuiShell(session.engine, focus.creature_id, config)
@@ -100,7 +98,8 @@ async def _attach_once(
         await session.close()
     if shell.next_attach and shell.mode != "fullscreen":
         print()
-    return 0, session.session_id, shell.next_attach
+    left = shell.stopped or attach_note(url, session.session_id)
+    return 0, left, shell.next_attach
 
 
 async def draw(session: RemoteSession, shell: KtuiShell) -> None:

@@ -7,8 +7,15 @@ import hashlib
 import re
 from pathlib import Path
 
-from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import (
+    ArtifactDeletedError,
+    InvalidRequestError,
+    NotFoundError,
+)
 from kohakuterrarium.utils.file.path import real_path
+
+# The empty file that stays where the user deleted an artifact ends its name so.
+DELETED_SUFFIX = ".deleted"
 
 
 def carried_name(path: str) -> str:
@@ -67,6 +74,7 @@ def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
     """Resolve an existing artifact without allowing traversal or symlink escapes.
 
     A file made before the session was upgraded to a newer format is found too.
+    Raises :class:`ArtifactDeletedError` for one the user deleted.
     """
     if not filepath:
         raise InvalidRequestError("empty filepath")
@@ -80,6 +88,8 @@ def resolve_artifact_file(artifacts: Path, filepath: str) -> Path:
         raise InvalidRequestError("path escapes artifacts")
     if candidate.is_file():
         return candidate
+    if was_deleted(artifacts, filepath):
+        raise ArtifactDeletedError("the user deleted this file")
     older = _folder_before_upgrade(artifacts)
     if older is None:
         raise NotFoundError("artifact not found")
@@ -107,4 +117,28 @@ def write_artifact_bytes(artifacts_dir: Path, filename: str, data: bytes) -> Pat
     path = artifact_target(artifacts_dir, filename)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
+    _mark_of(path).unlink(missing_ok=True)
     return path
+
+
+def _mark_of(path: Path) -> Path:
+    return path.with_name(path.name + DELETED_SUFFIX)
+
+
+def was_deleted(artifacts_dir: Path, filename: str) -> bool:
+    """Whether the user deleted this artifact and nothing wrote it again."""
+    try:
+        path = artifacts_dir / resolve_artifact_relpath(filename)
+    except ValueError:
+        return False
+    return _mark_of(path).is_file() and not path.is_file()
+
+
+def delete_artifact_file(artifacts_dir: Path, filename: str) -> Path:
+    """Delete an artifact; returns the empty file that says so in its place."""
+    path = artifact_target(artifacts_dir, filename)
+    mark = _mark_of(path)
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_bytes(b"")
+    path.unlink(missing_ok=True)
+    return mark

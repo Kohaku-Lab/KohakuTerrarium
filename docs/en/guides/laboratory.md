@@ -470,18 +470,22 @@ POST /api/sessions/{primary_sid}/resume
 }
 ```
 
-The route auto-discovers `members` from the primary's persisted
-`cluster_members` meta when you omit it, saved at `stop_session`
-time so cluster topology survives a complete restart.
+When you omit `members` the route reads them from the saved session. The host keeps
+the team in the file of every member while it runs, so a power cut loses nobody.
+Omit `on_node` too, and each member resumes on its own machine.
+
+Members whose machine is not connected do not hold up the others: these resume
+together, the answer names the missing creatures in `absent`, and each joins by
+itself when its machine is back. A member whose session you deleted is left out.
+A session you bring to another machine than its own comes back without its team.
 
 A session that runs already, here or on a worker, is not resumed again: the answer
 is the running session, with `"already_running": true` and its machine in
 `on_node`, whatever machine or folder the request names. Members of a team that
 still run stay as they are, and the others join them.
 
-> Resume requires every named worker to be connected. If one is
-> offline you get `404 not a connected lab node`; reconnect the
-> worker and retry, or name another worker.
+> A machine you name yourself must be connected. If it is offline you get
+> `404 not a connected lab node`; reconnect it and retry, or name another one.
 
 What actually happens on the wire (see the [concept doc](../concepts/laboratory.md)
 for the full mechanism): the host opens each member's mirror file,
@@ -519,8 +523,8 @@ again by itself. Until then the host remembers what it runs:
 
 - Its creatures, their ids and its sessions stay its own. Another worker
   that names one of them is ignored, and new creatures get other ids.
-- A team that spans it is a team again as soon as it is back. When its process was
-  started again, the team is back once you resume the sessions that ran there.
+- A team that spans it is a team again as soon as it is back. When its process
+  was started again, or the host too, the host resumes there what the running team misses.
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
@@ -531,9 +535,17 @@ again by itself. Until then the host remembers what it runs:
   you made privileged meanwhile is left alone when another creature had asked for it,
   and one whose session was resumed since is not stopped. Starting takes back a stop
   that waits for the machine, and resuming a pause; otherwise both need the machine.
+- Its sessions can be stopped or ended as a whole. What a session has on other machines
+  stops at once; the part on this one does when it is back, also after a restart of the
+  host. Until then the session shows `stops once it is back` or `ends once it is back`;
+  **Keep it running**, starting one of its creatures or resuming it on another machine
+  takes that back.
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- The chat of such a creature, in the browser and in ktui, shows what the host's mirror
+  has of it, with the time up to which that reaches. What the mirror does not have
+  shows once the worker is back.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of

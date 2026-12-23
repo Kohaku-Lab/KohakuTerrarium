@@ -32,8 +32,7 @@ from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
 from kohakuterrarium.core.token_ledger import (
-    context_window,
-    model_context_window,
+    context_figures,
     token_snapshot,
 )
 from kohakuterrarium.core.turn import AgentEventStream, ReplyCapture, TurnResult
@@ -731,7 +730,6 @@ class Creature:
                 logger.warning(
                     "llm_identifier resolve failed", error=str(e), exc_info=True
                 )
-        max_context, compact_threshold = context_window(agent)
         tokens = token_snapshot(agent)
 
         profile_data: dict[str, str] = {"provider": getattr(agent.llm, "provider", "")}
@@ -772,9 +770,7 @@ class Creature:
             "llm_name": llm_identifier,
             "provider": provider,
             "session_id": session_id,
-            "max_context": max_context,
-            "context_window": model_context_window(agent),
-            "compact_threshold": compact_threshold,
+            **context_figures(agent),
             "token_usage": tokens["token_usage"],
             "context_tokens": tokens["context_tokens"],
             "running": self.is_running,

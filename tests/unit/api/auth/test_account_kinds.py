@@ -427,6 +427,85 @@ class TestStudio:
         assert ann.post("/api/studio/module_schema", json=asked).is_success
         assert not (host.root / "project" / "creatures" / "helper").exists()
 
+    @pytest.mark.parametrize("key", ["fork_from", "base_config"])
+    def test_a_creature_is_made_from_an_open_folder_only(self, host, key):
+        app = _app()
+        ann, tess = _as(app, ANN), _as(app, TESS)
+        for client in (ann, tess):
+            assert client.post(self.OPEN, json={"path": "@"}).is_success
+
+        def make(client, name, folder):
+            source = {"name": name, key: str(folder / "probe")}
+            return client.post("/api/studio/creatures", json=source)
+
+        assert _closed(make(ann, "taken", host.closed))
+        assert not (host.root / "users/1/project/creatures/taken").exists()
+        assert make(ann, "mine", host.open).is_success
+        assert make(tess, "hers", host.closed).is_success
+        body = {"config": {"name": "mine", "base_config": str(host.closed / "probe")}}
+        assert _closed(ann.put("/api/studio/creatures/mine", json=body))
+
+    def test_an_account_takes_its_own_copy_of_a_creature_everybody_uses(self, host):
+        package = host.root / "packages" / "crew"
+        helper = package / "creatures" / "helper"
+        helper.mkdir(parents=True)
+        (package / "kohaku.yaml").write_text("name: crew\nversion: 1.0.0\n", "utf-8")
+        (package / ".git").mkdir()
+        (helper / "config.yaml").write_text(CONFIG, "utf-8")
+        app = _app()
+        ann, tess = _as(app, ANN), _as(app, TESS)
+        about = {"name": "crew", "on_update": "stop", "shared": True}
+        for client, writable in ((ann, False), (tess, True)):
+            opened = client.post(self.OPEN, json={"path": "@crew"}).json()
+            assert opened["package"] == about | {"writable": writable}
+            assert client.get(self.NOW).json()["package"] == opened["package"]
+
+        copy = "/api/studio/creatures/helper/copy"
+        first, second = ann.post(copy).json(), ann.post(copy).json()
+        assert (first["name"], second["name"]) == ("helper", "helper-2")
+        mine = host.root / "users" / "1" / "project"
+        assert Path(first["root"]) == mine
+        assert ann.post(self.OPEN, json={"path": "@"}).json()["package"] is None
+        body = {"config": {"name": "helper", "description": "mine"}}
+        assert ann.put("/api/studio/creatures/helper", json=body).is_success
+        changed = (mine / "creatures/helper/config.yaml").read_text("utf-8")
+        assert "mine" in changed
+        assert (helper / "config.yaml").read_text("utf-8") == CONFIG
+
+    def test_a_module_and_what_is_beside_it_are_copied(self, host):
+        package = host.root / "packages" / "crew"
+        tools = package / "crew_code"
+        tools.mkdir(parents=True)
+        (package / "kohaku.yaml").write_text(
+            "name: crew\nversion: 1.0.0\ntools:\n"
+            "  - name: knock\n    module: crew_code.knocking\n    class: Knock\n",
+            "utf-8",
+        )
+        (tools / "knocking.py").write_text("class Knock:\n    pass\n", "utf-8")
+        (tools / "knocking.md").write_text("How to knock.\n", "utf-8")
+        (tools / "knocking_twice.py").write_text("", "utf-8")
+        ann = _as(_app(), ANN)
+        parts = ann.get("/api/registry/crew/parts").json()
+        assert parts["package"]["writable"] is False
+        found = {"kind": "tools", "name": "knock", "path": "crew_code/knocking.py"}
+        assert parts["parts"] == [{**found, "copy_loads": True}]
+
+        assert ann.post(self.OPEN, json={"path": "@crew"}).is_success
+        assert ann.get("/api/studio/modules/tools/knock").is_success
+        first = ann.post("/api/studio/modules/tools/knock/copy").json()
+        body = {"kind": "tools", "name": "knock"}
+        second = ann.post("/api/registry/crew/copy", json=body).json()
+        assert (first["name"], second["path"]) == ("knock", "modules/tools/knock-2.py")
+        mine = host.root / "users" / "1" / "project" / "modules" / "tools"
+        assert sorted(p.name for p in mine.iterdir()) == [
+            "knock-2.md",
+            "knock-2.py",
+            "knock.md",
+            "knock.py",
+        ]
+        body = {"kind": "tools", "name": "../../closed"}
+        assert ann.post("/api/registry/crew/copy", json=body).status_code == 400
+
     def test_without_accounts_there_is_one(self, host):
         app = _app("off")
         assert _as(app, None).post(self.OPEN, json={"path": "@"}).is_success
@@ -473,13 +552,19 @@ class TestAdministration:
 
     def test_a_folder_that_cannot_be_used_is_not_saved(self, host):
         boss = _as(_app(), BOSS)
-        for wrong in ("relative", str(host.open / "missing"), str(host.root)):
+        for wrong, why in (
+            ("relative", "folder_missing"),
+            (str(host.open / "missing"), "folder_missing"),
+            (str(host.root), "folder_closed"),
+        ):
             body = {"kind": "limited", "folders": [wrong]}
             assert boss.patch(f"{self.USERS}/{TESS}", json=body).status_code == 400
             new = {"username": "x1", "password": "x", **body}
             assert boss.post(self.USERS, json=new).status_code == 400
             invited = boss.post("/api/auth/invitations", json=body)
             assert invited.status_code == 400
+            detail = invited.json()["detail"]
+            assert (detail["error"], detail["folder"]) == (why, wrong)
         with connection() as conn:
             assert get_user_by_id(conn, TESS).kind == "trusted"
         body = {"kind": "other"}
@@ -752,6 +837,7 @@ def test_every_path_parameter_refuses_a_closed_folder(host):
         "config_yaml": None,
         "watched": False,
         "with_unused": False,
+        "unless_open": False,
     }
     open_, unused = [], set(NO_FOLDER)
     with TestClient(app):

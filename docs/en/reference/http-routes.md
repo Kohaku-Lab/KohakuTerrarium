@@ -34,7 +34,7 @@ server shows the types.
 | `DELETE /api/sessions/active/terrariums/{session_id}` |  | `?wait, operation` |
 | `GET /api/sessions/active/terrariums/{session_id}` | Return a graph or creature identifier in the legacy terrarium shape. |  |
 | `POST /api/sessions/active/terrariums/{session_id}/rename` |  | `{name*}` |
-| `DELETE /api/sessions/active/{session_id}` |  | `?wait, operation` |
+| `DELETE /api/sessions/active/{session_id}` | Stop a session. | `?wait, operation` |
 | `GET /api/sessions/active/{session_id}` | Return one unified session by graph or creature identifier. |  |
 | `GET /api/sessions/active/{session_id}/creatures` | The creatures of a session, those of its team on other machines included. |  |
 | `POST /api/sessions/active/{session_id}/creatures` |  | `?wait, operation` `{name*, config_path, config_yaml, listen_channels, send_channels, watched}` |
@@ -42,6 +42,7 @@ server shows the types.
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` |  | `{name*}` |
 | `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change how many creatures may live below a creature or in its line. | `{limit, first, ratio}` |
 | `POST /api/sessions/active/{session_id}/end` | Explicitly end a conversation and remove its runtime. | `?wait, operation` |
+| `POST /api/sessions/active/{session_id}/keep` | Take back that a session stops or ends once its machine is back. |  |
 | `POST /api/sessions/active/{session_id}/recipes` |  | `?wait, operation` `{config_path*}` |
 | `GET /api/sessions/open` | Return conversations that are live or not explicitly ended by the user. |  |
 | `POST /api/sessions/open/{conversation_id}/end` | End a live or dormant conversation without implicitly resuming it. | `?wait, operation` |
@@ -105,6 +106,7 @@ server shows the types.
 | `PUT /api/sessions/{session_id}/creatures/{creature_id}/native-tool-options` |  | `{tool*, values}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls` | The creature's pearls with their versions, on the given or selected branch. | `?branch_view` |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls` | Keep text or a picture as a pearl; returns the pearls and its `pearl_id`. | `{kind*, title, content, artifact}` |
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}` | Delete a pearl with every version; returns the pearls left. |  |
 | `POST /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions` | Append the user's own version; `409` when a newer one exists than theirs. | `{based_on*, content, title}` |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}` | One version; a page comes with its source, data and saved state. |  |
 | `GET /api/sessions/{session_id}/creatures/{creature_id}/pearls/{pearl_id}/versions/{version_id}/content` | The version's content file. |  |
@@ -225,6 +227,8 @@ server shows the types.
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` |  |  |
 | `DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` |  |  |
 | `PATCH /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` |  | `{kind, everybody, people, collect_seconds, shows_typing}` |
+| `GET /api/gems/{gem_id}/chat/symbols` | The emoji and stickers of its chat apps: `token` in a text, `key`. |  |
+| `GET /api/gems/{gem_id}/chat/symbols/picture` |  | `?key*` |
 | `GET /api/gems/{gem_id}/diary` |  | `?limit, before` |
 | `POST /api/gems/{gem_id}/open` | The session to talk to it in, loaded if needed. |  |
 | `POST /api/gems/{gem_id}/rest` |  | `{until, end}` |
@@ -294,6 +298,7 @@ server shows the types.
 | `DELETE /api/catalog/creatures/{name}` |  | `?confirm` |
 | `GET /api/catalog/creatures/{name}` |  |  |
 | `PUT /api/catalog/creatures/{name}` |  | `{config, prompts}` |
+| `POST /api/catalog/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/catalog/creatures/{name}/prompts/{rel}` |  | `{content*}` |
 | `POST /api/catalog/manifest/sync` |  | `{kind*, name*}` |
@@ -312,6 +317,7 @@ server shows the types.
 | `GET /api/catalog/modules/{kind}/{name}` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/catalog/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
+| `POST /api/catalog/modules/{kind}/{name}/copy` | Copy a module of the open workspace into the caller's own project. |  |
 | `GET /api/catalog/modules/{kind}/{name}/doc` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}/doc` |  | `{content}` |
 | `POST /api/catalog/modules/{kind}/{name}/plug` | Wire the module into the named workspace creatures. | `{creatures*}` |
@@ -322,9 +328,11 @@ server shows the types.
 | `POST /api/catalog/packages/install` | Install a package from a git URL. | `{url*, name}` |
 | `POST /api/catalog/packages/uninstall` | Uninstall a package by name. | `{name*}` |
 | `POST /api/catalog/packages/update-all` | Update every git-backed installed package; returns a summary. |  |
+| `POST /api/catalog/packages/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/catalog/packages/{name}/files` |  |  |
 | `GET /api/catalog/packages/{name}/files/{path}` |  |  |
 | `PUT /api/catalog/packages/{name}/files/{path}` |  | `{content*, sha256_expected}` |
+| `GET /api/catalog/packages/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
 | `POST /api/catalog/packages/{name}/update` | Update one installed package and surface updater failures. |  |
 | `GET /api/catalog/registry` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/catalog/schema` |  | `{kind*, name, type, module, class_name}` |
@@ -339,7 +347,7 @@ server shows the types.
 | `POST /api/catalog/validate/module` | Validate a catalog module's kind and Python syntax. | `{kind*, source*}` |
 | `GET /api/catalog/workspace` |  |  |
 | `POST /api/catalog/workspace/close` |  |  |
-| `POST /api/catalog/workspace/open` |  | `{path*}` |
+| `POST /api/catalog/workspace/open` |  | `{path*, unless_open}` |
 | `GET /api/catalog/workspace/project` |  |  |
 | `GET /api/registry/extensions` |  |  |
 | `GET /api/registry/extensions/{kind}/{name}` | Return the first extension matching `(kind, name)`. |  |
@@ -614,9 +622,11 @@ server shows the types.
 | `GET /api/registry/remote` | List remote repositories declared in the bundled registry. |  |
 | `POST /api/registry/uninstall` | Uninstall a package by name. | `{name*}` |
 | `POST /api/registry/update-all` | Update every git-backed installed package; returns a summary. |  |
+| `POST /api/registry/{name}/copy` | Copy a creature or module of a package into the caller's own project. | `{kind*, name*}` |
 | `GET /api/registry/{name}/files` |  |  |
 | `GET /api/registry/{name}/files/{path}` |  |  |
 | `PUT /api/registry/{name}/files/{path}` |  | `{content*, sha256_expected}` |
+| `GET /api/registry/{name}/parts` | The creatures and modules of a package, and what a change of them means. |  |
 | `POST /api/registry/{name}/update` | Update one installed package and surface updater failures. |  |
 | `GET /api/studio/catalog/embedding_presets` | List embedding presets grouped by provider family. |  |
 | `GET /api/studio/catalog/inputs` |  |  |
@@ -634,6 +644,7 @@ server shows the types.
 | `DELETE /api/studio/creatures/{name}` |  | `?confirm` |
 | `GET /api/studio/creatures/{name}` |  |  |
 | `PUT /api/studio/creatures/{name}` |  | `{config, prompts}` |
+| `POST /api/studio/creatures/{name}/copy` | Copy a creature of the open workspace into the caller's own project. |  |
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |
 | `POST /api/studio/module_schema` |  | `{kind*, name, type, module, class_name}` |
@@ -643,6 +654,7 @@ server shows the types.
 | `GET /api/studio/modules/{kind}/{name}` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
 | `POST /api/studio/modules/{kind}/{name}/check` | Compile and load the saved module as a creature would; `{ok, errors, loaded}`. |  |
+| `POST /api/studio/modules/{kind}/{name}/copy` | Copy a module of the open workspace into the caller's own project. |  |
 | `GET /api/studio/modules/{kind}/{name}/doc` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}/doc` |  | `{content}` |
 | `POST /api/studio/modules/{kind}/{name}/plug` | Wire the module into the named workspace creatures. | `{creatures*}` |
@@ -658,7 +670,7 @@ server shows the types.
 | `GET /api/studio/workspace` |  |  |
 | `POST /api/studio/workspace/close` |  |  |
 | `POST /api/studio/workspace/manifest/sync` |  | `{kind*, name*}` |
-| `POST /api/studio/workspace/open` |  | `{path*}` |
+| `POST /api/studio/workspace/open` |  | `{path*, unless_open}` |
 | `GET /api/studio/workspace/project` |  |  |
 
 ## `/api/pearls`
@@ -666,3 +678,5 @@ server shows the types.
 | Route | Purpose | Takes |
 |---|---|---|
 | `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, kind, limit, offset, refresh` |
+| `DELETE /api/pearls/{session_name}/{creature}/{pearl_id}` | Delete a pearl with every version, by the names its row in the list has. |  |
+| `GET /api/pearls/{session_name}/{creature}/{pearl_id}` | The newest version as this computer has it saved, by the names of its row. |  |

@@ -64,8 +64,10 @@ person watches it in KT and can write to you there.
 - The user reads your answer in KT, not in the chat you run in: when they write to you
   there, answer with `kt-link send user "text"`.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
-  It ends when a message arrives; read it, act, and start the next one. In a tool
-  that cannot wake you, look now and then with `kt-link wait --for 0`.
+  It ends when a message arrives. The message is in its output: read that, or run
+  `kt-link read --last 5`. Another wait does not show it again, it waits for the next
+  one. Then act, and start the next wait. In a tool that cannot wake you, look now and
+  then with `kt-link wait --for 0`.
 - In Codex run `kt-link wait --wake codex` once, as a plain command, then end your turn.
   Do not watch it: it keeps running and gives you a prompt when there is something to
   read. Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process,

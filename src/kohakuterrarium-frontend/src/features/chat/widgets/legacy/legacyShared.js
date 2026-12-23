@@ -22,13 +22,14 @@ export function answerLine(widget, t) {
   return [answer, repliedBy].filter(Boolean).join(" · ")
 }
 
-/** How an interaction ended, in words; "" while it is open. */
+/** How an interaction ended, or what it waits for, in words; "" while it can be answered. */
 function endingLabel(resolution, t) {
   if (resolution.timedOut) return t("interaction.timedOut")
   if (resolution.cancelled || resolution.repliedActionId === "cancel")
     return t("interaction.cancelled")
   if (resolution.superseded) return t("interaction.answeredElsewhere")
-  return resolution.replied ? t("interaction.answered") : ""
+  if (resolution.replied) return t("interaction.answered")
+  return resolution.awayAt ? t("interaction.whenBack", { machine: resolution.awayAt }) : ""
 }
 
 /** The one line an approval leaves behind, `{ icon, name, text, ending }`; null for anything else. */
@@ -61,7 +62,8 @@ export function useResolution(props) {
       resolution.value.replied === true ||
       resolution.value.superseded === true ||
       resolution.value.timedOut === true ||
-      resolution.value.cancelled === true,
+      resolution.value.cancelled === true ||
+      !!resolution.value.awayAt,
   )
   const resolvedLabel = computed(() => endingLabel(resolution.value, t))
   const repliedActionId = computed(() => resolution.value.repliedActionId || "")

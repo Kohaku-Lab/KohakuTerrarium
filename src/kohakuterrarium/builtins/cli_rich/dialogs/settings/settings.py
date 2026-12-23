@@ -658,11 +658,10 @@ class SettingsOverlay:
                 ):
                     self._form.message = "Rename unsupported; delete + add"
                     return
-                backend = LLMBackend(
-                    name=name,
-                    backend_type=values.get("backend_type", "openai"),
-                    base_url=values.get("base_url", ""),
-                    api_key_env=values.get("api_key_env", ""),
+                kind = values.get("backend_type", "openai")
+                saved = load_backends().get(name) or LLMBackend(name, kind)
+                backend = saved.edited(
+                    kind, values.get("base_url", ""), values.get("api_key_env", "")
                 )
                 save_backend(backend, preserve_api_dialect=True)
                 self._flash = f"Provider saved: {name}"

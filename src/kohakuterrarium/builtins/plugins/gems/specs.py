@@ -70,19 +70,18 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
             "properties": {
                 "to": _text(
                     "session, session/creature, session/#channel, a question id, "
-                    "a channel of a chat app, or 'user'."
+                    "a chat app's channel, or 'user'."
                 ),
                 "text": _TEXT,
-                "reply_to": _text(
-                    "Id of the channel message it answers, from kt_look."
-                ),
+                "reply_to": _text("Id of a message, from kt_look."),
                 "files": {
                     "type": "array",
                     "items": _TEXT,
-                    "description": "Full paths; only to 'user' or a chat app.",
+                    "description": "Full paths, to 'user' or chat apps.",
                 },
+                "react": _text("Emoji for their last chat message."),
             },
-            "required": ["to", "text"],
+            "required": ["to"],
         },
     },
     {

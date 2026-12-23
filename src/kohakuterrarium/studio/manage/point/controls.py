@@ -12,19 +12,28 @@ DONE = ("click", "filled", "gone", "next")
 
 @dataclass(frozen=True)
 class Control:
-    """``name`` ends with ':' when it is one of many and goes on with whose it is."""
+    """``name`` ends with ':' when it is one of many and goes on with whose it is.
+
+    ``behind`` names the control that has to be used before this one is in the page,
+    ``then`` the ones that make use of what this one did.
+    """
 
     name: str
     place: str
     done: str
     what: str
     opens: bool = False
+    behind: str = ""
+    then: tuple[str, ...] = ()
 
 
 @cache
 def controls() -> dict[str, Control]:
     known = json.loads(LIST.read_text("utf-8"))
-    return {name: Control(name, **about) for name, about in known.items()}
+    return {
+        name: Control(name, **{**about, "then": tuple(about.get("then", ()))})
+        for name, about in known.items()
+    }
 
 
 def control_of(name: str) -> Control | None:

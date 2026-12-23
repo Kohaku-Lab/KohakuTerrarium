@@ -13,6 +13,7 @@ from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.llm.cost import add_cost, cost_fields
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
+from kohakuterrarium.modules.output.router.turn import fails_turn
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -446,6 +447,8 @@ class SessionActivityMixin:
         self._persist_context_fill(metadata)
 
     def _handle_processing_error(self, name: str, detail: str, metadata: dict) -> None:
+        if fails_turn("processing_error", metadata):
+            self._run.turn_failed()
         self._record(
             "processing_error",
             {

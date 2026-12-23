@@ -20,10 +20,10 @@ NAMES = (
     "edit",
     "read",
     "link",
+    "send_channel",
     "agent",
     "info",
     "output_tts",
-    "send_channel",
 )
 
 LS = {"command": "ls"}

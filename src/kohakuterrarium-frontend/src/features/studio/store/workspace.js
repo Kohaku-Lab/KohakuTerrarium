@@ -55,16 +55,61 @@ export const useStudioWorkspaceStore = defineStore("studio-workspace", () => {
     saveRecent(recent.value)
   }
 
-  async function open(path) {
+  function show(res) {
+    summary.value = res
+    root.value = res?.root ?? null
+  }
+
+  // What the user opened or closed so far, and the last of it: one after the other.
+  let picks = 0
+  let lastPick = Promise.resolve()
+
+  function pick(act) {
+    const done = lastPick.then(act)
+    lastPick = done.catch(() => {})
+    return done
+  }
+
+  /** Whether the user opened or closed a folder after this was called. */
+  function watchPicks() {
+    const before = picks
+    return () => picks !== before
+  }
+
+  /** Open the folder the user picked. */
+  function open(path) {
+    loading.value = true
+    error.value = null
+    return pick(async () => {
+      try {
+        const res = await workspaceAPI.open(path)
+        picks++
+        show(res)
+        pushRecent(res.root)
+        return res
+      } catch (err) {
+        error.value = err
+        throw err
+      } finally {
+        loading.value = false
+      }
+    })
+  }
+
+  /** Open `path` unless a folder is open; answers with what is shown then. */
+  async function openFirst(path) {
+    const overtaken = watchPicks()
     loading.value = true
     error.value = null
     try {
-      const res = await workspaceAPI.open(path)
-      summary.value = res
-      root.value = res.root
-      pushRecent(res.root)
-      return res
+      const res = await workspaceAPI.open(path, { unlessOpen: true })
+      if (!overtaken()) {
+        show(res)
+        pushRecent(res.root)
+      }
+      return summary.value
     } catch (err) {
+      if (overtaken()) return summary.value
       error.value = err
       throw err
     } finally {
@@ -74,13 +119,14 @@ export const useStudioWorkspaceStore = defineStore("studio-workspace", () => {
 
   async function refresh() {
     if (!isOpen.value) return null
+    const overtaken = watchPicks()
     loading.value = true
     try {
       const res = await workspaceAPI.get()
-      summary.value = res
-      root.value = res.root
-      return res
+      if (!overtaken()) show(res)
+      return summary.value
     } catch (err) {
+      if (overtaken()) return summary.value
       error.value = err
       throw err
     } finally {
@@ -88,32 +134,31 @@ export const useStudioWorkspaceStore = defineStore("studio-workspace", () => {
     }
   }
 
-  async function close() {
-    try {
-      await workspaceAPI.close()
-    } catch {
-      /* backend may already be clear */
-    }
-    summary.value = null
-    root.value = null
-    error.value = null
+  function close() {
+    return pick(async () => {
+      try {
+        await workspaceAPI.close()
+      } catch {
+        /* backend may already be clear */
+      }
+      picks++
+      show(null)
+      error.value = null
+    })
   }
 
   /** Reload from backend if the store thinks it's open but maybe isn't. */
   async function hydrate() {
+    const overtaken = watchPicks()
     loading.value = true
     try {
       const res = await workspaceAPI.get()
-      summary.value = res
-      root.value = res.root
+      if (!overtaken()) show(res)
     } catch (err) {
+      if (overtaken()) return
       // 409 means no workspace open on the server
-      if (err?.status === 409) {
-        summary.value = null
-        root.value = null
-      } else {
-        error.value = err
-      }
+      if (err?.status === 409) show(null)
+      else error.value = err
     } finally {
       loading.value = false
     }
@@ -132,6 +177,7 @@ export const useStudioWorkspaceStore = defineStore("studio-workspace", () => {
     modulesByKind,
     // actions
     open,
+    openFirst,
     refresh,
     close,
     hydrate,

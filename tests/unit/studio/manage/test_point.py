@@ -1,9 +1,14 @@
 """``kt_point``: the steps a manager composes, before a page gets them."""
 
+import asyncio
+
 import pytest
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.studio.manage.caller import Reach
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.studio.identity.llm.default import set_default
+from kohakuterrarium.studio.manage.point.pages import pages_of
 from kohakuterrarium.studio.manage.point.point import look_at_page, point
 
 GOOD = {"control": "provider.name", "text": "A short name."}
@@ -17,6 +22,20 @@ class _Node:
     @property
     def engine(self):
         return self
+
+
+class _PageThatShows:
+    """The stream of a page the user looks at, which shows every guide."""
+
+    def __init__(self):
+        self.said = asyncio.Queue()
+        self.said.put_nowait({"type": "here", "visible": True})
+
+    def put_nowait(self, frame):
+        self.said.put_nowait({"type": "answer", "ask": frame["ask"], "shown": True})
+
+    async def receive(self):
+        return await self.said.get()
 
 
 def _reach(tmp_path, **about) -> Reach:
@@ -58,3 +77,39 @@ async def test_an_account_is_shown_only_what_its_page_has(tmp_path):
         await point(
             _Node(), user, {"steps": [{"control": "account.new", "text": "Here."}]}
         )
+
+
+async def test_a_step_belongs_to_what_an_earlier_one_opened(tmp_path):
+    named = ["key.edit:qwen", "key.edit:openai", "key.field", "key.save:"]
+    node = _Node()
+    steps = [{"control": name, "text": "Here."} for name in named]
+    await point(node, _reach(tmp_path, runs_host=True), {"steps": steps})
+    shown = [step["control"] for step in pages_of(node).last_guide().steps]
+    assert shown == [*named[:2], "key.field:openai", "key.save:openai"]
+
+
+@pytest.mark.parametrize(
+    ("keys", "default", "last", "says"),
+    [
+        ((), "", "key.save:deepseek", "Call kt_point again now"),
+        ((), "other/m", "key.save:openrouter", "Call kt_point again now"),
+        ((), "", "key.save:openrouter", "new creatures start with openrouter/"),
+        (("openai",), "openai/m", "key.save:openrouter", "offer to show the rest"),
+        ((), "openrouter/m", "key.save:openrouter", "start with openrouter/m."),
+        ((), "", "model.default", ""),
+    ],
+)
+async def test_what_a_saved_key_leaves_the_user_with_is_told(
+    tmp_path, keys, default, last, says
+):
+    for provider in keys:
+        save_api_key(provider, "k")
+    set_default(default)
+    node, page = _Node(), _PageThatShows()
+    open_page = asyncio.ensure_future(pages_of(node).follow(page))
+    await asyncio.sleep(0)
+    steps = {"steps": [{"control": last, "text": "Save it."}]}
+    told = (await point(node, _reach(tmp_path, runs_host=True), steps)).text
+    open_page.cancel()
+    assert "It is shown now" in told
+    assert says in told if says else "new creatures" not in told

@@ -43,6 +43,7 @@ platform validation.
 | `shell/index.html` | loading and error page shown before the backend is ready |
 | `stage_runtime.py` | downloads the pinned interpreter, stages the launcher and the release archive |
 | `python-runtime.json` | pinned python-build-standalone release |
+| `macos/` | signing and notarizing of the macOS app, with the entitlements |
 
 The Rust constants and names that Python and the frontend also use are compared by
 `tests/unit/packaging/test_desktop_contract.py`.
@@ -133,5 +134,68 @@ features (window material, notification buttons, Explorer verbs, recent sessions
 
 ## Signing
 
-Builds are unsigned for Windows and ad-hoc signed for macOS. Signing steps in CI run
-only when certificate secrets are present.
+Windows builds are unsigned. The macOS app is signed by `macos/signing.py`, and the
+repository secrets decide how; one line of the `Decide how the app is signed` step says
+which way a build went:
+
+- **none of them set:** ad-hoc signature, no notarization;
+- **all of them set:** Developer ID signature with the hardened runtime, notarized, with the
+  ticket attached to the app and to the disk image;
+- **some of them set:** the build stops and names the missing ones.
+
+| Secret | Holds |
+|---|---|
+| `APPLE_CERTIFICATE_P12` | the Developer ID Application certificate with its private key, a `.p12` file in base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | the password of that file |
+| `APPLE_API_KEY_P8` | an App Store Connect **team** key, the text of the `.p8` file |
+| `APPLE_API_KEY_ID` | its Key ID |
+| `APPLE_API_ISSUER_ID` | its Issuer ID |
+
+`APPLE_ID`, `APPLE_APP_PASSWORD` (an app-specific password) and `APPLE_TEAM_ID` can stand in
+for the three `APPLE_API_*` ones. Developer ID certificates are valid for one year; builds
+warn during the last 30 days. Apps signed before the end stay valid.
+
+### What is signed
+
+The Tauri bundler signs neither the interpreter nor its libraries, because they are resources.
+`signing.py` finds every Mach-O file by its content and signs from the inside out:
+
+| Part | Signature |
+|---|---|
+| libraries of `python/` and `bootstrap/` (`.so`, `.dylib`) | Developer ID, timestamp |
+| `python/bin/python`, `python3`, `python3.13` (Tauri copies the links as files) | the same, hardened runtime, `macos/python.entitlements` |
+| any other program | the same, hardened runtime, no entitlements |
+| the app with the shell | the same, hardened runtime, `macos/app.entitlements` |
+| the disk image | Developer ID, timestamp |
+| libraries in the release tree | Developer ID, timestamp; signed in the `build-release-tree` job, before the tree is packed |
+
+The backend has no program of its own: it is the interpreter running the launcher and then
+the release tree. The terminal runtime of the one-line installers is not signed; files
+fetched by `curl` are not checked by Gatekeeper.
+
+### Entitlements
+
+| Entitlement | Interpreter | Shell | Why |
+|---|---|---|---|
+| `cs.disable-library-validation` | yes | | loads libraries that packages installed by the user bring, signed by others or ad hoc |
+| `cs.allow-jit`, `cs.allow-unsigned-executable-memory` | yes | | packages that generate machine code (numba, some ML libraries) in the `python` tool and in plugins |
+| `cs.allow-dyld-environment-variables` | yes | | `DYLD_*` variables with which a user points Python at libraries of Homebrew |
+| `automation.apple-events` | yes | yes | commands that control other apps (`osascript`); macOS asks the user, in the name of the app |
+| `device.audio-input`, `device.camera` | yes | yes | speech input and scripts that record; the QR scanner; macOS asks the user |
+
+The texts of those questions are in `src-tauri/Info.plist`.
+
+### The signature after installation
+
+A file added to a signed app breaks its signature. Therefore the macOS build ships the
+bytecode of every module (`compile_bytecode` in `stage_runtime.py`), and packages install
+their Python dependencies into `runtime/package-deps/` instead of the app. `pip install` run
+by hand with the app's own interpreter still writes into the app.
+
+### Trying it
+
+A release run started by hand is a dry run and publishes nothing, unless it gets
+`dry_run=false`. Without the secrets a dry run also signs the
+installed app ad hoc with the hardened runtime and the entitlements above and runs the
+self-check again, which shows whether they are sufficient. With the secrets it shows the whole
+way, including Gatekeeper's answer.

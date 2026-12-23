@@ -129,7 +129,7 @@ Python modules resolve by dotted path (`my_pack.tools.my_tool:MyTool`). Configs 
 installed by `kt install` via `sys.executable -m pip`, i.e. into the
 same environment KohakuTerrarium runs in. In a launcher-managed
 install (the desktop app) whose interpreter site-packages is
-read-only, they go into KohakuTerrarium's own per-ABI prefix
+read-only or part of a macOS app, they go into KohakuTerrarium's own per-ABI prefix
 (`runtime/package-deps/<abi>` under the config directory) instead,
 constrained to the versions the running release already ships. Pass
 `--no-deps` to skip them; a failed dependency install raises a
@@ -354,7 +354,7 @@ for pkg in packages.list_packages():
 Dependency policy: the install functions take `deps="auto" | "never"`
 (`"auto"` is the default and runs `sys.executable -m pip`; `"never"`
 skips Python deps, the `--no-deps` equivalent). A launcher-managed
-install whose interpreter site-packages is read-only installs into a
+install whose interpreter site-packages is read-only or part of a macOS app installs into a
 private per-ABI prefix instead, constrained to the versions the
 release ships. Failures raise typed errors from the `PackageError`
 family (`PackageRefError`, `PackageNotInstalledError`,
@@ -498,7 +498,7 @@ This lets a creature inside one package reference extensions declared in another
 - **`kt update my-pack` says "skipped".** Editable and non-git packages can't be updated through `kt update`. Edit the source (editable) or reinstall (copy).
 - **`kt update` refuses with "installed at pinned version".** You asked for that exact version at install time. Run `kt install @my-pack@<newversion>`.
 - **`kt update` refuses with "local modifications".** Something (often a Studio editor) changed files inside the installed package. Commit or discard them, or reinstall.
-- **`python_dependencies` didn't install.** Confirm `kt install` had permission to install packages in the current environment (use a virtualenv or `pip install --user`). In a launcher-managed install the dependencies go to `runtime/package-deps/<abi>` under the config directory when the interpreter's site-packages is read-only; make sure that config directory is writable. A package that needs a different version of a library the release ships fails with a `PackageError` naming the conflict.
+- **`python_dependencies` didn't install.** Confirm `kt install` had permission to install packages in the current environment (use a virtualenv or `pip install --user`). In a launcher-managed install the dependencies go to `runtime/package-deps/<abi>` under the config directory when the interpreter's site-packages is read-only or part of a macOS app; make sure that config directory is writable. A package that needs a different version of a library the release ships fails with a `PackageError` naming the conflict.
 - **Package tool shadows a builtin.** Built-in tools are resolved first. Rename the package tool if you want yours to win.
 
 ## See also

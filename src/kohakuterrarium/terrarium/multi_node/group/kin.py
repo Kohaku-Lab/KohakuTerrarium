@@ -69,6 +69,7 @@ class KinAcrossMachines:
             return
         self._counted = self._with_awaited(there | away)
         links, self._now = find_kin(self._counted)
+        self._name_awaited(self._now)
         self._follow_links(links, there)
         heirs = self._service._record.heirs
         self._orphans = find_orphans(there, self._counted, heirs.known)
@@ -156,6 +157,16 @@ class KinAcrossMachines:
                 if one.graph_id == graph and one.creature_id not in running
             )
         return everyone
+
+    def _name_awaited(self, kin: dict[str, KinOnMachine]) -> None:
+        """Name the machines whose part of a team no channel reaches yet."""
+        for link in self._service._record.links:
+            for node, graph_id in link:
+                others = {machine for machine, _graph in link} - {node}
+                for one in self._counted.get(node, ()) if others else ():
+                    if one.graph_id == graph_id:
+                        for machine in others:
+                            _entry(kin.setdefault(node, {}), one.creature_id, machine)
 
     def _follow_links(self, links: set[Link], listed: Mapping[str, Any]) -> None:
         """Record new links; one is dropped only when both machines show it is gone.

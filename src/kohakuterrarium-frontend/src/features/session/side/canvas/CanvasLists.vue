@@ -27,7 +27,7 @@
       </button>
     </template>
     <template v-else>
-      <button v-for="action in actions" :key="action.id" type="button" class="canvas-item" :data-test="`canvas-${action.id}`" @click="$emit('action', action.id)">
+      <button v-for="action in actions" :key="action.id" type="button" class="canvas-item" :class="{ 'canvas-item-red': action.red }" :data-test="`canvas-${action.id}`" @click="$emit('action', action.id)">
         <span :class="action.icon" class="shrink-0 text-base" /><span class="canvas-item-text">{{ action.label }}</span>
       </button>
     </template>
@@ -122,6 +122,9 @@ function versionDetail(item) {
 }
 .canvas-item-on {
   background: var(--kg-wash-iolite);
+}
+.canvas-item-red {
+  color: var(--kg-ink-coral);
 }
 .canvas-item-text {
   flex: 1;

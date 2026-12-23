@@ -5,6 +5,8 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,6 +17,7 @@ from kohakuterrarium.cli._config_layers import (
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import enable_stderr_logging
 from kohakuterrarium.utils.process_identity import (
@@ -36,6 +39,11 @@ if sys.platform == "win32":
     from kohakuterrarium.utils.stop_event import ask_to_stop
 
 KILLED_WITHIN_SECONDS = 5.0
+START_LOCK_SECONDS = 90.0
+
+
+class StartBusy(RuntimeError):
+    """Another start of the background server did not finish in time."""
 
 
 def pid_path() -> Path:
@@ -51,6 +59,29 @@ def state_path() -> Path:
 def log_path() -> Path:
     """The background server's output."""
     return server_run_dir() / "web.log"
+
+
+@contextmanager
+def start_lock() -> Iterator[None]:
+    """Hold off other starts of the background server, so that two at once make one server.
+
+    Raises :class:`StartBusy` when another start does not finish in time.
+    """
+    server_run_dir().mkdir(parents=True, exist_ok=True)
+    lock = FileLock(server_run_dir() / "start.lock")
+    deadline = time.time() + START_LOCK_SECONDS
+    while True:
+        try:
+            lock.acquire()
+            break
+        except FileLockBusy:
+            if time.time() > deadline:
+                raise StartBusy("another start of the KT server did not finish")
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def loopback_url(url: str) -> str:
@@ -331,6 +362,16 @@ def serve_start_cli(args: argparse.Namespace) -> int:
             )
         )
 
+    try:
+        with start_lock():
+            return _start_in_background(args)
+    except StartBusy as e:
+        print(e)
+        return 1
+
+
+def _start_in_background(args: argparse.Namespace) -> int:
+    """Start the server of ``args`` unless one runs, and say where it listens."""
     runtime = _current_runtime()
     if runtime["alive"]:
         state = runtime["state"]
@@ -338,7 +379,7 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         print("KohakuTerrarium web daemon is already running")
         if state.get("idle_exit"):
             print(
-                "  (started on demand by kt-ui: it stops by itself once unused; "
+                "  (started on demand: it stops by itself once unused; "
                 "`kt serve restart` makes it stay)"
             )
         print(f"  pid:  {runtime['pid']}")
@@ -453,16 +494,20 @@ def _end_at_once(pid: int) -> None:
 
 
 def _has_ended(state: dict, pid: int, seconds: float, tell: bool = False) -> bool:
-    """Wait until the server has ended; ``tell`` prints whose work it saves meanwhile."""
+    """Wait until the server has ended; ``tell`` prints whose work that ends."""
     deadline = time.monotonic() + seconds
-    while not _find_server(state, pid).ended:
-        if time.monotonic() >= deadline:
-            return False
-        if tell and (names := _load_state().get("ending")):
-            print(f"Waiting for {', '.join(names)} to stop and save the work so far.")
+    while True:
+        ended = _find_server(state, pid).ended
+        if tell and (names := ", ".join(_load_state().get("ending") or [])):
+            print(
+                f"Stopped {names} at work and saved the work so far."
+                if ended
+                else f"Waiting for {names} to stop and save the work so far."
+            )
             tell = False
+        if ended or time.monotonic() >= deadline:
+            return ended
         time.sleep(0.1)
-    return True
 
 
 def serve_status_cli() -> int:

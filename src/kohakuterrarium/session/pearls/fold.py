@@ -10,7 +10,9 @@ from kohakuterrarium.session.pearls.record import (
     IMAGE_TYPES,
     PAGE_RENDERER,
     image_pearl_id,
+    is_deletion,
 )
+from kohakuterrarium.session.store.events.carried import is_carried
 
 _VERSION_FIELDS = (
     "kind",
@@ -32,19 +34,41 @@ def fold_pearls(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     first. Sessions without ``pearl_version`` events are read from the widget
     and image results that made the pearls.
     """
+    return read_pearls(events)[0]
+
+
+def read_pearls(
+    events: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+    """:func:`fold_pearls`, and the pearls the user deleted: the artifacts of each."""
     fold = _Fold()
     for event in events:
         if isinstance(event, dict):
             fold.add(event)
-    return fold.result()
+    pearls = fold.result()
+    present = {pearl["pearl_id"] for pearl in pearls}
+    return pearls, {
+        pearl_id: sorted(artifacts)
+        for pearl_id, artifacts in fold.deleted.items()
+        if pearl_id not in present
+    }
 
 
 class _Fold:
     def __init__(self) -> None:
         self._pearls: dict[str, dict[str, Any]] = {}
+        # The content each deleted pearl had.
+        self.deleted: dict[str, set[str]] = {}
+        self._carried = False
 
     def add(self, event: dict[str, Any]) -> None:
+        self._carried = is_carried(event)
         match event.get("type"):
+            case kind if kind == EVENT_TYPE and is_deletion(event):
+                pearl_id = str(event.get("pearl_id") or "")
+                self._pearls.pop(pearl_id, None)
+                held = self.deleted.setdefault(pearl_id, set())
+                held.update(event.get("artifacts") or ())
             case kind if kind == EVENT_TYPE:
                 self._recorded(event)
             case "widget" if event.get("renderer") == PAGE_RENDERER:
@@ -144,8 +168,8 @@ class _Fold:
         }
         self._append(pearl, event, version, _event_version_id(event), recorded=False)
 
-    @staticmethod
     def _append(
+        self,
         pearl: dict[str, Any],
         event: dict[str, Any],
         version: dict[str, Any],
@@ -153,7 +177,14 @@ class _Fold:
         *,
         recorded: bool,
     ) -> None:
-        """Add ``version``; content equal to the newest version is that same version."""
+        """Add ``version``; content equal to the newest version is that same version.
+
+        A row that only repeats content the user deleted since adds nothing.
+        """
+        deleted = self.deleted.get(pearl["pearl_id"], set())
+        if self._carried and version["artifact"] in deleted:
+            return
+        deleted.discard(version["artifact"])
         if version.get("title"):
             pearl["title"] = version["title"]
         last = pearl["versions"][-1] if pearl["versions"] else None

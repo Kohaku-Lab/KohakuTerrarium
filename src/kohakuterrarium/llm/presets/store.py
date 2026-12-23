@@ -3,14 +3,13 @@
 Read and write provider-scoped presets while accepting legacy flat layouts.
 """
 
+from dataclasses import fields
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.catalog_endpoints import CATALOG_ENDPOINTS
 from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import (
-    _BUILTIN_PROVIDER_NAMES,
-    catalog_backend,
     editing_profiles,
     load_backends,
     _SCHEMA_VERSION,
@@ -19,7 +18,7 @@ from kohakuterrarium.llm.profiles.backends import (
     legacy_provider_from_data as _legacy_provider_from_data,
 )
 from kohakuterrarium.llm.profiles.backends import load_yaml_store as _load_yaml
-from kohakuterrarium.llm.profiles.backends import package_provider_records
+from kohakuterrarium.llm.profiles.backends import shipped_backends
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 
 
@@ -206,15 +205,11 @@ def serialize_user_data(
         data["child_models"] = _string_mapping(child_models)
     if compact_model:
         data["compact_model"] = compact_model
-    package_records = package_provider_records()
+    shipped = shipped_backends()
     user_backends = {
         name: backend.to_dict()
         for name, backend in backends.items()
-        if (
-            name not in _BUILTIN_PROVIDER_NAMES
-            or (name in CATALOG_ENDPOINTS and backend != catalog_backend(name))
-        )
-        and backend != package_records.get(name)
+        if backend != shipped.get(name)
     }
     if user_backends:
         data["backends"] = user_backends
@@ -225,4 +220,61 @@ def serialize_user_data(
             body.pop("provider", None)
             nested.setdefault(provider, {})[name] = body
         data["presets"] = nested
+    _keep_unknown(data, _load_yaml())
     return data
+
+
+_SECTIONS = {
+    "version",
+    "default_model",
+    "subagent_models",
+    "child_models",
+    "compact_model",
+    "backends",
+    "providers",
+    "presets",
+    "profiles",
+}
+_BACKEND_KEYS = {field.name for field in fields(LLMBackend)} - {"name"} | {"provider"}
+_PRESET_KEYS = {field.name for field in fields(LLMPreset)} - {"name", "folded_from"}
+_PRESET_KEYS |= {"backend"}
+_PRESET_DEFAULTS = {
+    field.name: field.default
+    for field in fields(LLMPreset)
+    if field.name in ("max_context", "max_output")
+}
+
+
+def _keep_unknown(data: dict[str, Any], written: dict[str, Any]) -> None:
+    """Take over what ``written`` holds beside the settings KT knows.
+
+    A default that KT filled in for an entry of ``written`` is not added to it.
+    """
+    data.update({k: v for k, v in written.items() if k not in _SECTIONS})
+    backends = written.get("backends") or written.get("providers")
+    _keep_fields(data.get("backends"), backends, _BACKEND_KEYS)
+    nested = data.get("presets", {})
+    for section in ("profiles", "presets"):
+        buckets = written.get(section)
+        for key, bucket in (buckets if isinstance(buckets, dict) else {}).items():
+            if not isinstance(bucket, dict):
+                continue
+            if not isinstance(bucket.get("model"), str):
+                _keep_fields(nested.get(key), bucket, _PRESET_KEYS)
+                continue
+            for mine in nested.values():
+                if mine.get(key, {}).get("model") == bucket["model"]:
+                    _keep_fields(mine, {key: bucket}, _PRESET_KEYS | _BACKEND_KEYS)
+
+
+def _keep_fields(entries: Any, written: Any, known: set[str]) -> None:
+    if not isinstance(entries, dict) or not isinstance(written, dict):
+        return
+    for name, entry in entries.items():
+        old = written.get(name)
+        if not isinstance(old, dict):
+            continue
+        entry.update({k: v for k, v in old.items() if k not in known})
+        for key, default in {"provider_name": name, **_PRESET_DEFAULTS}.items():
+            if key not in old and entry.get(key) == default:
+                del entry[key]

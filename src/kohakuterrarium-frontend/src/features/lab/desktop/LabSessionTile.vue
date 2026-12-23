@@ -71,7 +71,7 @@ const conversations = useConversationsStore()
 const startedBy = computed(() => conversations.liveRows.find((row) => row.runtime_id === props.session.id)?.started_by || "")
 const waiting = useWaiting()
 const asks = computed(() => asksOf(waiting.items.value, props.session.id))
-const countsTitle = computed(() => [t("lab.count.creatures", { n: props.session.size }), props.session.counts.busy ? t("lab.count.working", { n: props.session.counts.busy }) : "", props.session.hosts.length > 1 ? t("lab.count.machines", { n: props.session.hosts.length }) : ""].filter(Boolean).join(" · "))
+const countsTitle = computed(() => [t("lab.count.creatures", { n: props.session.size }), props.session.counts.busy ? t("lab.count.working", { n: props.session.counts.busy }) : "", props.session.counts.away ? t("machine.countAway", { n: props.session.counts.away }) : "", props.session.hosts.length > 1 ? t("lab.count.machines", { n: props.session.hosts.length }) : ""].filter(Boolean).join(" · "))
 
 function openMenu(anchor) {
   emit("menu", { id: props.session.id, ...anchor })

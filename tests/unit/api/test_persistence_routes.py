@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api.routes.persistence import saved as saved_mod
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import refresh as refresh_mod
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
@@ -151,10 +152,10 @@ class TestPersistenceSaved:
         client, picture = self._saved_with_picture(monkeypatch, tmp_path)
         about = client.get("/saved/foo/deletion")
         assert about.json() == {
-            "files": 1,
-            "bytes": 3,
+            "files": 3,
+            "bytes": 11,
             "shown_elsewhere": False,
-            "pearls": 1,
+            "pearls": 2,
             "desks": 0,
             "node": "",
             "node_away": False,
@@ -162,7 +163,7 @@ class TestPersistenceSaved:
         resp = client.delete("/saved/foo" + ("?artifacts=true" if asked else ""))
         assert resp.status_code == 200
         body = resp.json()
-        assert body["files"] == ["foo.kohakutr"]
+        assert "foo.kohakutr" in body["files"]
         assert body["artifacts"] == ("deleted" if asked else "kept")
         assert (body["node"], body["node_waits"]) == ("", False)
         assert picture.exists() is (not asked)
@@ -172,7 +173,12 @@ class TestPersistenceSaved:
         store = SessionStore(str(tmp_path / "foo.kohakutr"))
         store.init_meta("foo", "agent", "/p", "/w", ["ann"])
         picture = store.write_artifact("generated_images/a.png", b"png")
-        store.write_artifact("apps/widgets/p1.json", b"{}")
+        for kind in ("doc", "code"):
+            store.write_artifact(f"pearls/{kind}s/a.txt", b"text")
+            pearl = new_version(
+                f"p-{kind}", kind, "A", f"pearls/{kind}s/a.txt", media_type="text/plain"
+            )
+            store.append_event("ann", "pearl_version", pearl, turn_index=1)
         store.close()
         return TestClient(_app(saved_mod.router)), picture
 

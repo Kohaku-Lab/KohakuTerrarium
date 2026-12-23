@@ -9,6 +9,8 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
+import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -175,6 +177,28 @@ def test_pruning_drops_test_suites_and_caches_but_keeps_the_library(stage, tmp_p
         assert not (lib / "test").exists() and not (lib / "idlelib").exists()
         assert (lib / "asyncio" / "__init__.py").is_file()
         assert not (lib / "asyncio" / "__pycache__").exists()
+
+
+def test_python_writes_nothing_into_a_tree_with_its_bytecode(stage, tmp_path):
+    """A file written into the signed macOS app would break its signature."""
+    module = tmp_path / "package" / "module.py"
+    module.parent.mkdir()
+    module.write_text("VALUE = 42\n", encoding="utf-8")
+    stage.compile_bytecode(Path(sys.executable), tmp_path)
+    os.utime(module, (1, 1))
+    before = {path: path.read_bytes() for path in tmp_path.rglob("*.*")}
+
+    done = subprocess.run(
+        [sys.executable, "-c", "import package.module as m; print(m.VALUE)"],
+        cwd=tmp_path,
+        env={k: v for k, v in os.environ.items() if not k.startswith("PYTHON")},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    assert done.stdout.strip() == "42"
+    assert {path: path.read_bytes() for path in tmp_path.rglob("*.*")} == before
 
 
 def test_bootstrap_is_the_launcher_without_android_support(stage, tmp_path):

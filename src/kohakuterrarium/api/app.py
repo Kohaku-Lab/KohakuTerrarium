@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
@@ -22,6 +23,7 @@ from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_lim
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.program_pass import ProgramPasses
 from kohakuterrarium.api.auth.public_requests import (
     PublicRequestMiddleware,
     PublicRequests,
@@ -176,8 +178,10 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
+from kohakuterrarium.api.routes.unknown import answer_unknown_routes
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.typed_rights import rights_now
+from kohakuterrarium.api.work_folders import account_folders
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
@@ -247,7 +251,7 @@ def create_app(
     app = FastAPI(
         title="KohakuTerrarium API",
         description="HTTP API for managing agents and terrariums",
-        version="1.5.0",
+        version=__version__,
         lifespan=lifespan,
     )
     add_error_handlers(app)
@@ -288,6 +292,7 @@ def create_app(
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
         rights_resolver=partial(rights_now, app),
+        folders_resolver=partial(account_folders, app),
     )
 
     app.state.gem_keeper = GemKeeper(app)
@@ -326,7 +331,11 @@ def create_app(
     # Desktop shells set a per-launch token, checked before everything above.
     app.state.launch_gate = launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
-        app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+        app.add_middleware(
+            LaunchTokenMiddleware,
+            gate=launch_gate,
+            programs=ProgramPasses(app.state.remote_access.folder),
+        )
         app.state.remote_access.pages.reachable = False
 
     # `kt serve tunnel` proves itself with a key file.
@@ -511,6 +520,7 @@ def create_app(
     # Static file serving for built web frontend (SPA)
     if static_dir and static_dir.is_dir():
         _mount_spa(app, static_dir)
+    answer_unknown_routes(app)
 
     return app
 
@@ -757,7 +767,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
             return None
         return candidate
 
-    @app.get("/{full_path:path}")
+    @app.get("/{full_path:page}")
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:

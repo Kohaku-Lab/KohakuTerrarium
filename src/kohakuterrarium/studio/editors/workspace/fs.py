@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.packages.install import changes_on_update
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -19,7 +20,11 @@ from kohakuterrarium.studio.catalog.packages.scan import (
 )
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
-from kohakuterrarium.studio.editors.utils_paths import ensure_in_root, sanitize_name
+from kohakuterrarium.studio.editors.utils_paths import (
+    ensure_in_root,
+    free_name,
+    sanitize_name,
+)
 from kohakuterrarium.studio.editors.workspace.manifest import (
     KNOWN_KINDS,
     compute_effective,
@@ -74,6 +79,13 @@ class LocalWorkspace:
     def ref_prefix(self) -> str | None:
         """The ``@pkg`` reference of the root, or None outside every package."""
         return package_ref(self.root_path)
+
+    def package(self) -> dict | None:
+        """The installed package the root belongs to; None for a folder or a project."""
+        name = (self.ref_prefix() or "")[1:].partition("/")[0]
+        if not name:
+            return None
+        return {"name": name, "on_update": changes_on_update(name)}
 
     def ref_for(self, path: Path, prefix: str | None) -> str:
         """The reference a config uses for ``path``: ``@pkg/rel`` or absolute."""
@@ -236,6 +248,12 @@ class LocalWorkspace:
         invalidate_scan_caches()
         return self.load_creature(name)
 
+    def take_copy(self, source: "LocalWorkspace", name: str) -> dict:
+        """Copy the creature ``name`` of ``source`` in, under a name that is free here."""
+        folder = source.load_creature(name)["path"]
+        free = free_name(name, lambda new: (self.creatures_dir / new).exists())
+        return self.fork_creature(free, folder)
+
     def save_creature(self, name: str, body: dict) -> dict:
         creatures_crud.save_creature(self.creatures_dir, name, body)
         invalidate_scan_caches()
@@ -320,6 +338,9 @@ class LocalWorkspace:
     def module_wiring(self, kind: str, name: str) -> dict:
         return workspace_wiring.module_wiring(self, kind, name)
 
+    def loads_as_copy(self, kind: str, name: str) -> bool:
+        return workspace_wiring.loads_as_copy(self, kind, name)
+
     def module_users(self, kind: str, name: str) -> list[str]:
         return workspace_wiring.module_users(self, kind, name)
 
@@ -328,6 +349,44 @@ class LocalWorkspace:
 
     def unplug_module(self, kind: str, name: str, creatures: list[str]) -> list[str]:
         return workspace_wiring.unplug_module(self, kind, name, creatures)
+
+    def take_module_copy(self, source: "LocalWorkspace", kind: str, name: str) -> dict:
+        """Copy the module ``kind/name`` of ``source`` in, under a name that is free here."""
+        path = source._find_module_file(kind, sanitize_name(name))
+        if path is None:
+            raise FileNotFoundError(f"{kind}/{name}")
+        free = free_name(
+            name, lambda new: self._find_module_file(kind, new) is not None
+        )
+        modules_crud.copy_module(path, self.module_kind_dir(kind), free)
+        invalidate_scan_caches()
+        return self.load_module(kind, free)
+
+    def parts(self) -> list[dict]:
+        """What of the workspace can be copied: ``{kind, name, path}``, creatures too.
+
+        A module also says whether its copy loads by itself (``copy_loads``).
+        """
+        with package_snapshot():
+            creatures = [
+                {"kind": "creatures", "name": Path(c["path"]).name, "path": c["path"]}
+                for c in self.list_creatures()
+            ]
+            modules = [
+                {
+                    "kind": kind,
+                    "name": m["name"],
+                    "path": self.root_path / m["path"],
+                    "copy_loads": self.loads_as_copy(kind, m["name"]),
+                }
+                for kind in KNOWN_KINDS
+                for m in modules_summary(self, kind, self.list_modules(kind))
+                if m.get("editable") and m.get("path")
+            ]
+        return [
+            {**p, "path": Path(p["path"]).relative_to(self.root_path).as_posix()}
+            for p in creatures + modules
+        ]
 
     def save_module(self, kind: str, name: str, data: dict) -> dict:
         kind_dir = self.module_kind_dir(kind)

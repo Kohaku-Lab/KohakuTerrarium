@@ -38,6 +38,9 @@ class Link:
 
 # How many messages of a place are known after a restart.
 RECENT = 200
+# So much of what the bot said is remembered, for reactions to it.
+SAID, SAID_CHARS = 100, 80
+REACTIONS = 20
 
 
 @dataclass
@@ -72,6 +75,16 @@ class Place:
     sending: dict[str, Any] | None = None
     # The id the app has given it since.
     moved_to: str = ""
+    # Emoji the creature is told it can write here, and what they were chosen from.
+    names: list[str] = field(default_factory=list)
+    names_state: str = ""
+    # The last message of somebody who is heard, and when it came.
+    heard: str = ""
+    heard_at: float = 0
+    # The beginnings of the bot's last messages, by id.
+    said: dict[str, str] = field(default_factory=dict)
+    # Emoji people put on them, told with the next message.
+    reactions: list[dict[str, str]] = field(default_factory=list)
 
     @property
     def key(self) -> str:
@@ -89,6 +102,18 @@ class Place:
             self.recent.append(message_id)
             del self.recent[:-RECENT]
 
+    def has_said(self, message_id: str, text: str) -> None:
+        """The bot's message has arrived."""
+        self.said[message_id] = " ".join(text.split())[:SAID_CHARS]
+        for old in list(self.said)[:-SAID]:
+            del self.said[old]
+
+    def reacted(self, reaction: dict[str, str], *, taken_away: bool) -> None:
+        """Keep a reaction until it is told; one that is taken away is forgotten."""
+        self.reactions = [known for known in self.reactions if known != reaction]
+        if not taken_away:
+            self.reactions = [*self.reactions, reaction][-REACTIONS:]
+
     @property
     def collects(self) -> float:
         own = self.collect_seconds
@@ -102,7 +127,8 @@ class Place:
 class Heard:
     """Messages of one place that become one turn, or one letter.
 
-    ``messages`` hold ``id``, ``author``, ``text``, ``files``, ``at`` and ``to_bot``.
+    ``messages`` hold ``id``, ``author``, ``text``, ``files``, ``symbols``,
+    ``reactions``, ``at`` and ``to_bot``.
     """
 
     key: str

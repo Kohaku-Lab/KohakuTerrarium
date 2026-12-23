@@ -59,6 +59,8 @@ DEFAULT_KEEP_RECENT = 8  # keep last 8 turns raw (not summarized)
 # after it (long rounds outlive the cooldown). Within this window after
 # a splice, a trigger must be corroborated by the live conversation.
 STALE_USAGE_WINDOW_SECONDS = 900.0
+# A context grows by this factor before it is compacted again.
+REGROWTH = 1.5
 
 
 @dataclass
@@ -66,6 +68,8 @@ class CompactConfig:
     """Configuration for auto-compaction."""
 
     max_tokens: int = DEFAULT_MAX_TOKENS
+    # A number of tokens beside the share of the window; the smaller one counts.
+    at_most: int | None = None
     threshold: float = DEFAULT_THRESHOLD
     target: float = DEFAULT_TARGET
     keep_recent_turns: int = DEFAULT_KEEP_RECENT
@@ -74,6 +78,21 @@ class CompactConfig:
     # The model that writes the summary: ``None`` follows the setting for all
     # creatures, ``"inherit"`` is the creature's own.
     compact_model: str | None = None
+
+    @property
+    def window_share(self) -> int:
+        """The prompt size that the window alone allows before compaction."""
+        return int(self.max_tokens * self.threshold)
+
+    @property
+    def starts_at(self) -> int:
+        """The prompt size at which compaction starts."""
+        return min(self.window_share, self.at_most or self.window_share)
+
+    @property
+    def aims_at(self) -> int:
+        """The prompt size a compaction works towards."""
+        return int(min(self.max_tokens, self.at_most or self.max_tokens) * self.target)
 
 
 class CompactManager:
@@ -88,6 +107,8 @@ class CompactManager:
         # no longer be cancelled — ``cancel_compaction`` refuses then.
         self._splicing = False
         self._last_compact_time: float = 0
+        # The smallest prompt since the last compaction, first the one before it.
+        self._smallest: int = 0
         self._compact_count: int = 0
         # Metadata of the running compaction; names events by id.
         self._pending_metadata: dict | None = None
@@ -128,6 +149,8 @@ class CompactManager:
         Uses prompt_tokens from the last LLM call. Token-based only,
         no character estimation fallback.
         """
+        if prompt_tokens > 0:
+            self._smallest = min(self._smallest, prompt_tokens)
         if not self.config.enabled or self.is_compacting:
             return False
         if self._last_compact_time:
@@ -137,9 +160,17 @@ class CompactManager:
 
         if prompt_tokens <= 0:
             return False
-        if prompt_tokens < self.config.max_tokens * self.config.threshold:
+        if prompt_tokens < self._next_start():
             return False
         return not self._usage_is_stale_after_splice()
+
+    def _next_start(self) -> int:
+        """Where compaction starts now: never before the context has grown again.
+
+        What no compaction removes may be larger than ``at_most`` allows.
+        """
+        grown = min(int(self._smallest * REGROWTH), self.config.window_share)
+        return max(self.config.starts_at, grown)
 
     async def ensure_fits(self) -> None:
         """Compact before a request whose context is larger than the window.
@@ -195,7 +226,7 @@ class CompactManager:
         chars = sum(len(extract_message_text(m) or "") for m in messages)
         # ``chars // 2`` deliberately over-estimates tokens so only a
         # conversation FAR below threshold vetoes the trigger.
-        return chars // 2 < self.config.max_tokens * self.config.threshold
+        return chars // 2 < self.config.starts_at
 
     def trigger_compact(self) -> bool:
         """Start compaction as a background task.
@@ -522,6 +553,7 @@ class CompactManager:
                 self._last_compact_time = time.time()
                 return
 
+            self._smallest = self._prompt_tokens()
             noted.mark_seen(self._agent)
             self._compact_count += 1
             self._last_compact_time = time.time()
@@ -643,14 +675,17 @@ class CompactManager:
                     self._pending_metadata = metadata
                     return captured, metadata
 
-    def _compact_boundary(self, messages: list) -> int:
+    def _prompt_tokens(self) -> int:
+        """The size of the request that the running fit or the last turn sent."""
         usage = getattr(self._controller, "_last_usage", {}) or {}
-        prompt_tokens = self._fit_tokens or int(usage.get("prompt_tokens", 0) or 0)
+        return self._fit_tokens or int(usage.get("prompt_tokens", 0) or 0)
+
+    def _compact_boundary(self, messages: list) -> int:
         return select_compact_boundary(
             messages,
             self.config.keep_recent_turns,
-            target_tokens=int(self.config.max_tokens * self.config.target),
-            prompt_tokens=prompt_tokens,
+            target_tokens=self.config.aims_at,
+            prompt_tokens=self._prompt_tokens(),
             summary_tokens=self._summary_max_tokens()
             + self._carried_tokens()
             + notes_reserve(self._agent, self.config.max_tokens),

@@ -4,6 +4,7 @@
       <SessionJar :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline">{{ headline }}</span>
+        <span v-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
         <span class="block truncate mt-px text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
           <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }} · </template>
           <template v-else-if="asks.length"
@@ -11,6 +12,9 @@
           </template>
           <template v-else-if="standing"
             ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ t(standing.text) }}</span> ·
+          </template>
+          <template v-if="row.failed && standing.id !== 'failed' && !asks.length && !resuming"
+            ><span class="text-coral" data-test="history-failed">{{ t("history.failed") }}</span> ·
           </template>
           <span data-test="history-parts">{{ parts.join(" · ") }}</span>
         </span>
@@ -32,7 +36,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 
 /**
- * One saved session: what it is about, then what it waits for or where it
+ * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
  * stands, when, on which other machine, its name and its project. A tap emits
  * `open`; the three dots and a held finger `more`.
  */

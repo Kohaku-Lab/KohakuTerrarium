@@ -42,6 +42,7 @@ ROUNDS = 4
 ANN, BEN, BOSS = 1, 2, 3
 PREFIX_RE = re.compile(r"^/(?:api|ws)/.*?\{session_name\}")
 
+_PEARL = "/{creature}/{pearl_id}"
 # What each route needs besides the name. ``{project}`` is a project of the caller.
 ROUTES: dict[tuple[str, str], dict] = {
     ("GET", "/artifacts/{filepath:path}"): {"path": "/artifacts/a.png"},
@@ -83,9 +84,16 @@ ROUTES: dict[tuple[str, str], dict] = {
     ("POST", "/fork"): {},
     ("GET", "/deletion"): {},
     ("DELETE", ""): {},
+    ("GET", _PEARL): {"path": "/alice/p1"},
+    ("DELETE", _PEARL): {"path": "/alice/p1"},
 }
 # The sessions of this test lack what these need, so their own answer is an error.
-INCOMPLETE = {"/history/{target}/detail", "/subagents/conversation", "/project"}
+INCOMPLETE = {
+    "/history/{target}/detail",
+    "/subagents/conversation",
+    "/project",
+    _PEARL,
+}
 # Reads the caller's own running sessions and opens no file.
 LIVE_ONLY = {("WS", "/events")}
 
@@ -396,6 +404,11 @@ class TestLists:
         with TestClient(_app()) as client:
             assert seen(client, _bearer(ANN)) == ["ann"]
             assert client.get("/api/pearls").status_code == 401
+            # A session without a title is known by what was asked in it.
+            asked = {"search": "doc marker", "kind": "doc"}
+            found = client.get("/api/pearls", params=asked, headers=_bearer(ANN)).json()
+            assert found["total"] == 1
+            assert found["sessions"]["pearl-ann"]["agents"] == ["alice"]
 
     def test_no_row_count_or_snippet_of_another_user(self, host):
         lists = (

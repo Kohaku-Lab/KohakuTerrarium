@@ -66,13 +66,15 @@ src/
 
 ## Who may import whom
 
-| Folder | Imports |
-|---|---|
-| `platform/` | `platform/` |
-| `design/` | `design/`, `platform/` |
-| `features/`, `ext/` | all of the above and each other |
-| `public/chat/` | the parts of `features/`, `ext/` and `platform/` it offers |
+| Folder              | Imports                                                    |
+| ------------------- | ---------------------------------------------------------- |
+| `platform/`         | `platform/`                                                |
+| `design/`           | `design/`, `platform/`                                     |
+| `features/`, `ext/` | all of the above and each other                            |
+| `public/chat/`      | the parts of `features/`, `ext/` and `platform/` it offers |
 
 Tests may import from anywhere. Use `@/` for a file in another folder (`@/platform/api/api.js`).
 
-The VS Code extension (`extensions/vscode/`) takes the chat from `public/chat/`.
+The VS Code extension (`extensions/vscode/`) holds a build of this page. `platform/desktop/vscode/`
+is what the page knows about VS Code: `editor.js` talks to the extension, `inbox.js` takes what it
+sends, `versions.js` compares the page with the KohakuTerrarium it shows.

@@ -865,10 +865,10 @@ class TestAuthIntegration:
                     headers={**new_bearer, "Cookie": "kt_session=none"},
                 )
                 assert r.status_code == 401
-            # Nor can another account list, open or restore what the creature made.
+            # Nor can another account list, open, restore or delete what the creature made.
             pearls = f"/api/sessions/{session_id}/creatures/{scope['creature']}/pearls"
             r = client2.get(pearls, headers=new_bearer)
-            assert r.json() == {"recorded": True, "pearls": []}
+            assert r.json() == {"recorded": True, "pearls": [], "deleted": {}}
             live = app.state.scopes.get_or_create(alice_id).engine.get_creature(
                 scope["creature"]
             )
@@ -892,7 +892,10 @@ class TestAuthIntegration:
                 "Cookie": "kt_session=none",
             }
             asks = [("GET", pearls), ("GET", first), ("GET", f"{first}/content")]
-            asks += [("POST", f"{first}/restore")]
+            asks += [("POST", f"{first}/restore"), ("DELETE", f"{pearls}/i_1")]
+            by_name = f"/api/pearls/{saved_as}/helper/i_1"
+            asks += [("GET", by_name), ("DELETE", by_name)]
+            assert client2.get(by_name, headers=new_bearer).status_code == 200
             for method, url in asks:
                 for stranger in (operator_headers, carol_headers):
                     r = client2.request(method, url, headers=stranger)

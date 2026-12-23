@@ -26,6 +26,8 @@ def tools() -> list[dict[str, Any]]:
         elif spec["name"] == "kt_send":
             properties["to"]["description"] = _TO
             properties["files"]["description"] = _FILES
+            spec["parameters"]["required"].append("text")
+            del properties["react"]
         elif spec["name"] == "kt_change":
             spec["description"] = _CHANGE
             properties["args"]["description"] = TOPICS["change"]

@@ -2,10 +2,16 @@ import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/features/canvas/store/pearlsApi", () => ({ pearlsAPI: { everywhere: vi.fn() } }))
-vi.mock("element-plus", () => ({ ElMessage: { error: vi.fn() } }))
+vi.mock("@/features/canvas/store/pearlsApi", () => ({
+  pearlsAPI: { everywhere: vi.fn(), removeSaved: vi.fn() },
+  savedPicture: (pearl) => `picture of ${pearl.artifact}`,
+}))
+vi.mock("element-plus", () => ({
+  ElMessage: { error: vi.fn(), warning: vi.fn(), success: vi.fn() },
+  ElMessageBox: { confirm: vi.fn() },
+}))
 
-import { ElMessage } from "element-plus"
+import { ElMessage, ElMessageBox } from "element-plus"
 
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
@@ -69,7 +75,7 @@ describe("PearlLibrary", () => {
     expect(w.find('[data-test="pearl-library-unread"]').exists()).toBe(false)
     expect(tile(w, "i1").text()).toContain("Pictures")
     const picture = tile(w, "i1").find("img")
-    expect(picture.attributes("src")).toBe("/api/sessions/s%202/artifacts/generated/%C3%BC%201.png")
+    expect(picture.attributes("src")).toBe("picture of generated/ü 1.png")
     await picture.trigger("error")
     expect(tile(w, "i1").find("img").exists()).toBe(false)
     expect(w.emitted("count").at(-1)).toEqual([2])
@@ -86,12 +92,20 @@ describe("PearlLibrary", () => {
 
   it("filters by kind and words, drops an older answer, and pages", async () => {
     vi.useFakeTimers()
-    pearlsAPI.everywhere.mockResolvedValue(answer([made("d1", "s1")], 0, 90))
+    const all = Array.from({ length: 90 }, (_, i) => made(`d${i}`, "s1"))
+    // One answer holds at most 50 here.
+    pearlsAPI.everywhere.mockImplementation(async ({ limit, offset }) =>
+      answer(all.slice(offset, offset + Math.min(limit, 50)), 0, all.length),
+    )
     const w = mount(PearlLibrary, { props: { query: "" } })
     await flushPromises()
+    const shown = () => w.findAll(".pearl-tile b").map((b) => b.text())
+    expect(shown()).toEqual(all.slice(0, 60).map((p) => p.title))
+    all.unshift(made("new", "s1"))
     await w.find('[data-test="pearl-library-more"]').trigger("click")
     await flushPromises()
-    expect(pearlsAPI.everywhere.mock.lastCall[0].limit).toBe(120)
+    expect(shown()).toEqual(all.map((p) => p.title))
+    expect(w.find('[data-test="pearl-library-more"]').exists()).toBe(false)
 
     let old
     pearlsAPI.everywhere.mockReturnValueOnce(new Promise((resolve) => (old = resolve)))
@@ -107,7 +121,93 @@ describe("PearlLibrary", () => {
     old(answer([made("old", "s1")]))
     await flushPromises()
     expect(w.find('[data-test="pearl-library-empty"]').text()).toBe("No pearls match.")
-    expect(w.emitted("count").at(-1)).toEqual([90])
+    expect(w.emitted("count").at(-1)).toEqual([91])
+  })
+
+  it("goes on where the user left, and says when a session is gone", async () => {
+    const of = { s1: "Reports", s2: "make me a map" }
+    const sessions = {
+      s1: { name: "s1", title: of.s1 },
+      s2: { name: "s2", agents: ["lead"], preview: of.s2 },
+    }
+    let there = [made("d1", "s1"), made("d2", "s2")]
+    pearlsAPI.everywhere.mockImplementation(async ({ kind }) => {
+      const pearls = there.filter((p) => !kind || p.kind === kind)
+      const names = pearls.map((p) => [p.session, sessions[p.session]])
+      return { pearls, sessions: Object.fromEntries(names), total: pearls.length, unread: 0 }
+    })
+    const frame = document.createElement("div")
+    document.body.append(frame)
+    const open = (query) => mount(PearlLibrary, { attachTo: frame, props: { query } })
+    let w = open("")
+    await flushPromises()
+    w.unmount()
+    w = open("map")
+    await w.find('[data-test="pearl-kind-doc"]').trigger("click")
+    await flushPromises()
+    expect(tile(w, "d2").text()).toContain(of.s2)
+    w.element.parentElement.scrollTop = 70
+    w.unmount()
+
+    w = open("map")
+    expect(tile(w, "d2").exists()).toBe(true)
+    expect(w.find('[data-test="pearl-kind-doc"]').attributes("aria-pressed")).toBe("true")
+    await flushPromises()
+    expect(w.element.parentElement.scrollTop).toBe(70)
+
+    there = there.slice(0, 1)
+    const gone = Object.assign(new Error("404"), { response: { status: 404 } })
+    tabs.createSession.mockRejectedValue(gone)
+    await tile(w, "d2").trigger("click")
+    await flushPromises()
+    expect(tile(w, "d2").exists()).toBe(false)
+    expect(ElMessage.warning).toHaveBeenCalledOnce()
+    // One that is still listed failed for another reason.
+    await tile(w, "d1").trigger("click")
+    await flushPromises()
+    expect(ElMessage.error).toHaveBeenCalledOnce()
+    w.unmount()
+
+    w = open("other words")
+    expect(w.emitted("count")).toEqual([[2]])
+    expect(w.findAll(".pearl-tile")).toEqual([])
+    w.unmount()
+    frame.remove()
+  })
+
+  it("deletes one after asking, unless its machine is away", async () => {
+    const picture = made("d2", "s 2", { kind: "image", in_chat: true })
+    let there = [made("d1", "s1"), picture]
+    pearlsAPI.everywhere.mockImplementation(async () => answer(there))
+    const questions = []
+    ElMessageBox.confirm.mockImplementation(async (question) => {
+      questions.push(mount({ render: () => question }).text())
+    })
+    const w = mount(PearlLibrary)
+    await flushPromises()
+    const remove = async (id) => {
+      await w.find(`[data-test="pearl-delete-${id}"]`).trigger("click")
+      await vi.dynamicImportSettled()
+      await flushPromises()
+    }
+    const refused = Object.assign(new Error("409"), { response: { status: 409 } })
+    pearlsAPI.removeSaved.mockRejectedValueOnce(refused)
+    await remove("d2")
+    expect(ElMessage.warning.mock.lastCall[0]).toContain("box is away")
+    expect(tile(w, "d2").exists()).toBe(true)
+
+    there = [picture]
+    await remove("d1")
+    expect(pearlsAPI.removeSaved.mock.lastCall[0]).toMatchObject({
+      session: "s1",
+      creature: "lead",
+      pearl_id: "d1",
+    })
+    expect(tile(w, "d1").exists()).toBe(false)
+    expect(w.emitted("count").at(-1)).toEqual([1])
+    // Only a picture that a message shows stays there.
+    expect(questions.map((text) => text.includes("stays in the message"))).toEqual([true, false])
+    expect(questions[1]).toContain("Reports")
   })
 
   it("opens a pearl in its running session, or resumes the session first", async () => {
@@ -130,6 +230,12 @@ describe("PearlLibrary", () => {
       g1: { pearlId: "d1", creature: "lead" },
       g9: { pearlId: "d2", creature: "lead" },
     })
+
+    // The tab that waits for a machine offers the saved copy of this pearl.
+    vi.spyOn(tabs, "openWaiting").mockResolvedValueOnce(true)
+    await tile(w, "d2").trigger("click")
+    await flushPromises()
+    expect(wanted.bySession["s 2"]).toEqual({ pearlId: "d2", creature: "lead" })
 
     tabs.createSession.mockRejectedValueOnce(new Error("machine away"))
     await tile(w, "d2").trigger("click")
