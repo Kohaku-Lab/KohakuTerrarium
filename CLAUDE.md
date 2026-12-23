@@ -206,13 +206,13 @@ metadata (`graph_id`, `is_privileged`, `listen_channels`, `send_channels`,
 and unprivileged in another. Sub-agents inside a creature are VERTICAL
 hierarchy (internal delegation, invisible to outside).
 
-**Privileged node**: a creature inside a graph that has been granted the
-[group tools](#privileged-tools-and-the-group_-surface) needed to mutate the
-graph: spawn / remove creatures, draw / delete channels, start / stop
-members. The recipe `root:` keyword is one way to make a node privileged;
-recipes can also use `privileged: true` inline; engines accept
-`is_privileged=True` at creature-add time. Workers spawned by `group_add_node`
-are NOT privileged.
+**Privileged node**: a creature that may change its whole graph with the
+[group tools](#privileged-tools-and-the-group_-surface), except other privileged
+nodes; an ordinary creature changes only the team below it. A creature the user
+adds (web, CLI, API, `add_creature` without a parent) is privileged; one spawned
+by a creature is NOT and gets a limited budget; a recipe states it with `root:`
+or `privileged: true`, and its other members are ordinary. There is no "root"
+beyond that: `root:` only makes a privileged node with the user-facing wiring.
 
 **Two composition levels (never mix them):**
 - VERTICAL (inside creature): controller → sub-agents (private, hierarchical)
@@ -235,24 +235,28 @@ Topology can change at runtime. The engine keeps it consistent:
 
 ### Privileged tools and the `group_*` surface
 
-Tools registered on every creature: `send_channel`, `group_send`, and the
-team tools, which a non-privileged caller may use only on its own team (the
-creatures it spawned, or that they spawned):
-- `group_spawn_child`: spawn a linked child, optionally wired and tasked
-- `group_remove_node`: remove a creature (may auto-split)
-- `group_start_node` / `group_stop_node`: start / stop members
-- `group_channel`: CRUD on channels and per-creature wiring
+Every creature has `send_channel`, `group_send`, `group_status`,
+`group_add_node`, `group_remove_node`, `group_start_node`, `group_stop_node`,
+`group_pause_node`, `group_resume_node`, `group_kill_node`, `group_channel` and
+`group_wire`. The flag decides on what they act, not which exist:
 
-Tools registered ONLY on privileged nodes:
-- `group_add_node`: spawn a creature into the caller's graph
-- `group_wire`: output-wiring edges
-- `group_status`: snapshot the caller's graph
-- `group_pause_node` / `group_resume_node` / `group_kill_node`
+- An ordinary creature acts on its own team: itself, the creatures it spawned
+  and the ones they spawned (`terrarium/graph/ownership.py`).
+- A privileged one acts on the whole graph, but does not remove, stop, pause or
+  kill another privileged one; only the user does.
+- Every rule is a function in `terrarium/tools/permission.py`; a tool never
+  decides by itself.
+- How far a team may grow (`terrarium/spawn/budget.py`): `spawn.generations`
+  (default 2, one less per generation; at 0 there is no `group_add_node`) and
+  `spawn.total` (default 20 below the topmost creature of a line). A child is
+  only ever stricter than its creator.
+- A channel has a creator and may be closed. A removed creature's children and
+  channels go to its creator.
 
-These are the runtime "graph editor": an LLM-driven privileged node uses
-them to evolve the team mid-run. Mutations go through topology pure
-functions (`terrarium/graph/topology.py`) → environment updates → session
-coordination → emit `EngineEvent`.
+Mutations go through topology pure functions (`terrarium/graph/topology.py`) →
+environment updates → session coordination → emit `EngineEvent`. Creator,
+generations, channel owner, closed and `max_creatures` live in the live graph
+manifest and survive resume, merge and split.
 
 ### Channels are broadcast-only at the graph layer
 
@@ -307,7 +311,7 @@ The programmatic entry points (see `examples/code/`):
 **The controller's role is to dispatch tasks, not to do heavy work itself.**
 
 - Controller outputs should be SHORT: tool calls, sub-agent dispatches, status updates
-- Long outputs (user-facing content) should come from **output sub-agents**
+- Long work goes to sub-agents; their results come back to the controller, which gives the user the answer
 - This keeps controller lightweight, fast, and focused on decision-making
 
 ### Five Major Systems
@@ -329,8 +333,7 @@ Stackable events can be batched when occurring simultaneously.
 
 ### Key Concepts
 - **Sub-agents**: Nested agents with own controller + tools
-  - Default: output to parent controller only
-  - **Output sub-agent**: `output_to: external` - can stream directly to user
+  - Their result goes to the parent controller, never directly to the user
 - **Skills**: Procedural knowledge ("how to do something")
 - **Tools**: Executable functions with documentation ("how to call, what happens")
 - **First-citizen memory**: Folder with txt/md files, read-write (some can be protected)
@@ -447,7 +450,7 @@ src/kohakuterrarium/
 │   │                         # send_message, stop_task, search_memory, skill, show_card, …
 │   │                         #: group_* terrarium tools live in terrarium/tools/
 │   ├── subagents/            # Built-in sub-agent configs
-│   │                         # (critic, explore, fork, response, summarize,
+│   │                         # (critic, explore, fork, summarize,
 │   │                         #  memory_read, memory_write)
 │   ├── plugins/              # Built-in plugins (sandbox, budget, permgate, compact, persistent, ...)
 │   ├── inputs/               # cli, none
@@ -548,7 +551,9 @@ src/kohakuterrarium/
 │   │                         #   shared with studio.sessions), host_resources
 │   ├── graph/                # topology (pure-data graph/channel model + merge/split deltas),
 │   │                         #   snapshot (runtime snapshot/replay), leftovers, manifest,
-│   │                         #   checkpoint, identity, identity_engine
+│   │                         #   checkpoint, identity, identity_engine, ownership (who
+│   │                         #   spawned whom, whose channel)
+│   ├── spawn/                # budget: generations and total a creature may still spawn
 │   ├── events.py             # EngineEvent / EventKind / EventFilter observable surface
 │   ├── channels/             # Channel layer for the engine (channels) + lifecycle
 │   ├── session/              # Engine-owned session persistence: autosession (session_dir),
@@ -560,8 +565,9 @@ src/kohakuterrarium/
 │   │                         #   workspace)
 │   ├── root.py               # assign_root: privileged-node promotion + root wiring
 │   ├── runtime_prompt.py     # Keeps creature system prompts in sync with the group
-│   ├── tools/                # group_* tool surface: group (registration), lifecycle,
-│   │                         #   channel, send, status, wire + common helpers, hooks, context
+│   ├── tools/                # group_* tool surface: group (registration), permission (who
+│   │                         #   may do what), spawn, lifecycle, channel, send, status,
+│   │                         #   wire + base, deliver, common, hooks, context
 │   ├── multi_node/           # Multi-node service: service, cluster fold, routing,
 │   │                         #   replication, channels, runtime_options (lab-host mode)
 │   ├── service/              # TerrariumService: runtime abstraction Studio depends on
@@ -651,7 +657,7 @@ src/kohakuterrarium/
 ## Major Systems
 
 1. **Agent runtime** (`core/`): Turn-based LLM controller, async non-blocking tool execution, unified TriggerEvent queue, sub-agent dispatch.
-2. **Multi-agent orchestration** (`terrarium/`): The `Terrarium` runtime engine. Channels between creatures, hot-plug with auto merge/split, optional privileged node carrying the `group_*` management tools.
+2. **Multi-agent orchestration** (`terrarium/`): The `Terrarium` runtime engine. Channels between creatures, hot-plug with auto merge/split, the `group_*` management tools for each creature's own team, privileged nodes for the whole graph.
 3. **Session persistence** (`session/`): `.kohakutr` files via KohakuVault (SQLite). Append-only event log + conversation snapshots + sub-agent capture + channel history + scratchpad. Resume via `kt resume`. Listing + search are backed by a sidecar SQLite cache at `<session_dir>/.kt-index.kvault` (`studio/persistence/session_index/`): one file open + FTS5 BM25 query for the whole list endpoint regardless of session count; incremental reconcile via `(mtime,size)` fingerprint diff so unchanged files skip the per-session SQLite open.
 4. **Memory** (`session/memory/index.py` + `session/memory/embedding.py`): FTS5 + vector search over recorded events. Embedding via model2vec / sentence-transformer / API providers.
 5. **HTTP API + Web dashboard** (`api/` + `src/kohakuterrarium-frontend/`): FastAPI REST + WebSocket. Vue 3 frontend served from `web_dist/`. Multi-tab chat, tool accordion, session resume.
@@ -734,9 +740,9 @@ is worse than a missing one — it teaches the model something false.
 4. **`## Tool guidance`** — `BaseTool.prompt_contribution()`, cache-stable order.
 5. **Plugin contributions** — `modules/plugin/manager/manager.py`.
 6. **`## Skills`** — byte-budgeted procedural-skill index.
-7. **`## Working with the group`** / **`## Growing the group`** — injected by
-   `terrarium/runtime_prompt.py` only when the creature is actually in a graph /
-   is privileged. A solo creature costs zero bytes for both.
+7. **`## Working with the group`** / **`## Your team`** — injected by
+   `terrarium/runtime_prompt.py` only when the creature is on channels or wires /
+   shares its graph with others. A solo creature costs zero bytes for both.
 8. **`## Untrusted content`**, **`## Calling functions`** (text formats only),
    **`## Output format`** (text formats only), **`## Execution model`**.
 

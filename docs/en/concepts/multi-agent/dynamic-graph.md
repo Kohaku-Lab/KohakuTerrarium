@@ -86,12 +86,12 @@ them.
 | `Terrarium.connect(a, b, ...)`  | If `a`, `b` in different graphs → merge | Merge stores; record `parent_session_ids` |
 | `Terrarium.disconnect(a, b, ...)` | May split                      | Split-side bookkeeping               |
 
-The same mutations are surfaced to a [privileged node](privileged-node.md)
-inside the graph as the [group tools](../glossary.md#group-tools)
-(`group_add_node`, `group_remove_node`, `group_start_node`,
-`group_stop_node`, `group_channel`, `group_wire`). Together they act
-as the in-graph **graph editor**: an LLM-driven privileged node can
-evolve the team mid-run by calling tools, with every mutation
+The same mutations are surfaced to the creatures inside the graph as the
+[group tools](../glossary.md#group-tools) (`group_add_node`,
+`group_remove_node`, `group_start_node`, `group_stop_node`,
+`group_channel`, `group_wire`). Together they act as the in-graph
+**graph editor**: a creature evolves its own team mid-run by calling
+tools, a [privileged node](privileged-node.md) the whole graph, with every mutation
 emitting an `EngineEvent` so observers and runtime prompts stay in
 sync.
 
@@ -165,23 +165,16 @@ This means:
   to find the histories that were merged or split into the current
   store.
 
-## Privilege gate
+## Who may change what
 
-Not every creature should be able to mutate the graph. The engine
-distinguishes:
-
-- **Privileged nodes**: the recipe `root:` node, recipe-declared
-  members marked `privileged: true`, and creatures created with
-  explicit `is_privileged=True`. They carry the
-  [group tools](../glossary.md#group-tools).
-- **Workers**: creatures spawned by `group_add_node` from a privileged
-  caller. They land in the caller's graph but do not get the group
-  tools. A worker cannot fork peers or graph edges without being
-  promoted by the engine.
-
-Privilege is a property of the runtime creature, not the underlying
-agent config. The same config can run privileged in one terrarium and
-unprivileged in another.
+A creature changes its own team: the creatures it spawned, the ones they
+spawned, and the channels they made. A
+[privileged node](privileged-node.md) changes the whole graph except other
+privileged nodes. Creatures the user adds are privileged; spawned ones are
+not, and how far they may spawn in turn is limited by generations and a
+total. A change that cuts the graph in two is left to privileged nodes and
+the user. The [privileged node](privileged-node.md#who-may-do-what) page has
+the full table.
 
 ## Observability
 

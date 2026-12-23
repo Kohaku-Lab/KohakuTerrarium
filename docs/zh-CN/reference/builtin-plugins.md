@@ -101,7 +101,7 @@ plugins:
   目录后跟着变）；在没有 agent 的宿主（例如 MCP 工具服务器）里，以插件
   载入时的目录解析。audit 模式下记录后允许；每次呼叫都跟随插件当下的选项。
 - **派生的 creature**：由带沙箱的 creature 派生出来的 creature
-  （`group_add_node`、`group_spawn_child`）运行同一个沙箱。它以派生者的
+  （`group_add_node`）运行同一个沙箱。它以派生者的
   选项为起点（包括 `locked` 和 `fs_write_allow`），即使自身配置没有启用
   沙箱也会被开启。子 creature 自身配置里的设置只能收紧：`fs_read`、
   `fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取两者中更严格
@@ -347,6 +347,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 |--------|------|------|------|
 | `gated_tools` | list[str] | `[]` | 需要批准的工具。空列表 = 每个工具；`"*"` 也匹配每个工具。 |
 | `allowlist` | list[str] | `[]` | 永远不需要批准的工具，即使也列在 `gated_tools` 里。 |
+| `skip_unchanging` | bool | `false` | 不询问不改动任何东西的工具（工具类上的 `changes_nothing`）：读取、搜索、笔记与消息。写在 `gated_tools` 里的工具照样询问。 |
 | `timeout_s` | float | null | 等待使用者的秒数；null = 一直等。超时没有回应就拒绝。 |
 | `surface` | `modal` / `chat` | `modal` | 批准提示出现的位置。 |
 
@@ -358,8 +359,9 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 字符会写成转义序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
-`allow_session`（「Always allow」）与 `deny`。`allow_session` 在这个插件
-实例存续期间不再询问该工具，不会持久化。其他任何结果（拒绝、取消、
+`allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Never ask again」）。
+`allow_session` 让整个会话不再询问该工具：会话里每只 creature 与子代理都算，恢复会话后也一样。
+`never_ask` 让[整个 KT](../guides/configuration.md#改东西前先询问) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有回应、bus 错误）都会抛 `PluginBlockError`，让 agent
 把它当成普通工具失败处理。
 
@@ -371,10 +373,9 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 父 agent 没有 output router 时会拒绝该调用。见
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
 
-由带 permgate 的 creature 派生出来的 creature（`group_add_node`、
-`group_spawn_child`）也运行 permgate，它再派生的也一样。它以派生当下派生者的
+由带 permgate 的 creature 派生出来的 creature（`group_add_node`）也运行 permgate，它再派生的也一样。它以派生当下派生者的
 选项为起点，即使自身配置没有启用 permgate。自身配置只能更严格：只有两边都放行
-的工具才不询问，`timeout_s` 取较短的一方。「Always allow」不会传下去。问题出现在
+的工具才不询问，`timeout_s` 取较短的一方。「Always allow」属于会话，对它同样有效。问题出现在
 派生的 creature 自己的输出上，creature 列表会显示它在等待。没有人能回答时，调用
 会等到 `timeout_s` 到时为止。没有 permgate 的派生者不传递任何设置。由用户启动的
 creature 不受影响。

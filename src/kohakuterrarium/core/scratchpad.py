@@ -132,6 +132,7 @@ class Scratchpad:
             "code": {
                 k: v for k, v in self._code.items() if not is_reserved_scratchpad_key(k)
             },
+            "recorded": self.notes.recorded,
             "earlier": {c.name: c.text for c in self.notes.changes_by(EARLIER)},
         }
 

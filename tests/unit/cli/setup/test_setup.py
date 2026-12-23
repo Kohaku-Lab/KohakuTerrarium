@@ -10,7 +10,7 @@ from kohakuterrarium.cli.setup import attempt, command, prompts
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
-from kohakuterrarium.studio.setup import start, state
+from kohakuterrarium.studio.setup import approvals, start, state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from tests.helpers.fake_model_server import fake_model_server
 
@@ -60,13 +60,13 @@ def answers(monkeypatch):
 @pytest.fixture
 def opened(monkeypatch):
     """What setup starts at the end, and where."""
-    calls: list[tuple[list[str], Path]] = []
+    calls: list[tuple[str, Path]] = []
 
-    def open_ui(argv):
-        calls.append((argv, Path.cwd()))
+    def open_creature(creature):
+        calls.append((creature, Path.cwd()))
         return 0
 
-    monkeypatch.setattr(command, "open_ui", open_ui)
+    monkeypatch.setattr(command, "open_creature", open_creature)
     return calls
 
 
@@ -88,14 +88,16 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     monkeypatch.chdir(tmp_path)
     assert _setup() == 1
     choice = _number(capsys, "Paste an API key")
-    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", ""]
+    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", "2", ""]
     assert _setup() == 0
     printed = capsys.readouterr().out
     assert "OpenAI does not accept this key" in printed
     assert "one short request to OpenAI" in printed
     assert KEY not in printed and "wrong-0123" not in printed
     assert get_default_model() == "openai/gpt-5.6-sol"
-    assert opened == [([start.OWN_CREATURE], tmp_path)]
+    assert "Do creatures ask before they change something?" in printed
+    assert not approvals.asks() and approvals.answered()
+    assert opened == [(start.OWN_CREATURE, tmp_path)]
     assert answers == []
 
 
@@ -104,7 +106,7 @@ def test_from_the_home_folder_the_first_session_opens_in_the_practice_folder(
 ):
     monkeypatch.chdir(Path.home())
     _setup()
-    answers += [_number(capsys, "Paste an API key"), KEY, "2", "y"]
+    answers += [_number(capsys, "Paste an API key"), KEY, "1", "2", "y"]
     assert _setup() == 0
     assert opened[0][1] == start.practice_folder().resolve()
 
@@ -117,16 +119,17 @@ def test_leaving_saves_nothing_and_says_how_to_continue(
     assert get_default_model() == "" and opened == []
 
 
-def test_a_borrowed_login_is_not_read_after_a_plain_enter(server, answers, capsys):
+def test_a_borrowed_login_is_read_when_it_is_picked(server, answers, capsys):
     path = login_consent.login_path("codex-cli")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}")
-    answers += ["1", ""]
     assert _setup() == 1
     printed = capsys.readouterr().out
-    assert "Login information found" in printed
-    assert "May KT read the login in" in printed
-    assert not login_consent.allowed("codex-cli")
+    assert "Login information found" in printed and "when you choose it" in printed
+    assert "could not be read" not in printed
+    answers += ["1"]
+    assert _setup() == 1
+    assert "✗" in capsys.readouterr().out or not login_consent.allowed("codex-cli")
 
 
 def test_who_is_connected_is_asked_before_starting_over(server, answers, capsys):
@@ -154,8 +157,6 @@ def test_flags_connect_without_a_question(server, monkeypatch, capsys):
         (("--source", "key"), "--key-env"),
         (("--source", "env"), "--provider"),
         (("--source", "server"), "--url"),
-        (("--source", "codex-cli"), "--yes"),
-        (("--source", "claude-code"), "--yes"),
     ],
 )
 def test_a_missing_flag_is_named(server, capsys, flags, missing):
@@ -184,6 +185,13 @@ def test_the_state_is_readable_by_programs(server, capsys):
     view = json.loads(capsys.readouterr().out)
     assert view["needed"] is True and view["step"] == "model"
     assert {source["kind"] for source in view["other"]} >= {"codex", "key", "address"}
+
+
+def test_approvals_are_set_without_a_source(server, capsys):
+    assert _setup("--approvals", "free") == 0
+    assert not approvals.asks()
+    assert "Works without asking" in capsys.readouterr().out
+    assert _setup("--approvals", "ask") == 0 and approvals.asks()
 
 
 def test_a_consent_is_taken_back(server, capsys):

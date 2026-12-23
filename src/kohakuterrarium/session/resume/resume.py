@@ -459,7 +459,7 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
     legacy_native_options = pad_data.get("__native_tool_options__")
     if legacy_native_options:
         pad.set("__native_tool_options__", legacy_native_options)
-    count = restore_scratchpad(store, agent_name, pad)
+    count = restore_scratchpad(store, agent_name, pad, settled=clean_checkpoint)
     if count or pad_data:
         logger.info("Notes restored", agent=agent_name, notes=count)
     restore_skill_toggles(agent, pad_data)

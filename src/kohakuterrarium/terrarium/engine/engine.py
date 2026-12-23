@@ -59,10 +59,9 @@ from kohakuterrarium.terrarium.session.precopy import (
     close_retired,
     topology_change,
 )
-from kohakuterrarium.terrarium.tools.group import (
-    force_register_basic_tools,
-    force_register_privileged_tools,
-)
+from kohakuterrarium.terrarium.spawn.budget import set_budget
+from kohakuterrarium.terrarium.tools.group import sync_group_tools
+from kohakuterrarium.terrarium.graph.ownership import children_of, descendants
 from kohakuterrarium.terrarium.graph.topology import (
     ChannelInfo,
     GraphTopology,
@@ -299,6 +298,11 @@ class Terrarium:
         return self._drive_runtime
 
     @property
+    def session_dir(self) -> str | None:
+        """Where new sessions are saved by themselves, or None."""
+        return self._session_dir
+
+    @property
     def host_resources(self) -> bool:
         """Whether creatures here may use host-wide resources.
 
@@ -330,8 +334,9 @@ class Terrarium:
         llm: Any = None,
         pwd: str | None = None,
         start: bool = True,
-        is_privileged: bool = False,
+        is_privileged: bool | None = None,
         parent_creature_id: str | None = None,
+        generations: int | None = None,
         io: str | None = None,
         strict: bool = True,
         session: bool | str | Path | SessionStore | None = None,
@@ -340,11 +345,15 @@ class Terrarium:
         plugins: list[Any] | None = None,
         fallback_llm: str | None = None,
         _identity_reserved: bool = False,
+        _admit: Callable[[], None] | None = None,
     ) -> Creature:
         """Build and insert one creature into the engine.
 
-        ``fallback_llm`` selects the model when neither ``llm`` nor the
-        config does. ``io`` is described at :func:`build_creature`.
+        ``is_privileged=None`` makes a creature privileged unless another one
+        spawns it (``parent_creature_id``); ``generations`` caps the generations
+        a spawned one may grow below itself. ``fallback_llm`` selects the model
+        when neither ``llm`` nor the config does. ``io`` is described at
+        :func:`build_creature`.
         """
         return await _engine_creature_add.add_creature(
             self,
@@ -357,6 +366,7 @@ class Terrarium:
             start=start,
             is_privileged=is_privileged,
             parent_creature_id=parent_creature_id,
+            generations=generations,
             io=io,
             strict=strict,
             session=session,
@@ -364,24 +374,55 @@ class Terrarium:
             tools=tools,
             plugins=plugins,
             identity_reserved=_identity_reserved,
+            admit=_admit,
             builder=build_creature,
-            register_basic=force_register_basic_tools,
-            register_privileged=force_register_privileged_tools,
+            sync_tools=sync_group_tools,
+        )
+
+    async def set_spawn_budget(
+        self, creature: CreatureRef, **limits: int | str
+    ) -> None:
+        """Change how far a creature's team may grow.
+
+        ``generations`` and ``total`` are counts or ``"unlimited"``, see
+        :class:`~kohakuterrarium.core.config.types.SpawnConfig`. Lowering
+        ``generations`` also lowers the creatures below it as far as needed.
+        """
+        c = self._creature(creature)
+        for changed in set_budget(self, c, limits):
+            sync_group_tools(changed)
+        self._emit_parent_link(c, "budget")
+        await _checkpoint.checkpoint(self, c.graph_id)
+
+    def _emit_parent_link(self, creature: Creature, change: str) -> None:
+        self._emit(
+            EngineEvent(
+                kind=EventKind.PARENT_LINK_CHANGED,
+                creature_id=creature.creature_id,
+                graph_id=creature.graph_id,
+                payload={"parent": creature.parent_creature_id, "change": change},
+            )
         )
 
     async def remove_creature(
-        self, creature: CreatureRef, *, split: bool = True
+        self, creature: CreatureRef, *, split: bool = True, subtree: bool = False
     ) -> None:
         """Stop and remove a creature.  May split the graph it lived in.
 
-        ``split=False`` keeps the remaining members in one graph; it is for
-        undoing an add that just happened, so the graph returns exactly to
-        how it was. Raises ``KeyError`` when the creature is not in the engine.
+        The creatures it spawned and its channels go to the creature that
+        spawned it. ``subtree=True`` removes everything below it as well,
+        deepest first. ``split=False`` keeps the remaining members in one graph;
+        it is for undoing an add that just happened, so the graph returns exactly
+        to how it was. Raises ``KeyError`` when the creature is not in the engine.
         """
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
             raise KeyError(f"creature {cid!r} not in engine")
+        if subtree:
+            await c.stop(requested=False)
+            while below := descendants(self.get_graph(c.graph_id), cid):
+                await self.remove_creature(below[-1], split=split)
         old_gid = c.graph_id
         await c.stop(requested=False)
         # A creature-scoped Drive orphans-and-blocks on removal,
@@ -416,8 +457,12 @@ class Terrarium:
             lambda state: _topo.remove_creature(state, cid, split=split),
         ):
             old_gid = c.graph_id
+            graph = self._topology.graphs[old_gid]
+            heir, orphans = graph.parent_links.get(cid), children_of(graph, cid)
             delta = _topo.remove_creature(self._topology, cid, split=split)
             self._creatures.pop(cid, None)
+            for child in map(self._creatures.get, orphans):
+                child.parent_creature_id = heir
             _wiring.install_output_wiring_resolver(self)
             # Drop the environment + the graph's Drive manager if the graph went
             # away entirely (a split re-homes the manager instead).
@@ -440,6 +485,8 @@ class Terrarium:
             # their new graph_id, and session stores are coordinated.
             # ``apply_split_bookkeeping`` is a no-op for non-split deltas.
             _lifecycle.apply_split_bookkeeping(self, delta)
+            for child in map(self._creatures.get, orphans):
+                self._emit_parent_link(child, "handed_over")
         if c.is_running:
             # Input woke it while its session was being copied.
             await c.stop(requested=False)
@@ -488,8 +535,14 @@ class Terrarium:
         description: str = "",
         *,
         direct: bool = False,
+        creator: str | None = None,
+        closed: bool | None = None,
     ) -> ChannelInfo:
         """Declare a channel inside a graph.
+
+        ``creator`` is the id of the creature it belongs to. A closed channel
+        gets new members only from its creator's line, privileged creatures and
+        the user; ``None`` closes a direct channel only.
 
         Channel names are graph-unique. Graph topology channels are
         always broadcast — every listener receives every send. After
@@ -499,16 +552,56 @@ class Terrarium:
         listen/send via topology helpers) to wire creatures up.
         """
         gid = self._resolve_graph_id(graph)
+        if (
+            creator is not None
+            and creator not in self.get_graph(gid).creature_ids
+            and not self._recipe_identities.holds(creator)
+        ):
+            raise KeyError(f"creature {creator!r} is not in graph {gid!r}")
         info = _topo.add_channel(
             self._topology,
             gid,
             name,
             description=description,
             direct=direct,
+            creator=creator,
+            closed=closed,
         )
         env = self._environments[gid]
         _channels.register_channel_in_environment(
             env.shared_channels, info, engine=self, graph_id=gid
+        )
+        await _checkpoint.checkpoint(self, gid)
+        return info
+
+    async def update_channel(
+        self,
+        graph: GraphRef,
+        name: str,
+        *,
+        description: str | None = None,
+        closed: bool | None = None,
+    ) -> ChannelInfo:
+        """Change a channel's description or close or open it; None keeps one."""
+        gid = self._resolve_graph_id(graph)
+        info = _topo.update_channel(
+            self._topology, gid, name, description=description, closed=closed
+        )
+        live = self._environments[gid].shared_channels.get(name)
+        if live is not None:
+            live.description = info.description
+        self._emit(
+            EngineEvent(
+                kind=EventKind.TOPOLOGY_CHANGED,
+                graph_id=gid,
+                channel=name,
+                payload={
+                    "kind": "nothing",
+                    "old_graph_ids": [gid],
+                    "new_graph_ids": [gid],
+                    "affected": [],
+                },
+            )
         )
         await _checkpoint.checkpoint(self, gid)
         return info

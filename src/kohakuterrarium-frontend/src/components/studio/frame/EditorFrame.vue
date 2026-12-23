@@ -106,9 +106,9 @@ function onResize(event) {
   z-index: 5;
 }
 :deep(.splitpanes__splitter:hover) {
-  background: rgba(90, 79, 207, 0.2);
+  background: var(--kg-wash-iolite);
 }
 :deep(.splitpanes__splitter:active) {
-  background: rgba(90, 79, 207, 0.4);
+  background: var(--kg-edge-iolite);
 }
 </style>

@@ -229,5 +229,6 @@ class TestNotesAndCodeEntries:
         assert sp.saved_entries() == {
             "version": 1,
             "code": {"skills.enabled": "{}", "n": 3},
+            "recorded": True,
             "earlier": {"plan": "x"},
         }

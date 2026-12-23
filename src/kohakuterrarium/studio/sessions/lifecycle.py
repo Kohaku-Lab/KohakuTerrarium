@@ -23,6 +23,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
     session_defaults,
 )
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.studio.sessions.find import (
     find_creature,  # noqa: F401 — re-export for external callers
@@ -139,6 +140,8 @@ async def start_creature(
         # The engine must receive the display name before autosession attaches;
         # persisted event keys are derived from the configured name at attach time.
         engine = as_engine(service)
+        if engine.host_resources:
+            choose_login_of(llm)
         if config_path:
             creature = await engine.add_creature(
                 config_path,
@@ -351,6 +354,8 @@ async def start_terrarium(
 
     defaults = session_defaults(watched)
     engine = _resolve_engine_for_recipe(service)
+    if engine.host_resources:
+        choose_login_of(llm)
     pwd = _normalize_pwd(pwd)
     if config_path:
         # The config loader resolves package references.
@@ -807,7 +812,7 @@ async def add_creature(
     session_id: str,
     config: CreatureConfig,
     *,
-    is_privileged: bool = False,
+    is_privileged: bool | None = None,
     start: bool = True,
     watched: bool = False,
 ) -> str:
@@ -824,7 +829,8 @@ async def add_creature(
     wiring in the config raise ``InvalidRequestError``.
 
     The creature joins the session's member group, so it stays in the
-    session until removed.
+    session until removed. ``is_privileged`` None makes it privileged, as any
+    creature the user adds.
     """
     pwd = session_pwd(service, session_id)
     engine = host_engine_or_none(service)
@@ -955,9 +961,16 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
 
 
 async def remove_creature(
-    service: "TerrariumService", session_id: str, creature_id: str
+    service: "TerrariumService",
+    session_id: str,
+    creature_id: str,
+    *,
+    subtree: bool = False,
 ) -> bool:
     """Remove a creature from a running session.
+
+    The creatures it spawned stay and go to its own creator; ``subtree=True``
+    removes them as well.
 
     Lab-host path: route through ``service.remove_creature`` so the
     worker hosting the creature gets the removal RPC.  Without this
@@ -974,7 +987,7 @@ async def remove_creature(
             return False
         if creature.graph_id != session_id:
             return False
-        await engine.remove_creature(creature_id)
+        await engine.remove_creature(creature_id, subtree=subtree)
         return True
 
     # Remote removal requires tracked ownership and service routing to the worker.
@@ -985,7 +998,7 @@ async def remove_creature(
         creature = await service.get_creature_info(creature_id)
         if creature is None or creature.graph_id != session_id:
             return False
-        await service.remove_creature(creature_id)
+        await service.remove_creature(creature_id, subtree=subtree)
     except KeyError:
         return False
     return True

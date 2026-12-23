@@ -27,7 +27,7 @@ from kohakuterrarium.core.compact.text import (
     summary_input,
 )
 from kohakuterrarium.core.compact.window import mandatory_tokens, request_tokens
-from kohakuterrarium.core.conversation.model_notes import without_note_text
+from kohakuterrarium.core.conversation.slips import without_slip_text
 from kohakuterrarium.core.compact.arguments import after_compact
 from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
@@ -707,7 +707,7 @@ class CompactManager:
             max_tokens=self._summary_max_tokens(),
         ):
             result += chunk
-        return without_note_text(result).strip()
+        return without_slip_text(result).strip()
 
     def _splice_conversation(
         self,

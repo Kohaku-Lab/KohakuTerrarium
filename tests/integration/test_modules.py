@@ -653,6 +653,7 @@ class TestModulesIntegration:
         ]
         assert mgr.disable("tool_visibility") is True
         assert {s.name for s in agent.controller._get_native_tool_schemas()} == {
+            "notes",
             "recorder",
             "skill",
             "visibility_probe",
@@ -1643,6 +1644,7 @@ class TestModulesIntegration:
         config_path.write_text(
             "name: older\n"
             "input: {type: none}\n"
+            "output: {type: none, controller_direct: false}\n"
             "tool_format: bracket\n"
             "tools: [{name: read, type: builtin}]\n"
             "subagents:\n"
@@ -1653,6 +1655,7 @@ class TestModulesIntegration:
             "    interactive: true\n"
             "    context_mode: interrupt_restart\n"
             "    output_to: external\n"
+            "    return_as_context: true\n"
             "    max_turns: 3\n",
             encoding="utf-8",
         )
@@ -1671,6 +1674,8 @@ class TestModulesIntegration:
         )
         assert caplog.text.count("sets interactive, which has no effect") == 1
         assert caplog.text.count("sets output_to or output_module") == 1
+        assert caplog.text.count("sets return_as_context, which has no effect") == 1
+        assert caplog.text.count("sets controller_direct: false") == 1
         assert "'scout'" in caplog.text
         agent.executor._path_guard = PathBoundaryGuard(workspace, mode="block")
 
@@ -2763,7 +2768,10 @@ class TestModulesIntegration:
                 _cfg("drive_root"), is_privileged=True, start=False
             )
             worker = await engine.add_creature(
-                _cfg("drive_worker"), graph=root.graph_id, start=False
+                _cfg("drive_worker"),
+                graph=root.graph_id,
+                is_privileged=False,
+                start=False,
             )
             root_agent = engine.get_creature(root.creature_id).agent
             worker_agent = engine.get_creature(worker.creature_id).agent

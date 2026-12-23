@@ -16,7 +16,7 @@ Creature、Terrarium、特权节点的心智模型请参见 [边界概念](../co
 
 - `kt`：安装后的 console script。
 - `python -m kohakuterrarium`：同上。
-- 不加子指令执行 (例如从 Briefcase 双击) 时，`kt` 会自动开桌面 app。
+- 不加子指令时，`kt` 打开终端界面（`kt ui`）；新安装会先接上模型。没有终端时（脚本、管道）打印帮助。`kt app` 打开桌面窗口；双击图标打开打包版也一样。
 
 ## 全域旗标
 
@@ -51,7 +51,7 @@ Positional：
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只 Creature 都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只 Creature 与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由 Creature 自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的 Creature 同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只 Creature）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
-| `--add` | 路径或套件参照 | （无） | 在同一个图里多生成一只非特权 Creature。可重复。 |
+| `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只 Creature；和用户加入的其他 Creature 一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只 Creature 都监听也都能发送。可重复。 |
 | `--task` | str | （无） | 让一个 creature 处理这段输入，工作完成后退出。见下文。 |
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
@@ -182,17 +182,18 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
-kt setup --source codex-cli --yes
+kt setup --source codex-cli
+kt setup --approvals free
 kt setup --check [--json]
 ```
 
-- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。写出某个登录，就是允许 KT 读取它；写出某个程序，就会安装它的扩展包。
 - `--provider`：key 属于哪一家公司。
 - `--key-env NAME`：存放 key 的环境变量。`key` 会把它复制进 KT；`env` 每次读取变量，不复制。
 - `--url`：兼容 OpenAI 的服务器地址。
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
-- `--yes`、`-y`：同意读取指定的登录，或安装它的扩展包。
+- `--approvals`：`ask` 或 `free`，creature 改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
 - `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。
@@ -624,7 +625,7 @@ kt serve start [flags]
 | `--no-resume` | flag | （无） | 不恢复 server 上次停止时正在运行的会话。 |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` 另外接受其他机器上的 worker；见[多台机器](#多台机器)。 |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`：worker 连接的地址。 |
-| `--lab-token` | str | （无） | `lab-host` 必填：worker 必须出示的共享 token。 |
+| `--lab-token` | str | 自动生成并保存在 `<config dir>/host-token` | `lab-host`：worker 必须出示的共享 token。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 配置目录；会设置 `KT_CONFIG_DIR`。 |
 
 #### `kt serve stop`
@@ -683,7 +684,7 @@ kt host [flags]
 | `--host` | str | `0.0.0.0` | HTTP 绑定 host。 |
 | `--port` | int | `8001` | HTTP port。 |
 | `--lab-bind` | host:port | `0.0.0.0:8100` | worker 连接的地址。 |
-| `--lab-token` | str | `KT_HOST_TOKEN` | worker 必须出示的共享 token。 |
+| `--lab-token` | str | `KT_HOST_TOKEN`, `<config dir>/host-token` | worker 必须出示的共享 token。 |
 | `--home-dir` | path | `~/.kohakuterrarium` | 这个 host 的配置目录。 |
 | `--dev` | flag |（无）| 同 `kt web`。 |
 | `--log-level` | 同 `kt run` | | |

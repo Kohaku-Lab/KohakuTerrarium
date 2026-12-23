@@ -35,6 +35,7 @@ def _record_name(context: ToolContext) -> str:
 class SearchMemoryTool(BaseTool):
     """Search indexed session events by keyword or semantic similarity."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

@@ -1,12 +1,18 @@
 """Agent configuration type definitions."""
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.modules.tool.doc_mode import DEFAULT_DOC_MODE
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+# A spawn limit that does not exist.
+UNLIMITED = "unlimited"
 
 
 @dataclass
@@ -18,6 +24,19 @@ class InputConfig:
     class_name: str | None = None  # Class instantiated from ``module``.
     prompt: str = "> "
     options: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class SpawnConfig:
+    """How far a creature's team may grow; ``None`` keeps the default.
+
+    ``generations`` counts the generations below a child of this creature, or
+    below the creature itself when it is not privileged. ``total`` counts the
+    living creatures below it. Either may be ``"unlimited"``.
+    """
+
+    generations: int | str | None = None
+    total: int | str | None = None
 
 
 @dataclass
@@ -59,18 +78,30 @@ class OutputConfigItem:
 
 @dataclass
 class OutputConfig:
-    """Configuration for output modules."""
+    """Configuration for output modules.
+
+    ``controller_direct`` is accepted and not stored.
+    """
 
     # Default output (for model "thinking" / stdout)
     type: str = "stdout"  # builtin type or "custom"/"package"
     module: str | None = None  # Custom file path or package module reference.
     class_name: str | None = None  # Class instantiated from ``module``.
-    controller_direct: bool = True
+    controller_direct: InitVar[bool | None] = None
     options: dict[str, Any] = field(default_factory=dict)
 
     # Named outputs for explicit [/output_<name>] blocks
     # Maps name -> OutputConfigItem (e.g., {"discord": OutputConfigItem(...)})
     named_outputs: dict[str, OutputConfigItem] = field(default_factory=dict)
+
+    def __post_init__(self, controller_direct: bool | None) -> None:
+        # ``true`` asks for what happens anyway.
+        if controller_direct is not None and not controller_direct:
+            logger.warning(
+                "The output config sets controller_direct: false, which has no "
+                "effect: the creature's text goes to its default output. Remove "
+                "it from the config."
+            )
 
 
 @dataclass
@@ -210,6 +241,9 @@ class AgentConfig:
 
     subagent_models: dict[str, str] = field(default_factory=dict)
     child_models: dict[str, str] = field(default_factory=dict)
+
+    # Limits on the creatures this one spawns in a terrarium graph.
+    spawn: SpawnConfig = field(default_factory=SpawnConfig)
 
     # MCP startup prompt listing: "compact" (bounded summary) or "full".
     mcp_tool_listing: str = "compact"

@@ -12,6 +12,7 @@ from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
     warn_interactive_ignored,
     warn_output_to_ignored,
+    warn_return_as_context_ignored,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -53,6 +54,8 @@ def create_subagent_config(
         item.options.get(key) is not None for key in ("output_to", "output_module")
     ):
         warn_output_to_ignored(item.name)
+    if not inline and item.options.get("return_as_context"):
+        warn_return_as_context_ignored(item.name)
     match item.type:
         case "builtin":
             config = get_builtin_subagent_config(item.name)

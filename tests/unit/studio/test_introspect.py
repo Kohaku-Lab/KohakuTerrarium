@@ -13,7 +13,8 @@ class TestBuiltinSchema:
 
     def test_subagents(self):
         out = introspect.builtin_schema("subagents")
-        assert any(p["name"] == "max_turns" for p in out["params"])
+        names = [p["name"] for p in out["params"]]
+        assert names == ["max_turns", "timeout", "can_modify"]
 
     def test_plugins(self):
         out = introspect.builtin_schema("plugins")

@@ -46,6 +46,20 @@ class ProtocolError(ValueError):
     """Raised when an envelope or handshake payload violates the protocol."""
 
 
+def is_node_name(name: str) -> bool:
+    """Whether a worker may carry ``name``.
+
+    Names beginning with an underscore belong to the framework, and an address
+    with a scheme (``channel://``) is not the name of a node.
+    """
+    return (
+        name == name.strip() != ""
+        and not name.startswith("_")
+        and "://" not in name
+        and name.isprintable()
+    )
+
+
 def protocol_compatible(
     remote_version: str,
     local_supported: Iterable[str] = SUPPORTED_PROTOCOL_VERSIONS,
@@ -71,6 +85,8 @@ class HelloPayload:
         token: Shared cluster token. Validated by host's
             :class:`TokenAuth` against the configured expected token.
         capabilities: Strings the client advertises (e.g. ``["gpu"]``).
+        instance: Random key of the running client process, the same on every
+            connection it makes. Empty when the client sends none.
     """
 
     protocol_version: str
@@ -78,6 +94,7 @@ class HelloPayload:
     client_name: str
     token: str
     capabilities: tuple[str, ...] = field(default_factory=tuple)
+    instance: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a plain dict for embedding in an envelope payload."""
@@ -87,6 +104,7 @@ class HelloPayload:
             "client_name": self.client_name,
             "token": self.token,
             "capabilities": list(self.capabilities),
+            "instance": self.instance,
         }
 
     @classmethod
@@ -119,6 +137,7 @@ class HelloPayload:
             client_name=data["client_name"],
             token=data["token"],
             capabilities=capabilities,
+            instance=str(data.get("instance") or ""),
         )
 
 
@@ -206,8 +225,8 @@ class RejectPayload:
 
     Attributes:
         reason: Short, machine-readable category. Conventional values:
-            ``"protocol_mismatch"``, ``"auth_failed"``, ``"name_conflict"``,
-            ``"server_error"``.
+            ``"protocol_mismatch"``, ``"auth_failed"``, ``"invalid_name"``,
+            ``"name_conflict"``, ``"blocked"``.
         detail: Human-readable details for logging.
     """
 
@@ -360,6 +379,7 @@ __all__ = [
     "build_hello",
     "build_reject",
     "build_welcome",
+    "is_node_name",
     "parse_hello",
     "parse_reject",
     "parse_welcome",

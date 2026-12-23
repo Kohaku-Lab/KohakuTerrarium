@@ -18,6 +18,7 @@ logger = get_logger(__name__)
 class StopTaskTool(BaseTool):
     """Cancel a running background tool or sub-agent by job ID."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

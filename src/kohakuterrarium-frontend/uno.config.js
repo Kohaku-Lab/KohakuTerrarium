@@ -6,6 +6,25 @@ import {
   transformerDirectives,
 } from "unocss"
 
+import { gemTokensCss } from "./src/public/chat/gemTokens.js"
+
+// Iolite on the page is a token, since it differs between light and dark: words take the
+// ink, lines and focus rings the mark. `bg-iolite` stays the solid of a filled button.
+const token = (name, percent) =>
+  percent ? `color-mix(in srgb, var(--kg-${name}) ${percent}%, transparent)` : `var(--kg-${name})`
+const LINES = {
+  border: "border-color",
+  "border-t": "border-top-color",
+  "border-r": "border-right-color",
+  "border-b": "border-bottom-color",
+  "border-l": "border-left-color",
+  outline: "outline-color",
+  ring: "--un-ring-color",
+  stroke: "stroke",
+  fill: "fill",
+  accent: "accent-color",
+}
+
 export default defineConfig({
   // Class names also live in .js modules (icon and accent tables), not only in templates.
   // Only such modules are listed: in other code an attribute like font-size="11" reads as a class.
@@ -44,9 +63,18 @@ export default defineConfig({
             declarations.push(`--kt-color-${name}${suffix}: ${hex};`)
           }
         }
-        return `:root {\n  ${declarations.join("\n  ")}\n}`
+        return `:root {\n  ${declarations.join("\n  ")}\n}\n${gemTokensCss()}`
       },
     },
+  ],
+  rules: [
+    [/^text-iolite(?:\/(\d+))?$/, ([, percent]) => ({ color: token("ink-iolite", percent) })],
+    [
+      /^(border(?:-[trbl])?|outline|ring|stroke|fill|accent)-iolite(?:\/(\d+))?$/,
+      ([, line, percent]) => ({ [LINES[line]]: token("mark-iolite", percent) }),
+    ],
+    [/^text-sage-ink$/, () => ({ color: token("ink-sage") })],
+    ["bg-iolite-mark", { "background-color": token("mark-iolite") }],
   ],
   theme: {
     colors: {

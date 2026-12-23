@@ -42,6 +42,15 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 router = APIRouter()
 
+# What a live row says from its session's file.
+_ROW_META = (
+    "conversation_id",
+    "remote_session_path",
+    "config_type",
+    "pwd",
+    "last_active",
+)
+
 
 def _path_key(path: str | Path) -> str:
     resolved = str(Path(path).expanduser().resolve(strict=False))
@@ -83,7 +92,7 @@ def _live_rows(
         if store is not None:
             try:
                 with SessionReadView(store.path) as reader:
-                    meta = reader.load_meta(discover_agents=False)
+                    meta = {key: reader.get("meta", key) for key in _ROW_META}
             except Exception:
                 meta = {}
             path = Path(store.path)

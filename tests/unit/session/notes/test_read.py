@@ -105,3 +105,26 @@ async def test_a_deleted_note_of_an_older_session_stays_deleted(store):
 
 def test_a_session_without_any_gives_an_empty_pad(store):
     assert len(_restored(store)) == 0
+
+
+@pytest.mark.parametrize("settled", [True, False])
+def test_the_log_is_left_alone_only_when_nothing_was_ever_noted(
+    store, monkeypatch, settled
+):
+    reads = []
+    real = SessionStore.event_digest
+    monkeypatch.setattr(
+        SessionStore,
+        "event_digest",
+        lambda self, agent: reads.append(agent) or real(self, agent),
+    )
+    pad = Scratchpad()
+    store.save_state("alice", notes=pad.saved_entries())
+    restore_scratchpad(store, "alice", Scratchpad(), settled=settled)
+    assert bool(reads) is not settled
+
+    pad.notes.write("plan", "x", CREATURE)
+    store.save_state("alice", notes=pad.saved_entries())
+    reads.clear()
+    restore_scratchpad(store, "alice", Scratchpad(), settled=settled)
+    assert reads == ["alice"]

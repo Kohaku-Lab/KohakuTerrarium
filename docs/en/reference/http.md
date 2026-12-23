@@ -63,8 +63,9 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 |---|---|
 | `GET /api/setup` | What the setup screen shows. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
-| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
+| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
+| `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
 | `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`. Returns `{creature, folder, message}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
@@ -364,7 +365,9 @@ List discoverable terrarium configs (same shape as above).
 
 ### `GET /api/configs/server-info`
 
-Return `{"cwd", "platform"}`.
+Return `{"cwd", "workdir", "platform"}`. `workdir` is where a new session starts
+unless another folder is chosen: the account's own work folder with accounts on,
+otherwise the same as `cwd`.
 
 ### `GET /api/configs/models`
 
@@ -563,6 +566,18 @@ exists (a provider-native tool must use `native_tool`).
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
 
+#### Who made what, and spawn limits
+
+Creatures carry `parent_creature_id`, `generations_left` (`null`: unlimited)
+and `spawn` (`{"child_generations", "total"}`, what a new child starts with and
+how many may live below); channels carry `creator` and `closed`.
+
+| Method + path | Purpose |
+|---|---|
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `generations` and/or `total`, a number from 0 or `"unlimited"`. Returns `{"generations_left", "spawn"}`. |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
+
 ### Live creature jobs
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
@@ -741,7 +756,8 @@ Response: recursive object
 
 ### `GET /api/files/browse`
 
-Directory-browse view for filesystem UI.
+Directory-browse view for filesystem UI. With accounts on, the caller's own work
+folder is the first of the `roots`.
 
 Query params: `path` (optional).
 
@@ -782,6 +798,15 @@ A file's bytes with its media type. Same query params, confinement and errors as
 - Response: `{"success": true, "size"}`.
 - Side effects: parent directories created.
 
+### `POST /api/files/upload`
+
+Save the request body, the bytes of one file. The file appears once it is
+complete.
+
+- Query params: `path` (required), `replace` (default `false`).
+- Response: `{"success": true, "size"}`.
+- Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
+
 ### `POST /api/files/rename`
 
 - Body: `FileRename` (`old_path`, `new_path`).
@@ -789,7 +814,7 @@ A file's bytes with its media type. Same query params, confinement and errors as
 
 ### `POST /api/files/delete`
 
-Delete a file or empty directory.
+Delete a file, or a directory with all it holds.
 
 - Body: `FileDelete` (`path`).
 - Response: `{"success": true}`.

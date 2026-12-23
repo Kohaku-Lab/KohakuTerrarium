@@ -28,6 +28,7 @@ logger = get_logger(__name__)
 class AskUserTool(BaseTool):
     """Request free-text input from the human interacting with the agent."""
 
+    changes_nothing = True
     needs_context: bool = True
 
     @property

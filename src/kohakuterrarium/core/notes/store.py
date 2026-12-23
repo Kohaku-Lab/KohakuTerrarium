@@ -117,6 +117,11 @@ class Notes:
         """Every change ``author`` made, on any branch."""
         return [change for change in self._changes if change.by == author]
 
+    @property
+    def recorded(self) -> bool:
+        """Whether anything here comes from, or goes to, the session's event log."""
+        return bool(self._seen) or any(c.by != EARLIER for c in self._changes)
+
     def __contains__(self, name: str) -> bool:
         return name in self.current()
 

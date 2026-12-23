@@ -131,6 +131,8 @@ class WebSocketServer:
 class WebSocketTransport:
     """Create WebSocket servers from bind addresses and clients from URLs."""
 
+    crosses_machines = True
+
     async def serve(self, addr: str) -> Server:
         host, port = _parse_bind_addr(addr)
         server = WebSocketServer()

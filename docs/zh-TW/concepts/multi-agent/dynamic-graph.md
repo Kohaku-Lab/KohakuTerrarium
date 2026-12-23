@@ -57,8 +57,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
   `Environment` 裡；只有圖中的生物看得見。
 - **Session。** 一個 `.kohakutr` 檔案撐住一個圖。同一個圖裡的生物共
   享歷史；不同圖的不會。
-- **群組工具。** 特權操作（生成、移除、頻道 CRUD、輸出接線 CRUD）作
-  用於呼叫者的圖。
+- **群組工具。** 生成、移除、頻道 CRUD、輸出接線 CRUD 都作用於呼叫者的圖。
 
 分量不需宣告。它們是從任意當下的頻道相鄰關係**推導**出來的。一次連
 通性變化就會重新推導。
@@ -76,9 +75,9 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 
 同樣的 mutation 也透過[群組工具](../glossary.md#group-tools--群組工具)
 （`group_add_node`、`group_remove_node`、`group_start_node`、
-`group_stop_node`、`group_channel`、`group_wire`）暴露給圖中的
-[特權節點](privileged-node.md)。它們合在一起就是圖內的**圖編輯器**：
-LLM 驅動的特權節點可以靠呼叫工具在執行中演化團隊，每一次 mutation
+`group_stop_node`、`group_channel`、`group_wire`）暴露給圖中的生物。
+它們合在一起就是圖內的**圖編輯器**：生物靠呼叫工具在執行中演化自己的團隊，
+[特權節點](privileged-node.md)則演化整張圖，每一次 mutation
 都會發出 `EngineEvent`，讓 observer 與執行期提示詞保持同步。
 
 ## 自動合併
@@ -137,19 +136,13 @@ LLM 驅動的特權節點可以靠呼叫工具在執行中演化團隊，每一�
   仍可以透過 `parent_session_ids` 追蹤過去合併 / 分裂到當前 store 的
   歷史。
 
-## 特權門檻
+## 誰可以變更什麼
 
-不是每一隻生物都該能變更圖。引擎區分：
-
-- **特權生物**：recipe 的 `root:` 節點、recipe 內 inline 標記
-  `privileged: true` 的成員、以及以 `is_privileged=True` 建立的生物。
-  它們持有[群組工具](../glossary.md#group-tools--群組工具)。
-- **工人**：由特權呼叫者透過 `group_add_node` 生成的生物。它們落
-  在呼叫者的圖裡，但**不**擁有群組工具。工人沒被引擎顯式提權前不能
-  再分叉同儕或圖邊。
-
-特權是執行期生物 handle 的屬性，與底層 agent 設定無關。同一份設定可
-以在某個 terrarium 裡以特權身份執行、在另一個裡以非特權身份執行。
+生物變更自己的團隊：它生成的生物、它們再生成的生物，以及它們建立的頻道。
+[特權節點](privileged-node.md)變更整張圖，其他特權節點除外。使用者加入的生物是
+特權；生成出來的不是，它們還能再生成多少受代數與總數限制。會把圖切成兩半的變更
+留給特權節點與使用者。完整表格見
+[特權節點](privileged-node.md#誰可以做什麼)。
 
 ## 可觀測性
 

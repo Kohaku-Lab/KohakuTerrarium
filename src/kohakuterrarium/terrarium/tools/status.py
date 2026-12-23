@@ -4,29 +4,22 @@ from typing import Any
 
 import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
-from kohakuterrarium.modules.tool.base import (
-    BaseTool,
-    ExecutionMode,
-    ToolContext,
-    ToolResult,
+from kohakuterrarium.modules.tool.base import ToolResult
+from kohakuterrarium.terrarium.spawn.budget import (
+    generations_left,
+    may_spawn,
+    team_room,
 )
-from kohakuterrarium.terrarium.tools.context import (
-    GroupContext,
-    compute_group,
-)
-from kohakuterrarium.terrarium.tools.common import (
-    resolve_or_error,
-    serialize_channel_history,
-)
+from kohakuterrarium.terrarium.tools.base import GroupTool
+from kohakuterrarium.terrarium.tools.common import serialize_channel_history
+from kohakuterrarium.terrarium.tools.context import GroupContext, compute_group
+from kohakuterrarium.terrarium.tools.permission import readable_channels
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
 
 @register_builtin("group_status")
-class GroupStatusTool(BaseTool):
-    needs_context = True
-    # This tool owns guidance for the privileged group surface, so keep its
-    # contribution ahead of any sibling guidance.
-    prompt_contribution_bucket = "first"
+class GroupStatusTool(GroupTool):
+    changes_nothing = True
 
     @property
     def tool_name(self) -> str:
@@ -35,119 +28,32 @@ class GroupStatusTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Snapshot your group: members, channels, wires and health. Use it before "
-            "dispatching work and to check progress. Not for changing it - use the "
-            "other group tools."
-        )
-
-    @property
-    def execution_mode(self) -> ExecutionMode:
-        return ExecutionMode.DIRECT
-
-    def prompt_contribution(self) -> str | None:
-        # Centralizing shared guidance here keeps sibling tools concise;
-        # unprivileged creatures never register this tool.
-        return (
-            "The `group_*` tools let you build and run a **team of "
-            "creatures**. Treat a graph creature as an **unbounded "
-            "sub-agent**: unlike a private sub-agent (bounded — one "
-            "delegated call that returns once), a graph creature runs "
-            "its own persistent loop with its own toolset / cwd / model, "
-            "reacts asynchronously to messages, and stays alive for "
-            "follow-ups. Reach for a graph creature when work is "
-            "open-ended, fans out into many parallel sub-tasks, or needs "
-            "back-and-forth; reach for a private sub-agent when the work "
-            "is a single bounded computation (lower fixed cost).\n\n"
-            "**Shortcut — one call to get a worker running:** "
-            "`group_spawn_child(config_ref, task?, name?)` spawns a "
-            "child and delivers `task` immediately if given. Neither spawn tool "
-            "adds an implicit parent wire. Check for configured `output_wiring` "
-            "in `group_status`. Ask the child to reply via `group_send` "
-            "to your name. For automatic turn-end replies, spawn without a task, "
-            'add `group_wire(action="add", from=child, to=your_name)`, then '
-            "dispatch with `group_send`.\n\n"
-            "**Manual team-building workflow** (call in order):\n\n"
-            "  1. `group_status` — snapshot the current group. Pass "
-            "`include_spawnable=true` to see which creature configs "
-            "you can spawn (e.g. `@<pkg>/creatures/<name>`). Run this "
-            "before dispatching so you know who is already wired and "
-            "what is available.\n"
-            "  2. `group_add_node(config_path, name?, pwd?)` — spawn a "
-            "worker without an initial task. Pass `pwd=` to "
-            "give the worker its own working directory; omit to inherit "
-            "yours. Reach it with `group_send` by name; it hears no "
-            "channel until you wire it (use `group_spawn_child` instead "
-            "to spawn AND hand it a task in one call).\n"
-            '  3. `group_channel(action="create", channel, '
-            "description)` — declare a channel for routing messages. "
-            "Channels are broadcast: every listener receives every "
-            "send. A creature's own messages are filtered out, so do "
-            "not rely on self-loops to drive iteration.\n"
-            '  4. `group_channel(action="wire", channel, '
-            'creature_id, direction)` — `direction` is `"listen"` OR '
-            '`"send"` (one edge per call; call twice for both). Typical '
-            "dispatch pattern: you `send` and workers `listen` on a "
-            "task channel; workers `send` and you `listen` on a "
-            "results channel.\n"
-            '  5. `group_wire(action="add", from, to, with_content?)` '
-            "— optional output-wire when you want a worker's final turn "
-            "text auto-delivered to another creature (`from`/`to` are "
-            "creature ids or names) without an explicit send. Use "
-            "channels for dispatch, wires for pipeline hand-off.\n"
-            "  6. `send_channel(channel, message)` to broadcast, or "
-            "`group_send(to, message)` for a one-shot direct delivery "
-            "to a single creature. From this point workers wake up "
-            "and run their own loops in parallel; you stay free to "
-            "plan, dispatch more work, or read replies on your listen "
-            "channels.\n\n"
-            "**Lifecycle — four distinct verbs, keep them straight:**\n"
-            "  - `group_pause_node(creature_id)` / "
-            "`group_resume_node(creature_id)` — **warm pause**: the "
-            "worker stops admitting new turns but stays live and warm; "
-            "resume re-admits and drains anything that queued while "
-            "paused. Use this to hold a worker briefly.\n"
-            "  - `group_stop_node(creature_id)` — **force-stop**: a full "
-            "teardown (NOT a pause). The worker stops servicing events; "
-            "its session is preserved and `group_start_node(creature_id)` "
-            "restarts it cold.\n"
-            "  - `group_kill_node(creature_id)` — force-stop **plus** a "
-            "`killed` marker. Hard kill is not supported in a shared "
-            "process, so this is an honest force-stop, not a fake "
-            "SIGKILL.\n"
-            "  - `group_remove_node(creature_id)` — destroy a "
-            "non-privileged worker outright. Tear down channels / wires "
-            'touching it first (`group_channel(action="unwire"|'
-            '"delete", …)`, `group_wire(action="remove", …)`) for a '
-            "clean snapshot.\n\n"
-            "**Reading the snapshot.** Each member line gives its "
-            "status, one of `not_started`, `idle`, `busy`, `stopped`, "
-            "`error`, then `paused` / `killed` when set. "
-            "`busy` means a controller turn is in flight (your dispatch "
-            "queues rather than preempts); `idle` means the worker is "
-            "ready for the next message; `paused` means it is warm but "
-            "admitting no turns; `error` means its input loop crashed "
-            "and it needs a restart."
+            "List your group: members, whose they are, channels, wires, room to grow. Use "
+            "it before you dispatch work or change the group."
         )
 
     def get_parameters_schema(self) -> dict:
         return {
             "type": "object",
             "properties": {
-                "include_history": {"type": "boolean"},
-                "history_limit": {"type": "integer"},
-                "include_spawnable": {"type": "boolean"},
+                "include_history": {
+                    "type": "boolean",
+                    "description": "Recent messages of your channels",
+                },
+                "history_limit": {"type": "integer", "description": "Default 10"},
+                "include_spawnable": {
+                    "type": "boolean",
+                    "description": "What group_add_node can spawn; default true",
+                },
             },
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
-        gctx, err_result = resolve_or_error(context)
-        if err_result is not None:
-            return err_result
+    async def _run(self, gctx: GroupContext, args: dict[str, Any]) -> ToolResult:
         include_history = bool(args.get("include_history", False))
         history_limit = int(args.get("history_limit", 10) or 10)
-        include_spawnable = bool(args.get("include_spawnable", True))
+        include_spawnable = bool(args.get("include_spawnable", True)) and may_spawn(
+            gctx.caller
+        )
 
         engine = gctx.engine
         graph = gctx.graph
@@ -166,17 +72,15 @@ class GroupStatusTool(BaseTool):
                     "killed": getattr(c, "killed", False),
                     "is_privileged": c.is_privileged,
                     "in_my_graph": cid in graph.creature_ids,
-                    "parent_id": getattr(c, "parent_creature_id", None),
-                    "is_my_child": (
-                        getattr(c, "parent_creature_id", None)
-                        == gctx.caller.creature_id
-                    ),
+                    "parent_id": c.parent_creature_id,
+                    "generations_left": generations_left(c),
                     "graph_id": c.graph_id,
                     "listen_channels": list(c.listen_channels),
                     "send_channels": list(c.send_channels),
                 }
             )
 
+        readable = readable_channels(gctx)
         channels: list[dict[str, Any]] = []
         for name in sorted(graph.channels):
             info = graph.channels[name]
@@ -184,6 +88,8 @@ class GroupStatusTool(BaseTool):
             entry: dict[str, Any] = {
                 "name": name,
                 "description": info.description,
+                "creator": info.creator,
+                "closed": info.closed,
                 "listeners": sorted(
                     cid
                     for cid, listens in graph.listen_edges.items()
@@ -193,7 +99,7 @@ class GroupStatusTool(BaseTool):
                     cid for cid, sends in graph.send_edges.items() if name in sends
                 ),
             }
-            if include_history and ch is not None:
+            if include_history and ch is not None and name in readable:
                 entry["history"] = serialize_channel_history(ch, history_limit)
                 entry["history_total"] = len(getattr(ch, "history", []) or [])
             channels.append(entry)
@@ -219,6 +125,8 @@ class GroupStatusTool(BaseTool):
             "creatures": creatures,
             "channels": channels,
             "output_edges": output_edges,
+            "team": team_room(engine, gctx.caller),
+            "max_creatures": graph.max_creatures,
         }
 
         if include_spawnable:

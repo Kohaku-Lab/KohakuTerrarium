@@ -29,8 +29,13 @@ def _seen(event: dict) -> list[tuple[str, Pair | None]]:
     return [(str(change_id), where) for change_id in event.get("change_ids") or ()]
 
 
-def restore_scratchpad(store: Any, agent: str, pad: Scratchpad) -> int:
+def restore_scratchpad(
+    store: Any, agent: str, pad: Scratchpad, *, settled: bool = False
+) -> int:
     """Load the notes and code entries of ``agent`` into ``pad``; count the notes.
+
+    ``settled`` says that the saved state is as new as the event log; the log is
+    then left alone when no note was ever recorded.
 
     A session saved before notes existed has only the scratchpad snapshot: its
     text entries become notes that count on every branch.
@@ -45,7 +50,8 @@ def restore_scratchpad(store: Any, agent: str, pad: Scratchpad) -> int:
             for name, text in (saved.get("earlier") or {}).items()
         ]
     seen: list[tuple[str, Pair | None]] = []
-    for event in _note_events(store, agent):
+    skip = settled and saved is not None and not saved.get("recorded", True)
+    for event in [] if skip else _note_events(store, agent):
         if event.get("type") == SEEN_EVENT:
             seen.extend(_seen(event))
         elif (change := NoteChange.from_event(event)) is not None:

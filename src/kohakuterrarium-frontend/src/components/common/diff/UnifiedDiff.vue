@@ -157,6 +157,6 @@ function onLine(event, h) {
 }
 .kt-diff__line--picked {
   background: rgb(90 79 207 / 0.2);
-  box-shadow: inset 3px 0 0 var(--kt-color-iolite);
+  box-shadow: inset 3px 0 0 var(--kg-mark-iolite);
 }
 </style>

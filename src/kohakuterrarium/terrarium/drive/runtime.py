@@ -307,7 +307,10 @@ class DriveRuntime:
             await self._registry.start_all()
         self._registry.manager_for(creature.graph_id)
         await install_drive_runtime(
-            creature.agent, self, creature_id=creature.creature_id
+            creature.agent,
+            self,
+            privileged=bool(getattr(creature, "is_privileged", False)),
+            creature_id=creature.creature_id,
         )
 
     async def bind_graph_store(self, graph_id: str, store: Any) -> None:

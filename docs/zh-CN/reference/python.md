@@ -270,26 +270,34 @@ async for ev in agent.run_stream("Refactor utils.py"):
 
 生物 CRUD：
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, generations=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`：路径 / `@pkg/...` 引用、`AgentConfig`、`CreatureConfig`，
     或一个预先构建好的 `Creature`（对预构建对象传构建期参数会抛错）。
   - `session`：持久化控制：传路径则在该文件创建存储；`True` 在默认
     会话目录创建；`False` 即使在 autosession 下也禁用持久化；
     `SessionStore` 则原样挂上；`None`（默认）跟随引擎
     （autosession / 图已有的存储 / 无）。
-  - `is_privileged`：授予 `group_*` 图变更工具
-    （只升不降；不会撤销预构建生物已有的特权）。
+  - `is_privileged`：这只生物用 `group_*` 工具变更整张图，而不只是自己的团队。
+    `None`（默认）表示是，除非 `parent_creature_id` 指明了生成它的生物。
+    不会撤销预构建生物已有的特权。
+  - `generations`：它还能再生成几代；只能降低创建者与配置给它的额度。
   - `io`：路径或 `AgentConfig` 默认为 `"config"`（运行声明的输入与输出），
     `CreatureConfig` 默认为 `"none"`，传 `io="config"` 才使用它声明的输入。
   - `llm` / `strict` / `tools` / `plugins`：与 `Agent.build` 的约定相同。
   - `name`：生成时的显示名覆盖。
-- `await engine.remove_creature(creature)`：停止并移除；可能触发图的自动拆分。
+- `await engine.remove_creature(creature, *, subtree=False)`：停止并移除；可能触发
+  图的自动拆分。它的孩子与频道交给它的创建者；`subtree=True` 会把它下面的全部一起
+  移除。
+- `await engine.set_spawn_budget(creature, *, generations=..., total=...)`：变更它的
+  团队还能长多大；数字或 `"unlimited"`。降低 `generations` 也会降低它下面的生物。
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
 - Python 风格访问：`engine[id]`、`id in engine`、`for c in engine`、`len(engine)`。
 
 频道与拓扑（所有图频道都是广播：每个监听者都会收到每条消息）：
 
-- `await engine.add_channel(graph, name, description="") -> ChannelInfo`
+- `await engine.add_channel(graph, name, description="", *, direct=False, creator=None, closed=None) -> ChannelInfo`
+- `await engine.update_channel(graph, name, *, description=None, closed=None) -> ChannelInfo`：
+  `None` 表示不变。关闭的频道只有创建者那一方与特权生物能加入成员。
 - `await engine.remove_channel(graph, name) -> TopologyDelta`：可能自动拆分。
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`：
   跨图连接会自动合并（环境取并集，会话存储合并）。

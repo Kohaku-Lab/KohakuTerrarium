@@ -126,7 +126,7 @@ presets: `src/kohakuterrarium/modules/sandbox/profile.py`.
   tool server, against the directory the plugin was loaded with. In audit
   mode it logs and allows; each call follows the plugin's current options.
 - **Spawned creatures**: a creature spawned by a sandboxed creature
-  (`group_add_node`, `group_spawn_child`) runs the same sandbox. It starts
+  (`group_add_node`) runs the same sandbox. It starts
   from the spawner's options, `locked` and `fs_write_allow` included, and
   the sandbox is switched on for it even when its own config leaves it off.
   What the child's config sets can only tighten an axis: the stricter of
@@ -471,6 +471,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
+| `skip_unchanging` | bool | `false` | Do not ask about tools that change nothing (`changes_nothing` on the tool class): reading, searching, notes and messages. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -484,8 +485,10 @@ as `args`, a list of `{name, value}`. Invisible and control characters are
 written as escapes. A value over 64 KB is cut: its entry then has
 `truncated: true` and `size`, the bytes of the whole value, `detail` says so
 at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
-("Always allow") and `deny`. `allow_session` stops asking about that tool
-for the life of the plugin instance; it is not persisted. Any other
+("Always allow"), `deny` and `never_ask` ("Never ask again"). `allow_session`
+stops asking about that tool in this session: for every creature and
+sub-agent of it, after a resume too. `never_ask` ends all questions, in
+[the whole KT](../guides/configuration.md#asking-before-changes). Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
 raises `PluginBlockError`, so the agent sees the rejection as a tool failure.
 
@@ -498,12 +501,11 @@ Sub-agents follow the parent's gate: the question goes out on the parent's
 output and names the sub-agent. With no output router on the parent the call is
 denied. See [the parent's policies](../guides/sub-agents.md#the-parents-policies).
 
-A creature spawned by a creature with permgate (`group_add_node`,
-`group_spawn_child`) runs permgate too, and so do the ones it spawns. It starts
+A creature spawned by a creature with permgate (`group_add_node`) runs permgate too, and so do the ones it spawns. It starts
 from the spawner's options at that moment, even when its own config leaves
 permgate off. What its own config sets can only make it stricter: a tool passes
 unasked only where both let it pass, and the shorter `timeout_s` counts. "Always
-allow" is not passed on. The question appears on the spawned creature's own
+allow" holds for it as well, since it belongs to the session. The question appears on the spawned creature's own
 output, and lists of creatures show that creature as waiting. Where nobody can
 answer, the call waits until `timeout_s` passes. A spawner without permgate passes
 nothing on. Creatures started by a user are not affected.

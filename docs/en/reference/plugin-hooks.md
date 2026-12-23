@@ -151,15 +151,15 @@ approval is pending, the invocation is blocked with a retry error rather than
 executed under stale approval. Parent budget accounting, context hooks, and
 lifecycle hooks are not inherited.
 
-The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy
-and existing parent approvals, but new approvals granted in a sub-agent run stay
-private to that run; they do not approve tools for the parent or for siblings.
+The builtin `sandbox` and `permgate` opt in. `permgate` honors live parent policy,
+and "Always allow" counts for the whole session: parent, sub-agents and the other
+creatures of the graph.
 
 `copied_to_subagents = False` (default: `True`) keeps a plugin listed in the
 parent's `default_plugins` from being instantiated again in each sub-agent.
 `permgate` sets it, because only the parent has an output to ask on.
 
-A creature spawned with `group_add_node` or `group_spawn_child` has plugins of
+A creature spawned with `group_add_node` has plugins of
 its own. `options_for_child(configured, working_dir, *, active) -> dict | None`
 returns the options it must run this plugin with, applied before it starts and
 saved in its session; `configured` is what the child's config sets, `active`

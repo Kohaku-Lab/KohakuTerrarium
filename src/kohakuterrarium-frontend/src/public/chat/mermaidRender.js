@@ -7,6 +7,8 @@
  * ``renderMermaid``) instead of this module reading a global.
  */
 
+import { mermaidTheme } from "./mermaidTheme.js"
+
 const MAX_CACHE = 100
 
 let loading = null
@@ -60,7 +62,8 @@ export async function renderMermaid(source, doc = null) {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
-    theme,
+    theme: "base",
+    themeVariables: mermaidTheme(theme === "dark"),
     flowchart: { wrappingWidth: 220 },
     // Keep HTML labels under the same wrapping rules during measurement and display.
     themeCSS: "foreignObject { overflow-wrap: normal; word-break: normal; }",

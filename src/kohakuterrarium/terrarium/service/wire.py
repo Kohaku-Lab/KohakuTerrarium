@@ -151,7 +151,13 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
 
 
 def pack_channel_info(c: ChannelInfo) -> dict[str, Any]:
-    return {"name": c.name, "description": c.description, "direct": c.direct}
+    return {
+        "name": c.name,
+        "description": c.description,
+        "direct": c.direct,
+        "creator": c.creator,
+        "closed": c.closed,
+    }
 
 
 def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
@@ -159,6 +165,8 @@ def unpack_channel_info(d: dict[str, Any]) -> ChannelInfo:
         name=d["name"],
         description=d.get("description", ""),
         direct=bool(d.get("direct", False)),
+        creator=d.get("creator"),
+        closed=bool(d.get("closed", False)),
     )
 
 
@@ -178,6 +186,7 @@ def pack_graph_topology(g: GraphTopology) -> dict[str, Any]:
         "send_edges": {cid: sorted(chans) for cid, chans in g.send_edges.items()},
         "parent_links": dict(g.parent_links),
         "member_groups": dict(g.member_groups),
+        "max_creatures": g.max_creatures,
     }
 
 
@@ -194,6 +203,7 @@ def unpack_graph_topology(d: dict[str, Any]) -> GraphTopology:
         send_edges={cid: set(chans) for cid, chans in d.get("send_edges", {}).items()},
         parent_links=dict(d.get("parent_links", {})),
         member_groups=dict(d.get("member_groups", {})),
+        max_creatures=int(d.get("max_creatures") or 0),
     )
 
 

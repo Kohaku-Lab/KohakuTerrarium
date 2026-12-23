@@ -125,6 +125,18 @@ socket with ``?kt_ticket=<ticket>``. A ticket works once, only for that path, fo
 30 seconds, and gives the socket the rights of the request: host token, user
 account and admin token. It does not appear in the server's log.
 
+**Entering the token in the browser.**  A page whose server wants its token asks
+for it at once, tests it and keeps it in the browser's storage. Tokens of this
+server and of other ones are changed under "Servers", which opens from the bottom
+of the sidebar, or from the settings on a phone.
+
+``GET /api/auth/host`` tells a caller that sends the host token the server's name
+and version, who is logged in, and whether the admin token it sent is right. It
+also sets a cookie for the pictures and downloads of the page, which a browser
+loads without headers. The cookie is derived from the token, is not readable by
+scripts, reads (``GET`` and ``HEAD``) but changes nothing, and stops working when
+the token changes.
+
 **Loopback bypass.**  Requests from ``127.0.0.1`` / ``::1`` skip L2
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to
@@ -222,12 +234,23 @@ Three registration modes:
 └── users/
     └── <user_id>/
         ├── ui_prefs.json
+        ├── work/          # the user's own folder
         └── sessions/
             └── <session-name>.kohakutr
 ```
 
 LLM keys, profiles, and MCP servers are **shared** (admin manages
 them once).  Sessions and UI prefs are **per-user**.
+
+**Work folder.** Every account has a folder of its own, ``users/<user_id>/work``,
+made on first use. New sessions on this server start there unless another folder
+is chosen, and it comes first in the folder picker. In the session's Files list
+people can create, upload, download, rename and delete files. Without accounts
+new sessions start in the server's working directory.
+
+**Studio project.** Each account has its own open project in Studio, so opening
+one does not change what others see. Two accounts can open the same folder, also
+the local project of the server.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after

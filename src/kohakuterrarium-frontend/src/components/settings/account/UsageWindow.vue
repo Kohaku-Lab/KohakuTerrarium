@@ -6,7 +6,7 @@
       <span v-else>{{ t("settings.account.grok.unknown") }}</span>
     </div>
     <div class="h-2 w-full rounded bg-warm-200 dark:bg-warm-700 overflow-hidden">
-      <div v-if="tone" data-usage-bar class="h-full" :data-tone="tone" :class="{ 'bg-iolite': tone === 'purple', 'bg-amber': tone === 'amber', 'bg-coral': tone === 'coral' }" :style="{ width: clampPercent(window.used_percent) + '%' }" />
+      <div v-if="tone" data-usage-bar class="h-full" :data-tone="tone" :class="{ 'bg-iolite-mark': tone === 'purple', 'bg-amber': tone === 'amber', 'bg-coral': tone === 'coral' }" :style="{ width: clampPercent(window.used_percent) + '%' }" />
     </div>
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs text-warm-500">
       <slot name="details" />

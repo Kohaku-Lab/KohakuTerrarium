@@ -19,11 +19,21 @@ from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.routes import setup as setup_route
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.connect import attempt, openrouter
 from tests.helpers.fake_model_server import fake_model_server
 
 KEY = "sk-canary-0123456789"
-CHANGES = ("detect", "connect", "code", "start", "answered", "dismiss", "reopen")
+CHANGES = (
+    "detect",
+    "connect",
+    "code",
+    "approvals",
+    "start",
+    "answered",
+    "dismiss",
+    "reopen",
+)
 
 
 @pytest.fixture
@@ -148,8 +158,25 @@ def test_the_pasted_code_reaches_the_waiting_sign_in(host, monkeypatch):
     assert client.post("/api/setup/code", json=late).status_code == 404
 
 
+def test_the_approvals_question_is_answered_for_the_whole_kt(host):
+    client = host()
+    question = client.get("/api/setup").json()["approvals"]
+    assert (question["answered"], question["chosen"]) == (False, "ask")
+    assert [option["id"] for option in question["options"]] == ["ask", "free"]
+    for choice in ("free", "ask"):
+        body = {"choice": choice}
+        said = client.post("/api/setup/approvals", json=body).json()
+        assert (said["answered"], said["chosen"]) == (True, choice)
+        assert approvals.asks() is (choice == "ask")
+    client.post("/api/setup/approvals", json={"choice": "free"})
+    url = "/api/settings/module-defaults/plugin/permgate"
+    assert client.put(url, json={"values": {}, "enabled": True}).status_code == 200
+    assert client.get("/api/setup").json()["approvals"]["chosen"] == "ask"
+
+
 def test_wrong_choices_are_refused(host):
     client = host()
+    assert client.post("/api/setup/approvals", json={"choice": "x"}).status_code == 400
     assert client.post("/api/setup/connect", json={"kind": "x"}).status_code == 400
     assert client.post("/api/setup/start", json={"choice": "x"}).status_code == 400
     assert client.post("/api/setup/withdraw", json={"source": "x"}).status_code == 400

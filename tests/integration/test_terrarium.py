@@ -90,9 +90,7 @@ from kohakuterrarium.terrarium.output_log import OutputLogCapture
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.lifecycle import (
-    GroupAddNodeTool,
     GroupRemoveNodeTool,
-    GroupSpawnChildTool,
     GroupStartNodeTool,
     GroupStopNodeTool,
 )
@@ -100,6 +98,7 @@ from kohakuterrarium.terrarium.tools.send import (
     GroupSendTool,
     SendChannelTool,
 )
+from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from kohakuterrarium.terrarium.tools.wire import GroupWireTool
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -602,7 +601,9 @@ class TestTerrariumIntegration:
         assert worker.graph_id == gid  # joined the lead's graph
         assert worker.is_privileged is False  # tool-spawned workers are NOT privileged
         assert worker.parent_creature_id == "lead"
-        assert "group_add_node" not in worker.agent.registry.list_tools()
+        # It may grow a team of its own, one generation less for each step.
+        assert "group_add_node" in worker.agent.registry.list_tools()
+        assert json.loads(add_res.output)["generations_left"] == 2
         # The worker config names its own model, so it keeps it.
         assert worker.agent._llm_selector is None
 
@@ -645,7 +646,9 @@ class TestTerrariumIntegration:
         status_res = await GroupStatusTool()._execute({}, context=ctx)
         assert status_res.error is None
         head, members = status_res.output.split("\n\n")[:2]
-        assert head == f"Group {gid}. You are lead (privileged)."
+        assert head == (
+            f"Group {gid}. You are lead (privileged). Spawned in your line: 1 of 20."
+        )
         assert members.splitlines()[0] == "## Members (2)"
         assert "- lead (you): " in members
         assert worker_id in members
@@ -714,7 +717,7 @@ class TestTerrariumIntegration:
 
         assert await asyncio.wait_for(next_reply("worker"), timeout=5) == "ack"
 
-        # 6b. group_spawn_child — a model-less child joins on the lead's model,
+        # 6b. a second spawn — a model-less child joins on the lead's model,
         # linked with no channel; group_send reaches it by name.
         helper_yaml = tmp_path / "helper.yaml"
         helper_yaml.write_text(
@@ -724,13 +727,13 @@ class TestTerrariumIntegration:
             encoding="utf-8",
         )
         channels_before_spawn = set(engine.get_graph(gid).channels)
-        spawn_res = await GroupSpawnChildTool()._execute(
-            {"config_ref": str(helper_yaml), "name": "helper", "task": "warm up"},
+        spawn_res = await GroupAddNodeTool()._execute(
+            {"config_path": str(helper_yaml), "name": "helper", "task": "warm up"},
             context=ctx,
         )
         assert spawn_res.error is None, spawn_res.error
         spawn_body = json.loads(spawn_res.output)
-        assert "channel" not in spawn_body
+        assert spawn_body["channels"] == []
         assert spawn_body["task_delivered"] is True
         helper_id = spawn_body["creature_id"]
         helper = engine.get_creature(helper_id)
@@ -749,8 +752,8 @@ class TestTerrariumIntegration:
         assert json.loads(helper_send.output)["to"] == helper_id
         assert await asyncio.wait_for(next_reply("helper"), timeout=5) == "ack"
 
-        reporter = await GroupSpawnChildTool()._execute(
-            {"config_ref": str(helper_yaml), "name": "reporter"}, context=ctx
+        reporter = await GroupAddNodeTool()._execute(
+            {"config_path": str(helper_yaml), "name": "reporter"}, context=ctx
         )
         assert reporter.error is None, reporter.error
         reporter_id = json.loads(reporter.output)["creature_id"]
@@ -837,7 +840,7 @@ class TestTerrariumIntegration:
             context=ctx,
         )
         assert bad_unwire.error is not None
-        assert "not in your graph" in bad_unwire.error
+        assert "'no_such_channel' does not exist in your graph" in bad_unwire.error
         # action + channel are both required.
         missing_args = await GroupChannelTool()._execute(
             {"action": "create", "channel": ""}, context=ctx
@@ -923,11 +926,67 @@ class TestTerrariumIntegration:
         )
         assert start_res.error is None, start_res.error
         assert engine.get_creature(worker_id).is_running is True
-        # Cannot stop the privileged node via the group tool.
+        # Nobody but the user stops a privileged node, itself included.
         deny_stop = await GroupStopNodeTool()._execute(
             {"creature_id": "lead"}, context=ctx
         )
-        assert deny_stop.error is not None and "privileged" in deny_stop.error
+        assert "cannot stop yourself" in deny_stop.error
+
+        # 7b. the spawned worker leads its own team: its spawns, their
+        # channels and nothing else. Its limits come down the line.
+        worker_ctx = _ctx_for(service, worker_id)
+        team = {}
+        for name, spawner in (("scout", worker_id), ("runner", "scout")):
+            made = await GroupAddNodeTool()._execute(
+                {"config_path": str(helper_yaml), "name": name},
+                context=_ctx_for(service, team.get(spawner, spawner)),
+            )
+            assert made.error is None, made.error
+            team[name] = json.loads(made.output)["creature_id"]
+        assert [engine.get_creature(team[n]).generations for n in team] == [1, 0]
+        runner_tools = engine.get_creature(team["runner"]).agent.registry
+        assert "group_add_node" not in runner_tools.list_tools()
+        assert "group_status" in runner_tools.list_tools()
+        refused = await GroupStopNodeTool()._execute(
+            {"creature_id": helper_id}, context=worker_ctx
+        )
+        assert "not in your team" in refused.error
+        assert engine.get_creature(helper_id).is_running is True
+        made = await GroupChannelTool()._execute(
+            {
+                "action": "create",
+                "channel": "team-room",
+                "creatures": ["scout", "runner"],
+                "closed": True,
+            },
+            context=worker_ctx,
+        )
+        assert made.error is None, made.error
+        room = engine.get_graph(gid).channels["team-room"]
+        assert (room.creator, room.closed) == (worker_id, True)
+        join = {
+            "action": "wire",
+            "channel": "team-room",
+            "creature_id": helper_id,
+            "direction": "listen",
+        }
+        refused = await GroupChannelTool()._execute(
+            join, context=_ctx_for(service, helper_id)
+        )
+        assert "closed" in refused.error and "`worker`" in refused.error
+        # The privileged lead may act on creatures it did not spawn itself.
+        joined = await GroupChannelTool()._execute(join, context=ctx)
+        assert joined.error is None, joined.error
+        gone = await GroupRemoveNodeTool()._execute(
+            {"creature_id": team["scout"], "subtree": True}, context=worker_ctx
+        )
+        assert gone.error is None, gone.error
+        assert not {*team.values()} & engine.get_graph(gid).creature_ids
+        gone = await GroupChannelTool()._execute(
+            {"action": "delete", "channel": "team-room"}, context=worker_ctx
+        )
+        assert gone.error is None, gone.error
+        assert "team-room" not in engine.get_graph(gid).channels
 
         # 8. group_channel(action="unwire") then (action="delete").
         unwire_res = await GroupChannelTool()._execute(
@@ -990,8 +1049,7 @@ class TestTerrariumIntegration:
         deny = await GroupRemoveNodeTool()._execute(
             {"creature_id": "lead"}, context=ctx
         )
-        assert deny.error is not None
-        assert "privileged" in deny.error
+        assert "cannot remove yourself" in deny.error
         # removing a creature not in the group is rejected.
         deny_ghost = await GroupRemoveNodeTool()._execute(
             {"creature_id": "ghost_creature"}, context=ctx
@@ -1025,8 +1083,8 @@ class TestTerrariumIntegration:
         )
         assert kid.error is None, kid.error
         kid_id = json.loads(kid.output)["creature_id"]
-        grandkid = await GroupSpawnChildTool()._execute(
-            {"config_ref": str(gated_yaml), "name": "grandkid"},
+        grandkid = await GroupAddNodeTool()._execute(
+            {"config_path": str(gated_yaml), "name": "grandkid"},
             context=_ctx_for(service, kid_id),
         )
         assert grandkid.error is None, grandkid.error
@@ -1059,6 +1117,28 @@ class TestTerrariumIntegration:
             assert saved["permgate"]["gated_tools"] == ["bash", "write"]
             assert saved["permgate"]["allowlist"] == []
 
+        # "Always allow" answered to the child holds for the whole session: the
+        # grandchild writes without a question.
+        for creature_id, asks in ((kid_id, True), (grandkid_id, False)):
+            agent = engine.get_creature(creature_id).agent
+            target = tmp_path / f"{creature_id}-again.txt"
+            agent.llm.script = [
+                ScriptEntry(f"[/write]\n@@path={target}\nhello\n[write/]"),
+                ScriptEntry("done"),
+            ]
+            agent.llm.call_count = 0
+            turn = asyncio.create_task(
+                engine.get_creature(creature_id).inject_input("write once more")
+            )
+            if asks:
+                await asyncio.wait_for(asked_by(creature_id), timeout=5)
+                (question,) = agent.output_router.widgets.pending_replies
+                agent.output_router.submit_reply(
+                    UIReply(event_id=question, action_id="allow_session")
+                )
+            await asyncio.wait_for(turn, timeout=5)
+            assert target.exists()
+
         await service.shutdown()
 
     async def test_auto_split_on_bridge_removal_then_auto_merge(
@@ -1090,6 +1170,16 @@ class TestTerrariumIntegration:
         await service.connect("bob", "carol", channel="bc")
         assert len(await service.list_graphs()) == 1  # one connected graph
         env_before = engine._environments[gid]
+        # The group's cap, a channel carol owns and one bob owns.
+        engine.get_graph(gid).max_creatures = 8
+        for name, owner in (("notes", "carol"), ("bobs", "bob")):
+            await engine.add_channel(gid, name, creator=owner, closed=True)
+            await service.wire_creature(gid, "carol", name, "listen")
+
+        def owners(current_store):
+            manifest = load_manifest(current_store)
+            assert manifest.max_creatures == 8
+            return {c.name: c.creator for c in manifest.channels if c.closed}
 
         # Attach a session store so the split has lineage to copy.
         store = SessionStore(tmp_path / "sessions" / f"{gid}.kohakutr")
@@ -1219,6 +1309,9 @@ class TestTerrariumIntegration:
         assert store_alice is not store_carol
         assert store_alice.meta["parent_session_ids"] == [gid]
         assert store_carol.meta["parent_session_ids"] == [gid]
+        # Each half keeps the cap; a channel of the removed bob has no owner.
+        assert owners(store_alice) == {}
+        assert owners(store_carol) == {"notes": "carol", "bobs": None}
         assert_canonical_replay(store_alice, "alice")
         assert_canonical_replay(store_carol, "carol")
         store_alice.append_event(
@@ -1254,6 +1347,7 @@ class TestTerrariumIntegration:
             store_carol.session_id,
         }
         assert "merged_at" in merged_store.meta
+        assert owners(merged_store) == {"notes": "carol", "bobs": None}
         for name in ("alice", "carol"):
             assert [
                 event["content"]
@@ -2391,21 +2485,20 @@ class TestTerrariumIntegration:
             )
             prompt = root.agent.get_system_prompt()
             # The privileged surface AND the paradigm guidance are live.
-            assert "group_spawn_child" in prompt
+            assert "`group_add_node`" in prompt
             assert "send_channel" in prompt
-            assert "unbounded sub-agent" in prompt
-            # A non-privileged creature gets the comm tools but not the
-            # graph-mutating surface.
+            # An ordinary creature has the same tools until it may not spawn.
             worker = await engine.add_creature(
                 _agent_config("worker", tmp_path),
                 graph=root.graph_id,
                 creature_id="worker",
+                parent_creature_id="root",
+                generations=0,
             )
             wprompt = worker.agent.get_system_prompt()
             assert "send_channel" in wprompt
-            assert "group_spawn_child" in wprompt
             assert "`group_add_node`" not in wprompt
-            assert "group_status" not in wprompt
+            assert "group_status" in wprompt
 
             # ── graph prose is gated on graph state, both directions ──
             # The block is spliced by a debounced, event-driven refresh, so
@@ -2414,19 +2507,22 @@ class TestTerrariumIntegration:
             await engine._runtime_prompt.refresh_creature(worker)
             prompt = root.agent.get_system_prompt()
             wprompt = worker.agent.get_system_prompt()
-            # The privileged root gets the growth block; a plain member does not.
-            assert "## Growing the group" in prompt
-            assert "## Growing the group" not in wprompt
+            # Each is told what it may do with the group.
+            assert "You are privileged" in prompt
+            assert "`root` created you" in wprompt
+            assert "Spawn a creature" not in wprompt
 
             # A creature with no channels and no wires costs zero bytes for
             # either block — a registered send tool is not evidence of a graph.
             solo = await engine.add_creature(
-                _agent_config("solo", tmp_path), creature_id="solo"
+                _agent_config("solo", tmp_path),
+                creature_id="solo",
+                is_privileged=False,
             )
             await engine._runtime_prompt.refresh_creature(solo)
             sprompt = solo.agent.get_system_prompt()
             assert "## Working with the group" not in sprompt
-            assert "## Growing the group" not in sprompt
+            assert "## Your team" not in sprompt
             assert "Internal Channels" not in sprompt
 
             # Wiring it in makes the block appear, without a rebuild by hand.
@@ -2875,7 +2971,9 @@ class TestTerrariumIntegration:
             cfg = _agent_config("worker", tmp_path)
             cfg.startup_trigger = {"prompt": "startup wake"}
             # start=False so a drive is seeded BEFORE the barrier is crossed.
-            worker = await engine.add_creature(cfg, creature_id="worker", start=False)
+            worker = await engine.add_creature(
+                cfg, creature_id="worker", start=False, is_privileged=False
+            )
             actor = ActorRef("user", "alice")
             record = await engine.drives.manager.create_drive(
                 CreateDriveRequest(

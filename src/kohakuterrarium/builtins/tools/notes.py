@@ -47,6 +47,7 @@ def conflict_result(conflict: NoteConflict) -> ToolResult:
 class NotesTool(BaseTool):
     """Write, edit, read and delete notes that outlive a context summary."""
 
+    changes_nothing = True
     needs_context = True
 
     @property

@@ -94,19 +94,13 @@ def test_a_lone_surrogate_is_shown_and_does_not_break_the_question():
 
 
 @pytest.mark.parametrize(
-    ("caller", "prompt", "always"),
+    ("caller", "prompt"),
     [
-        ({}, "Allow tool: bash?", "Always allow"),
-        (
-            {"subagent": "helper"},
-            "Allow tool: bash? (sub-agent helper)",
-            "Always allow in this run",
-        ),
+        ({}, "Allow tool: bash?"),
+        ({"subagent": "helper"}, "Allow tool: bash? (sub-agent helper)"),
     ],
 )
-async def test_the_prompt_names_who_asks_and_carries_the_whole_command(
-    caller, prompt, always
-):
+async def test_the_prompt_names_who_asks_and_carries_the_whole_command(caller, prompt):
     command = "python tool.py " + "--flag value " * 40 + "--delete-everything"
     seen = []
 
@@ -130,7 +124,12 @@ async def test_the_prompt_names_who_asks_and_carries_the_whole_command(
     payload = seen[0].payload
     assert payload["prompt"] == prompt
     assert payload["detail"] == f"command: {command}"
-    assert payload["options"][1]["label"] == always
+    assert [option["id"] for option in payload["options"]] == [
+        "allow_once",
+        "allow_session",
+        "deny",
+        "never_ask",
+    ]
     assert payload["tool"] == "bash"
     assert payload["subagent"] == caller.get("subagent", "")
     assert payload["args"] == [{"name": "command", "value": command}]

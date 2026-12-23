@@ -49,8 +49,9 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 |---|---|
 | `GET /api/setup` | 設定畫面要顯示的內容。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
-| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
+| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
+| `POST /api/setup/approvals` | creature 改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的 creature 也生效。 |
 | `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`。回傳 `{creature, folder, message}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
@@ -317,7 +318,8 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ### `GET /api/configs/server-info`
 
-回 `{"cwd", "platform"}`。
+回 `{"cwd", "workdir", "platform"}`。`workdir` 是沒有選擇其他資料夾時新工作階段開始的位置：
+啟用帳戶時是帳戶自己的工作資料夾，否則與 `cwd` 相同。
 
 ### `GET /api/configs/models`
 
@@ -483,6 +485,18 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 讀取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。沒有執行時選項的工具，其 `schema` 為空。
 
+#### 由誰建立，以及生成上限
+
+生物帶有 `parent_creature_id`、`generations_left`（`null`：不限）與 `spawn`
+（`{"child_generations", "total"}`，新孩子的起始代數與底下最多幾隻）；頻道帶有
+`creator` 與 `closed`。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。 |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `generations` 與／或 `total`，從 0 起的整數或 `"unlimited"`。回傳 `{"generations_left", "spawn"}`。 |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
+
 ### 執行中 creature 的 job
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
@@ -647,7 +661,7 @@ Response：遞迴物件 `{"name", "path", "type": "directory"|"file", "children"
 
 ### `GET /api/files/browse`
 
-檔案系統 UI 用的目錄瀏覽。
+檔案系統 UI 用的目錄瀏覽。啟用帳戶時，呼叫者自己的工作資料夾排在 `roots` 的第一位。
 
 Query 參數：`path` (選用)。
 
@@ -682,6 +696,14 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 - Response：`{"success": true, "size"}`。
 - Side effect：會自動建父層目錄。
 
+### `POST /api/files/upload`
+
+儲存請求本文，也就是一個檔案的位元組。檔案在傳輸完成後才會出現。
+
+- Query 參數：`path` (必填)、`replace` (預設 `false`)。
+- Response：`{"success": true, "size"}`。
+- 錯誤：`path` 已存在且沒有設定 `replace` → `409`；超過 512 MB → `413`。
+
 ### `POST /api/files/rename`
 
 - Body：`FileRename` (`old_path`、`new_path`)。
@@ -689,7 +711,7 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 
 ### `POST /api/files/delete`
 
-刪檔或空資料夾。
+刪除一個檔案，或一個資料夾及其全部內容。
 
 - Body：`FileDelete` (`path`)。
 - Response：`{"success": true}`。

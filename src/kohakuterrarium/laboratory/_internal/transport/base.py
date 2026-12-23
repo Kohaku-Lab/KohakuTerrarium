@@ -83,6 +83,9 @@ class Server(Protocol):
 class Transport(Protocol):
     """Provide server-side listening and client-side connection creation."""
 
+    # Whether another machine can connect to a server of this transport.
+    crosses_machines: bool
+
     async def serve(self, addr: str) -> Server:
         """Bind to ``addr`` and start accepting connections.
 

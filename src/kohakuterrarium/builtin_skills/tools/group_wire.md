@@ -1,6 +1,6 @@
 ---
 name: group_wire
-description: 'Create or delete output wires that deliver a creature''s turn-end text to another. Use it to build pipelines. Not for channels - use group_channel.'
+description: 'Add or remove an output wire: a creature''s turn-end text goes to another. Use it to build pipelines. Not for channels - use group_channel.'
 category: builtin
 tags: [group]
 ---
@@ -15,7 +15,7 @@ another automatically.
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
 | action | string | yes | `add` or `remove` |
-| from | string | no | Source creature name or id; defaults to caller |
+| from | string | no | Source creature name or id; defaults to you |
 | to | string | on add | Recipient creature name or id |
 | edge_id | string | on remove | Edge returned by `add` |
 | with_content | boolean | no | Default true; false sends a lifecycle ping only |
@@ -25,6 +25,8 @@ another automatically.
 
 ## Behavior
 
+- From you or your team, to your team, your creator or a privileged one. A
+  wire that ends at your team can be removed. A privileged creature wires any.
 - To receive the first reply, spawn without a task, add a wire `from` the
   child `to` yourself, then dispatch with `group_send`. A wire delivers
   future turn-end text, not a live stdout stream.

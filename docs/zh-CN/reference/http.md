@@ -46,8 +46,9 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 |---|---|
 | `GET /api/setup` | 设置界面要显示的内容。无权设置的人只会得到 `{audience: "guest", reason, needed, texts}`，`reason` 为 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主机信息。不需登录即可读取。 |
 | `POST /api/setup/detect` | 在主机上寻找登录、key 与模型服务器，再返回同样的内容。 |
-| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, consent?, same_computer?}`。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
+| `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
+| `POST /api/setup/approvals` | creature 改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的 creature 也生效。 |
 | `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`。返回 `{creature, folder, message}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供设置。 |
@@ -319,7 +320,8 @@ Creature名称到状态 dict 的 map。
 
 ### `GET /api/configs/server-info`
 
-回 `{"cwd", "platform"}`。
+回 `{"cwd", "workdir", "platform"}`。`workdir` 是没有选择其他文件夹时新会话开始的位置：
+启用账户时是账户自己的工作文件夹，否则与 `cwd` 相同。
 
 ### `GET /api/configs/models`
 
@@ -485,6 +487,18 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 读取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。没有运行时选项的工具，其 `schema` 为空。
 
+#### 由谁建立，以及生成上限
+
+Creature 带有 `parent_creature_id`、`generations_left`（`null`：不限）与 `spawn`
+（`{"child_generations", "total"}`，新孩子的起始代数与下面最多几只）；频道带有
+`creator` 与 `closed`。
+
+| 方法 + 路径 | 用途 |
+|---|---|
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只 Creature。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `generations` 与／或 `total`，从 0 起的整数或 `"unlimited"`。返回 `{"generations_left", "spawn"}`。 |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
+
 ### 运行中 creature 的 job
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
@@ -649,7 +663,7 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 
 ### `GET /api/files/browse`
 
-文件系统 UI 用的目录浏览。
+文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
 
 Query 参数：`path` (选用)。
 
@@ -684,6 +698,14 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 - Response：`{"success": true, "size"}`。
 - Side effect：会自动建父层目录。
 
+### `POST /api/files/upload`
+
+保存请求正文，也就是一个文件的字节。文件在传输完成后才会出现。
+
+- Query 参数：`path` (必填)、`replace` (默认 `false`)。
+- Response：`{"success": true, "size"}`。
+- 错误：`path` 已存在且没有设置 `replace` → `409`；超过 512 MB → `413`。
+
 ### `POST /api/files/rename`
 
 - Body：`FileRename` (`old_path`、`new_path`)。
@@ -691,7 +713,7 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 
 ### `POST /api/files/delete`
 
-删档或空目录。
+删除一个文件，或一个目录及其全部内容。
 
 - Body：`FileDelete` (`path`)。
 - Response：`{"success": true}`。

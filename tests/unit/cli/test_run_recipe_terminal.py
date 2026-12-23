@@ -8,7 +8,10 @@ import yaml
 
 from kohakuterrarium.builtins.inputs.cli import CLIInput
 from kohakuterrarium.cli import run
-from kohakuterrarium.terrarium.engine.cli import ktui
+
+pytest.importorskip("kohakutui")
+
+from kohakuterrarium.terrarium.engine.cli import ktui  # noqa: E402
 
 TIMER = [{"type": "timer", "options": {"interval": 3600}, "prompt": "tick"}]
 

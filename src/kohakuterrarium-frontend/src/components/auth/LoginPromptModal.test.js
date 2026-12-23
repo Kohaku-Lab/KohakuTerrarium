@@ -1,56 +1,71 @@
-/**
- * LoginPromptModal tests — the global login dialog that makes
- * ``auth.requestLogin()`` (the api.js 401 interceptor + proactive
- * callers) actually surface a UI.  Verifies it tracks the pending
- * prompt and that dismissing it rejects the awaiter instead of hanging.
- */
-
 import { flushPromises, mount } from "@vue/test-utils"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import axios from "axios"
 import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import LoginPromptModal from "./LoginPromptModal.vue"
-import { _resetHostsStorageForTests } from "@/stores/hosts"
+import AdminTokenModal from "@/components/auth/AdminTokenModal.vue"
+import LoginPromptModal from "@/components/auth/LoginPromptModal.vue"
 import { useAuthStore } from "@/stores/auth"
+import { useHostsStore } from "@/stores/hosts"
+import { stubServers } from "@/utils/hosts/testing/fakeServers"
 
-let storage
-let pinia
+let page
+const at = (test) => document.querySelector(`[data-test="${test}"]`)
+function open(component) {
+  page = mount(component, { attachTo: document.body })
+}
+async function enter(test, value) {
+  const input = document.querySelector(`input[data-test="${test}"]`)
+  input.value = value
+  input.dispatchEvent(new Event("input"))
+  await flushPromises()
+}
+async function submit() {
+  document.querySelector("form").dispatchEvent(new Event("submit", { cancelable: true }))
+  await flushPromises()
+}
 
 beforeEach(() => {
-  storage = new Map()
-  vi.stubGlobal("localStorage", {
-    getItem: (key) => (storage.has(key) ? storage.get(key) : null),
-    setItem: (key, value) => storage.set(key, String(value)),
-    removeItem: (key) => storage.delete(key),
-    clear: () => storage.clear(),
-  })
-  _resetHostsStorageForTests()
-  pinia = createPinia()
-  setActivePinia(pinia)
+  localStorage.clear()
+  setActivePinia(createPinia())
 })
-
 afterEach(() => {
-  document.body.innerHTML = ""
+  page.unmount()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
-describe("LoginPromptModal", () => {
-  it("is hidden until a login prompt is pending", async () => {
-    const auth = useAuthStore()
-    mount(LoginPromptModal, { attachTo: document.body, global: { plugins: [pinia] } })
-    await flushPromises()
-    expect(auth.pendingLoginPrompt).toBeNull()
-    // No dialog body teleported while idle.
-    expect(document.querySelector(".el-dialog")).toBeNull()
-  })
+it("lets the waiting request go on after the login, and says when it is wrong", async () => {
+  const waiting = useAuthStore().requestLogin()
+  open(LoginPromptModal)
+  await enter("login-username", "ann")
+  await enter("login-password", "x")
+  const post = vi.spyOn(axios, "post").mockRejectedValueOnce({ response: { status: 401 } })
+  await submit()
+  expect(at("login-error").textContent).toContain("not right")
+  post.mockResolvedValueOnce({ data: { user: { username: "ann" } } })
+  await submit()
+  await expect(waiting).resolves.toBeUndefined()
+})
 
-  it("rejecting the pending prompt resolves the awaiting promise as a rejection", async () => {
-    const auth = useAuthStore()
-    mount(LoginPromptModal, { attachTo: document.body, global: { plugins: [pinia] } })
-    const pending = auth.requestLogin()
-    await flushPromises()
-    // Simulate the dialog being dismissed.
-    auth.rejectLoginPrompt()
-    await expect(pending).rejects.toThrow(/cancelled/)
-    expect(auth.pendingLoginPrompt).toBeNull()
-  })
+it("gives the waiting request up when it is closed", async () => {
+  const waiting = useAuthStore().requestLogin()
+  open(LoginPromptModal)
+  at("sheet-close").click()
+  await expect(waiting).rejects.toThrow(/cancelled/)
+})
+
+it("keeps the admin token only when it is right", async () => {
+  stubServers({ "": { admin: "a" } })
+  const auth = useAuthStore()
+  const waiting = auth.requestAdminToken()
+  open(AdminTokenModal)
+  await enter("admin-token", "x")
+  await submit()
+  expect(at("admin-token-error").textContent).toContain("not right")
+  expect(auth.pendingAdminPrompt).not.toBeNull()
+  await enter("admin-token", "a")
+  await submit()
+  await expect(waiting).resolves.toBeUndefined()
+  expect(useHostsStore().loginHost.adminToken).toBe("a")
 })

@@ -5,12 +5,13 @@
  *
  *   1. An absolute ``ws://`` / ``wss://`` address is used as it is.
  *   2. **Remote mode**: the active host is another address. Cookies do not
- *      travel there and a WebSocket has no headers, so ``openSocket`` first asks
- *      that host for a single-use ticket, which carries every login the host has.
+ *      travel there.
  *   3. **Same-origin mode** (default): the server that delivered the page. The
  *      browser sends the login cookie itself.
  *
- * The store is read per call, so both work before Pinia exists (same-origin then).
+ * A WebSocket has no headers, so for a host with a saved login ``openSocket``
+ * first asks for a single-use ticket, which carries every login the host has.
+ * The store is read per call, so it works before Pinia exists (same-origin then).
  */
 
 import { useHostsStore } from "@/stores/hosts"
@@ -18,10 +19,10 @@ import { hostHeaders } from "@/utils/hostHeaders"
 
 const TICKET_TIMEOUT_MS = 20000
 
-function remoteHost(path) {
+function loginHost(path) {
   if (/^wss?:\/\//.test(path)) return null
   try {
-    return useHostsStore().activeHost
+    return useHostsStore().loginHost
   } catch (_err) {
     return null
   }
@@ -45,13 +46,9 @@ function tokenUrl(host, path) {
   return host?.token ? withParam(url, "token", host.token) : url
 }
 
-export function wsUrl(path) {
-  return tokenUrl(remoteHost(path), path)
-}
-
 /** Open a WebSocket for ``path``; use it in place of ``new WebSocket``. */
 export function openSocket(path, protocols) {
-  const host = remoteHost(path)
+  const host = loginHost(path)
   if (!host || !(host.token || host.userToken || host.adminToken)) {
     return new WebSocket(plainUrl(host, path), protocols)
   }

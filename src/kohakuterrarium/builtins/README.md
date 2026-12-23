@@ -30,10 +30,11 @@ Core general-purpose tools:
 | `web_search`                                   | DuckDuckGo web search (optional dep)                                                      |
 
 Graph management tools live in `terrarium/tools/`, not here:
-`send_channel` / `group_send` on every creature, and the privileged-node
-surface (`group_add_node`, `group_remove_node`, `group_start_node`,
-`group_stop_node`, `group_channel`, `group_wire`, `group_status`). The
-old `terrarium_*` / `creature_*` tool stack has been removed.
+`send_channel`, `group_send`, `group_status`, `group_add_node`,
+`group_remove_node`, `group_start_node`, `group_stop_node`,
+`group_pause_node`, `group_resume_node`, `group_kill_node`, `group_channel`,
+`group_wire`. Every creature has them; what a call may do depends on whose
+creature or channel it touches.
 
 MCP meta-tools (registered from `mcp/tools.py`): `mcp_list`, `mcp_call`,
 `mcp_list_resources`, `mcp_read_resource`, `mcp_connect`, `mcp_disconnect`;

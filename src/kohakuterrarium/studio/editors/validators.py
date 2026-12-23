@@ -67,7 +67,6 @@ class OutputConfigIn(BaseModel):
     type: str = "stdout"
     module: str | None = None
     class_name: str | None = None
-    controller_direct: bool = True
     options: dict[str, Any] = Field(default_factory=dict)
     named_outputs: dict[str, OutputConfigItemIn] = Field(default_factory=dict)
 
