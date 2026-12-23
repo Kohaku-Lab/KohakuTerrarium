@@ -35,6 +35,8 @@ class InputModule(Protocol):
 class BaseInputModule(ABC):
     """Provide lifecycle and slash-command dispatch for input adapters."""
 
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: bool | None = None
     supports_busy_commands = False
     # On resume the agent replays the saved history to its output when its input loop starts.
     # Inputs that stand in for a front end attached later (the engine's NoneInput, ktui's

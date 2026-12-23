@@ -13,12 +13,14 @@ Provides three independent guards used by file-manipulating tools:
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
+from kohakuterrarium.utils.file.scope import Access, Refusal
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -138,6 +140,12 @@ def noting_outside_paths() -> Iterator[list[str]]:
         _notes.reset(token)
 
 
+class OpenPaths(Protocol):
+    """Tells which paths are closed to a creature whatever its config says."""
+
+    def refusal(self, path: str | Path, access: Access = "read") -> Refusal: ...
+
+
 class PathBoundaryGuard:
     """Notes or blocks file access outside the working directory.
 
@@ -146,11 +154,16 @@ class PathBoundaryGuard:
       (see :func:`noting_outside_paths`)
     - "block": always blocked
     - "off": no checks
+
+    ``limits`` closes paths in every mode.
     """
 
-    def __init__(self, cwd: str | Path, mode: str = "warn") -> None:
+    def __init__(
+        self, cwd: str | Path, mode: str = "warn", *, limits: OpenPaths | None = None
+    ) -> None:
         self.cwd = str(Path(cwd).resolve())
         self.mode = mode
+        self._limits = limits
         self._noted_paths: set[str] = set()
         # Exact files materialized from user-supplied inline attachments.
         # The owning controller revokes them when its live session ends.
@@ -169,15 +182,37 @@ class PathBoundaryGuard:
         """Return the exact live-session paths carried across cwd switches."""
         return frozenset(self._session_allowed_paths)
 
-    def check(self, path: str) -> str | None:
+    def finds(self, paths: Iterable[Path]) -> Iterator[Path]:
+        """The ``paths`` of a search that its results may show."""
+        folders: dict[Path, bool] = {}
+        for path in paths:
+            if self._limits is not None:
+                folder = path.parent
+                if folder not in folders:
+                    folders[folder] = not self._limits.refusal(folder)
+                if not folders[folder] or (
+                    path.is_symlink() and self._limits.refusal(path)
+                ):
+                    continue
+            yield path
+
+    def check(self, path: str, access: Access = "read") -> str | None:
         """Return why ``path`` is blocked, or None when the call may use it."""
-        if self.mode == "off":
+        if self.mode == "off" and self._limits is None:
             return None
 
         resolved = Path(path).resolve()
         cwd = Path(self.cwd)
 
         if str(resolved) in self._session_allowed_paths:
+            return None
+
+        if self._limits is not None and self._limits.refusal(resolved, access):
+            return (
+                f"Access denied: '{path}' is outside the folders you may use "
+                f"(working directory: {self.cwd}). This operation is not allowed."
+            )
+        if self.mode == "off":
             return None
 
         # Check if path is under cwd. Use relative_to rather than

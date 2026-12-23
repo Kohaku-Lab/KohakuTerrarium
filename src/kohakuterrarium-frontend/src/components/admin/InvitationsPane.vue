@@ -47,6 +47,11 @@
           <el-tag size="small" :type="row.role === 'admin' ? 'warning' : 'info'" effect="plain">{{ row.role }}</el-tag>
         </template>
       </el-table-column>
+      <el-table-column :label="t('kinds.column')" min-width="170">
+        <template #default="{ row }">
+          <KindLabel :account="row" />
+        </template>
+      </el-table-column>
       <el-table-column :label="t('admin.invitations.expiresAt')" min-width="170">
         <template #default="{ row }">
           <span class="text-[12px] text-warm-400">{{ row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry") }}</span>
@@ -67,7 +72,7 @@
     </el-table>
 
     <!-- Create dialog -->
-    <el-dialog v-model="createOpen" :title="t('admin.invitations.create')" width="420px" align-center>
+    <el-dialog v-model="createOpen" :title="t('admin.invitations.create')" width="460px" align-center>
       <div class="flex flex-col gap-2 text-[13px]">
         <div>
           <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
@@ -76,6 +81,7 @@
             <el-option value="admin" label="admin" />
           </el-select>
         </div>
+        <KindChoice v-if="form.role !== 'admin'" v-model="kind" />
         <div>
           <label class="text-[11px] text-warm-400 block mb-1">
             {{ t("admin.invitations.expiresInHours") }}
@@ -99,6 +105,9 @@
 import { computed, ref } from "vue"
 import { ElButton, ElDialog, ElMessage, ElMessageBox, ElOption, ElSelect, ElTable, ElTableColumn, ElTag } from "element-plus"
 
+import KindChoice from "@/components/admin/KindChoice.vue"
+import KindLabel from "@/components/admin/KindLabel.vue"
+import { kindForm, kindRequest } from "@/components/admin/accountKind"
 import { useAdminStore } from "@/stores/admin"
 import { useAuthStore } from "@/stores/auth"
 import { useHostsStore } from "@/stores/hosts"
@@ -116,6 +125,7 @@ const createOpen = ref(false)
 const createBusy = ref(false)
 const createError = ref("")
 const form = ref({ role: "user", expiresInHours: "" })
+const kind = ref(kindForm())
 const createdToken = ref("")
 const server = computed(() => hosts.activeHost?.url || pageOrigin())
 const createdLink = computed(() => (createdToken.value ? invitationLink(server.value, createdToken.value) : ""))
@@ -123,6 +133,7 @@ const onlyHere = computed(() => isLoopback(new URL(server.value).hostname))
 
 function openCreate() {
   form.value = { role: "user", expiresInHours: "" }
+  kind.value = kindForm()
   createError.value = ""
   createOpen.value = true
 }
@@ -133,7 +144,11 @@ async function onCreate() {
   createError.value = ""
   try {
     const hours = form.value.expiresInHours === "" ? null : Number(form.value.expiresInHours)
-    const res = await admin.createInvitation({ role: form.value.role, expiresInHours: hours })
+    const res = await admin.createInvitation({
+      role: form.value.role,
+      expiresInHours: hours,
+      ...(form.value.role === "admin" ? {} : kindRequest(kind.value)),
+    })
     createdToken.value = res.token || ""
     createOpen.value = false
     ElMessage.success(t("admin.invitations.createdOk"))

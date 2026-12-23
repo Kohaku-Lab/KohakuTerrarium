@@ -25,12 +25,14 @@
       </article>
     </div>
     <p v-for="node in audit.silent" :key="node" class="kt-text-caption text-warm-500" data-test="audit-silent">{{ t("audit.silent", { node }) }}</p>
+    <AccountReach v-if="auth.isAdmin" />
   </SectionShell>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue"
 
+import AccountReach from "@/components/admin/AccountReach.vue"
 import KButton from "@/components/common/ActionButton.vue"
 import SectionShell from "@/components/session-v2/settings/SectionShell.vue"
 import { onShownAgain } from "@/components/session-v2/settings/useSectionTarget"

@@ -12,7 +12,7 @@ from kohakuterrarium.core.events import EventType
 from kohakuterrarium.core.tools.execution_context import ExecutionBinding
 from kohakuterrarium.core.jobs import serial_lock
 from kohakuterrarium.core.jobs.executor import Executor
-from kohakuterrarium.core.jobs.job import JobState, JobStore
+from kohakuterrarium.core.jobs.job import JobResult, JobState, JobStore
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager

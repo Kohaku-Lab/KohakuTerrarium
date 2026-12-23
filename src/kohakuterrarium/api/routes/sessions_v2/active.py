@@ -13,7 +13,6 @@ import yaml
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
-from kohakuterrarium.api.account_folder import get_account_folder, start_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
@@ -31,13 +30,17 @@ from kohakuterrarium.api.schemas import (
     TerrariumCreate,
 )
 from kohakuterrarium.api.session_folders import get_session_owner
+from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.sessions import lifecycle, remote_meta
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.recipe_merge import apply_recipe_to_session
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
-from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.service import (
+    HOST_NODE,
+    MultiNodeTerrariumService,
+)
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -100,20 +103,23 @@ async def create_creature_session(
     req: CreaturePayload,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
-    folder: Path | None = Depends(get_account_folder),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     """Start a single-creature session on the host or a selected worker.
 
     Standalone services ignore the worker target.
     """
+    node = req.on_node or HOST_NODE
+    pwd = await work.start_in(req.pwd, service=service, node=node)
+    await work.check_config(req.config_path, service=service, node=node)
     try:
         session = await lifecycle.start_creature(
             service,
             config_path=req.config_path,
             llm=req.llm,
-            pwd=start_folder(req.pwd, req.on_node, folder),
+            pwd=pwd,
             name=req.name,
-            on_node=req.on_node or "_host",
+            on_node=node,
             watched=req.watched,
         )
         await record_owner(service, session, owner)
@@ -128,17 +134,21 @@ async def create_terrarium_session(
     req: TerrariumCreate,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
-    folder: Path | None = Depends(get_account_folder),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     """Start the complete recipe on the explicitly selected runtime node."""
+    # A recipe is read on this server and then copied to its machine.
+    await work.check_config(req.config_path)
+    node = req.on_node or HOST_NODE
+    pwd = await work.start_in(req.pwd, service=service, node=node)
     try:
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
-            pwd=start_folder(req.pwd, req.on_node, folder),
+            pwd=pwd,
             name=req.name,
             llm=req.llm,
-            on_node=req.on_node or "_host",
+            on_node=node,
             watched=req.watched,
         )
         await record_owner(service, session, owner)
@@ -157,16 +167,19 @@ async def create_agent_compat(
     req: AgentCreate,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
-    folder: Path | None = Depends(get_account_folder),
+    work: WorkFolders = Depends(get_work_folders),
 ):
+    node = req.on_node or HOST_NODE
+    pwd = await work.start_in(req.pwd, service=service, node=node)
+    await work.check_config(req.config_path, service=service, node=node)
     try:
         session = await lifecycle.start_creature(
             service,
             config_path=req.config_path,
             llm=req.llm,
-            pwd=start_folder(req.pwd, req.on_node, folder),
+            pwd=pwd,
             name=req.name,
-            on_node=req.on_node or "_host",
+            on_node=node,
             watched=req.watched,
         )
         await record_owner(service, session, owner)
@@ -188,16 +201,19 @@ async def create_terrarium_compat(
     req: TerrariumCreate,
     service: TerrariumService = Depends(get_service),
     owner: str = Depends(get_session_owner),
-    folder: Path | None = Depends(get_account_folder),
+    work: WorkFolders = Depends(get_work_folders),
 ):
+    await work.check_config(req.config_path)
+    node = req.on_node or HOST_NODE
+    pwd = await work.start_in(req.pwd, service=service, node=node)
     try:
         session = await lifecycle.start_terrarium(
             service,
             config_path=req.config_path,
-            pwd=start_folder(req.pwd, req.on_node, folder),
+            pwd=pwd,
             name=req.name,
             llm=req.llm,
-            on_node=req.on_node or "_host",
+            on_node=node,
             watched=req.watched,
         )
         await record_owner(service, session, owner)
@@ -466,6 +482,7 @@ async def add_session_creature(
     req: CreatureAdd,
     service: TerrariumService = Depends(get_service),
     paths: HostPaths = Depends(get_host_paths),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     # A path source becomes base_config so it resolves like a recipe entry;
     # an inline document is the creature's own config data.
@@ -485,11 +502,18 @@ async def add_session_creature(
             )
         data = {**inline, "name": req.name}
     pwd = session_pwd(service, session_id)
-    await asyncio.to_thread(paths.check_values, data, base=Path(pwd) if pwd else None)
+    base = Path(pwd) if pwd else None
+    if work.limited and req.config_path:
+        node = (lifecycle.meta_for(service).get(session_id) or {}).get("on_node")
+        await work.check_config(
+            req.config_path, service=service, node=node or HOST_NODE, base=pwd
+        )
+    else:
+        await asyncio.to_thread(paths.check_values, data, base=base)
     cfg = CreatureConfig(
         name=req.name,
         config_data=data,
-        base_dir=Path(pwd) if pwd else Path.cwd(),
+        base_dir=base or Path.cwd(),
         listen_channels=req.listen_channels,
         send_channels=req.send_channels,
     )
@@ -512,10 +536,15 @@ async def apply_session_recipe(
     req: RecipeApply,
     service: TerrariumService = Depends(get_service),
     paths: HostPaths = Depends(get_host_paths),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     pwd = session_pwd(service, session_id)
-    named = {"config_path": req.config_path}
-    await asyncio.to_thread(paths.check_values, named, base=Path(pwd) if pwd else None)
+    if work.limited:
+        await work.check_config(req.config_path, base=pwd)
+    else:
+        named = {"config_path": req.config_path}
+        base = Path(pwd) if pwd else None
+        await asyncio.to_thread(paths.check_values, named, base=base)
     try:
         created = await apply_recipe_to_session(
             service, session_id, config_path=req.config_path
@@ -555,17 +584,18 @@ async def set_creature_spawn_budget(
     req: SpawnBudget,
     service: TerrariumService = Depends(get_service),
 ):
-    """Change how many generations and creatures a creature may still spawn."""
+    """Change how many creatures may live below a creature or in its line."""
     limits = req.model_dump(exclude_none=True)
     if not limits:
-        raise HTTPException(400, "give generations or total")
+        raise HTTPException(400, "give limit, first or ratio")
     cid = await resolve_creature_id(service, creature_id, session_id, by_id=True)
     try:
         await service.set_spawn_budget(cid, **limits)
     except KeyError as e:
         raise HTTPException(404, str(e))
-    status = await service.creature_status(cid) or {}
-    return {key: status.get(key) for key in ("generations_left", "spawn")}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"spawn": (await service.creature_status(cid) or {}).get("spawn")}
 
 
 def _session_legacy_agent_response(sess) -> dict:

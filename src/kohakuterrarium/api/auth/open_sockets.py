@@ -1,0 +1,112 @@
+"""The open WebSockets of each account, so that they end when its rights change.
+
+A socket is checked when it opens. One that ends here looks to its endpoint like a
+client that left, and to the client like a server to connect to again.
+"""
+
+import asyncio
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from typing import Any
+
+from starlette.types import Message, Receive, Send
+
+# "Service restart": clients connect again.
+CLOSE_CODE = 1012
+
+
+class _Socket:
+    def __init__(self) -> None:
+        self._loop = asyncio.get_running_loop()
+        self._ended = asyncio.Event()
+
+    def end(self) -> None:
+        """Safe from any thread."""
+        try:
+            self._loop.call_soon_threadsafe(self._ended.set)
+        except RuntimeError:
+            # The loop is closed, and the socket with it.
+            return
+
+    def wrap(self, receive: Receive, send: Send) -> tuple[Receive, Send]:
+        """Both directions of the socket; each closes it once the socket was ended."""
+        closed = False
+
+        async def close() -> None:
+            nonlocal closed
+            if not closed:
+                closed = True
+                # The client may have left by itself.
+                with suppress(OSError):
+                    await send({"type": "websocket.close", "code": CLOSE_CODE})
+
+        async def received() -> Message:
+            message = asyncio.ensure_future(receive())
+            ended = asyncio.ensure_future(self._ended.wait())
+            try:
+                await asyncio.wait(
+                    {message, ended}, return_when=asyncio.FIRST_COMPLETED
+                )
+                if not self._ended.is_set():
+                    return message.result()
+            finally:
+                message.cancel()
+                ended.cancel()
+            await close()
+            return {"type": "websocket.disconnect", "code": CLOSE_CODE}
+
+        async def sent(message: Message) -> None:
+            if not self._ended.is_set():
+                await send(message)
+                return
+            await close()
+            # What a server raises for a client that has left.
+            raise OSError("the socket was ended")
+
+        return received, sent
+
+
+class OpenSockets:
+    """The sockets of one application."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._open: dict[int, set[_Socket]] = {}
+
+    @contextmanager
+    def of(self, user_id: int) -> Iterator[_Socket]:
+        """Count a new socket of ``user_id`` as open while inside."""
+        socket = _Socket()
+        with self._lock:
+            self._open.setdefault(user_id, set()).add(socket)
+        try:
+            yield socket
+        finally:
+            with self._lock:
+                left = self._open[user_id]
+                left.discard(socket)
+                if not left:
+                    del self._open[user_id]
+
+    def end(self, user_id: int) -> None:
+        """End every open socket of ``user_id``."""
+        with self._lock:
+            sockets = list(self._open.get(user_id, ()))
+        for socket in sockets:
+            socket.end()
+
+
+_creating = threading.Lock()
+
+
+def open_sockets(app: Any) -> OpenSockets:
+    """The open sockets of ``app``."""
+    with _creating:
+        found = getattr(app.state, "open_sockets", None)
+        if found is None:
+            found = app.state.open_sockets = OpenSockets()
+        return found
+
+
+__all__ = ["CLOSE_CODE", "OpenSockets", "open_sockets"]

@@ -672,7 +672,7 @@ kt serve logs [--follow] [--lines 80]
 用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
 ```
 
 | 參數 | 說明 |
@@ -681,6 +681,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
 | `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
 | `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
+| `allow-public`、`refuse-public` | KT 沒有登入時放行來自網際網路的請求，因為你自己的通道或代理會檢查誰能進來；以及改回拒絕。 |
 | `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），下載 `cloudflared` 前會先詢問。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
 | `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 
@@ -763,12 +764,14 @@ Web server 的存取 token、使用者帳號與邀請。見[驗證](../guides/au
 | `kt admin show-host-qr [--url URL] --yes` | 讓手機與這個 host 配對的 QR code。`--url` 是手機要用的位址（預設：這台機器的 LAN 位址）。 |
 | `kt admin set-admin-token` | 產生並儲存 admin token。 |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin]` | 預設角色：`user`。 |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | 預設角色：`user`。帳戶預設受信任：什麼都能用，實際上能讀取主機上的所有內容。加上 `--limited` 時只有自己的工作資料夾和每個 `--folder`，不能執行指令。`'<機器>: <路徑>'` 表示已連線機器上的資料夾。 |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | 把使用者升為管理員，或把管理員降為使用者。 |
+| `kt admin users trust <username>` | 這個帳戶什麼都能用。 |
+| `kt admin users limit <username> [--folder PATH]` | 限制為自己的工作資料夾和每個 `--folder`，不能執行指令。正在執行的 creature 會停止。 |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | 停用時也會撤銷該使用者的登入。 |
 | `kt admin users delete <username> [--yes]` | 一併刪除該使用者的登入階段與 API token。`--yes` 略過確認。 |
 | `kt admin invitations list` | 未使用的邀請。 |
-| `kt admin invitations create [--role user\|admin] [--expires-in-hours N]` | 預設不會過期。 |
+| `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | 預設不會過期。`--limited` 和 `--folder` 與 `users add` 相同。 |
 | `kt admin invitations revoke <id>` | |
 | `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | 把共用的 UI 偏好與工作階段移給某個使用者。`--dry-run` 只印出會移動什麼。 |
 

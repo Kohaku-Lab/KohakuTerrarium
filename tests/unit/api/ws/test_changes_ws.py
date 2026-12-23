@@ -264,9 +264,16 @@ class TestRemoteAccess:
                 client.portal.call(app.state.remote_access.close)
                 changed = {"type": "changed", "kinds": ["remote_access"]}
                 assert page.receive_json() == changed
-                assert other.receive_json() == {"type": "alive"}
+                assert other.receive_json() == changed
 
 
+@pytest.fixture
+def every_first_reading(monkeypatch):
+    """An answer waits for every list, however busy the machine is."""
+    monkeypatch.setattr(changes_mod, "SETTLE_SECONDS", 30.0)
+
+
+@pytest.mark.usefixtures("every_first_reading")
 class TestAccounts:
     def test_an_account_hears_only_about_its_own_lists(self, accounts, tmp_path):
         creature = _creature(tmp_path)

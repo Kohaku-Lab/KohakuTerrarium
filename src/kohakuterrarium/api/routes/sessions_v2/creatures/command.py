@@ -9,7 +9,10 @@ from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
-from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    machine_of,
+    resolve_creature_id,
+)
 
 router = APIRouter()
 
@@ -39,6 +42,7 @@ async def execute_creature_command(
 ) -> dict:
     """Execute a user command against a creature."""
     resolved = await resolve_creature_id(service, creature_id, session_id)
+    rights = authority.on(await machine_of(service, resolved))
     try:
         tokens = body.command.strip().lstrip("/").lower().split(maxsplit=1)
         if tokens and tokens[0] in {"edit", "regen", "regenerate", "retry"}:
@@ -47,8 +51,9 @@ async def execute_creature_command(
             resolved,
             body.command,
             body.args,
-            principal=authority.principal,
-            is_operator=authority.is_operator,
+            principal=rights.principal,
+            is_operator=rights.is_operator,
+            folders=rights.open_here,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="Creature not found") from exc

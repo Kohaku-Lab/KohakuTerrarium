@@ -73,7 +73,14 @@ class _FakeService:
         self.lifecycle_calls = getattr(self, "lifecycle_calls", []) + [("stop", cid)]
 
     async def execute_command(
-        self, cid, command, args, *, principal="user:local", is_operator=False
+        self,
+        cid,
+        command,
+        args,
+        *,
+        principal="user:local",
+        is_operator=False,
+        folders=None,
     ):
         if self._execute_raises is not None:
             raise self._execute_raises

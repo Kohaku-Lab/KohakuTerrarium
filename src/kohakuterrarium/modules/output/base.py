@@ -70,6 +70,9 @@ class OutputModule(Protocol):
 class BaseOutputModule(ABC):
     """Provide lifecycle defaults and typed-event adaptation for outputs."""
 
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: bool | None = None
+
     def __init__(self):
         self._running = False
 

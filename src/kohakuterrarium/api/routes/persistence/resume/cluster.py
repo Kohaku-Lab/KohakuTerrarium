@@ -13,6 +13,11 @@ from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     rollback_cluster_resume,
     snapshot_controller_state,
 )
+from kohakuterrarium.api.routes.persistence.resume.limits import (
+    ResumeFolders,
+    limit_resume,
+)
+from kohakuterrarium.api.work_folders import WorkFolders
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
@@ -169,6 +174,7 @@ async def resume_cluster(
     member_workspace_overrides: dict[str, dict[str, str]] | None = None,
     member_pwd_overrides: dict[str, str] | None = None,
     member_image_repair_confirmations: dict[str, str] | None = None,
+    work: WorkFolders,
     resolve_session_path: Callable[[str, Path], Path | None],
     worker_workspace_preflight: Callable[..., Awaitable[dict[str, Any]]],
     push_and_resume_member: Callable[..., Awaitable[tuple]],
@@ -248,13 +254,23 @@ async def resume_cluster(
         member_pwd = (member_pwd_overrides or {}).get(member.sid)
         member_pwds[member.sid] = member_pwd if member_pwd is not None else pwd_override
 
+    folders: dict[str, ResumeFolders] = {}
     for member in ordered:
+        chosen = folders[member.sid] = await limit_resume(
+            work,
+            paths[member.sid],
+            service=service,
+            node=member.on_node,
+            pwd=member_pwds[member.sid],
+            overrides=member_overrides[member.sid],
+        )
         await worker_workspace_preflight(
             host,
             paths[member.sid],
             member.on_node,
-            replacements=member_overrides[member.sid],
-            pwd_override=member_pwds[member.sid],
+            replacements=chosen.overrides,
+            pwd_override=chosen.pwd,
+            closed_members=chosen.closed,
         )
 
     resumed: dict[str, tuple[str, dict, str]] = {}
@@ -284,8 +300,9 @@ async def resume_cluster(
                 request=request,
                 path=paths[member.sid],
                 on_node=member.on_node,
-                pwd_override=member_pwds[member.sid],
-                workspace_overrides=member_overrides[member.sid],
+                pwd_override=folders[member.sid].pwd,
+                workspace_overrides=folders[member.sid].overrides,
+                closed_members=folders[member.sid].closed,
                 image_repair_confirmation=(member_image_repair_confirmations or {}).get(
                     member.sid
                 ),

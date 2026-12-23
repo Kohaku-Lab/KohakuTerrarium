@@ -7,10 +7,16 @@ not cross into route and dependency layers.
 import sqlite3
 from dataclasses import dataclass
 
+from kohakuterrarium.api.auth.kinds import LIMITED, TRUSTED, unpack_folders
+
 
 @dataclass(frozen=True)
 class User:
-    """Expose user identity and status without the stored password hash."""
+    """Expose user identity and status without the stored password hash.
+
+    ``kind`` and ``folders`` say what the account may do, see
+    :mod:`kohakuterrarium.api.auth.kinds`; an administrator may do everything.
+    """
 
     id: int
     username: str
@@ -18,6 +24,13 @@ class User:
     is_active: bool
     created_at: str
     last_login_at: str | None
+    kind: str = TRUSTED
+    folders: tuple[str, ...] = ()
+
+    @property
+    def limited(self) -> bool:
+        """Whether the account works in some folders only and runs no commands."""
+        return self.kind == LIMITED and self.role != "admin"
 
 
 def user_from_row(row: sqlite3.Row | None) -> User | None:
@@ -33,6 +46,8 @@ def user_from_row(row: sqlite3.Row | None) -> User | None:
         last_login_at=(
             str(row["last_login_at"]) if row["last_login_at"] is not None else None
         ),
+        kind=str(row["kind"]),
+        folders=unpack_folders(row["folders"]),
     )
 
 

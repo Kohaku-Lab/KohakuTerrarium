@@ -66,7 +66,7 @@ def get_session_user(
     row = conn.execute(
         """
         SELECT u.id, u.username, u.role, u.is_active,
-               u.created_at, u.last_login_at,
+               u.created_at, u.last_login_at, u.kind, u.folders,
                s.expires_at, s.last_seen
         FROM sessions s
         JOIN users u ON u.id = s.user_id

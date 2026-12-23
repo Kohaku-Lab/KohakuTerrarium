@@ -13,6 +13,7 @@ Files without the heading are all usage; the split is opt-in per file.
 from pathlib import Path
 
 from kohakuterrarium.skill_docs import load_skill_doc
+from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.tool_names import current_tool_name
 
@@ -53,7 +54,7 @@ def _select_tier(body: str | None, tier: str) -> str | None:
 
 def read_skill_body(path: Path) -> str | None:
     """Return a reference file's body, falling back to raw text on parse failure."""
-    if not path.exists():
+    if not path.exists() or not is_open(path):
         return None
 
     doc = load_skill_doc(path)

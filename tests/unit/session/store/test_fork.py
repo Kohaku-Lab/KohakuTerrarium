@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.core.conversation.continuation import load_persisted_branch_view
+from kohakuterrarium.session import run_state
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
     replay_conversation,
@@ -720,3 +721,21 @@ class TestCollectCopyRange:
             assert e2 in ids
         finally:
             s._closed = True
+
+
+def test_a_fork_does_not_say_that_it_runs(tmp_path):
+    source = _store(tmp_path)
+    try:
+        source.meta["agents"] = ["alice"]
+        event_id = source.append_event("alice", "user_input", {"content": "hi"})[1]
+        run_state.set_lifecycle(source, live=True)
+        child = perform_fork(
+            source, str(tmp_path / "child.kohakutr"), at_event_id=event_id
+        )
+        try:
+            assert run_state.read_lifecycle(child) == {}
+            assert run_state.read_lifecycle(source)["live"] is True
+        finally:
+            child.close()
+    finally:
+        source.close()

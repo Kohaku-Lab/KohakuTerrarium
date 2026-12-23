@@ -142,7 +142,7 @@ def _normalized_notebook_json(data: dict[str, Any]) -> str:
 
 def _check_notebook_edit_guards(file_path: Path, context: Any) -> ToolResult | None:
     if context and context.path_guard:
-        msg = context.path_guard.check(str(file_path))
+        msg = context.path_guard.check(str(file_path), "write")
         if msg:
             return ToolResult(error=msg)
     msg = check_read_before_write(

@@ -41,7 +41,7 @@ def login_findings(config: AuthConfig, bound_host: str) -> list[Finding]:
         values = {"address": bound_host or "0.0.0.0"}
         found.append(Finding("reach.no_login", OTHERS, values, fix="guide"))
     if not config.refuse_public_without_login and not config.guards_every_request:
-        found.append(Finding("reach.public_allowed", OTHERS, fix="guide"))
+        found.append(Finding("reach.public_allowed", OTHERS, fix="remote"))
     if config.multi_user_enabled and config.registration == "open":
         found.append(Finding("accounts.open_registration", OTHERS, fix="invite_only"))
     return found

@@ -31,6 +31,7 @@ vi.mock("@/components/session-v2/settings/WorkspaceSection.vue", () => ({
 }))
 import { mountInSession } from "../phone/phoneHost"
 import SettingsTab from "@/components/session-v2/settings/SettingsTab.vue"
+import { useAccessStore } from "@/stores/access"
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -55,6 +56,16 @@ describe("desktop Settings tab", () => {
     expect(wrapper.find("[data-test='env-section']").exists()).toBe(true)
     expect(wrapper.find("[data-section='env']").attributes("aria-current")).toBe("page")
     expect(localStorage.getItem("kt.v2.settings.section")).toBe("env")
+  })
+
+  it("leaves the environment out for a limited account, also as the last choice", async () => {
+    localStorage.setItem("kt.v2.settings.section", "env")
+    useAccessStore().limited = true
+    const { wrapper } = mountInSession(SettingsTab, { tab: "settings" })
+    await flushPromises()
+    expect(wrapper.find("[data-section='env']").exists()).toBe(false)
+    expect(wrapper.find("[data-test='env-section']").exists()).toBe(false)
+    expect(wrapper.find("[data-section='model']").attributes("aria-current")).toBe("page")
   })
 
   it("opens on the section chosen last time", async () => {

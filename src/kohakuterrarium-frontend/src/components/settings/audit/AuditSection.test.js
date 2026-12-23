@@ -15,6 +15,7 @@ vi.mock("@/stores/settingsNav", async (original) => ({
   openSettingsSection: vi.fn(),
 }))
 
+import { useAdminStore } from "@/stores/admin"
 import { useAuditStore } from "@/stores/audit"
 import { useAuthStore } from "@/stores/auth"
 import { openSettingsSection } from "@/stores/settingsNav"
@@ -141,6 +142,16 @@ describe("AuditSection", () => {
     await tunnel.get("[data-fix]").trigger("click")
     expect(openSettingsSection).toHaveBeenCalledWith("remote")
     expect(auditAPI.read).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows an administrator what each account may do, and nobody else", async () => {
+    const reach = (page) => page.find('[data-test="account-reach"]').exists()
+    expect(reach(await show([]))).toBe(false)
+    const auth = useAuthStore()
+    auth.capabilitiesByHost = { _same_origin: { multi_user: { enabled: true } } }
+    auth.sameOriginUser = { id: 1, username: "root", role: "admin" }
+    vi.spyOn(useAdminStore(), "fetchUsers").mockResolvedValue([])
+    expect(reach(await show([]))).toBe(true)
   })
 
   it("counts as the look that clears the number", async () => {

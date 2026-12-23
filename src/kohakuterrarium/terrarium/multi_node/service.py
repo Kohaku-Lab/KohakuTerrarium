@@ -86,7 +86,7 @@ from kohakuterrarium.terrarium.service.service import (
     CreatureInfo,
     TerrariumService,
 )
-from kohakuterrarium.terrarium.service.dto import BranchMutationResult
+from kohakuterrarium.terrarium.service.dto import BranchMutationResult, SentToChannel
 from kohakuterrarium.terrarium.service.node.calls import MultiNodeCallsMixin
 from kohakuterrarium.terrarium.service.pearls import MultiNodePearlServiceMixin
 from kohakuterrarium.terrarium.service.subagent import MultiNodeSubagentServiceMixin
@@ -425,7 +425,9 @@ class MultiNodeTerrariumService(
             else:
                 self._creature_name_cache.pop(key, None)
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None:
         await self._route_per_creature(
             creature_id, lambda svc: svc.set_spawn_budget(creature_id, **limits)
         )
@@ -509,7 +511,7 @@ class MultiNodeTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
-    ) -> str:
+    ) -> SentToChannel:
         node_id = await self._resolve_graph_home(graph_id)
         return await self.service_for(node_id).send_channel_message(
             graph_id, name, content, sender=sender
@@ -728,7 +730,7 @@ class MultiNodeTerrariumService(
         args: dict[str, Any] | str | None = None,
         **kwargs: Any,
     ) -> dict[str, Any]:
-        # The trusted ``principal`` and ``is_operator`` context rides to the home worker.
+        # The rights of the caller ride to the home worker.
         return await self._route_per_creature(
             creature_id,
             lambda svc: svc.execute_command(creature_id, command, args, **kwargs),

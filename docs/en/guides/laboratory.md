@@ -426,11 +426,21 @@ again by itself. Until then the host remembers what it runs:
 - Channel messages and wired outputs for its creatures wait on the sender's
   machine and arrive in order, each once, when it is back. After an hour they
   are given up, and the sender of a channel message is told. They do not
-  outlive the sender's process.
+  outlive the sender's process. When you send one yourself, a note names the
+  machines that did not confirm it.
+- The list of saved sessions marks what ran there as `machine away`. Once the
+  worker is back they are running again, or, if its process was killed, `cut
+  off`.
+
+A worker can also hang, or its network can go silent without closing the
+connection. After about one and a half heartbeats without a sign of life
+(7.5 seconds), reading its creatures ends with "machine 'worker-1' does not
+answer". Anything the worker sends counts as a sign of life, so a large answer
+over a slow line is waited for.
 
 You need not wait for it: resume its session on another connected worker.
 The session belongs to that worker from then on. When the first one comes
-back, it stops its copy. If that copy did anything after the host's mirror
+back, it stops its copy and says so in its log. If that copy did anything after the host's mirror
 ends, all of it is kept as a separate saved session, named after the worker
 (`alpha (worker-1)`), which you can open and resume like any other. The two
 are never merged.

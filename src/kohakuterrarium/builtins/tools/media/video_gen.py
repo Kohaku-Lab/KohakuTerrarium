@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.tools.files.read import MAX_IMAGE_BYTES, ReadTool
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
+from kohakuterrarium.llm.grok.auth import XAI_HOST
 from kohakuterrarium.llm.grok.video import (
     DEFAULT_GROK_VIDEO_MODEL,
     GROK_VIDEO_MODEL_SUGGESTIONS,
@@ -20,6 +21,7 @@ from kohakuterrarium.llm.grok.video import (
 )
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
+from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -34,6 +36,7 @@ class VideoGenTool(BaseTool):
     """Generate a video through xAI's asynchronous video API."""
 
     needs_context = True
+    network_hosts = (XAI_HOST,)
 
     def __init__(self, config=None, *, client: GrokVideoClient | None = None):
         super().__init__(config=config)
@@ -204,6 +207,8 @@ def _inline_local_reference(url: str) -> str | None:
     if url.startswith("data:"):
         return _validated_data_image(url)
     if not _is_local_reference(url):
+        return None
+    if url.startswith("file://") and not is_open(url):
         return None
     resolved = resolve_artifact_url(url)
     if resolved == url:

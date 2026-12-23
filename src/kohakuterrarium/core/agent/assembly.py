@@ -37,6 +37,7 @@ from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.tool.origin import RUNTIME_ORIGIN
 from kohakuterrarium.packages.walk import active_package_snapshot, package_snapshot
+from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -94,6 +95,12 @@ class Agent(
                         raise
                     logger.warning("Bound creature class unavailable", error=str(exc))
                     bound = None
+            if bound is not None and current_limits() is not None and runs_code(bound):
+                message = "This model runs commands, which creatures here may not do"
+                if kwargs.get("strict", True):
+                    raise ExternalBackendBindingError(message)
+                logger.warning(message, agent_name=config.name)
+                bound = None
             if bound is not None:
                 if not (
                     issubclass(bound, Agent)
@@ -154,6 +161,7 @@ class Agent(
             user_commands: Extra slash commands ``{name: UserCommand}``.
         """
         self.config = config
+        self.limits = current_limits()
         self._strict = strict
         self._init_event_state()
         self._init_model_state(llm)

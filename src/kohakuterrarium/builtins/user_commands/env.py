@@ -29,6 +29,7 @@ class EnvCommand(BaseUserCommand):
         "Optional substring filter: /env [<filter>]"
     )
     layer = CommandLayer.AGENT
+    closed_to_limited = True
 
     async def _execute(
         self, args: str, context: UserCommandContext

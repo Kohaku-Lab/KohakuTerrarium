@@ -191,29 +191,28 @@ def team_block(
     *,
     privileged: bool,
     may_spawn: bool,
-    child_generations: int | None,
+    limit: int | None,
+    child_limit: int | None,
     creator: str | None,
     has_team: bool,
 ) -> str:
     """Tell a creature which others are its own and how its team may grow.
 
-    ``child_generations`` is what its next child may still grow; None is
-    unlimited. ``creator`` is the name of the creature that spawned it.
+    ``limit`` is how many creatures may live below it and ``child_limit`` below
+    each new child; None is unlimited. ``creator`` is the name of the creature
+    that spawned it.
     """
     lines: list[str] = []
     if privileged:
         lines += _TEAM_PRIVILEGED.strip().splitlines()
     elif may_spawn or has_team:
         lines += _TEAM_OWN.strip().splitlines()
-    if may_spawn and child_generations is not None:
-        if child_generations:
-            plural = "" if child_generations == 1 else "s"
-            lines.append(
-                "Your children can grow their own teams for "
-                f"{child_generations} more generation{plural}."
-            )
-        else:
-            lines.append("Your children cannot spawn creatures themselves.")
+    if limit:
+        lines.append(f"Up to {limit} creatures may live below you, theirs included.")
+    if may_spawn and child_limit == 0:
+        lines.append("Your children cannot spawn creatures themselves.")
+    elif may_spawn and child_limit is not None:
+        lines.append(f"Each child of yours may have up to {child_limit} below it.")
     if not privileged:
         lines += _TEAM_CHANNELS.strip().splitlines()
     if may_spawn:

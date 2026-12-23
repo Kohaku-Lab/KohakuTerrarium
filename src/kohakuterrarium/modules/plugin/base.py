@@ -326,6 +326,8 @@ class BasePlugin(UIOwnerMixin):
     name: str = "unnamed"
     priority: int = 50
     inherit_fork_policy: bool = False
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
 

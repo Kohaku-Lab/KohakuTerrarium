@@ -12,6 +12,7 @@ class CloudflareQuickWay(CloudflareWay):
     id = "cloudflare_quick"
     experimental = True
     temporary = True
+    reopens = False
 
     def command(self, program: Path, port: int) -> list[str]:
         return quick_command(program, port, self.folder / "cloudflared-quick.json")

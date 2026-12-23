@@ -8,6 +8,12 @@ from urllib.parse import unquote
 
 import httpx
 
+from kohakuterrarium.builtins.tools.network import (
+    HopRefused,
+    active_policy,
+    refusal,
+)
+
 DDGS: Any = None
 try:
     from ddgs import DDGS  # type: ignore[no-redef]
@@ -17,12 +23,55 @@ except ImportError:
     except ImportError:
         pass
 
+# The engines the ``ddgs`` package can ask; the older package has no such list.
+ENGINES: dict[str, Any] = {}
+try:
+    from ddgs.engines import ENGINES as _DDGS_ENGINES
+
+    ENGINES = _DDGS_ENGINES.get("text", {})
+except ImportError:
+    pass
+
+DUCKDUCKGO_HOST = "duckduckgo.com"
+
+
+def duckduckgo_refusal() -> str | None:
+    """Why the active network policy refuses a DuckDuckGo search, if it does."""
+    return refusal(f"https://{DUCKDUCKGO_HOST}/")
+
+
+def _allowed_engines() -> str | None:
+    """The engines the active network policy allows; None for the package's choice."""
+    if active_policy() is None:
+        return None
+    allowed = [
+        name
+        for name, engine in ENGINES.items()
+        if name == "duckduckgo" or refusal(engine.search_url) is None
+    ]
+    return None if len(allowed) == len(ENGINES) else ",".join(allowed)
+
+
+async def _check_search_hop(request: httpx.Request) -> None:
+    """Judge a request; the pages of DuckDuckGo count as ``duckduckgo.com``."""
+    host = request.url.host
+    if host == DUCKDUCKGO_HOST or host.endswith(f".{DUCKDUCKGO_HOST}"):
+        reason = duckduckgo_refusal()
+    else:
+        reason = refusal(str(request.url))
+    if reason:
+        raise HopRefused(reason)
+
 
 async def _search_ddg(query: str, max_results: int, region: str) -> list[dict]:
     """Run the synchronous ``ddgs`` client without blocking the event loop."""
 
+    engines = _allowed_engines()
+
     def _do_search():
         kwargs: dict[str, Any] = {"max_results": max_results}
+        if engines is not None:
+            kwargs["backend"] = engines
         if region:
             kwargs["region"] = region
         with DDGS() as ddgs:
@@ -88,7 +137,10 @@ async def _search_httpx_ddg(
         payload["kl"] = region
 
     async with httpx.AsyncClient(
-        headers=headers, follow_redirects=True, timeout=15.0
+        headers=headers,
+        follow_redirects=True,
+        timeout=15.0,
+        event_hooks={"request": [_check_search_hop]},
     ) as client:
         response = await client.post(url, data=payload)
         response.raise_for_status()

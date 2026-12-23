@@ -202,10 +202,10 @@ async def send_session_channel(
     req: ChannelSend,
     service: TerrariumService = Depends(get_service),
 ):
-    """Send a message through a channel available on the host engine.
+    """Send a message to a channel of the session, wherever it runs.
 
-    Worker-owned channel objects are unavailable from an empty lab coordinator,
-    so cross-node delivery requires a service protocol operation not exposed here.
+    ``held_for`` names machines that are away and get the message when they are
+    back, ``not_delivered_to`` those that will not get it.
     """
     content: str | list[dict] = (
         req.content
@@ -213,10 +213,10 @@ async def send_session_channel(
         else [part.model_dump() for part in req.content]
     )
     try:
-        msg_id = await topology_lib.send_to_channel(
+        sent = await topology_lib.send_to_channel(
             service, session_id, channel, content, req.sender
         )
-        return {"message_id": msg_id, "status": "sent"}
+        return {**sent.to_dict(), "status": "sent"}
     except KeyError as e:
         raise HTTPException(404, str(e))
     except ValueError as e:

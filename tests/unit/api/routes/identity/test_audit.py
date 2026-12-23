@@ -18,7 +18,8 @@ from kohakuterrarium.studio.setup import approvals
 
 
 class _Device:
-    id = place = added_at = used_at = "x"
+    id = place = "x"
+    added_at = used_at = 0.0
 
     def __init__(self, name):
         self.name = name
