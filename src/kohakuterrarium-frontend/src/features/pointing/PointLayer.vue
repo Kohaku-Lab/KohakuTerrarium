@@ -11,7 +11,7 @@
           <button v-if="step.done === 'next'" ref="onward" type="button" :class="[PRIMARY, 'shrink-0']" data-test="point-next" @click="next">{{ t(last ? "point.done" : "point.next") }}</button>
         </div>
       </section>
-      <section v-if="waits" class="kt-point__wait kt-v2-float kt-v2-edge border" role="status" data-test="point-wait">
+      <section v-if="waits" :style="{ bottom: waitAt }" class="kt-point__wait kt-v2-float kt-v2-edge border" role="status" data-test="point-wait">
         <span class="text-warm-700 dark:text-warm-200">{{ t("point.wait") }}</span>
         <button type="button" :class="LINK" @click="end">{{ t("common.close") }}</button>
       </section>
@@ -24,7 +24,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { LINK, PRIMARY } from "@/features/accounts/hosts/fields/styles"
 import { elementOf, end, isPassed, next, progress, skipTo, step } from "@/features/pointing/pointing"
-import { around } from "@/features/pointing/where"
+import { aboveBars, around } from "@/features/pointing/where"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useShellKind } from "@/platform/device/useShellKind"
 
@@ -37,6 +37,7 @@ const note = ref(null)
 const onward = ref(null)
 // The control is not there yet: the page loads, or the user signs in elsewhere.
 const waits = ref(false)
+const waitAt = ref("")
 let frame = 0
 let since = 0
 let found = null
@@ -55,6 +56,11 @@ function follow() {
     if (found) leave()
     since ||= performance.now()
     waits.value = performance.now() - since > WAIT_MS
+    const bars = [...document.querySelectorAll("[data-bottom-bar]")]
+    waitAt.value = aboveBars(
+      bars.map((bar) => bar.getBoundingClientRect()),
+      window.innerHeight,
+    )
     return (box.value = null)
   }
   since = 0
@@ -186,7 +192,6 @@ onBeforeUnmount(() => {
 }
 .kt-point__wait {
   position: absolute;
-  bottom: calc(16px + env(safe-area-inset-bottom));
   left: 50%;
   display: flex;
   gap: 14px;
