@@ -23,6 +23,7 @@ a page added to its sidebar also goes into the one here, which `npm test` checks
 | `src/graph/` | the graph: creatures, channels and wires, the jars around them and the water in them |
 | `../art/creatures/` | draws the creatures; it knows nothing of this site |
 | `tools/snippets/` | runs that code |
+| `tools/cards/`, `src/assets/cards/` | the pictures beside a shared link, and what makes them |
 | `tools/release.mjs` | reads the newest release from GitHub into `release.json` |
 
 ```sh
@@ -32,6 +33,7 @@ npm run build     # into dist/, ready for Cloudflare Pages
 npm run release   # after a release, then build
 npm run snippets  # after a change of the code on the build page
 npm test          # runs that code, builds and follows every link
+python tools/cards/make.py  # after a change of the headlines or of the drawing
 npm run test:snippets  # only the code; CI runs this
 ```
 

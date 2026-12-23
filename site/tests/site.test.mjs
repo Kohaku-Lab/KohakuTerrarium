@@ -159,6 +159,19 @@ test('the website lists every page of the docs, and the settings of the docs alo
   assert.equal(docs.redirects, undefined)
 })
 
+test('a shared link brings a picture in the language of the page', async () => {
+  const picture = async (name) => pick(await read(name), /<meta property="og:image" content="https:\/\/terrarium\.kohaku-lab\.org\/([^"]+)">/)
+  for (const code of LANGUAGES) {
+    for (const [page, card] of [[`${code}.html`, 'home'], [`${code}/docs.html`, 'home'], [`${code}/build.html`, 'build']]) {
+      const name = await picture(page)
+      assert.match(name, new RegExp(`${card}-${code}\\.png$`), page)
+      const file = await fs.readFile(path.join(out, name))
+      assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1200, 630], name)
+    }
+  }
+  assert.match(await picture('index.html'), /home-en\.png$/)
+})
+
 test('every page of the site links its own styles', async () => {
   for (const [name, rule] of [['en.html', '.kc-skin'], ['en.html', '.water'], ['en/session.html', '.kc-skin'], ['en/session.html', '.tty'], ['en/build.html', '.kc-skin'], ['en/build.html', '.atlas'], ['en/download.html', '.ways']]) {
     const styles = [...(await read(name)).matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((match) => match[1])

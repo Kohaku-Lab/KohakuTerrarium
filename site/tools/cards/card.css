@@ -1,0 +1,90 @@
+/* The picture beside a shared link: 1200 by 630, read at a third of that size. */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  position: relative;
+  width: 1200px;
+  height: 630px;
+  margin: 0;
+  overflow: hidden;
+  background: var(--kg-chrome);
+}
+
+#stage {
+  position: absolute;
+  inset: 0;
+}
+
+.w-name,
+.w-group {
+  visibility: hidden;
+}
+
+.w-pill {
+  padding: 7px 16px;
+  font-size: 25px;
+}
+
+.e .l {
+  stroke-width: 4;
+}
+
+.e .tip {
+  stroke: var(--c);
+  stroke-width: 9;
+  stroke-linejoin: round;
+}
+
+.water {
+  fill: color-mix(in oklab, var(--kg-mark-aquamarine) 26%, transparent);
+}
+
+.g-rim {
+  stroke-width: 3;
+}
+
+.g-in {
+  stroke-width: 2;
+}
+
+.moss {
+  stroke-width: 10;
+}
+
+h1,
+.wordmark {
+  position: absolute;
+  left: 60px;
+  margin: 0;
+}
+
+h1 {
+  top: 104px;
+  color: var(--kg-text);
+  font-size: 78px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+
+:lang(zh) h1 {
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
+h1 span {
+  display: block;
+}
+
+.wordmark {
+  top: 48px;
+  font-size: 32px;
+}
+
+#stage > .kc {
+  position: absolute;
+  top: 166px;
+  right: 24px;
+}

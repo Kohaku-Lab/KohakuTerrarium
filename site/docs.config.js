@@ -232,7 +232,12 @@ const menus = {
 function around(locale, settings) {
   return {
     ...settings,
-    site: { ...settings.site, ...brand, nav: nav(menus[locale]) },
+    site: {
+      ...settings.site,
+      ...brand,
+      image: `./src/assets/cards/home-${locale}.png`,
+      nav: nav(menus[locale]),
+    },
     sidebar: sidebar(locale),
   }
 }
