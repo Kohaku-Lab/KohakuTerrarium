@@ -148,10 +148,9 @@ jobs:
 
   test-e2e:
     # Whole sessions of a user: a real page, the ``kt`` command, real server and
-    # worker processes. A failure here does not fail the run yet.
+    # worker processes.
     name: test-e2e (${{ matrix.machines }})
     runs-on: ubuntu-latest
-    continue-on-error: true
     timeout-minutes: 30
     strategy:
       fail-fast: false
