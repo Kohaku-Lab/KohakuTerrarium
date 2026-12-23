@@ -38,6 +38,11 @@ export function useMachineTexts() {
     return LATER[held] ? `${line} · ${t(LATER[held])}` : line
   }
 
+  /** Why a creature of the graph cannot be changed now, "" when it can. */
+  function changeWaits(creature) {
+    return creature?.status === "away" ? t("machine.changeThen", { machine: creature.hostId }) : ""
+  }
+
   /** Of a session on a machine that is away, `stopping` as the cluster store tells it. */
   function sessionLine(stopping) {
     return t(LATER[stopping] || "lab.history.status.away")
@@ -48,5 +53,5 @@ export function useMachineTexts() {
     return t("machine.takeover.onReturn", { machine: machine.nodeId })
   }
 
-  return { awaySentence, awayShort, absentLine, sessionLine, onReturn }
+  return { awaySentence, awayShort, absentLine, changeWaits, sessionLine, onReturn }
 }
