@@ -15,6 +15,16 @@ tags:
 
 概念先读：[agent 作为 Python 物件](../concepts/python-native/agent-as-python-object.md)。serving 这层本质上只是核心 runtime 的另一个 consumer。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | 命令行 |
+|---|---|---|
+| 启动、停止、查看服务器 | | `kt serve start`、`stop`、`restart`、`status` |
+| 选择地址与端口 | | `kt serve start` 与 `kt web` 的 `--host`、`--port` |
+| 看日志 | 会话的 **调试** 页 | `kt serve logs` |
+| 开机时自动启动 (Linux) | | `kt service install` |
+| 从其他设备使用 | 设置 → **在外面使用** | `kt serve tunnel` |
+
 ## 我该用哪一个？
 
 | Surface | Lifecycle | 使用时机 |

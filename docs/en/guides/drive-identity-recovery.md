@@ -1,3 +1,12 @@
+---
+title: Recovering Drive identity after a session stop
+summary: What Drives and goals keep when a session is stopped, and how to give an orphaned goal back to its creature.
+tags:
+  - guides
+  - drive
+  - sessions
+---
+
 # Recovering Drive identity after a session stop
 
 Stopping a Studio session unloads its complete graph. It preserves the saved

@@ -40,7 +40,7 @@ plugins:
     enabled: false
 ```
 
-只因預設而開啟的外掛會讓步：它的某個工具名稱已被設定的工具或另一個外掛使用時，它會關閉並發出警告，不會讓建立失敗。使用者在 Plugins 分頁裡的開關隨工作階段儲存，恢復時以它為準。KohakuTerrarium 自己的 MCP 工具伺服器沒有聊天用戶端，啟動時全部關閉。
+只因預設而開啟的外掛會讓步：它的某個工具名稱已被設定的工具或另一個外掛使用時，它會關閉並發出警告，不會讓建立失敗。使用者在 工作階段的設定裡的開關隨工作階段儲存，恢復時以它為準。KohakuTerrarium 自己的 MCP 工具伺服器沒有聊天用戶端，啟動時全部關閉。
 
 ## `sandbox`
 
@@ -461,7 +461,7 @@ plugins:
 
 提供 `adjust_view` 工具：agent 對送出訊息的那個 web UI 視窗中的某個檢視提出修改，例如在 Trace 分頁上「只顯示錯誤」。使用者在該視窗套用之前什麼都不會改變；工具回傳實際發生的結果。只有在已連線的用戶端會渲染 `kt.view` 時，模型才看得到這個工具及其說明。實作：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 與 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此外掛**預設關閉**。在 `plugins:` 中加一項，或在 Plugins 分頁中開啟。
+此外掛**預設關閉**。在 `plugins:` 中加一項，或在工作階段的 **設定 → 工具與外掛** 開啟。
 
 ### Options
 

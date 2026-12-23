@@ -15,6 +15,16 @@ tags:
 
 概念先讀：[plugin](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列、檔案 |
+|---|---|---|---|
+| 為執行中的一隻生物開關外掛、改它的選項 | 工作階段的 **設定** → **工具與外掛** | Settings（`alt+5`）→ **Plugins**，或 `/plugin` | |
+| 每個新工作階段的預設 | 設定 → **工具與外掛** | | |
+| 為執行中的一隻生物關掉某個工具 | 工作階段的 **設定** → **工具與外掛** | Settings → **Tools**，或 `/module` | |
+| 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
+| 安裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
+
 ## 什麼時候該寫 plugin、tool 或 module
 
 - *tool* 是 LLM 可以用名字呼叫的東西。

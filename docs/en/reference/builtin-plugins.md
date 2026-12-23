@@ -51,7 +51,7 @@ plugins:
 
 A plugin that is on only by default yields: if one of its tools has a name a
 configured tool or another plugin already uses, it is turned off with a
-warning instead of failing the build. A user's own toggle in the Plugins tab is
+warning instead of failing the build. A user's own toggle in the settings of the session is
 saved with the session and wins on resume. KohakuTerrarium's own MCP tool
 server, which has no chat client, starts them all off.
 
@@ -627,7 +627,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/view/plugin.py` and
 `src/kohakuterrarium/builtins/tools/view/adjust.py`.
 
 The plugin is **off by default**. Turn it on with an entry in `plugins:` or
-from the Plugins tab.
+in the session's **Settings → Tools & Plugins**.
 
 ### Options
 

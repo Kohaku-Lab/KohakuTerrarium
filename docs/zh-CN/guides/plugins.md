@@ -15,6 +15,16 @@ tags:
 
 概念先读：[plugin](../concepts/modules/plugin.md)、[patterns](../concepts/patterns.md)。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
+|---|---|---|---|
+| 为运行中的一只生物开关插件、改它的选项 | 会话的 **设置** → **工具与插件** | Settings（`alt+5`）→ **Plugins**，或 `/plugin` | |
+| 每个新会话的默认 | 设置 → **工具与插件** | | |
+| 为运行中的一只生物关掉某个工具 | 会话的 **设置** → **工具与插件** | Settings → **Tools**，或 `/module` | |
+| 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
+| 安装包里的插件 | **资源库** → **浏览** | | `kt install @<name>` |
+
 ## 什么时候该写 plugin、tool 或 module
 
 - *tool* 是 LLM 可以用名字调用的东西。

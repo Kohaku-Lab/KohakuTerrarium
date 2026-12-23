@@ -15,6 +15,16 @@ Plugins modify the connections between controller, tools, sub-agents, and LLM, n
 
 Concept primer: [plugin](../concepts/modules/plugin.md), [patterns](../concepts/patterns.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line, files |
+|---|---|---|---|
+| Switch a plugin on or off for a running creature, change its options | The session's **Settings** → **Tools & Plugins** | Settings (`alt+5`) → **Plugins**, or `/plugin` | |
+| Default for every new session | Settings → **Tools & Plugins** | | |
+| Switch one tool off for a running creature | The session's **Settings** → **Tools & Plugins** | Settings → **Tools**, or `/module` | |
+| Part of a creature | **Studio** → the creature | | `plugins:` in its config |
+| Install one of a package | **Library** → **Browse** | | `kt install @<name>` |
+
 ## When to write a plugin vs a tool vs a module
 
 - A *tool* is a thing the LLM can call by name.

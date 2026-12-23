@@ -411,7 +411,7 @@ as cursors. An override should call `super().bind_host(...)`.
 
 ## Chat apps
 
-*New in 3.0.* A chat app lets people talk to a creature from outside KT: from
+A chat app lets people talk to a creature from outside KT: from
 Discord, Telegram or your company's chat. At present a [Gem](gems.md) can be reached
 this way. Your class speaks the protocol of the app; KT does the rest: who is heard,
 messages that come close together, what goes to which place, and that nothing is lost

@@ -16,6 +16,15 @@ tags:
 這和[外部生物](external-creatures.md)不同：外部生物由 KT 啟動並驅動另一個 harness；共生者則由你或別人
 啟動，不歸 KT 管。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 邀請代理進入一個工作階段 | 代理清單的 **+** → **外面的代理**，或關係圖 → **新增** → **邀請代理** | `/invite`，或在 Graph 頁按 `i` | `kt link invite` |
+| 請代理來管理整個 KT | 設定 [Gem](gems.md) 的第一步 → **請外面的代理來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 看邀請了誰 | 邀請視窗 → **已邀請** | `/invite` | `kt link list` |
+| 請它離開 | 邀請視窗 → **請它離開** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
+
 ## 邀請
 
 KT 必須以伺服器執行（`kt serve` 或桌面 app）。

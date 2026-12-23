@@ -40,7 +40,7 @@ plugins:
     enabled: false
 ```
 
-只因默认而打开的插件会让步：它的某个工具名称已被设置的工具或另一个插件使用时，它会关闭并发出警告，不会让创建失败。用户在 Plugins 标签页里的开关随会话保存，恢复时以它为准。KohakuTerrarium 自己的 MCP 工具服务器没有聊天客户端，启动时全部关闭。
+只因默认而打开的插件会让步：它的某个工具名称已被设置的工具或另一个插件使用时，它会关闭并发出警告，不会让创建失败。用户在 会话的设置里的开关随会话保存，恢复时以它为准。KohakuTerrarium 自己的 MCP 工具服务器没有聊天客户端，启动时全部关闭。
 
 ## `sandbox`
 
@@ -461,7 +461,7 @@ plugins:
 
 提供 `adjust_view` 工具：agent 对发送消息的那个 web UI 窗口中的某个视图提出修改，例如在 Trace 标签页上「只显示错误」。用户在该窗口套用之前什么都不会改变；工具返回实际发生的结果。只有在已连接的客户端会渲染 `kt.view` 时，模型才看得到这个工具及其说明。实现：`src/kohakuterrarium/builtins/plugins/view/plugin.py` 与 `src/kohakuterrarium/builtins/tools/view/adjust.py`。
 
-此插件**默认关闭**。在 `plugins:` 中加一项，或在 Plugins 标签页中打开。
+此插件**默认关闭**。在 `plugins:` 中加一项，或在会话的 **设置 → 工具与插件** 打开。
 
 ### Options
 

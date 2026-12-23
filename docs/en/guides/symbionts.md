@@ -18,6 +18,15 @@ both. It needs no plugin and no protocol support, only the `kt-link` command.
 An [external creature](external-creatures.md) is something else: there KT starts and drives
 the other harness. A symbiont was started by you or somebody else and belongs to them.
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Invite an agent into a session | **+** in the list of agents → **Outside agent**, or the graph → **Add** → **Invite an agent** | `/invite`, or `i` on the Graph page | `kt link invite` |
+| Invite one to manage the whole KT | The first step of setting up a [Gem](gems.md) → **Invite an agent to manage KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| See who was invited | The invitation window → **Invited** | `/invite` | `kt link list` |
+| Take one out | The invitation window → **Remove** | `/invite`, then `enter` on it | `kt link remove <name>` |
+
 ## Invite one
 
 KT must run as a server (`kt serve`, or the desktop app).

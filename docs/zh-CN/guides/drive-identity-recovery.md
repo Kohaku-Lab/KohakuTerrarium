@@ -1,3 +1,12 @@
+---
+title: 会话停止后恢复 Drive 的身份
+summary: 停止会话时 Drive 与 goal 会保留什么，以及怎么把失去所有者的 goal 还给它的生物。
+tags:
+  - guides
+  - drive
+  - sessions
+---
+
 # 会话停止后恢复 Drive 的身份
 
 停止 Studio 会话会卸载它的整张图，并保留存下的生物 ID、图 ID、频道，以及 Drive 的所有者、范围、指派与生命周期状态。明确移除生物等于删除它，依一般规则使 Drive 失去所有者或指派。Studio 与 laboratory worker 接上会话时，也会先绑定 Drive 的保存再返回，包括接上之前在内存里创建的记录。

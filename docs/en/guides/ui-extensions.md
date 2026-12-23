@@ -1,3 +1,12 @@
+---
+title: UI extensions
+summary: Give a package, a plugin, a tool or a trigger its own UI in the dashboard.
+tags:
+  - guides
+  - extending
+  - frontend
+---
+
 # UI extensions
 
 Any module can own dashboard UI: a **package**, a **plugin**, a **tool**

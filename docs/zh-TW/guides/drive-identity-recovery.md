@@ -1,3 +1,12 @@
+---
+title: 工作階段停止後恢復 Drive 的身分
+summary: 停止工作階段時 Drive 與 goal 會保留什麼，以及怎麼把失去擁有者的 goal 還給它的生物。
+tags:
+  - guides
+  - drive
+  - sessions
+---
+
 # 工作階段停止後恢復 Drive 的身分
 
 停止 Studio 工作階段會卸載它的整張圖，並保留存下的生物 ID、圖 ID、頻道，以及 Drive 的擁有者、範圍、指派與生命週期狀態。明確移除生物則是刪除，依一般規則使 Drive 失去擁有者或指派。Studio 與 laboratory worker 接上工作階段時，也會先綁定 Drive 的儲存再回傳，包括接上之前在記憶體裡建立的記錄。
