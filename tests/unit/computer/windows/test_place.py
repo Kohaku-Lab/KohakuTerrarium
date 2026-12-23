@@ -24,6 +24,8 @@ for line in sys.stdin:
     said = {"id": asked["id"]}
     if asked["op"] == "size":
         said |= {"width": 1600, "height": 1000}
+    if asked["op"] == "finish":
+        said["left"] = []
     if asked["op"] == "picture":
         said["data"] = "%s"
     print(json.dumps(said), flush=True)
@@ -41,7 +43,9 @@ def started():
 
 @pytest.fixture
 def place(tmp_path, monkeypatch, started):
-    monkeypatch.setattr(module, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(
+        module, "sys", SimpleNamespace(platform="win32", executable=sys.executable)
+    )
     monkeypatch.setattr(package.platform, "machine", lambda: "AMD64")
 
     async def fetch(url, target, checksum, progress):

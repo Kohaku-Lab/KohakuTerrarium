@@ -78,12 +78,14 @@ keys directly. Your mouse, your keyboard and the window you are in stay yours.
 
 When something does not get through, the creature is told so and what to use instead.
 
-- **Its own programs only.** It sees and uses the windows it opened itself, never those
-  you have open. A program that hands over to one that already runs, as many browsers and
-  apps from the Store do, opens in yours; the creature cannot use that window.
+- **Its own programs first.** It works in the programs it opened. It also sees which
+  windows you have open, and when you ask for one, as in "change this picture in my
+  Krita", it uses that one. Your window stays where it is.
+- **It waits for you.** While you type or click in the window it works in, it waits, and
+  goes on two seconds after you have stopped. The chat says so.
 - **Your files.** Programs there reach your files and your network, as in a terminal.
-- **Nothing is kept.** When the session stops, the programs are closed. What was not saved
-  is lost.
+- **At the end.** When the session stops, its own programs close, never a window of
+  yours. One with unsaved work stays open and asks you whether to save.
 - **Your windows.** You see its windows on the task bar and can use them yourself.
 
 The second screen on Linux is not apart: programs there reach your files, as in a

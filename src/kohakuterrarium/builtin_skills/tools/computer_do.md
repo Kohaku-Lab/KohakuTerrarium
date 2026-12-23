@@ -29,6 +29,9 @@ windows and a picture of the screen afterwards.
 - `hold` keeps keys down during its own `steps`; `repeat` does its `steps`
   again until a condition holds.
 
+- On a desktop you share with the user, a step waits while they type or click in the
+  same window, and goes on when they have stopped. The answer says how long it was.
+
 ## Limits
 
 - When the screen has changed at the first point since your last picture, nothing

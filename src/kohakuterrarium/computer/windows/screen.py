@@ -5,9 +5,9 @@ import base64
 import io
 from typing import Any
 
-from kohakuterrarium.computer.errors import ScreenError
+from kohakuterrarium.computer.errors import ScreenError, UserWorksHereError
 from kohakuterrarium.computer.pictures import opened
-from kohakuterrarium.computer.places.protocol import Region, Window, Words
+from kohakuterrarium.computer.places.protocol import AtWork, Region, Window, Words
 from kohakuterrarium.computer.shared.connection import HandConnection
 
 VIEW_QUALITY = 70
@@ -17,11 +17,13 @@ class WindowsScreen:
     """The ``Screen`` of a desk; all connections to it share one hand."""
 
     note = ""
+    away = False
 
     def __init__(self, hand: HandConnection, size: tuple[int, int]) -> None:
         self._hand = hand
         self._size = size
         self._seen: bytes | None = None
+        self.at_work: AtWork | None = None
 
     @classmethod
     async def connect(cls, hand: HandConnection) -> "WindowsScreen":
@@ -53,6 +55,15 @@ class WindowsScreen:
     async def windows(self) -> list[Window]:
         return [Window(**row) for row in (await self._hand.ask("windows"))["windows"]]
 
+    async def others(self) -> list[str]:
+        return (await self._hand.ask("others"))["titles"]
+
+    async def show(self, title: str) -> bool:
+        found = (await self._hand.ask("show", title=title))["found"]
+        if found:
+            self.at_work = AtWork(**found)
+        return bool(found)
+
     async def words(self, region: Region | None = None) -> list[Words]:
         raise ScreenError("this place cannot read words; look at the picture")
 
@@ -60,7 +71,12 @@ class WindowsScreen:
         return (await self._hand.ask("exists", path=path))["exists"]
 
     async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
-        return (await self._hand.ask("step", step=step))["note"]
+        answer = await self._hand.ask("step", step=step)
+        if "busy" in answer:
+            raise UserWorksHereError(answer["busy"])
+        if "window" in answer:
+            self.at_work = AtWork(**answer["window"])
+        return answer["note"]
 
     async def let_go(self) -> None:
         await self._hand.ask("let_go")

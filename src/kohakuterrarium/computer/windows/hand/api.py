@@ -14,6 +14,15 @@ _END_WITH_JOB = 0x2000
 _WORK_AREA = 48
 _AWARE_OF_EACH_MONITOR = -4
 _MOST_PROCESSES = 4096
+_ROOT_OWNER = 3
+_EXTENDED_STYLE, _TOOL_WINDOW = -20, 0x80
+_CLOSE = 0x10
+_FLASH_UNTIL_SEEN = 0x2 | 0xC
+_ALL_PROCESSES = 0x2
+_NO_HANDLE = 2**64 - 1
+_MAY_END = 0x1
+# left, right and middle; only whether they are down is asked
+_BUTTONS = (0x1, 0x2, 0x4)
 
 Box = tuple[int, int, int, int]
 
@@ -56,6 +65,24 @@ class _LastInput(ctypes.Structure):
     _fields_ = [("size", wintypes.UINT), ("time", wintypes.DWORD)]
 
 
+class _Flash(ctypes.Structure):
+    _fields_ = [
+        *(("size", wintypes.UINT), ("window", wintypes.HWND)),
+        *(("flags", wintypes.DWORD), ("count", wintypes.UINT)),
+        ("timeout", wintypes.DWORD),
+    ]
+
+
+class _Process(ctypes.Structure):
+    _fields_ = [
+        *(("size", wintypes.DWORD), ("usage", wintypes.DWORD)),
+        *(("id", wintypes.DWORD), ("heap", ctypes.c_size_t)),
+        *(("module", wintypes.DWORD), ("threads", wintypes.DWORD)),
+        *(("parent", wintypes.DWORD), ("priority", wintypes.LONG)),
+        *(("flags", wintypes.DWORD), ("name", wintypes.WCHAR * 260)),
+    ]
+
+
 class WindowsApi:
     """Windows and processes, in pixels of the real monitors."""
 
@@ -66,6 +93,14 @@ class WindowsApi:
         user, kernel = self._user, self._kernel
         user.GetWindow.restype = wintypes.HWND
         user.GetForegroundWindow.restype = wintypes.HWND
+        user.GetAncestor.restype = wintypes.HWND
+        user.GetShellWindow.restype = wintypes.HWND
+        kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        for one in (kernel.Process32FirstW, kernel.Process32NextW):
+            one.argtypes = [wintypes.HANDLE, ctypes.POINTER(_Process)]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
         user.SetWindowPos.argtypes = [
             *(wintypes.HWND, wintypes.HWND),
             *([ctypes.c_int] * 4),
@@ -88,16 +123,15 @@ class WindowsApi:
     def bind_children(self) -> None:
         """Make every program started from here on end together with this process."""
         self._job = self._kernel.CreateJobObjectW(None, None)
-        limits = _Limits()
-        limits.basic.flags = _END_WITH_JOB
-        size = ctypes.sizeof(limits)
-        done = self._kernel.SetInformationJobObject(
-            self._job, _LIMITS, ctypes.byref(limits), size
-        ) and self._kernel.AssignProcessToJobObject(
+        self._limit(_END_WITH_JOB)
+        if not self._kernel.AssignProcessToJobObject(
             self._job, self._kernel.GetCurrentProcess()
-        )
-        if not done:
+        ):
             raise ctypes.WinError(ctypes.get_last_error())
+
+    def unbind_children(self) -> None:
+        """Let the programs started from here go on when this process ends."""
+        self._limit(0)
 
     def children(self) -> set[int]:
         """The processes started here, and those that they started."""
@@ -107,6 +141,28 @@ class WindowsApi:
             None,
         )
         return set(found.ids[: found.listed]) - {self._kernel.GetCurrentProcessId()}
+
+    def parents(self) -> dict[int, int]:
+        """Every process with the one that started it."""
+        found: dict[int, int] = {}
+        entry = _Process(ctypes.sizeof(_Process))
+        snapshot = self._kernel.CreateToolhelp32Snapshot(_ALL_PROCESSES, 0)
+        if snapshot in (None, _NO_HANDLE):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            more = self._kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+            while more:
+                found[entry.id] = entry.parent
+                more = self._kernel.Process32NextW(snapshot, ctypes.byref(entry))
+        finally:
+            self._kernel.CloseHandle(snapshot)
+        return found
+
+    def end(self, process: int) -> None:
+        handle = self._kernel.OpenProcess(_MAY_END, False, process)
+        if handle:
+            self._kernel.TerminateProcess(handle, 1)
+            self._kernel.CloseHandle(handle)
 
     def windows(self) -> Iterator[int]:
         """The visible windows of all programs, the front one first."""
@@ -145,6 +201,25 @@ class WindowsApi:
         """The window this one is a dialog of, or 0."""
         return self._user.GetWindow(window, _OWNER) or 0
 
+    def main_of(self, window: int) -> int:
+        """The window at the start of the chain of owners; itself without one."""
+        return self._user.GetAncestor(window, _ROOT_OWNER) or window
+
+    def is_furniture(self, window: int) -> bool:
+        """Whether this is the desktop itself or a palette, and no program's window."""
+        style = self._user.GetWindowLongW(window, _EXTENDED_STYLE)
+        shell = self._user.GetShellWindow() or 0
+        return bool(style & _TOOL_WINDOW) or window == shell
+
+    def ask_to_close(self, window: int) -> None:
+        """What the X of the window does: the program may ask about unsaved work."""
+        self._user.PostMessageW(window, _CLOSE, 0, 0)
+
+    def flash(self, window: int) -> None:
+        """Let the button in the task bar blink until the user goes there."""
+        about = _Flash(ctypes.sizeof(_Flash), window, _FLASH_UNTIL_SEEN)
+        self._user.FlashWindowEx(ctypes.byref(about))
+
     def is_enabled(self, window: int) -> bool:
         return bool(self._user.IsWindowEnabled(window))
 
@@ -172,11 +247,32 @@ class WindowsApi:
     def bring_front(self, window: int) -> bool:
         return bool(self._user.SetForegroundWindow(window))
 
-    def idle_ms(self) -> int:
-        """How long the user has not touched mouse or keyboard."""
+    def last_input(self) -> int:
+        """When mouse or keyboard were touched last, on the clock of Windows."""
         last = _LastInput(ctypes.sizeof(_LastInput))
         self._user.GetLastInputInfo(ctypes.byref(last))
-        return (self._kernel.GetTickCount() - last.time) & 0xFFFFFFFF
+        return last.time
+
+    def idle_ms(self) -> int:
+        """How long the user has not touched mouse or keyboard."""
+        return (self._kernel.GetTickCount() - self.last_input()) & 0xFFFFFFFF
+
+    def pointer(self) -> tuple[int, int]:
+        at = wintypes.POINT()
+        self._user.GetCursorPos(ctypes.byref(at))
+        return at.x, at.y
+
+    def button_is_down(self) -> bool:
+        """Whether the user holds a mouse button."""
+        return any(self._user.GetAsyncKeyState(key) & 0x8000 for key in _BUTTONS)
+
+    def _limit(self, flags: int) -> None:
+        limits = _Limits()
+        limits.basic.flags = flags
+        if not self._kernel.SetInformationJobObject(
+            *(self._job, _LIMITS, ctypes.byref(limits), ctypes.sizeof(limits))
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
 
     def _place(self, window: int, box: Box, keep: int) -> None:
         self._user.SetWindowPos(window, BOTTOM, *box, keep | _KEEP_ACTIVE)

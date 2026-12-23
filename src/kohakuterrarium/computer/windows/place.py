@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from kohakuterrarium.computer.errors import PlaceUnavailableError
+from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenError
 from kohakuterrarium.computer.linux.names import desk_name
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
@@ -26,16 +26,21 @@ from kohakuterrarium.computer.shared.connection import HandConnection
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
 from kohakuterrarium.computer.windows.screen import WindowsScreen
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.logging import get_logger
 
+logger = get_logger(__name__)
+
+FINISH_S = 10.0
 SIZE_MB = 110
 STEPS = frozenset(
     {"click", "drag", "scroll", "key", "type", "wait", "check", "repeat", "picture"}
     | {"run"}
 )
 ABOUT = (
-    "programs of the user's Windows, in windows behind the user's own. Only programs "
-    "you open with a `run` step can be used; `run` is PowerShell in the project "
-    "folder and reaches the user's files. Clicks, straight drags, typing and single "
+    "the user's own Windows. Your programs are the place to work: a `run` step opens "
+    "them, behind the user's windows. A window the user has open is there when they "
+    "ask for it: computer_look with `window` and its title lays it on your screen. "
+    "`run` is PowerShell in the project folder and reaches the user's files. Clicks, straight drags, typing and single "
     "keys work; shortcuts with Ctrl or Alt, the wheel and menus mostly do not, so use "
     "buttons in the window or a script instead. Words cannot be read out"
 )
@@ -58,7 +63,11 @@ HOMES = (
     "CUA_DRIVER_TELEMETRY_HOME",
 )
 CODE = Path(__file__).parents[3]
-HAND = [sys.executable, "-m", "kohakuterrarium.computer.windows.hand"]
+# The python.exe of a virtual environment ends all that was started below it when it
+# ends itself; the real one, told for whom it runs, does not.
+PYTHON = getattr(sys, "_base_executable", sys.executable)
+FOR_WHOM = "__PYVENV_LAUNCHER__"
+HAND = [PYTHON, "-m", "kohakuterrarium.computer.windows.hand"]
 
 # Starts the hand of a desk in a folder with an environment.
 StartHand = Callable[[Path, dict[str, str]], "asyncio.Future[HandConnection]"]
@@ -81,7 +90,9 @@ class WindowsPlace:
     """Desks that exist while their programs run; the files are the user's."""
 
     id = "windows.background"
-    features = Features(steps=STEPS, words=False, about=ABOUT, walled=False)
+    features = Features(
+        steps=STEPS, words=False, about=ABOUT, walled=False, with_user=True
+    )
 
     def __init__(
         self, folder: Path | None = None, start_hand: StartHand = _start_hand
@@ -148,7 +159,19 @@ class WindowsPlace:
         async with self._changing:
             running = self._running.pop(desk_id, None)
             if running is not None:
-                await running.hand.close()
+                await self._finish(running.hand)
+
+    async def _finish(self, hand: HandConnection) -> None:
+        """End the programs; one with unsaved work stays and asks the user."""
+        try:
+            if hand.alive:
+                said = await asyncio.wait_for(hand.ask("finish"), FINISH_S)
+                if left := said["left"]:
+                    logger.info("Windows stay open for unsaved work", count=len(left))
+        except (ScreenError, asyncio.TimeoutError) as exc:
+            logger.warning("The programs of a desk were not closed", error=str(exc))
+        finally:
+            await hand.close()
 
     async def clear(self) -> None:
         for name in list(self._running):
@@ -176,6 +199,7 @@ class WindowsPlace:
             **kept,
             **SILENT,
             **dict.fromkeys(HOMES, home),
+            FOR_WHOM: sys.executable,
             "PYTHONPATH": os.pathsep.join((str(CODE), str(self.package.path))),
         }
 

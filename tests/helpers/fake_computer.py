@@ -14,11 +14,12 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-from kohakuterrarium.computer.errors import ScreenLostError
+from kohakuterrarium.computer.errors import ScreenLostError, UserWorksHereError
 from kohakuterrarium.computer.linux.names import desk_name
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     READY,
+    AtWork,
     Desk,
     DeskInfo,
     Features,
@@ -41,6 +42,9 @@ class FakeDesktop:
     on: dict[str, Callable[["FakeDesktop", dict], Any]] = field(default_factory=dict)
     let_go: int = 0
     lost: bool = False
+    # titles of the user's windows, and the one they type or click in now
+    others: list[str] = field(default_factory=list)
+    user_in: str = ""
     # set while the connection is made again; steps wait for its end
     away: asyncio.Event = field(default_factory=asyncio.Event)
 
@@ -122,11 +126,44 @@ class FakeScreen:
         self.closed = True
 
 
+class FakeSharedScreen(FakeScreen):
+    """The screen on a desktop that has windows of the user too."""
+
+    def __init__(self, desktop: FakeDesktop) -> None:
+        super().__init__(desktop)
+        self.at_work: AtWork | None = None
+
+    async def others(self) -> list[str]:
+        return list(self.desktop.others)
+
+    async def show(self, title: str) -> bool:
+        for name in self.desktop.others:
+            if title.lower() in name.lower():
+                self.desktop.others.remove(name)
+                window = Window(name, name, 0, 0, *self.size, users=True)
+                self.desktop.windows.append(window)
+        for window in self.desktop.windows:
+            if title.lower() in window.title.lower():
+                self.at_work = AtWork(window.title, window.users)
+                return True
+        return False
+
+    async def perform(self, step: dict[str, Any]) -> dict[str, Any] | None:
+        if self.desktop.user_in:
+            raise UserWorksHereError(self.desktop.user_in)
+        return await super().perform(step)
+
+
 class FakePlace:
-    def __init__(self, id: str = "fake.desk", shared: bool = False) -> None:
+    def __init__(
+        self, id: str = "fake.desk", shared: bool = False, with_user: bool = False
+    ) -> None:
         self.id = id
         self.features = Features(
-            steps=frozenset(KINDS), shared=shared, about="a desktop made of values"
+            steps=frozenset(KINDS),
+            shared=shared,
+            about="a desktop made of values",
+            with_user=with_user,
         )
         self.status = PlaceState(READY)
         self.desktops: dict[str, FakeDesktop] = {}
@@ -147,7 +184,8 @@ class FakePlace:
         if desktop.lost:
             desktop = self.desktops[name] = FakeDesktop()
         self.running.add(name)
-        self.screens.append(FakeScreen(desktop))
+        kind = FakeSharedScreen if self.features.with_user else FakeScreen
+        self.screens.append(kind(desktop))
         return self.screens[-1]
 
     async def stop(self, desk: Desk) -> None:

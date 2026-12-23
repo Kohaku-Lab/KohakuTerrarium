@@ -516,6 +516,8 @@ _STREAM_METADATA_KEYS = (
     "waiting_for",
     "waiting_for_tool",
     "waiting_for_about",
+    "works_in",
+    "works_in_users",
     "background",
     "subagent",
     "tool",

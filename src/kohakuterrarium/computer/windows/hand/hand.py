@@ -9,8 +9,9 @@ from typing import Any
 
 from PIL import Image
 
-from kohakuterrarium.computer.windows.hand.desk import OwnDesk, OwnWindow
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk, DeskWindow
 from kohakuterrarium.computer.windows.hand.driver import Answer, Driver
+from kohakuterrarium.computer.windows.hand.user import UserWatch
 
 BACKGROUND = (38, 36, 34)
 PNG_LEVEL = 1
@@ -46,17 +47,33 @@ class HandError(Exception):
     """Something the desk cannot do; the text says what."""
 
 
+class UserWorksError(HandError):
+    """The user is busy in the window; ``title`` names it, and nothing was done."""
+
+    def __init__(self, title: str) -> None:
+        super().__init__(f"the user works in {title!r}")
+        self.title = title
+
+
 class Hand:
     """One desk with its driver; ``answer`` does what one request asks for."""
 
     def __init__(
-        self, desk: OwnDesk, driver: Driver, script: Script, stop: threading.Event
+        self,
+        desk: WindowsDesk,
+        user: UserWatch,
+        driver: Driver,
+        script: Script,
+        stop: threading.Event,
     ) -> None:
         self._desk = desk
+        self._user = user
         self._driver = driver
         self._script = script
         self._stop = stop
         self._folder = Path.cwd()
+        # the window worked in last
+        self._at_work: DeskWindow | None = None
         # the window clicked last, and those that were there at that moment
         self._chosen = 0
         self._there_then: set[int] = set()
@@ -75,14 +92,36 @@ class Hand:
                 return {"data": await self._png(request.get("region"))}
             case "windows":
                 return {"windows": self._listed()}
+            case "others":
+                return {"titles": [title for _, title in self._desk.others()]}
+            case "show":
+                return {"found": self._show(request["title"])}
             case "exists":
                 return {"exists": (self._folder / request["path"]).exists()}
             case "let_go":
                 self._pressed = None
                 return {}
             case "step":
-                return {"note": await self._step(request["step"])}
+                self._at_work = None
+                said = {"note": await self._step(request["step"])}
+                if self._at_work is not None:
+                    said["window"] = _named(self._at_work)
+                return said
         raise HandError(f"unknown request {request['op']!r}")
+
+    def _show(self, title: str) -> dict[str, Any] | None:
+        """Lay the window with ``title`` on top; one of the user's is taken in first."""
+        for window in reversed(self._desk.windows()):
+            if title.lower() in window.title.lower():
+                self._choose(window)
+                return _named(window)
+        for number, name in self._desk.others():
+            if title.lower() in name.lower():
+                self._desk.take_in(number)
+                there = {window.id: window for window in self._desk.windows()}
+                self._choose(there[number])
+                return _named(there[number])
+        return None
 
     async def _step(self, step: dict[str, Any]) -> dict[str, Any] | None:
         button = step.get("button", "left")
@@ -124,7 +163,7 @@ class Hand:
     async def _click(self, step: dict[str, Any], button: str, count: int) -> None:
         x, y = self._point(step)
         window = self._at(x, y)
-        values: dict[str, Any] = {"x": x - window.x, "y": y - window.y}
+        values: dict[str, Any] = _point_in(window, x, y)
         values |= {"button": button, "count": count}
         if step.get("with"):
             values["modifier"] = _split(step["with"])[0]
@@ -151,8 +190,8 @@ class Hand:
         (x1, y1), (x2, y2) = path
         window = self._at(x1, y1)
         ms = round(step.get("ms", 500))
-        values: dict[str, Any] = {"from_x": x1 - window.x, "from_y": y1 - window.y}
-        values |= {"to_x": x2 - window.x, "to_y": y2 - window.y, "button": button}
+        values: dict[str, Any] = _point_in(window, x1, y1, "from_")
+        values |= {**_point_in(window, x2, y2, "to_"), "button": button}
         values |= {"duration_ms": ms, "steps": min(200, max(2, ms // 16))}
         if step.get("with"):
             values["modifier"] = _split(step["with"])[0]
@@ -162,7 +201,7 @@ class Hand:
     async def _scroll(self, step: dict[str, Any]) -> None:
         x, y = self._point(step, self._middle())
         window = self._at(x, y)
-        at = {"x": x - window.x, "y": y - window.y}
+        at = _point_in(window, x, y)
         for amount, back, on in (
             (step.get("dy", 0), "up", "down"),
             (step.get("dx", 0), "left", "right"),
@@ -184,7 +223,10 @@ class Hand:
                 raise HandError("stopped")
             await self._act("key", "press_key", self._active(), **values)
 
-    async def _act(self, kind: str, tool: str, window: OwnWindow, **values) -> None:
+    async def _act(self, kind: str, tool: str, window: DeskWindow, **values) -> None:
+        if self._user.works_in(window.id):
+            raise UserWorksError(window.title)
+        self._at_work = window
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
         self._fresh.clear()
@@ -197,7 +239,7 @@ class Hand:
             raise HandError(UNCLEAR)
 
     async def _came_through(
-        self, window: OwnWindow, before: list, shown: Image.Image | None
+        self, window: DeskWindow, before: list, shown: Image.Image | None
     ) -> bool:
         """Whether the screen shows that an action worked that the driver lost."""
         until = asyncio.get_running_loop().time() + CLEAR_WITHIN_S
@@ -227,6 +269,8 @@ class Hand:
             # a program busy with its dialog gives none; the last one is still right
             picture = picture or self._pictures.get(window.id)
             if picture is not None:
+                if window.scale != 1:
+                    picture = picture.resize((window.width, window.height))
                 image.paste(picture, (window.x, window.y))
         ids = {window.id for window in there}
         self._pictures = {k: v for k, v in self._pictures.items() if k in ids}
@@ -245,31 +289,32 @@ class Hand:
                 **{"x": window.x, "y": window.y},
                 **{"width": window.width, "height": window.height},
                 "active": active is not None and window.id == active.id,
+                "users": window.users,
             }
             for window in self._desk.windows()
             if window.title
         ]
 
-    def _choose(self, window: OwnWindow) -> None:
+    def _choose(self, window: DeskWindow) -> None:
         self._chosen = window.id
         self._there_then = {there.id for there in self._desk.windows()}
         self._desk.raise_up(window.id)
 
-    def _active(self) -> OwnWindow:
+    def _active(self) -> DeskWindow:
         """The window that gets the keys."""
         window = self._active_of(self._desk.windows())
         if window is None:
             raise HandError(NOTHING_OPEN)
         return window
 
-    def _active_of(self, windows: list[OwnWindow]) -> OwnWindow | None:
+    def _active_of(self, windows: list[DeskWindow]) -> DeskWindow | None:
         """The newest since the last click, else the clicked one, else the top one."""
         listening = [window for window in windows if window.title and window.enabled]
         new = [window for window in listening if window.id not in self._there_then]
         clicked = [window for window in listening if window.id == self._chosen]
         return next(reversed(new or clicked or listening), None)
 
-    def _at(self, x: float, y: float) -> OwnWindow:
+    def _at(self, x: float, y: float) -> DeskWindow:
         windows = self._desk.windows()
         for window in reversed(windows):
             if window.holds(x, y):
@@ -293,9 +338,20 @@ class Hand:
 
 
 NOTHING_OPEN = (
-    "no program is open here; a `run` step opens one, and only programs that are "
-    "opened there can be used"
+    "no program is open here; a `run` step opens one, and computer_look with `window` "
+    "shows one that the user has open"
 )
+
+
+def _named(window: DeskWindow) -> dict[str, Any]:
+    return {"title": window.title, "users": window.users}
+
+
+def _point_in(
+    window: DeskWindow, x: float, y: float, prefix: str = ""
+) -> dict[str, float]:
+    inner_x, inner_y = window.inside(x, y)
+    return {f"{prefix}x": inner_x, f"{prefix}y": inner_y}
 
 
 def _why(kind: str, said: Answer) -> str:

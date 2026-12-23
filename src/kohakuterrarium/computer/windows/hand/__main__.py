@@ -9,10 +9,20 @@ import threading
 from typing import Any
 
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
-from kohakuterrarium.computer.windows.hand.desk import FrontGuard, OwnDesk
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from kohakuterrarium.computer.windows.hand.driver import Driver
-from kohakuterrarium.computer.windows.hand.hand import Hand, HandError
+from kohakuterrarium.computer.windows.hand.hand import (
+    Hand,
+    HandError,
+    UserWorksError,
+)
+from kohakuterrarium.computer.windows.hand.leaving import close_programs
 from kohakuterrarium.computer.windows.hand.scripts import run_script
+from kohakuterrarium.computer.windows.hand.user import (
+    FrontGuard,
+    UserWatch,
+    keep_looking,
+)
 
 
 def _read(
@@ -32,6 +42,8 @@ def _read(
 async def _answered(hand: Hand, request: dict[str, Any]) -> dict[str, Any]:
     try:
         said = await hand.answer(request)
+    except UserWorksError as exc:
+        return {"busy": exc.title}
     except HandError as exc:
         return {"error": str(exc)}
     except Exception as exc:
@@ -45,20 +57,31 @@ async def main() -> None:
     answers = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
     # nothing else may write between the answers
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    # meant for this process alone, not for what a script starts
+    os.environ.pop("__PYVENV_LAUNCHER__", None)
     api = WindowsApi()
     api.bind_children()
     driver = await Driver.start()
     stop, requests = threading.Event(), asyncio.Queue()
-    hand = Hand(OwnDesk(api), driver, run_script, stop)
-    FrontGuard(api).start()
+    desk, user = WindowsDesk(api), UserWatch(api)
+    hand = Hand(desk, user, driver, run_script, stop)
+    keep_looking(FrontGuard(api, desk.belongs).look, user.look)
     reader = (asyncio.get_running_loop(), requests, stop)
     threading.Thread(target=_read, args=reader, daemon=True).start()
+    left = None
     while (request := await requests.get()) is not None:
         if request["op"] == "ready":
             stop.clear()
-        answer = {"id": request["id"], **await _answered(hand, request)}
+        if request["op"] == "finish":
+            left = await asyncio.to_thread(close_programs, api, desk)
+            said = {"left": left}
+        else:
+            said = await _answered(hand, request)
+        answer = {"id": request["id"], **said}
         answers.write(json.dumps(answer) + "\n")
         answers.flush()
+    if left is None:
+        close_programs(api, desk)
 
 
 if __name__ == "__main__":

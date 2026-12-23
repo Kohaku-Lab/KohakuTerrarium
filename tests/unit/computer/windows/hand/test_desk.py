@@ -2,7 +2,7 @@
 
 import pytest
 
-from kohakuterrarium.computer.windows.hand.desk import FrontGuard, OwnDesk
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
 from tests.helpers.fake_windows import USERS, FakeApi
 
 
@@ -16,14 +16,14 @@ def api():
 
 def test_only_programs_of_the_desk_are_there(api):
     api.open(2, "Paint", (150, 80, 400, 300))
-    (window,) = OwnDesk(api).windows()
+    (window,) = WindowsDesk(api).windows()
     # counted from the corner of the desk, not of the monitor
     assert (window.title, window.x, window.y) == ("Paint", 50, 30)
 
 
 def test_a_new_window_goes_behind_the_users_and_into_the_desk(api):
     api.open(2, "Paint", (2000, -90, 5000, 300))
-    desk = OwnDesk(api)
+    desk = WindowsDesk(api)
     desk.windows()
     assert api.order == [1, 2] and api.front_window == 1
     assert api.there[2].box == (100, 50, 1000, 300)
@@ -33,7 +33,7 @@ def test_a_new_window_goes_behind_the_users_and_into_the_desk(api):
 
 
 def test_the_order_is_the_creatures_and_a_dialog_stays_on_its_window(api):
-    desk = OwnDesk(api)
+    desk = WindowsDesk(api)
     api.open(2, "Paint", (100, 50, 400, 300))
     api.open(3, "Notes", (100, 50, 400, 300))
     assert [w.id for w in desk.windows()] == [2, 3]
@@ -48,7 +48,7 @@ def test_the_order_is_the_creatures_and_a_dialog_stays_on_its_window(api):
 
 
 def test_a_minimised_window_can_be_seen_again(api):
-    desk = OwnDesk(api)
+    desk = WindowsDesk(api)
     api.open(2, "Paint", (100, 50, 400, 300))
     desk.windows()
     api.there[2].minimised = True
@@ -56,21 +56,25 @@ def test_a_minimised_window_can_be_seen_again(api):
     assert not api.there[2].minimised and api.order[-1] == 2
 
 
-def test_the_front_goes_back_to_the_user_unless_they_took_it(api):
-    guard = FrontGuard(api)
-    api.open(2, "Paint", (100, 50, 400, 300))
-    api.front_window = 2
-    assert guard.look() and api.front_window == 1
-    # a click of the user on the window is their own wish
-    api.front_window, api.idle = 2, 20
-    assert not guard.look() and api.front_window == 2
+def test_a_window_of_the_user_is_drawn_smaller_and_never_moved(api):
+    api.open(2, "Paint", (150, 80, 400, 300))
+    api.open(5, "Krita", (1000, 0, 2000, 1000), USERS, minimised=True)
+    api.open(6, "Brushes", (1500, 100, 200, 100), USERS, owner=5)
+    api.open(7, "Program Manager", (0, 0, 9, 9), USERS, furniture=True)
+    desk = WindowsDesk(api)
+    assert desk.others() == [(5, "Krita"), (1, "Bank")]
+    assert [window.id for window in desk.windows()] == [2]
 
-
-def test_the_front_that_is_given_back_is_the_users_latest(api):
-    guard = FrontGuard(api)
-    api.open(5, "Mail", (0, 0, 10, 10), USERS)
-    api.front_window = 5
-    assert not guard.look()
-    api.open(2, "Paint", (100, 50, 400, 300))
-    api.front_window = 2
-    assert guard.look() and api.front_window == 5
+    desk.take_in(5)
+    assert desk.others() == [(1, "Bank")]
+    paint, krita, brushes = desk.windows()
+    assert not paint.users and krita.users and brushes.users
+    # half as large, as the desk is 1000 pixels wide
+    assert (krita.x, krita.y, krita.width, krita.height) == (0, 0, 1000, 500)
+    assert (brushes.x, brushes.y, brushes.width) == (250, 50, 100)
+    assert krita.inside(500, 250) == (1000, 500)
+    assert api.there[5].box == (1000, 0, 2000, 1000)
+    # once the user puts it away, it is away
+    api.there[5].minimised = True
+    assert 5 not in [window.id for window in desk.windows()]
+    assert api.there[5].minimised

@@ -89,7 +89,16 @@ lines as the hand of a Linux screen. The screen is a part of the first monitor, 
 picture is put together from the windows of the desk alone.
 
 - **Whose windows.** The hand is in a Windows job with everything it starts. A window
-  belongs to the desk when its process is in the job, and the programs end with the hand.
+  belongs to the desk when its process is in the job, or when it is one of the user's
+  that `computer_look` was asked for by title. The user's are never moved; they are drawn
+  on the desk, smaller when they do not fit.
+- **Beside the user.** `hand/user.py` tells typing and clicks from the time of the last
+  input, the pointer, the mouse button and the front window, without hooks and without
+  reading a key. A step for the window the user works in is not done; `steps/beside.py`
+  asks again until they have stopped for two seconds.
+- **The end.** `hand/leaving.py` asks its own windows to close. One that stays open, as
+  it asks about unsaved work, is let go of the job and its task bar button flashes; the
+  other programs end with the hand. It runs also when KT itself ends.
 - **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
   them lie behind the user's.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a

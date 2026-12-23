@@ -7,8 +7,13 @@ import pytest
 from PIL import Image
 
 from kohakuterrarium.computer.windows.hand import hand as module
-from kohakuterrarium.computer.windows.hand.desk import OwnDesk
-from kohakuterrarium.computer.windows.hand.hand import Hand, HandError
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+from kohakuterrarium.computer.windows.hand.hand import (
+    Hand,
+    HandError,
+    UserWorksError,
+)
+from kohakuterrarium.computer.windows.hand.user import UserWatch
 from tests.helpers.fake_windows import LOST, REFUSED, USERS, FakeApi, FakeDriver
 
 
@@ -35,7 +40,9 @@ def hand(api, driver):
         ran.append(args)
         return {"exit": 0, "text": "", "cut": False}
 
-    hand = Hand(OwnDesk(api), driver, script, threading.Event())
+    user = UserWatch(api)
+    hand = Hand(WindowsDesk(api), user, driver, script, threading.Event())
+    hand.user = user
     hand.ran = ran
     return hand
 
@@ -199,3 +206,42 @@ async def test_a_script_runs_in_the_folder_and_lists_have_no_name(hand, api):
     api.open(4, "", (200, 100, 60, 90))
     listed = (await hand.answer({"op": "windows"}))["windows"]
     assert [window["title"] for window in listed] == ["Paint"]
+
+
+async def test_a_window_of_the_user_is_used_when_it_is_shown(hand, api, driver):
+    api.open(5, "Heart - Krita", (0, 0, 2000, 1000), USERS, "green")
+    assert (await hand.answer({"op": "others"}))["titles"] == ["Heart - Krita", "Bank"]
+    with pytest.raises(HandError):
+        await step(hand, do="click", x=900, y=600)
+    found = await hand.answer({"op": "show", "title": "krita"})
+    assert found == {"found": {"title": "Heart - Krita", "users": True}}
+    said = await hand.answer(
+        {"op": "step", "step": {"do": "drag", "path": [(10, 10), (500, 250)]}}
+    )
+    assert said["window"] == {"title": "Heart - Krita", "users": True}
+    values = driver.told[-1][2]
+    assert driver.told[-1][1] == 5
+    assert (values["from_x"], values["to_x"], values["to_y"]) == (20, 1000, 500)
+    # the green window lies over the desk, half its size
+    image = await picture(hand)
+    assert image.getpixel((990, 490)) == (0, 128, 0)
+    assert image.getpixel((990, 510)) == module.BACKGROUND
+    assert await hand.answer({"op": "show", "title": "paint"}) == {
+        "found": {"title": "Paint", "users": False}
+    }
+    assert (await picture(hand)).getpixel((60, 40)) == (0, 0, 255)
+    assert await hand.answer({"op": "show", "title": "nothing"}) == {"found": None}
+
+
+async def test_nothing_is_done_while_the_user_works_in_that_window(hand, api, driver):
+    api.front_window, api.idle = 2, 5
+    hand.user.look()
+    for values in ({"do": "click", "x": 60, "y": 40}, {"do": "type", "text": "a"}):
+        with pytest.raises(UserWorksError) as fault:
+            await step(hand, **values)
+        assert fault.value.title == "Paint"
+    assert driver.told == []
+    api.front_window, api.idle = 1, 6
+    hand.user.look()
+    await step(hand, do="click", x=60, y=40)
+    assert len(driver.told) == 1

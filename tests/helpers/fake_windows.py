@@ -23,6 +23,9 @@ class FakeWindow:
     owner: int = 0
     enabled: bool = True
     minimised: bool = False
+    # asks about unsaved work instead of closing
+    unsaved: bool = False
+    furniture: bool = False
 
 
 @dataclass
@@ -34,6 +37,11 @@ class FakeApi:
     order: list[int] = field(default_factory=list)
     front_window: int = 0
     idle: int = 60_000
+    pointer_at: tuple[int, int] = (0, 0)
+    button: bool = False
+    running: dict[int, int] = field(default_factory=lambda: {OURS: 1})
+    bound: bool = True
+    flashed: list[int] = field(default_factory=list)
 
     def open(self, window: int, *args: Any, **values: Any) -> FakeWindow:
         self.there[window] = FakeWindow(*args, **values)
@@ -45,7 +53,42 @@ class FakeApi:
         self.order.remove(window)
 
     def children(self):
-        return {OURS}
+        return set(self.running)
+
+    def unbind_children(self):
+        self.bound = False
+
+    def parents(self):
+        return {**self.running, USERS: 1}
+
+    def end(self, process):
+        del self.running[process]
+
+    def main_of(self, window):
+        while window in self.there and (owner := self.there[window].owner):
+            window = owner
+        return window
+
+    def is_furniture(self, window):
+        return self.there[window].furniture
+
+    def ask_to_close(self, window):
+        if self.there[window].unsaved:
+            self.open(window + 900, "Save changes?", (0, 0, 9, 9), owner=window)
+        else:
+            self.close(window)
+
+    def flash(self, window):
+        self.flashed.append(window)
+
+    def pointer(self):
+        return self.pointer_at
+
+    def button_is_down(self):
+        return self.button
+
+    def last_input(self):
+        return -self.idle
 
     def windows(self):
         return iter(list(self.order))
@@ -102,7 +145,7 @@ class FakeDriver:
     silent: set[int] = field(default_factory=set)
 
     async def act(self, tool, process, window, **values):
-        assert self.api.process_of(window) == process == OURS
+        assert self.api.process_of(window) == process
         self.told.append((tool, window, values))
         if tool in self.on:
             self.on[tool]()
@@ -110,7 +153,7 @@ class FakeDriver:
         return self.says.get(tool, Answer(True))
 
     async def picture(self, process, window):
-        assert process == OURS
+        assert self.api.process_of(window) == process
         if window in self.silent:
             return None
         there = self.api.there[window]
