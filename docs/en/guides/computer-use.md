@@ -39,6 +39,7 @@ creature has them.
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
 | Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 2.5 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
+| Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.1 GB |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
 All but the last are set up by a button on the page. On the Linux desktops the creature
@@ -64,6 +65,27 @@ the programs are downloaded after you accept it.
   the services of this computer and the devices of your network, as a container does.
 - **Memory:** a running phone takes 1.5 to 3 GB.
 
+### Windows programs in the background
+
+The creature opens programs of your Windows with a script. Their windows open behind
+yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
+keys directly. Your mouse, your keyboard and the window you are in stay yours.
+
+| Works | Mostly does not work |
+| --- | --- |
+| Clicks, straight drags, typing, single keys | Shortcuts with Ctrl or Alt, the mouse wheel, menus |
+| Dialogs, buttons, tool bars | Curved drags in one stroke, reading words out of the picture |
+
+When something does not get through, the creature is told so and what to use instead.
+
+- **Its own programs only.** It sees and uses the windows it opened itself, never those
+  you have open. A program that hands over to one that already runs, as many browsers and
+  apps from the Store do, opens in yours; the creature cannot use that window.
+- **Your files.** Programs there reach your files and your network, as in a terminal.
+- **Nothing is kept.** When the session stops, the programs are closed. What was not saved
+  is lost.
+- **Your windows.** You see its windows on the task bar and can use them yourself.
+
 The second screen on Linux is not apart: programs there reach your files, as in a
 terminal, and it cannot be kept from the network.
 
@@ -79,7 +101,7 @@ the settings:
 plugins:
   - name: computer
     options:
-      places: [linux.docker]     # or linux.wsl, linux.direct, android
+      places: [linux.docker]     # or linux.wsl, linux.direct, android, windows.background
 ```
 
 ## Watch and take over
