@@ -33,6 +33,7 @@ class RunKey:
         return None if line is None else re.findall(r'"([^"]+)"', line)
 
     def write(self, name: str, command: list[str]) -> None:
+        """Add or replace one entry, also when the user had switched it off."""
         line = " ".join(f'"{part}"' for part in command)
         if len(line) > LONGEST_COMMAND:
             raise OSError(
@@ -43,12 +44,11 @@ class RunKey:
             winreg.HKEY_CURRENT_USER, _RUN, 0, winreg.KEY_SET_VALUE
         ) as key:
             winreg.SetValueEx(key, name, 0, winreg.REG_SZ, line)
+        self._delete(_SWITCHED_OFF, name)
 
     def remove(self, name: str) -> None:
-        with winreg.OpenKey(
-            winreg.HKEY_CURRENT_USER, _RUN, 0, winreg.KEY_SET_VALUE
-        ) as key:
-            winreg.DeleteValue(key, name)
+        self._delete(_RUN, name)
+        self._delete(_SWITCHED_OFF, name)
 
     def names(self) -> list[str]:
         """The entries of all workers of this user."""
@@ -64,6 +64,16 @@ class RunKey:
         """Whether the user switched the entry off among the startup apps of Windows."""
         state = self._value(_SWITCHED_OFF, name)
         return bool(state) and state[0] % 2 == 1
+
+    @staticmethod
+    def _delete(path: str, name: str) -> None:
+        try:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER, path, 0, winreg.KEY_SET_VALUE
+            ) as key:
+                winreg.DeleteValue(key, name)
+        except FileNotFoundError:
+            pass
 
     @staticmethod
     def _value(path: str, name: str):
@@ -100,7 +110,7 @@ class LaunchAgents:
         path.write_bytes(plistlib.dumps(agent))
 
     def remove(self, name: str) -> None:
-        self._file(name).unlink()
+        self._file(name).unlink(missing_ok=True)
 
     def names(self) -> list[str]:
         """The entries of all workers of this user."""

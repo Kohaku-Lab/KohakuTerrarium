@@ -39,7 +39,7 @@ constants, its handler in a module here, and one line in `COMMANDS`.
 | `mcp/`           | `kt mcp serve` / `setup`                                                                                                 |
 | `link.py`        | `kt link invite` / `list` / `remove`, for a session or the whole KT; every other word goes to the `kt-link` client (`link/client.py`)                   |
 | `service.py`     | Multi-node service runner (+ `lab_client.py`)                                                                            |
-| `at_login/`      | `kt lab-client --at-login`: a worker that starts when its user logs in: what the system starts (`entries.py`), on / off / status (`worker.py`), and the process that keeps it running, copied into the worker's folder (`keeper.py`) |
+| `login_service.py` | `kt service --client` on Windows and macOS: workers that start at login (`serving/at_login/`) |
 | `self_update.py` | Launcher-managed self-update                                                                                             |
 | `self_uninstall.py` | `kt self-uninstall`: remove the commands and the runtime the one-line installer put here |
 | `version.py`     | `kt --version` report (Python, git, platform, install source)                                                            |

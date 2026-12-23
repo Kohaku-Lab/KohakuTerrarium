@@ -1393,8 +1393,6 @@ export default {
   "cluster.wizard.copyFailed": "クリップボードを使えません。コマンドを手でコピーしてください。",
   "cluster.wizard.runHint":
     "ワーカーで実行してください。ワーカーは自分の ~/.kohakuterrarium を使い、準備ができると接続します。",
-  "cluster.wizard.atLogin":
-    "そのコンピューターにログインするたびにワーカーを自動で起動するには、同じコマンドの最後に --at-login on を付けてもう一度実行します（Windows、macOS）。Linux では kt service install --client を使います。",
 
   "common.back": "戻る",
   "resumeImages.title": "過去の画像を読み込めません",

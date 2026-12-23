@@ -2,6 +2,9 @@
 
 import argparse
 
+_NAME = "for --client: the worker's name (systemd: worker-1 when not given)"
+_SERVICE_HOME = "config folder; for --client the parent of the workers' folders"
+
 
 def _worker_options(parser: argparse.ArgumentParser) -> None:
     """Register Lab worker options on a parser."""
@@ -48,17 +51,6 @@ def _worker_options(parser: argparse.ArgumentParser) -> None:
         "--session-dir",
         default="",
         help=("override where session files live; defaults to " "<home-dir>/sessions"),
-    )
-    parser.add_argument(
-        "--at-login",
-        nargs="?",
-        const="status",
-        choices=("on", "off", "status"),
-        help=(
-            "start this worker by itself whenever you log in (Windows, macOS): 'on' "
-            "keeps the settings in <home-dir>/client.yaml, 'off' removes the start, "
-            "no value says how it stands"
-        ),
     )
 
 
@@ -134,19 +126,19 @@ def add_service_subparser(subparsers) -> None:
     """Register ``kt service`` and its subcommands."""
     service = subparsers.add_parser(
         "service",
-        help="Manage systemd units for the lab host / lab client",
+        help="Keep the lab host / a lab client running after a restart",
         description=(
-            "Install, uninstall, or inspect systemd units for the "
-            "KohakuTerrarium lab host, lab clients, or the all-in-one "
-            "setup.  Linux only — use the Docker images on Windows / macOS."
+            "Linux: install, uninstall, or inspect systemd units for the "
+            "KohakuTerrarium lab host, lab clients, or the all-in-one setup. "
+            "Windows and macOS: --client, a worker that starts when you log in."
         ),
     )
     service_sub = service.add_subparsers(dest="service_command", required=True)
 
-    inst = service_sub.add_parser("install", help="Render + install a unit")
+    inst = service_sub.add_parser("install", help="Install a unit or a worker")
     _add_role_flags(inst)
-    inst.add_argument("--name", default="worker-1", help="for --client: instance name")
-    inst.add_argument("--home-dir", default="", help="WorkingDirectory + KT_CONFIG_DIR")
+    inst.add_argument("--name", help=_NAME)
+    inst.add_argument("--home-dir", default="", help=_SERVICE_HOME)
     inst.add_argument("--host-url", default="", help="for --client: lab WS URL")
     inst.add_argument("--host-token", default="", help="shared token")
     inst.add_argument("--http-port", type=int, default=0, help="for --host: HTTP port")
@@ -160,21 +152,19 @@ def add_service_subparser(subparsers) -> None:
         help="render to CWD without writing to /etc/systemd/system/",
     )
 
-    uninst = service_sub.add_parser("uninstall", help="Disable + remove a unit")
+    uninst = service_sub.add_parser("uninstall", help="Stop and remove it")
     _add_role_flags(uninst)
-    uninst.add_argument(
-        "--name", default="worker-1", help="for --client: instance name"
-    )
+    uninst.add_argument("--name", help=_NAME)
 
-    status = service_sub.add_parser("status", help="systemctl status wrapper")
+    status = service_sub.add_parser("status", help="Whether it is installed and runs")
     _add_role_flags(status)
-    status.add_argument(
-        "--name", default="worker-1", help="for --client: instance name"
-    )
+    status.add_argument("--name", help=_NAME)
 
-    edit = service_sub.add_parser("edit", help="systemctl edit (overlay)")
+    edit = service_sub.add_parser(
+        "edit", help="systemctl edit (overlay); Windows, macOS: where the settings are"
+    )
     _add_role_flags(edit)
-    edit.add_argument("--name", default="worker-1", help="for --client: instance name")
+    edit.add_argument("--name", help=_NAME)
 
 
 def _add_role_flags(parser: argparse.ArgumentParser) -> None:
@@ -192,7 +182,7 @@ def _add_role_flags(parser: argparse.ArgumentParser) -> None:
         dest="role",
         action="store_const",
         const="client",
-        help="lab-client unit (kohakuterrarium-client@<name>.service)",
+        help="a worker (systemd: kohakuterrarium-client@<name>.service)",
     )
     group.add_argument(
         "--all",
