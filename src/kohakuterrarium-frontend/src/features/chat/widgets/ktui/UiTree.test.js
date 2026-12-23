@@ -77,6 +77,26 @@ function host() {
   return { send: vi.fn(), setState: vi.fn(), close: vi.fn(), openInCanvas: vi.fn(), theme: {} }
 }
 
+it("says when the buttons that send can be used again, and leaves the others working", async () => {
+  const h = { ...host(), awayAt: "desk" }
+  const { wrapper } = mountTree(widget(), h)
+  const [more, send] = wrapper.findAll('[data-test="ktui-button"]')
+  expect(wrapper.text().split("can be answered once desk is back")).toHaveLength(2)
+  expect(send.attributes("disabled")).toBeDefined()
+  expect(wrapper.get('[data-test="ktui-submit"]').attributes("disabled")).toBeDefined()
+  await wrapper.get("form").trigger("submit")
+  expect(h.send).not.toHaveBeenCalled()
+  await more.trigger("click")
+  expect(h.setState).toHaveBeenCalledWith({ tip: 10 })
+
+  const only = widget({ spec: { version: 1, root: { type: "text", value: "a table" } } })
+  expect(mountTree(only, h).wrapper.text()).toBe("a table")
+  await wrapper.setProps({ host: { ...h, awayAt: "" } })
+  expect(wrapper.text()).not.toContain("once desk is back")
+  await wrapper.get("form").trigger("submit")
+  expect(h.send).toHaveBeenCalledWith("note", expect.any(Object))
+})
+
 function mountTree(w = widget(), h = host()) {
   return { wrapper: mount(UiTree, { props: { widget: w, host: h } }), h }
 }
