@@ -7,9 +7,9 @@
       <div class="min-w-0 flex-1">
         <div class="text-[13px] text-warm-800 dark:text-warm-100 truncate font-medium">{{ j.name }}</div>
         <div class="text-[11px] text-warm-400 truncate">
-          {{ j.type === "subagent" ? t("widget.jobs.subagent") : t("widget.jobs.tool") }}<template v-if="j.tab"> · {{ tabLabel(j.tab, ctx.chat._rootSourceName) }}</template> · <span class="font-mono">{{ elapsed(j) }}</span
-          ><template v-if="j.waitingFor"> · {{ waitingText(j, say) }}</template>
+          {{ j.type === "subagent" ? t("widget.jobs.subagent") : t("widget.jobs.tool") }}<template v-if="j.tab"> · {{ tabLabel(j.tab, ctx.chat._rootSourceName) }}</template> · <span class="font-mono">{{ elapsed(j) }}</span>
         </div>
+        <WaitingLine :job-id="j.id" class="mt-0.5" />
       </div>
       <button v-if="j.type === 'subagent'" class="h-6 px-2 rounded text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" @click="view(j)">{{ t("widget.jobs.view") }}</button>
       <span v-if="j.cancelling" class="text-[11px] text-warm-400 shrink-0">{{ t("widget.jobs.cancelling") }}</span>
@@ -21,21 +21,19 @@
 <script setup>
 import { computed } from "vue"
 
+import WaitingLine from "@/components/chat/WaitingLine.vue"
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { jobRows } from "@/components/session-v2/model/status/statusModel"
 import { useStopJob } from "@/components/session-v2/model/status/useStopJob"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { elapsedLabel } from "@/components/session-v2/model/widgets/widgetData"
-import { useI18n } from "@/utils/i18n"
-import { waitingText } from "@/utils/jobWaiting"
 
 /** Running tools and sub-agents of the session with elapsed time; stop one, or open a sub-agent beside the chat. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
-const { t: say } = useI18n()
 const { error, stop, ownerOf } = useStopJob(ctx)
 
 const rows = computed(() => jobRows(ctx.chat.runningJobs || {}))

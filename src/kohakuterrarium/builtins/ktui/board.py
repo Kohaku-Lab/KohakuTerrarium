@@ -165,12 +165,19 @@ class Board:
             shell.app.notify("that job already finished", "info")
             return
         actions = [{"id": "stop", "label": "Stop"}]
+        holder = job.holder
+        if holder:
+            actions.insert(0, {"id": "holder", "label": "Stop what it waits for"})
         if not job.background:
             actions.append({"id": "background", "label": "Move to background"})
         actions.append({"id": "back", "label": "Back"})
         body = f"`{job.detail}`\n\n{entry.view.name} · running {duration(time.monotonic() - job.started)}"
+        if holder:
+            body += f"\n\n{job.where}"
         choice = await shell.panel(Card(title=job.name, body=body, actions=actions))
         match choice:
+            case "holder":
+                entry.agent._cancel_job(holder, entry.view.job_name(holder))
             case "stop":
                 entry.agent._cancel_job(job_id, job.name)
             case "background":
