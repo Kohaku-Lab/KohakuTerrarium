@@ -39,7 +39,9 @@ subagents:
 
 這些限制是上限，不是目標。部分完成或受阻的報告必須寫明缺少的上下文、未檢查的範圍與下一個有用的檢查。執行成功表示代理正常返回，不代表它的發現已完整覆蓋。
 
-### 覆寫限制或模型
+### 覆寫提示詞、限制或模型
+
+條目上寫出的每個欄位會取代 preset 的同一欄位，其餘保持不變。
 
 ```yaml
 subagents:
@@ -54,6 +56,19 @@ subagents:
           turn_budget: [10, 16]
           tool_call_budget: [30, 50]
 ```
+
+```yaml
+subagents:
+  - name: critic
+    type: builtin
+    extra_prompt: "End with PASS or FAIL."   # 加在 preset 的文字後面
+  - name: explore
+    type: builtin
+    system_prompt: "Answer from the tests only."   # 或 prompt_file：取代它
+    tools: [glob, grep, read]
+```
+
+`kt doctor <creature>` 會寫明沒有意義的欄位。
 
 `plugins` 清單會取代 preset 的清單。同時使用硬性的模型呼叫預算與 `max_turns` 時，請在兩者之間留下報告的餘裕。`timeout` 限制整次執行的時間，不含執行等待人回答的時間。預算外掛目前的 `walltime_budget` 量的是 LLM 呼叫前後的時間，不是包含工具的總經過時間；不要把它當成整次執行的計時器。
 
@@ -132,7 +147,7 @@ subagents:
           tool_call_budget: [24, 40]
 ```
 
-內聯條目支援 `SubAgentConfig` 的欄位，例如提示詞、工具、輸出路由、模型、外掛、壓縮、`max_turns` 與 `timeout`。執行期預算軸寫在 budget 外掛的 `options` 底下，不是直接寫在 `SubAgentConfig` 上。應用需要共用 Python 定義時，使用以模組提供的設定。
+內聯條目支援 `SubAgentConfig` 的欄位，例如提示詞、工具、模型、外掛、壓縮、`max_turns` 與 `timeout`。執行期預算軸寫在 budget 外掛的 `options` 底下，不是直接寫在 `SubAgentConfig` 上。應用需要共用 Python 定義時，使用以模組提供的設定。
 
 ## 父代理的策略
 
