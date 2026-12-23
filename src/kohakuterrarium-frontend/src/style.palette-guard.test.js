@@ -139,7 +139,7 @@ describe("palette guard", () => {
     expect(read("style.css")).toContain("--el-color-success: var(--kg-mark-sage)")
     const line = read("features/chat/message/row/chat-transcript-section.css")
     expect(line).toMatch(
-      /\.kt-transcript-processing \{[^}]*--kt-color-amber[^}]*color: var\(--kt-attention\)/,
+      /\.kt-transcript-processing__dot \{[^}]*background: var\(--kg-mark-amber\)/,
     )
     expect(read("features/chat/message/row/conversation-message.css")).toMatch(
       /--kt-conversation-attention: var\(--kt-color-amber/,

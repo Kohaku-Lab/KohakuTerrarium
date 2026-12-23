@@ -2,7 +2,7 @@
   <AppSheet v-if="!anchor" :title="mine ? t('room.you') : row.sender" test-id="room-message-sheet" @close="room.closeMenu()" @back="room.closeMenu()">
     <div class="room-said" data-test="room-said">
       <time>{{ momentOf(row, locale) }}</time>
-      <p>{{ readableOf(row) }}</p>
+      <MarkdownRenderer class="room-said__text" :content="inLanguage(readableOf(row), t)" breaks :origin="origin" />
     </div>
     <button v-for="action in actions" :key="action.id" type="button" class="w-full min-h-[50px] flex items-center gap-3 px-4 border-0 bg-transparent text-left text-[15.5px] text-warm-800 dark:text-warm-100 active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`room-act-${action.id}`" @click="run(action)">
       <span :class="action.icon" class="w-5 text-center text-lg text-warm-500 shrink-0">{{ action.sign }}</span
@@ -24,8 +24,9 @@ import { computed, ref } from "vue"
 
 import { useFloatingMenu } from "@/design/menu/useFloatingMenu"
 import AppSheet from "@/design/sheet/AppSheet.vue"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useRoom } from "@/features/room/model/room"
-import { isMine, momentOf, readableOf } from "@/features/room/model/rows"
+import { inLanguage, isMine, momentOf, readableOf } from "@/features/room/model/rows"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -33,6 +34,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 const t = useV2T()
 const { locale } = useI18n()
 const room = useRoom()
+const origin = window.location.origin
 const row = room.menu.value.row
 const anchor = room.menu.value.anchor
 const mine = isMine(row)
@@ -62,10 +64,8 @@ function run(action) {
   color: var(--kg-muted);
   font-size: 0.8125rem;
 }
-.room-said p {
-  margin: 0.25rem 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.room-said__text {
+  margin-top: 0.25rem;
   user-select: text;
   -webkit-user-select: text;
 }

@@ -149,7 +149,7 @@ With [`node.process: separate`](../reference/configuration.md#node-process-nodej
 - **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
 - **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
 
-`~/.kohakuterrarium/logs/kt.log` has the exit code of a process that ended.
+The log file of the server, in `~/.kohakuterrarium/logs/`, has the exit code of a process that ended. Old log files are [deleted after 30 days](../reference/configuration.md#log-files-logsjson).
 
 ## Troubleshooting
 

@@ -4,6 +4,7 @@ import {
   clockOf,
   copyableOf,
   findRow,
+  inLanguage,
   isMine,
   momentOf,
   opensRun,
@@ -92,6 +93,23 @@ describe("rows of a channel", () => {
     const only = "<ui>\n<button>Go</button>\n</ui>"
     expect(says(only)).toBe("[inline UI]")
     expect(copyableOf({ content: only })).toBe(only)
+  })
+
+  it("quote what a table, list or link says, and name parts in the user's language", () => {
+    const line = (content) => quoteOf({ content }).text
+    expect(
+      line("## Plan\n\n| Line | Stops |\n|---|:--|\n| North | 6 |\n\nSee [spec](https://e.org)."),
+    ).toBe("Plan Line Stops North 6 See spec.")
+    // The server's quote is already one line, cut anywhere.
+    expect(line("Plan: | Line | Stops | |---|--")).toBe("Plan: Line Stops")
+    expect(line("- [x] done\n- [ ] open")).toBe("done open")
+    expect(line("a | b in #design, 3 > 2")).toBe("a | b in #design, 3 > 2")
+    expect(line("> so be it\n\nyes: a || b || c")).toBe("so be it yes: a || b || c")
+    const t = (key) =>
+      ({ "room.part.ui": "UI", "room.part.image": "Bild", "room.part.file": "Datei" })[key]
+    expect(inLanguage("Go: [inline UI] [image map.png] [file: a.md] [image] [x]", t)).toBe(
+      "Go: [UI] [Bild map.png] [Datei a.md] [Bild] [x]",
+    )
   })
 
   it("are found by the id answers name, old ones by the page's", () => {

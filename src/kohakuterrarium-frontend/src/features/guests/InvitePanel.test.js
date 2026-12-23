@@ -102,8 +102,7 @@ describe("InvitePanel", () => {
       expires_at: 1000,
     })
     const wrapper = mount(InvitePanel)
-    // Its words are about the session an agent joins.
-    expect(wrapper.find('[data-test="invite-intro"]').exists()).toBe(false)
+    expect(by(wrapper, "invite-intro").text()).toContain("manages KT")
     await flushPromises()
     expect(wrapper.findAll('input[type="radio"]')).toHaveLength(0)
     await by(wrapper, "invite-create").trigger("click")

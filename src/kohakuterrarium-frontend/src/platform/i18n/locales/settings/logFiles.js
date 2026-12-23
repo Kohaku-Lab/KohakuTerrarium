@@ -1,0 +1,45 @@
+// Texts about how long log files are kept.
+export default {
+  en: {
+    "settings.logs.title": "Log files",
+    "settings.logs.keep": "Delete after days",
+    "settings.logs.hint":
+      "KohakuTerrarium deletes its own log files this long after their last line. Sessions are not touched. 0 keeps all.",
+    "settings.logs.all": "All log files are kept",
+  },
+  "zh-TW": {
+    "settings.logs.title": "記錄檔",
+    "settings.logs.keep": "幾天後刪除",
+    "settings.logs.hint":
+      "KohakuTerrarium 會刪掉自己的舊記錄檔，從最後一行算起。不會動到工作階段。0 表示全部保留。",
+    "settings.logs.all": "所有記錄檔都會保留",
+  },
+  "zh-CN": {
+    "settings.logs.title": "日志文件",
+    "settings.logs.keep": "几天后删除",
+    "settings.logs.hint":
+      "KohakuTerrarium 会删除自己的旧日志文件，从最后一行算起。不会动到会话。0 表示全部保留。",
+    "settings.logs.all": "所有日志文件都会保留",
+  },
+  ja: {
+    "settings.logs.title": "ログファイル",
+    "settings.logs.keep": "削除するまでの日数",
+    "settings.logs.hint":
+      "KohakuTerrarium は自分のログファイルを、最後の行からこの日数が過ぎると削除します。セッションには触れません。0 ならすべて残します。",
+    "settings.logs.all": "すべてのログファイルを残します",
+  },
+  ko: {
+    "settings.logs.title": "로그 파일",
+    "settings.logs.keep": "삭제하기까지의 일수",
+    "settings.logs.hint":
+      "KohakuTerrarium은 자신의 로그 파일을 마지막 줄부터 이 일수가 지나면 삭제합니다. 세션은 건드리지 않습니다. 0이면 모두 보관합니다.",
+    "settings.logs.all": "모든 로그 파일을 보관합니다",
+  },
+  de: {
+    "settings.logs.title": "Logdateien",
+    "settings.logs.keep": "Löschen nach Tagen",
+    "settings.logs.hint":
+      "KohakuTerrarium löscht eigene Logdateien so viele Tage nach ihrer letzten Zeile. Sitzungen bleiben unberührt. 0 behält alle.",
+    "settings.logs.all": "Alle Logdateien bleiben erhalten",
+  },
+}

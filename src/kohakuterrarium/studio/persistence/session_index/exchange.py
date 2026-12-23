@@ -51,8 +51,11 @@ def flatten_text(content: Any, limit: int = 200) -> str:
 
 def prompt_text(content: Any, limit: int = 200) -> str:
     """The bounded text of a prompt, without who sent it or where it came from."""
-    said = said_in_channel(flatten_text(content, sys.maxsize)).strip()
-    return _SENDER.sub("", said)[:limit]
+    return _said(flatten_text(content, sys.maxsize))[:limit]
+
+
+def _said(text: str) -> str:
+    return _SENDER.sub("", said_in_channel(text).strip())
 
 
 def saved_summary(meta: dict) -> dict[str, str]:
@@ -60,7 +63,7 @@ def saved_summary(meta: dict) -> dict[str, str]:
     saved = meta.get("summary")
     saved = saved if isinstance(saved, dict) else {}
     return {
-        "text": said_in_channel(str(saved.get("text") or "")),
+        "text": _said(str(saved.get("text") or "")),
         "source": str(saved.get("source") or ""),
     }
 

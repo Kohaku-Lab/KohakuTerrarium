@@ -149,7 +149,7 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 - **十分鐘內結束三次，而找不到這樣的工作階段。** 它會停下來，直到你在頁面上按**重新啟動**，或重新啟動 KT。已保存的工作階段仍在列表裡。
 - **你重新啟動它**：設定 → 生物執行 → 重新啟動生物。頁面不受影響，正在工作的生物會自己接著做，和伺服器重新啟動之後一樣。
 
-程序結束時的結束碼寫在 `~/.kohakuterrarium/logs/kt.log`。
+程序結束時的結束碼寫在伺服器自己的記錄檔裡，位於 `~/.kohakuterrarium/logs/`。舊的記錄檔[在 30 天後刪除](../reference/configuration.md#記錄檔-logsjson)。
 
 ## 疑難排解
 

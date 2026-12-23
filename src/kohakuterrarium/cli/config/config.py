@@ -15,6 +15,8 @@ _llm_default_cli = deferred("kohakuterrarium.cli.identity.llm:default_cli")
 _llm_delete_cli = deferred("kohakuterrarium.cli.identity.llm:delete_cli")
 _llm_list_cli = deferred("kohakuterrarium.cli.identity.llm:list_cli")
 _llm_show_cli = deferred("kohakuterrarium.cli.identity.llm:show_cli")
+_logs_set_cli = deferred("kohakuterrarium.cli.identity.logs:set_cli")
+_logs_show_cli = deferred("kohakuterrarium.cli.identity.logs:show_cli")
 _mcp_add_cli = deferred("kohakuterrarium.cli.identity.mcp:add_or_update_cli")
 _mcp_delete_cli = deferred("kohakuterrarium.cli.identity.mcp:delete_cli")
 _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
@@ -155,5 +157,9 @@ def config_cli(args):
             return _node_set_cli(args.field, args.value)
         case "node":
             return _node_show_cli()
+        case "logs" if getattr(args, "config_logs_command", None) == "set":
+            return _logs_set_cli(args.field, args.value)
+        case "logs":
+            return _logs_show_cli()
     print("Usage: kt config")
     return 1

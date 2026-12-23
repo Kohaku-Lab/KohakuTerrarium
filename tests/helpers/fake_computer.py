@@ -60,8 +60,12 @@ class FakeScreen:
     def size(self) -> tuple[int, int]:
         return self.desktop.image.size
 
+    @property
+    def alive(self) -> bool:
+        return not self.desktop.lost and not self.closed
+
     def _alive(self) -> FakeDesktop:
-        if self.desktop.lost or self.closed:
+        if not self.alive:
             raise ScreenLostError("the connection to the screen ended")
         return self.desktop
 
@@ -128,6 +132,8 @@ class FakePlace:
         name = self.desk_id(desk)
         self.asked.setdefault(name, desk)
         desktop = self.desktops.setdefault(name, FakeDesktop())
+        if desktop.lost:
+            desktop = self.desktops[name] = FakeDesktop()
         self.running.add(name)
         self.screens.append(FakeScreen(desktop))
         return self.screens[-1]

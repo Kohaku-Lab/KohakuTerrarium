@@ -109,7 +109,9 @@ def resolve_tool_path(path_str: str, context: ToolContext | None = None) -> Path
 
 
 def has_interactive_responder(router: Any) -> bool:
-    """Return whether a router has an output capable of replying interactively."""
+    """Return whether an output of a router, or somebody elsewhere, can reply."""
+    if getattr(router, "answered_from_afar", False) is True:
+        return True
     default = getattr(router, "default_output", None)
     if default is not None and getattr(default, "supports_interactive", True):
         return True

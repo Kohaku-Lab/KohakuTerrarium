@@ -132,11 +132,28 @@ async def test_a_place_that_is_not_ready_says_why(place, session, state, says):
 async def test_a_lost_desktop_is_opened_again_at_the_next_call(place, session):
     await session.look()
     place.desktop.lost = True
-    with pytest.raises(ScreenLostError):
+    assert not session.running
+    with pytest.raises(ScreenLostError, match="without the programs that were open"):
         await session.look()
-    place.desktop.lost = False
+    assert len(place.screens) == 1
     assert (await session.look()).size == (400, 300)
     assert [screen.closed for screen in place.screens] == [True, False]
+
+
+async def test_a_click_meant_for_the_lost_desktop_is_not_done_on_the_new_one(
+    place, session
+):
+    await session.look()
+    place.desktop.paint((0, 0, 200, 200), "red")
+    await session.look()
+    place.desktop.lost = True
+    # the user starts it again in the panel; the creature has not heard of the loss
+    await session.viewer()
+    assert session.running
+    session.round += 1
+    done = await session.do([{"do": "click", "x": 100, "y": 100}])
+    assert "has changed at (100, 100)" in done.report.stopped
+    assert place.desktop.steps == []
 
 
 async def test_stopping_keeps_the_desk_and_starting_over_does_not(place, session):

@@ -1,9 +1,8 @@
 <template>
   <div class="flex flex-col gap-4 text-xs text-warm-700 dark:text-warm-200" data-test="invite-panel">
-    <p v-if="sessionId" class="text-warm-500 dark:text-warm-400 leading-relaxed" data-test="invite-intro">{{ t("guests.intro") }}</p>
+    <p class="text-warm-500 dark:text-warm-400 leading-relaxed" data-test="invite-intro">{{ t(sessionId ? "guests.intro" : "symbionts.intro") }}</p>
 
-    <p v-if="kinds.length === 1" class="m-0 leading-relaxed">{{ t("symbionts.kind.hint") }}</p>
-    <fieldset v-else class="flex flex-col gap-1.5 border-none p-0 m-0 min-w-0">
+    <fieldset v-if="kinds.length > 1" class="flex flex-col gap-1.5 border-none p-0 m-0 min-w-0">
       <legend class="pb-1 font-medium text-warm-600 dark:text-warm-300">{{ t("guests.rights") }}</legend>
       <label v-for="kind in kinds" :key="kind.id" class="flex items-start gap-2.5 px-3 py-2 rounded-lg border border-solid cursor-pointer" :class="picked === kind.id ? 'border-iolite/60 bg-iolite/8' : 'border-warm-200 dark:border-warm-700'">
         <input v-model="picked" type="radio" :name="radioName" :value="kind.id" class="mt-0.5 accent-iolite" :data-test="`invite-${kind.id}`" />
@@ -19,7 +18,7 @@
 
     <section v-if="made" class="flex flex-col gap-2 rounded-lg border border-solid border-iolite/40 p-3" data-test="invite-made">
       <p>{{ t("guests.give") }}</p>
-      <pre class="m-0 max-h-60 overflow-y-auto whitespace-pre-wrap break-words select-all rounded-md bg-warm-100 dark:bg-warm-800 px-2.5 py-2 font-mono text-[12px] leading-relaxed" data-test="invite-text">{{ made.text.trim() }}</pre>
+      <pre class="m-0 whitespace-pre-wrap break-words select-all rounded-md bg-warm-100 dark:bg-warm-800 px-2.5 py-2 font-mono text-[12px] leading-relaxed" data-test="invite-text">{{ made.text.trim() }}</pre>
       <button type="button" class="btn-secondary self-start flex items-center gap-1.5 text-xs px-3 py-1.5 max-sm:min-h-11" data-test="invite-copy" @click="copy"><span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" />{{ t(copied ? "guests.copied" : "guests.copy") }}</button>
       <p class="text-[11px] text-warm-500">
         {{ t("guests.once", { time: expires }) }}<template v-if="isLoopback(address)">{{ " " + t("guests.thisComputer") }}</template>

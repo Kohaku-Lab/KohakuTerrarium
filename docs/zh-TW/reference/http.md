@@ -886,6 +886,11 @@ Response：`{"status": "deleted", "name"}`。
 的值，沒有則為 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢復預設。下次啟動伺服器時生效。
 設有管理權杖時，`PUT` 需要它。
 
+#### `GET /api/settings/logs`、`PUT /api/settings/logs`
+
+KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{"keep_days": 30}`，`0` 表示不刪。
+`PUT` 的 body 裡 `null` 恢復預設；不是 0 以上的整數則回 `400`。設有管理權杖時，`PUT` 需要它。
+
 #### `GET /api/settings/module-defaults`
 
 傳回 `{"modules": [...]}`。每項包含 `type`、`name`、`description`、`schema`、
