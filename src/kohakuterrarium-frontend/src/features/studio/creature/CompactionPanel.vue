@@ -13,6 +13,9 @@
           <KField :label="t('studio.compact.threshold')" :hint="t('studio.compact.thresholdHint')">
             <KInput :model-value="numStr(compact?.threshold)" type="number" placeholder="0.8" @update:model-value="onNum('threshold', $event)" />
           </KField>
+          <KField :label="t('studio.compact.atMost')" :hint="t('studio.compact.atMostHint')">
+            <KInput :model-value="numStr(compact?.at_most)" type="number" @update:model-value="onNum('at_most', $event)" />
+          </KField>
           <KField :label="t('studio.compact.target')" :hint="t('studio.compact.targetHint')">
             <KInput :model-value="numStr(compact?.target)" type="number" placeholder="0.5" @update:model-value="onNum('target', $event)" />
           </KField>
