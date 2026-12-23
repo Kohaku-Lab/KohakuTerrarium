@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
+from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
@@ -261,6 +262,7 @@ async def lifespan(app: FastAPI):
                 heartbeat_timeout_seconds=30.0,
             ),
             WebSocketTransport(),
+            framework_version=__version__,
         )
         await host_engine.start()
         # The host's Terrarium stores only cross-node channel and output-wire

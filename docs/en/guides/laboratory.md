@@ -106,6 +106,13 @@ has been connected keeps trying after every loss, also while the host
 refuses it: after a changed token it logs the refusal, and joins again
 as soon as its token is accepted. To give it another token, restart it.
 
+The host and its workers may run different KohakuTerrarium versions. Only the
+laboratory version counts, a number of its own: a worker's may be the same as
+the host's or lower. A worker with a higher one is refused and says "the host
+is older than this machine: update KohakuTerrarium on the host". So when you
+update, update the host first. `GET /api/lab/status` gives `lab_version` and
+`kt_version` of the host and of each connected worker.
+
 ## Per-worker provider credentials
 
 `Settings → Providers` has a **Manage on:** dropdown that picks the

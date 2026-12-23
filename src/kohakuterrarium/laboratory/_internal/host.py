@@ -64,9 +64,9 @@ from kohakuterrarium.laboratory._internal.protocol import (
     WelcomePayload,
     build_reject,
     build_welcome,
+    host_can_serve,
     is_node_name,
     parse_hello,
-    protocol_compatible,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -103,6 +103,9 @@ class ConnectedClient:
     is_disconnecting: bool = False
     # Random key of its process, or of this connection when it sent none.
     instance: str = field(default_factory=new_request_id)
+    # Its laboratory version, and its KohakuTerrarium version when it sent one.
+    lab_version: str = ""
+    kt_version: str = ""
     # Its requests to other clients without a reply yet: request id to client.
     forwarded: dict[str, str] = field(default_factory=dict)
 
@@ -255,6 +258,11 @@ class HostEngine:
         """The key of the process behind a connected client; None when unknown."""
         client = self._clients.get(node_id)
         return client.instance if client is not None else None
+
+    def client_versions(self, node_id: str) -> tuple[str, str]:
+        """The laboratory and KohakuTerrarium version of a client, empty when unknown."""
+        client = self._clients.get(node_id)
+        return (client.lab_version, client.kt_version) if client else ("", "")
 
     def block_client_id(self, client_id: str) -> None:
         self._blocked_clients.add(client_id)
@@ -445,20 +453,21 @@ class HostEngine:
             capabilities=list(hello.capabilities),
         )
 
-        if not protocol_compatible(hello.protocol_version):
+        if not host_can_serve(hello.protocol_version):
             _log.warning(
-                "rejecting client: protocol mismatch",
+                "a worker is newer than this host: update KohakuTerrarium here",
                 client_name=hello.client_name,
-                client_protocol=hello.protocol_version,
-                host_protocol=LAB_PROTOCOL_VERSION,
+                worker_laboratory=hello.protocol_version,
+                host_laboratory=LAB_PROTOCOL_VERSION,
+                worker_kt=hello.framework_version,
             )
             await self._send_reject(
                 conn,
                 hello.client_name,
                 reason="protocol_mismatch",
                 detail=(
-                    f"client speaks {hello.protocol_version}; "
-                    f"host supports {LAB_PROTOCOL_VERSION}"
+                    f"laboratory version of the host {LAB_PROTOCOL_VERSION}, "
+                    f"of this machine {hello.protocol_version}"
                 ),
             )
             return None
@@ -540,6 +549,8 @@ class HostEngine:
             client_id=client_id,
             connection=conn,
             capabilities=hello.capabilities,
+            lab_version=hello.protocol_version,
+            kt_version=hello.framework_version,
             send_buffer=BoundedSendBuffer(
                 maxsize=self._config.backpressure_buffer_size
             ),

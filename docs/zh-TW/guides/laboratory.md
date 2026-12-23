@@ -102,6 +102,13 @@ trace，dashboard 的 site 選單會出現新項目。
 會記錄拒絕原因，等自己的 token 再次被接受就立刻重新加入。要換
 token，請重新啟動它。
 
+主機和 worker 可以執行不同版本的 KohakuTerrarium。只看 laboratory
+版本，它是一個單獨的編號：worker 的可以和主機相同或更低。更高的會被
+拒絕，並顯示 "the host is older than this machine: update
+KohakuTerrarium on the host"。所以更新時先更新主機。`GET
+/api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
+`kt_version`。
+
 ## 每個 worker 的 provider 憑證
 
 `Settings → Providers` 有一個 **Manage on:** 下拉，用來挑選

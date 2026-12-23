@@ -537,7 +537,8 @@ class ClientConnector:
                         raise AuthFailedError(reject.detail or "auth failed")
                     case "protocol_mismatch":
                         raise ProtocolMismatchError(
-                            reject.detail or "protocol mismatch"
+                            "the host is older than this machine: update "
+                            f"KohakuTerrarium on the host ({reject.detail})"
                         )
                     case "invalid_name":
                         raise InvalidNameError(reject.detail or "invalid name")

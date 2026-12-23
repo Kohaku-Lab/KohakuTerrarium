@@ -17,7 +17,12 @@ def address_of(host: HostEngine) -> str:
 
 
 async def join(
-    host: HostEngine, name: str, token: str = TOKEN, *, over: "Wire | None" = None
+    host: HostEngine,
+    name: str,
+    token: str = TOKEN,
+    *,
+    over: "Wire | None" = None,
+    kt_version: str = "",
 ) -> ClientConnector:
     """Connect a worker called ``name``; raises when the host refuses it."""
     config = ClientConfig(
@@ -26,7 +31,7 @@ async def join(
         token=token,
         reconnect_initial_delay_seconds=0.1,
     )
-    client = ClientConnector(config, WebSocketTransport())
+    client = ClientConnector(config, WebSocketTransport(), framework_version=kt_version)
     await client.start()
     return client
 

@@ -9,12 +9,18 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
+from kohakuterrarium import __version__
+from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
+
 router = APIRouter()
 
 
 @router.get("/status")
 async def lab_status(request: Request) -> dict[str, Any]:
     """Return lab mode, bind address, and the host's tracked client roster.
+
+    The host and each client come with ``lab_version``, which decides whether they
+    fit, and ``kt_version``, which may differ.
 
     ``away`` lists the workers that were connected since the host started and are
     not now, each with ``last_seen`` (seconds since the epoch) and its sessions.
@@ -29,6 +35,8 @@ async def lab_status(request: Request) -> dict[str, Any]:
         "lab_bind": (
             getattr(app.state, "lab_bind", None) if lab_mode != "standalone" else None
         ),
+        "lab_version": LAB_PROTOCOL_VERSION,
+        "kt_version": __version__,
         "clients": [],
         "away": [],
     }
@@ -57,6 +65,9 @@ async def lab_status(request: Request) -> dict[str, Any]:
         for node_id in host_engine.alive_clients():
             roster[node_id] = {"node_id": node_id}
 
+    if hasattr(host_engine, "client_versions"):
+        for node_id, row in roster.items():
+            row["lab_version"], row["kt_version"] = host_engine.client_versions(node_id)
     out["clients"] = list(roster.values())
     out["away"] = [one for one in out["away"] if one["node_id"] not in roster]
     out["client_count"] = len(roster)

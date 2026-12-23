@@ -101,6 +101,13 @@ trace，dashboard 的 site 选择器会出现一个新条目。
 会记录拒绝原因，等自己的 token 再次被接受就立刻重新加入。要换
 token，请重启它。
 
+主机和工作节点可以运行不同版本的 KohakuTerrarium。只看 laboratory
+版本，它是一个单独的编号：工作节点的可以和主机相同或更低。更高的会
+被拒绝，并显示 "the host is older than this machine: update
+KohakuTerrarium on the host"。所以更新时先更新主机。`GET
+/api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
+`kt_version`。
+
 ## 每工作节点的 provider 凭据
 
 `Settings → Providers` 有一个 **Manage on:** 下拉框，用来选
