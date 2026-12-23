@@ -2,7 +2,7 @@
   <div v-if="rows.length" class="flex flex-col" :class="touch ? '' : 'gap-1.5'">
     <label v-for="row in rows" :key="row.key" class="flex items-center gap-2" :class="touch ? 'kt-v2-line min-h-14 pl-4 pr-3 py-1.5 border-b text-[15.5px] text-warm-800 dark:text-warm-100' : 'text-xs text-warm-500'">
       <span class="flex-1 min-w-0">{{ row.label }}</span>
-      <select :key="nonce" class="input-field shrink-0" :class="touch ? 'h-11 px-3 text-sm' : '!w-auto h-7 !py-0 !px-2 text-xs'" :value="row.value" :disabled="busy" :data-test="`spawn-${row.key}`" @change="change(row.key, $event.target.value)">
+      <select :key="nonce" class="input-field shrink-0 !w-auto" :class="touch ? 'h-11 px-3 text-sm' : 'h-7 !py-0 !px-2 text-xs'" :value="row.value" :disabled="busy" :data-test="`spawn-${row.key}`" @change="change(row.key, $event.target.value)">
         <option v-for="option in row.options" :key="option" :value="option">{{ option === UNLIMITED ? t("graph.team.unlimited") : option }}</option>
       </select>
     </label>
