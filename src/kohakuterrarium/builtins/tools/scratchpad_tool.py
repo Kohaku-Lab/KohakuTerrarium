@@ -1,10 +1,16 @@
-"""Session-scoped key-value working memory operations."""
+"""The notes tool under its former name and arguments."""
 
 from typing import Any
 
+from kohakuterrarium.builtins.tools.notes import (
+    caller,
+    conflict_result,
+    scratchpad_of,
+)
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.notes.model import CREATURE
+from kohakuterrarium.core.notes.store import NoteConflict
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
-from kohakuterrarium.core.session import get_scratchpad
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
     ExecutionMode,
@@ -15,7 +21,7 @@ from kohakuterrarium.modules.tool.base import (
 
 @register_builtin("scratchpad")
 class ScratchpadTool(BaseTool):
-    """Read/write session-scoped key-value working memory."""
+    """Notes by key, for configurations that list ``scratchpad``."""
 
     needs_context = True
 
@@ -42,49 +48,49 @@ class ScratchpadTool(BaseTool):
         key = args.get("key", "")
         value = args.get("value", "")
 
-        scratchpad = (
-            context.session.scratchpad
-            if context and context.session
-            else get_scratchpad()
-        )
+        scratchpad = scratchpad_of(context)
+        by = caller(context)
 
         if key and is_reserved_scratchpad_key(key):
             return ToolResult(error="Reserved scratchpad keys are framework-private")
+        if action in ("set", "get", "delete") and not key:
+            return ToolResult(error=f"Key is required for {action} action")
 
-        match action:
-            case "set":
-                if not key:
-                    return ToolResult(error="Key is required for set action")
-                scratchpad.set(key, value)
-                return ToolResult(output=f"Set '{key}'", exit_code=0)
+        try:
+            match action:
+                case "set":
+                    scratchpad.set_as(key, str(value), by)
+                    return ToolResult(output=f"Set '{key}'", exit_code=0)
 
-            case "get":
-                if not key:
-                    return ToolResult(error="Key is required for get action")
-                result = scratchpad.get(key)
-                if result is None:
+                case "get":
+                    result = scratchpad.get(key)
+                    if result is None:
+                        return ToolResult(output=f"Key '{key}' not found", exit_code=0)
+                    note = scratchpad.notes.get(key)
+                    if note is not None and by == CREATURE:
+                        scratchpad.notes.mark_seen([note], scratchpad.notes.now())
+                    return ToolResult(output=str(result), exit_code=0)
+
+                case "delete":
+                    if scratchpad.delete(key, by):
+                        return ToolResult(output=f"Deleted '{key}'", exit_code=0)
                     return ToolResult(output=f"Key '{key}' not found", exit_code=0)
-                return ToolResult(output=result, exit_code=0)
 
-            case "delete":
-                if not key:
-                    return ToolResult(error="Key is required for delete action")
-                if scratchpad.delete(key):
-                    return ToolResult(output=f"Deleted '{key}'", exit_code=0)
-                return ToolResult(output=f"Key '{key}' not found", exit_code=0)
+                case "list":
+                    keys = list(scratchpad.notes.current())
+                    output = "\n".join(f"- {k}" for k in keys) or "(empty)"
+                    return ToolResult(output=output, exit_code=0)
 
-            case "list":
-                keys = scratchpad.list_keys()
-                if not keys:
-                    return ToolResult(output="(empty)", exit_code=0)
-                output = "\n".join(f"- {k}" for k in keys)
-                return ToolResult(output=output, exit_code=0)
+                case "clear":
+                    scratchpad.notes.clear(by)
+                    return ToolResult(output="Scratchpad cleared", exit_code=0)
 
-            case "clear":
-                scratchpad.clear()
-                return ToolResult(output="Scratchpad cleared", exit_code=0)
-
-            case _:
-                return ToolResult(
-                    error=f"Unknown action: {action}. Use: get, set, delete, list, clear"
-                )
+                case _:
+                    return ToolResult(
+                        error=f"Unknown action: {action}. "
+                        "Use: get, set, delete, list, clear"
+                    )
+        except NoteConflict as conflict:
+            return conflict_result(conflict)
+        except ValueError as e:
+            return ToolResult(error=str(e))

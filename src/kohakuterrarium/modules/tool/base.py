@@ -60,6 +60,8 @@ class ToolContext:
     path_guard: Any = None
     runtime_services: dict[str, Any] = field(default_factory=dict)
     creature_id: str = ""
+    # Name of the sub-agent that makes the call; empty for the creature itself.
+    subagent: str = ""
     # a tool whose command writes to a file tells which one, so its output can be read live
     report_output_file: Callable[[Path], None] | None = None
 

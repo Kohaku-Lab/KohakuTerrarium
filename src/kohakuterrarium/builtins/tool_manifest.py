@@ -16,6 +16,7 @@ TOOL_MODULES = {
     "canvas_image": ("builtins.tools.media.canvas_image", "CanvasImageTool"),
     "delete_trigger": ("builtins.tools.delete_trigger", "DeleteTriggerTool"),
     "python": ("builtins.tools.python", "PythonTool"),
+    "notes": ("builtins.tools.notes", "NotesTool"),
     "read": ("builtins.tools.files.read", "ReadTool"),
     "scratchpad": ("builtins.tools.scratchpad_tool", "ScratchpadTool"),
     "search_memory": ("builtins.tools.search_memory", "SearchMemoryTool"),

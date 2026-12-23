@@ -279,6 +279,26 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
             },
         },
     },
+    "notes": {
+        "type": "object",
+        "properties": {
+            "action": {
+                "type": "string",
+                "enum": ["write", "edit", "read", "delete"],
+                "description": "read without a name lists the notes",
+            },
+            "name": {"type": "string", "description": "Short name, such as plan"},
+            "content": {
+                "type": "string",
+                "description": "Whole text (write), or what replaces old (edit)",
+            },
+            "old": {
+                "type": "string",
+                "description": "Exact text to replace, found once (edit)",
+            },
+        },
+        "required": ["action"],
+    },
     "scratchpad": {
         "type": "object",
         "properties": {

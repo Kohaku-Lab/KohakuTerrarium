@@ -15,7 +15,7 @@ from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.messages import AgentMessagesMixin
 from kohakuterrarium.core.agent.lifecycle import AgentLifecycleMixin
 from kohakuterrarium.core.agent.model import AgentModelMixin
-from kohakuterrarium.core.agent.observability import init_branch_state
+from kohakuterrarium.core.agent.observability import init_branch_state, wire_notes
 from kohakuterrarium.core.agent.session import AgentSessionMixin
 from kohakuterrarium.core.agent.startup import AgentStartupMixin
 from kohakuterrarium.core.agent.tools.enablement import AgentToolEnablementMixin
@@ -191,6 +191,7 @@ class Agent(
             attach_recovery_hooks(self, self.llm)
             self._init_registry()
             self._init_executor()
+            wire_notes(self)
             # Instance-injected tools (E7) — registered BEFORE the
             # controller so they land in the initial system prompt.
             for tool_instance in tools or []:

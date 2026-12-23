@@ -1,0 +1,123 @@
+"""Notes as the text a model reads."""
+
+from collections.abc import Iterable
+from datetime import datetime
+
+from kohakuterrarium.core.conversation.text_size import text_tokens
+from kohakuterrarium.core.notes.model import (
+    CREATURE,
+    USER,
+    NoteChange,
+)
+
+AFTER_SUMMARY = (
+    "[Your notes at this point, word for word. "
+    "Where the summary above differs, the notes are right.]"
+)
+PLAIN = "[Your notes, word for word.]"
+END = "[End of notes]"
+
+# Attached after a compaction: this many tokens, or this part of the window.
+BLOCK_TOKENS = 2000
+BLOCK_WINDOW_PART = 16
+MANY_NOTES = 100
+MAX_NAMED = 40
+_MIN_BEGINNING_TOKENS = 400
+_LINE_CHARS = 80
+
+
+def block_budget(window: int) -> int:
+    """Tokens of notes to attach for a context window of ``window`` tokens."""
+    return min(BLOCK_TOKENS, max(0, window) // BLOCK_WINDOW_PART or BLOCK_TOKENS)
+
+
+def first_line(text: str) -> str:
+    """The first line with words in it, shortened."""
+    line = next((line.strip() for line in text.splitlines() if line.strip()), "")
+    return line if len(line) <= _LINE_CHARS else f"{line[:_LINE_CHARS]}..."
+
+
+def author(change: NoteChange) -> str:
+    """Who last changed a note, empty for the creature itself."""
+    if change.by == CREATURE:
+        return ""
+    if change.by == USER:
+        return "the user"
+    if change.by.startswith("subagent:"):
+        return f"sub-agent {change.by.partition(':')[2]}"
+    return "a program"
+
+
+def _title(note: NoteChange) -> str:
+    facts = []
+    if who := author(note):
+        facts.append(f"last changed by {who}")
+    if note.after_web:
+        facts.append("written after reading outside pages")
+    return f"## {note.name}" + (f" ({', '.join(facts)})" if facts else "")
+
+
+def _beginning(text: str, tokens: int) -> str:
+    """As much of the start of ``text`` as ``tokens`` hold, cut at a line."""
+    low, high = 0, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if text_tokens(text[:middle]) <= tokens:
+            low = middle
+        else:
+            high = middle - 1
+    cut = text.rfind("\n", low // 2, low)
+    return text[: cut if cut > 0 else low]
+
+
+def render_block(
+    notes: Iterable[NoteChange], budget: int, head: str
+) -> tuple[str, list[NoteChange]]:
+    """The notes to attach, the newest first, and those among them that are whole.
+
+    Notes are whole while ``budget`` tokens last. The first that does not fit
+    comes by its beginning, the others by name and first line.
+    """
+    left, shown, named = budget, [], []
+    whole = []
+    count = 0
+    for note in reversed(list(notes)):
+        count += 1
+        text = note.text or ""
+        size = text_tokens(text)
+        if size <= left:
+            shown.append(f"{_title(note)}\n{text}")
+            whole.append(note)
+            left -= size
+        elif left >= _MIN_BEGINNING_TOKENS:
+            start = _beginning(text, left)
+            shown.append(
+                f"{_title(note)}\n{start}\n[The first {len(start)} of {len(text)} "
+                "characters. Read the note for the rest.]"
+            )
+            left = 0
+        else:
+            left = 0
+            named.append(f"- {note.name}: {first_line(text)}")
+    if not count:
+        return "", []
+    parts = [head, *shown]
+    if named:
+        more = len(named) - MAX_NAMED
+        listed = named[:MAX_NAMED] + ([f"- and {more} more"] if more > 0 else [])
+        parts.append("Notes to read when needed:\n" + "\n".join(listed))
+    if count > MANY_NOTES:
+        parts.append(f"There are {count} notes. Delete those no longer needed.")
+    return "\n\n".join([*parts, END]), whole
+
+
+def list_lines(notes: Iterable[NoteChange]) -> str:
+    """One line per note for the tool's list, the newest first."""
+    lines = []
+    for note in reversed(list(notes)):
+        changed = datetime.fromtimestamp(note.at).strftime("%Y-%m-%d %H:%M")
+        text = note.text or ""
+        lines.append(
+            f"- {note.name} ({len(text)} characters, {changed}): {first_line(text)}"
+        )
+    return "\n".join(lines)

@@ -22,6 +22,7 @@ from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.agent.turn.handlers import _BG_PLACEHOLDER
 from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.core.controller.context import format_events_for_context
+from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
@@ -1859,20 +1860,9 @@ class TestDetectSessionType:
 # ── inject_saved_state ────────────────────────────────────────────
 
 
-class _FakeSessionScratchpad:
-    def __init__(self):
-        self._data = {}
-
-    def set(self, k, v):
-        self._data[k] = v
-
-    def to_dict(self):
-        return dict(self._data)
-
-
 class _FakeAgentSession:
     def __init__(self):
-        self.scratchpad = _FakeSessionScratchpad()
+        self.scratchpad = Scratchpad()
 
 
 class _FakeController:
@@ -1925,7 +1915,7 @@ class TestInjectSavedState:
             store.save_state("alice", scratchpad={"key": "value"})
             agent = _FakeAgentForInject()
             inject_saved_state(agent, store, "alice")
-            assert agent.session.scratchpad._data == {"key": "value"}
+            assert agent.session.scratchpad.to_dict() == {"key": "value"}
         finally:
             store.close()
 
@@ -1939,8 +1929,8 @@ class TestInjectSavedState:
             agent = _FakeAgentForInject()
             inject_saved_state(agent, store, "alice")
             # ``public`` set; ``__hidden__`` is filtered.
-            assert "public" in agent.session.scratchpad._data
-            assert "__hidden__" not in agent.session.scratchpad._data
+            assert "public" in agent.session.scratchpad
+            assert "__hidden__" not in agent.session.scratchpad
         finally:
             store.close()
 
@@ -1954,7 +1944,7 @@ class TestInjectSavedState:
             agent = _FakeAgentForInject()
             inject_saved_state(agent, store, "alice")
             # Legacy options went through agent.session.scratchpad.set.
-            assert "__native_tool_options__" in agent.session.scratchpad._data
+            assert "__native_tool_options__" in agent.session.scratchpad
         finally:
             store.close()
 

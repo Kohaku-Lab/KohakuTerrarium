@@ -13,6 +13,7 @@ from kohakuterrarium.core.conversation.model_notes import (
     MODEL_NOTES_KEY,
     render_model_notes,
 )
+from kohakuterrarium.core.notes.compaction import without_notes
 from kohakuterrarium.llm.message import content_display_text
 
 # Messages converted at once; a conversion holds the interpreter lock throughout.
@@ -112,7 +113,7 @@ def summary_input(messages: list) -> str:
     parts = []
     for start in range(0, len(messages), _SLICE):
         piece = Conversation()
-        piece._messages = messages[start : start + _SLICE]
+        piece._messages = without_notes(messages[start : start + _SLICE])
         snapshot = capture_context(piece, provider_safe=False)
         parts.append(
             format_messages_for_summary(snapshot.conversation().get_messages())

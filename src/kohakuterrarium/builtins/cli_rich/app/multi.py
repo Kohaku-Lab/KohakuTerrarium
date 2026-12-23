@@ -63,7 +63,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 # These commands require engine and focused-creature context.
 _TOPOLOGY_COMMANDS = frozenset(
-    {"stop", "start", "spawn", "jobs", "channels", "scratchpad", "pad"}
+    {"stop", "start", "spawn", "jobs", "channels", "notes", "scratchpad", "pad"}
 )
 
 logger = get_logger(__name__)

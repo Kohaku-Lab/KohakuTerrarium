@@ -192,6 +192,9 @@ class AgentConfig:
 
     memory: dict[str, Any] = field(default_factory=dict)
 
+    # The creature's notes; False takes the tool and what it attaches away.
+    notes: bool = True
+
     # Targets that receive a ``creature_output`` TriggerEvent at turn-end.
     output_wiring: list[OutputWiringEntry] = field(default_factory=list)
 

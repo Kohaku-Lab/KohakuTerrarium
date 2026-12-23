@@ -134,6 +134,7 @@ class ConversationRecordsMixin:
         agent: str,
         *,
         scratchpad: dict[str, str] | None = None,
+        notes: dict | None = None,
         turn_count: int | None = None,
         token_usage: dict[str, int] | None = None,
         triggers: list[dict] | None = None,
@@ -142,6 +143,7 @@ class ConversationRecordsMixin:
         """Save per-agent runtime state."""
         values = {
             "scratchpad": scratchpad,
+            "notes": notes,
             "turn_count": turn_count,
             "token_usage": token_usage,
             "triggers": triggers,
@@ -150,6 +152,14 @@ class ConversationRecordsMixin:
         self.state.update(
             {f"{agent}:{k}": v for k, v in values.items() if v is not None}
         )
+
+    def load_note_entries(self, agent: str) -> dict | None:
+        """What was saved beside the note events, or None before notes existed."""
+        try:
+            value = self.state[f"{agent}:notes"]
+        except KeyError:
+            return None
+        return value if isinstance(value, dict) else None
 
     def load_scratchpad(self, agent: str) -> dict[str, str]:
         """Load scratchpad for an agent."""

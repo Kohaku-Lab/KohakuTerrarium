@@ -486,6 +486,7 @@ def _construct_agent_config(
         mcp_servers=list(config_data.get("mcp_servers") or []),
         plugins=list(config_data.get("plugins") or []),
         memory=dict(config_data.get("memory") or {}),
+        notes=config_data.get("notes") is not False,
         output_wiring=parse_wiring_list(config_data.get("output_wiring")),
         skills=list(config_data.get("skills") or []),
         disable_provider_tools=list(config_data.get("disable_provider_tools") or []),

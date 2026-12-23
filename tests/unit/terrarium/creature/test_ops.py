@@ -13,6 +13,8 @@ import pytest
 
 import kohakuterrarium as kt
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.core.notes.model import USER
+from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.tool.origin import ToolOrigin
 from kohakuterrarium.modules.user_command.base import UserCommandResult
@@ -91,50 +93,26 @@ class TestPromptWorkingDir:
 # ── scratchpad ─────────────────────────────────────────────────
 
 
-class _FakePad:
-    def __init__(self):
-        self.store = {}
-
-    def to_dict(self):
-        return dict(self.store)
-
-    def set(self, k, v):
-        self.store[k] = v
-
-    def delete(self, k):
-        self.store.pop(k, None)
-
-
 class TestScratchpad:
     def test_scratchpad_reads(self):
-        ag = SimpleNamespace(scratchpad=_FakePad())
+        ag = SimpleNamespace(scratchpad=Scratchpad())
         ag.scratchpad.set("k", "v")
         assert co.agent_scratchpad(ag) == {"k": "v"}
 
     def test_patch_set_and_delete(self):
-        ag = SimpleNamespace(scratchpad=_FakePad())
+        ag = SimpleNamespace(scratchpad=Scratchpad())
         ag.scratchpad.set("old", "x")
         out = co.agent_patch_scratchpad(ag, {"new": "v", "old": None})
         assert out == {"new": "v"}
+        assert ag.scratchpad.notes.get("new").by == USER
 
     def test_patch_reserved_key_raises(self):
-        ag = SimpleNamespace(scratchpad=_FakePad())
+        ag = SimpleNamespace(scratchpad=Scratchpad())
         with pytest.raises(ValueError, match="Reserved"):
             co.agent_patch_scratchpad(ag, {"__reserved__": "x"})
 
     def test_patch_persists_snapshot_to_session_store(self, tmp_path):
-        """Regression guard for B-fat-studio-3.
-
-        ``agent_patch_scratchpad`` must snapshot the patched scratchpad
-        into the attached session store's ``state`` table AND checkpoint
-        the WAL — so a *separate* connection (the resume path) sees it
-        even while the original store is still open and un-``close()``d
-        (exactly a worker creature's store after it stops). Without the
-        explicit ``save_state`` + ``checkpoint`` the patch is lost on
-        resume: the observer's ``scratchpad_write`` events carry no
-        value, and the turn-end ``SessionOutput`` snapshot never fires
-        for an API-path patch with no turn after it.
-        """
+        """A patch is in the file at once: no turn may follow that saves it."""
         from kohakuterrarium.session.store import SessionStore
 
         store = SessionStore(str(tmp_path / "g.kohakutr"))
@@ -146,7 +124,7 @@ class TestScratchpad:
             agents=["padkeeper"],
         )
         ag = SimpleNamespace(
-            scratchpad=_FakePad(),
+            scratchpad=Scratchpad(),
             session_store=store,
             config=SimpleNamespace(name="padkeeper"),
         )
@@ -167,7 +145,7 @@ class TestScratchpad:
 
     def test_patch_without_session_store_is_noop_persist(self):
         """No attached store → patch still mutates in-memory, never raises."""
-        ag = SimpleNamespace(scratchpad=_FakePad(), session_store=None)
+        ag = SimpleNamespace(scratchpad=Scratchpad(), session_store=None)
         out = co.agent_patch_scratchpad(ag, {"k": "v"})
         assert out == {"k": "v"}
 

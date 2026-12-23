@@ -7,10 +7,10 @@ working directories, and tool options.
 import os
 from typing import Any
 
-from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
 from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
 from kohakuterrarium.studio.sessions.lifecycle import find_creature
+from kohakuterrarium.terrarium.creature.ops import agent_patch_scratchpad
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.studio._runtime import as_engine
@@ -72,15 +72,8 @@ def patch_scratchpad(
     updates: dict[str, str | None],
 ) -> dict[str, str]:
     engine = as_engine(service)
-    pad = _get_agent(engine, session_id, creature_id).scratchpad
-    for key, value in updates.items():
-        if is_reserved_scratchpad_key(key):
-            raise ValueError(f"Reserved scratchpad key: {key}")
-        if value is None:
-            pad.delete(key)
-        else:
-            pad.set(key, value)
-    return pad.to_dict()
+    agent = _get_agent(engine, session_id, creature_id)
+    return agent_patch_scratchpad(agent, updates)
 
 
 def list_triggers(

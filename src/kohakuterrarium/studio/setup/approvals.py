@@ -26,6 +26,7 @@ UNASKED = (
     "info",
     "mcp_list",
     "notebook_read",
+    "notes",
     "read",
     "scratchpad",
     "search_memory",

@@ -9,6 +9,8 @@ from kohakuterrarium.core.compact.branch import (
     compact_rule_from_event,
 )
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
+from kohakuterrarium.core.notes.compaction import NOTES_CHARS
+from kohakuterrarium.core.notes.model import CHANGED_EVENT, SEEN_EVENT
 from kohakuterrarium.llm.message import coalesce_user_contents
 from kohakuterrarium.session.history.assistant import (
     _coerce_tool_args_to_json,
@@ -529,6 +531,7 @@ def replay_conversation(
                                 if rule.source_recorded and rule.source_path
                                 else None
                             ),
+                            NOTES_CHARS: rule.notes_chars,
                         }
                     messages.append(message)
                 pending_rules.pop(i)
@@ -603,6 +606,8 @@ def replay_conversation(
             "turn_token_usage",
             "cache_stats",
             "scratchpad_write",
+            CHANGED_EVENT,
+            SEEN_EVENT,
             "plugin_hook_timing",
             "processing_start",
             "processing_complete",

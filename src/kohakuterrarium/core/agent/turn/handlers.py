@@ -30,6 +30,7 @@ from kohakuterrarium.core.events import (
     TriggerEvent,
     create_tool_complete_event,
 )
+from kohakuterrarium.core.notes.store import notes_of
 from kohakuterrarium.core.pending_input import stamp_pending_id
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import ASSISTANT_STATE_KEYS
@@ -391,6 +392,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             else failed_tool_task(parse_event.name, vetoed)
         )
         self._record_job_spawn_turn(job_id, task)
+        if (notes := notes_of(self)) is not None:
+            notes.tool_used(parse_event.name)
         self._open_call(job_id, "tool", parse_event.name, parse_event.args)
         # A tool the executor submitted as background (is_direct=False at
         # submit time) gets its completion delivered by the executor's own

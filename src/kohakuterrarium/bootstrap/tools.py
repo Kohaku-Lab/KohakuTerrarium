@@ -12,6 +12,7 @@ from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import ModuleLoader, ModuleLoadError
+from kohakuterrarium.core.notes.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
@@ -247,3 +248,14 @@ def init_tools(
         tool = create_tool(tool_config, loader, strict=strict)
         if tool:
             registry.register_tool(tool, origin=config_tool_origin(tool_config, config))
+    if wants_notes_tool(config):
+        registry.register_tool(get_builtin_tool(TOOL_NAME), origin=BUILTIN_ORIGIN)
+
+
+def wants_notes_tool(config: AgentConfig) -> bool:
+    """Whether a creature gets the notes tool without listing it.
+
+    One that lists the tool, or its former name, keeps what it lists.
+    """
+    listed = {tool.name for tool in config.tools}
+    return config.notes and not listed & {TOOL_NAME, FORMER_TOOL_NAME}

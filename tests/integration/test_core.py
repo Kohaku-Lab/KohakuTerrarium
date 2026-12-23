@@ -121,6 +121,7 @@ from tests.helpers.two_job_protocol import (
     exercise_two_job_trace,
 )
 from tests.helpers.response_stream import InterruptedResponseLLM
+from tests.helpers.notes_journey import exercise_notes
 from tests.helpers.stable_compact_history import exercise_compact_media_history
 
 # ---------------------------------------------------------------------------
@@ -4010,6 +4011,7 @@ class TestCoreIntegration:
             assert kept[-2:] == ["channel turn reply", "after channel reply"]
 
         for mode in ("native", "bracket"):
+            await exercise_notes(tmp_path / "notes", mode)
             folder = tmp_path / mode
             folder.mkdir()
             config = folder / "config.yaml"

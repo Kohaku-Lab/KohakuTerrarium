@@ -1,6 +1,6 @@
 """Tests for the multi-creature slash commands shipped by topic 08.
 
-Covers ``/stop``, ``/start``, ``/jobs``, ``/channels``, ``/scratchpad``,
+Covers ``/stop``, ``/start``, ``/jobs``, ``/channels``, ``/notes``,
 ``/spawn``. Uses lightweight fakes for the engine + creature so the
 tests stay at the command level — engine internals are exercised by
 the integration suite.
@@ -13,11 +13,14 @@ import pytest
 from kohakuterrarium.builtins.user_commands import (
     ChannelsCommand,
     JobsCommand,
-    ScratchpadCommand,
+    NotesCommand,
     SpawnCommand,
     StartCommand,
     StopCommand,
+    get_builtin_user_command,
 )
+from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 
 
@@ -206,32 +209,37 @@ class TestChannels:
         assert "send" in result.output
 
 
-# ── /scratchpad ──────────────────────────────────────────────────────
+# ── /notes ───────────────────────────────────────────────────────────
 
 
-class TestScratchpad:
+class TestNotes:
     @pytest.mark.asyncio
-    async def test_no_scratchpad(self):
+    async def test_a_creature_without_session_state_is_an_error(self):
         c = _FakeCreature(creature_id="c1", name="alice")
-        result = await ScratchpadCommand().execute("", _ctx(agent=c.agent))
-        assert result.success
-        assert "No scratchpad" in result.output
-
-    @pytest.mark.asyncio
-    async def test_renders_scratchpad_text(self):
-        c = _FakeCreature(creature_id="c1", name="alice")
-        c.agent.scratchpad = SimpleNamespace(get_all=lambda: "alpha\nbeta\ngamma")
-        result = await ScratchpadCommand().execute("", _ctx(agent=c.agent))
-        assert "alpha" in result.output and "gamma" in result.output
+        result = await NotesCommand().execute("", _ctx(agent=c.agent))
+        assert result.error == "no focused creature"
 
     @pytest.mark.asyncio
-    async def test_truncates_long_scratchpad(self):
+    async def test_shows_every_note_whole_and_one_by_name(self):
         c = _FakeCreature(creature_id="c1", name="alice")
-        c.agent.scratchpad = SimpleNamespace(
-            get_all=lambda: "\n".join(f"L{i}" for i in range(200))
-        )
-        result = await ScratchpadCommand().execute("", _ctx(agent=c.agent))
-        assert "more lines" in result.output
+        c.agent.session = Session(key="notes")
+        command, ctx = NotesCommand(), _ctx(agent=c.agent)
+        assert (await command.execute("", ctx)).output == "No notes yet"
+
+        long = "\n".join(f"L{i}" for i in range(200))
+        notes = c.agent.session.scratchpad.notes
+        notes.write("plan", long, CREATURE)
+        notes.write("budget", "300 EUR", USER)
+        c.agent.session.scratchpad.set("skills.enabled", "{}")
+
+        out = (await command.execute("", ctx)).output
+        assert out == f"## budget (the user)\n300 EUR\n\n## plan\n{long}"
+        assert (await command.execute(" plan ", ctx)).output == long
+        assert "no note 'x'" in (await command.execute("x", ctx)).error
+
+    def test_the_former_names_still_reach_it(self):
+        for name in ("notes", "scratchpad", "pad"):
+            assert isinstance(get_builtin_user_command(name), NotesCommand)
 
 
 # ── /spawn ───────────────────────────────────────────────────────────

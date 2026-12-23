@@ -40,6 +40,7 @@ from kohakuterrarium.core.conversation.continuation import (
     selected_branch_view,
 )
 from kohakuterrarium.core.jobs.output import job_output
+from kohakuterrarium.core.notes.model import USER
 from kohakuterrarium.core.scratchpad import is_reserved_scratchpad_key
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.replay import project_branch_metadata
@@ -109,6 +110,28 @@ def agent_scratchpad(agent: Any) -> dict[str, str]:
     return agent.scratchpad.to_dict()
 
 
+def _save_scratchpad(agent: Any) -> None:
+    """Persist the scratchpad at once: no turn may follow that would do it."""
+    if getattr(agent, "_session_output", None) is not None:
+        agent.save_scratchpad()
+        return
+    store = getattr(agent, "session_store", None)
+    if store is None or not hasattr(store, "save_state"):
+        return
+    pad = agent.scratchpad
+    try:
+        store.save_state(
+            agent.config.name, scratchpad=pad.to_dict(), notes=pad.saved_entries()
+        )
+    except Exception as e:  # pragma: no cover - defensive
+        logger.warning(
+            "scratchpad snapshot persist skipped",
+            agent=getattr(getattr(agent, "config", None), "name", "?"),
+            error=str(e),
+            exc_info=True,
+        )
+
+
 def agent_patch_scratchpad(
     agent: Any,
     updates: dict[str, str | None],
@@ -118,28 +141,11 @@ def agent_patch_scratchpad(
         if is_reserved_scratchpad_key(key):
             raise ValueError(f"Reserved scratchpad key: {key}")
         if value is None:
-            pad.delete(key)
+            pad.delete(key, USER)
         else:
-            pad.set(key, value)
+            pad.set_as(key, value, USER)
     result = pad.to_dict()
-    # Persist the scratchpad snapshot to the session store immediately.
-    # ``load_scratchpad`` (used by resume) reads the ``{agent}:scratchpad``
-    # state snapshot — and the ``scratchpad_write`` events the observer
-    # records carry no value, so they can't reconstruct it. The turn-end
-    # ``SessionOutput`` save only captures mutations made *before* a turn;
-    # a patch made through this API path (no turn after it) would be lost
-    # on resume without an explicit snapshot here.
-    store = getattr(agent, "session_store", None)
-    if store is not None and hasattr(store, "save_state"):
-        try:
-            store.save_state(agent.config.name, scratchpad=result)
-        except Exception as e:  # pragma: no cover - defensive
-            logger.warning(
-                "scratchpad snapshot persist skipped",
-                agent=getattr(getattr(agent, "config", None), "name", "?"),
-                error=str(e),
-                exc_info=True,
-            )
+    _save_scratchpad(agent)
     return result
 
 

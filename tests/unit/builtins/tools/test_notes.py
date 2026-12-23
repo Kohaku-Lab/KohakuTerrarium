@@ -1,0 +1,122 @@
+"""Unit tests for the ``notes`` tool and its former name ``scratchpad``."""
+
+from pathlib import Path
+
+import pytest
+
+from kohakuterrarium.builtins.tools.notes import NotesTool
+from kohakuterrarium.builtins.tools.scratchpad_tool import ScratchpadTool
+from kohakuterrarium.core.notes.model import CREATURE, USER
+from kohakuterrarium.core.session import Session
+from kohakuterrarium.modules.tool.base import ToolContext
+
+
+@pytest.fixture
+def context():
+    return ToolContext(agent_name="a", session=Session(key="k"), working_dir=Path("."))
+
+
+@pytest.fixture
+def notes(context):
+    return context.session.scratchpad.notes
+
+
+async def _call(tool, context, **args):
+    result = await tool.execute(args, context=context)
+    return result.error or result.output
+
+
+async def test_write_edit_read_and_delete(context, notes):
+    tool = NotesTool()
+    assert await _call(tool, context, action="read") == "(no notes)"
+    said = await _call(tool, context, action="write", name="plan", content="a\nb")
+    assert said == "Saved note 'plan'"
+    await _call(tool, context, action="edit", name="plan", old="a", content="c")
+    assert await _call(tool, context, action="read", name="plan") == "c\nb"
+    assert "- plan (3 characters, " in await _call(tool, context, action="read")
+    assert await _call(tool, context, action="delete", name="plan") == (
+        "Deleted note 'plan'"
+    )
+    assert "no note 'plan'" in await _call(tool, context, action="delete", name="plan")
+    assert len(notes) == 0
+
+
+async def test_reading_a_wrong_name_shows_the_right_ones(context, notes):
+    notes.write("plan", "x", CREATURE)
+    said = await _call(NotesTool(), context, action="read", name="plans")
+    assert said.startswith("There is no note 'plans'. Notes:\n- plan (")
+
+
+async def test_a_call_that_cannot_work_says_what_to_do(context):
+    tool = NotesTool()
+    assert "Unknown action 'set'" in await _call(tool, context, action="set")
+    assert "needs a name" in await _call(tool, context, action="write", content="x")
+    assert "Use delete" in await _call(tool, context, action="write", name="a")
+
+
+async def test_a_masked_key_is_mentioned(context, notes):
+    key = "ghp_" + "a1" * 18
+    said = await _call(NotesTool(), context, action="write", name="k", content=key)
+    assert "was masked" in said and notes.get("k").text == "ghp_...[masked]"
+
+
+@pytest.mark.parametrize("tool", [NotesTool(), ScratchpadTool()])
+async def test_a_change_of_the_user_is_shown_before_it_is_written_over(
+    context, notes, tool
+):
+    notes.write("plan", "the user's text", USER)
+    args = (
+        {"action": "write", "name": "plan", "content": "mine"}
+        if isinstance(tool, NotesTool)
+        else {"action": "set", "key": "plan", "value": "mine"}
+    )
+    said = await _call(tool, context, **args)
+    assert said == (
+        "Not saved: the user changed note 'plan' after you last saw it. "
+        "It says now:\nthe user's text"
+    )
+    await _call(tool, context, **args)
+    assert notes.get("plan").text == "mine"
+
+
+async def test_reading_a_change_is_seeing_it(context, notes):
+    notes.write("plan", "typed", USER)
+    await _call(NotesTool(), context, action="read", name="plan")
+    said = await _call(NotesTool(), context, action="write", name="plan", content="m")
+    assert said == "Saved note 'plan'"
+
+
+async def test_a_sub_agent_is_named_and_does_not_see_for_the_creature(context, notes):
+    notes.write("plan", "typed", USER)
+    context.subagent = "explore"
+    await _call(NotesTool(), context, action="read", name="plan")
+    await _call(NotesTool(), context, action="write", name="found", content="x")
+    assert notes.get("found").by == "subagent:explore"
+    assert {c.name for c in notes.unseen()} == {"plan", "found"}
+
+
+async def test_what_code_keeps_is_read_by_name_and_not_listed(context):
+    context.session.scratchpad.set("goal_state", "open")
+    tool = NotesTool()
+    assert await _call(tool, context, action="read", name="goal_state") == "open"
+    assert await _call(tool, context, action="read") == "(no notes)"
+
+
+async def test_the_former_tool_works_on_the_same_notes(context, notes):
+    tool = ScratchpadTool()
+    context.session.scratchpad.set("skills.enabled", "{}")
+    assert await _call(tool, context, action="set", key="plan", value="x") == (
+        "Set 'plan'"
+    )
+    assert notes.get("plan").by == CREATURE
+    assert await _call(tool, context, action="get", key="plan") == "x"
+    assert await _call(tool, context, action="get", key="no") == "Key 'no' not found"
+    assert await _call(tool, context, action="list") == "- plan"
+    assert "framework-private" in await _call(tool, context, action="get", key="__a__")
+    assert "Key is required" in await _call(tool, context, action="set")
+    assert "Unknown action" in await _call(tool, context, action="write")
+    assert await _call(tool, context, action="delete", key="plan") == "Deleted 'plan'"
+    await _call(tool, context, action="set", key="plan", value="x")
+    await _call(tool, context, action="clear")
+    assert len(notes) == 0
+    assert context.session.scratchpad.get("skills.enabled") == "{}"

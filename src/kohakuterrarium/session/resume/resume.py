@@ -42,6 +42,7 @@ from kohakuterrarium.session.resume.branch import (
     snapshot_mismatches_path,
     snapshot_needs_settled_tool_replay,
 )
+from kohakuterrarium.session.notes.read import restore_scratchpad
 from kohakuterrarium.session.resume.build import (
     build_conversation as _build_conversation,
 )
@@ -453,20 +454,14 @@ def inject_saved_state(agent, store: SessionStore, agent_name: str) -> None:
                 )
                 _apply_restore_elision(agent)
 
+    pad = agent.session.scratchpad
     pad_data = store.load_scratchpad(agent_name)
-    if pad_data:
-        legacy_native_options = pad_data.get("__native_tool_options__")
-        if legacy_native_options:
-            agent.session.scratchpad.set(
-                "__native_tool_options__", legacy_native_options
-            )
-        visible_count = 0
-        for k, v in pad_data.items():
-            if k.startswith("__") and k.endswith("__"):
-                continue
-            agent.session.scratchpad.set(k, v)
-            visible_count += 1
-        logger.info("Scratchpad restored", agent=agent_name, keys=visible_count)
+    legacy_native_options = pad_data.get("__native_tool_options__")
+    if legacy_native_options:
+        pad.set("__native_tool_options__", legacy_native_options)
+    count = restore_scratchpad(store, agent_name, pad)
+    if count or pad_data:
+        logger.info("Notes restored", agent=agent_name, notes=count)
     restore_skill_toggles(agent, pad_data)
 
     _reapply_options(agent, agent_name, "native_tool_options")
