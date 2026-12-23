@@ -16,6 +16,7 @@ a page added to its sidebar also goes into the one here, which `npm test` checks
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
 | `src/data/teams.json`, `recordings.json` | the teams on the shelf, from their recipes, and what was recorded of four of them |
+| `src/data/replays.mjs` | what the shelf plays of the recordings: fewer steps, shorter sentences, the recorded order |
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
 | `src/snippets/`, `src/data/printed.json` | the code on the build page, and what it prints |
 | `src/data/terminal.json`, `src/assets/` | recorded screens: terminal cells and pictures |
@@ -69,6 +70,9 @@ the creature that writes a creature and the timeline all take their lengths from
 pointer or the keyboard is on it, and a chosen scene stays until the visitor goes on. On a
 wide stage a sentence stands where it covers nothing (`src/graph/bubble.js`), on a narrow one
 in its own place at the top.
+
+A scene of the story takes 8 to 16 seconds and the whole story about 65; a replay on the shelf
+takes 25 to 50. To make one shorter, leave out a step or shorten a sentence; the pace stays.
 
 ## Snippets
 

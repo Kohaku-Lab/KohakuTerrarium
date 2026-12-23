@@ -43,7 +43,7 @@ export default {
     '沒有人需要開口請牠審。線路把初稿送到 `reviewer` 面前，牠發現換行字元和舊函式不一樣。',
     '没有人需要开口请它审。连线把初稿送到 `reviewer` 面前，它发现换行字符和旧函数不一样。',
   ],
-  'ses.4': ['It wants to run a command, and you are on your phone', '牠要執行指令，而你手上只有手機', '它要运行指令，而你手上只有手机'],
+  'ses.4': ['It wants to run a command, and you are on your phone', '牠要執行指令，而你手上只有手機', '它要运行命令，而你手上只有手机'],
   'ses.4.p': [
     'This team has the `permgate` plugin added, so a command waits for a yes. The question shows on every screen. The first answer counts, and the others then say “answered elsewhere”.',
     '這個團隊加裝了 `permgate` 外掛，執行指令前要等你點頭。每個螢幕都會看到這個問題，先答的算數，其他螢幕會顯示「answered elsewhere」。',

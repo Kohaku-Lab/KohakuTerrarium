@@ -37,7 +37,7 @@ export default {
     '支持 Windows x64、Apple 芯片的 macOS，以及 glibc 2.28 以上的 Linux x64 与 arm64（不含 Alpine）。',
   ],
   'term.pip': ['With your own Python', '用你自己的 Python', '用你自己的 Python'],
-  'term.pip.p': ['Python 3.12 or newer is recommended, 3.10 is the oldest that works. This is also the way for an Intel Mac, and for using KohakuTerrarium [from your own code](/docs/guides/programmatic-usage).', '建議 Python 3.12 以上，最低 3.10。Intel Mac，或想[從自己的程式裡用](/docs/guides/programmatic-usage) KohakuTerrarium，也走這條路。', '建议 Python 3.12 以上，最低 3.10。Intel Mac，或想[在自己的程序里用](/docs/guides/programmatic-usage) KohakuTerrarium，也走这条路。'],
+  'term.pip.p': ['Only Python 3.12 and newer is tested. This is also the way for an Intel Mac, and for using KohakuTerrarium [from your own code](/docs/guides/programmatic-usage).', '只有 Python 3.12 以上經過測試。Intel Mac，或想[從自己的程式裡用](/docs/guides/programmatic-usage) KohakuTerrarium，也走這條路。', '只有 Python 3.12 以上经过测试。Intel Mac，或想[在自己的程序里用](/docs/guides/programmatic-usage) KohakuTerrarium，也走这条路。'],
   'term.docker': ['With Docker', '用 Docker', '用 Docker'],
   'term.docker.p': ['The page opens on port 8001, and the volume `kt` keeps the data. Before other people can reach it, read about [the host token](/docs/guides/authentication).', '網頁開在 8001 埠，資料存在 `kt` 這個 volume。讓別人連得到之前，先看[主機權杖](/docs/guides/authentication)。', '网页开在 8001 端口，数据存在 `kt` 这个 volume。让别人连得到之前，先看[主机令牌](/docs/guides/authentication)。'],
 

@@ -43,7 +43,7 @@
 
 .hero .stage {
   max-width: 88rem;
-  height: clamp(600px, 78svh, 680px);
+  height: clamp(390px, calc(100svh - 490px), 480px);
   margin-inline: auto;
   overflow: visible;
 }
@@ -807,6 +807,10 @@
 }
 
 @media (max-width: 899px) {
+  .hero .stage {
+    height: 690px;
+  }
+
   .teams.live {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     grid-template-rows: auto;
@@ -830,10 +834,6 @@
 }
 
 @media (max-width: 639px) {
-  .hero .stage {
-    height: 660px;
-  }
-
   .hero > header p {
     font-size: var(--kg-fs-body);
     line-height: 1.55;

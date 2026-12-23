@@ -1,5 +1,5 @@
 import family from '../data/family.mjs'
-import recordings from '../data/recordings.json' with { type: 'json' }
+import { replayOf } from '../data/replays.mjs'
 import teams from '../data/teams.json' with { type: 'json' }
 import { plain, wordList, wordsFor } from '../words/index.mjs'
 import { command, config, data, escape, foot } from './bits.mjs'
@@ -70,7 +70,7 @@ export function home({ code }) {
   const t = wordsFor(code)
   const known = {
     words: wordList(code, ['state', 'group', 'you', 'scene', 'say', 'toy', 'birth', 'play']),
-    teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows, rec }]) => [key, { who, rows, tape: recordings[rec ?? key]?.[code] ?? [] }])),
+    teams: Object.fromEntries(Object.entries(teams).map(([key, { who, rows, rec }]) => [key, { who, rows, tape: replayOf(rec ?? key, code) }])),
   }
   const html = `<div class="site front">${hero(t, code)}${shelf(t, code)}${tree(t)}${birth(t)}${more(t)}${why(t)}${next(t)}${foot(t)}${data(known)}</div>`
   return { route: '', title: plain(t('home.title')), description: plain(t('home.lead')), html, script: './client/home.js' }

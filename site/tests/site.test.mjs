@@ -10,6 +10,8 @@ import docs from '../../docs/docs.config.js'
 import config from '../docs.config.js'
 import family from '../src/data/family.mjs'
 import printed from '../src/data/printed.json' with { type: 'json' }
+import recordings from '../src/data/recordings.json' with { type: 'json' }
+import { replayOf } from '../src/data/replays.mjs'
 import release from '../src/data/release.json' with { type: 'json' }
 import teams from '../src/data/teams.json' with { type: 'json' }
 
@@ -141,9 +143,27 @@ test('every sentence of the story and of the replays stays long enough to read, 
         said += 1
       })
     }
-    assert.ok(said > 50, `${code}: ${said}`)
+    assert.ok(said > 30, `${code}: ${said}`)
+    for (const scene of scenes) assert.ok(scene.length <= (scene.name in pageData.teams ? 60 : 17), `${code} ${scene.name}: ${scene.length}`)
+    for (const tall of [false, true]) assert.ok(story(tall, t).reduce((sum, scene) => sum + scene.length, 0) <= 70, code)
   }
   delete globalThis.document
+})
+
+test('a replay shows only what was recorded, in the recorded order', () => {
+  const step = ([kind, who, what]) => (['say', 'timer'].includes(kind) ? [kind, who] : [kind, who, what]).join(' ')
+  for (const [key, languages] of Object.entries(recordings)) {
+    for (const [code, tape] of Object.entries(languages)) {
+      const recorded = tape.map(([, ...event]) => step(event))
+      let at = 0
+      const steps = replayOf(key, code).filter(([kind]) => !['me', 'on', 'off'].includes(kind))
+      assert.ok(steps.length > 4, key)
+      for (const event of steps) {
+        at = recorded.indexOf(step(event), at) + 1
+        assert.ok(at > 0, `${key} ${code}: ${event.join(' ')}`)
+      }
+    }
+  }
 })
 
 test('the shelf and the family tree show no config of a team, and each creature says what is its own', async () => {

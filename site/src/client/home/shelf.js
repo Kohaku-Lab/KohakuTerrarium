@@ -53,16 +53,16 @@ const along = (world, end, id) => {
   for (const edge of world.edges.values()) if (edge.kind === 'plain' && edge[end] === id) world.bead(edge)
 }
 
-/** How one recorded event is shown, or nothing when the graph has no place for it. */
-function beat(key, [, kind, who, what]) {
-  const { who: creatures, rows } = pageData.teams[key]
+/** How one event of a replay is shown; a change of state belongs to the event after it. */
+function beat(key, [kind, who, what]) {
+  const { who: creatures } = pageData.teams[key]
   switch (kind) {
     case 'me':
-      return says((creatures.find((creature) => creature.lead) ?? creatures[0]).id, who, t('you'))
+      return says((creatures.find((creature) => creature.lead) ?? creatures[0]).id, firstLine(who), t('you'))
     case 'on':
-      return change((w) => w.state(who, 'working'), 0.7)
+      return change((w) => w.state(who, 'working'), 0)
     case 'off':
-      return change((w) => w.state(who, 'idle'), 0.7)
+      return change((w) => w.state(who, 'idle'), 0)
     case 'say':
       return says(who, firstLine(what))
     case 'wire':
@@ -70,7 +70,7 @@ function beat(key, [, kind, who, what]) {
     case 'timer':
       return change((w) => along(w, 'a', 'add_timer'), LOOK)
     case 'tool':
-      return rows.some((row) => row.id === what && row.k === 'tool') ? change((w) => along(w, 'b', what), LOOK) : null
+      return change((w) => along(w, 'b', what), LOOK)
     case 'send': {
       const [act, seconds] = sends(who, what)
       return change((w) => {
@@ -91,11 +91,10 @@ function beat(key, [, kind, who, what]) {
         w.cut(who)
       }, GROW + LOOK)
   }
-  return null
 }
 
 /** Turns a recorded session into a story: one event after the other, each long enough to read. */
-export const replay = (key) => [scene(key, [change((w) => plant(w, key), LOOK), ...pageData.teams[key].tape.map((event) => beat(key, event)).filter(Boolean), change(() => {}, LOOK * 2)])]
+export const replay = (key) => [scene(key, [change((w) => plant(w, key), LOOK), ...pageData.teams[key].tape.map((event) => beat(key, event)), change(() => {}, LOOK * 1.5)])]
 
 /** Turns the list of teams into a row of small graphs and one large stage. */
 export function shelf(list) {

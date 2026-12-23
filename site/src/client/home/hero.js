@@ -6,12 +6,12 @@ import { showOnly } from './key.js'
 import { LEVEL, story } from './story.js'
 import { toy } from './toy.js'
 
-const narrow = (host) => host.clientWidth < 640
+const narrow = (host) => host.clientWidth < 900
 
 /** The living graph: plays the story, and lets the visitor take over. */
 export function hero(stage, bar, hands, legend) {
   let tall = narrow(stage)
-  const radius = () => (tall ? 29 : Math.min(56, stage.clientHeight / 11))
+  const radius = () => (tall ? Math.min(40, Math.max(29, stage.clientWidth / 18)) : Math.min(50, stage.clientHeight / 9.2, stage.clientWidth / 24))
   const level = () => (tall ? LEVEL.tall : LEVEL.wide)
   let turn = null
   const world = new World(stage, { r: radius(), level: level(), words: STATES, groupName: jarName, onTap: (id) => turn.tap(id) })
@@ -33,7 +33,7 @@ export function hero(stage, bar, hands, legend) {
   const still = (index) => {
     const { start, length } = player.scenes[index]
     player.pause()
-    player.seek(start + length * [0.3, 0.75, 0.4, 0.8, 0.75][index])
+    player.seek(start + length * [0.65, 0.97, 0.3, 0.65, 0.97][index])
   }
   player.scenes.forEach(({ name, call }, index) => {
     const item = document.createElement('button')
