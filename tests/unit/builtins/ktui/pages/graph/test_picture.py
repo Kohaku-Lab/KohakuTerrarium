@@ -4,7 +4,6 @@ import time
 from types import SimpleNamespace
 
 from kohakuterrarium.builtins.ktui.pages.graph.picture import (
-    LEGEND_DIRECT,
     columns,
     legend,
     rows,
@@ -43,8 +42,8 @@ def test_on_a_creature_what_it_has_no_part_in_steps_back():
 
 
 def test_the_legend_explains_only_what_is_drawn():
-    assert LEGEND_DIRECT in legend(read(_shell()))
-    assert LEGEND_DIRECT not in legend(read(shell(entry("a"), entry("b"))))
+    assert "messages directly" in legend(read(_shell()))
+    assert "messages directly" not in legend(read(shell(entry("a"), entry("b"))))
 
 
 def test_a_column_says_what_its_creature_does():

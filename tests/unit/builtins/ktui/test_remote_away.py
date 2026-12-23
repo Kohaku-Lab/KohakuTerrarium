@@ -165,7 +165,7 @@ async def test_a_session_on_an_absent_machine_says_where_it_is(tmp_path, monkeyp
         await open_one.open()
         (shown,) = open_one.creatures.values()
         await one.leave()
-        words = r"runs on w1, away since \d\d:\d\d; the session is there again"
+        words = r"runs on w1 · away since \d\d:\d\d · the session is there again"
         for _host in range(2):
             terminal = RemoteSession("http://kt", far.session_id)
             await terminal.http.aclose()

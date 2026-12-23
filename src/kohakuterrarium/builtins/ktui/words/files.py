@@ -1,0 +1,81 @@
+"""What a session says of its own file: what is missing in it, and where more lies."""
+
+WORDS = {
+    "An older version of KT went on in the old file of this session. That part is now the session “{session}”.": (
+        "舊版 KT 在這個工作階段的舊檔案裡繼續了對話。那一段現在是工作階段「{session}」。",
+        "旧版 KT 在这个会话的旧文件里继续了对话。那一段现在是会话“{session}”。",
+        "古いバージョンの KT が、このセッションの古いファイルで会話を続けました。その部分はセッション「{session}」になっています。",
+        "이전 버전의 KT가 이 세션의 이전 파일에서 대화를 이어 갔습니다. 그 부분은 이제 세션 “{session}”입니다.",
+        "Eine ältere Version von KT hat in der alten Datei dieser Sitzung weitergeschrieben. Dieser Teil ist jetzt die Sitzung „{session}“.",
+    ),
+    "The file of this session was damaged. Everything that could still be read is here.": (
+        "這個工作階段的檔案損壞了。還能讀取的內容都在這裡。",
+        "这个会话的文件损坏了。还能读取的内容都在这里。",
+        "このセッションのファイルは破損していました。読み取れた内容はすべてここにあります。",
+        "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용은 모두 여기에 있습니다.",
+        "Die Datei dieser Sitzung war beschädigt. Alles, was noch lesbar war, ist hier.",
+    ),
+    "The file of this session was damaged. What could still be read, and what the older file has, is here.": (
+        "這個工作階段的檔案損壞了。還能讀取的內容，加上舊檔案裡的內容，都在這裡。",
+        "这个会话的文件损坏了。还能读取的内容，加上旧文件里的内容，都在这里。",
+        "このセッションのファイルは破損していました。読み取れた内容と、古いファイルの内容がここにあります。",
+        "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
+        "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
+    ),
+    "This session could not be saved: {error}. What is said from here on may be missing when it is opened again.": (
+        "這個工作階段無法儲存：{error}。從這裡開始的對話，下次開啟時可能不在。",
+        "这个会话无法保存：{error}。从这里开始的对话，下次打开时可能不在。",
+        "このセッションを保存できませんでした：{error}。ここから先の会話は、次に開いたときに残っていない可能性があります。",
+        "이 세션을 저장할 수 없습니다: {error}. 이후의 대화는 다음에 열 때 없을 수 있습니다.",
+        "Diese Sitzung konnte nicht gespeichert werden: {error}. Was ab hier gesagt wird, fehlt vielleicht, wenn sie wieder geöffnet wird.",
+    ),
+    "Part of this session could not be read:": (
+        "這個工作階段有一部分無法讀取：",
+        "这个会话有一部分无法读取：",
+        "このセッションの一部を読み取れませんでした：",
+        "이 세션의 일부를 읽을 수 없습니다:",
+        "Ein Teil dieser Sitzung war nicht lesbar:",
+    ),
+    "{n} entry of the history": (
+        "{n} 筆歷史紀錄",
+        "{n} 条历史记录",
+        "履歴 {n} 件",
+        "기록 {n}개",
+        "{n} Eintrag des Verlaufs",
+    ),
+    "{n} entries of the history": (
+        "{n} 筆歷史紀錄",
+        "{n} 条历史记录",
+        "履歴 {n} 件",
+        "기록 {n}개",
+        "{n} Einträge des Verlaufs",
+    ),
+    "{n} other record": (
+        "{n} 筆其他紀錄",
+        "{n} 条其他记录",
+        "その他の記録 {n} 件",
+        "기타 기록 {n}개",
+        "{n} anderer Eintrag",
+    ),
+    "{n} other records": (
+        "{n} 筆其他紀錄",
+        "{n} 条其他记录",
+        "その他の記録 {n} 件",
+        "기타 기록 {n}개",
+        "{n} andere Einträge",
+    ),
+    "the saved conversation, put together again from the history": (
+        "儲存的對話，已從歷史紀錄重新組成",
+        "保存的对话，已从历史记录重新组成",
+        "保存された会話（履歴から組み立て直しました）",
+        "저장된 대화 (기록에서 다시 구성함)",
+        "das gespeicherte Gespräch, aus dem Verlauf neu zusammengesetzt",
+    ),
+    "Untouched file: {file}": (
+        "未更動的檔案：{file}",
+        "未改动的文件：{file}",
+        "元のままのファイル：{file}",
+        "그대로 둔 파일: {file}",
+        "Unveränderte Datei: {file}",
+    ),
+}

@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.kt_ui.values import truthy
 from kohakuterrarium.builtins.ktui.ui.links import push_button
 from kohakuterrarium.builtins.ktui.ui.mount import mount
 from kohakuterrarium.builtins.ktui.ui.values import flag, number, options, text
+from kohakuterrarium.builtins.ktui.words import say
 
 CONTROLS = {
     "number": "number",
@@ -145,7 +146,7 @@ def form(slot: Any, node: dict, scope: dict) -> None:
     sent = ui.remembered(key, False)
     submit = {
         "type": "button",
-        "label": node.get("submit") or "Submit",
+        "label": node.get("submit") or say("Submit"),
         "message": node.get("message"),
         "send": node.get("send"),
     }
@@ -168,7 +169,7 @@ def form(slot: Any, node: dict, scope: dict) -> None:
         mount(inputs, child, scope)
     ui.live = live
     if sent:
-        box.add(Text("✓ sent", tone="muted"))
+        box.add(Text(say("✓ sent"), tone="muted"))
         ui.settle("sent")
     elif not live:
         button(box, submit, scope)

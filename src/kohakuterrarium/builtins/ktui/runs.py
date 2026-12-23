@@ -10,6 +10,7 @@ because an unsealed cell holds back every transcript line after it.
 from kohakutui.ui import Cell, Code, Node, Scroll
 
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE
+from kohakuterrarium.builtins.ktui.words import say
 
 BATCH_SIZE = 3
 PREVIEW_LINES = 12
@@ -34,7 +35,7 @@ class ToolRuns:
             return self.doc
         if self._open is None:
             self._open = self.doc.add(
-                Cell(role="tool", batch=self.size, title=BATCH_TITLE)
+                Cell(role="tool", batch=self.size, title=say(BATCH_TITLE))
             )
             self._batches[self._open.id] = (self._open, 0)
         node, running = self._batches[self._open.id]
@@ -68,7 +69,7 @@ class ToolRuns:
         if batch_id in self._batches:
             count = self._not_started[batch_id] = self._not_started.get(batch_id, 0) + 1
             node = self._batches[batch_id][0]
-            node.update(title=f"{BATCH_TITLE}, {count} not started")
+            node.update(title=say("tool calls, {count} not started", count=count))
 
     def open_ids(self) -> set[int]:
         """The batch cells that still change."""
@@ -89,5 +90,7 @@ def output_box(output: str) -> Scroll:
     lines = output.rstrip().splitlines()
     if len(lines) > OUTPUT_LINES:
         dropped = len(lines) - OUTPUT_LINES
-        lines = [f"… {dropped} earlier lines not kept"] + lines[-OUTPUT_LINES:]
+        lines = [say("… {dropped} earlier lines not kept", dropped=dropped)] + lines[
+            -OUTPUT_LINES:
+        ]
     return Scroll(height=PREVIEW_LINES, children=[Code("\n".join(lines))])

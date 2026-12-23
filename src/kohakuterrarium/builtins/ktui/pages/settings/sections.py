@@ -31,7 +31,12 @@ from kohakuterrarium.builtins.ktui.pages.settings.modules import (
     TOOLS,
     Modules,
 )
-from kohakuterrarium.builtins.ktui.pages.settings.rows import Choice, Row
+from kohakuterrarium.builtins.ktui.pages.settings.rows import (
+    Choice,
+    Row,
+    option_name,
+)
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.setup import approvals
@@ -135,33 +140,38 @@ def _model_rows(listed: Listed, current: str) -> list[Row]:
             continue
         if item["group"] != group:
             group = item["group"]
-            rows.append(Row(str(group or "models"), head=True))
+            rows.append(Row(str(group or say("models")), head=True))
         rows.append(
             Row(
                 item["label"],
                 item["detail"] or "",
                 action=f"use:{item['value']}",
-                enter="use it",
+                enter=say("use it"),
                 current=item["current"],
             )
         )
     if listed.why:
-        rows.append(Row(f"not read: {listed.why}", faint=True))
+        rows.append(Row(say("not read: {why}", why=listed.why), faint=True))
     gone = [i["value"] for i in items if i["provider_missing"]]
     if gone:
-        rows.append(Row("their provider is gone", head=True))
+        rows.append(Row(say("their provider is gone"), head=True))
         rows += [Row(value, faint=True) for value in gone]
     locked = sum(not i["available"] for i in items) - len(gone)
     if locked:
         more = Row(
-            f"{locked} more need a key",
+            say("{locked} more need a key", locked=locked),
             action=f"section:{KEYS}",
-            enter="API keys",
+            enter=say("API keys"),
             faint=True,
         )
-        rows += [Row("without a key", head=True), more]
+        rows += [Row(say("without a key"), head=True), more]
     if listed.no_names:
-        rows.append(Row(f"providers not read: {listed.no_names}", faint=True))
+        rows.append(
+            Row(
+                say("providers not read: {no_names}", no_names=listed.no_names),
+                faint=True,
+            )
+        )
     for got in listed.lists.values():
         rows += _listed_rows(got, current)
     return rows
@@ -171,24 +181,30 @@ def _listed_rows(got: ProviderList, current: str) -> list[Row]:
     again = f"{AGAIN}{got.name}"
     head = Row(group_of(got.name), head=True)
     if got.rows is None:
-        return [head, Row("reading its list…", action=again, faint=True)]
+        return [head, Row(say("reading its list…"), action=again, faint=True)]
     if got.why:
-        return [head, Row(got.why, action=again, enter="read again", faint=True)]
+        return [head, Row(got.why, action=again, enter=say("read again"), faint=True)]
     rows = []
     for item in offer_items(got.name, got.rows, current):
         # only a model saved more than once has choices of its name
         names = dict(item["choices"]).get(SAVED_AS)
-        detail = f"saved as {', '.join(names)}" if names else item["detail"]
+        detail = (
+            say("saved as {names}", names=", ".join(names)) if names else item["detail"]
+        )
         rows.append(
             Row(
                 item["label"],
                 detail or "",
                 action=item["value"],
-                enter="use it",
+                enter=say("use it"),
                 current=item["current"],
             )
         )
-    return [head, *rows, Row(READ_AGAIN, action=again, enter="read again", faint=True)]
+    return [
+        head,
+        *rows,
+        Row(READ_AGAIN, action=again, enter=say("read again"), faint=True),
+    ]
 
 
 def with_variation(listed: Listed, current: str, group: str, option: str) -> str:
@@ -201,27 +217,27 @@ def with_variation(listed: Listed, current: str, group: str, option: str) -> str
 
 def _model(source: Source, entry: "Entry") -> Reading:
     current = model_id(entry.agent)
-    value = short(current or entry.view.usage.model) or NONE
+    value = short(current or entry.view.usage.model) or say(NONE)
     return Reading(value, _model_rows(source.shell.models.listed(entry), current))
 
 
 def _default_model(source: Source, entry: "Entry") -> Reading:
     current = get_default_model()
     rows = _model_rows(source.shell.models.listed(None), current)
-    return Reading(short(current) or NONE, rows)
+    return Reading(short(current) or say(NONE), rows)
 
 
 def _compact_model(source: Source, entry: "Entry") -> Reading:
     current = get_compact_model()
     own = Row(
-        OWN_MODEL,
-        "no other model is asked",
+        say(OWN_MODEL),
+        say("no other model is asked"),
         action="use:",
-        enter="use it",
+        enter=say("use it"),
         current=not current,
     )
     rows = _model_rows(source.shell.models.listed(None), current)
-    return Reading(short(current) or "its own", [own, *rows])
+    return Reading(short(current) or say("its own"), [own, *rows])
 
 
 # -- this session -------------------------------------------------------
@@ -232,7 +248,9 @@ def _plugins(source: Source, entry: "Entry") -> Reading:
     if not source.modules.known(entry):
         return Reading(READING, rows)
     on = sum(bool(r.on) for r in rows)
-    return Reading(f"{on} of {len(rows)} on" if rows else NONE, rows)
+    return Reading(
+        say("{on} of {all} on", on=on, all=len(rows)) if rows else say(NONE), rows
+    )
 
 
 def _tools(source: Source, entry: "Entry") -> Reading:
@@ -240,12 +258,14 @@ def _tools(source: Source, entry: "Entry") -> Reading:
     if not source.modules.known(entry):
         return Reading(READING, rows)
     off = sum(r.on is False for r in rows)
-    return Reading(f"{len(rows)}, {off} off" if off else str(len(rows)), rows)
+    return Reading(
+        say("{n}, {off} off", n=len(rows), off=off) if off else str(len(rows)), rows
+    )
 
 
 def _folder(source: Source, entry: "Entry") -> Reading:
     path = working_dir(entry.agent)
-    row = Row("Folder", str(path), action="folder", enter="change it")
+    row = Row(say("Folder"), str(path), action="folder", enter=say("change it"))
     return Reading(path.name or str(path), [row])
 
 
@@ -255,8 +275,13 @@ def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
     return [
         Row(
             i.trigger_type,
-            f"{'waits' if i.running else 'stopped'} · {i.trigger_id}"
-            f" · since {i.created_at:%m-%d %H:%M}",
+            " · ".join(
+                (
+                    say("waits" if i.running else "stopped"),
+                    i.trigger_id,
+                    say("since {when}", when=f"{i.created_at:%m-%d %H:%M}"),
+                )
+            ),
         )
         for i in infos
     ]
@@ -264,7 +289,7 @@ def _trigger_rows(source: Source, entry: "Entry") -> list[Row]:
 
 def _triggers(source: Source, entry: "Entry") -> Reading:
     rows = _trigger_rows(source, entry)
-    return Reading(str(len(rows)) if rows else NONE, rows)
+    return Reading(str(len(rows)) if rows else say(NONE), rows)
 
 
 # -- your KT ------------------------------------------------------------
@@ -277,7 +302,7 @@ def _listed(items: list[dict]) -> list[Row]:
         action = item["value"]
         word = ENTER.get(action.partition(":")[0], "")
         if action in ADDS:
-            word = "add one"
+            word = say("add one")
         elif action == "cfg:catalog:":
             word = "browse"
         rows.append(
@@ -289,7 +314,7 @@ def _listed(items: list[dict]) -> list[Row]:
 def _approvals(source: Source, entry: "Entry") -> Reading:
     [item] = source.shell.settings.items_of(APPROVALS)
     row = Row(item["label"], item["detail"], action=item["value"], enter="choose")
-    return Reading("on" if approvals.asks() else "off", [row])
+    return Reading(say("on" if approvals.asks() else "off"), [row])
 
 
 def _spawning(source: Source, entry: "Entry") -> Reading:
@@ -302,15 +327,15 @@ def _logs(source: Source, entry: "Entry") -> Reading:
     [item] = source.shell.settings.items_of(LOGS)
     row = Row(item["label"], item["detail"], action=item["value"], enter="change")
     days = log_files.load_settings().keep_days
-    count = "all kept" if days == log_files.KEEP_ALL else f"{days} days"
-    return Reading("1 day" if days == 1 else count, [row])
+    kept = many(days, "{n} day", "{n} days")
+    return Reading(say("all kept") if days == log_files.KEEP_ALL else kept, [row])
 
 
 def _keys(source: Source, entry: "Entry") -> Reading:
     items = source.shell.settings.items_of(KEYS)
     known = [bool(item.get("known")) for item in items]
     rows = [replace(r, current=k) for r, k in zip(_listed(items), known)]
-    return Reading(f"{sum(known)} of {len(items)}", rows)
+    return Reading(say("{done} of {all}", done=sum(known), all=len(items)), rows)
 
 
 def _list_of(group: str) -> Read:
@@ -320,7 +345,7 @@ def _list_of(group: str) -> Read:
             item["value"] not in ADDS and item["value"] != "cfg:catalog:"
             for item in items
         )
-        return Reading(str(own) if own else NONE, _listed(items))
+        return Reading(str(own) if own else say(NONE), _listed(items))
 
     return read
 
@@ -332,9 +357,10 @@ def _look(source: Source, entry: "Entry") -> Reading:
         now, about = item["chosen"][name], item.get("detail") or ""
         if name == LAYOUT:
             # not stepped through: another layout may have no Settings page
-            row = Row(item["label"], now, action=f"pick:{name}", enter="choose")
+            shown = option_name(name, now)
+            row = Row(item["label"], shown, action=f"pick:{name}", enter="choose")
         else:
-            choice = Choice(name, tuple(options), now)
+            choice = Choice(name, tuple(options), now, option_name(name, now))
             row = Row(item["label"], about, choice=choice)
         rows.append(row)
     return Reading(source.shell.config.theme, rows)
@@ -356,7 +382,7 @@ def _packages(source: Source, entry: "Entry") -> Reading:
     if source.packages is None:
         return Reading(READING, [Row("loading…", faint=True)])
     rows = package_rows(source.packages)
-    return Reading(str(len(source.packages) or NONE), rows)
+    return Reading(str(len(source.packages) or say(NONE)), rows)
 
 
 SECTIONS = (

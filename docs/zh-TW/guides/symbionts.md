@@ -20,7 +20,7 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 邀請代理進入一個工作階段 | 代理清單的 **+** → **外面的代理**，或關係圖 → **新增** → **邀請代理** | `/invite`，或在 Graph 頁按 `i` | `kt link invite` |
+| 邀請代理進入一個工作階段 | 代理清單的 **+** → **外面的代理**，或關係圖 → **新增** → **邀請代理** | `/invite`，或在關係圖頁按 `i` | `kt link invite` |
 | 請代理來管理整個 KT | 設定 [Gem](gems.md) 的第一步 → **請外面的代理來管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
 | 看邀請了誰 | 邀請視窗 → **已邀請** | `/invite` | `kt link list` |
 | 請它離開 | 邀請視窗 → **請它離開** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
@@ -29,7 +29,7 @@ tags:
 
 KT 必須以伺服器執行（`kt serve` 或桌面 app）。
 
-在網頁打開該工作階段的圖，按**新增**，再選**邀請代理**；在聊天裡則按代理清單的 **+**，選**外面的代理**。在 ktui 輸入 `/invite`，或在 Graph 頁按 `i`；ktui 要接在伺服器上（`kt attach`，或 `kt ui --daemon <creature>`）。或在終端機：
+在網頁打開該工作階段的圖，按**新增**，再選**邀請代理**；在聊天裡則按代理清單的 **+**，選**外面的代理**。在 ktui 輸入 `/invite`，或在關係圖頁按 `i`；ktui 要接在伺服器上（`kt attach`，或 `kt ui --daemon <creature>`）。或在終端機：
 
 ```
 kt link invite                  # 一般生物的權限

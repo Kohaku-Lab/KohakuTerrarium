@@ -40,7 +40,8 @@ def described(source: dict[str, Any]) -> str:
     """What picking ``source`` does, in one text for a list."""
     detail = source["detail"]["text"]
     if source.get("usable"):
-        return f"{detail} {source['button']}. {source['terms']}"
+        between, stop = ("", "。") if detail.endswith("。") else (" ", ". ")
+        return f"{detail}{between}{source['button']}{stop}{source['terms']}"
     return detail
 
 

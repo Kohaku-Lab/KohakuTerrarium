@@ -1,6 +1,5 @@
 """A server and one worker over real WebSockets, either of which can go away."""
 
-import asyncio
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -44,9 +43,11 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
     app.include_router(saved.router, prefix="/sessions")
 
     async def start():
-        one.node = make_node(sessions)
-        one.service, host = one.node.service, await one.node.open()
-        one.door = Door(WebSocketTransport(), lambda _token: asyncio.sleep(0, host))
+        node = one.node = make_node(sessions)
+        one.service = node.service
+        await node.begin()
+        # As in the server, the first worker that joins opens it.
+        one.door = Door(WebSocketTransport(), lambda _token: node.open())
         await one.door.open("127.0.0.1", 0)
 
     async def stop():

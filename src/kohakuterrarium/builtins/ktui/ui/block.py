@@ -29,6 +29,7 @@ from kohakuterrarium.builtins.kt_ui.spec import SpecError, ValidatedSpec, build_
 from kohakuterrarium.builtins.ktui.ui.components import mount
 from kohakuterrarium.builtins.ktui.ui.mount import REPEATED
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.utils.logging import get_logger
 
@@ -41,6 +42,7 @@ HINT_INLINE = "tab to use · ctrl+t full screen"
 HINT_FULL = "tab or a click to use"
 HINT_OLDER = "ctrl+↑ to use"
 HINT_INSIDE = "esc leaves"
+BUILDING = "… building UI …"
 # a block of only these, without a title, stands in the text as it is, without a frame
 BARE = frozenset(
     {
@@ -314,9 +316,9 @@ class BlockView:
             self.validated = None
             self._draw_text(
                 (
-                    f"UI block could not be shown: {error}"
+                    say("UI block could not be shown: {why}", why=error)
                     if closed
-                    else "… building UI …"
+                    else say(BUILDING)
                 ),
                 "danger" if closed else "muted",
             )
@@ -363,7 +365,7 @@ class BlockView:
             self.frame = inner = self.slot.add(frame)
         mount(inner, root, scope)
         if not self.closed:
-            inner.add(Text("… building UI …", tone="muted", italic=True))
+            inner.add(Text(say(BUILDING), tone="muted", italic=True))
         self.slot.finish()
         self.refresh_hint()
 
@@ -394,7 +396,7 @@ class BlockView:
     def _look(self) -> dict[str, Any]:
         """The frame says whether something in it takes keys, and how they get there."""
         if not self.interactive:
-            note = self.settled or None
+            note = say(self.settled) if self.settled else None
             return {"tone": "border", "note": note, "note_tone": "muted"}
         # full screen keeps older blocks usable, as the web does
         if self.ctx.host.has_keys(self):
@@ -404,7 +406,7 @@ class BlockView:
         else:
             older = self.quiet or self.ctx.host.is_behind(self)
             note = HINT_OLDER if older else HINT_FULL
-        return {"tone": "accent", "note": note, "note_tone": "accent"}
+        return {"tone": "accent", "note": say(note), "note_tone": "accent"}
 
     def refresh_hint(self) -> None:
         self._shown = self._look()

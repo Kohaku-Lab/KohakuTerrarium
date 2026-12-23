@@ -11,18 +11,19 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.format import args_preview, one_line, tokens
+from kohakuterrarium.builtins.ktui.words import many, say
 
 # events that say little alone: consecutive ones are one row
 SMALL = {
-    "plugin_hook_timing": "plugin timing",
-    "text_chunk": "piece of text",
-    "user_input": "input",
-    "assistant_round_start": "round start",
-    "processing_start": "turn start",
-    "processing_end": "turn end",
-    "cache_stats": "cache figure",
-    "turn_token_usage": "turn figure",
-    "subagent_token_usage": "sub-agent figure",
+    "plugin_hook_timing": ("{n} plugin timing", "{n} plugin timings"),
+    "text_chunk": ("{n} piece of text", "{n} pieces of text"),
+    "user_input": ("{n} input", "{n} inputs"),
+    "assistant_round_start": ("{n} round start", "{n} round starts"),
+    "processing_start": ("{n} turn start", "{n} turn starts"),
+    "processing_end": ("{n} turn end", "{n} turn ends"),
+    "cache_stats": ("{n} cache figure", "{n} cache figures"),
+    "turn_token_usage": ("{n} turn figure", "{n} turn figures"),
+    "subagent_token_usage": ("{n} sub-agent figure", "{n} sub-agent figures"),
 }
 # not worth a line beside what a record says
 INNER = {
@@ -41,6 +42,7 @@ LEVELS = {"D": "debug", "I": "info", "W": "warning", "E": "error", "C": "critica
 LOG_LINE = re.compile(r"(\d\d:\d\d:\d\d) ([DIWEC]) ([^:\s]+): (.*)", re.S)
 SERVER_LINE = re.compile(r"\[(\d\d:\d\d:\d\d)\] \[([^\]]+)\] \[([A-Z]+)\] (.*)", re.S)
 HEADING = re.compile(r"^#{1,2} +(.+)$")
+SEVERAL = ("{n} small record", "{n} small records")
 TEXT_MAX = 200
 
 
@@ -153,24 +155,17 @@ def _each_hook(event: dict) -> list[dict]:
 
 def _folded(events: list[dict]) -> Record:
     kinds = {SMALL[str(e.get("type"))] for e in events}
-    what = kinds.pop() if len(kinds) == 1 else "small record"
+    one, more = kinds.pop() if len(kinds) == 1 else SEVERAL
     rows = [row for e in events for row in _each_hook(e)]
     lines = [f"{stamp(e)}  {e.get('type'):<22} {_rest(e)}" for e in rows]
     return Record(
         id=_id(events[0]),
         time=stamp(events[0]),
-        text=f"{len(rows)} {_plural(what, len(rows))}",
+        text=many(len(rows), one, more),
         tone="faint",
         body="\n".join(lines),
         raw=events,
     )
-
-
-def _plural(what: str, count: int) -> str:
-    if count == 1:
-        return what
-    head, of, rest = what.partition(" of ")
-    return f"{head}s{of}{rest}"
 
 
 def _rest(event: dict) -> str:
@@ -184,25 +179,34 @@ def _event(kind: str, event: dict) -> Record:
     match kind:
         case "user_message":
             text = _text(get("content"))
-            return replace(made, kind="you", text=_short(text), body=text)
+            return replace(made, kind=say("you"), text=_short(text), body=text)
         case "assistant_message":
             message = get("message") if isinstance(get("message"), dict) else {}
             text = _text(message.get("content"))
-            return replace(made, kind="reply", text=_short(text), body=text)
+            return replace(made, kind=say("reply"), text=_short(text), body=text)
         case "tool_call":
             return _call(event, None)
         case "tool_result":
             return _call({**event, "args": {}}, event)
         case "token_usage":
             total, cached = get("prompt_tokens") or 0, get("cached_tokens") or 0
-            share = f" ({cached * 100 // total}% cached)" if total else ""
-            text = f"in {tokens(total)}{share} · out {tokens(get('completion_tokens') or 0)}"
-            return replace(made, kind="tokens", text=text, fields=_fields(event))
+            said = (
+                say("in {prompt} ({pct}% cached) · out {out}")
+                if total
+                else say("in {prompt} · out {out}")
+            )
+            text = say(
+                said,
+                prompt=tokens(total),
+                pct=cached * 100 // total if total else 0,
+                out=tokens(get("completion_tokens") or 0),
+            )
+            return replace(made, kind=say("tokens"), text=text, fields=_fields(event))
         case "subagent_call":
             task = str(get("task") or "")
             text = f"{get('name')}  {_short(task)}"
             shown = _fields(event, ("task",))
-            return replace(made, kind="agent", text=text, body=task, fields=shown)
+            return replace(made, kind=say("agent"), text=text, body=task, fields=shown)
         case "subagent_tool":
             return _inner_call(event, None)
         case "subagent_result":
@@ -210,7 +214,7 @@ def _event(kind: str, event: dict) -> Record:
             said = _said(event, "error" if bad else "output")
             return replace(
                 made,
-                kind="agent",
+                kind=say("agent"),
                 text=f"{get('name')}  {_short(said['body'])}",
                 icon="✗" if bad else "✓",
                 tone="error" if bad else None,
@@ -232,11 +236,11 @@ def _call(call: dict, result: dict | None) -> Record:
     made = Record(
         id=_id(call),
         time=stamp(call),
-        kind="tool",
+        kind=say("tool"),
         text=f"{name}  {args_preview(name, args, TEXT_MAX)}".rstrip(),
         raw=call,
     )
-    shown = [("tool", name)]
+    shown = [(say("tool"), name)]
     if isinstance(args, dict):
         shown += [(str(k), _text(v)) for k, v in args.items()]
     if result is None:
@@ -244,11 +248,11 @@ def _call(call: dict, result: dict | None) -> Record:
     error = result.get("error")
     took = (result.get("ts") or 0) - (call.get("ts") or 0)
     if took > 0:
-        shown.append(("took", f"{took:.1f} s"))
+        shown.append((say("took"), f"{took:.1f} s"))
     if error:
-        shown.append(("error", _text(error)))
+        shown.append((say("error"), _text(error)))
     if result.get("exit_code") is not None:
-        shown.append(("exit code", str(result["exit_code"])))
+        shown.append((say("exit code"), str(result["exit_code"])))
     return replace(
         made,
         icon="✗" if error else "✓",
@@ -266,14 +270,14 @@ def _inner_call(call: dict, result: dict | None) -> Record:
     made = Record(
         id=_id(call),
         time=stamp(call),
-        kind="agent",
+        kind=say("agent"),
         text=text + _short(call.get("detail")),
         raw=call if result is None else [call, result],
         **_said(last, "detail"),
     )
     if result is None:
         return made
-    asked = (("asked", _text(call.get("detail"))), *made.fields)
+    asked = ((say("asked"), _text(call.get("detail"))), *made.fields)
     failed = result.get("activity") == "tool_error"
     tone = "error" if failed else None
     return replace(made, fields=asked, icon="✗" if failed else "✓", tone=tone)
@@ -339,10 +343,13 @@ def _log_line(record_id: str, line: str, found: re.Match | None) -> Record:
     return Record(
         id=record_id,
         time=at,
-        kind="" if level == "I" else LEVELS.get(level, level),
+        kind="" if level == "I" else say(LEVELS.get(level, level)),
         text=f"{module.rpartition('.')[2]}: {text}",
         tone=TONES.get(level),
-        fields=(("level", LEVELS.get(level, level)), ("from", module)),
+        fields=(
+            (say("level"), say(LEVELS.get(level, level))),
+            (say("from"), module),
+        ),
         body=text,
         raw=line,
     )
@@ -353,7 +360,7 @@ def _log_line(record_id: str, line: str, found: re.Match | None) -> Record:
 
 def prompt_records(prompt: str) -> list[Record]:
     """The prompt's parts by heading; a ``#`` line in a code block starts none."""
-    parts: list[tuple[str, list[str]]] = [("before the first heading", [])]
+    parts: list[tuple[str, list[str]]] = [(say("before the first heading"), [])]
     fenced = False
     for line in prompt.splitlines():
         if line.lstrip().startswith("```"):
@@ -362,7 +369,7 @@ def prompt_records(prompt: str) -> list[Record]:
         if found is not None:
             parts.append((found[1].strip(), []))
         parts[-1][1].append(line)
-    out = [Record("part:all", text="the whole prompt", body=prompt, raw=prompt)]
+    out = [Record("part:all", text=say("the whole prompt"), body=prompt, raw=prompt)]
     for i, (title, lines) in enumerate(parts):
         body = "\n".join(lines).strip()
         if body:

@@ -1,6 +1,7 @@
 """What a call to the server a session runs in can fail with."""
 
 from kohakuterrarium.builtins.ktui.absence import Absence
+from kohakuterrarium.builtins.ktui.words import say
 
 
 class RemoteError(RuntimeError):
@@ -20,9 +21,10 @@ class NotRunning(RemoteError):
     """
 
     def __init__(self, away: Absence | None = None) -> None:
-        said = "this session does not run in the server now"
+        said = say("this session does not run in the server now")
         if away is not None:
-            then = away.later or "the session is there again when it is back"
-            said = f"this session runs on {away.machine}, {away}; {then}"
+            then = away.later or say("the session is there again when it is back")
+            on = say("this session runs on {machine}", machine=away.machine)
+            said = f"{on} · {away} · {then}"
         super().__init__(said)
         self.away = away

@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.session.files import (
     newest_sessions,
     normalize_session_stem,
@@ -63,10 +64,12 @@ def _entry(path: Path, saved: SessionIndexEntry | None, seconds: float) -> Entry
     said = (saved.title, saved.summary, saved.last_user, saved.preview)
     about = next((text for text in said if text.strip()), "")
     who = saved.terrarium_name or ", ".join(saved.agents[:3])
-    turns = f"{saved.turn_count} turn{'s' if saved.turn_count != 1 else ''}"
+    turns = many(saved.turn_count, "{n} turn", "{n} turns")
     return Entry(
         name=one_line(about, 60) or normalize_session_stem(path),
-        about=" · ".join(p for p in (who, turns if about else "nothing said yet") if p),
+        about=" · ".join(
+            p for p in (who, turns if about else say("nothing said yet")) if p
+        ),
         kind=_age(seconds),
         action=str(path),
         words=" ".join((*said, saved.last_reply, saved.config_path, saved.pwd)),
@@ -86,10 +89,14 @@ def recent_sessions() -> list[dict]:
 
 
 def _age(seconds: float) -> str:
-    for unit, size in (("d", 86400), ("h", 3600), ("m", 60)):
+    for ago, size in (
+        (say("{n}d ago"), 86400),
+        (say("{n}h ago"), 3600),
+        (say("{n}m ago"), 60),
+    ):
         if seconds >= size:
-            return f"{int(seconds // size)}{unit} ago"
-    return "just now"
+            return say(ago, n=int(seconds // size))
+    return say("just now")
 
 
 class Sessions:
@@ -110,8 +117,10 @@ class Sessions:
                 if not current or not same_session(e.action, current)
             ]
 
-        hint = "words from a session · this one is saved first"
-        picked = await shell.palette.pick(hint, "reading the saved sessions…", others)
+        hint = say("words from a session · this one is saved first")
+        picked = await shell.palette.pick(
+            hint, say("reading the saved sessions…"), others
+        )
         if not picked:
             return
         shell.next_session = str(picked)
@@ -122,20 +131,22 @@ class Sessions:
         store = self._store()
         title = title.strip()
         if store is None:
-            shell.app.notify("this session is not saved", "warning")
+            shell.app.notify(say("this session is not saved"), "warning")
             return
         if not title:
-            name = getattr(store, "meta", {}).get("name") or "(untitled)"
-            shell.app.notify(f"title: {name} · /rename <new title>", "info")
+            name = getattr(store, "meta", {}).get("name") or say("(untitled)")
+            shell.app.notify(
+                say("title: {name} · /rename <new title>", name=name), "info"
+            )
             return
         await set_title(store, title)
-        shell.app.notify(f"session renamed: {title}", "success")
+        shell.app.notify(say("session renamed: {title}", title=title), "success")
 
     async def export(self, args: str) -> None:
         shell = self.shell
         store = self._store()
         if store is None:
-            shell.app.notify("this session is not saved", "warning")
+            shell.app.notify(say("this session is not saved"), "warning")
             return
         parts = args.split(None, 1)
         fmt = parts[0] if parts and parts[0] in SUPPORTED_FORMATS else "md"
@@ -150,12 +161,12 @@ class Sessions:
             else:
                 _, body = await store.run(build_export, store, name, fmt, agent)
         except Exception as exc:
-            shell.app.notify(f"export failed: {exc}", "error")
+            shell.app.notify(say("export failed: {why}", why=exc), "error")
             return
         target = Path(rest.strip() or f"{name}-{agent}.{fmt}").expanduser()
         try:
             target.write_text(body, encoding="utf-8")
         except OSError as exc:
-            shell.app.notify(f"export not written: {exc}", "error")
+            shell.app.notify(say("export not written: {why}", why=exc), "error")
             return
-        shell.app.notify(f"exported to {target.resolve()}", "success", 6)
+        shell.app.notify(say("exported to {path}", path=target.resolve()), "success", 6)

@@ -12,6 +12,7 @@
           </template>
           <template v-else>—</template>
         </p>
+        <p v-if="away" class="m-0 mt-1 flex items-start gap-1.5 text-[13px] leading-5 text-warm-700 dark:text-warm-200" role="status" data-test="saved-away"><span class="i-carbon-cloud-offline shrink-0 mt-0.5 text-warm-500" />{{ awaySentence(away) }}</p>
       </div>
     </div>
 
@@ -48,6 +49,8 @@
 <script setup>
 import { computed, onUnmounted, provide, ref, watch } from "vue"
 
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useSessionMachine } from "@/features/cluster/away/useSessionMachine"
 import { historyRow } from "@/features/history/list/historyRows"
 import SessionDetail from "@/features/history/viewer/SessionDetail.vue"
 import SessionTreePane from "@/features/history/viewer/SessionTreePane.vue"
@@ -102,6 +105,15 @@ const displayName = useSavedSessionTitle(
 )
 
 provide(SAVED_SESSION_TITLE, displayName)
+
+const { awaySentence } = useMachineTexts()
+const { machine } = useSessionMachine(
+  () => sessionName.value,
+  () => null,
+  () => true,
+)
+/** The machine this session waits for, as the page of the open session names it. */
+const away = computed(() => (props.live || machine.value?.silent ? null : machine.value))
 
 /** What the session is, with the name of its creature or team when the heading is another one. */
 const kind = computed(() => {

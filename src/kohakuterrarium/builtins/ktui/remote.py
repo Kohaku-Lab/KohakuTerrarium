@@ -38,6 +38,7 @@ from kohakuterrarium.builtins.ktui.remote_proxies import (
 )
 from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.builtins.ktui.splits import Moved
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.conversation.continuation import normalize_branch_view
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger
@@ -121,7 +122,7 @@ class RemoteSession(FrameDispatch):
                 method, path, json=body, timeout=timeout, params=params
             )
         except httpx.HTTPError as exc:
-            raise RemoteError(f"server not reachable: {exc}") from exc
+            raise RemoteError(say("server not reachable: {why}", why=exc)) from exc
         if response.status_code >= 400:
             try:
                 detail = response.json().get("detail")
@@ -182,7 +183,9 @@ class RemoteSession(FrameDispatch):
         """Reads the session (creatures, channels and their history, commands)."""
         await self.refresh_creatures(announce=False)
         if not self.creatures:
-            raise RemoteError(f"session {self.session_id} has no creatures")
+            raise RemoteError(
+                say("session {session_id} has no creatures", session_id=self.session_id)
+            )
         await asyncio.gather(*map(self._read, self._present()))
 
     def _present(self) -> list[RemoteCreature]:
@@ -329,7 +332,12 @@ class RemoteSession(FrameDispatch):
                     break
         except RemoteError as exc:
             if absence_of(creature) is None:
-                self.on_state("warning", f"history of {creature.name} not read: {exc}")
+                self.on_state(
+                    "warning",
+                    say(
+                        "history of {name} not read: {why}", name=creature.name, why=exc
+                    ),
+                )
             return list(creature.agent.session_store.events)
         events = [e for page in reversed(pages) for e in page]
         for event in events:
@@ -409,7 +417,7 @@ class RemoteSession(FrameDispatch):
                         # the creature the socket names may have left meanwhile
                         await self.refresh_creatures()
                     if not self.creatures:
-                        raise RemoteError("the session has no creatures left")
+                        raise RemoteError(say("the session has no creatures left"))
                     protocols = [f"kt-token.{self.token}"] if self.token else None
                     async with ws_connect(
                         self._ws_url(), subprotocols=protocols, max_size=None
@@ -424,7 +432,7 @@ class RemoteSession(FrameDispatch):
                             )
                         )
                         if not first and not self._rejoining:
-                            self.on_state("success", "reconnected")
+                            self.on_state("success", say("reconnected"))
                         self._rejoining = False
                         if self.on_connect is not None:
                             try:
@@ -447,7 +455,7 @@ class RemoteSession(FrameDispatch):
                 if self._closed:
                     break
                 if self.connected and not self._rejoining:
-                    self.on_state("warning", "connection lost · reconnecting…")
+                    self.on_state("warning", say("connection lost · reconnecting…"))
                 if not self.connected:
                     # an attempt failed: whatever comes next is a real reconnect
                     self._rejoining = False
