@@ -90,9 +90,8 @@ from kohakuterrarium.terrarium.output_log import OutputLogCapture
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.lifecycle import (
+    GroupControlNodeTool,
     GroupRemoveNodeTool,
-    GroupStartNodeTool,
-    GroupStopNodeTool,
 )
 from kohakuterrarium.terrarium.tools.send import (
     GroupSendTool,
@@ -909,26 +908,26 @@ class TestTerrariumIntegration:
         with pytest.raises(KeyError):
             await service.get_module_options("lead", "native_tool", "ghost_tool")
 
-        # 7. group_stop_node / group_start_node — pause and resume the
+        # 7. group_control_node — pause and resume the
         # worker without removing it from the graph.
-        stop_res = await GroupStopNodeTool()._execute(
-            {"creature_id": worker_id}, context=ctx
+        stop_res = await GroupControlNodeTool()._execute(
+            {"creature_id": worker_id, "action": "stop"}, context=ctx
         )
         assert stop_res.error is None, stop_res.error
         assert engine.get_creature(worker_id).is_running is False
         # double-stop is rejected.
-        again = await GroupStopNodeTool()._execute(
-            {"creature_id": worker_id}, context=ctx
+        again = await GroupControlNodeTool()._execute(
+            {"creature_id": worker_id, "action": "stop"}, context=ctx
         )
         assert again.error is not None and "not running" in again.error
-        start_res = await GroupStartNodeTool()._execute(
-            {"creature_id": worker_id}, context=ctx
+        start_res = await GroupControlNodeTool()._execute(
+            {"creature_id": worker_id, "action": "start"}, context=ctx
         )
         assert start_res.error is None, start_res.error
         assert engine.get_creature(worker_id).is_running is True
         # Nobody but the user stops a privileged node, itself included.
-        deny_stop = await GroupStopNodeTool()._execute(
-            {"creature_id": "lead"}, context=ctx
+        deny_stop = await GroupControlNodeTool()._execute(
+            {"creature_id": "lead", "action": "stop"}, context=ctx
         )
         assert "cannot stop yourself" in deny_stop.error
 
@@ -947,8 +946,8 @@ class TestTerrariumIntegration:
         runner_tools = engine.get_creature(team["runner"]).agent.registry
         assert "group_add_node" not in runner_tools.list_tools()
         assert "group_status" in runner_tools.list_tools()
-        refused = await GroupStopNodeTool()._execute(
-            {"creature_id": helper_id}, context=worker_ctx
+        refused = await GroupControlNodeTool()._execute(
+            {"creature_id": helper_id, "action": "stop"}, context=worker_ctx
         )
         assert "not in your team" in refused.error
         assert engine.get_creature(helper_id).is_running is True

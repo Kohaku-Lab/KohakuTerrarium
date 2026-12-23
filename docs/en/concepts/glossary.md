@@ -236,8 +236,7 @@ in one terrarium and unprivileged in another. Full:
 
 The built-in tools that inspect or change a [graph](#graph) from inside it:
 `group_status`, `group_send`, `group_add_node`, `group_remove_node`,
-`group_start_node`, `group_stop_node`, `group_pause_node`,
-`group_resume_node`, `group_kill_node`, `group_channel`, `group_wire`. Every
+`group_control_node`, `group_channel`, `group_wire`. Every
 creature has them and uses them on its own team; a
 [privileged node](#privileged-node) uses them on the whole graph. A creature
 with no generation left has no `group_add_node`. Every change emits an

@@ -121,6 +121,7 @@ class TestToolRegistration:
 
     def test_the_merged_tools_former_name_still_resolves(self):
         assert get_builtin_tool("group_spawn_child").tool_name == "group_add_node"
+        assert get_builtin_tool("group_kill_node").tool_name == "group_control_node"
 
     def test_register_named_noop_without_registry(self):
         """A bare object with no ``registry`` is silently skipped."""

@@ -88,7 +88,7 @@ them.
 
 The same mutations are surfaced to the creatures inside the graph as the
 [group tools](../glossary.md#group-tools) (`group_add_node`,
-`group_remove_node`, `group_start_node`, `group_stop_node`,
+`group_remove_node`, `group_control_node`,
 `group_channel`, `group_wire`). Together they act as the in-graph
 **graph editor**: a creature evolves its own team mid-run by calling
 tools, a [privileged node](privileged-node.md) the whole graph, with every mutation

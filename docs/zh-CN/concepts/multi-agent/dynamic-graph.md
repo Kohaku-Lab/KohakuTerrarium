@@ -74,8 +74,8 @@ recipe 里特殊处理。
 | `Terrarium.disconnect(a, b, ...)` | 可能分裂 | 分裂侧的记账 |
 
 同样的 mutation 也透过[组工具](../glossary.md#group-tools--组工具)
-（`group_add_node`、`group_remove_node`、`group_start_node`、
-`group_stop_node`、`group_channel`、`group_wire`）暴露给图中的
+（`group_add_node`、`group_remove_node`、`group_control_node`、
+`group_channel`、`group_wire`）暴露给图中的
 Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼叫工具在执行中
 演化自己的团队，[特权节点](privileged-node.md)则演化整张图，每一次 mutation
 都会发出 `EngineEvent`，让 observer 与运行时提示词保持同步。

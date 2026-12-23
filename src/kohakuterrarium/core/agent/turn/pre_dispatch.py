@@ -3,9 +3,11 @@
 A veto is raised to the caller, which answers the call with the reason.
 """
 
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kohakuterrarium.builtins.tool_catalog import canonical_tool_call
 from kohakuterrarium.core.tools.dispatch import dispatch_tool_hooks
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
@@ -22,8 +24,14 @@ async def run_pre_tool_dispatch(
 ) -> ToolCallEvent:
     """Return the call the ``pre_tool_dispatch`` plugins let through.
 
-    Raises ``ToolDispatchBlocked`` when one of them vetoes it.
+    Raises ``ToolDispatchBlocked`` when one of them vetoes it. A call by the
+    former name of a merged tool becomes a call of that tool first.
     """
+    known = agent.registry.list_tools() if agent.registry else []
+    if parse_event.name not in known:
+        name, args = canonical_tool_call(parse_event.name, parse_event.args)
+        if name != parse_event.name:
+            parse_event = replace(parse_event, name=name, args=args)
     context = PluginContext(
         agent_name=agent.config.name,
         working_dir=Path(getattr(agent.executor, "_working_dir", ".")),
@@ -34,7 +42,7 @@ async def run_pre_tool_dispatch(
         getattr(agent, "plugins", None),
         parse_event,
         context,
-        agent.registry.list_tools() if agent.registry else [],
+        known,
     )
 
 

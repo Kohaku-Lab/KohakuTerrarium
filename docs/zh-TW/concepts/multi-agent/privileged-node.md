@@ -50,7 +50,7 @@ tags:
 |---|---|---|
 | `group_status` | 看得到整個群組；只讀得到自己所在頻道的訊息 | 相同，且讀得到全部訊息 |
 | `group_add_node` | 還有剩餘代數時 | 一律可以，不超過總數 |
-| `group_remove_node`、`group_start_node`、`group_stop_node`、`group_pause_node`、`group_resume_node`、`group_kill_node` | 自己底下的生物 | 每一隻非特權的生物 |
+| `group_remove_node`、`group_control_node` | 自己底下的生物 | 每一隻非特權的生物 |
 | `group_channel` | 見下 | 每一條頻道 |
 | `group_wire` | 從自己的團隊，到自己的團隊、自己的創建者或特權節點 | 任意 |
 | `group_send` | 給自己的創建者、自己的團隊或特權節點 | 任意 |
@@ -160,7 +160,7 @@ async with Terrarium() as engine:
   `report_to_root` 得知完成情況。
 - **動態團隊建構。** 生物呼叫 `group_add_node` 生成專家、
   `group_channel` 宣告頻道、`group_wire` 加入輸出接線、
-  `group_remove_node` / `group_stop_node` 收掉成員。
+  `group_control_node` / `group_remove_node` 收掉成員。
 - **團隊裡的團隊。** 主管生成專家，專家再生成自己的助手並為他們建立關閉的頻道。
   主管仍然可以停止、重新接線或移除其中任何一隻；旁邊的團隊不行。
 - **每個圖可以有多個特權節點。** 沒有規定只能有一個。一個圖可以同時有

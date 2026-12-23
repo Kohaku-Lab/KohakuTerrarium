@@ -233,11 +233,11 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
   `subtree` 为 true。会把图切成两半的变更留给特权节点，此时图会
   [自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。
   参数：`creature_id`（必填）、`subtree`。
-- **`group_start_node`** / **`group_stop_node`**：在不移除的前提下启动或停止 Creature。
-  参数：`creature_id`（必填）。
-- **`group_pause_node`** / **`group_resume_node`**：暂停与继续一只运行中的 Creature。
-  参数：`creature_id`（必填）。
-- **`group_kill_node`**：立刻停止 Creature，不等它的回合结束。参数：`creature_id`（必填）。
+- **`group_control_node`**：在不移除的前提下，改变一只 Creature 是否工作。
+  `pause` 让它做完这个回合、不再开始新的，`resume` 让它继续；`stop` 取消它的工作，
+  `start` 让它回来；`kill` 停止卡住的 Creature，并标示为已终止。
+  参数：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
+  `start` 或 `kill`）。
 - **`group_channel`**：建立、变更或删除频道，加入或离开频道。
   参数：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
   `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、

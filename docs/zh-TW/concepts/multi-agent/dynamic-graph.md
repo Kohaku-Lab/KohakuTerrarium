@@ -74,8 +74,8 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 | `Terrarium.disconnect(a, b, ...)` | 可能分裂 | 分裂側的記帳 |
 
 同樣的 mutation 也透過[群組工具](../glossary.md#group-tools--群組工具)
-（`group_add_node`、`group_remove_node`、`group_start_node`、
-`group_stop_node`、`group_channel`、`group_wire`）暴露給圖中的生物。
+（`group_add_node`、`group_remove_node`、`group_control_node`、
+`group_channel`、`group_wire`）暴露給圖中的生物。
 它們合在一起就是圖內的**圖編輯器**：生物靠呼叫工具在執行中演化自己的團隊，
 [特權節點](privileged-node.md)則演化整張圖，每一次 mutation
 都會發出 `EngineEvent`，讓 observer 與執行期提示詞保持同步。

@@ -235,11 +235,11 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
   `subtree` 為 true。會把圖切成兩半的變更留給特權節點，此時圖會
   [自動分裂](../concepts/glossary.md#auto-split--auto-merge--自動分裂--自動合併)。
   參數：`creature_id`（必填）、`subtree`。
-- **`group_start_node`** / **`group_stop_node`**：在不移除的前提下啟動或停止生物。
-  參數：`creature_id`（必填）。
-- **`group_pause_node`** / **`group_resume_node`**：暫停與繼續一隻執行中的生物。
-  參數：`creature_id`（必填）。
-- **`group_kill_node`**：立刻停止生物，不等它的回合結束。參數：`creature_id`（必填）。
+- **`group_control_node`**：在不移除的前提下，改變一隻生物是否工作。
+  `pause` 讓它做完這個回合、不再開始新的，`resume` 讓它繼續；`stop` 取消它的工作，
+  `start` 讓它回來；`kill` 停止卡住的生物，並標示為已終止。
+  參數：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
+  `start` 或 `kill`）。
 - **`group_channel`**：建立、變更或刪除頻道，加入或離開頻道。
   參數：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
   `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、

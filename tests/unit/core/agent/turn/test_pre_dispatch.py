@@ -67,6 +67,27 @@ def _agent(*, plugins=None, registry_tools=None):
 
 
 class TestRunPreToolDispatch:
+    async def test_a_former_name_calls_the_tool_it_is_now(self):
+        """Plugins see that tool too; an agent's own tool of the name is not touched."""
+        seen = []
+
+        class _Watch(BasePlugin):
+            name = "watch"
+
+            async def pre_tool_dispatch(self, event, ctx):
+                seen.append(event.name)
+
+        call = ToolCallEvent("group_stop_node", {"creature_id": "kid"}, "raw")
+        plugins = _StubPluginManager([_Watch()])
+        agent = _agent(plugins=plugins, registry_tools=["group_control_node"])
+        out = await run_pre_tool_dispatch(agent, call)
+        assert out == ToolCallEvent(
+            "group_control_node", {"creature_id": "kid", "action": "stop"}, "raw"
+        )
+        assert seen == ["group_control_node"]
+        agent = _agent(registry_tools=["group_stop_node"])
+        assert await run_pre_tool_dispatch(agent, call) is call
+
     async def test_no_plugins_passthrough(self):
         evt = ToolCallEvent(name="bash", args={}, raw="")
         result = await run_pre_tool_dispatch(_agent(plugins=None), evt)

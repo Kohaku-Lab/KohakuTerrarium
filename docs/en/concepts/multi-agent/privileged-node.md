@@ -58,7 +58,7 @@ just the convention.
 |---|---|---|
 | `group_status` | sees the whole group; reads the messages of channels it is on | same, all messages |
 | `group_add_node` | while a generation is left | always, within the total |
-| `group_remove_node`, `group_start_node`, `group_stop_node`, `group_pause_node`, `group_resume_node`, `group_kill_node` | the creatures below it | every creature that is not privileged |
+| `group_remove_node`, `group_control_node` | the creatures below it | every creature that is not privileged |
 | `group_channel` | see below | every channel |
 | `group_wire` | from its own team, to its own team, its creator or a privileged node | any |
 | `group_send` | to its creator, its own team or a privileged node | any |
@@ -186,7 +186,7 @@ the creature that spawned the new one.
 - **Dynamic team construction.** A creature calls
   `group_add_node` to spawn specialists, `group_channel` to declare
   channels, `group_wire` to add output-wiring edges, and
-  `group_remove_node` / `group_stop_node` to wind members down.
+  `group_control_node` / `group_remove_node` to wind members down.
 - **Teams of teams.** A lead spawns a specialist, the specialist its own
   helpers and a closed channel for them. The lead can still stop, rewire or
   remove any of them; a sibling team cannot.

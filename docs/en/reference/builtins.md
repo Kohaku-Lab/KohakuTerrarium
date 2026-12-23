@@ -306,12 +306,12 @@ whole graph, except on other privileged nodes. The full rules are in
   left to privileged nodes; it then
   [splits](../concepts/glossary.md#auto-split--auto-merge).
   Args: `creature_id` (required), `subtree`.
-- **`group_start_node`** / **`group_stop_node`**: Start or stop a creature
-  without removing it. Args: `creature_id` (required).
-- **`group_pause_node`** / **`group_resume_node`**: Hold and release a running
-  creature. Args: `creature_id` (required).
-- **`group_kill_node`**: Stop a creature at once, without waiting for its
-  turn. Args: `creature_id` (required).
+- **`group_control_node`**: Change whether a creature works, without removing
+  it. `pause` lets its turn finish and holds the next ones, `resume` releases
+  it; `stop` cancels its work, `start` brings it back; `kill` stops one that
+  hangs and shows it as killed.
+  Args: `creature_id` (required), `action` (required: `pause`, `resume`,
+  `stop`, `start` or `kill`).
 - **`group_channel`**: Create, change or delete channels, join or leave them.
   Args: `action` (required: `create`, `update`, `delete`, `wire` or `unwire`),
   `channel` (required), `description`, `closed`, `creature_id`,

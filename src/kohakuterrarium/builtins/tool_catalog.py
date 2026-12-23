@@ -6,7 +6,7 @@ loads every default tool; individual queries load only their implementation.
 
 import importlib
 import threading
-from typing import TYPE_CHECKING, Callable, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, TypeVar
 
 from kohakuterrarium.builtins.tool_manifest import TOOL_MODULES
 from kohakuterrarium.utils.logging import get_logger
@@ -42,13 +42,26 @@ def _is_hidden_under_mobile_profile(name: str) -> bool:
     return is_mobile_profile() and name in _MOBILE_HIDDEN_TOOLS
 
 
-# Names of merged tools that configs and saved sessions may still say.
-_TOOL_ALIASES: dict[str, str] = {"group_spawn_child": "group_add_node"}
+# Names of merged tools that configs and saved sessions may still say: the tool
+# each is now, and the arguments the name stood for.
+_TOOL_ALIASES: dict[str, tuple[str, dict[str, Any]]] = {
+    "group_spawn_child": ("group_add_node", {}),
+    **{
+        f"group_{action}_node": ("group_control_node", {"action": action})
+        for action in ("start", "stop", "pause", "resume", "kill")
+    },
+}
 
 
 def canonical_tool_name(name: str) -> str:
     """The name a built-in tool goes by now."""
-    return _TOOL_ALIASES.get(name, name)
+    return _TOOL_ALIASES.get(name, (name, {}))[0]
+
+
+def canonical_tool_call(name: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """A call by a merged tool's former name as a call of the tool it is now."""
+    current, implied = _TOOL_ALIASES.get(name, (name, {}))
+    return current, {**args, **implied}
 
 
 # Global registry of built-in tool classes, populated by @register_builtin

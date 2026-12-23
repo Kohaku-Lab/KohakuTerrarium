@@ -50,7 +50,7 @@ root 监听图中其他每一条频道）。底层机制就是特权旗标加上
 |---|---|---|
 | `group_status` | 看得到整个组；只读得到自己所在频道的消息 | 相同，且读得到全部消息 |
 | `group_add_node` | 还有剩余代数时 | 一律可以，不超过总数 |
-| `group_remove_node`、`group_start_node`、`group_stop_node`、`group_pause_node`、`group_resume_node`、`group_kill_node` | 自己下面的生物 | 每一只非特权的生物 |
+| `group_remove_node`、`group_control_node` | 自己下面的生物 | 每一只非特权的生物 |
 | `group_channel` | 见下 | 每一条频道 |
 | `group_wire` | 从自己的团队，到自己的团队、自己的创建者或特权节点 | 任意 |
 | `group_send` | 给自己的创建者、自己的团队或特权节点 | 任意 |
@@ -160,7 +160,7 @@ async with Terrarium() as engine:
   成情况。
 - **动态团队建构。** 生物呼叫 `group_add_node` 生成专家、
   `group_channel` 宣告频道、`group_wire` 加入输出接线、
-  `group_remove_node` / `group_stop_node` 收掉成员。
+  `group_control_node` / `group_remove_node` 收掉成员。
 - **团队里的团队。** 主管生成专家，专家再生成自己的助手并为他们建立关闭的频道。
   主管仍然可以停止、重新接线或移除其中任何一只；旁边的团队不行。
 - **每个图可以有多个特权节点。** 没有规定只能有一个。一个图可以同时有
