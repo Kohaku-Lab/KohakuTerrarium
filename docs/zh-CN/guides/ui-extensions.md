@@ -524,7 +524,7 @@ kt.registerNotificationChannel("webhook", async (event) => {
 
 ### 框架隔离
 
-`isolation: frame` 的贡献是一个网页（`ui:` 块的 `frame:`），在 `sandbox="allow-scripts"` 的 iframe 里运行。页面的来源是不透明的：它不能读取 dashboard 的 DOM、cookie、本机保存或令牌，不能导航或打开窗口，也不能自己发出网络请求。它只通过 `window.kt` 与 dashboard 沟通，主机在页面自己的脚本之前注入它。不完全信任的代码用这种方式，例如市集上的包。
+`isolation: frame` 的贡献是一个网页（`ui:` 块的 `frame:`），在 `sandbox="allow-scripts"` 的 iframe 里运行。页面的来源是不透明的：它不能读取 dashboard 的 DOM、cookie、本机保存或令牌，不能导航或打开窗口，也不能自己发出网络请求。它只通过 `window.kt` 与 dashboard 沟通，主机在页面自己的脚本之前注入它。不完全信任的代码用这种方式，例如市场上的包。
 
 ```yaml
 ui:

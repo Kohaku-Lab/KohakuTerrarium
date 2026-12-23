@@ -30,7 +30,7 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 | 更新 | **资源库** → **已安装** → **更新** | | `kt update <name>`、`kt update --all` |
 | 卸载 | **资源库** → **已安装** → **卸载** | | `kt uninstall <name>` |
 | 修改包的文件 | **资源库** → **已安装** → **编辑文件** | | `kt edit @<package>/creatures/<name>` |
-| 加入另一个市集 | **资源库** → **浏览** → **市集来源** | | `kt marketplace add` |
+| 加入另一个市场 | **资源库** → **浏览** → **市场来源** | | `kt marketplace add` |
 
 ## 官方包：`kt-biome`
 
