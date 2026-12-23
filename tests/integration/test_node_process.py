@@ -27,11 +27,11 @@ from kohakuterrarium.api.auth.db import (
 )
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.ws import changes
-from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live import live_sessions
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.utils.logging import LOG_NAME
@@ -611,6 +611,10 @@ class TestNodeProcessIntegration:
 
     async def test_its_creatures_work_with_other_machines(self, world, tmp_path):
         body = f"@@config_path={tmp_path / 'bob'}\n@@machine=w1\n@@task=find the logs\n"
+        folder = tmp_path / "lead"
+        folder.mkdir()
+        text = CREATURE.format(name="lead") + "tool_format: bracket\n"
+        (folder / "config.yaml").write_text(text, encoding="utf-8")
         world(f"[/group_add_node]\n{body}[group_add_node/]", "it looks")
         node = make_node(tmp_path / "sessions")
 
@@ -622,10 +626,11 @@ class TestNodeProcessIntegration:
         there, worker = Terrarium(), None
         try:
             await node.begin()
-            lead = await node.service.add_creature(
-                AgentConfig(name="lead", tool_format="bracket"), is_privileged=True
+            session = await lifecycle.start_creature(
+                node.service, config_path=str(folder), pwd=str(tmp_path)
             )
-            assert node.directory.creature(lead.creature_id) is not None
+            lead = node.directory.creature(session.creatures[0]["creature_id"])
+            assert lead is not None
             worker = await join(door, "w1")
             NodeParts(there, worker)
             await wait_until(lambda: node.service.connected_nodes() == ("w1",))
@@ -635,6 +640,21 @@ class TestNodeProcessIntegration:
             status = await node.service.status_snapshot()
             assert list(status["_host"]["creatures"]) == [lead.creature_id]
             assert list(status["w1"]["creatures"]) == [child.creature_id]
+
+            # While that machine is away its creatures stay in the list of their team,
+            # also when the process here is another one.
+            await worker.stop()
+            worker = None
+            await wait_until(lambda: not node.service.connected_nodes())
+
+            async def away():
+                (graph,) = (await node.service.runtime_graph_snapshot())["graphs"]
+                return {row["name"]: "away_since" in row for row in graph["creatures"]}
+
+            assert await away() == {"lead": False, "bob": True}
+            await node.keeper.restart()
+            await node.keeper.ready()
+            assert await away() == {"lead": False, "bob": True}
         finally:
             if worker is not None:
                 await worker.stop()
