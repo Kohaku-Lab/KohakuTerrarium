@@ -1,7 +1,8 @@
 /** Writes what happens in a World as one SVG file that plays by itself, without a script: GitHub shows a README's pictures, and runs nothing. */
 const RATE = 10
 const POINTS = 72
-const FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif"
+const HAN = { 'zh-CN': "'PingFang SC','Noto Sans SC','Microsoft YaHei'" }
+const font = () => `Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',${HAN[document.documentElement.lang] ?? "'PingFang TC','Noto Sans TC','Microsoft JhengHei'"},sans-serif`
 const MONO = "ui-monospace,'JetBrains Mono',SFMono-Regular,Menlo,Consolas,monospace"
 const n1 = (v) => String(Math.round(v * 10) / 10).replace(/^(-?)0\./, '$1.')
 const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -250,5 +251,5 @@ export function bake({ world, length, advance, caption, width, height, css }) {
   const sea = `<g id="sea"><path d="${world.water.getAttribute('d')}" fill="${c.water}"/>${land}</g>`
   const names = [...new Set(css.match(/var\(--kg-[a-z-]+/g).map((v) => v.slice(4)))]
   const style = `svg{${names.map((name) => `${name}:${colour(`var(${name})`)}`).join(';')}}${css.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ')}`
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${FONT}" text-anchor="middle"><style>${style.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style><defs>${defs}${sea}</defs>${back}${clips}${rims}${lines}${dots}${bodies}${said}${titles}</svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" font-family="${font()}" text-anchor="middle"><style>${style.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</style><defs>${defs}${sea}</defs>${back}${clips}${rims}${lines}${dots}${bodies}${said}${titles}</svg>`
 }

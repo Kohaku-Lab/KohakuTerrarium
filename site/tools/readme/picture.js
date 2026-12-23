@@ -8,7 +8,7 @@ import WORDS from './words.mjs'
 const asked = new URLSearchParams(location.search)
 const lang = asked.get('lang')
 const tall = asked.get('form') === 'tall'
-const t = (key) => WORDS[key][lang === 'en' ? 0 : 1]
+const t = (key) => WORDS[key][['en', 'zh', 'zh-CN'].indexOf(lang)]
 const stage = document.getElementById('stage')
 document.body.classList.toggle('tall', tall)
 const caption = document.getElementById('caption')
@@ -281,7 +281,7 @@ function lab() {
   return { step: (dt) => world.step(dt) }
 }
 
-document.documentElement.lang = lang
+document.documentElement.lang = lang === 'zh' ? 'zh-TW' : lang
 document.documentElement.dataset.theme = asked.get('theme')
 await document.fonts.ready
 const { step, file } = { story, spawn, join, kin, body, pair, lab }[asked.get('name')]()
