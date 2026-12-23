@@ -112,10 +112,8 @@ const lineageDescription = computed(() => {
   if (!lin || typeof lin !== "object") return ""
   const fork = lin.fork
   if (fork && fork.parent_session_id) {
-    return t("sessionViewer.overview.lineageForkedFrom", {
-      parent: fork.parent_session_id,
-      at: fork.fork_point ?? "?",
-    })
+    const shown = { parent: fork.parent_session_id, at: fork.fork_turn }
+    return t(fork.fork_turn == null ? "sessionViewer.overview.lineageFrom" : "sessionViewer.overview.lineageForkedFrom", shown)
   }
   return ""
 })
