@@ -36,6 +36,11 @@
     <div v-else-if="!admin.invitations.length" class="text-[12px] text-warm-400 italic py-3">
       {{ t("admin.invitations.none") }}
     </div>
+    <div v-else-if="compact" class="border-0 border-t border-solid border-warm-200 dark:border-warm-700" data-test="invitation-rows">
+      <AccountRow v-for="row in admin.invitations" :key="row.id" :account="row" :name="nameOf(row)" :under="expiry(row)" @more="chosenId = row.id">
+        <template #name>{{ nameOf(row) }}</template>
+      </AccountRow>
+    </div>
     <el-table v-else :data="admin.invitations" size="small" stripe>
       <el-table-column :label="t('admin.invitations.id')" width="70">
         <template #default="{ row }">
@@ -98,6 +103,7 @@
         </el-button>
       </template>
     </el-dialog>
+    <InvitationSheet v-if="chosen" :invitation="chosen" :name="nameOf(chosen)" :about="[`${t('admin.invitations.created')}: ${formatTs(chosen.created_at)}`, expiry(chosen)]" @close="chosenId = null" @revoke="revokeChosen" />
   </div>
 </template>
 
@@ -108,7 +114,10 @@ import { ElButton, ElDialog, ElMessage, ElMessageBox, ElOption, ElSelect, ElTabl
 import KindChoice from "@/features/accounts/admin/KindChoice.vue"
 import KindLabel from "@/features/accounts/admin/KindLabel.vue"
 import { kindForm, kindRequest } from "@/features/accounts/admin/accountKind"
+import AccountRow from "@/features/accounts/admin/touch/AccountRow.vue"
+import InvitationSheet from "@/features/accounts/admin/touch/InvitationSheet.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { copyText } from "@/platform/clipboard/clipboard"
@@ -116,13 +125,19 @@ import { isLoopback, pageOrigin } from "@/platform/hosts/address"
 import { useI18n } from "@/platform/i18n/i18n"
 import "@/platform/i18n/accountsTexts"
 import { invitationLink } from "@/features/accounts/auth/invitation"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
 
 const admin = useAdminStore()
 const auth = useAuthStore()
 const hosts = useHostsStore()
 const { t } = useI18n()
+
+const { compact } = useShellKind()
+const chosenId = ref(null)
+const chosen = computed(() => admin.invitations.find((row) => row.id === chosenId.value))
+const nameOf = (row) => t("admin.invitations.name", { id: row.id })
+const expiry = (row) => `${t("admin.invitations.expiresAt")}: ${row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry")}`
 
 const createOpen = ref(false)
 const createBusy = ref(false)
@@ -156,7 +171,7 @@ async function onCreate() {
     createOpen.value = false
     ElMessage.success(t("admin.invitations.createdOk"))
   } catch (e) {
-    createError.value = apiErrorDetail(e)
+    createError.value = refusalText(e, t)
   } finally {
     createBusy.value = false
   }
@@ -177,15 +192,21 @@ async function onRevoke(row) {
     createdToken.value = ""
     ElMessage.success(t("admin.invitations.revoked"))
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
+}
+
+function revokeChosen() {
+  const row = chosen.value
+  chosenId.value = null
+  onRevoke(row)
 }
 
 async function reload() {
   try {
     await admin.fetchInvitations()
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
 }
 
