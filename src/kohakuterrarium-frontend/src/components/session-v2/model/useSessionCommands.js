@@ -10,6 +10,7 @@ import { computed, onBeforeUnmount, onMounted, watch } from "vue"
 import { MORE_ITEMS, sessionTabs } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { dockPanelList } from "@/ext/dockPanels"
+import { useAccessStore } from "@/stores/access"
 import { usePaletteStore } from "@/stores/palette"
 
 export const SESSION_COMMAND = "session:"
@@ -26,6 +27,7 @@ let shells = 0
 export function useSessionCommands(ctx, { phone }) {
   const t = useV2T()
   const palette = usePaletteStore()
+  const access = useAccessStore()
   const prefix = `${SESSION_COMMAND}${++shells}:`
 
   function openTool(tool) {
@@ -49,7 +51,7 @@ export function useSessionCommands(ctx, { phone }) {
       handler: () => ctx.setTab(tab.id),
     }))
     if (phone.value) return tabs
-    const tools = TOOLS.map((tool) => ({
+    const tools = TOOLS.filter((tool) => access.isOpen(tool.id)).map((tool) => ({
       id: `tool:${tool.id}`,
       label: t("command.tool", { name: t(`${tool.target}.${tool.id}.title`) }),
       icon: tool.icon,
@@ -67,7 +69,7 @@ export function useSessionCommands(ctx, { phone }) {
       icon: "i-carbon-catalog",
       handler: openLogs,
     }
-    return [...tabs, ...tools, ...panels, logs]
+    return [...tabs, ...tools, ...panels, ...(access.isOpen("logs") ? [logs] : [])]
   })
 
   watch(

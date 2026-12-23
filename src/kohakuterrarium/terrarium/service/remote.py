@@ -28,6 +28,7 @@ explicit admin tooling, not the standard service surface.
 """
 
 from collections.abc import AsyncIterator
+from dataclasses import asdict
 from typing import Any
 
 from kohakuterrarium.errors import (
@@ -58,6 +59,7 @@ from kohakuterrarium.terrarium.events import (
     EventFilter,
 )
 from kohakuterrarium.terrarium.service.history_remote import RemoteHistoryServiceMixin
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.node.calls import RemoteNodeCallsMixin
 from kohakuterrarium.terrarium.service.node.link import (
     CreatureNotHostedHere,
@@ -85,6 +87,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_graph_topology,
     unpack_topology_delta,
 )
+from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -318,7 +321,7 @@ class RemoteTerrariumService(
         }
         if enroll:
             payload["enroll"] = True
-        body = _maybe_raise(await self._req("add_creature", payload))
+        body = await self._making_req("add_creature", payload)
         return unpack_creature_info(body["creature_info"])
 
     async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
@@ -706,6 +709,7 @@ class RemoteTerrariumService(
         *,
         principal: str = "user:local",
         is_operator: bool = False,
+        folders: OpenFolders | None = None,
     ) -> dict[str, Any]:
         # Args is conventionally a string; accept dict for forward compatibility.
         # The host-authorized principal/operator travel over the trusted
@@ -719,6 +723,7 @@ class RemoteTerrariumService(
                     "args": args if args is not None else "",
                     "principal": principal,
                     "is_operator": is_operator,
+                    "folders": asdict(folders) if folders is not None else None,
                 },
             )
         )
@@ -1045,6 +1050,13 @@ class RemoteTerrariumService(
             body=body,
             timeout=timeout if timeout is not None else self._timeout,
         )
+
+    async def _making_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
+        """A request that makes creatures: the limits of its caller go along."""
+        type_, body = addressed(self._target_node, type_, body)
+        answer = await self._req(type_, body)
+        require_limits_known(self._target_node, type_, answer)
+        return _maybe_raise(answer)
 
     async def _checked_req(self, type_: str, body: dict[str, Any]) -> dict[str, Any]:
         return _maybe_raise(await self._req(type_, body))

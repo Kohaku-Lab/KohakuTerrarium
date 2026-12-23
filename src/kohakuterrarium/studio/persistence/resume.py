@@ -7,6 +7,7 @@ shared migration announcement for CLI and HTTP callers.
 
 import asyncio
 import os
+from collections.abc import Collection
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionNotFoundError
@@ -74,12 +75,14 @@ async def resume_session(
     restore_runs: bool = True,
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    closed_members: Collection[str] = (),
 ) -> Session:
     """Adopt a saved session and register it with Studio lifecycle state.
 
     The returned handle is indistinguishable from a freshly started session to
     Studio listing and lookup APIs. With ``restore_runs``, creatures whose run
-    record says ``stopped`` are stopped again after adoption.
+    record says ``stopped`` are stopped again after adoption. ``closed_members`` are
+    creatures that may not resume in their saved folder.
     """
     engine = as_engine(service)
     path = Path(path)
@@ -98,6 +101,7 @@ async def resume_session(
         llm=llm,
         missing_images=missing_images,
         image_repair_confirmation=image_repair_confirmation,
+        **({"closed_members": closed_members} if closed_members else {}),
     )
     _drop_replay_history(engine, sid)
 

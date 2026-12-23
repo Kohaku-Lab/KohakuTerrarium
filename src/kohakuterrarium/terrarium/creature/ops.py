@@ -46,6 +46,7 @@ from kohakuterrarium.session.history.replay import project_branch_metadata
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.terrarium.service.command_inventory import build_command_inventory
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.session.reading import readable_store
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -611,6 +612,7 @@ async def agent_execute_command(
     creature_id: str | None = None,
     principal: str = "user:local",
     is_operator: bool = False,
+    folders: OpenFolders | None = None,
 ) -> dict[str, Any]:
     """Run a slash command against ``agent`` with a trusted context.
 
@@ -620,11 +622,19 @@ async def agent_execute_command(
     operator) rides in ``UserCommandContext.extra`` so Drive-aware commands can
     act; the caller derives ``principal`` / ``is_operator`` from its authenticated
     context and MUST pass ``is_operator`` explicitly; omission means unprivileged.
+    A caller limited to ``folders`` cannot run ``closed_to_limited`` commands.
     Raises ``ValueError`` for an unknown command name.
     """
     cmd = find_user_command(agent, command)
     if cmd is None:
         raise ValueError(f"Unknown command: /{command}")
+    if folders is not None and getattr(cmd, "closed_to_limited", False):
+        return {
+            "command": command,
+            "output": "",
+            "error": f"Your account is limited on this server and cannot run /{command}.",
+            "success": False,
+        }
     lister = getattr(agent, "list_user_commands", None)
     extra: dict[str, Any] = {
         "principal": principal,
@@ -632,6 +642,8 @@ async def agent_execute_command(
         "command_registry": lister() if callable(lister) else {},
         "terminal": False,
     }
+    if folders is not None:
+        extra["open_folders"] = folders
     if service is not None:
         extra["service"] = service
     if engine is not None:

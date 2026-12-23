@@ -855,12 +855,14 @@ Access tokens, user accounts and invitations of the web server. See
 | `kt admin show-host-qr [--url URL] --yes` | QR code that pairs a phone with this host. `--url` is the address the phone should use (default: this machine's LAN address). |
 | `kt admin set-admin-token` | Generate and save an admin token. |
 | `kt admin users list` | |
-| `kt admin users add <username> [--role user\|admin]` | Default role: `user`. |
+| `kt admin users add <username> [--role user\|admin] [--limited] [--folder PATH]` | Default role: `user`. The account is trusted: everything works, and in effect it can read everything on the host. With `--limited` it has its own work folder and each `--folder`, and no commands. `'<machine>: <path>'` names a folder of a connected machine. |
 | `kt admin users grant <username>` / `kt admin users demote <username>` | Make a user an admin, or an admin a user. |
+| `kt admin users trust <username>` | Everything works for the account. |
+| `kt admin users limit <username> [--folder PATH]` | Limit it to its own work folder and each `--folder`, without commands. Its running creatures stop. |
 | `kt admin users disable <username>` / `kt admin users enable <username>` | Disabling also revokes the user's sessions. |
 | `kt admin users delete <username> [--yes]` | Also deletes the user's login sessions and API tokens. `--yes` skips the question. |
 | `kt admin invitations list` | Unused invitations. |
-| `kt admin invitations create [--role user\|admin] [--expires-in-hours N]` | Never expires by default. |
+| `kt admin invitations create [--role user\|admin] [--limited] [--folder PATH] [--expires-in-hours N]` | Never expires by default. `--limited` and `--folder` as in `users add`. |
 | `kt admin invitations revoke <id>` | |
 | `kt admin migrate --from-shared-state --to-user <username> [--dry-run]` | Move the shared UI preferences and sessions to a user. `--dry-run` only prints what would move. |
 

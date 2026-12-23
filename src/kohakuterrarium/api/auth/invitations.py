@@ -5,6 +5,7 @@ Only token digests are persisted. Consumption conditionally sets ``used_by`` and
 """
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -12,10 +13,18 @@ from kohakuterrarium.api.auth.crypto import (
     generate_token,
     hash_invitation_token,
 )
+from kohakuterrarium.api.auth.kinds import (
+    TRUSTED,
+    checked_kind,
+    pack_folders,
+    unpack_folders,
+)
 
 
 @dataclass(frozen=True)
 class Invitation:
+    """An invitation; the account made from it gets its role, kind and folders."""
+
     id: int
     created_by: int | None
     role: str
@@ -23,6 +32,8 @@ class Invitation:
     used_by: int | None
     used_at: str | None
     created_at: str
+    kind: str = TRUSTED
+    folders: tuple[str, ...] = ()
 
 
 def _iso_now() -> str:
@@ -40,6 +51,8 @@ def _invite_from_row(row: sqlite3.Row | None) -> Invitation | None:
         used_by=int(row["used_by"]) if row["used_by"] is not None else None,
         used_at=str(row["used_at"]) if row["used_at"] is not None else None,
         created_at=str(row["created_at"]),
+        kind=str(row["kind"]),
+        folders=unpack_folders(row["folders"]),
     )
 
 
@@ -48,11 +61,14 @@ def create(
     *,
     created_by: int | None,
     role: str = "user",
+    kind: str = TRUSTED,
+    folders: Sequence[str] = (),
     expires_in_hours: int | None = None,
 ) -> tuple[str, Invitation]:
     """Create an invitation and return its one-time plaintext with metadata."""
     if role not in {"user", "admin"}:
         raise ValueError(f"invalid role: {role!r}")
+    kind = checked_kind(kind)
     plaintext = generate_token()
     token_hash = hash_invitation_token(plaintext)
     expires_at = (
@@ -62,9 +78,17 @@ def create(
     )
     created_at = _iso_now()
     cur = conn.execute(
-        "INSERT INTO invitations(token_hash, created_by, role, expires_at, created_at) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (token_hash, created_by, role, expires_at, created_at),
+        "INSERT INTO invitations(token_hash, created_by, role, expires_at, created_at, "
+        "kind, folders) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            token_hash,
+            created_by,
+            role,
+            expires_at,
+            created_at,
+            kind,
+            pack_folders(folders),
+        ),
     )
     conn.commit()
     invite = Invitation(
@@ -75,13 +99,16 @@ def create(
         used_by=None,
         used_at=None,
         created_at=created_at,
+        kind=kind,
+        folders=tuple(folders),
     )
     return plaintext, invite
 
 
 def list_unused(conn: sqlite3.Connection) -> list[Invitation]:
     rows = conn.execute(
-        "SELECT id, token_hash, created_by, role, expires_at, used_by, used_at, created_at "
+        "SELECT id, token_hash, created_by, role, expires_at, used_by, used_at, "
+        "created_at, kind, folders "
         "FROM invitations WHERE used_by IS NULL ORDER BY id"
     ).fetchall()
     return [i for i in (_invite_from_row(r) for r in rows) if i is not None]
@@ -99,7 +126,8 @@ def peek(conn: sqlite3.Connection, plaintext: str) -> Invitation | None:
     now = _iso_now()
     row = conn.execute(
         """
-        SELECT id, token_hash, created_by, role, expires_at, used_by, used_at, created_at
+        SELECT id, token_hash, created_by, role, expires_at, used_by, used_at,
+               created_at, kind, folders
         FROM invitations
         WHERE token_hash = ?
           AND used_by IS NULL
@@ -138,7 +166,8 @@ def consume(
         return None
     conn.commit()
     row = conn.execute(
-        "SELECT id, token_hash, created_by, role, expires_at, used_by, used_at, created_at "
+        "SELECT id, token_hash, created_by, role, expires_at, used_by, used_at, "
+        "created_at, kind, folders "
         "FROM invitations WHERE token_hash = ?",
         (token_hash,),
     ).fetchone()

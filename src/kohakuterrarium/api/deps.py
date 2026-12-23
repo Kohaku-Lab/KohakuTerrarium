@@ -23,6 +23,7 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.auth.engine_pool import EnginePool, _user_session_dir
 from kohakuterrarium.api.auth.models import User
+from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -103,7 +104,9 @@ def get_service(
     if pool is not None and auth_config.multi_user_enabled:
         user_id = user.id if user is not None else None
         engine = pool.get_or_create(
-            user_id, is_admin=user is not None and user.role == "admin"
+            user_id,
+            is_admin=user is not None and user.role == "admin",
+            limited=user is not None and user.limited,
         )
         service = LocalTerrariumService(engine)
         # Session metadata lookup must bind to the same service instance as the engine.
@@ -121,13 +124,14 @@ def get_service(
 def get_command_authority(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),
+    work: WorkFolders = Depends(get_work_folders),
 ) -> CommandAuthority:
     """Return the rights that user commands of a connection run with."""
     if not get_auth_config(conn_info).multi_user_enabled:
         return CommandAuthority("user:local", True)
     if user is None:
         return CommandAuthority("user:anonymous", False)
-    return CommandAuthority(f"user:{user.id}", user.role == "admin")
+    return CommandAuthority(f"user:{user.id}", user.role == "admin", work.by_machine())
 
 
 def get_service_factory(

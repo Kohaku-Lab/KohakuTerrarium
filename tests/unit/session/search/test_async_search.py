@@ -164,7 +164,9 @@ async def test_vectors_made_before_the_deadline_are_kept_and_searched(
         await search(memory, lambda _: Slow(), mode="semantic")
     assert encoded == ["alice needle"]
     assert (await stats(memory))["vec_blocks"] == 1
+    # A search does not wait for a batch that another search gave up on.
     gate.release.set()
+    await asyncio.wait_for(asyncio.wait({memory._jobs["vectors"].task}), SETTLE)
     monkeypatch.setattr(live_module, "SEARCH_WAIT", SETTLE)
     hits, notice = await search(memory, lambda _: Slow(), mode="semantic")
     assert len(hits) == 2 and notice is None

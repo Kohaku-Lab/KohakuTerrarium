@@ -8,6 +8,7 @@ from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.laboratory.streams import StreamDemux
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.limited import received
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.link import (
     NAMESPACE,
@@ -70,7 +71,9 @@ class TerrariumNodeAdapter:
         if msg.sender_node != HOST_NODE_ID:
             return {"failure": pack_error(PermissionError("only the host may ask"))}
         try:
-            return await self._handle(msg.type, msg.body or {})
+            body = msg.body or {}
+            with received(msg.type, body) as kind:
+                return await self._handle(kind, body)
         except asyncio.CancelledError:
             raise
         except Exception as exc:

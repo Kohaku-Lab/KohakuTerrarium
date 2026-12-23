@@ -21,6 +21,7 @@ from kohakuterrarium.api.routes.persistence._executor import (
 from kohakuterrarium.api.routes.persistence.open_sessions import (
     build_open_session_rows,
 )
+from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import (
     ConflictError,
     InvalidRequestError,
@@ -144,13 +145,15 @@ async def add_project(
     session_dir: Path = Depends(resolve_request_session_dir),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     """Save a folder as a project; an already saved folder is returned."""
+    path = await work.check(req.path, service=service, node=req.node or "_host")
     return await _with_live(
         service,
         session_dir,
         projects.add_project,
-        req.path,
+        path,
         node=req.node,
         name=req.name,
         user_id=_user_id(user),

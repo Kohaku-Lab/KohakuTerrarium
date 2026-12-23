@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.terrarium.service.limited import addressed
 from kohakuterrarium.terrarium.service.node.jobs import (
     MAX_WAIT_SECONDS,
     job_result,
@@ -295,6 +296,7 @@ class RemoteNodeCallsMixin:
     async def _node_request(
         self, kind: str, body: dict[str, Any], *, timeout: float | None = None
     ) -> dict[str, Any]:
+        kind, body = addressed(self._target_node, kind, body)
         return checked(
             await self._sender.request(
                 to_node=self._target_node,
