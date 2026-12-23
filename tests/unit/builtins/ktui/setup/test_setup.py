@@ -76,9 +76,9 @@ class _Shell:
     def unqueue(self, pending_id):
         self.queued.remove(pending_id)
 
-    def deliver(self, entry, text, content, *, kept):
+    def deliver(self, entry, text, content, *, pending_id):
         self.sent.append(content)
-        self.kept.append(kept.input_id)
+        self.kept.append(pending_id)
 
     def notify(self, text, level):
         self.notices.append(text)

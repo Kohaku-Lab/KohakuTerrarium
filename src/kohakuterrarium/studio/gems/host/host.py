@@ -34,6 +34,8 @@ ELSEWHERE = "This Gem lives in another KT that is running now"
 class GemHost:
     """Lets the Gems of one account live in its engine."""
 
+    kind = "gems"
+
     def __init__(self, service: Any, reach: Reach, clock: Clock | None = None) -> None:
         self.engine = as_engine(service)
         self.service = service

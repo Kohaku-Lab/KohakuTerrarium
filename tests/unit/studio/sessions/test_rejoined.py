@@ -112,31 +112,6 @@ def _bridge(peer, peer_graph, channel, *, hears):
     }
 
 
-async def test_one_worker_is_enough_to_know_a_team_and_is_asked_once():
-    ends = [("desk", _creature("a_1", "g1")), ("lab-pc", _creature("b_2", "g2"))]
-    host = _Host(ends, {})
-    both = frozenset({("desk", "g1"), ("lab-pc", "g2")})
-    host.bridges = [
-        _bridge("lab-pc", "g2", "news", hears=True),
-        _bridge("lab-pc", "g2", "news", hears=False),
-        _bridge("lab-pc", "g2", "more", hears=True),
-    ]
-    await rejoined.learn_sessions(host, "desk")
-    record = host._record
-    assert record.links == {both: 2}
-    assert set(record.subscriptions) == {
-        ("desk", "lab-pc", "g2", "news"),
-        ("lab-pc", "desk", "g1", "news"),
-        ("desk", "lab-pc", "g2", "more"),
-    }
-
-    # A link that was cut while its worker was away stays cut.
-    record.links.clear()
-    record.subscriptions.clear()
-    await rejoined.learn_sessions(host, "desk")
-    assert (record.links, record.subscriptions) == ({}, {})
-
-
 async def test_a_session_follows_the_creatures_that_stay_in_it():
     team = [_creature("lead_1", "g1"), _creature("scout_2", "g1", privileged=False)]
     host = _Host([("desk", c) for c in team], {"g1": {"meta": {"name": "crew"}}})

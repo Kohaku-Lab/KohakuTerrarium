@@ -2,7 +2,6 @@
 
 from collections import defaultdict
 from typing import Any
-from urllib.parse import urlsplit
 
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
 from kohakuterrarium.llm.profiles.resolve import list_all
@@ -18,6 +17,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     setting,
 )
 from kohakuterrarium.studio.manage.know.settings.write import brought, running
+from kohakuterrarium.studio.manage.know.settings.write.kinds import address_of
 
 
 def _signs_in(provider: dict[str, Any]) -> bool:
@@ -61,14 +61,7 @@ def _own_providers(here: Here) -> str:
 
 def _provider(row: dict[str, Any]) -> str:
     key = is_set(row["has_token"])
-    return f"{row['name']} at {host_of(row['base_url'])}, key {key}"
-
-
-def host_of(url: str) -> str:
-    """Where an address leads, without anything it may carry."""
-    parts = urlsplit(url or "")
-    host = parts.hostname or "its usual address"
-    return f"{host}:{parts.port}" if parts.port else host
+    return f"{row['name']} at {address_of(row['base_url'])}, key {key}"
 
 
 def _models(here: Here) -> str:
@@ -125,7 +118,7 @@ def _mcp_servers(here: Here) -> list[str]:
     lines = []
     for server in load_servers():
         by = server.get("transport") or "stdio"
-        where = f" at {host_of(server['url'])}" if server.get("url") else ""
+        where = f" at {address_of(server['url'])}" if server.get("url") else ""
         secrets = len(server.get("env") or {}) + len(server.get("headers") or {})
         more = f", {secrets} variables or headers set" if secrets else ""
         lines.append(f"{server['name']}: {by}{where}{more}")
@@ -202,4 +195,4 @@ ENTRIES = (
     ),
 )
 
-__all__ = ["ENTRIES", "host_of"]
+__all__ = ["ENTRIES"]

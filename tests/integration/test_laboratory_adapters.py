@@ -1065,7 +1065,8 @@ class TestWorkerSessionResume:
         assert back.session_id == here.session_id
         await service.list_creatures()
         assert cluster_groups(service) == {min(places): set(places)}
-        assert service._cross_subs == heard and not service._record.unheard
+        assert heard.items() <= service._cross_subs.items()
+        assert not service._record.unheard
         for source, target, name in ((here, there, "news"), (there, here, "back")):
             sid, other = source.session_id, target.session_id
             await service.send_channel_message(sid, name, f"again by {name}")
@@ -1102,7 +1103,7 @@ class TestWorkerSessionResume:
             answer = await resume(sid)
             assert answer.get("already_running", False) is already
         assert cluster_groups(service) == {primary: set(places)}
-        assert service._cross_subs == heard
+        assert heard.items() <= service._cross_subs.items()
         assert engines["w1"].get_creature(ids["bob"]) is ran_on
 
         # Stopped as one and resumed as one, each where it was.

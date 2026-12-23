@@ -104,7 +104,7 @@ The CI matrix that must pass is defined in [`.github/workflows/ci.yml`](.github/
 
 - **Lint**: `ruff check` + `black --check` (Python 3.13)
 - **Tests**: `pytest tests/unit/` then `pytest tests/integration/`. Linux on Python 3.12, 3.13 and 3.14, Windows on 3.12 and 3.13 (pythonnet has no 3.14 wheel). macOS runners are scarce: pull requests and pushes to `main` test macOS on Python 3.13 only, and the daily scheduled run and runs started by hand cover all three versions ([`scripts/ci_matrix.py`](scripts/ci_matrix.py)). Python 3.10 / 3.11 still install via `requires-python = ">=3.10"` but are supported best-effort; CI does not validate them.
-- **End to end**: `pytest tests/e2e/` in two Linux jobs (Python 3.13), one machine (with the built frontend and Chromium, `KT_TEST_REQUIRE_BROWSER=1`) and several machines (the files with `multinode` or `cross_node` in their name). For now a failure in them does not fail the run (`continue-on-error`)
+- **End to end**: `pytest tests/e2e/` in two Linux jobs (Python 3.13), one machine (with the built frontend and Chromium, `KT_TEST_REQUIRE_BROWSER=1`) and several machines (the files with `multinode` or `cross_node` in their name).
 - **Browser**: `pytest tests/unit/browser/ tests/integration/test_browser.py` with Chromium installed (Linux, Python 3.13)
 - **File-size guards**: `pytest tests/unit/test_file_sizes.py`
 - **Dependency-graph guard**: `pytest tests/unit/test_dep_graph_lint.py`

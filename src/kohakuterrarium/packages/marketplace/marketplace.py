@@ -102,7 +102,7 @@ _cache_generation: int = 0
 # ──────────────────────────────────────────────────────────────────
 
 
-def _sources_path() -> "os.PathLike[str]":
+def sources_path() -> "os.PathLike[str]":
     return config_dir() / _SOURCES_FILENAME
 
 
@@ -141,7 +141,7 @@ def list_sources() -> list[MarketplaceSource]:
         urls = [u.strip() for u in env_override.split(",") if u.strip()]
         return [MarketplaceSource(alias=f"env_{i}", url=u) for i, u in enumerate(urls)]
 
-    path = _sources_path()
+    path = sources_path()
     if not path.exists():
         return [_builtin_default_source()]
     try:
@@ -171,7 +171,7 @@ def list_sources() -> list[MarketplaceSource]:
 
 
 def _save_sources(sources: list[MarketplaceSource]) -> None:
-    path = _sources_path()
+    path = sources_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"sources": [s.to_dict() for s in sources]}
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -189,9 +189,7 @@ def add_source(url: str, *, alias: str | None = None) -> MarketplaceSource:
         raise ValueError("URL is required")
     # Materialise the default if no settings file exists yet so the
     # write preserves the default + the user's addition both.
-    sources = (
-        list_sources() if _sources_path().exists() else [_builtin_default_source()]
-    )
+    sources = list_sources() if sources_path().exists() else [_builtin_default_source()]
     requested_alias = (alias or url).strip()
     for existing in sources:
         if existing.url == url:
@@ -226,7 +224,7 @@ def remove_source(url_or_alias: str) -> bool:
 
 def reset_sources() -> None:
     """Drop the persisted list — next read returns the built-in default."""
-    path = _sources_path()
+    path = sources_path()
     if path.exists():
         path.unlink()
     invalidate_cache()

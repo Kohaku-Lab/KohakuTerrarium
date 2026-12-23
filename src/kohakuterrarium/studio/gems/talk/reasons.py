@@ -6,6 +6,8 @@ ASKED = "the user woke you"
 NEWS = "something happened, see below"
 LETTER = "a creature wrote to you, see below"
 WROTE = "a creature wrote to you meanwhile"
+# Not a reason to wake: what the diary says of a turn that was no wake.
+TALKED = "in a conversation"
 
 CUT = "KT stopped in the middle of it"
 TOO_LONG = "it took too long and was stopped"
@@ -26,6 +28,7 @@ _WHY = {
     NEWS: "news",
     LETTER: "letter",
     WROTE: "letter",
+    TALKED: "talk",
 }
 _TROUBLE = {CUT: "cut", TOO_LONG: "long", OUTSIDE: "outside"}
 
@@ -55,6 +58,7 @@ __all__ = [
     "LETTER",
     "NEWS",
     "OUTSIDE",
+    "TALKED",
     "TOO_LONG",
     "WROTE",
     "trouble",

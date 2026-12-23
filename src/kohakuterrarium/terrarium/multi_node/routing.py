@@ -223,6 +223,9 @@ async def list_creatures_fanout(
     }
     record = service._record
     linked = set(service._cluster_links)
+    group = getattr(service, "group", None)
+    for node_id in reported.keys() & record.left.keys() if group else ():
+        group.kin.returns(node_id)
     back = record.reported(service, reported)
     joined = {g for link in service._cluster_links - linked for _node, g in link}
     for graph_id in joined | set(back):
@@ -276,7 +279,6 @@ async def list_creatures_fanout(
     # Preserve the live cache object held by adapters while replacing contents.
     service._creature_name_cache.clear()
     service._creature_name_cache.update(merged_cache)
-    group = getattr(service, "group", None)
     if group is not None:
         group.kin.follow()
     messages = getattr(service, "messages", None)

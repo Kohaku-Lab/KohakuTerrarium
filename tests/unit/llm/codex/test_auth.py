@@ -5,10 +5,15 @@ round-trip for BOTH supported shapes (our flat shape + the Codex CLI
 nested shape) and the worker's resolver. ``sign_in/`` tests getting a login.
 """
 
+import asyncio
 import json
 import time
 
-from kohakuterrarium.llm.codex.auth import CodexTokens
+import httpx
+import pytest
+
+from kohakuterrarium.llm.codex import auth
+from kohakuterrarium.llm.codex.auth import CodexTokens, valid_subscription_tokens
 
 
 class TestCodexTokensExpiry:
@@ -185,3 +190,30 @@ class TestCodexResolverHook:
             assert out.access_token == "from-explicit"
         finally:
             clear_codex_resolver()
+
+
+@pytest.mark.parametrize("taken", [False, True], ids=["by us", "by another process"])
+async def test_an_ended_login_is_renewed_once_for_everyone_who_waits(
+    taken, monkeypatch
+):
+    """A refresh token works once: the second use would end the login."""
+    CodexTokens("ended", "one-time", expires_at=1).save()
+    fresh = CodexTokens("fresh", "next", expires_at=time.time() + 3600)
+    spent = []
+
+    async def renew(tokens):
+        spent.append(tokens.refresh_token)
+        await asyncio.sleep(0)
+        fresh.save()
+        if taken:
+            request = httpx.Request("POST", "http://login.test")
+            raise httpx.HTTPStatusError(
+                "used", request=request, response=httpx.Response(400, request=request)
+            )
+        return fresh
+
+    monkeypatch.setattr(auth, "_refresh_lock", asyncio.Lock())
+    monkeypatch.setattr(auth, "refresh_tokens", renew)
+    logins = await asyncio.gather(*(valid_subscription_tokens() for _ in range(3)))
+    assert [login.access_token for login in logins] == ["fresh"] * 3
+    assert spent == ["one-time"]

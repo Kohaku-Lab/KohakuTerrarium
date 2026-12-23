@@ -22,8 +22,9 @@ class Reader(Protocol):
 
 
 class House(Protocol):
-    """Where managers of one engine live."""
+    """Where managers of one kind and one engine live."""
 
+    kind: str
     service: Any
 
     def living(self) -> Sequence[Reader]:
@@ -45,6 +46,11 @@ def unregister(engine: Any, house: House) -> None:
     houses = _houses.get(engine, [])
     if house in houses:
         houses.remove(house)
+
+
+def house(engine: Any, kind: str) -> Any:
+    """Where the managers of ``kind`` live in ``engine``, or None."""
+    return next((h for h in _houses.get(engine, ()) if h.kind == kind), None)
 
 
 def _readers(engine: Any) -> list[tuple[House, Reader]]:

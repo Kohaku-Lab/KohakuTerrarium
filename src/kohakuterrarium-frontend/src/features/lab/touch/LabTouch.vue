@@ -19,6 +19,7 @@
     <p v-if="!ready" class="flex-1 m-0 p-4 text-[13px] text-warm-500" data-test="lab-loading">{{ t("sessions.loading") }}</p>
     <div v-else class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="px-3 pt-3 empty:hidden"><LabRestoreBanner @restored="bench.live.refresh()" /></div>
+      <div v-if="sessions.length" class="px-3 py-3 empty:hidden"><ConnectLine /></div>
       <UpdateLine class="kt-v2-line w-full min-h-14 !px-4 border-b" />
 
       <GemRows touch />
@@ -87,6 +88,7 @@ import LabCap from "@/features/lab/touch/LabCap.vue"
 import SessionRow from "@/features/lab/touch/SessionRow.vue"
 import SessionSheet from "@/features/lab/touch/SessionSheet.vue"
 import { asksOf } from "@/features/shell/waiting/asks"
+import ConnectLine from "@/features/setup/ConnectLine.vue"
 import LabStart from "@/features/setup/LabStart.vue"
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import { whenLabel } from "@/features/history/list/historyRows"

@@ -4,13 +4,13 @@ import getpass
 
 from kohakuterrarium.cli.config.prompts import confirm as _confirm
 from kohakuterrarium.studio.identity.api_keys import (
-    KEYS_FILE_PATH,
     get_existing_key,
     key_provider_names,
     list_keys_for_cli,
     remove_key,
     set_key,
 )
+from kohakuterrarium.studio.identity.settings import config_paths
 
 
 def _prompt_for_key(prompt: str) -> str | None:
@@ -30,7 +30,7 @@ def _unknown_provider(provider: str) -> int:
 
 def list_cli() -> int:
     """List provider key sources with masked values."""
-    print(f"API keys file: {KEYS_FILE_PATH}")
+    print(f"API keys file: {config_paths()['api_keys']}")
     print()
     rows = list_keys_for_cli()
     for row in rows:

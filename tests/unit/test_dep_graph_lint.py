@@ -12,6 +12,7 @@ the in-place layout without requiring a pip install of ``scripts``.
 """
 
 import ast
+import functools
 import importlib.util
 from pathlib import Path
 
@@ -29,11 +30,17 @@ def _load_dep_graph():
     return module
 
 
+@functools.cache
+def _source_facts():
+    """What the linter reads in src/, read once; call it from ``REPO_ROOT``."""
+    return _load_dep_graph().collect_facts()
+
+
 def test_dep_graph_passes_all_gates(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     dep_graph = _load_dep_graph()
 
-    facts, parse_errors, all_modules = dep_graph.collect_facts()
+    facts, parse_errors, all_modules = _source_facts()
     assert parse_errors == [], f"unexpected parse errors: {parse_errors}"
 
     runtime, _ = dep_graph.build_graph(facts, all_modules, include_in_function=True)
@@ -95,7 +102,7 @@ def test_browser_and_computer_import_only_errors_and_utils(monkeypatch):
     """
     monkeypatch.chdir(REPO_ROOT)
     dep_graph = _load_dep_graph()
-    facts, _, all_modules = dep_graph.collect_facts()
+    facts, _, all_modules = _source_facts()
     assert dep_graph.check_allowed_tiers(facts, all_modules) == []
     for tier in ("browser", "computer"):
         assert dep_graph.ALLOWED_TIER_TARGETS[tier] == {tier, "errors", "utils"}
@@ -165,7 +172,7 @@ def test_allowlist_entries_are_line_free_and_live(monkeypatch):
     monkeypatch.chdir(REPO_ROOT)
     dep_graph = _load_dep_graph()
 
-    facts, parse_errors, _ = dep_graph.collect_facts()
+    facts, parse_errors, _ = _source_facts()
     assert parse_errors == []
     fn_facts = [f for f in facts if f["in_function"]]
 

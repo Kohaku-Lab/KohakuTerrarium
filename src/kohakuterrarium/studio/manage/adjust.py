@@ -68,12 +68,26 @@ def _together(backs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     calls: list[dict[str, Any]] = []
     for back in backs:
         for call in calls:
-            if not call.keys() & back.keys():
-                call.update(back)
+            if (joined := _joined(call, back)) is not None:
+                call.update(joined)
                 break
         else:
             calls.append(dict(back))
     return calls
+
+
+def _joined(one: dict[str, Any], other: dict[str, Any]) -> dict[str, Any] | None:
+    """Both in one object, or None where they say different things."""
+    joined = dict(one)
+    for key, value in other.items():
+        there = joined.get(key, value)
+        if there != value:
+            if not isinstance(there, dict) or not isinstance(value, dict):
+                return None
+            if (value := _joined(there, value)) is None:
+                return None
+        joined[key] = value
+    return joined
 
 
 async def _way(here: Here, entry: Entry) -> str:

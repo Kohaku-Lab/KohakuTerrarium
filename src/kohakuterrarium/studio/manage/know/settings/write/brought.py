@@ -1,11 +1,13 @@
 """What others made: packages and MCP servers."""
 
+import os
 from collections.abc import Callable
 from typing import Any
 
 from pydantic import ValidationError
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.packages.marketplace import marketplace
 from kohakuterrarium.studio.catalog.packages.packages import (
     install_package_op,
     installs_again,
@@ -24,6 +26,8 @@ from kohakuterrarium.studio.identity.mcp.servers import (
 from kohakuterrarium.studio.manage.know.settings.write.kinds import (
     Changed,
     Writer,
+    address_of,
+    carries_more,
     only,
 )
 
@@ -119,6 +123,63 @@ PACKAGES = _actions(
 )
 
 
+def _source(name: str) -> Any:
+    wanted = name.strip()
+    return next(
+        (s for s in marketplace.list_sources() if wanted in (s.alias, s.url)), None
+    )
+
+
+def _from_environment() -> str:
+    if not os.environ.get("KT_MARKETPLACE_SOURCES", "").strip():
+        return ""
+    return (
+        "The environment of this KT (KT_MARKETPLACE_SOURCES) names the libraries, and "
+        "goes before the ones chosen here."
+    )
+
+
+def _add_source(given: Any) -> Changed | None:
+    given = {"url": given} if isinstance(given, str) else given
+    if not isinstance(given, dict) or not given.get("url"):
+        raise InvalidRequestError("'add' is an address, or an object with url and name")
+    url, name = str(given["url"]).strip(), str(given.get("name") or "").strip()
+    known = _source(url)
+    if known is not None and name in ("", known.alias):
+        return None
+    name = name or address_of(url)
+    marketplace.add_source(url, alias=name)
+    note = _from_environment()
+    return Changed(name, ABSENT, address_of(url), {"remove": name}, note)
+
+
+def _remove_source(given: Any) -> Changed:
+    source = _source(str(given or ""))
+    if source is None:
+        raise NotFoundError(f"No library is called {given!r}")
+    marketplace.remove_source(source.url)
+    if _source(source.url) is not None:
+        raise InvalidRequestError(
+            _from_environment() or f"{source.alias} is the one KT uses without another"
+        )
+    back, note = {"add": {"url": source.url, "name": source.alias}}, ""
+    if carries_more(source.url):
+        back, note = None, "Its address had more in it than is told here."
+    return Changed(source.alias, address_of(source.url), ABSENT, back, note)
+
+
+MARKETPLACES = _actions(
+    {
+        "add": (
+            "the https address of a library of packages, or an object: url, name",
+            _add_source,
+        ),
+        "remove": ("the name or the address of a library", _remove_source),
+    },
+    "The next search finds packages there.",
+)
+
+
 def _add_server(given: Any) -> Changed | None:
     if not isinstance(given, dict) or not given.get("name"):
         raise InvalidRequestError("'add' is an object with the 'name' of the server")
@@ -183,4 +244,4 @@ MCP = _actions(
     "Creatures that start from now on can use it.",
 )
 
-__all__ = ["MCP", "PACKAGES"]
+__all__ = ["MARKETPLACES", "MCP", "PACKAGES"]

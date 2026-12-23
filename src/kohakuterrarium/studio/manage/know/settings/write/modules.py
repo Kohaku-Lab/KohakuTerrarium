@@ -1,6 +1,5 @@
 """Tools and plugins, and their options, for every new session."""
 
-import re
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
@@ -11,6 +10,7 @@ from kohakuterrarium.studio.identity.module_defaults import (
 from kohakuterrarium.studio.manage.know.settings.write.kinds import (
     Changed,
     Writer,
+    names_secret,
     only,
     said,
     switch,
@@ -23,7 +23,6 @@ _TAKES = {
     "options": "an object of the options to change; null brings a default back",
     "type": "tool, native_tool or plugin, when two have the same name",
 }
-_SECRET = re.compile(r"secret|token|password|api_?key", re.IGNORECASE)
 
 
 def _find(name: str, kind: str = "") -> dict[str, Any]:
@@ -45,12 +44,12 @@ def _find(name: str, kind: str = "") -> dict[str, Any]:
 
 def _shown(option: str, value: Any) -> str:
     """The value of an option; of one that holds a secret only whether it is set."""
-    if _SECRET.search(option):
+    if names_secret(option):
         return "set" if value else "not set"
     return said(value)
 
 
-def options_of(name: str) -> list[str]:
+def options_of(here: Any, name: str) -> list[str]:
     """What one tool or plugin is for, and each option with its value; blocks."""
     module = _find(name)
     about = " ".join(str(module.get("description") or "").split())
@@ -76,7 +75,7 @@ def _write(here: Any, given: dict[str, Any]) -> list[Changed]:
     options = given.get("options") or {}
     if not isinstance(options, dict):
         raise InvalidRequestError("'options' is an object of names and values")
-    if secret := [option for option in options if _SECRET.search(option)]:
+    if secret := [option for option in options if names_secret(option)]:
         raise InvalidRequestError(
             f"{', '.join(secret)} holds a secret; the user fills it in on the page"
         )

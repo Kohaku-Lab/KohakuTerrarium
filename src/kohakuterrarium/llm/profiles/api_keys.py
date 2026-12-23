@@ -20,8 +20,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Preserve display constants while live I/O resolves the current config root.
-KT_DIR = Path.home() / ".kohakuterrarium"
-KEYS_PATH = KT_DIR / "api_keys.yaml"
 
 
 _keys_file = ParsedFile(yaml.safe_load)

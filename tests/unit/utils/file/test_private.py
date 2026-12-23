@@ -59,6 +59,14 @@ def test_write_creates_folders_and_replaces_text(tmp_path):
     assert path.read_text(encoding="utf-8") == "鍵"
 
 
+def test_a_write_that_fails_leaves_the_old_secret(tmp_path):
+    path = tmp_path / "keys.yaml"
+    write_private_text(path, "old")
+    with pytest.raises(UnicodeEncodeError):
+        write_private_text(path, "\ud800")
+    assert path.read_text(encoding="utf-8") == "old"
+
+
 def test_ensure_keeps_existing_content(tmp_path):
     path = tmp_path / "auth.db"
     path.write_bytes(b"data")
