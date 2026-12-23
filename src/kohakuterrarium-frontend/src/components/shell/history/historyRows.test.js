@@ -128,6 +128,11 @@ describe("history rows", () => {
 })
 
 describe("history rows and projects", () => {
+  it("knows the session a Gem lives in", () => {
+    expect(historyRow({ name: "a", kept_by: { kind: "gem", id: "ruby" } }).gemId).toBe("ruby")
+    expect(historyRow({ name: "a", kept_by: null }).gemId).toBe("")
+  })
+
   it("carries the project the server put the session in, and none when it has none", () => {
     const r = historyRow({ name: "s", pwd: "/w/app/sub", project: { id: "p1", name: "App" } })
     expect(r.projectId).toBe("p1")

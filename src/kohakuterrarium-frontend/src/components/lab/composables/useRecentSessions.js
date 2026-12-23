@@ -6,7 +6,7 @@
  * ended); its first value after null is not a change. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
- * again. Older replies are dropped.
+ * again. Older replies are dropped. The session a Gem lives in is left out.
  */
 
 import { computed, onMounted, ref, watch } from "vue"
@@ -50,7 +50,7 @@ export function useRecentSessions(refreshKey) {
     try {
       const data = await sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active" })
       if (mine !== request) return
-      sessions.value = data?.sessions || []
+      sessions.value = (data?.sessions || []).filter((s) => !s.kept_by)
       total.value = data?.total ?? sessions.value.length
     } catch (err) {
       if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)

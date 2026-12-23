@@ -56,6 +56,20 @@ describe("conversations store", () => {
     await store.fetchAll()
     expect(title.label.value).toBe("Later")
   })
+  it("keeps the session of a Gem apart from the conversations of the user", async () => {
+    const store = useConversationsStore()
+    const kept_by = { kind: "gem", id: "ruby" }
+    sessionAPI.listOpen.mockResolvedValue([
+      { id: "a", runtime_id: "ga", is_live: true },
+      { id: "b", runtime_id: "gb", is_live: true, kept_by },
+      { id: "c", runtime_id: null, is_live: false, kept_by },
+    ])
+    await store.fetchAll()
+    expect(store.liveRows.map((row) => row.id)).toEqual(["a", "b"])
+    expect(store.ownLiveRows.map((row) => row.id)).toEqual(["a"])
+    expect(store.ownRows.map((row) => row.id)).toEqual(["a"])
+    expect([...store.keptRuntimeIds]).toEqual(["gb"])
+  })
   it("knows once the server was asked, also when that failed, and forgets it with another server", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {})
     const store = useConversationsStore()

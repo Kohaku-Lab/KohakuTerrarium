@@ -65,6 +65,8 @@ it("matches the indexed project across a project mismatch and distinguishes unkn
   const byName = { ...open, saved_name: "saved", conversation_id: null }
   expect(projectSessionRows("indexed", saved, [byName])[0].open).toBe(byName)
   expect(projectSessionRows("other", [], [open, byName], saved)).toEqual([])
+  const kept = { ...saved[0], kept_by: { kind: "gem", id: "ruby" } }
+  expect(projectSessionRows("indexed", [kept], [])).toEqual([])
 
   const wrapper = mount(RailItem, {
     props: { instance: row.open },

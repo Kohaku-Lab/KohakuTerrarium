@@ -39,6 +39,11 @@ export const useConversationsStore = defineStore("conversations", {
   getters: {
     isResuming: (state) => (id) => Boolean(state._resumePromises[`${state._hostScope}:${id}`]),
     liveRows: (state) => state.rows.filter((row) => row.is_live),
+    /** Without the sessions a Gem lives in: its own row stands for those. */
+    ownRows: (state) => state.rows.filter((row) => !row.kept_by),
+    ownLiveRows: (state) => state.rows.filter((row) => row.is_live && !row.kept_by),
+    keptRuntimeIds: (state) =>
+      new Set(state.rows.filter((row) => row.is_live && row.kept_by).map((row) => row.runtime_id)),
     /** The running conversation of each saved session that has one, by the session's storage name. */
     liveBySavedName: (state) =>
       new Map(
@@ -372,6 +377,7 @@ function mapConversation(data, hostScope) {
     creatures: data.creatures || [],
     last_active: data.last_active || null,
     project: data.project || null,
+    kept_by: data.kept_by || null,
     turn: data.turn || null,
     waiting: data.waiting || [],
     asks: data.asks || [],

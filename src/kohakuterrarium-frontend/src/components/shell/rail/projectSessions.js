@@ -63,7 +63,10 @@ export function sessionOrderAtDrop(rows, stored = [], source, anchor, placement)
     .concat(skipped)
 }
 
-/** Merge indexed sessions with open conversations, including live sessions not yet indexed. */
+/**
+ * Merge indexed sessions with open conversations, including live sessions not yet
+ * indexed. The sessions a Gem lives in are left out.
+ */
 export function projectSessionRows(projectId, saved, conversations, indexed = saved, order = []) {
   const byName = new Map()
   const byId = new Map()
@@ -77,6 +80,7 @@ export function projectSessionRows(projectId, saved, conversations, indexed = sa
   const rows = []
 
   for (const session of saved) {
+    if (session.kept_by) continue
     const open = byName.get(session.name) ?? byId.get(session.conversation_id)
 
     if (open?.is_live) {

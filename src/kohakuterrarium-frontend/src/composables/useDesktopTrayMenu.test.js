@@ -73,6 +73,12 @@ afterEach(() => {
 })
 
 describe("buildTrayModel", () => {
+  it("leaves out what is to be left, unless it waits for the user", () => {
+    const listed = [{ id: "g1" }, { id: "g2" }]
+    const model = (targets) => buildTrayModel(targets, listed, () => "asks", new Set(["g2"]))
+    expect(model([]).sessions.map((s) => s.id)).toEqual(["g1"])
+    expect(model([{ scope: "g2", tab: "root" }]).waiting).toEqual([{ id: "g2", label: "asks" }])
+  })
   it("lists each waiting scope once and every listed session by its best name", () => {
     const model = buildTrayModel(
       [
