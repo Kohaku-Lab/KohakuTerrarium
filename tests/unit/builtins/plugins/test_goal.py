@@ -62,6 +62,8 @@ def _fake_view(
             title=title,
             owner=owner,
             created_at=created_at,
+            status_reason=None,
+            status_change=None,
         ),
         assignee_creature_id="worker",
     )
@@ -427,16 +429,24 @@ class TestGoalCommand:
         assert svc.wake_call.drive_id == "d1"
         assert res.output.startswith("Goal resumed: d1")
 
-    async def test_resume_on_paused_goal_transitions_then_wakes(self):
-        svc = _FakeService(
-            views=[_fake_view(drive_id="d1", status=DriveStatus.PAUSED, revision=4)]
-        )
+    @pytest.mark.parametrize("status", [DriveStatus.PAUSED, DriveStatus.CANCELLED])
+    async def test_resume_on_a_stopped_goal_makes_it_active(self, status):
+        svc = _FakeService(views=[_fake_view(drive_id="d1", status=status, revision=4)])
         res = await GoalCommand()._execute(
             "resume d1", _ctx(service=svc, creature_id="worker", principal="user:alice")
         )
         assert res.success, res.error
         assert svc.transition_call.target is DriveStatus.ACTIVE
-        assert svc.wake_call.drive_id == "d1"
+        assert svc.wake_call is None, "the transition gives the turn"
+
+    async def test_resume_without_an_id_leaves_a_cancelled_goal_alone(self):
+        svc = _FakeService(
+            views=[_fake_view(drive_id="d1", status=DriveStatus.CANCELLED)]
+        )
+        res = await GoalCommand()._execute(
+            "resume", _ctx(service=svc, creature_id="worker", principal="user:alice")
+        )
+        assert svc.transition_call is None and res.error
 
     async def test_bare_goal_skips_newer_terminal_history(self):
         svc = _FakeService(
@@ -527,7 +537,7 @@ class TestGoalCommand:
         ("command", "status"),
         [
             ("pause", DriveStatus.PAUSED),
-            ("resume", DriveStatus.CANCELLED),
+            ("resume", DriveStatus.COMPLETED),
             ("cancel", DriveStatus.CANCELLED),
             ("complete", DriveStatus.WAITING),
             ("complete", DriveStatus.BLOCKED),

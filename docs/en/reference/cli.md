@@ -215,8 +215,9 @@ kt setup --check [--json]
 
 - `--source`: `key`, `env`, `server`, `codex`, `openrouter`, a login of another
   program (`codex-cli`, `grok-cli`, `opencode`) or a program of its own
-  (`claude-code`, `agy`). Naming a login allows KT to read it; naming a program
-  installs its package.
+  (`claude-code`, `agy`). Naming a login allows KT to read it, and with
+  `codex-cli` also to write a renewed login back to the CLI's file; naming a
+  program installs its package.
 - `--provider`: the company of the key.
 - `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
   `env` uses the variable each time and copies nothing.
@@ -687,7 +688,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | Full record (use it to read the current revision). |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | Operator-owned Drive. `--scope creature` needs `--creature`; `--graph` is needed when the session has several graphs. |
 | `assign` | `assign <drive_id> <creature> --revision N` | Assign to a graph member. |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | Pause/resume/cancel/…; `active` also starts a cancelled one again. |
 | `deliveries` | `deliveries <drive_id>` | Delivery history. |
 | `replay` | `replay <delivery_id>` | Replay a dead-letter delivery. |
 
@@ -955,7 +956,8 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-Remove the commands and the runtime that the installer put in place.
+Remove the commands, their entry on your PATH and the runtime that the installer put in
+place.
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

@@ -619,8 +619,8 @@ Notes:
 - Unknown / stopped targets are logged and skipped; they never raise
   into the source creature's turn-finalisation.
 - The source's `_finalize_processing` runs to completion immediately;
-  each target's `_process_event` runs in its own `asyncio.Task` so a
-  slow receiver doesn't block the source.
+  the event is queued at each target at once, so a slow receiver doesn't
+  block the source.
 
 ### Termination
 
@@ -1405,6 +1405,13 @@ On Linux and macOS the files that hold secrets (`api_keys.yaml`,
 readable by their owner only (mode `0600`), and an existing file with wider
 access is narrowed when KT next reads it. On Windows they keep the access rules
 of the user's profile folder.
+
+The login of the Codex CLI (`~/.codex/auth.json`, or under `CODEX_HOME`) is used
+only after you chose it, and KT makes no copy of it. Its refresh token works
+once, so KT writes a renewed login back to that file: nothing else in it
+changes, its permissions stay, and a login the CLI renewed first is taken
+instead. When the file cannot be written, KT does not renew the login and says
+so. The logins of the Grok CLI and OpenCode are only read.
 
 ---
 

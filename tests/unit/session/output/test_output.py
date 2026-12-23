@@ -495,7 +495,7 @@ class TestStreaming:
             store2.close()
 
     async def test_crash_recovery_at_construction_attributes_to_interrupted_turn(
-        self, tmp_path
+        self, tmp_path, monkeypatch
     ):
         # UXI-02: a crashed segment is recovered when the sink is built on
         # resume (so a view-only resume shows it, no new turn needed), and
@@ -513,7 +513,12 @@ class TestStreaming:
         agent2 = _FakeAgent(turn=3, branch=1)
         store2 = SessionStore(path)
         # Constructing the sink is what triggers recovery (no start needed).
-        out2 = SessionOutput("alice", store2, agent2)
+        # The interrupted turn is looked up from the end of the log.
+        whole_reads = []
+        with monkeypatch.context() as m:
+            m.setattr(store2, "get_events", whole_reads.append)
+            out2 = SessionOutput("alice", store2, agent2)
+        assert whole_reads == []
         try:
             await out2.drain()
             store2.flush()
@@ -1230,11 +1235,14 @@ class TestActivityHandlers:
         store, out = _make(tmp_path)
         try:
             out.on_activity_with_metadata("what_is_this", "[name] x", {"k": 1})
+            # What waits is live state and no part of the log.
+            out.on_activity_with_metadata("event_queue", "", {"waiting": [{"id": 1}]})
             await out.drain()
             store.flush()
             types = [e["type"] for e in store.get_events("alice")]
             # Falls through to ``activity:<type>``.
             assert "activity:what_is_this" in types
+            assert not [name for name in types if "event_queue" in name]
         finally:
             store.close()
 

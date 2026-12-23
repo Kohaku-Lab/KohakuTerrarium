@@ -1027,7 +1027,7 @@ export default {
   "chat.file.binary": "Das ist keine Textdatei.",
   "chat.file.notImage": "Diese Datei ist kein anzeigbares Bild.",
   "chat.file.remote":
-    "Diese Kreatur läuft auf einem anderen Rechner, daher können ihre Dateien hier nicht angezeigt werden.",
+    "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
   "chat.file.notRunning":
     "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
@@ -1049,6 +1049,10 @@ export default {
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
   "chat.queued": "wartet",
+  "chat.waiting": "wartet",
+  "chat.waitingResult": "Ergebnis von {name}",
+  "chat.waitingTrigger": "Auslöser",
+  "chat.waitingDrive": "Drive",
   "chat.selectTab": "Tab wählen...",
   "chat.sendToChannel": "In Kanal {channel} senden...",
 

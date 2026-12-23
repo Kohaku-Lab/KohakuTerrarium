@@ -29,5 +29,6 @@ gems/
   keeps one `GemHost` per account engine (`api/gems/keeper.py`).
 - State that must survive is saved before a wake begins (`open_wake`), so a cut wake is
   found at the next start and counts as a failed one.
-- The session of a Gem has the metadata `kept_by: gem:<id>` and is not restored by the
-  live-session registry; sessions it starts have `started_by`.
+- The live-session registry does not restore the session of a Gem (`keep` in
+  `studio/sessions/live/tracking.py`). It and the sessions a Gem starts have the metadata
+  `started_by`: a part that a change of the graph splits off keeps it, a fork does not.

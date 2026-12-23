@@ -54,11 +54,12 @@ studio/
 ├── chat/                      doors to chat apps: links, places, inbox, outbox (see chat/README.md)
 ├── attach/                    the caller's side of live views: io, io_cluster, bridge, log,
 │   │                          observer, trace, policies
-│   └── workspace/             files, roots, scoped
+│   └── workspace/             files, roots, scoped, machine (files of a node), source
 └── node/                      what runs where the creature lives (see below)
     ├── operations.py          the list of modules that offer operations
     ├── owners.py  find.py     plugin / tool / trigger pages; resolving an addressed creature
     ├── audit.py               what a node leaves open, from `audit/` (one function per finding)
+    ├── files/                 actions (files.*: list, read, change, send), access
     └── attach/                chat, terminal, file_watch, input_ops, event_stream, pty/
 ```
 

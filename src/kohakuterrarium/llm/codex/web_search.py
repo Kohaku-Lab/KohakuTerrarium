@@ -17,7 +17,11 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 
 import httpx
 
-from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
+from kohakuterrarium.llm.codex.auth import (
+    BorrowedLoginError,
+    CodexTokens,
+    refresh_tokens,
+)
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
 
 AsyncOpenAI = None
@@ -149,6 +153,8 @@ async def _load_valid_tokens() -> CodexTokens:
                     recovered = CodexTokens.load()
                     if recovered is not None and not recovered.is_expired():
                         return recovered
+                    if isinstance(exc, BorrowedLoginError):
+                        raise CodexSearchUnavailable(str(exc)) from exc
                     raise CodexSearchUnavailable(
                         "Codex subscription login expired. Run: kt login codex"
                     ) from exc

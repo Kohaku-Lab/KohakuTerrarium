@@ -14,7 +14,6 @@ from enum import Enum
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.acl import DriveOperation
-from kohakuterrarium.terrarium.drive.delivery.delivery import USER_INTERRUPTED_REASON
 from kohakuterrarium.terrarium.drive.delivery.failure import BLOCKABLE_STATUSES
 from kohakuterrarium.terrarium.drive.errors import (
     DriveBackpressureError,
@@ -27,6 +26,7 @@ from kohakuterrarium.terrarium.drive.manager.admit import (
 )
 from kohakuterrarium.terrarium.drive.models import (
     SYSTEM_ACTOR,
+    USER_INTERRUPTED_REASON,
     ActorRef,
     DriveAssignment,
     DriveDelivery,
@@ -34,6 +34,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveStatus,
 )
 from kohakuterrarium.terrarium.drive.policy import (
+    UNFINISHED_STATUSES,
     is_deliverable_status,
     wake_conditions_met,
 )
@@ -197,9 +198,22 @@ class ManagerReadinessMixin:
             out[dep_id] = dep.status if dep is not None else DriveStatus.ACTIVE
         return out
 
-    async def _has_live_delivery(self, drive_id: str) -> bool:
+    async def _has_live_delivery(
+        self, drive_id: str, revision: int | None = None
+    ) -> bool:
+        """Whether a delivery is queued or under way.
+
+        With ``revision``, one still queued for another revision does not count:
+        dispatch drops it.
+        """
         for delivery in await self._repo.list_deliveries(drive_id):
-            if delivery.state in _LIVE_DELIVERY_STATES:
+            if delivery.state not in _LIVE_DELIVERY_STATES:
+                continue
+            if (
+                revision is None
+                or delivery.state not in ("pending", "retry_wait")
+                or delivery.drive_revision == revision
+            ):
                 return True
         return False
 
@@ -252,7 +266,7 @@ class ManagerReadinessMixin:
         deps = await self._dependency_statuses(record)
         if not wake_conditions_met(record, self._clock(), deps):
             return None
-        if await self._has_live_delivery(record.drive_id):
+        if await self._has_live_delivery(record.drive_id, record.revision):
             return None
         # Manual wake is the sole authorized readiness override. Creation,
         # activation, scanning, and recovery all fail closed through this gate.
@@ -590,7 +604,9 @@ class ManagerReadinessMixin:
         Cold resume must continue from each drive's highest generation rather
         than returning to zero and colliding with previously admitted work.
         """
-        for record in await self._repo.list_drives(DriveQuery(include_terminal=False)):
+        for record in await self._repo.list_drives(
+            DriveQuery(statuses=UNFINISHED_STATUSES)
+        ):
             highest = 0
             for delivery in await self._repo.list_deliveries(record.drive_id):
                 if delivery.readiness_generation > highest:

@@ -7,7 +7,6 @@ Events are folded only after in-flight tool results arrive, preserving native
 session records, while background completions share a delivery banner.
 """
 
-import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.turn.inbound import (
@@ -15,20 +14,24 @@ from kohakuterrarium.core.agent.turn.inbound import (
     is_inbound,
     record_inbound,
 )
+from kohakuterrarium.core.agent.turn.waiting import COMPLETION_TYPES
 from kohakuterrarium.core.controller.controller import Controller
 from kohakuterrarium.core.controller.context import (
     folded_message_slips,
     format_events_for_context,
 )
 from kohakuterrarium.core.conversation.slips import slips_metadata
-from kohakuterrarium.core.event_inbox import TurnOutcome
-from kohakuterrarium.core.events import TriggerEvent, message_source
+from kohakuterrarium.core.event_inbox import EventEnvelope, TurnOutcome
+from kohakuterrarium.core.events import TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.llm.message import coalesce_user_contents, content_parts_to_dicts
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Events that get a record of their own and appear as a message of the user.
+INPUT_TYPES = ("user_input", "trigger")
 
 
 def _to_serializable_content(content: Any) -> Any:
@@ -68,19 +71,6 @@ class AgentMidTurnMixin:
             return True
         return self._event_inbox.has_event(lambda ev: ev.type.startswith(prefix))
 
-    def admit_ready_events(self, events: list[TriggerEvent]) -> int:
-        """Stash drained trigger events for ordered admission after the primary.
-
-        The stash is flushed synchronously before the primary event yields,
-        preserving backlog order for fire-and-forget fold-ins. Returns the
-        number of events stashed.
-        """
-        stash = getattr(self, "_trigger_backlog_stash", None)
-        if stash is None or not events:
-            return 0
-        stash.extend(events)
-        return len(events)
-
     def edit_pending(self, pending_id: str, content: Any) -> bool:
         """Rewrite a queued message before its envelope is claimed.
 
@@ -102,19 +92,29 @@ class AgentMidTurnMixin:
             self._close_reply_capture(envelope.capture)
         return True
 
-    async def _drain_mid_turn_pending_inputs(self, controller: Controller) -> int:
-        """Claim the leading foldable events into the active controller turn."""
-        if getattr(getattr(self, "workspace", None), "move_pending", False):
-            return 0
-        claimed = self._event_inbox.drain_foldable()
-        if not claimed:
-            return 0
+    def _claim_foldable(self) -> list[EventEnvelope]:
+        """Claim every queued event the running turn may take now.
 
+        Nothing joins the startup turn or a turn an edit is about to discard;
+        what arrived after a workspace move was asked for belongs to the new
+        workspace and waits for it, and what waited before a rerun was asked for
+        is answered after the rerun.
+        """
+        if (
+            not getattr(self, "_active_turn_open", True)
+            or getattr(self, "_consumer_hold", None) is not None
+        ):
+            return []
+        workspace = getattr(self, "workspace", None)
+        since = getattr(workspace, "move_requested_at", None)
+        return self._event_inbox.drain_foldable(
+            queued_before=since, after=getattr(self, "_rerun_number", 0)
+        )
+
+    def _join_claimed(self, claimed: list[EventEnvelope]) -> None:
+        """Make claimed envelopes part of the running turn."""
         active_run = getattr(self, "_active_event_run", None)
-        working = True
         if active_run is not None:
-            if self._answered_events >= len(active_run):
-                working = False
             active_run.extend(claimed)
         active_captures = getattr(self, "_active_event_captures", None)
         if active_captures is not None:
@@ -127,24 +127,38 @@ class AgentMidTurnMixin:
                 elif capture not in active_captures:
                     active_captures.append(capture)
                     self.output_router.add_secondary(capture)
-
-        drained: list[TriggerEvent] = [env.event for env in claimed]
-
-        pairs = [(evt, self._resolve_injected_content(evt)) for evt in drained]
-        # Empty events cannot form a meaningful user message.
-        pairs = [(evt, c) for evt, c in pairs if c is not None and c != ""]
-        # ONE combined delivery banner for every background completion in
-        # this re-claim, plus release each one's output-wire defer: it
-        # folded into THIS turn, so no follow-up turn re-emits for it and
-        # the membership guard must not strand the wire.
-        self._announce_claimed_triggers(drained)
-        self._emit_batch_background_banner(drained)
+        # A completion in this turn needs no follow-up turn of its own, so its
+        # output wiring is not deferred any longer.
         owed = getattr(self, "_turn_dispatched_bg", None)
         if owed is not None:
-            for evt in drained:
-                if evt.type in ("tool_complete", "subagent_output"):
-                    owed.discard(getattr(evt, "job_id", "") or "")
+            for envelope in claimed:
+                if envelope.event.type in COMPLETION_TYPES:
+                    owed.discard(envelope.event.job_id or "")
+
+    async def _drain_mid_turn_pending_inputs(self, controller: Controller) -> int:
+        """Take every waiting event into the running turn; return how many.
+
+        Events that arrive while others are being recorded are taken too.
+        """
+        active_run = getattr(self, "_active_event_run", None)
+        working = active_run is None or self._answered_events < len(active_run)
+        folded = 0
+        while claimed := self._claim_foldable():
+            self._join_claimed(claimed)
+            folded += await self._fold_claimed(controller, claimed, working=working)
+        return folded
+
+    async def _fold_claimed(
+        self, controller: Controller, claimed: list[EventEnvelope], *, working: bool
+    ) -> int:
+        """Append one user message for ``claimed`` and show each event."""
+        drained: list[TriggerEvent] = [env.event for env in claimed]
+        pairs = [(evt, self._resolve_injected_content(evt)) for evt in drained]
+        contents = {id(evt): content or "" for evt, content in pairs}
+        # Empty events cannot form a meaningful user message.
+        pairs = [(evt, c) for evt, c in pairs if c is not None and c != ""]
         if not pairs:
+            await self._show_claimed(drained, record_inputs=False, contents=contents)
             return 0
         self._note_turn_events([evt for evt, _ in pairs])
 
@@ -153,7 +167,7 @@ class AgentMidTurnMixin:
         # A single completion arriving while siblings still run reads
         # as "the others failed" without explicit status — attach the
         # live-jobs line so the model neither re-dispatches nor mourns.
-        if any(evt.type in ("tool_complete", "subagent_output") for evt, _ in pairs):
+        if any(evt.type in COMPLETION_TYPES for evt, _ in pairs):
             hint = self._background_status_hint()
             if hint:
                 if isinstance(combined, str):
@@ -176,54 +190,53 @@ class AgentMidTurnMixin:
             )
             return 0
 
-        # One session record + one WS frame PER user-facing drained event
-        # so the FE can pop the corresponding queued banner and history
-        # replay shows each typed message as its own user bubble.
-        #
-        # Yield after each notify_activity so Textual / other renderers
-        # whose output handlers schedule widget mutations via
-        # ``call_later`` actually get a render slot between iterations.
-        for evt, content in pairs:
-            # Only user-facing entries (typed input / fired triggers) get a
-            # session record + queued-banner frame; background completions
-            # already got the combined delivery banner above.
-            if evt.type not in ("user_input", "trigger"):
-                if is_inbound(evt):
-                    await record_inbound(self, evt, content)
-                continue
-            # ``create_user_input_event`` runs ``normalize_content_parts``
-            # which converts WS dict lists into typed ``[TextPart, ...]``
-            # dataclass instances. Conversation/LLM consumers handle those
-            # fine, but the WS sink (``ws.send_json``) and the SQLite event
-            # store (msgpack) both need plain JSON-safe dicts — a TextPart
-            # raises ``TypeError: not JSON serializable``. Round-trip through
-            # ``content_parts_to_dicts`` so both sinks get a safe payload.
-            serializable_content = _to_serializable_content(content)
-            pending_id = pending_id_of(evt)
-            await self._record_injected_input_event(
-                serializable_content,
-                pending_id=pending_id,
-                source=message_source(evt),
-            )
-            metadata = {
-                "content": serializable_content,
-                "turn_index": self._turn_index,
-                "branch_id": self._branch_id,
-            }
-            if pending_id:
-                metadata["pending_id"] = pending_id
-            self.output_router.notify_activity(
-                "user_input_injected",
-                "",
-                metadata=metadata,
-            )
-            await asyncio.sleep(0)
+        kept = {id(evt) for evt, _ in pairs}
+        await self._show_claimed(
+            [evt for evt in drained if evt.type not in INPUT_TYPES or id(evt) in kept],
+            contents=contents,
+        )
         logger.info(
             "Drained %d mid-turn folded event(s)",
             len(drained),
             turn_index=self._turn_index,
         )
         return len(drained)
+
+    async def _show_claimed(
+        self,
+        events: list[TriggerEvent],
+        *,
+        primary: TriggerEvent | None = None,
+        opener: TriggerEvent | None = None,
+        record_inputs: bool = True,
+        contents: dict[int, Any] | None = None,
+    ) -> None:
+        """Record and show each event a turn has taken, in the order they arrived.
+
+        An input gets its record and its own frame, a message from elsewhere one
+        record that holds its text and its notice, and all completions share one
+        banner at the place of the first. ``primary`` was already shown as the
+        turn's input; ``opener`` is the input recorded as the start of the turn.
+        ``contents`` maps ``id(event)`` to the text the model reads, if made.
+        """
+        self._publish_waiting()
+        banner_shown = False
+        for evt in events:
+            if evt.type in COMPLETION_TYPES:
+                if not banner_shown:
+                    self._emit_batch_background_banner(events)
+                banner_shown = True
+                continue
+            shown = dict(evt.notice.metadata) if evt.notice is not None else {}
+            if evt.type not in INPUT_TYPES and is_inbound(evt):
+                if await record_inbound(self, evt, (contents or {}).get(id(evt))):
+                    shown["logged"] = True
+            if evt.notice is not None:
+                self.output_router.notify_activity(
+                    evt.notice.activity, evt.notice.detail, metadata=shown
+                )
+            if record_inputs and evt.type in INPUT_TYPES and evt is not primary:
+                await self._record_folded_user_event(evt, opens_turn=evt is opener)
 
     def _resolve_injected_content(self, evt: TriggerEvent) -> Any:
         """Extract the injectable content string / parts list from a

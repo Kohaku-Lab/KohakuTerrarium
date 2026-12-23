@@ -188,7 +188,7 @@ kt setup --tutorial
 kt setup --check [--json]
 ```
 
-- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。寫出某個登入，就是允許 KT 讀取它；寫出某個程式，就會安裝它的套件。
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。寫出某個登入，就是允許 KT 讀取它（`codex-cli` 還允許把更新後的登入寫回 CLI 的檔案）；寫出某個程式，就會安裝它的套件。
 - `--provider`：key 屬於哪一家公司。
 - `--key-env NAME`：放著 key 的環境變數。`key` 會把它複製進 KT；`env` 每次讀取變數，不複製。
 - `--url`：相容 OpenAI 的伺服器位址。
@@ -601,7 +601,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整記錄（用它讀當前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | operator 擁有的 Drive。`--scope creature` 需要 `--creature`；session 有多個圖時需要 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派給一個圖成員。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/…；`active` 也會重新開始一個已取消的。 |
 | `deliveries` | `deliveries <drive_id>` | 投遞歷史。 |
 | `replay` | `replay <delivery_id>` | 重放一個死信投遞。 |
 
@@ -854,7 +854,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令與執行環境。
+移除安裝器放置的指令、它們在 PATH 裡的項目與執行環境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]

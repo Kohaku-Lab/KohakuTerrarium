@@ -91,6 +91,22 @@ async def test_a_wire_that_ends_at_an_own_creature_may_be_removed(engine):
     assert "not in your team" in permission.remove_wire_refusal(lead, stranger, "root")
 
 
+@pytest.mark.parametrize(
+    ("caller", "holder", "below"),
+    [
+        ("root", "kid", True),
+        ("lead", "kid", True),
+        ("lead", "lead", False),
+        ("kid", "lead", False),
+        ("lead", "aide", False),
+    ],
+)
+async def test_a_drive_below_is_one_a_creature_of_the_team_has(
+    engine, caller, holder, below
+):
+    assert permission.holds_drive_below(_as(engine, caller), {holder}) is below
+
+
 async def test_messages_are_readable_on_own_channels_only(engine):
     assert permission.readable_channels(_as(engine, "stranger")) == {"shared"}
     assert permission.readable_channels(_as(engine, "lead")) == set()

@@ -182,12 +182,13 @@ class TestGemsIntegration:
         start = life.clock.now()
         await life.settled()
         own = life.ruby.watcher.own_sessions()
-        assert len(own) == 2
+        assert len(own) == 3, "the two and the one it lives in"
         for session_id in own:
             mark = started_by(life.engine._session_stores[session_id])
             assert (mark["kind"], mark["id"]) == ("gem", "ruby")
             for creature in life.members(session_id):
                 assert not creature.agent.plugins.is_enabled("permgate")
+        own.remove(life.ruby.session.id)
         creature = await life.creature("helper", "Mine")
         assert creature.agent.plugins.is_enabled("permgate")
         await creature.agent.run("hello")

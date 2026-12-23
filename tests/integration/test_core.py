@@ -100,7 +100,11 @@ from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.input_ops import _process_input
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginBlockError
+from kohakuterrarium.modules.plugin.base import (
+    BasePlugin,
+    PluginBlockError,
+    PluginContext,
+)
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -2743,7 +2747,9 @@ class TestCoreIntegration:
                     window_after_switch = manager.config.max_tokens = 5_000
                     await fit.run("after the switch", timeout=5)
                     assert sent_tokens() <= window_after_switch
-                    assert fit_llm.last_messages[-1]["content"] == "after the switch"
+                    # The reminder to write into the memory may stand before it.
+                    asked = fit_llm.last_messages[-1]["content"]
+                    assert asked.endswith("after the switch")
 
     async def test_interrupt_mid_turn(self, make_creature, tmp_path, monkeypatch):
         """A turn dispatches a blocking DIRECT tool; ``interrupt()`` is
@@ -4193,6 +4199,63 @@ class TestCoreIntegration:
                 if message.role == "assistant"
             ]
             assert kept[-2:] == ["channel turn reply", "after channel reply"]
+
+            # --- what arrives while a turn runs --------------------------
+            # A trigger's firings and a plugin's event join its next round; a
+            # run() keeps its own turn, which takes the user's later message.
+            class _Feed(BaseTrigger):
+                def __init__(self):
+                    super().__init__()
+                    self.ticks = asyncio.Queue()
+
+                async def wait_for_trigger(self):
+                    return TriggerEvent(type="feed", content=await self.ticks.get())
+
+            feed = _Feed()
+            await agent.add_trigger(feed, trigger_id="feed")
+            agent.llm.script.extend(
+                [
+                    ScriptEntry(
+                        "a long answer " * 6,
+                        match="slow question",
+                        chunk_size=4,
+                        delay_per_chunk=0.02,
+                    ),
+                    ScriptEntry("ticks read", match="tick two"),
+                    ScriptEntry("run answer", match="awaited run"),
+                    ScriptEntry("last answer", match="typed last"),
+                ]
+            )
+            calls_before = agent.llm.call_count
+            slow = asyncio.create_task(agent.inject_input("slow question"))
+            await _settle(lambda: agent.llm.call_count > calls_before)
+            run = asyncio.create_task(agent.run("awaited run"))
+            await asyncio.sleep(0)
+            assert await agent.inject_input("typed last") is False
+            feed.ticks.put_nowait("tick one")
+            feed.ticks.put_nowait("tick two")
+            PluginContext(agent_name="a", _host_agent=agent).inject_event(
+                TriggerEvent(type="note", content="plugin note")
+            )
+            await _settle(lambda: len(agent.waiting_events) == 5)
+            assert (await run).text == "run answerlast answer"
+            await slow
+            await _settle(lambda: agent.llm.call_count == calls_before + 4)
+            asked = [
+                call[-1]["content"] for call in agent.llm.call_log[calls_before + 1 :]
+            ]
+            assert [
+                [text for text in expected if text in str(content)]
+                for content in asked
+                for expected in [
+                    ("tick one", "tick two", "plugin note", "awaited run", "typed last")
+                ]
+            ] == [
+                ["tick one", "tick two", "plugin note"],
+                ["awaited run"],
+                ["typed last"],
+            ]
+            await agent.remove_trigger("feed")
 
         for mode in ("native", "bracket"):
             await exercise_notes(tmp_path / "notes", mode)

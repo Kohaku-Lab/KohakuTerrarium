@@ -425,7 +425,7 @@ async def test_a_creature_working_above_the_host_data_does_not_open_it(
         "_locate",
         lambda *_: SimpleNamespace(agent=agent),
     )
-    scope = {"session": "g", "creature": "c", "service": lambda: None}
+    scope = {"session": "g", "creature": "c", "service": object, "files": None}
     secret = "host/config long name/users/2/sessions/s.kohakutr.v2"
     for read in (files_routes.read_file, files_routes.read_file_raw):
         with pytest.raises(HTTPException) as refused:

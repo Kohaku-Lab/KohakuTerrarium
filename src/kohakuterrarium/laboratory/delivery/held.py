@@ -57,6 +57,14 @@ class HeldMessages:
 
     async def send(self, target: Hashable, message: Any) -> Delivery:
         """Send a message behind those before it; returns once it arrived or waits."""
+        return await self.put(target, message)
+
+    def has_waiting(self, target: Hashable) -> bool:
+        """Whether messages for a target are on their way or wait."""
+        return target in self._queues
+
+    def put(self, target: Hashable, message: Any) -> asyncio.Future[Delivery]:
+        """Send without waiting for it; the future tells what :meth:`send` returns."""
         loop = asyncio.get_running_loop()
         waiting = _Waiting(
             message, time.monotonic() + self._hold_seconds, loop.create_future()
@@ -66,7 +74,7 @@ class HeldMessages:
             waiting.first_answer.set_result(Delivery.HELD)
         if target not in self._pumps:
             self._pumps[target] = loop.create_task(self._pump(target))
-        return await waiting.first_answer
+        return waiting.first_answer
 
     async def _pump(self, target: Hashable) -> None:
         queue = self._queues[target]

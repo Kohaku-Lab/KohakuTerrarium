@@ -371,6 +371,8 @@ class RemoteCreature:
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
         self.parent_creature_id = info.get("parent_creature_id")
+        # last contact and whether it waits, for one whose agent runs outside KT
+        self.guest = info.get("guest")
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
 
@@ -477,6 +479,24 @@ class RemoteEngine:
     ) -> None:
         path = f"/api/sessions/active/{self.session.session_id}/creatures/{cid}"
         await self.session.delete(f"{path}?subtree=true" if subtree else path)
+        await self.session.refresh_creatures()
+
+    async def guests(self) -> dict[str, Any]:
+        """The agents outside KT that were invited (``guests``) and the invitations nobody
+        used yet (``invitations``)."""
+        return await self.session.get(f"/api/sessions/{self.session.session_id}/guests")
+
+    async def invite_guest(self, privileged: bool) -> dict[str, Any]:
+        """A one-time ``code``; the server gives it out only here."""
+        return await self.session.post(
+            f"/api/sessions/{self.session.session_id}/guests/invitations",
+            {"privileged": privileged},
+        )
+
+    async def remove_guest(self, guest_id: str) -> None:
+        await self.session.delete(
+            f"/api/sessions/{self.session.session_id}/guests/{guest_id}"
+        )
         await self.session.refresh_creatures()
 
     async def set_spawn_budget(self, cid: str, **limits: int | float | str) -> None:

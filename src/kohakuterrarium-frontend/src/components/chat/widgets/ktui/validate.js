@@ -141,6 +141,7 @@ const COMPONENTS = {
   each: { items: "expr!", as: "text", child: "child!" },
 }
 const COMMON = { type: "text", visible: "bool", alt: "text" }
+const LAYOUTS = ["inline", "page", "line"]
 const TOP_LEVEL = new Set(["version", "title", "layout", "state", "computed", "root"])
 const TEMPLATE = /\{\{([\s\S]*?)\}\}/g
 const MAX_ERRORS = 20
@@ -324,8 +325,8 @@ export function validateSpec(spec) {
   const errors = []
   for (const key of Object.keys(spec))
     if (!TOP_LEVEL.has(key)) errors.push([key, "unknown top-level key"])
-  if (spec.layout !== undefined && spec.layout !== "inline" && spec.layout !== "page")
-    errors.push(["layout", "must be 'inline' or 'page'"])
+  if (spec.layout !== undefined && !LAYOUTS.includes(spec.layout))
+    errors.push(["layout", "must be 'inline', 'page' or 'line'"])
   const state = spec.state && typeof spec.state === "object" ? spec.state : {}
   const computed = spec.computed && typeof spec.computed === "object" ? spec.computed : {}
   for (const name of Object.keys(state))

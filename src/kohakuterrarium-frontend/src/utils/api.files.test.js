@@ -1,9 +1,41 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import api, { filesAPI } from "./api.js"
+import { filesAt } from "./filesAt.js"
 
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+describe("the files of a machine", () => {
+  it("names the machine in every call, and none for this server's own files", async () => {
+    const answer = { data: { free: 5 } }
+    const get = vi.spyOn(api, "get").mockResolvedValue(answer)
+    const post = vi.spyOn(api, "post").mockResolvedValue(answer)
+    const runAll = async (files) => {
+      expect(await files.freeSpace("/w")).toBe(5)
+      await files.getTree("/w")
+      await files.readFile("/w/a")
+      await files.readBlob("/w/a")
+      await files.writeFile("/w/a", "x")
+      await files.upload("/w/a", "x", { replace: true })
+      await files.makeFolder("/w/b")
+      await files.rename("/w/a", "/w/c")
+      await files.remove("/w/b")
+      const params = [
+        ...get.mock.calls.map(([, config]) => config.params),
+        ...post.mock.calls.map(([, , config]) => config.params),
+      ]
+      get.mockClear()
+      post.mockClear()
+      return params
+    }
+    const there = await runAll(filesAt("gpu-box"))
+    expect(there).toHaveLength(9)
+    expect(there.every((params) => params.node === "gpu-box")).toBe(true)
+    for (const here of [undefined, "", "_host"])
+      expect((await runAll(filesAt(here))).some((params) => "node" in params)).toBe(false)
+  })
 })
 
 describe("filesAPI.browseDirectories", () => {

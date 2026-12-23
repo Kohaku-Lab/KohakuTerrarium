@@ -3,7 +3,7 @@
     <div class="flex items-center gap-1.5">
       <span class="font-mono text-[11px] text-iolite dark:text-iolite-light truncate" :title="note.name">{{ note.name }}</span>
       <span v-if="note.secret" class="shrink-0 i-carbon-warning-alt text-xs text-amber-shadow dark:text-amber-light" :title="t(`memory.secret.${note.secret}`)" :aria-label="t(`memory.secret.${note.secret}`)" role="img" data-test="memory-secret" />
-      <span v-if="note.after_web" class="shrink-0 i-carbon-earth text-xs text-warm-400" :title="t('memory.afterWeb')" :aria-label="t('memory.afterWeb')" role="img" data-test="memory-web" />
+      <span v-if="note.after_web" class="shrink-0 i-carbon-link text-xs text-warm-400" :title="t('memory.afterWeb')" :aria-label="t('memory.afterWeb')" role="img" data-test="memory-web" />
       <span class="flex-1" />
       <span class="shrink-0 text-[10px] text-warm-400">{{ facts }}</span>
       <template v-if="!editing">
@@ -32,7 +32,7 @@ import { computed, nextTick, ref } from "vue"
 
 import { authorName } from "@/components/memory/author"
 import MemoryConflict from "@/components/memory/MemoryConflict.vue"
-import { useI18n } from "@/utils/i18n"
+import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useLocaleStore } from "@/stores/locale"
 import { relativeTime } from "@/utils/relativeTime"
 
@@ -45,7 +45,7 @@ const props = defineProps({
 const LONG_LINES = 6
 const LONG_CHARS = 420
 
-const { t } = useI18n()
+const t = useV2T()
 const locale = useLocaleStore()
 
 const lines = computed(() => props.note.text.split("\n").length)

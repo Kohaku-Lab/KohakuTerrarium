@@ -6,6 +6,7 @@ loading, capability-filtered actions, action wiring, the server-still-rejects
 path for a hidden/served action, live-event reload, and no-runtime degradation.
 """
 
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -18,6 +19,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveProgress,
     DriveRecord,
     DriveStatus,
+    with_status,
 )
 from kohakuterrarium.terrarium.drive.service.wire import DriveView
 
@@ -241,6 +243,28 @@ async def test_detail_load_and_action_confirm_calls_service():
     await h.drain()
     kinds = [c for c in svc.calls if c[0] == "transition_drive"]
     assert kinds and kinds[0][2] == DriveStatus.PAUSED
+
+
+@pytest.mark.asyncio
+async def test_r_starts_a_cancelled_drive_again_and_the_detail_says_who_stopped_it():
+    svc = ScriptedService([_cancelled(make_view("d1", DriveStatus.ACTIVE))])
+    h = Harness(svc)
+    await h.overlay.reload()
+    await h.overlay.load_detail("d1")
+    assert {a["id"] for a in h.overlay.enabled_actions()} == {"restart"}
+    assert "Cancelled by the user, 2026-07-12 00:00 UTC" in h.overlay.render(120)
+    h.overlay.handle_text("r")
+    h.overlay.handle_text("y")
+    await h.drain()
+    [moved] = [c for c in svc.calls if c[0] == "transition_drive"]
+    assert moved[2] == DriveStatus.ACTIVE
+
+
+def _cancelled(view):
+    record = with_status(
+        view.record, DriveStatus.CANCELLED, by=USER, at=NOW, reason=None
+    )
+    return replace(view, record=record)
 
 
 @pytest.mark.asyncio
