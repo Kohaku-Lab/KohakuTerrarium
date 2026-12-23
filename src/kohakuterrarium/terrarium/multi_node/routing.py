@@ -30,7 +30,11 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.terrarium.graph.identity import AmbiguousTargetError
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
-from kohakuterrarium.terrarium.multi_node.record import record_of, resumed_on
+from kohakuterrarium.terrarium.multi_node.record import (
+    is_being_resumed,
+    record_of,
+    resumed_on,
+)
 from kohakuterrarium.terrarium.multi_node.retire import retire_copy
 from kohakuterrarium.terrarium.service.remote import CreatureNotHostedHere
 from kohakuterrarium.terrarium.service.service import CreatureInfo
@@ -225,13 +229,16 @@ async def list_creatures_fanout(
             else:
                 merged_cache.pop(key, None)
         for c in resp:
+            unsettled = is_being_resumed(service, c.graph_id)
             if record.is_elsewhere(c.graph_id, node_id):
-                retire_copy(service, node_id, c.graph_id)
+                if not unsettled:
+                    retire_copy(service, node_id, c.graph_id)
                 continue
             # What its worker no longer reports is free for another one.
             holder = homes.get(c.graph_id) or record.holder(c.graph_id) or node_id
             if holder != node_id and c.graph_id in reported.get(holder, {c.graph_id}):
-                _keep_out(service, node_id, c.graph_id, holder)
+                if not unsettled:
+                    _keep_out(service, node_id, c.graph_id, holder)
                 continue
             holder = service._home.get(c.creature_id)
             if c.creature_id not in reported.get(holder, {c.creature_id}):

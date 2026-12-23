@@ -26,7 +26,7 @@ from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
-from kohakuterrarium.terrarium.multi_node.record import resumed_on
+from kohakuterrarium.terrarium.multi_node.record import held_before, resumed_on
 from kohakuterrarium.terrarium.multi_node.routing import resolve_graph_home
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.modules.tool.base import ToolContext
@@ -302,6 +302,30 @@ async def test_an_older_copy_that_did_nothing_alone_leaves_nothing(tmp_path):
         await wait_until(lambda: not service._retiring, timeout=10)
         files = [one.stem for one in (tmp_path / "mirror").glob("*.kohakutr")]
         assert files == [alice.graph_id]
+
+
+async def test_no_copy_is_stopped_while_its_session_is_being_resumed(tmp_path):
+    async with one_session_on_two_workers(tmp_path) as (
+        service,
+        engines,
+        _mirror,
+        alice,
+        _store,
+    ):
+        graph_id = alice.graph_id
+        resumed_on(service, graph_id, "w2")
+        before = held_before(service, graph_id)
+        with claim_ids(service) as claim:
+            await claim.take("w1", lambda _taken: (), resumes=graph_id)
+            await service.come_back()
+            assert await service.list_creatures() == ()
+            assert not service._retiring
+            assert held_before(service, graph_id) == before
+        assert engines["w1"].get_creature(alice.creature_id).is_running
+
+        # The resume failed, so w2 still has it and the copy of w1 stops.
+        await service.list_creatures()
+        await wait_until(lambda: not engines["w1"].list_graphs(), timeout=10)
 
 
 async def test_the_saved_session_tells_which_copy_goes_on(tmp_path):
