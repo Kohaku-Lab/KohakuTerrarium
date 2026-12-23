@@ -4,15 +4,13 @@ The verb is dispatched from ``admin_cli``; this module owns QR rendering
 and the URI helpers decoded by the scanner UI.
 """
 
-import io
 import os
 import socket
 import sys
 from urllib.parse import quote, urlparse
 
-import segno
-
 from kohakuterrarium.api.auth.config import load_auth_config
+from kohakuterrarium.cli.qr_terminal import print_qr
 
 
 def show_host_qr(url: str, yes: bool) -> int:
@@ -49,22 +47,7 @@ def show_host_qr(url: str, yes: bool) -> int:
     resolved_url = (url or "").strip() or default_host_url()
     uri = build_ktconnect_uri(resolved_url, cfg.host_token)
 
-    qr = segno.make(uri, error="m")
-    # Buffer Unicode output so legacy Windows encodings can fall back to ASCII.
-    buf = io.StringIO()
-    qr.terminal(out=buf, compact=True, border=1)
-    output = buf.getvalue()
-
-    try:
-        sys.stdout.write(output)
-        sys.stdout.flush()
-    except UnicodeEncodeError:
-        ascii_buf = io.StringIO()
-        qr.terminal(out=ascii_buf, compact=False, border=1)
-        ascii_text = ascii_buf.getvalue().replace("█", "##").replace(" ", "  ")
-        sys.stdout.write(ascii_text)
-        sys.stdout.flush()
-
+    print_qr(uri)
     print()
     print(f"URI: {uri}")
     print(f"URL: {resolved_url}")

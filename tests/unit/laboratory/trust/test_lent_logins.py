@@ -10,11 +10,13 @@ from kohakuterrarium.laboratory._internal.client import RequestRefusedError
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.adapters import StudioIdentityAdapter
 from kohakuterrarium.laboratory.adapters.studio import identity as identity_module
+from kohakuterrarium.laboratory.adapters.studio.lending import LOGIN_REQUESTS
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.profiles.resolve import LLMPreset, save_profile
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
 from tests.helpers.lab_sockets import join, laboratory
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -44,7 +46,7 @@ async def ask(worker, kind, **body):
     return answer.get("key") or answer.get("tokens") or answer
 
 
-async def keys_during(host, worker, kind, body):
+async def keys_during(host, worker, kind, body, namespace="terrarium.runtime"):
     """The keys ``worker`` gets when it asks for all while serving one request."""
     got = {}
 
@@ -53,17 +55,17 @@ async def keys_during(host, worker, kind, body):
             got[provider] = await ask(worker, "get_api_key", provider=provider)
         return {"served": True}
 
-    worker.register_app_extension("terrarium.runtime", serve)
+    worker.register_app_extension(namespace, serve)
     try:
         await host.request(
             to_node=worker.client_id,
-            namespace="terrarium.runtime",
+            namespace=namespace,
             type=kind,
             body=body,
             timeout=10,
         )
     finally:
-        worker.unregister_app_extension("terrarium.runtime")
+        worker.unregister_app_extension(namespace)
     return {name for name, key in got.items() if key == KEYS[name]}
 
 
@@ -92,6 +94,10 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
         assert await during("add_creature", **inline(model="openai/gpt-6")) == {
             "openai"
         }
+        resume = {"models": ["openai/gpt-6", "mine"]}
+        assert await keys_during(
+            host, worker, "resume", resume, "terrarium.session"
+        ) == {"openai", "deepseek"}
         # Requests that build no model give out nothing.
         assert await during("inject_input", content="hello") == set()
         # A config on the worker is not readable here: few logins, whichever.
@@ -110,6 +116,42 @@ async def test_a_worker_gets_the_keys_its_creature_uses():
             type="switch_model",
             body={"model": "openai/gpt-6"},
         ) == {"key": "refused"}
+
+
+async def test_a_job_has_its_logins_until_it_ends(monkeypatch):
+    monkeypatch.setitem(
+        LOGIN_REQUESTS,
+        ("terrarium.node", "build_it"),
+        lambda body: [body["args"]["model"]],
+    )
+    async with laboratory("worker") as (host, worker):
+        StudioIdentityAdapter(host)
+        body = {"name": "build_it", "args": {"model": "openai/gpt-6"}}
+
+        async def key():
+            return await ask(worker, "get_api_key", provider="openai")
+
+        assert await keys_during(host, worker, "call", body, "terrarium.node") == {
+            "openai"
+        }
+        job = host.expect("worker", "terrarium.node", "job_start", body, within=30)
+        assert await key() == KEYS["openai"]
+        assert await ask(worker, "get_api_key", provider="deepseek") == "refused"
+        job.close()
+        assert await key() == "refused"
+
+        host.expect("worker", "terrarium.node", "job_start", body, within=0.2)
+        assert await key() == KEYS["openai"]
+        await wait_until(lambda: not host.open_requests("worker"), timeout=5)
+        assert await key() == "refused"
+
+        # The job is over for the host when its worker is gone.
+        host.expect("worker", "terrarium.node", "job_start", body, within=30)
+        await worker.stop()
+        await wait_until(lambda: not host.alive_clients(), timeout=10)
+        assert host.open_requests("worker") == []
+        with pytest.raises(KeyError):
+            host.expect("worker", "terrarium.node", "job_start", body, within=30)
 
 
 async def test_a_worker_changes_no_login_of_the_host():

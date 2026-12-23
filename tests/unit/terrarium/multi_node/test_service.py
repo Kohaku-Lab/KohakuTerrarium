@@ -15,6 +15,7 @@ from kohakuterrarium.terrarium.events import (
     ConnectionResult,
     DisconnectionResult,
 )
+from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
     CrossNodeNotSupportedError,
@@ -272,6 +273,9 @@ def _make_service(remote_specs=None) -> MultiNodeTerrariumService:
     svc._creature_name_cache = {}
     svc._unanswered = {}
     svc._disputed = set()
+    svc._record = HostRecord()
+    svc._retiring = {}
+    svc._cluster_link_refs = {}
     svc._cross_subs = {}
     svc._cluster_links = set()
     svc._runtime_graph_meta_lookup = None
