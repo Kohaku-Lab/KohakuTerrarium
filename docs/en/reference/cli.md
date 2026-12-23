@@ -253,7 +253,8 @@ itself when none runs. The list never changes the exit code.
 kt doctor [target] [--llm NAME] [--ping]
 ```
 
-- `target`: a creature folder or package reference to build with strict checks.
+- `target`: a creature folder or package reference to build with strict checks. A
+  sub-agent setting that means nothing is listed with `!` and fails nothing.
 - `--llm`: check this model instead of the default one.
 - `--ping`: also make one real, billed model call.
 

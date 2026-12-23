@@ -1,9 +1,16 @@
 """Plain questions that work in every terminal and over a pipe."""
 
 import getpass
+import sys
 from collections.abc import Sequence
 
 from kohakuterrarium.studio.setup.texts import text
+
+
+def in_terminal() -> bool:
+    """Whether somebody can read the questions and answer them."""
+    # a program without a console has no streams at all
+    return all(stream and stream.isatty() for stream in (sys.stdin, sys.stdout))
 
 
 class Left(Exception):

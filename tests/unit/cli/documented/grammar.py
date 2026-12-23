@@ -8,7 +8,7 @@ import shlex
 from collections.abc import Callable, Iterator
 from functools import lru_cache
 
-from kohakuterrarium.cli import _build_parser
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.entry import ui
 
 DOORS = ("ui", "cli", "tui")
@@ -120,7 +120,7 @@ def _door(name: str, words: list[str]) -> str:
 
 @lru_cache(maxsize=1)
 def kt_parser() -> argparse.ArgumentParser:
-    return _build_parser()
+    return build_parser()
 
 
 def problem(program: str, text: str, *, complete: bool) -> str:

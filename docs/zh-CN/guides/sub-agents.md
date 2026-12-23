@@ -39,7 +39,9 @@ subagents:
 
 这些限制是上限，不是目标。部分完成或受阻的报告必须写明缺少的上下文、未检查的范围与下一个有用的检查。运行成功表示代理正常返回，不代表它的发现已完整覆盖。
 
-### 覆盖限制或模型
+### 覆盖提示词、限制或模型
+
+条目上写出的每个字段会取代 preset 的同一字段，其余保持不变。
 
 ```yaml
 subagents:
@@ -54,6 +56,19 @@ subagents:
           turn_budget: [10, 16]
           tool_call_budget: [30, 50]
 ```
+
+```yaml
+subagents:
+  - name: critic
+    type: builtin
+    extra_prompt: "End with PASS or FAIL."   # 加在 preset 的文字后面
+  - name: explore
+    type: builtin
+    system_prompt: "Answer from the tests only."   # 或 prompt_file：取代它
+    tools: [glob, grep, read]
+```
+
+`kt doctor <creature>` 会写明没有意义的字段。
 
 `plugins` 列表会取代 preset 的列表。同时使用硬性的模型调用预算与 `max_turns` 时，请在两者之间留下报告的余量。`timeout` 限制整次运行的时间，不含运行等待人回答的时间。预算插件目前的 `walltime_budget` 量的是 LLM 调用前后的时间，不是包含工具的总经过时间；不要把它当作整次运行的计时器。
 
@@ -132,7 +147,7 @@ subagents:
           tool_call_budget: [24, 40]
 ```
 
-内联条目支持 `SubAgentConfig` 的字段，例如提示词、工具、输出路由、模型、插件、压缩、`max_turns` 与 `timeout`。运行时预算轴写在 budget 插件的 `options` 下，不是直接写在 `SubAgentConfig` 上。应用需要共享 Python 定义时，使用以模块提供的配置。
+内联条目支持 `SubAgentConfig` 的字段，例如提示词、工具、模型、插件、压缩、`max_turns` 与 `timeout`。运行时预算轴写在 budget 插件的 `options` 下，不是直接写在 `SubAgentConfig` 上。应用需要共享 Python 定义时，使用以模块提供的配置。
 
 ## 父代理的策略
 

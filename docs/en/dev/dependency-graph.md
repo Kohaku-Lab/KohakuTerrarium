@@ -94,7 +94,10 @@ modules and moving terrarium root-tool implementations under
 `terrarium/`. `core/__init__.py` still uses module-level `__getattr__`
 for lazy public exports, but new function-local imports should be
 justified by the dep-graph allowlist rather than used as a cycle
-workaround.
+workaround. A module that needs something heavy on only one of its paths
+names the function at its top with `deferred("package.module:name")`
+(`utils/deferred.py`): it is imported at the first call, and the graph and
+its cycle check still see the edge.
 
 ## The tool: `scripts/dep_graph.py`
 

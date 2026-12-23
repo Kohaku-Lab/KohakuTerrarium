@@ -25,6 +25,7 @@ from kohakuterrarium.core.channel import ChannelRegistry
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.trigger.channel import ChannelTrigger
+from kohakuterrarium.terrarium.creature.host_resources import TERRARIUM_ENGINE_KEY
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import (
     ConnectionResult,
@@ -48,11 +49,6 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-
-# Environment registration key for the live engine weakref. Group tools
-# read it via ``ToolContext.environment.get(TERRARIUM_ENGINE_KEY)`` to
-# resolve the engine without a global singleton.
-TERRARIUM_ENGINE_KEY = "terrarium_engine"
 
 # Environment registration key for the Drive runtime handle. Registered
 # only on a Drive-enabled engine's graph environments; the self-service

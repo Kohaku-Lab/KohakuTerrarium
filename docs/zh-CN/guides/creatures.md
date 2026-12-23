@@ -209,8 +209,8 @@ tools:
   - { name: add_schedule, type: trigger }
 
 subagents:
-  - worker
-  - plan
+  - explore
+  - critic
   - name: my_specialist
     type: custom
     module: ./subagents/specialist.py

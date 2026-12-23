@@ -25,7 +25,8 @@ from kohakuterrarium.mcp_server.runtime import (
     ToolCatalog,
     ToolRuntime,
 )
-from kohakuterrarium.mcp_server.workspaces import WorkspacePool, WorkspaceRegistry
+from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
+from kohakuterrarium.mcp_server.workspaces import WorkspacePool
 
 _JOB_DESCRIPTIONS = {
     "job_status": "Read a retained job, or list this instance's jobs when job_id is omitted.",

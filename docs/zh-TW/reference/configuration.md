@@ -224,22 +224,27 @@ tools:
 | `module` | str |（無）| 給 `custom`/`package` 用。 |
 | `config` | str |（無）| 模組裡具名的 config 物件 (例如 `MY_AGENT_CONFIG`)。YAML key 是 `config`；存到 dataclass 屬性 `config_name`。 |
 | `description` | str |（無）| 父代理 prompt 裡用到的描述。 |
-| `tools` | list[str] | `[]` | 子代理被允許使用的工具。 |
-| `can_modify` | bool | `false` | 子代理能不能做會改東西的操作。 |
+| `tools` | list[str] | preset 的值，否則 `[]` | 子代理被允許使用的工具。對內建子代理寫 `[]` 表示沒有工具。 |
+| `can_modify` | bool | preset 的值，否則 `false` | 在父代理的清單中標明這個子代理會改檔案。它不限制任何東西，限制靠 `tools`。 |
 | `interactive` | bool | `false` | 沒有作用。舊設定中寫 `true` 仍可載入，會記錄一則警告，子代理以一般子代理執行。 |
 | `output_to`、`output_module` | str | — | 沒有作用。設定了它們的舊設定仍可載入，會記錄一則警告；結果交給父生物。 |
 | `return_as_context` | bool | `false` | 沒有作用。舊設定中寫 `true` 仍可載入，會記錄一則警告；結果總是交給父生物。 |
-| `options` | dict | `{}` | 子代理專屬選項。 |
+| 其他內聯欄位 | 各異 | 各異 | `system_prompt`、`model`、`timeout`、`max_turns`、`plugins`、`notify_controller_on_background_complete` 等 `SubAgentConfig` 欄位，直接寫在條目上。 |
+| `options` | dict | `{}` | 內聯欄位的另一個位置。條目上直接寫的欄位優先。 |
 
 簡寫：裸字串會被視為內建子代理名稱：
 
 ```yaml
 subagents:
   - explore
-  - worker
+  - critic
 ```
 
-純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會轉發給 `SubAgentConfig.from_dict`。條目有自己的 prompt、module 或 tools 卻沒有 `type: custom` 時，嚴格模式會拋出 `ConfigError`：
+對內建名稱，以及帶 `module` 與 `config` 的條目，寫出的每個欄位會取代 preset 或模組裡的同一欄位，其餘保持不變。`system_prompt` 或 `prompt_file` 取代整段角色文字，`extra_prompt` 或 `extra_prompt_file` 加在它後面；`tools`、`plugins` 這類清單會取代整個清單。留空的欄位不改變任何東西；`model:` 留空表示使用父代理的模型。
+
+沒有意義的欄位會在生物載入時的警告、`kt doctor <creature>` 和 `ValidationReport.warnings` 裡寫明，包括未知的名稱，以及沒有任何地方讀取的 `temperature`、`stateless: false`、`modifying_tools` 與 `context_mode`。
+
+純 YAML 內聯設定：使用不帶 `module`/`config` 的 `type: custom`；條目中未知欄位會保留在 `SubAgentConfig.extra`。條目有自己的 prompt、module 或 tools 卻沒有 `type: custom` 時，嚴格模式會拋出 `ConfigError`：
 
 ```yaml
 subagents:
@@ -255,7 +260,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-內建子代理已經宣告 `default_plugins: ["auto-compact"]`，並設定 `budget` 外掛：`turn_budget: [40, 60]`、`tool_call_budget: [75, 100]`，且沒有 `walltime_budget`。
+檢查型 preset `explore`、`critic` 與 `fork` 只使用 `read`、`glob`、`grep` 與 `tree`，預算為 `turn_budget: [12, 0]`、`tool_call_budget: [40, 0]`（只提醒，沒有硬性限制），沒有 `max_turns` 或 `timeout`，也不自動壓縮。服務型 preset（`summarize`、`memory_read`、`memory_write`）使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 與 `tool_call_budget: [75, 100]`。見[子代理指南](../guides/sub-agents.md)。
 
 子代理選項欄位還包括執行期與共享預算控制：
 

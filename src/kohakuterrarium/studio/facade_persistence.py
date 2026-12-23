@@ -7,6 +7,7 @@ indexing, resume, fork, and viewer behavior to their owning persistence modules.
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.session.resume.announce import announce_migration_if_needed
 from kohakuterrarium.studio.persistence import (
     fork as _persistence_fork,
     history as _persistence_history,
@@ -127,7 +128,7 @@ class _PersistenceNS:
         )
 
     def announce_migration(self, path: Path) -> None:
-        _persistence_resume.announce_migration_if_needed(path)
+        announce_migration_if_needed(path)
 
     async def fork(
         self,

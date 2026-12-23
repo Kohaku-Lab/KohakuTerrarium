@@ -34,7 +34,7 @@ wiring layer with no runtime loops of its own.
 - `AgentInitMixin`: mixed into `Agent`; defines `_init_*` helpers
 - `bootstrap.llm.create_llm_provider(config) -> LLMProvider`
 - `bootstrap.tools.build_tool_registry(...)` / `bootstrap.tools.register_tool(...)`
-- `bootstrap.subagents.register_subagents(...)`
+- `bootstrap.subagents.init_subagents(...)`, `create_subagent_config(...)`, `unused_settings(...)`
 - `bootstrap.triggers.create_triggers(...)`
 - `bootstrap.plugins.load_plugins(...)`
 

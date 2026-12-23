@@ -23,6 +23,7 @@ from kohakuterrarium.bootstrap.llm import (
     coerce_llm_provider,
     create_llm_provider,
 )
+from kohakuterrarium.bootstrap.subagents import unused_settings
 from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import Agent
@@ -52,7 +53,10 @@ logger = get_logger(__name__)
 
 @dataclass
 class ValidationReport:
-    """Result of a successful :func:`creature` dry-run build."""
+    """Result of a successful :func:`creature` dry-run build.
+
+    ``warnings`` names what the config says and KT does not use.
+    """
 
     name: str
     config_path: str
@@ -60,6 +64,7 @@ class ValidationReport:
     tools: list[str] = field(default_factory=list)
     plugins: list[str] = field(default_factory=list)
     subagents: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 def config(path: "str | Path") -> AgentConfig:
@@ -152,6 +157,7 @@ def creature(path: "str | Path", *, llm_binding: Any = None) -> ValidationReport
         tools=sorted(agent.registry.list_tools()),
         plugins=plugin_names,
         subagents=sorted(agent.subagent_manager.list_subagents() or []),
+        warnings=[note for item in cfg.subagents for note in unused_settings(item)],
     )
 
 

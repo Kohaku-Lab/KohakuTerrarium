@@ -4,7 +4,10 @@ Delegates global and per-agent MCP operations to the canonical parser
 :mod:`kohakuterrarium.studio.identity.mcp.servers`.
 """
 
+import argparse
+
 from kohakuterrarium import mcp
+from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.config.prompts import prompt as _prompt
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.mcp.client import MCPServerConfig
@@ -132,4 +135,15 @@ def list_for_agent_cli(agent_path: str) -> int:
             print(f"  {i}. {server}")
         print()
 
+    return 0
+
+
+def mcp_cli(args: argparse.Namespace) -> int:
+    """Run ``kt mcp``; without an action, print its help."""
+    match args.mcp_command:
+        case "list":
+            return list_for_agent_cli(args.agent)
+        case "logout":
+            return logout_cli(args.name, args.agent)
+    build_parser("mcp").parse_args(["mcp", "--help"])
     return 0

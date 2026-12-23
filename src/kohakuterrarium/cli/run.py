@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
 from kohakuterrarium.core.config.load import load_agent_config
@@ -56,9 +57,7 @@ if TYPE_CHECKING:
 TASK_FAILED = 1
 TASK_TIMED_OUT = 124
 TASK_INTERRUPTED = 130
-# Seconds ``kt run --task`` waits while only background jobs are running, and
-# how often it says so.
-TASK_BACKGROUND_WAIT = math.inf
+# How often a task that waits for background jobs says so.
 TASK_WAIT_NOTICE = 3600.0
 
 _SESSION_DIR = Path.home() / ".kohakuterrarium" / "sessions"

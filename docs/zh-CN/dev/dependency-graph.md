@@ -55,7 +55,7 @@ tags:
 2. **可测试性。** 如果 `core/` 永远不导入 `terrarium/`，你就可以在不启动多 Agent 运行时的情况下对 controller 做单元测试。如果 `modules/` 只放协议，也能很容易替换实现。
 3. **清晰的变更影响面。** 修改 `utils/` 时，所有内容都会重建；修改 `cli/` 时，其他部分都不会。分层让你能够预估一次改动的影响范围。
 
-历史注记：以前曾存在一个循环 `builtins.tools.registry → terrarium.runtime → core.agent → builtins.tools.registry`。后来通过引入 catalog/helper 模块，并把 Terrarium root-tool 实现移到 `terrarium/` 下拆解。`core/__init__.py` 仍使用模块级 `__getattr__` 做延迟 public export；新的函数内部导入应通过 dep-graph allowlist 说明理由，而不是当成循环 workaround。
+历史注记：以前曾存在一个循环 `builtins.tools.registry → terrarium.runtime → core.agent → builtins.tools.registry`。后来通过引入 catalog/helper 模块，并把 Terrarium root-tool 实现移到 `terrarium/` 下拆解。`core/__init__.py` 仍使用模块级 `__getattr__` 做延迟 public export；新的函数内部导入应通过 dep-graph allowlist 说明理由，而不是当成循环 workaround。若模块只在某条路径上需要较重的功能，请在文件顶部用 `deferred("package.module:name")`（`utils/deferred.py`）写出该函数：它在第一次调用时才导入，而依赖图与循环检查仍会看到这条边。
 
 ## 工具：`scripts/dep_graph.py`
 

@@ -37,7 +37,7 @@
         <VditorEditor v-else-if="isMarkdown && richMarkdown" :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" @edit="onEdit" @change="onChange" @save="onSave" />
         <MonacoEditor v-else :buffer="editor.activeFile" :file-path="editor.activeFilePath" :content="editor.activeFile.content" :language="editor.activeFile.language || languageOf(editor.activeFilePath)" @edit="onEdit" @change="onChange" @save="onSave" />
       </template>
-      <div v-else class="h-full flex flex-col items-center justify-center gap-2 text-warm-400 text-sm">
+      <div v-else class="h-full flex flex-col items-center justify-center gap-2 px-6 text-center text-warm-400 text-sm">
         <span class="i-carbon-document text-3xl opacity-30" />
         <span>{{ editor.loading ? t("loading") : t("ws.pickFile") }}</span>
       </div>
