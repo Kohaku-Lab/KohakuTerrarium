@@ -2,11 +2,13 @@
 
 import asyncio
 import base64
+import json
 import logging
 import threading
 from pathlib import Path
 
 import pytest
+from kohakuvault import DataPacker
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.session.machines import given_to
@@ -573,11 +575,16 @@ class _Link:
         self.open = asyncio.Event()
         self.metas = []
         self.running = set()
+        # Whether what is sent passes through the packing of the wire.
+        self.packed = False
 
     async def notify(self, *, to_node, namespace, type, body):
         await self.open.wait()
         if type == "meta":
             self.metas.append(body["meta"])
+        if self.packed:
+            wire = DataPacker("msgpack")
+            body = wire.unpack(wire.pack(body), 0)
         task = asyncio.create_task(self.mirror._dispatch(_message(type, body)))
         self.running.add(task)
         task.add_done_callback(self.running.discard)
@@ -629,6 +636,32 @@ class TestMirrorCatchesUp:
             assert self._said(mirror.store_for("s"), name) == self._said(store, name)
         assert mirror.store_for("s").meta["title"] == "kept too"
         tee.detach()
+
+    @pytest.mark.parametrize("live", [True, False])
+    async def test_keys_arrive_in_the_order_they_had(self, pair, live):
+        store, mirror, link = pair
+        link.packed = True
+        asked = {"pattern": "x", "path": ".", "glob": {"b": 1, "a": 2}}
+        block = {"type": "tool_use", "id": "c1", "input": asked}
+        message = {"role": "assistant", "content": "", "blocks": [block]}
+
+        def record():
+            store.append_event("a", "tool_call", {"args": asked})
+            store.append_event("a", "assistant_message", {"message": message})
+
+        if not live:
+            record()
+        tee = SessionEventTee("s", store, link, held=None if live else {})
+        tee.attach()
+        link.open.set()
+        if live:
+            record()
+        copy = mirror.store_for("s")
+        await wait_until(lambda: len(copy.get_events("a")) == 2, what="mirror")
+        tee.detach()
+        call, answer = copy.get_events("a")
+        assert json.dumps(call["args"]) == json.dumps(asked)
+        assert json.dumps(answer["message"]["blocks"]) == json.dumps([block])
 
     @pytest.mark.parametrize("count", [1024, 1025, 1500, 3000])
     async def test_a_burst_that_finds_the_sender_idle_arrives_whole(self, pair, count):

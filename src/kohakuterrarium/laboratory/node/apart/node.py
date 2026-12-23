@@ -75,6 +75,7 @@ class ApartNode(HostNode):
         self._token = ""
         self._boot = ""
         self._door = NodeDoor(LoopbackTransport(), self._host_of)
+        self._opening = asyncio.Lock()
         self.keeper = NodeKeeper(self.laboratory, self._order, at_work=at_work)
         self.keeper.on_change.append(self._state_changed)
         self.directory.on_change.append(self._sessions_changed)
@@ -85,7 +86,9 @@ class ApartNode(HostNode):
         known = bool(self._token) and secrets.compare_digest(token, self._token)
         return self.laboratory if known else None
 
-    def _order(self, why: str, left_out: tuple[str, ...]) -> NodeOrder:
+    async def _order(self, why: str, left_out: tuple[str, ...]) -> NodeOrder:
+        # A request can ask for the process while the node still opens.
+        await self.open()
         # A token of its own keeps a process of before from coming back.
         self._token = secrets.token_urlsafe(32)
         end_node_boot(self._boot)
@@ -116,11 +119,12 @@ class ApartNode(HostNode):
             await self._after_join(service, node_id)
 
     async def open(self) -> HostEngine:
-        laboratory = await super().open()
-        if not self._door.is_open:
-            await self._door.open(LOOPBACK, 0)
-            host_api.announce(self._door.server.port, host_api.LAB)
-        return laboratory
+        async with self._opening:
+            laboratory = await super().open()
+            if not self._door.is_open:
+                await self._door.open(LOOPBACK, 0)
+                host_api.announce(self._door.server.port, host_api.LAB)
+            return laboratory
 
     def has_creatures(self) -> bool:
         return bool(self.directory.creatures())
@@ -200,9 +204,10 @@ class ApartNode(HostNode):
                 if task is not None:
                     task.cancel()
             await self.keeper.stop()
-            if self._door.is_open:
-                host_api.withdraw(self._door.server.port)
-                await self._door.close()
+            async with self._opening:
+                if self._door.is_open:
+                    host_api.withdraw(self._door.server.port)
+                    await self._door.close()
         await super().stop()
 
 

@@ -5,6 +5,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.external.handle import ExternalModelHandle
+from kohakuterrarium.llm.base import fork_llm
+from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.presets.store import get_child_models
 from kohakuterrarium.llm.profiles.resolve import resolve_controller_llm
 from kohakuterrarium.utils.logging import get_logger
@@ -114,13 +117,34 @@ def selector_resolves(selector: str) -> bool:
         return False
 
 
-def caller_llm(agent: Any) -> str | None:
-    """The model selector of a spawning creature, or None when it names no profile."""
+@dataclass(frozen=True)
+class CallerModel:
+    """The model of a spawning creature, which its child inherits."""
+
+    # The selector or, for a model without one, what it is called; None without a model.
+    name: str | None = None
+    # The model itself, when no selector stands for it.
+    live: Any = None
+
+    @property
+    def selector(self) -> str | None:
+        """What stands for the model on another machine too."""
+        return self.name if self.live is None else None
+
+
+def caller_model(agent: Any) -> CallerModel:
+    """The model of ``agent``: its selector, else the model itself."""
     get_ident = getattr(agent, "llm_identifier", None)
-    identifier = get_ident() if callable(get_ident) else ""
-    if not identifier or resolve_controller_llm({}, llm=identifier) is None:
-        return None
-    return identifier
+    name = (get_ident() if callable(get_ident) else "") or ""
+    llm = getattr(agent, "llm", None)
+    no_model = isinstance(llm, (DeferredLLMProvider, ExternalModelHandle))
+    built_from = name if no_model else getattr(llm, "_llm_identifier", name)
+    given = getattr(agent, "_llm_is_given", False)
+    if not given and built_from and selector_resolves(built_from):
+        return CallerModel(built_from)
+    if no_model or not callable(getattr(llm, "chat", None)):
+        return CallerModel()
+    return CallerModel(name or "inherited", fork_llm(llm))
 
 
 def resolve_spawn_model(
@@ -141,9 +165,14 @@ def resolve_spawn_model(
 
 
 def spawn_llm_args(
-    choice: ChildModelChoice, caller: str | None
-) -> dict[str, str | None]:
-    """Translate a choice into the existing add_creature model arguments."""
+    choice: ChildModelChoice, caller: str | None, live: Any = None
+) -> dict[str, Any]:
+    """Translate a choice into the existing add_creature model arguments.
+
+    ``live`` is the caller's model itself, when no selector stands for it.
+    """
+    if live is not None and choice.source == "caller":
+        return {"llm": live, "fallback_llm": None}
     if choice.source == "config":
         return {"llm": None, "fallback_llm": caller}
     if choice.source == "default_model":

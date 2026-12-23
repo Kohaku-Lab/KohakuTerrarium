@@ -32,13 +32,23 @@ export function useFoundSessions(isOpen, text) {
   /** Whether this server has said what it has saved. */
   const known = computed(() => recent.value.scope === getRuntimeScope())
 
-  async function readRecent() {
+  async function readRecent(refresh = false) {
     const scope = getRuntimeScope()
     // More than are shown: the session a Gem lives in is left out.
-    const answer = await sessionAPI.list({ limit: RECENT * 2 }).catch(() => null)
+    const answer = await sessionAPI.list({ limit: RECENT * 2, refresh }).catch(() => null)
     if (scope !== getRuntimeScope()) return
     if (answer || !known.value)
       recent.value = { scope, sessions: answer?.sessions || [], total: answer?.total ?? null }
+  }
+
+  const isLive = (session) => conversations.liveBySavedName.has(historyRow(session).key)
+
+  /** What is listed now, then again with what running sessions said since. */
+  async function opened() {
+    await readRecent()
+    if (!isOpen() || !recent.value.sessions.some(isLive)) return
+    await readRecent(true)
+    if (isOpen() && text() && found.value.text === text()) await search(text())
   }
 
   async function search(wanted) {
@@ -58,7 +68,7 @@ export function useFoundSessions(isOpen, text) {
   watch(
     isOpen,
     (open) => {
-      if (open) void readRecent()
+      if (open) void opened()
     },
     { immediate: true },
   )

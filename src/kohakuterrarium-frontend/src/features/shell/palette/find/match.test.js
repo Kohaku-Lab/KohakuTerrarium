@@ -15,6 +15,8 @@ const GROUPS = [
   {
     id: "settings",
     entries: [
+      { id: "ruby", label: "Ruby", also: "gem" },
+      { id: "chat", label: "Gem in a chat app" },
       { id: "look", label: "外觀", words: "主題 深色 language" },
       { id: "canvas", label: "Canvas size", words: "" },
     ],
@@ -40,6 +42,7 @@ it.each([
     ],
   ],
   ["深色", [["settings", "look"]]],
+  ["gem", [["settings", "ruby", "chat"]]],
   // Every word that was typed counts.
   ["canvas doc", [["pages", "pearls"]]],
   ["canvas zebra", []],

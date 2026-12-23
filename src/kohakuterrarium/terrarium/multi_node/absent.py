@@ -1,10 +1,10 @@
 """The creatures of machines that cannot be asked now, as they were known last."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
-from kohakuterrarium.terrarium.multi_node.record import record_of, teams_changed
+from kohakuterrarium.terrarium.multi_node.record import Link, record_of, teams_changed
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
@@ -87,19 +87,56 @@ def expect_back(
     if not left:
         return False
     record.left.setdefault(node, 0.0)
-    known = record.creatures.get(node, ())
-    if not any(one.graph_id == graph_id for one in known):
-        record.creatures[node] = (*known, *left)
-        record.away[graph_id] = (node, graph_id)
-    for one in left:
-        record.away.setdefault(one.creature_id, (node, graph_id))
-        place = (graph_id, node, one.creature_id)
-        for called in (one.name, one.creature_id):
-            record.names.setdefault(called, set()).add(place)
+    _enter(service, node, graph_id, left)
     if graph_id not in record.team_of(service, beside[1]):
         record.links[frozenset({(node, graph_id), beside})] = 1
         teams_changed(service)
     return True
+
+
+def know_away(
+    service: "MultiNodeTerrariumService",
+    node: str,
+    since: float,
+    process: str,
+    sessions: Mapping[str, Collection["CreatureInfo"]],
+    links: Mapping[Link, int],
+) -> None:
+    """Know a machine from before this host started, as if it had just gone away.
+
+    ``sessions`` are the graphs that its ``process`` ran, each with its creatures, and
+    ``links`` those of their teams.
+    """
+    record = record_of(service)
+    if not sessions:
+        return
+    record.left[node] = since
+    record.processes[node] = process
+    for graph_id, creatures in sessions.items():
+        left = not_removed(service, graph_id, creatures, node)
+        _enter(service, node, graph_id, left)
+    for link, refs in links.items():
+        if any(end[0] == node and end[1] in sessions for end in link):
+            record.links[link] = refs
+
+
+def _enter(
+    service: "MultiNodeTerrariumService",
+    node: str,
+    graph_id: str,
+    creatures: Collection["CreatureInfo"],
+) -> None:
+    """Take a graph of a machine that is away into the record."""
+    record = record_of(service)
+    known = record.creatures.get(node, ())
+    if not any(one.graph_id == graph_id for one in known):
+        record.creatures[node] = (*known, *creatures)
+        record.away[graph_id] = (node, graph_id)
+    for one in creatures:
+        record.away.setdefault(one.creature_id, (node, graph_id))
+        place = (graph_id, node, one.creature_id)
+        for called in (one.name, one.creature_id):
+            record.names.setdefault(called, set()).add(place)
 
 
 def _known(
@@ -150,4 +187,11 @@ def _graph(node: str, graph_id: str, rows: list[dict[str, Any]]) -> dict[str, An
     }
 
 
-__all__ = ["absent_graphs", "absent_rows", "expect_back", "known_row", "not_removed"]
+__all__ = [
+    "absent_graphs",
+    "absent_rows",
+    "expect_back",
+    "know_away",
+    "known_row",
+    "not_removed",
+]

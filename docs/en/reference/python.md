@@ -228,6 +228,8 @@ sync or async function into an agent tool: name from the function name,
 description from the first docstring line, JSON-schema parameters from
 the type hints. Sync functions run via `asyncio.to_thread`. A `context`
 parameter receives the `ToolContext`.
+What the function returns becomes text. Return an `ImagePart`, or a list with
+parts in it (`["Here it is:", ImagePart(url=...)]`), to show the model a picture.
 
 - `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False) -> FunctionTool | decorator`:
   works as `@tool`, `@tool(name=..., description=...)`, or a direct

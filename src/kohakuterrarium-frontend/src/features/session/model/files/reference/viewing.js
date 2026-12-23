@@ -9,22 +9,7 @@
 import { computed, ref, shallowRef } from "vue"
 
 import { creaturePlace, namedFor } from "@/features/session/model/files/reference/creaturePlace"
-import { getHybridPrefSync, setHybridPref } from "@/platform/prefs/uiPrefs"
-
-const PREF = "kt.workspace.tellOpenFile"
-const chosen = ref(null)
-
-/** Whether messages say which file is open; the switch in Settings. */
-export const tellsOpenFile = computed({
-  get: () => chosen.value ?? getHybridPrefSync(PREF, "1") !== "0",
-  set(on) {
-    chosen.value = on
-    setHybridPref(PREF, on ? "1" : "0")
-  },
-})
-
-/** Show in the switch what was set for every page of the user. */
-export const readTellsOpenFile = () => (chosen.value = getHybridPrefSync(PREF, "1") !== "0")
+import { tellsOpenFile } from "@/features/session/model/files/reference/tellsOpenFile"
 
 const keyOf = ({ path, machine = "" }) => `${machine}\u0000${path}`
 

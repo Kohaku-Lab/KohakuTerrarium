@@ -1,8 +1,9 @@
 /**
  * How well an entry answers what was typed. Pure functions.
  *
- * An entry is `{ id, label, description?, words? }`; `words` are never shown. Every word
- * that was typed has to be in one of them, and the worst one counts.
+ * An entry is `{ id, label, also?, description?, words? }`: `also` is a second name of it, which
+ * counts as much as the label, and `words` is what else leads there; neither is shown. Every
+ * word that was typed has to be in one of them, and the worst one counts.
  */
 
 /** The score of an entry that has only the letters, in their order. */
@@ -30,8 +31,8 @@ function loosely(text, word) {
   return true
 }
 
-function scoreWord({ label, words, description }, word) {
-  if (label === word) return 100
+function scoreWord({ label, also, words, description }, word) {
+  if (label === word || also === word) return 100
   if (label.startsWith(word)) return 90
   if (begins(label, word)) return 80
   if (begins(words, word)) return 50
@@ -44,6 +45,7 @@ function scoreWord({ label, words, description }, word) {
 export function score(entry, text) {
   const own = {
     label: asText(entry.label),
+    also: asText(entry.also),
     words: asText(entry.words),
     description: asText(entry.description),
   }

@@ -151,5 +151,15 @@ export function quoteOf(row) {
   return { sender: row.sender, sender_id: row.senderId || "", text: text.join("") }
 }
 
+const hasText = (row) =>
+  row.role === "assistant" &&
+  Boolean(row.content || row.parts?.some((part) => part.type === "text"))
+
+/** Where a creature's own chat answers the channel message `id`, or null. */
+export function answerTo(rows, id) {
+  const asked = rows.findIndex((row) => row.role === "trigger" && row.messageId === id)
+  return (asked >= 0 && rows.slice(asked).find(hasText)) || null
+}
+
 /** The row of `rows` with message id `id`, or null. */
 export const findRow = (rows, id) => (id && rows.find((row) => messageId(row) === id)) || null

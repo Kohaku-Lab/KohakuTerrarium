@@ -26,6 +26,7 @@ from kohakuterrarium.core.events import (
     create_tool_complete_event,
     create_user_input_event,
 )
+from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
 from kohakuterrarium.llm.message import (
     ImagePart,
     TextPart,
@@ -81,6 +82,7 @@ def store(tmp_path):
 def rebuilt(store):
     """What the model reads of the user's side in a conversation made from the log."""
     messages = replay_conversation(store.get_events("queued"), include_metadata=True)
+    messages = resolve_message_image_urls(messages, session_path=store.path)
     return [
         render_slips(m["content"], m["metadata"].get("slips"))
         for m in messages

@@ -18,8 +18,10 @@ def scripted(monkeypatch):
     """
     holder = {"script": ["OK"], "built": []}
 
-    def _build(*_args, **_kwargs):
+    def _build(source, *_args, **_kwargs):
         llm = ScriptedLLM(holder["script"])
+        # A name, or the config that has one.
+        llm._llm_identifier = getattr(source, "llm_profile", source) or ""
         holder["built"].append(llm)
         return llm
 

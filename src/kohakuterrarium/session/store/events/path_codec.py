@@ -8,6 +8,10 @@ from collections.abc import Callable
 
 from kohakuterrarium.session.store.events.former_names import with_current_types
 from kohakuterrarium.session.store.lifecycle.marker import format_marker
+from kohakuterrarium.session.store.records.key_order import (
+    event_in_order,
+    keep_event_order,
+)
 from kohakuterrarium.session.vault.coded import CodedTable
 from kohakuterrarium.session.vault.io import key_text, read_prefix, read_values
 from kohakuterrarium.utils.logging import get_logger
@@ -269,10 +273,17 @@ def writes_nodes(meta: Any) -> bool | None:
 
 
 def coded_events(events: Any, paths: Any, *, encodes: Callable[[], bool | None]) -> Any:
-    """``events`` with whole branch paths (from the ``paths`` table) and present names."""
+    """``events`` as they were appended, and with present names.
+
+    Branch paths come from the ``paths`` table.
+    """
     codec = BranchPathCodec(paths, encodes=encodes)
 
     def decode_many(values: list[Any]) -> list[Any]:
-        return with_current_types(codec.decode_many(values))
+        in_order = [event_in_order(value) for value in values]
+        return with_current_types(codec.decode_many(in_order))
 
-    return CodedTable(events, encode=codec.encode, decode_many=decode_many)
+    def encode(value: Any) -> Any:
+        return codec.encode(keep_event_order(value))
+
+    return CodedTable(events, encode=encode, decode_many=decode_many)

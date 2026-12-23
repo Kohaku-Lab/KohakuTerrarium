@@ -499,10 +499,9 @@ class ChatConnection:
         run = partial(
             _process_input,
             target.agent,
-            content,
-            self._sink,
-            source,
-            pending_id,
+            queue=self._sink,
+            source_name=source,
+            pending_id=pending_id,
             branch_view=data.get("branch_view"),
             viewing=viewing,
             wake=partial(self._engine.wake, target),
@@ -513,16 +512,18 @@ class ChatConnection:
             kept.entry = {"content": content, "branch_view": data.get("branch_view")}
             if viewing is not None:
                 kept.entry["viewing"] = viewing
-        run_detached(self._run_input(kept, run))
+        run_detached(self._run_input(kept, content, run))
 
     async def _run_input(
-        self, kept: KeptInput, run: Callable[[], Awaitable[bool]]
+        self, kept: KeptInput, content: Any, run: Callable[[Any], Awaitable[bool]]
     ) -> None:
         """Confirm an input once it is on disk, then run it, unless it was here before."""
         is_new = await kept.take()
         if kept.sent_as:
             self._confirm(kept.sent_as)
-        if is_new and await run():
+        if kept.entry is not None:
+            content = kept.entry["content"]
+        if is_new and await run(content):
             await kept.settle()
 
 

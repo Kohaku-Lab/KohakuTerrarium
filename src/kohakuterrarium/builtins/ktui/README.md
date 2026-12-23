@@ -59,7 +59,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
 | `servers.py` | Finding a KT server, its running sessions (and stopping one) and its log file |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |
-| `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile and asks about approvals; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
+| `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
 | `channels.py` | `ChannelView`: a channel's conversation (history, live traffic) in a document; the composer sends to it as `human` while it is shown |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |

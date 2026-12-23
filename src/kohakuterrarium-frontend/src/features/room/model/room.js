@@ -12,6 +12,7 @@ import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { isCreatureBusy } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import {
+  answerTo,
   channelOf,
   comingsAfter,
   copyableOf,
@@ -114,6 +115,30 @@ export function provideRoom({ ctx, tabKey, touch }) {
     if (from) void goTo(from)
   }
 
+  /** Open the chat of creature `name` at the answer it wrote there to message `id`. */
+  function openAnswer(name, id) {
+    chat.landing = { tab: tabKeyFor(name, chat._rootSourceName), answerTo: id }
+    openCreature(name)
+  }
+
+  // The column that shows the chat goes to the answer once its history is there.
+  watch(
+    () => {
+      const { landing } = chat
+      const here = landing?.tab === tabKey.value && chat.historyPageByTab?.[landing.tab]
+      return here?.initialized ? landing : null
+    },
+    async (landing) => {
+      if (!landing) return
+      chat.landing = null
+      const now = ++trip
+      const find = () => answerTo(chat.messagesByTab[landing.tab] || [], landing.answerTo)
+      const row = await viewport.openAt(find).catch(() => null)
+      if (!row && trip === now) notes.push({ title: t("room.answerGone") })
+    },
+    { flush: "post" },
+  )
+
   // ── What is new ──────────────────────────────────────────────────
   const firstUnread = ref("")
   // `{ row, anchor }`: the message whose actions are open, at `anchor` or as a sheet.
@@ -185,6 +210,7 @@ export function provideRoom({ ctx, tabKey, touch }) {
     closeMenu: () => (menu.value = null),
     copy,
     openCreature,
+    openAnswer,
     insertName: (name) => composer?.insertName(name),
     workingLine,
     unheard,

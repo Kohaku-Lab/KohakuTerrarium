@@ -603,8 +603,11 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     scheduleScrollToBottom(true)
   }
 
-  /** Bring message `id` into view, widening the render window when it lies above it. */
-  async function scrollToMessage(id) {
+  /**
+   * Bring message `id` into view, widening the render window when it lies above it;
+   * `block` is the edge of the view it goes to, `behavior` how.
+   */
+  async function scrollToMessage(id, { block = "center", behavior = "smooth" } = {}) {
     const index = messages.value.findIndex((m) => m.id === id)
     if (index < 0) return
     scrollScheduler.suppress()
@@ -616,7 +619,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     }
     const el = viewportEl.value
     const node = el?.querySelector(`[data-message-id="${CSS.escape(String(id))}"]`)
-    if (node?.scrollIntoView) node.scrollIntoView({ behavior: "smooth", block: "center" })
+    if (node?.scrollIntoView) node.scrollIntoView({ behavior, block })
   }
 
   /**
@@ -636,6 +639,16 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       if (page?.discarded || !chat.materializeOlderHistory(tab, keep)?.applied) refused += 1
       else refused = 0
     }
+  }
+
+  /** Show a conversation that was just opened at the row `find()` returns; null without one. */
+  async function openAt(find) {
+    // The column goes to where the reader was before.
+    await nextTick()
+    forceScrollOnNextUpdate.value = false
+    const row = await readBackTo(find)
+    if (row) await scrollToMessage(row.id, { block: "start", behavior: "instant" })
+    return row
   }
 
   async function reloadHistory() {
@@ -691,6 +704,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     followAfterSend,
     scrollToMessage,
     readBackTo,
+    openAt,
     earlierState,
     loadEarlier,
     reloadHistory,

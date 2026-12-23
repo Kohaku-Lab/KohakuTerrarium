@@ -19,6 +19,7 @@ import { ownerView } from "@/features/setup/testing"
 import { FindDialog } from "@/features/shell/palette/lazyDialog"
 import { firePaletteOpen } from "@/features/shell/palette/layoutEvents"
 import { usePaletteStore } from "@/features/shell/palette/palette"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
@@ -117,6 +118,18 @@ it("finds sessions by what was said and hands the rest to History", async () => 
   const tabs = useTabsStore()
   expect(tabs.activeId).toBe("saved-sessions")
   expect(tabs.takeHistorySearch("saved-sessions")).toBe("the budget")
+})
+
+it("finds what a running session said since it was last listed", async () => {
+  useConversationsStore().rows = [{ is_live: true, runtime_id: "g1", saved_name: "one" }]
+  let isListed = false
+  list.mockImplementation(async ({ search, refresh }) => {
+    isListed ||= Boolean(refresh)
+    return page(search && !isListed ? [] : ["one"])
+  })
+  palette.openPalette("#budget")
+  await settle(300)
+  expect(rows()).toEqual(["session:one"])
 })
 
 it("does not show the answer to an older question under a newer one", async () => {

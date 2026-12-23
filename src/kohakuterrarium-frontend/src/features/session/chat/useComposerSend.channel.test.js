@@ -11,7 +11,8 @@ vi.mock("element-plus", async (importOriginal) => ({
 import { ElMessage } from "element-plus"
 
 import { useChatStore } from "@/features/chat/store/chat"
-import { draftKeyFor, useComposerSend } from "./useComposerSend"
+import { draftKeyFor } from "./drafts"
+import { useComposerSend } from "./useComposerSend"
 
 let chat
 let composer

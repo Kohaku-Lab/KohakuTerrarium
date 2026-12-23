@@ -128,27 +128,27 @@ function focusAfterTrap() {
 .find-dialog .el-dialog__body {
   padding: 4px 8px 8px;
 }
-.kt-find-list {
+.find-dialog .kt-find-list {
   height: min(26rem, 60vh);
 }
 /* The width at which a dialog fills the screen (style.css). */
 @media (max-width: 767px), (pointer: coarse) and (max-height: 480px) {
-  .kt-find-list {
+  .find-dialog .kt-find-list {
     height: auto;
   }
-  .kt-find-row {
+  .find-dialog .kt-find-row {
     min-height: 52px;
   }
-  .kt-find-label {
+  .find-dialog .kt-find-label {
     font-size: 15px;
     line-height: 21px;
   }
-  .kt-find-about {
+  .find-dialog .kt-find-about {
     font-size: 13px;
     line-height: 18px;
   }
   /* iOS zooms into a field with smaller letters. */
-  .kt-find-input {
+  .find-dialog .kt-find-input {
     font-size: 16px;
     height: 32px;
   }
@@ -159,7 +159,7 @@ function focusAfterTrap() {
     height: 44px;
     margin: -6px -10px -6px 0;
   }
-  .kt-find-row {
+  .find-dialog .kt-find-row {
     min-height: 48px;
   }
 }

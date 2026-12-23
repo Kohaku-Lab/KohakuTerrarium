@@ -9,6 +9,10 @@ from functools import cache
 from hashlib import blake2b
 from typing import Any
 
+from kohakuterrarium.session.store.records.key_order import (
+    keep_message_order,
+    message_in_order,
+)
 from kohakuterrarium.session.vault.io import key_text, scan_keys
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
@@ -45,6 +49,7 @@ def _packer() -> Any:
 
 def _pack(messages: list[dict]) -> tuple[str, Any]:
     """The name of a segment and the value stored under it."""
+    messages = _to_keep(messages)
     try:
         value: Any = _packer().pack(messages)
         data = value
@@ -52,6 +57,10 @@ def _pack(messages: list[dict]) -> tuple[str, Any]:
         # Values msgpack has no form for are left to the table's own packing.
         value, data = messages, pickle.dumps(messages)
     return blake2b(data, digest_size=16).hexdigest(), value
+
+
+def _to_keep(messages: list[dict]) -> list[dict]:
+    return [keep_message_order(message) for message in messages]
 
 
 def _size(value: Any) -> int:
@@ -67,7 +76,12 @@ def _unpack(value: Any) -> list[dict] | None:
         logger.warning("Damaged conversation segment", error=str(error))
         return None
     whole = isinstance(found, list) and all(isinstance(m, dict) for m in found)
-    return found if whole else None
+    return [message_in_order(m) for m in found] if whole else None
+
+
+def _in_row(messages: list[dict]) -> list[dict]:
+    """Messages to keep in the row itself, detached from the conversation."""
+    return deepcopy(_to_keep(messages))
 
 
 @dataclass(slots=True)
@@ -217,7 +231,7 @@ class Segments:
         out: list[dict] = []
         for part in row["parts"]:
             if not isinstance(part, str):
-                out += part
+                out += [message_in_order(message) for message in part]
                 continue
             messages = None
             if f"c:{part}" not in damaged:
@@ -322,7 +336,7 @@ class Segments:
         whole = len(messages) == GROUP
         name, value = _pack(messages)
         if _size(value) <= LARGE:
-            return [self._name(name, value, fresh) if whole else deepcopy(messages)]
+            return [self._name(name, value, fresh) if whole else _in_row(messages)]
         parts: list[Part] = []
         run: list[dict] = []
         total = 0
@@ -347,7 +361,7 @@ class Segments:
         if whole:
             end_run()
         elif run:
-            parts.append(deepcopy(run))
+            parts.append(_in_row(run))
         return parts
 
     def _name(self, name: str, value: Any, fresh: dict[str, Any]) -> str:

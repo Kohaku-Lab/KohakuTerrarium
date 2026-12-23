@@ -1,7 +1,8 @@
 """Keep in the saved files which sessions, on which machines, are one team.
 
-A host that starts again knows a team from there. The files are those on this
-computer: the host's copy of a session that runs on a worker.
+A host that starts again knows a team from there, and who is away from
+:mod:`~kohakuterrarium.studio.sessions.cluster.known_machines`. The files are those on
+this computer: the host's copy of a session that runs on a worker.
 """
 
 import asyncio
@@ -10,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from kohakuterrarium.studio.node.sessions.here import ask_here, paths_here
+from kohakuterrarium.studio.sessions.cluster.known_machines import KnownMachines
 from kohakuterrarium.studio.sessions.cluster.members import saved_id, saved_member
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 from kohakuterrarium.terrarium.multi_node.record import (
@@ -38,18 +40,26 @@ class SavedTeams:
     the team it had.
     """
 
-    def __init__(self, service: "MultiNodeTerrariumService") -> None:
+    def __init__(
+        self, service: "MultiNodeTerrariumService", machines: KnownMachines
+    ) -> None:
         self._service = service
+        self._machines = machines
         # File -> its graph, and the team it names; without those not known yet.
         self._filed: dict[Path, tuple[str, frozenset[Place]]] = {}
         # Graphs whose files may name another team.
         self._unsure: set[str] = set()
         self._task: asyncio.Task[None] | None = None
         self._again = False
+        self._timer: asyncio.TimerHandle | None = None
+        self._closed = False
 
     def look(self) -> None:
         """Write soon what changed; cheap when nothing did."""
-        if not (self._filed or self._unsure or self._links()):
+        if self._closed:
+            return
+        due = self._machines.due_in()
+        if not (self._filed or self._unsure or self._links() or due == 0):
             return
         self._again = True
         if self._task is not None and not self._task.done():
@@ -65,6 +75,16 @@ class SavedTeams:
         self.look()
         while self._task is not None and not self._task.done():
             await asyncio.wait([self._task])
+
+    async def close(self) -> None:
+        """Write what changed and when the machines were here; nothing after that."""
+        if self._closed:
+            return
+        await self.settled()
+        self._closed = True
+        if self._timer is not None:
+            self._timer.cancel()
+        await self._save_machines()
 
     def stopped(self, graph_ids: Collection[str]) -> None:
         """Leave the files as they are of a team that was stopped as a whole."""
@@ -88,6 +108,23 @@ class SavedTeams:
                 await self._write_changed()
             except Exception:
                 logger.exception("the teams of sessions were not saved")
+            if self._machines.due_in() == 0:
+                await self._save_machines()
+        if self._timer is not None:
+            self._timer.cancel()
+        due = self._machines.due_in()
+        if due is not None:
+            self._timer = asyncio.get_running_loop().call_later(due, self._see_again)
+
+    def _see_again(self) -> None:
+        self._machines.see_again()
+        self.look()
+
+    async def _save_machines(self) -> None:
+        try:
+            await self._machines.save()
+        except OSError as exc:
+            logger.warning("the machines that are here are not saved", error=str(exc))
 
     async def _write_changed(self) -> None:
         links = self._links()

@@ -619,7 +619,11 @@ async def _resume_terrarium_body(
             )
         consumed.add(agent_name)
         await inject_saved_state_async(
-            creature.agent, store, agent_name, read.pop(agent_name, None)
+            creature.agent,
+            store,
+            agent_name,
+            read.pop(agent_name, None),
+            keep_model=llm is not None,
         )
         # ``inject_saved_state`` aligns ``agent.config.name``; mirror
         # the saved name onto the Creature wrapper too so chat-history

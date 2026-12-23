@@ -5,7 +5,7 @@ export default {
     "settings.words.notifications": "sound badge alert attention",
     "settings.words.desktop": "tray startup shortcut terminal keychain",
     "settings.words.remote": "phone tablet qr tunnel device pair outside network",
-    "settings.words.providers": "api key token oauth login backend subscription",
+    "settings.words.providers": "api key token oauth login backend subscription model",
     "settings.words.models": "preset profile default model",
     "settings.words.mcp": "server tools",
     "settings.words.modules": "tools plugins search backend defaults",

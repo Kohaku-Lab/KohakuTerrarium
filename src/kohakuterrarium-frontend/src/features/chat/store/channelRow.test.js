@@ -4,7 +4,8 @@ import { channelRow } from "./channelRow"
 
 it("makes the same row of a live frame and of a recorded message", () => {
   const quote = { sender: "human", sender_id: "", text: "Who?" }
-  const source = { message_id: "m2", sender: "ann", sender_id: "ann_1", reply_to: "m1", quote }
+  const who = { sender: "ann", sender_id: "ann_1", answered_by: ["bob"] }
+  const source = { message_id: "m2", ...who, reply_to: "m1", quote }
   const body = { content: "me" }
   const row = channelRow({ ...source, ts: 1766512646.5 }, body, "x")
   expect(row).toEqual({
@@ -16,6 +17,7 @@ it("makes the same row of a live frame and of a recorded message", () => {
     content: "me",
     replyTo: "m1",
     quote,
+    answeredBy: ["bob"],
     timestamp: new Date(1766512646500).toISOString(),
   })
 })
