@@ -66,6 +66,7 @@ class TestAddChannel:
             "type": "broadcast",
             "description": "d",
             "scope": "shared",
+            "direct": False,
             "creator": None,
             "closed": False,
         }

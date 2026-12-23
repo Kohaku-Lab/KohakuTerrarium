@@ -232,7 +232,7 @@ class TestResolveGroupTarget:
             gtc.resolve_group_target(self._context(a), "ghost")
 
 
-# ── CF-7: cross-cluster awareness ──────────────────────────────
+# ── cluster awareness ──────────────────────────────
 
 
 class TestEngineIsInCluster:
@@ -255,25 +255,3 @@ class TestEngineIsInCluster:
         eng = _Engine()
         eng._output_wire_adapter = object()
         assert gtc.engine_is_in_cluster(eng) is True
-
-
-class TestCrossClusterTargetError:
-    """CF-7: the cluster-aware miss message must mention 'cross-cluster'
-    + 'CF-7' so the LLM/user can tell a typo from a cross-worker
-    miss.  In standalone the standard "not in your group" wording
-    survives so the standalone test suite doesn't regress."""
-
-    def test_standalone_falls_through_to_plain_miss(self):
-        eng = _Engine()
-        msg = gtc.cross_cluster_target_error(eng, "bravo")
-        assert "cross-cluster" not in msg
-        assert "bravo" in msg
-        assert "not in your group" in msg
-
-    def test_cluster_engine_surfaces_cf7_tag(self):
-        eng = _Engine()
-        eng._broadcast_adapter = object()
-        msg = gtc.cross_cluster_target_error(eng, "bravo")
-        assert "cross-cluster" in msg
-        assert "CF-7" in msg
-        assert "bravo" in msg

@@ -157,6 +157,7 @@ class TestUpdateChannel:
                 "type": "broadcast",
                 "description": "old",
                 "scope": "shared",
+                "direct": False,
                 "creator": "alice",
                 "closed": True,
             }

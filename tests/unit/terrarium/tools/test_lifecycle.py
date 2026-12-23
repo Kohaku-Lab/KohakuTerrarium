@@ -86,6 +86,16 @@ async def test_a_creator_runs_its_child_through_every_state(engine):
     assert kid.killed and not kid.is_running
 
 
+async def test_a_cluster_member_says_where_an_unknown_creature_may_be(engine):
+    args = {"creature_id": "bravo"}
+    _, alone = await call(engine, "root", lifecycle.GroupStopNodeTool, **args)
+    assert "'bravo' is not a creature in caller 'root'" in alone
+    engine._broadcast_adapter = object()
+    _, member = await call(engine, "root", lifecycle.GroupStopNodeTool, **args)
+    assert member.startswith(alone)
+    assert "another worker" in member and "another worker" not in alone
+
+
 async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):
     async def broken(_creature):
         raise RuntimeError("nope")

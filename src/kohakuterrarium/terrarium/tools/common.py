@@ -12,7 +12,6 @@ from kohakuterrarium.terrarium.graph.identity import TargetNotFoundError
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     GroupToolError,
-    cross_cluster_target_error,
     engine_is_in_cluster,
     resolve_group_context,
     resolve_group_target,
@@ -66,10 +65,14 @@ def resolve_target_or_error(
     try:
         return resolve_group_target(gctx, identifier), None
     except GroupToolError as exc:
-        unknown = isinstance(exc.__cause__, TargetNotFoundError)
-        if unknown and engine_is_in_cluster(gctx.engine):
-            return None, err(cross_cluster_target_error(gctx.engine, identifier))
-        return None, err(str(exc))
+        elsewhere = (
+            " It may run on another worker, which the group tools do not reach: "
+            "ask the user."
+            if isinstance(exc.__cause__, TargetNotFoundError)
+            and engine_is_in_cluster(gctx.engine)
+            else ""
+        )
+        return None, err(f"{exc}{'.' if elsewhere else ''}{elsewhere}")
 
 
 def serialize_channel_history(channel: Any, limit: int) -> list[dict[str, Any]]:
