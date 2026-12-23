@@ -1,4 +1,6 @@
 const RING = 6
+// The line stands outside of the frame.
+const LINE = 2
 const GAP = 12
 const EDGE = 12
 // Bars with no more than this between them stand together.
@@ -11,10 +13,13 @@ const px = (n) => `${Math.round(n)}px`
  * the note above: what belongs to a field follows it, and so does the keyboard of a phone.
  */
 export function around(rect, note, { width, height, field = false }) {
+  // A control at the side of the page keeps the line of the frame in the page.
+  const from = Math.max(rect.left - RING, Math.min(rect.left, LINE))
+  const to = Math.min(rect.left + rect.width + RING, Math.max(rect.left + rect.width, width - LINE))
   const frame = {
-    left: px(rect.left - RING),
+    left: px(from),
     top: px(rect.top - RING),
-    width: px(rect.width + 2 * RING),
+    width: px(to - from),
     height: px(rect.height + 2 * RING),
   }
   const [w, h] = [note?.width || 0, note?.height || 0]
