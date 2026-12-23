@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="open" :show-close="false" :close-on-click-modal="true" width="520px" class="command-palette-dialog" align-center @open-auto-focus="focusAfterTrap" @opened="focusInput" @close="onClose">
+  <LaterDialog v-model="open" :show-close="false" :close-on-click-modal="true" width="520px" class="command-palette-dialog" align-center @open-auto-focus="focusAfterTrap" @opened="focusInput" @close="onClose">
     <template #header>
       <div class="flex items-center gap-2">
         <div class="i-carbon-search text-warm-400" />
@@ -24,12 +24,13 @@
       </button>
       <div v-if="results.length === 0" class="text-warm-400 text-center py-6 italic">{{ t("palette.noMatch") }}</div>
     </div>
-  </el-dialog>
+  </LaterDialog>
 </template>
 
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 
+import LaterDialog from "@/components/common/dialog/LaterDialog.vue"
 import { useBackClose } from "@/composables/useBackClose"
 import { usePaletteStore } from "@/stores/palette"
 import { useI18n } from "@/utils/i18n"

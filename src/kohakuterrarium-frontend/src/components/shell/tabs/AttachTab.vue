@@ -21,11 +21,10 @@
 <script setup>
 import { computed, onMounted, onUnmounted, provide, ref, watch, watchEffect } from "vue"
 
-import WorkspaceShell from "@/components/layout/WorkspaceShell.vue"
 import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { followed, isDemo } from "@/components/setup/state"
-import CompactWorkspaceShell from "@/components/shell/CompactWorkspaceShell.vue"
 import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
+import { loadSessionShell } from "@/components/shell/touch/lazyParts"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
 import { useArtifactDetector } from "@/composables/useArtifactDetector"
 import { useDensity } from "@/composables/useDensity"
@@ -44,7 +43,10 @@ import { useI18n } from "@/utils/i18n"
 import { lazyView } from "@/utils/lazyView"
 import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
-const SessionShellV2 = lazyView(() => import("@/components/session-v2/SessionShellV2.vue"), { prefetch: false })
+const SessionShellV2 = lazyView(loadSessionShell, { prefetch: false })
+const panels = { prefetch: () => !useUiVersion().isV2.value }
+const WorkspaceShell = lazyView(() => import("@/components/layout/WorkspaceShell.vue"), panels)
+const CompactWorkspaceShell = lazyView(() => import("@/components/shell/CompactWorkspaceShell.vue"), panels)
 const SetupBar = lazyView(() => import("@/components/setup/lessons/SetupBar.vue"), { prefetch: false })
 
 const props = defineProps({ tab: { type: Object, required: true } })

@@ -70,10 +70,14 @@ const pageLoaded = () =>
     ? Promise.resolve()
     : new Promise((resolve) => window.addEventListener("load", resolve, { once: true }))
 
-/** Load every lazy view, one at a time, unless the browser asks to save data. */
-export async function prefetchViews() {
+/**
+ * Load every lazy view, one at a time, unless the browser asks to save data.
+ * They wait for `opening`, the view this page opens on, so that it has the line to itself.
+ */
+export async function prefetchViews(opening = null) {
   if (navigator.connection?.saveData) return
   await pageLoaded()
+  await opening
   for (const { view, wanted } of views) {
     if (!wanted()) continue
     await idle()
