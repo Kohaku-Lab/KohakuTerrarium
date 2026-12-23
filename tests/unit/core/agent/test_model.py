@@ -21,6 +21,7 @@ from kohakuterrarium.core.agent.history.selection import (
 from kohakuterrarium.core.agent.model import AgentModelMixin
 from kohakuterrarium.llm.profiles.backends import save_yaml_store
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.llm.profiles.types import ModelIdentity
 from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -516,3 +517,73 @@ class TestDeferredModel:
         async with agent:
             assert (await agent.run("hi")).text == "chosen"
         assert agent.llm is chosen
+
+
+class TestBackgroundModel:
+    """The model a plugin gets for work beside the agent."""
+
+    @pytest.fixture
+    def agent(self, monkeypatch):
+        _write_model_config(None)
+        built = []
+
+        def build(selector):
+            if selector in failing:
+                raise ValueError("no key")
+            built.append(selector)
+            return ScriptedLLM([selector])
+
+        failing = set()
+        monkeypatch.setattr(am, "create_llm_from_profile_name", build)
+        agent = _build_agent()
+        agent.built, agent.failing = built, failing
+        return agent
+
+    def _use(self, agent, provider, preset, model="big", **selected):
+        agent.llm._model_identity = ModelIdentity(
+            provider=provider, preset=preset, model=model, selected_variations=selected
+        )
+
+    def test_the_small_model_of_the_provider(self, agent):
+        self._use(agent, "anthropic", "claude-opus-5.6")
+        found = agent.background_model()
+        assert found.name == "anthropic/claude-haiku-5.5"
+        assert (found.is_own, found.parallel) == (False, True)
+        assert agent.built == [found.name] and found.llm is not agent.llm
+
+    def test_an_unusable_small_model_falls_back_to_the_own_one(self, agent):
+        self._use(agent, "anthropic", "claude-opus-5.6")
+        agent.failing.add("anthropic/claude-haiku-5.5")
+        found = agent.background_model()
+        assert found.is_own is True
+        assert found.name.startswith("anthropic/claude-opus-5.6")
+
+    def test_the_own_small_model_thinks_as_little_as_it_can(self, agent):
+        self._use(agent, "codex", "gpt-6-luna", reasoning="xhigh", speed="fast")
+        found = agent.background_model()
+        assert found.is_own is True
+        preset = am.get_preset_definition("gpt-6-luna", "codex")
+        least = am.least_reasoning(preset, {})["reasoning"]
+        assert f"reasoning={least}" in found.name and "speed=fast" in found.name
+        assert least != "xhigh"
+
+    def test_a_local_model_is_not_asked_in_parallel(self, agent):
+        self._use(agent, "local", "small")
+        found = agent.background_model()
+        assert (found.name, found.is_own, found.parallel) == (
+            "local/small",
+            True,
+            False,
+        )
+
+    def test_a_model_without_a_preset_is_forked_or_not_lent(self, agent):
+        assert agent.background_model() is None
+
+        sibling = object()
+        agent.llm.fork = lambda: sibling
+        found = agent.background_model()
+        assert (found.llm, found.name, found.is_own) == (sibling, "prev", True)
+
+    def test_an_agent_without_a_model_has_none(self, agent):
+        agent.llm = am.DeferredLLMProvider("no model yet")
+        assert agent.background_model() is None

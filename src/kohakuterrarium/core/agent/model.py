@@ -17,13 +17,24 @@ from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.external.access import check_model_selection
+from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles.background import (
+    BackgroundModel,
+    least_reasoning,
+    runs_in_parallel,
+    small_preset,
+)
+from kohakuterrarium.llm.profiles.resolve import (
+    _get_preset_definition as get_preset_definition,
+)
 from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     provider_available,
     resolve_controller_llm,
 )
+from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.logging import get_logger
 
@@ -201,6 +212,54 @@ class AgentModelMixin:
                 "compact_threshold": compact_at,
             },
         )
+
+    def background_model(self) -> BackgroundModel | None:
+        """A new model for work beside this agent, at the same provider.
+
+        The provider's small model, else the agent's own with the least
+        reasoning. ``None`` when neither can be built.
+        """
+        own = model_identity_for(self.llm)
+        selector = small_preset(own)
+        if selector and selector != f"{own.provider}/{own.preset}":
+            try:
+                llm = create_llm_from_profile_name(selector)
+                parallel = runs_in_parallel(own.provider)
+                return BackgroundModel(llm, selector, is_own=False, parallel=parallel)
+            except Exception as exc:
+                logger.warning(
+                    "Small model unusable; background work runs on the agent's own",
+                    agent_name=self.config.name,
+                    selector=selector,
+                    error=str(exc),
+                )
+        return self._own_background_model(own)
+
+    def _own_background_model(self, own: ModelIdentity) -> BackgroundModel | None:
+        """The agent's own model as an instance of its own."""
+        parallel = runs_in_parallel(own.provider)
+        preset = (
+            get_preset_definition(own.preset, own.provider)
+            if own.preset and own.provider
+            else None
+        )
+        if preset is not None:
+            chosen = least_reasoning(preset, dict(own.selected_variations or {}))
+            options = ",".join(f"{group}={name}" for group, name in chosen.items())
+            selector = f"{own.provider}/{own.preset}" + (
+                f"@{options}" if options else ""
+            )
+            try:
+                llm = create_llm_from_profile_name(selector)
+                return BackgroundModel(llm, selector, is_own=True, parallel=parallel)
+            except Exception as exc:
+                logger.debug("Own model not rebuilt", selector=selector, error=str(exc))
+        if isinstance(self.llm, DeferredLLMProvider):
+            return None
+        llm = fork_llm(self.llm)
+        if llm is self.llm:
+            return None
+        return BackgroundModel(llm, own.model or "", is_own=True, parallel=parallel)
 
     def llm_identifier(self) -> str:
         """Return the canonical ``provider/name[@variations]`` for the
