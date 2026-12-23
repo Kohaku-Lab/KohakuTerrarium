@@ -16,6 +16,7 @@ from kohakuterrarium.computer.linux.docker.command import (
     docker,
 )
 from kohakuterrarium.computer.linux.docker.place import DockerPlace
+from kohakuterrarium.computer.linux.names import home_name
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     NOT_HERE,
@@ -44,6 +45,10 @@ class FakeDocker:
                     raise self.kind
                 return self.kind
             case "image":
+                if args[1] == "ls" and "--format" in args:
+                    return image.DesktopImage().name if self.image else ""
+                if args[1] == "rm":
+                    self.image = ""
                 return self.image
             case "build":
                 on_line("#5 [2/7] RUN sh packages.sh")
@@ -141,6 +146,16 @@ async def test_a_failed_build_can_be_tried_again(fake):
         await docker_place.set_up(lambda stage: None)
     assert (await docker_place.state()).status == CAN_SET_UP
 
+    assert (await docker_place.state()).detail.endswith("no space left on device")
+
+
+async def test_clearing_deletes_the_desks_and_the_image(fake):
+    docker_place = DockerPlace()
+    await docker_place.open(Desk("s1", "alice"))
+    await docker_place.clear()
+    assert fake.containers == {}
+    assert (await docker_place.state()).status == CAN_SET_UP
+
 
 async def test_a_desk_is_created_once_and_started_again(fake, tmp_path):
     docker_place = DockerPlace()
@@ -184,7 +199,7 @@ async def test_only_own_desks_are_removed(fake):
     await docker_place.open(desk)
     await docker_place.remove("somebody-elses-container")
     assert "rm" not in fake.verbs()
-    assert f"label={place.LABEL}={place._home()}" in fake.last("ps")
+    assert f"label={place.LABEL}={home_name()}" in fake.last("ps")
     await docker_place.remove(docker_place.desk_id(desk))
     assert fake.containers == {}
 

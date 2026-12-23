@@ -8,6 +8,7 @@ from pathlib import Path
 LINUX = Path(__file__).parent
 SYSTEM = LINUX / "system"
 IMAGE_FILES = ("Dockerfile", "packages.sh", "desktop.sh", "hand.sh", "tint2rc")
+WSL_FILES = ("packages.sh", "desktop.sh", "hand.sh", "tint2rc", "desk.sh")
 HAND_PACKAGE = "kohakuterrarium/computer/linux/hand"
 
 
@@ -18,8 +19,23 @@ def image_files() -> dict[str, bytes]:
 
 def image_version() -> str:
     """A short name of the recipe that changes with any of its files."""
+    return version_of(image_files())
+
+
+def packages_version() -> str:
+    """A short name of the list of programs a desktop needs."""
+    return version_of({"packages.sh": _text(SYSTEM / "packages.sh")})
+
+
+def wsl_files() -> dict[str, bytes]:
+    """What a WSL distribution gets below ``/opt``: the scripts and the hand."""
+    scripts = {f"kt-system/{name}": _text(SYSTEM / name) for name in WSL_FILES}
+    return scripts | {f"kt/{name}": data for name, data in hand_files().items()}
+
+
+def version_of(files: dict[str, bytes]) -> str:
     whole = hashlib.sha256()
-    for name, data in sorted(image_files().items()):
+    for name, data in sorted(files.items()):
         whole.update(name.encode() + b"\0" + data + b"\0")
     return whole.hexdigest()[:12]
 

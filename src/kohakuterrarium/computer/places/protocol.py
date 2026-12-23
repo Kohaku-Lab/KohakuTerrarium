@@ -33,7 +33,8 @@ class Features:
     """What screens of a place can do.
 
     ``shared`` marks a place that exists once for the whole computer, such as a
-    phone: one creature uses it at a time.
+    phone: one creature uses it at a time. ``about`` tells the creature what kind of
+    computer it is. ``walled`` is false where programs reach the user's own files.
     """
 
     steps: frozenset[str]
@@ -41,6 +42,8 @@ class Features:
     words: bool = True
     files: bool = True
     shared: bool = False
+    about: str = ""
+    walled: bool = True
 
 
 @dataclass(frozen=True)
@@ -157,6 +160,10 @@ class Place(Protocol):
 
     async def remove(self, desk_id: str) -> None:
         """Delete a desk with everything in it; none of that name is no error."""
+        ...
+
+    async def clear(self) -> None:
+        """Delete every desk here and what ``set_up`` made."""
         ...
 
     async def desks(self, sizes: bool = True) -> list[DeskInfo]:

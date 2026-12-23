@@ -1,0 +1,234 @@
+"""The place ``linux.direct``: virtual screens on the Linux computer KT itself runs on."""
+
+import asyncio
+import importlib.util
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from kohakuterrarium.computer.errors import PlaceUnavailableError
+from kohakuterrarium.computer.linux.bundle import SYSTEM
+from kohakuterrarium.computer.linux.names import desk_name, time_zone
+from kohakuterrarium.computer.linux.screen import USERS_LINUX, LinuxScreen
+from kohakuterrarium.computer.places.protocol import (
+    NOT_HERE,
+    READY,
+    Desk,
+    DeskInfo,
+    PlaceState,
+    Report,
+)
+from kohakuterrarium.utils.config_dir import config_path
+
+# Programs a desk needs, and the Debian and Ubuntu packages they come in.
+PROGRAMS = {
+    "Xvfb": "xvfb",
+    "xdpyinfo": "x11-utils",
+    "xset": "x11-xserver-utils",
+    "openbox": "openbox",
+    "tint2": "tint2",
+    "dbus-launch": "dbus-x11",
+}
+# Kept from the environment of KohakuTerrarium; the rest may hold keys.
+KEPT = ("PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "SHELL")
+FIRST_DISPLAY = 70
+END_S = 5.0
+
+
+class DirectPlace:
+    """Each desk is a screen with a home folder of its own; nothing keeps its programs
+    from the user's files."""
+
+    id = "linux.direct"
+    features = USERS_LINUX
+
+    def __init__(self, folder: Path | None = None) -> None:
+        self._folder = folder
+        self._starting = asyncio.Lock()
+
+    @property
+    def folder(self) -> Path:
+        return self._folder or config_path() / "computer" / "desks"
+
+    async def state(self) -> PlaceState:
+        if not sys.platform.startswith("linux"):
+            return PlaceState(NOT_HERE, "not_linux", "this computer does not run Linux")
+        missing = [name for name in PROGRAMS if shutil.which(name) is None]
+        if missing:
+            packages = " ".join(dict.fromkeys(PROGRAMS[name] for name in missing))
+            detail = (
+                f"programs are missing: {', '.join(missing)}. On Debian and Ubuntu: "
+                f"sudo apt-get install -y {packages}"
+            )
+            return PlaceState(NOT_HERE, "programs_missing", detail)
+        if importlib.util.find_spec("Xlib") is None:
+            detail = (
+                "python-xlib is missing: pip install 'kohakuterrarium[computer-use]'"
+            )
+            return PlaceState(NOT_HERE, "xlib_missing", detail)
+        return PlaceState(READY)
+
+    async def set_up(self, report: Report) -> None:
+        state = await self.state()
+        if state.status != READY:
+            raise PlaceUnavailableError(state.detail)
+
+    async def open(self, desk: Desk) -> LinuxScreen:
+        if not desk.network:
+            raise PlaceUnavailableError(
+                f"{self.id} cannot keep a desktop from the network; another place can"
+            )
+        home = self.folder / self.desk_id(desk)
+        async with self._starting:
+            if not _is_running(home):
+                await asyncio.to_thread(_prepare, home, desk)
+                await self._start(home)
+        return await LinuxScreen.connect(
+            ["env", "-i", *_assigned(_environment(home)), "sh", str(SYSTEM / "hand.sh")]
+        )
+
+    async def stop(self, desk: Desk) -> None:
+        await _end(self.folder / self.desk_id(desk))
+
+    def desk_id(self, desk: Desk) -> str:
+        return f"desk-{desk_name(desk)}"
+
+    async def remove(self, desk_id: str) -> None:
+        for home in _homes(self.folder):
+            if home.name == desk_id:
+                await _end(home)
+                await asyncio.to_thread(shutil.rmtree, home)
+
+    async def clear(self) -> None:
+        for home in _homes(self.folder):
+            await self.remove(home.name)
+
+    async def desks(self, sizes: bool = True) -> list[DeskInfo]:
+        return await asyncio.to_thread(
+            lambda: [self._info(home, sizes) for home in _homes(self.folder)]
+        )
+
+    async def _start(self, home: Path) -> None:
+        run = home / "run"
+        (run / "display").write_text(str(_free_display()), encoding="utf-8")
+        process = await asyncio.create_subprocess_exec(
+            *("sh", str(SYSTEM / "desktop.sh")),
+            env=_environment(home),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        (run / "pid").write_text(str(process.pid), encoding="utf-8")
+
+    def _info(self, home: Path, sizes: bool) -> DeskInfo:
+        about = home / "desk.json"
+        said = json.loads(about.read_text("utf-8"))
+        made = datetime.fromtimestamp(about.stat().st_mtime, timezone.utc)
+        return DeskInfo(
+            place=self.id,
+            id=home.name,
+            session=said["session"],
+            creature=said["creature"],
+            running=_is_running(home),
+            size_bytes=_size(home) if sizes else None,
+            created=made.isoformat(),
+        )
+
+
+def _homes(folder: Path) -> list[Path]:
+    return sorted(path.parent for path in folder.glob("desk-*/desk.json"))
+
+
+def _prepare(home: Path, desk: Desk) -> None:
+    (home / "home").mkdir(parents=True, exist_ok=True)
+    run = home / "run"
+    run.mkdir(mode=0o700, exist_ok=True)
+    (run / "ready").unlink(missing_ok=True)
+    about = home / "desk.json"
+    if not about.exists():
+        said = {"session": desk.session, "creature": desk.creature}
+        about.write_text(json.dumps(said), encoding="utf-8")
+
+
+def _environment(home: Path) -> dict[str, str]:
+    kept = {name: os.environ[name] for name in KEPT if name in os.environ}
+    run = home / "run"
+    return {
+        **kept,
+        "HOME": str(home / "home"),
+        "XDG_RUNTIME_DIR": str(run),
+        "DISPLAY": f":{(run / 'display').read_text('utf-8')}",
+        "TZ": time_zone(),
+        "KT_RUN": str(run),
+        "KT_PYTHON": sys.executable,
+        "KT_CODE": str(SYSTEM.parents[3]),
+    }
+
+
+def _assigned(values: dict[str, str]) -> list[str]:
+    return [f"{name}={value}" for name, value in values.items()]
+
+
+def _free_display() -> int:
+    number = FIRST_DISPLAY
+    while any(
+        os.path.exists(path)
+        for path in (f"/tmp/.X{number}-lock", f"/tmp/.X11-unix/X{number}")
+    ):
+        number += 1
+    return number
+
+
+def _is_running(home: Path) -> bool:
+    try:
+        pid = (home / "run" / "pid").read_text("utf-8")
+        return b"desktop.sh" in Path("/proc", pid, "cmdline").read_bytes()
+    except OSError:
+        return False
+
+
+def _programs_of(home: Path) -> list[int]:
+    """Every process that was started in the desk, by the folder in its environment."""
+    mark = f"KT_RUN={home / 'run'}".encode()
+    found = []
+    for path in Path("/proc").glob("[0-9]*/environ"):
+        try:
+            if mark in path.read_bytes().split(b"\0"):
+                found.append(int(path.parent.name))
+        except OSError:
+            continue
+    return found
+
+
+async def _end(home: Path) -> None:
+    for sign in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
+        for pid in await asyncio.to_thread(_programs_of, home):
+            try:
+                os.kill(pid, sign)
+            except ProcessLookupError:
+                continue
+        until = asyncio.get_running_loop().time() + END_S
+        while asyncio.get_running_loop().time() < until:
+            if not await asyncio.to_thread(_programs_of, home):
+                return
+            await asyncio.sleep(0.1)
+
+
+def _size(home: Path) -> int:
+    total = 0
+    for folder, _, files in os.walk(home):
+        for name in files:
+            try:
+                total += os.lstat(os.path.join(folder, name)).st_size
+            except OSError:
+                continue
+    return total
+
+
+__all__ = ["DirectPlace"]

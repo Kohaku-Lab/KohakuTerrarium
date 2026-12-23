@@ -7,7 +7,17 @@ from kohakuterrarium.computer.linux.connection import HandConnection
 from kohakuterrarium.computer.places.protocol import Features, Region, Window, Words
 from kohakuterrarium.computer.steps.kinds import KINDS
 
-LINUX_FEATURES = Features(steps=frozenset(KINDS))
+OWN_LINUX = Features(
+    steps=frozenset(KINDS),
+    about="a Linux desktop of your own; `sudo apt-get install` works there, and "
+    "`/work` is the project folder, if the user lets you have it",
+)
+USERS_LINUX = Features(
+    steps=frozenset(KINDS),
+    about="a screen of your own on the user's Linux computer, with its programs and "
+    "files; the project folder has the path it always has",
+    walled=False,
+)
 
 
 class LinuxScreen:

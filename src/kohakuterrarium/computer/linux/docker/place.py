@@ -1,10 +1,8 @@
 """The place ``linux.docker``: one container for the desk of each creature."""
 
 import asyncio
-import hashlib
 import json
 import os
-import time
 from typing import Any
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
@@ -15,7 +13,8 @@ from kohakuterrarium.computer.linux.docker.command import (
     docker,
 )
 from kohakuterrarium.computer.linux.docker.image import DesktopImage
-from kohakuterrarium.computer.linux.screen import LINUX_FEATURES, LinuxScreen
+from kohakuterrarium.computer.linux.names import desk_name, home_name, time_zone
+from kohakuterrarium.computer.linux.screen import OWN_LINUX, LinuxScreen
 from kohakuterrarium.computer.places.protocol import (
     CAN_SET_UP,
     NOT_HERE,
@@ -26,7 +25,6 @@ from kohakuterrarium.computer.places.protocol import (
     PlaceState,
     Report,
 )
-from kohakuterrarium.utils.config_dir import config_path
 
 LABEL = "kohakuterrarium.desk"
 WORK_FOLDER = "/work"
@@ -42,7 +40,7 @@ class DockerPlace:
     """Linux desktops in containers, reached through ``docker exec`` alone."""
 
     id = "linux.docker"
-    features = LINUX_FEATURES
+    features = OWN_LINUX
 
     def __init__(self, image: DesktopImage | None = None, prefix: str = "kt-desk"):
         self.image = image or DesktopImage()
@@ -59,10 +57,12 @@ class DockerPlace:
         if kind.strip() != "linux":
             detail = "Docker runs Windows containers here; the desktop needs Linux ones"
             return PlaceState(NOT_HERE, "docker_windows_containers", detail)
-        if self.image.building:
-            return PlaceState(SETTING_UP, "building", self.image.stage)
+        if self.image.set_up.running:
+            return PlaceState(SETTING_UP, "building", self.image.set_up.stage)
         if not await self.image.exists():
-            return PlaceState(CAN_SET_UP, "image_missing", "", IMAGE_MB)
+            return PlaceState(
+                CAN_SET_UP, "image_missing", self.image.set_up.fault, IMAGE_MB
+            )
         return PlaceState(READY)
 
     async def set_up(self, report: Report) -> None:
@@ -86,10 +86,15 @@ class DockerPlace:
         if desk_id in known:
             await docker("rm", "--force", "--volumes", desk_id, timeout=STOP_S)
 
+    async def clear(self) -> None:
+        for info in await self.desks(sizes=False):
+            await self.remove(info.id)
+        await self.image.delete()
+
     async def desks(self, sizes: bool = True) -> list[DeskInfo]:
         """The desktops of this KohakuTerrarium; measuring their size takes a while."""
         names = await docker(
-            *("ps", "--all", "--quiet", "--filter", f"label={LABEL}={_home()}")
+            *("ps", "--all", "--quiet", "--filter", f"label={LABEL}={home_name()}")
         )
         if not names.split():
             return []
@@ -99,8 +104,7 @@ class DockerPlace:
 
     def desk_id(self, desk: Desk) -> str:
         """The container of ``desk``: one per creature, session and KohakuTerrarium."""
-        whole = "\0".join((_home(), desk.session, desk.creature))
-        return f"{self._prefix}-{hashlib.sha256(whole.encode()).hexdigest()[:16]}"
+        return f"{self._prefix}-{desk_name(desk)}"
 
     async def _status(self, name: str) -> str:
         found = await docker(
@@ -124,7 +128,7 @@ class DockerPlace:
 
     def _create(self, name: str, desk: Desk) -> list[str]:
         command = ["create", "--name", name, "--hostname", "desktop", "--init"]
-        command += ["--label", f"{LABEL}={_home()}"]
+        command += ["--label", f"{LABEL}={home_name()}"]
         command += ["--label", f"{LABEL}.session={desk.session}"]
         command += ["--label", f"{LABEL}.creature={desk.creature}"]
         command += ["--shm-size", SHARED_MEMORY]
@@ -132,7 +136,7 @@ class DockerPlace:
         if desk.folder is not None:
             mount = f"type=bind,source={desk.folder},target={WORK_FOLDER}"
             command += ["--mount", mount]
-        command += ["--env", f"TZ={_time_zone()}"]
+        command += ["--env", f"TZ={time_zone()}"]
         if hasattr(os, "getuid"):
             command += ["--env", f"KT_UID={os.getuid()}"]
             command += ["--env", f"KT_GID={os.getgid()}"]
@@ -152,19 +156,6 @@ class DockerPlace:
             size_bytes=row.get("SizeRw"),
             created=row["Created"],
         )
-
-
-def _time_zone() -> str:
-    """The present offset of this computer's clock, as ``TZ`` writes it: ``<+08>-8``."""
-    minutes = time.localtime().tm_gmtoff // 60
-    hours, rest = divmod(abs(minutes), 60)
-    ahead, behind = ("+", "-") if minutes >= 0 else ("-", "+")
-    return f"<{ahead}{hours:02}{rest:02}>{behind}{hours}:{rest:02}"
-
-
-def _home() -> str:
-    """A short name of this KohakuTerrarium's config folder; two never share desks."""
-    return hashlib.sha256(str(config_path().resolve()).encode()).hexdigest()[:12]
 
 
 __all__ = ["DockerPlace"]
