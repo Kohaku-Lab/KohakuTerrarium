@@ -53,7 +53,7 @@ class NodeStoppedError(KTError, RuntimeError):
 class NodeStatus:
     """What the page shows of the node; ``since`` is a time of day."""
 
-    state: str = STARTING
+    state: str = ASLEEP
     since: float = field(default_factory=time.time)
     pid: int | None = None
     crashes: int = 0

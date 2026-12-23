@@ -159,8 +159,9 @@ async def test_a_restart_in_order_is_no_crash(monkeypatch):
 async def test_a_process_that_sleeps_starts_for_who_needs_it(monkeypatch):
     world = _World(monkeypatch)
     keeper = world.keeper
-    assert not await keeper.sleep()
-    keeper.start()
+    # The first one, too, starts for who needs it.
+    assert keeper.status.state == "asleep" and not await keeper.sleep()
+    await asyncio.wait_for(keeper.ready(), 5)
     await wait_until(lambda: keeper.status.state == "ready")
     world.slow = asyncio.Event()
     sleeping = asyncio.create_task(keeper.sleep())

@@ -215,9 +215,18 @@ def get_service_legacy() -> TerrariumService:
 
 
 async def open_shared() -> None:
-    """Have the creatures of a server without accounts run from now on."""
+    """Have the creatures of a server without accounts run from now on.
+
+    A process of their own starts with :func:`wake_shared`, or when something needs it.
+    """
     service = get_service_legacy()
     if _node is not None and _node.service is service:
-        await _node.begin()
+        await _node.begin(at_once=False)
     else:
         service.engine._runtime_prompt.attach()
+
+
+def wake_shared() -> None:
+    """Have the creatures of a server without accounts ready soon."""
+    if _node is not None:
+        _node.wake()

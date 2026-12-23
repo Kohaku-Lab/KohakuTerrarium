@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-from kohakuterrarium.api import deps
+from kohakuterrarium.api import deps, first_list
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.node import make_node
@@ -134,7 +134,8 @@ def _keepers(client):
 
 
 class TestNodeProcessIntegration:
-    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path):
+    def test_a_server_whose_creatures_run_beside_it(self, world, tmp_path, monkeypatch):
+        monkeypatch.setattr(first_list, "WAITS_SECONDS", 60)
         with TestClient(create_app()) as client:
 
             def get(url):
@@ -150,6 +151,10 @@ class TestNodeProcessIntegration:
             def turn_of(name):
                 return row_of(name).get("turn") or {}
 
+            # The page gets its list first, then the process starts for whoever comes.
+            time.sleep(0.5)
+            assert get("/api/node")["state"] == "asleep"
+            assert get("/api/sessions/open") == []
             _until(lambda: get("/api/node")["state"] == "ready")
             assert get("/api/node")["separate"] is True
             keeper = deps._node.keeper
@@ -298,6 +303,8 @@ class TestNodeProcessIntegration:
         file = tmp_path / "sessions" / f"{saved}.kohakutr"
         assert live_sessions().remove(file)
         deps.set_service(None)
+        # Without a page it starts after a moment.
+        monkeypatch.setattr(first_list, "WAITS_SECONDS", 0.1)
         with TestClient(create_app()) as client:
             _until(lambda: client.get("/api/node").json()["state"] == "ready")
             opened = client.post(f"/api/sessions/{saved}/resume", json={})

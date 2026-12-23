@@ -47,8 +47,8 @@ RIGHTS_SECONDS = 1.0
 class ApartNode(HostNode):
     """The host of an account, and the process its creatures run in.
 
-    The process starts with :meth:`open`; requests wait until it is there. ``order``
-    has what stays the same for every start; ``at_work`` is the one of
+    The process starts when something needs it, and requests wait until it is there;
+    :meth:`begin` and :meth:`wake` start it before. ``order`` has what stays the same for every start; ``at_work`` is the one of
     :class:`NodeKeeper`.
     """
 
@@ -63,7 +63,7 @@ class ApartNode(HostNode):
     ) -> None:
         super().__init__(None, session_dir, version=version, on_join=self._joined)
         self._after_join = on_join
-        self.directory = OwnDirectory()
+        self.directory = OwnDirectory(asleep=True)
         self.service.use_node_process(self.directory)
         self._adapters += (DirectoryEar(self.laboratory, self.directory),)
         self._base = order
@@ -119,14 +119,15 @@ class ApartNode(HostNode):
         if not self._door.is_open:
             await self._door.open(LOOPBACK, 0)
             host_api.announce(self._door.server.port, host_api.LAB)
-            self.keeper.start()
         return laboratory
 
     def has_creatures(self) -> bool:
         return bool(self.directory.creatures())
 
-    async def begin(self) -> None:
+    async def begin(self, *, at_once: bool = True) -> None:
         await self.open()
+        if at_once:
+            self.keeper.wake()
 
     @property
     def is_limited(self) -> bool:
