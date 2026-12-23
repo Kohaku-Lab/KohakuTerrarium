@@ -77,9 +77,10 @@ async def test_everything_a_question_about_cost_needs(reach, tmp_path):
     assert "if paid by API)" in today and "no price known for 1.0k tokens" in today
     assert sum(line.startswith("- bob: 2.0M in") for line in lines) == 1
     assert any(line.startswith("- openai/gpt-6-sol: 1.0M in") for line in lines)
-    assert any(line.startswith('- trip "') for line in lines)
+    assert any(line.startswith("- trip: 2.0M in") for line in lines)
     assert "- codex: 5 hours: 60% left" in lines
     assert "| What is left of a Codex or Grok subscription |" in text
+    assert "(/?open=guide/cost)" in text
     month = await know(None, reach, "usage", "30", "")
     assert "Last 30 days: 3.0M in" in month and "By day" not in month
     for wrong in ("0", "zebra", "9999"):

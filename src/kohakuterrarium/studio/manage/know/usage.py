@@ -101,7 +101,7 @@ def _model(session: Session, used: Used) -> str:
 def _session(session: Session, used: Used) -> str:
     title = " ".join(session.title.split())
     title = title if len(title) <= TITLE else title[: TITLE - 1] + "…"
-    return f'{session.name} "{title}"'
+    return f'{session.name} "{title}"' if title else session.name
 
 
 def _table(found: Spent, title: str, key: Callable[[Session, Used], str]) -> list[str]:

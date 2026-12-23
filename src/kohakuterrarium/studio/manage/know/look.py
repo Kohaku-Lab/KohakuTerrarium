@@ -29,7 +29,8 @@ async def know(service: Any, reach: Reach, place: str, name: str, search: str) -
     language = await asyncio.to_thread(guide.language_of_user, reach.user_id)
     if place == "usage":
         text = await usage(reach, name)
-        return f"{text}\n\n{await asyncio.to_thread(where, language, 'cost')}"
+        table = await asyncio.to_thread(where, language, "cost")
+        return f"{text}\n\n{table}\n\n({guide.link_to('cost')} opens this page for the user.)"
     if not search and not name:
         return await asyncio.to_thread(guide.contents, language)
     if search:

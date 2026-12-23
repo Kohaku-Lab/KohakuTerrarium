@@ -30,6 +30,8 @@ tags:
 - **不知道價格的模型**會明白寫出來，並附上它的 token 數；這些 token 不計入任何金額。
 - **較舊的工作階段**沒有記錄費用，改以 token 數估計。
 
+KT 沒有把所有工作階段加總的頁面。可以問 [Gem](gems.md)，或管理這個 KT 的外部 agent：它能說出今天與最近幾天用了多少，依工作階段、生物與模型分開，以及 Codex 或 Grok 訂閱還剩多少。
+
 子代理也算在內：計入總計，並且自成一列。圖片、影片與撰寫摘要的請求不在金額裡。實際金額以提供者的帳單為準。
 
 自己加的提供者如果是固定月費：在 [`llm_profiles.yaml`](../reference/configuration.md) 的 `backends:` 底下，為它加上 `subscription: true`。

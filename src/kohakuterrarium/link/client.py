@@ -105,6 +105,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
     kt-link call kt_look "at=guide/NAME"                   reads it; it ends with what is
                                                            set in this KT now
     kt-link call kt_look "at=settings"                     all settings with their value
+    kt-link call kt_look "at=usage"                        tokens and cost, by day, session,
+                                                           creature and model
   Answer in a few sentences: what it does, how it is set now, and where they change it,
   with its link as kt_look gives it, `[words](/?open=...)`. It opens in the KT page;
   elsewhere the words have to do. When you have changed something for the user for the
