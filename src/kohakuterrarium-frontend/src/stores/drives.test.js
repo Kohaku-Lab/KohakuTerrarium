@@ -497,6 +497,16 @@ describe("drives store", () => {
     expect(store.pendingProposals.d1).toBeUndefined()
   })
 
+  it("a listed drive says what waits for approval, and stops saying so once it is settled", async () => {
+    drivesAPI.list.mockResolvedValue([_rec("d1", { pending_proposal_id: "pr3" })])
+    const store = freshStore()
+    await store.load("g1")
+    expect(store.pendingProposals.d1).toBe("pr3")
+    drivesAPI.list.mockResolvedValue([_rec("d1", { revision: 2, pending_proposal_id: null })])
+    await store.reconcile()
+    expect(store.pendingProposals.d1).toBeUndefined()
+  })
+
   it("drive_proposal_pending event captures the proposal_id for cross-actor approve", async () => {
     drivesAPI.list.mockResolvedValue([
       _rec("d1", { revision: 2, allowed_actions: ["read", "verify_terminal"] }),

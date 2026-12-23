@@ -72,6 +72,7 @@ export const chatNameActions = {
         if (message.tab === oldKey) message.tab = newKey
       this.tabs = [...new Set(this.tabs.map((key) => (key === oldKey ? newKey : key)))]
       if (this.activeTab === oldKey) this.activeTab = newKey
+      if (this.secondTab === oldKey) this.secondTab = newKey
       if (!this.tabs.includes(this.activeTab)) this.activeTab = this.tabs[0] || null
       for (const group of Object.values(this.groups)) {
         group.tabs = [...new Set(group.tabs.map((key) => (key === oldKey ? newKey : key)))]

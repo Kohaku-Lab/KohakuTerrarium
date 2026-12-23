@@ -12,6 +12,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { defineComponent, h } from "vue"
 
 import { useKeyboardShortcuts } from "./useKeyboardShortcuts.js"
+import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { useLayoutStore } from "@/stores/layout.js"
 import { DEFAULT_DESKTOP_ZOOM, useThemeStore } from "@/stores/theme.js"
 import { LAYOUT_EVENTS } from "@/utils/layoutEvents.js"
@@ -46,6 +47,7 @@ let storage
 
 beforeEach(() => {
   setActivePinia(createPinia())
+  useUiVersion().setUiVersion("v1")
   storage = new Map()
   vi.stubGlobal("localStorage", {
     getItem: (key) => (storage.has(key) ? storage.get(key) : null),
@@ -94,6 +96,19 @@ describe("useKeyboardShortcuts", () => {
     expect(store.activePresetId).toBe("workspace")
     press("5", { ctrl: true })
     expect(store.activePresetId).toBe("debug")
+  })
+
+  it("the v2 shell keeps its own tab keys: no preset changes and no layout editing", () => {
+    const store = setupStoreWithPresets()
+    useUiVersion().setUiVersion("v2")
+    mountHarness()
+    const edit = vi.fn()
+    window.addEventListener(LAYOUT_EVENTS.EDIT_REQUESTED, edit)
+    expect(press("2", { ctrl: true }).defaultPrevented).toBe(false)
+    press("L", { ctrl: true, shift: true })
+    window.removeEventListener(LAYOUT_EVENTS.EDIT_REQUESTED, edit)
+    expect(store.activePresetId).toBe("chat-focus")
+    expect(edit).not.toHaveBeenCalled()
   })
 
   it("bare digit without ctrl does nothing", () => {

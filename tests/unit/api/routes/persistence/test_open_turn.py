@@ -134,12 +134,21 @@ async def test_observer_reads_lifecycle_and_pending_work(engine):
     assert completed["state"] == "completed"
     assert completed["ended_at"] == job.end_time.astimezone(timezone.utc).isoformat()
 
-    for signal, expected in (
-        ("processing_error", "failed"),
-        ("interrupt", "interrupted"),
+    failed = ("processing_error", {})
+    stopped = ("processing_error", {"error_type": "Stopped", "stopped": True})
+    interrupted = ("interrupt", {})
+    for signals, expected in (
+        ([failed], "failed"),
+        ([interrupted], "interrupted"),
+        ([stopped], "stopped"),
+        ([stopped, interrupted], "stopped"),
+        ([interrupted, stopped], "stopped"),
+        ([stopped, failed], "failed"),
+        ([failed, stopped], "failed"),
     ):
         await router.emit(OutputEvent(type="processing_start"))
-        router.notify_activity(signal, "example")
+        for signal, metadata in signals:
+            router.notify_activity(signal, "example", metadata)
         await router.emit(OutputEvent(type="processing_end"))
         assert state() == expected
 
@@ -174,12 +183,15 @@ def test_fold_prefers_active_then_latest_with_terminal_ties():
     newer_running = turn("running", "3")
     failed = turn("failed", end="3")
     interrupted = turn("interrupted", end="3")
+    stopped = turn("stopped", end="3")
     completed = turn("completed", end="3")
     assert _fold_turn([idle]) == idle
     assert _fold_turn([waiting, newer_running, running, failed]) == running
     assert _fold_turn([waiting, failed]) == waiting
     assert _fold_turn([completed, interrupted, failed]) == failed
     assert _fold_turn([completed, interrupted]) == interrupted
+    assert _fold_turn([completed, interrupted, stopped]) == stopped
+    assert _fold_turn([stopped, failed]) == failed
     assert _fold_turn([failed, turn("completed", end="4")])["state"] == "completed"
     assert _fold_turn([None]) is None
     assert _fold_turn([completed, None]) is None

@@ -1283,6 +1283,7 @@ export default {
   "extensions.foundN": ({ n }) => `${n} 個擴充功能`,
   "extensions.none": "找不到擴充功能。安裝套件以新增。",
   "extensions.editable": "可編輯",
+  "extensions.panelAbsent": "目前對話的生物沒有載入這個外掛。",
   "shell.quick.studio": "Studio",
   "shell.quick.settings": "設定",
 

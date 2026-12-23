@@ -7,7 +7,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue"
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue"
 
 import DriveDetail from "@/components/drives/DriveDetail.vue"
 import DriveEditor from "@/components/drives/DriveEditor.vue"
@@ -15,8 +15,10 @@ import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useSessionDrives } from "@/components/session-v2/model/useSessionDrives"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
 import { useDriveActions } from "@/composables/useDriveActions"
+import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { TERMINAL_STATUSES } from "@/stores/drives"
 
-/** One drive's detail beside the chat (`payload.driveId`): readiness, progress, deliveries, and its actions. The dock keeps the store live. */
+/** One drive's detail beside the chat (`payload.driveId`): readiness, progress, deliveries, and its actions. The dock keeps the record live; its progress and deliveries are read again while it is shown. */
 const props = defineProps({ payload: { type: Object, default: () => ({}) } })
 
 const ctx = useSessionV2()
@@ -47,4 +49,19 @@ watch(
   },
   { immediate: true },
 )
+
+const DETAIL_BEAT_MS = 8000
+const reload = () => (store.selectedId === driveId.value ? store.loadDetail(driveId.value) : undefined)
+watch(
+  () => record.value?.revision,
+  (now, before) => {
+    if (before !== undefined && now !== undefined) reload()
+  },
+)
+// Progress and deliveries change without a new revision; a drive that ended gets no more of either.
+const beat = createVisibilityInterval(() => (TERMINAL_STATUSES.includes(record.value?.status) ? undefined : reload()), DETAIL_BEAT_MS)
+onMounted(() => beat.start())
+onActivated(() => beat.start())
+onDeactivated(() => beat.stop())
+onBeforeUnmount(() => beat.stop())
 </script>

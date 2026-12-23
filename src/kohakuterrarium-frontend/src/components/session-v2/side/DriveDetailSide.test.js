@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { reactive } from "vue"
 
 const store = reactive({
@@ -13,6 +13,7 @@ const store = reactive({
   pendingProposals: {},
   conflict: null,
   select: vi.fn(),
+  loadDetail: vi.fn(async () => {}),
   update: vi.fn(async () => ({ ok: true })),
   dismissConflict: vi.fn(),
 })
@@ -31,13 +32,15 @@ const DriveEditor = {
   emits: ["update:modelValue", "save", "load-server"],
 }
 
+let wrapper
 function open() {
-  const { wrapper } = mountInSession(DriveDetailSide, {
+  ;({ wrapper } = mountInSession(DriveDetailSide, {
     props: { payload: { driveId: "d1" } },
     stubs: { DriveDetail, DriveEditor },
-  })
+  }))
   return wrapper
 }
+afterEach(() => wrapper.unmount())
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -78,5 +81,25 @@ describe("DriveDetailSide", () => {
     store.dismissConflict.mockClear()
     editor.vm.$emit("load-server")
     expect(store.dismissConflict).toHaveBeenCalledTimes(1)
+  })
+
+  it("reads progress and deliveries again on a new revision and while shown, until the drive ends", async () => {
+    vi.useFakeTimers()
+    try {
+      const wrapper = open()
+      await flushPromises()
+      expect(store.loadDetail).not.toHaveBeenCalled()
+      store.records.d1 = { ...store.records.d1, revision: 5 }
+      await flushPromises()
+      expect(store.loadDetail.mock.calls).toEqual([["d1"]])
+      await vi.advanceTimersByTimeAsync(8000)
+      expect(store.loadDetail).toHaveBeenCalledTimes(2)
+
+      store.records.d1 = { ...store.records.d1, status: "completed" }
+      await vi.advanceTimersByTimeAsync(24000)
+      expect(store.loadDetail).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

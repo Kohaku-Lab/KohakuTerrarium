@@ -177,7 +177,6 @@ export function useComposerSend({
         chat._instanceGraphId === graphId
       const sameComposer = () =>
         sameSession() &&
-        chat.activeTab === sendTab &&
         tabKey.value === sendTab &&
         inputText.value === sendText &&
         attachments.value.length === sendAttachments.length &&
@@ -244,7 +243,7 @@ export function useComposerSend({
           clearOwnedSlashTarget()
           return
         }
-        const pending = chat.send(parts)
+        const pending = chat.send(parts, { tab: sendTab })
         let outcome = viaHttp ? null : await pending
         if (composerRevision.value === revision && sameComposer()) {
           clearedDraft = true
@@ -268,7 +267,6 @@ export function useComposerSend({
             if (
               clearedDraft &&
               composerRevision.value === revision &&
-              chat.activeTab === sendTab &&
               tabKey.value === sendTab &&
               !inputText.value &&
               !attachments.value.length

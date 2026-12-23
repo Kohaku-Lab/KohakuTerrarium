@@ -10,7 +10,7 @@ import { computed } from "vue"
 
 import { contextRows, usageRows } from "./statusModel"
 
-export function useUsage(ctx) {
+export function useUsage(ctx, tabKey = () => ctx.chat.activeTab) {
   const chat = ctx.chat
   const totals = computed(
     () => chat.sessionTokenTotals || { prompt: 0, completion: 0, cached: 0, total: 0 },
@@ -32,6 +32,6 @@ export function useUsage(ctx) {
       },
     }),
   )
-  const activeContext = computed(() => contexts.value.find((r) => r.key === chat.activeTab) || null)
+  const activeContext = computed(() => contexts.value.find((r) => r.key === tabKey()) || null)
   return { totals, totalTokens, rows, rowsTotal, subagentTokens, contexts, activeContext }
 }

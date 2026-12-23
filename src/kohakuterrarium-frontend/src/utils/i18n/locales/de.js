@@ -225,6 +225,7 @@ export default {
   "extensions.none":
     "Keine Erweiterungen gefunden. Installiere ein Paket, um welche hinzuzufuegen.",
   "extensions.editable": "bearbeitbar",
+  "extensions.panelAbsent": "Die Kreatur der offenen Unterhaltung nutzt dieses Plugin nicht.",
 
   "settings.languageHint": "Waehle die Anzeigesprache fuer die Weboberflaeche.",
   "settings.tabs.advanced": "Erweitert",
@@ -1178,6 +1179,7 @@ export default {
   "lab.rail.turn.waiting": "Wartet auf Bestätigung",
   "lab.rail.turn.completed": "Runde abgeschlossen",
   "lab.rail.turn.failed": "Runde fehlgeschlagen",
+  "lab.rail.turn.stopped": "Runde gestoppt",
   "lab.rail.turn.interrupted": "Unterbrochen",
   "lab.rail.turn.idle": "Untätig",
   "lab.rail.turn.actions": "Sitzungsaktionen",

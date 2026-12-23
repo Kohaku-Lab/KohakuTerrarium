@@ -147,14 +147,21 @@
        keyed on the first tool's id so streaming new tools into an
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
-    <div v-if="message.role === 'error'" class="kt-conversation-banner is-error overflow-hidden chat-cv">
-      <div role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none hover:bg-coral/12 dark:hover:bg-coral/18" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
-        <span class="text-coral font-bold text-sm">&#x2717;</span>
-        <span class="text-coral dark:text-coral-light font-semibold text-xs flex-1">{{ message.errorType || "Processing Error" }}</span>
-        <span v-if="errorFirstLine" class="text-xs text-coral-shadow dark:text-coral-light/70 font-mono truncate max-w-[60%]">{{ errorFirstLine }}</span>
-        <span class="i-carbon-chevron-down text-coral/60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
+    <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
+      <div v-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
+        <span v-if="message.stopped" class="i-carbon-stop-outline text-sm shrink-0 self-center" />
+        <span v-else class="font-bold text-sm">&#x2717;</span>
+        <span class="font-semibold text-xs shrink-0">{{ message.errorType || "Processing Error" }}</span>
+        <span v-if="errorFirstLine" class="ml-auto min-w-0 text-xs font-mono break-words" :class="errorDetailTone">{{ errorFirstLine }}</span>
       </div>
-      <div v-if="errorExpanded" class="px-3 pb-2 text-xs text-coral-shadow dark:text-coral-light/80 font-mono whitespace-pre-wrap border-t border-coral/20">
+      <div v-else role="button" tabindex="0" :aria-expanded="errorExpanded" class="flex items-center gap-2 py-2 px-3 cursor-pointer select-none" data-test="error-row" @click="errorExpanded = !errorExpanded" @keydown.enter="errorExpanded = !errorExpanded" @keydown.space.prevent="errorExpanded = !errorExpanded">
+        <span v-if="message.stopped" class="i-carbon-stop-outline text-sm shrink-0 self-center" />
+        <span v-else class="font-bold text-sm">&#x2717;</span>
+        <span class="font-semibold text-xs flex-1">{{ message.errorType || "Processing Error" }}</span>
+        <span v-if="errorFirstLine" class="text-xs font-mono truncate max-w-[60%]" :class="errorDetailTone">{{ errorFirstLine }}</span>
+        <span class="i-carbon-chevron-down opacity-60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
+      </div>
+      <div v-if="errorHasMore && errorExpanded" class="px-3 pb-2 text-xs font-mono whitespace-pre-wrap" :class="errorDetailTone">
         {{ message.content }}
       </div>
     </div>
@@ -239,7 +246,7 @@
 </template>
 
 <script setup>
-import { computed, h, inject, reactive, ref } from "vue"
+import { computed, h, inject, provide, reactive, ref } from "vue"
 
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "../CommandResultMessage.vue"
@@ -316,10 +323,12 @@ const bgResultGroups = computed(() => {
 })
 const errorExpanded = ref(false)
 
+const errorText = computed(() => (props.message.role === "error" ? contentToText(props.message.content).trim() : ""))
+// The row itself shows a short one-line error whole; only a longer one opens.
+const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shadow dark:text-amber" : "text-coral-shadow dark:text-coral-light/80"))
+const errorHasMore = computed(() => errorText.value !== errorFirstLine.value)
 const errorFirstLine = computed(() => {
-  if (props.message.role !== "error") return ""
-  const content = contentToText(props.message.content)
-  const firstLine = content.split("\n")[0] || ""
+  const firstLine = errorText.value.split("\n")[0]
   return firstLine.length > 80 ? firstLine.slice(0, 80) + "…" : firstLine
 })
 
@@ -384,6 +393,7 @@ function renderSharedContentPart(part) {
 const chat = inject("chatStore", null) || useChatStore()
 const canvasStore = inject("canvasStore", null) || useCanvasStore()
 const messageTab = computed(() => props.tabId || chat.activeTab)
+provide("messageTab", messageTab)
 // History-mutating affordances (Edit & rerun, Regenerate) require a creature
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.

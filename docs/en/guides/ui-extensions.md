@@ -24,13 +24,13 @@ This guide covers:
 | `settings` | a section in Settings | `package` | host-wide |
 | `tab` | a workspace tab (new-tab menu) | `package` | host-wide |
 | `rail` | a group in the left rail | `package` | host-wide |
-| `panel` | a dockable chat/session side panel; with `dock: true` also a button in the session dock | `plugin` | one creature |
+| `panel` | a panel in the session dock: in its **More** menu, or with a button of its own (`dock: true`) | `plugin` | one creature |
 | `tool-renderer` | replaces the body of that tool's call/result block in chat | `tool` | one creature |
 | `trigger-renderer` | replaces the body of that trigger's event block in chat | `trigger` | one creature |
 | `widget` | draws every chat widget whose renderer id is the contribution's `renderer` | any | wherever the widget opens |
 | `command` | a command palette entry with an optional key combination | `package` | host-wide |
 | `overlay` | a floating window above the whole app, on every page and in the browser as well as the desktop app | `package` | host-wide |
-| `status-item` | a segment in the status bar at the bottom of a session | `package` | host-wide |
+| `status-item` | a segment in the bar at the top of a session | `package` | host-wide |
 | `message-renderer` | replaces a closed code fence named after its `renderer` id inside an assistant reply | any | wherever replies are drawn |
 | `message-decorator` | extra display above or below a message, outside its text | `package` | host-wide |
 | `file-view` | a read-only view of a workspace file, chosen by file name pattern, beside the code editor | `package` | host-wide |
@@ -449,10 +449,11 @@ desktop-shell feature.
 
 ### Dock panels
 
-A `panel` with `dock: true` also gets a button in the session dock (and a row in
-the phone menu). It opens as the floating widget, titled with the panel's
-`label`, and can be pinned to the side view like the built-in widgets. The panel
-still shows content only while the focused creature has its plugin loaded.
+Every `panel` is in the **More** menu of the session dock (and a row in the
+phone menu); `dock: true` gives it a dock button instead. It opens as the
+floating widget, titled with the panel's `label`, and can be pinned to the side
+view like the built-in widgets. The panel shows its content only while the
+creature of the open conversation has its plugin loaded, and says so otherwise.
 
 ```yaml
 - kind: panel
@@ -465,7 +466,7 @@ still shows content only while the focused creature has its plugin loaded.
 
 ### Status items
 
-A `status-item` is a small segment in the status bar. The host places it,
+A `status-item` is a small segment in the session bar. The host places it,
 orders it and caps its width; the component draws the content and handles its
 own clicks (use `el-popover` for a popup).
 

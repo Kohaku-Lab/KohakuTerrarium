@@ -108,7 +108,7 @@ const chat = ctx.chat
 const { isCompact } = useDensity()
 const logs = useLogStream({ autoConnect: false })
 
-const view = ref("events")
+const view = ctx.debugView
 const query = ref("")
 const kind = ref("")
 const selectedKey = ref(null)
@@ -138,11 +138,17 @@ const selectedRow = computed(() => (selectedKey.value ? sourceRows.value.find((r
 
 function setView(id) {
   view.value = id
-  kind.value = ""
-  selectedKey.value = null
-  paused.value = false
-  frozen.value = null
 }
+watch(
+  view,
+  () => {
+    kind.value = ""
+    selectedKey.value = null
+    paused.value = false
+    frozen.value = null
+  },
+  { flush: "sync" },
+)
 
 function togglePause() {
   paused.value = !paused.value

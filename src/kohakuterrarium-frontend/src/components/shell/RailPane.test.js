@@ -22,6 +22,19 @@ function descendants(node) {
   return elements(node).flatMap((child) => [child, ...descendants(child)])
 }
 
+it("has the desktop chip beside Settings, in the open and the collapsed rail", async () => {
+  setActivePinia(createPinia())
+  localStorage.removeItem("kt.rail.collapsed")
+  const wrapper = shallowMount(RailPane)
+  const settings = () => wrapper.get("[data-test='rail-settings']").element
+  expect(settings().nextElementSibling.tagName).toBe("DESKTOP-STATUS-CHIP-STUB")
+  await wrapper.get("[data-test='rail-collapse']").trigger("click")
+  const strip = wrapper.get("[data-test='rail-collapsed']")
+  expect(strip.findComponent({ name: "DesktopStatusChip" }).props("iconOnly")).toBe(true)
+  await wrapper.get("[data-test='rail-expand']").trigger("click")
+  wrapper.unmount()
+})
+
 describe("RailPane scroll layout", () => {
   it("contains every navigation group in one bounded scroll viewport", () => {
     const viewports = descendants(root).filter((node) => classes(node).includes("overflow-y-auto"))

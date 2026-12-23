@@ -665,7 +665,8 @@ Bodies and semantics:
   also `409`.
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
-  actor-scoped `allowed_actions`).
+  actor-scoped `allowed_actions`). `pending_proposal_id` names the
+  terminal proposal that waits for an approver, or is null.
 - `propose` returns the updated detail when policy accepts immediately,
   or `{"proposal_id": ..., "target_status": ..., "pending": true}` when
   a verifier or a distinct approver must finalize — then call `approve`

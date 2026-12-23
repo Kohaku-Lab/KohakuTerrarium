@@ -579,7 +579,8 @@ Body 与语义：
   配不同内容也是 `409`。
 - detail/响应形状是 service 的 `DriveView` 序列化（record + assignment
   + 派生的 `availability`/`durability` + 按 actor 限定的
-  `allowed_actions`）。
+  `allowed_actions`）。`pending_proposal_id` 是正在等待审批的终态
+  提案，没有则为 null。
 - `propose` 在策略立即接受时返回更新后的 detail，或在需要验证器/另一个
   审批者定案时返回 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然后用那个 `proposal_id` 调用 `approve`。

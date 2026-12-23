@@ -80,3 +80,33 @@ it("matches the indexed project across a project mismatch and distinguishes unkn
     wrapper.unmount()
   }
 })
+
+it("says that a turn was stopped in amber, apart from a failed one", () => {
+  const shown = (state) => {
+    const wrapper = mount(RailItem, {
+      props: {
+        instance: {
+          id: "a",
+          is_live: true,
+          runtime_id: "a",
+          turn: {
+            state,
+            started_at: "2026-05-01T00:00:00Z",
+            ended_at: "2026-05-01T00:01:05Z",
+            now: "2026-05-01T00:02:00Z",
+          },
+        },
+      },
+      global: { plugins: [createPinia()] },
+    })
+    const turn = wrapper.get('[data-test="rail-turn"]')
+    const seen = [
+      turn.text(),
+      turn.classes().find((c) => c.startsWith("text-") && c !== "text-[10px]"),
+    ]
+    wrapper.unmount()
+    return seen
+  }
+  expect(shown("stopped")).toEqual(["Turn stopped1:05", "text-amber-shadow"])
+  expect(shown("failed")).toEqual(["Turn failed1:05", "text-coral-shadow"])
+})

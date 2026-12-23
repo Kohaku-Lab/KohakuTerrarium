@@ -333,6 +333,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
         return
       }
       viewportWidth = width
+      if (isNearBottom.value && !isHistoryMode.value) return keepEnd(viewport)
       if (isNearBottom.value) viewport.scrollTop = viewport.scrollHeight
       else restoreReadingAnchor(viewport, readingAnchor)
       updateNearBottom()

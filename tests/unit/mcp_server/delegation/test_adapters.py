@@ -5,6 +5,7 @@ import json
 import pytest
 
 from kohakuterrarium.core.jobs.job import JobState
+from kohakuterrarium.core.turn import TurnResult
 from kohakuterrarium.mcp_server.config import MCPToolsConfig
 from kohakuterrarium.mcp_server.delegation.adapters import DelegationAdapters
 from kohakuterrarium.mcp_server.delegation.history import DelegationHistory
@@ -12,7 +13,9 @@ from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 @pytest.mark.parametrize("kind", ["creature", "subagent"])
-async def test_execution_results_history_and_resource_lifecycle(tmp_path, kind):
+async def test_execution_results_history_and_resource_lifecycle(
+    tmp_path, monkeypatch, kind
+):
     target = tmp_path / "worker.json"
     data = {"name": "worker", "tools": []}
     if kind == "creature":
@@ -65,6 +68,15 @@ async def test_execution_results_history_and_resource_lifecycle(tmp_path, kind):
             assert "task" in str(models[1].call_log)
             restored = engine.list_creatures()[0]
             assert (restored.creature_id, restored.graph_id) == identity
+
+            async def stopped_by_a_plugin(event):
+                return TurnResult(status="stopped", text="partial", error="Stopped: x")
+
+            monkeypatch.setattr(restored, "inject_event", stopped_by_a_plugin)
+            result = await execution.run("third", "go on")
+            assert (result.state, result.output) == (JobState.ERROR, "partial")
+            assert result.error == "Stopped: x"
+            assert result.metadata["status"] == "stopped"
         else:
             assert result.metadata["turns"] == 1
             assert execution.state == "completed" and models[0].released

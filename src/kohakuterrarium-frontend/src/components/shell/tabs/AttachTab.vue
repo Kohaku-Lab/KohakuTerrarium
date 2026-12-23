@@ -197,14 +197,12 @@ watch(target, () => loadInstance())
 function markVisibleConversationRead() {
   if (typeof document === "undefined") return
   if (!isActiveAttachTab.value || document.visibilityState === "hidden" || !document.hasFocus()) return
-  if (chat.activeTab) chat.markAttentionRead(chat.activeTab)
+  for (const tab of chat.visibleTabs || []) chat.markAttentionRead(tab)
 }
 
-watch([isActiveAttachTab, () => chat.activeTab], markVisibleConversationRead, { immediate: true })
+watch([isActiveAttachTab, () => chat.activeTab, () => chat.secondTab, () => chat.secondTabShown], markVisibleConversationRead, { immediate: true })
 watchEffect(() => {
-  const active = chat.activeTab
-  const completed = active ? (chat.attentionByTab[active]?.completed ?? 0) : 0
-  if (completed > 0) markVisibleConversationRead()
+  if ((chat.visibleTabs || []).some((tab) => chat.attentionByTab[tab]?.completed > 0)) markVisibleConversationRead()
 })
 
 onMounted(async () => {

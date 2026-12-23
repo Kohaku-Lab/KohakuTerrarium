@@ -18,6 +18,8 @@ const STATUS_DISPLAY = {
   retired: { icon: "i-carbon-archive", tone: "neutral" },
 }
 
+export const DRIVE_STATUSES = Object.keys(STATUS_DISPLAY)
+
 const AVAILABILITY_DISPLAY = {
   available: null,
   registration_disabled: { tone: "bad" },
