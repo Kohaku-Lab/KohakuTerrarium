@@ -513,9 +513,9 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 To give a worker a Codex login of its own, log in on the worker:
 
 1. Settings → Providers → set **Manage on:** to your worker.
-2. Click **Codex login**. The OAuth browser opens *on the worker's
-   machine* (or prints a device-code URL if headless).
-3. Complete the flow. Token lands in
+2. Click **Codex login**. It shows an address and a code of the worker; enter
+   the code on any device.
+3. The login lands in
    `<worker --home-dir>/codex-auth.json`.
 4. Spawn any creature on that worker with a Codex-backed model;
    it picks up the local token via the local-first IdentityCache.

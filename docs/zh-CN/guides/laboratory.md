@@ -463,9 +463,9 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 
 1. Settings → Providers → 把 **Manage on:** 设为你的工作节
    点。
-2. 点击 **Codex login**。OAuth 浏览器会 *在工作节点机器上*
-   打开（无头时打印 device-code URL）。
-3. 完成流程。Token 落在
+2. 点击 **Codex login**。会显示工作节点的网址和代码；在任何设备上
+   输入代码即可。
+3. 登录信息落在
    `<worker --home-dir>/codex-auth.json`。
 4. 在那个工作节点上以 Codex 支持的模型生成任何生物；它会通
    过本地优先的 IdentityCache 拿到本地 token。

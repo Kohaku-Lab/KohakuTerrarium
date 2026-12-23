@@ -1,6 +1,6 @@
 """Codex OAuth — login flow, status, usage snapshot.
 
-Wraps :mod:`kohakuterrarium.llm.codex.auth` and
+Wraps :mod:`kohakuterrarium.llm.codex.sign_in` and
 :mod:`kohakuterrarium.llm.codex.rate_limits`. The CLI uses
 :func:`run_login_blocking` (sync wrapper around the async oauth flow);
 the HTTP layer uses :func:`login_async` directly.
@@ -12,8 +12,9 @@ import uuid
 from typing import Any
 
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
-from kohakuterrarium.llm.codex.auth import CodexTokens, oauth_login, refresh_tokens
+from kohakuterrarium.llm.codex.auth import CodexTokens, refresh_tokens
 from kohakuterrarium.llm.codex.rate_limits import get_cached as _get_cached_usage
+from kohakuterrarium.llm.codex.sign_in.flow import oauth_login
 from kohakuterrarium.studio.identity.codex.account import (
     consume_reset_credit,
     fetch_usage,
@@ -27,16 +28,18 @@ _EMPTY_RESET_CREDITS: dict[str, Any] = {"available_count": None, "credits": []}
 
 
 async def login_async(
-    on_device_code=None, open_browser: bool = True, on_browser_url=None
+    on_device_code=None,
+    open_browser: bool = True,
+    on_browser_url=None,
+    way: str = "",
 ) -> dict[str, Any]:
-    """Run Codex OAuth and return its status and token expiry.
+    """Run the Codex sign-in and return its status and token expiry.
 
-    ``on_device_code`` lets streaming callers publish the verification URL and
-    user code as soon as they arrive, and ``on_browser_url`` the address of the
-    browser flow. Web, Android, and headless callers can disable ``open_browser``;
-    the CLI keeps browser opening enabled by default. Cancelling it ends the login.
+    The parameters are those of :func:`oauth_login`. A caller that shows the page
+    itself turns ``open_browser`` off. Cancelling it ends the login.
     """
     tokens = await oauth_login(
+        way=way,
         on_device_code=on_device_code,
         open_browser=open_browser,
         on_browser_url=on_browser_url,
@@ -45,8 +48,27 @@ async def login_async(
     return {"status": "ok", "expires_at": tokens.expires_at}
 
 
-def run_login_blocking() -> int:
-    """Perform interactive Codex OAuth and return the CLI exit code."""
+def _print_page(url: str) -> None:
+    print("Sign in with your ChatGPT account in the browser that opens now.")
+    print("If none opens, go to this address:")
+    print()
+    print(url)
+    print()
+    print("Browser on another computer? Use: kt login codex --device-auth")
+    print("Waiting for you to finish there (Ctrl+C cancels)...", flush=True)
+
+
+def _print_code(url: str, code: str, seconds: int) -> None:
+    print("Sign in with your ChatGPT account on any device:")
+    print()
+    print(f"  1. Open  {url}")
+    print(f"  2. Enter {code}  (valid for {seconds // 60} minutes)")
+    print()
+    print("Waiting for you to finish there (Ctrl+C cancels)...", flush=True)
+
+
+def run_login_blocking(way: str = "") -> int:
+    """Sign in on the terminal and return the CLI exit code."""
     existing = CodexTokens.load()
     if existing and not existing.is_expired():
         print("Already authenticated (tokens valid).")
@@ -56,19 +78,19 @@ def run_login_blocking() -> int:
         if answer != "y":
             return 0
 
-    print("Authenticating with OpenAI (ChatGPT subscription)...")
-    print()
     try:
-        asyncio.run(oauth_login())
+        asyncio.run(
+            oauth_login(way=way, on_browser_url=_print_page, on_device_code=_print_code)
+        )
         print()
-        print("Authentication successful!")
+        print("Signed in.")
         print("Tokens saved to: ~/.kohakuterrarium/codex-auth.json")
         return 0
     except KeyboardInterrupt:
         print("\nCancelled")
         return 0
     except Exception as e:
-        print(f"Error: {e}")
+        print(f"Not signed in: {e}")
         return 1
 
 

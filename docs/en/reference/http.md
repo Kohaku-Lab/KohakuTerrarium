@@ -1045,8 +1045,24 @@ Response: `{"status": "removed", "provider"}`.
 
 #### `POST /api/settings/codex-login`
 
-Run the Codex OAuth flow server-side (server must be local). Response:
+Sign in to Codex on the computer that runs the server and answer once that is
+done; the user sees the page or the code only there. Response:
 `{"status": "ok", "expires_at"}`.
+
+#### `POST /api/settings/codex-login-stream`
+
+Sign in to Codex and show the user what to do, as one JSON object per line.
+
+- Query: `way` = `code` (default) or `browser`; `node` = a worker, which always
+  uses the code. `browser` is for a page on the same computer as the server,
+  because the sign-in page comes back to port 1455 or 1457 there; when both are
+  taken the stream gives a code.
+- Events: `{"event": "browser_url", "url"}` or `{"event": "device_code",
+  "verification_url", "user_code", "expires_in"}`, `{"event": "ping"}` while
+  waiting, and at the end `{"event": "completed", "expires_at"}` or
+  `{"event": "error", "message"}`.
+- Closing the connection ends the sign-in, except on a worker, where the code
+  stays valid until it expires or a new sign-in begins.
 
 #### `GET /api/settings/codex-status`
 

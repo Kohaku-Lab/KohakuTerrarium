@@ -889,7 +889,15 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `POST /api/settings/codex-login`
 
-在 server 端跑 Codex OAuth 流程 (server 必須是本機)。Response：`{"status": "ok", "expires_at"}`。
+在執行 server 的電腦上登入 Codex，完成後才回應；登入頁或代碼只會在那台電腦上顯示。Response：`{"status": "ok", "expires_at"}`。
+
+#### `POST /api/settings/codex-login-stream`
+
+登入 Codex，並告訴使用者該做什麼；每行一個 JSON 物件。
+
+- Query：`way` = `code` (預設) 或 `browser`；`node` = 某個 worker，worker 一律使用代碼。`browser` 用於與 server 在同一台電腦上的頁面，因為登入頁會回到那裡的 1455 或 1457 埠；兩個都被占用時會改給代碼。
+- 事件：`{"event": "browser_url", "url"}` 或 `{"event": "device_code", "verification_url", "user_code", "expires_in"}`，等待期間有 `{"event": "ping"}`，最後是 `{"event": "completed", "expires_at"}` 或 `{"event": "error", "message"}`。
+- 關閉連線會結束登入；worker 例外，代碼會一直有效，直到過期或開始新的登入。
 
 #### `GET /api/settings/codex-status`
 

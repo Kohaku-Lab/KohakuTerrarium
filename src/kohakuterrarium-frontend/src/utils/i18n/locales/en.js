@@ -1636,17 +1636,10 @@ export default {
   // ── Codex login modal (URL + device-code path, Android-friendly) ─
   "codexLogin.title": "Sign in to Codex",
   "codexLogin.starting": "Starting authentication…",
-  "codexLogin.step1Label": "1. Open this URL in any browser:",
-  "codexLogin.step1Hint": "Use this device, your phone, or any device with a browser.",
-  "codexLogin.step2Label": "2. Enter this code on that page:",
-  "codexLogin.step3Label": "3. Once you authorise on that page, this dialog will close.",
-  "codexLogin.copy": "Copy",
-  "codexLogin.copied": "Copied!",
-  "codexLogin.copyManual": "Long-press to copy",
-  "codexLogin.openUrl": "Open",
   "codexLogin.cancel": "Cancel",
   "codexLogin.close": "Close",
   "codexLogin.retry": "Try again",
+  "codexLogin.waiting": "Waiting for you to finish there. This window then closes by itself.",
   "codexLogin.expiresIn": ({ minutes }) =>
     `The code expires in ~${minutes} min — finish before then.`,
   "codexLogin.success": "Signed in!  Closing…",

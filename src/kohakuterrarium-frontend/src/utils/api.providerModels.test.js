@@ -78,7 +78,6 @@ describe("provider model discovery requests", () => {
     ["deleteBackend", (name) => settingsAPI.deleteBackend(name)],
     ["saveProfile", (provider) => settingsAPI.saveProfile({ provider, name: "fast" })],
     ["deleteProfile", (provider) => settingsAPI.deleteProfile("fast", provider)],
-    ["codexLogin", () => settingsAPI.codexLogin()],
   ])("drops the cached catalog after %s", async (method, write) => {
     await loadProviderModels(settingsAPI, "qwen")
     await loadProviderModels(settingsAPI, "mimo")
@@ -87,7 +86,6 @@ describe("provider model discovery requests", () => {
     await write("qwen")
     expect(providerModelsEntry(settingsAPI, "qwen")).not.toBe(qwen)
     expect(providerModelsEntry(settingsAPI, "qwen").hasLoaded.value).toBe(false)
-    const everyProvider = method === "codexLogin"
-    expect(providerModelsEntry(settingsAPI, "mimo") === mimo).toBe(!everyProvider)
+    expect(providerModelsEntry(settingsAPI, "mimo")).toBe(mimo)
   })
 })
