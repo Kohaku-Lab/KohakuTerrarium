@@ -5,6 +5,7 @@ const path = require('node:path')
 const test = require('node:test')
 
 const { MediaSpool, MediaSpoolError, OWNER_SCHEMA } = require('../src/host/mediaSpool.cjs')
+const { tempFolder } = require('./tempFolder.cjs')
 
 const REF = '/api/sessions/graph_1/artifacts/generated_videos/clip.mp4'
 const REF_DIR = '/api/sessions/graph_1/artifacts/generated_videos'
@@ -28,7 +29,7 @@ const prepareAll = (spool, names) => {
 const lastSegment = (url) => url.slice(url.lastIndexOf('/') + 1)
 
 async function tmpBase() {
-  return fs.mkdtemp(path.join(os.tmpdir(), 'kt-spool-test-'))
+  return tempFolder('kt-spool-test-')
 }
 
 // A byte body that streams without a known length, recording read/write order

@@ -11,7 +11,7 @@
           <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">
             {{ say(finding, "title") }}<span v-if="finding.node" class="ml-2 chip-iolite">{{ finding.node }}</span>
           </h3>
-          <p class="kt-text-caption mt-0.5 text-warm-500 dark:text-warm-400">{{ say(finding, "meaning") }}</p>
+          <p class="kt-text-caption mt-0.5 text-warm-500">{{ say(finding, "meaning") }}</p>
           <ul v-if="finding.items.length" class="mt-2 flex flex-col gap-1">
             <li v-for="item in shownItems(finding)" :key="item.device || `${item.creature}/${item.label}`" class="flex items-center gap-2 min-h-7 kt-text-caption text-warm-700 dark:text-warm-200">
               <span class="min-w-0 truncate font-mono">{{ item.label }}</span>

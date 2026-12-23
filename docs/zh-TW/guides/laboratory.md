@@ -126,33 +126,41 @@ KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 
 ## 登入時啟動 worker
 
-在 Windows 和 macOS 上，worker 可以在你每次登入那台電腦時自己啟動。把它的
-指令再執行一次，最後加上 `--at-login on`；設定已經存在資料夾裡時，只要指明
-資料夾：
+在 Windows 和 macOS 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開
+之前它是關著的。打開的方式有三種：
+
+- 設定 → **站點**：每台連線中的機器有一個開關。
+- **啟動用戶端…** 視窗：勾選之後會寫出下面的指令。
+- 在 worker 的電腦上：
 
 ```bash
-kt lab-client --host ws://192.168.1.10:8100 --token <token> --name gpu1 \
-  --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login on
-
-kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login       # 開著還是關著？
-kt lab-client --home-dir ~/.kohakuterrarium-workers/gpu1 --at-login off
+kt service install --client --name gpu1 --host-url ws://192.168.1.10:8100 --host-token <token>
+kt service status --client
+kt service uninstall --client --name gpu1
 ```
 
-- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線。沒有打開之前它是關著
-  的，也不需要系統管理員權限。
-- 位址、token 和名稱存在該資料夾的 `client.yaml`。系統的啟動項目和指令列裡都
-  沒有 token。在 macOS 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
+`install` 會立刻在背景啟動 worker。`uninstall` 會結束它，並保留它的資料夾。設定
+裡的開關只改變下次登入時的行為，執行中的 worker 會繼續。
+
+- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線。不需要系統管理員權限。
+- 位址、token 和名稱存在 worker 資料夾的 `client.yaml`。系統的啟動項目和執行中
+  worker 的指令列裡都沒有 token。在 macOS 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
   資料夾相同。
-- 每個資料夾有自己的項目，所以同一台電腦的多個 worker 都能啟動。`off` 只移除該
-  資料夾的項目。執行中的 worker 會繼續到你登出；`--at-login` 會顯示結束它的指令。
-- 它不開視窗，輸出寫到資料夾裡的 `at-login/worker.log`。失敗或被主機拒絕時，
-  5 秒後重新啟動，之後每次等待加倍，最長 10 分鐘。
-- 更新 KohakuTerrarium 不影響它。當初安裝用的 Python 不見時，`--at-login` 會說
-  這個項目指向不存在的東西；再執行 `--at-login on` 就會重新設好。
+- 資料夾是 `~/.kohakuterrarium`；同一台電腦的另一個 worker 用
+  `~/.kohakuterrarium-workers/<名稱>`。加上 `--home-dir` 時，是那個資料夾底下以
+  worker 名稱命名的資料夾。
+- 輸出寫到資料夾裡的 `at-login/worker.log`。失敗或被主機拒絕時，5 秒後重新啟動，
+  之後每次等待加倍，最長 10 分鐘。
+- 更新 KohakuTerrarium 之後會啟動新版本。當初安裝用的 Python 不見時，`status` 和
+  設定頁會說出來；重新安裝一次即可。
+- 輪換配對 token 時，連線中且會在登入時啟動的 worker 會拿到新的。其他的請用新
+  token 再執行一次 `install`。你自己指定給主機的 token 在主機重新啟動後會再次
+  生效，所以輪換出來的不會傳給它們。
 
 Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它；
-macOS 存在 `~/Library/LaunchAgents`。Linux 上由 [systemd unit](deployment-systemd.md)
-隨電腦啟動 worker。
+macOS 存在 `~/Library/LaunchAgents`。在 macOS 的「登入項目」裡關掉也有效，但
+`status` 和設定頁仍會顯示為開啟。在 Linux 上，同一個指令會安裝
+[systemd unit](deployment-systemd.md)，需要 root，並隨電腦啟動 worker。
 
 ## 機器之間的加密
 

@@ -3,7 +3,7 @@
     <header class="shrink-0 flex items-center gap-2 pl-3 pr-1.5" :style="{ height: `${TILE.head}px` }">
       <span v-if="session.counts.busy" class="i-carbon-circle-dash animate-spin text-aquamarine shrink-0" />
       <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(session.status).dot" />
-      <span class="flex-1 min-w-0 truncate text-[12px] text-warm-500 dark:text-warm-400" :title="name" data-test="lab-tile-name">{{ name }}</span>
+      <span class="flex-1 min-w-0 truncate text-[12px] text-warm-500" :title="name" data-test="lab-tile-name">{{ name }}</span>
       <span v-if="startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="lab-tile-started-by">{{ t("symbionts.startedBy", { name: startedBy }) }}</span>
       <span v-if="session.counts.error" class="shrink-0 text-[10px] px-1.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light">{{ t("lab.session.errors", { n: session.counts.error }) }}</span>
       <span class="shrink-0 flex items-center gap-1.5 text-[11px] font-mono text-warm-500" :title="countsTitle" data-test="lab-tile-counts">

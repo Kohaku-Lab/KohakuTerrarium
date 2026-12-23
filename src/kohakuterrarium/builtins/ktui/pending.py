@@ -98,11 +98,11 @@ class Pending:
                 return []
 
     def deadline(self) -> str:
-        """``" · answer by 14:02:31"``, or nothing when it waits without a limit."""
+        """The time it waits until, such as ``14:02:31``; nothing without a limit."""
         if not self.event.timeout_s:
             return ""
         left = self.event.timeout_s - (time.monotonic() - self.created)
-        return f" · answer by {datetime.now() + timedelta(seconds=left):%H:%M:%S}"
+        return f"{datetime.now() + timedelta(seconds=left):%H:%M:%S}"
 
     def dialog(self, clipped: bool) -> Picker | Prompt:
         """The dialog that answers it; ``clipped``: its notice does not show all of it."""

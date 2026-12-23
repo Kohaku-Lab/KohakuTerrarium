@@ -95,7 +95,7 @@ from kohakuterrarium.testing.llm_seam import (  # noqa: E402
     forbid_real_providers,
     install_llm_seam,
 )
-from kohakuterrarium.cli.at_login import entries as login_entries  # noqa: E402
+from kohakuterrarium.serving.at_login import entries as login_entries  # noqa: E402
 from kohakuterrarium.utils import user_path  # noqa: E402
 from kohakuterrarium.utils.process_job import join_own_job  # noqa: E402
 from tests.helpers import resume_shadow, windows_runs  # noqa: E402

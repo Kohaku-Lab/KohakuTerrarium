@@ -22,6 +22,7 @@ The runtime path is:
 | `desktop/`           | The pywebview desktop app: `desktop.py` (`launch_desktop_app`), `chrome`, `frame`, `palette`, `titlebar`, `attention`, `server` (the server process), `shell_process` (is the window's process alive), `stay/` (a server that goes on for a Gem after its window closed, and the next window that joins it). |
 | `interpreter.py`     | GIL switch interval and garbage-collection thresholds of the server processes.                    |
 | `process_metrics.py` | Process-wide metrics aggregator: the canonical subscriber to the metrics hook.                    |
+| `at_login/`          | Workers that start when their user logs in: what Windows and macOS start (`entries.py`), one worker's start (`worker.py`), the worker of this process (`here.py`), and the program that keeps it running, copied into the worker's folder (`keeper.py`). |
 | `loop_watchdog.py`   | Logs where the event loop thread is when the loop stops responding.                               |
 | `events.py`          | Legacy serving event dataclasses for older transport-facing code.                                  |
 | `__init__.py`        | Empty public export surface; new code should import `Studio` / `Terrarium` from `kohakuterrarium`. |

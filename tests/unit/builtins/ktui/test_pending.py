@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.pending`."""
 
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -93,7 +94,9 @@ def test_a_question_the_title_cuts_is_whole_in_the_body():
 
 def test_the_deadline_is_a_clock_time():
     assert _pending(prompt="x").deadline() == ""
-    assert _pending(prompt="x", timeout_s=60).deadline().startswith(" · answer by ")
+    assert re.fullmatch(
+        r"\d\d:\d\d:\d\d", _pending(prompt="x", timeout_s=60).deadline()
+    )
 
 
 @pytest.mark.parametrize(

@@ -9,7 +9,7 @@
         <KInput ref="nameInputRef" v-model="form.name" :placeholder="t('studio.newModule.namePlaceholder')" :disabled="submitting" />
       </KField>
 
-      <div class="text-[11px] text-warm-500 dark:text-warm-500 px-1">
+      <div class="text-[11px] text-warm-500 px-1">
         {{ t("studio.newModule.editorNote") }}
       </div>
 

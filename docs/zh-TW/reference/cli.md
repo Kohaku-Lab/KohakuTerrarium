@@ -811,28 +811,27 @@ kt lab-client --host <ws-url> --token <token> --name <worker> [flags]
 | `--session-dir` | path | `<home-dir>/sessions` | 工作階段檔的位置。 |
 | `--heartbeat-interval` | 秒 | `5.0` | 心跳間隔。 |
 | `--log-level` | 同 `kt run` | | |
-| `--at-login` | `on`、`off` 或 `status` |（無）| 每次登入時自己啟動這個 worker（Windows、macOS）；`status` 說明目前狀態，不給值也一樣。見 [Laboratory](../guides/laboratory.md#登入時啟動-worker)。 |
 
 host、token 與名稱也能來自 `KT_HOST_URL`、`KT_HOST_TOKEN`、`KT_CLIENT_NAME`，或設定目錄裡的 `client.yaml`。
 
 ### `kt service`
 
-安裝與管理 systemd unit（Linux）。見 [systemd 部署](../guides/deployment-systemd.md)。
+在 Linux 上安裝與管理 systemd unit，見 [systemd 部署](../guides/deployment-systemd.md)。在 Windows 和 macOS 上，`--client` 管理[登入時啟動](../guides/laboratory.md#登入時啟動-worker)的 worker。
 
 ```
 kt service {install | uninstall | status | edit} {--host | --client | --all} [flags]
 ```
 
-必須指定一種角色：`--host`（lab host）、`--client`（worker）或 `--all`（兩者在同一個服務）。`--name`（預設 `worker-1`）指定 `--client` 的 worker。`install` 另外接受：
+必須指定一種角色：`--host`（lab host）、`--client`（worker）或 `--all`（兩者在同一個服務）。`--name` 指定 `--client` 的 worker：不給時是 `worker-1`，在 Windows 和 macOS 上 `status` 與 `edit` 則是全部。`install` 另外接受：
 
 | 旗標 | 預設 | 說明 |
 |---|---|---|
-| `--home-dir` | `/var/lib/kohakuterrarium…` | 設定目錄。對 `--client`：各 worker 資料夾的上層目錄。 |
+| `--home-dir` | `/var/lib/kohakuterrarium…`；Windows、macOS：`~/.kohakuterrarium` | 設定目錄。對 `--client`：各 worker 資料夾的上層目錄。 |
 | `--host-url` |（無）| `--client`：lab host 的 WebSocket URL。 |
 | `--host-token` | `--host` 會自動產生 | 共享 token。 |
 | `--http-host`、`--http-port` | `0.0.0.0`、`8001` | `--host`：HTTP 位址。 |
 | `--lab-bind` | `0.0.0.0:8100` | `--host`、`--all`：worker 連線的位址。 |
-| `--no-install` |（無）| 把檔案寫到目前目錄，而不安裝。 |
+| `--no-install` |（無）| 把檔案寫到目前目錄，而不安裝；Windows、macOS：只說會做什麼。 |
 
 ---
 

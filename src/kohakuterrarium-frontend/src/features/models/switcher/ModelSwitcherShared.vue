@@ -954,7 +954,7 @@ html.dark .source-tab.is-active {
   font-weight: 500;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #8a8480;
+  color: var(--kt-color-warm-500, #8a8480);
 }
 
 .variation-chip {

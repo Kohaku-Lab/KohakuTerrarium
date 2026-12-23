@@ -14,7 +14,7 @@
             <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-200 truncate">
               {{ packageName(pkg, t) }}
             </span>
-            <span class="text-[10px] font-mono text-warm-500 dark:text-warm-400">
+            <span class="text-[10px] font-mono text-warm-500">
               {{ pkg.version || "?" }}
             </span>
             <span v-if="pkg.editable && !pkg.local" class="chip-iolite !text-[9px]" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
@@ -22,7 +22,7 @@
               <span class="i-carbon-arrow-up text-[8px] mr-0.5" />
               {{ t("library.update.to", { version: latestFor(pkg) }) }}
             </span>
-            <span v-if="!pkg.local && pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[10px] text-warm-500 dark:text-warm-400 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
+            <span v-if="!pkg.local && pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[10px] text-warm-500 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
             <span v-if="uiRecord(pkg)" class="chip-iolite !text-[9px]" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">{{ t("library.ui.chip") }}</span>
             <span v-if="uiProblem(uiRecord(pkg))" class="text-[10px] text-coral truncate" data-test="ui-problem" :title="uiProblem(uiRecord(pkg))">
               <span class="i-carbon-warning-alt text-[9px] mr-0.5" />
@@ -57,13 +57,13 @@
           {{ pkg.description }}
         </p>
 
-        <div class="text-[10px] font-mono text-warm-500 dark:text-warm-400 truncate" :title="pkg.path">
+        <div class="text-[10px] font-mono text-warm-500 truncate" :title="pkg.path">
           <span class="i-carbon-folder text-[9px] mr-0.5" />
           {{ pkg.path }}
         </div>
 
         <div v-for="slot in nonEmptySlots(pkg)" :key="slot.key" class="flex flex-col gap-1">
-          <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-warm-500 dark:text-warm-400">
+          <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-warm-500">
             <span :class="slot.icon" class="text-[11px]" aria-hidden="true" />
             <span>{{ t(`library.part.${slot.key}`) }}</span>
             <span class="text-warm-400 dark:text-warm-500 normal-case tracking-normal">({{ slot.items.length }})</span>
@@ -71,10 +71,10 @@
           <ul class="flex flex-col gap-0.5 pl-5">
             <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="text-[11px] text-warm-700 dark:text-warm-300">
               <span class="font-medium">{{ itemName(item) || "?" }}</span>
-              <span v-if="itemSubtitle(item)" class="text-warm-500 dark:text-warm-400 font-mono ml-2">
+              <span v-if="itemSubtitle(item)" class="text-warm-500 font-mono ml-2">
                 {{ itemSubtitle(item) }}
               </span>
-              <span v-if="itemDescription(item)" class="text-warm-500 dark:text-warm-400 ml-2"> — {{ itemDescription(item) }} </span>
+              <span v-if="itemDescription(item)" class="text-warm-500 ml-2"> — {{ itemDescription(item) }} </span>
             </li>
           </ul>
         </div>

@@ -1,7 +1,7 @@
 <template>
   <SectionCard :title="t('studio.creature.modules.title')" icon="i-carbon-plug">
     <template #actions>
-      <span class="text-[11px] text-warm-500 dark:text-warm-500 tabular-nums">
+      <span class="text-[11px] text-warm-500 tabular-nums">
         {{ totalCount }}
       </span>
     </template>

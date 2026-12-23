@@ -235,7 +235,7 @@ export default {
     "symbionts.news.ended": "{who} ist fertig",
     "symbionts.news.failed": "{who} ist gescheitert",
     "symbionts.news.interrupted": "{who} wurde unterbrochen",
-    "symbionts.news.stopped": "von Ihnen gestoppt",
+    "symbionts.news.stopped": "von dir gestoppt",
     "symbionts.news.message": "{who} schrieb ihm",
     "symbionts.news.answer": "{who} antwortete ihm",
     "symbionts.news.joined": "ist beigetreten",

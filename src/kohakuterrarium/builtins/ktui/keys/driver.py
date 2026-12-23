@@ -18,6 +18,7 @@ from kohakuterrarium.builtins.ktui.keys.table import (
     grouped,
     page_bindings,
 )
+from kohakuterrarium.studio.setup.texts import system_language
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -32,6 +33,7 @@ class Keys:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self.arm = Arm()
+        self._lang = system_language()
         self.line: Node | None = None
         # what a second press would do, in place of the line
         self.warning: Node | None = None
@@ -79,8 +81,8 @@ class Keys:
             return
         state = self.state()
         self._bind_passing(state)
-        warning = self.arm.text(time.monotonic())
-        shown = (*key_line(state, self.width()), warning)
+        warning = self.arm.text(time.monotonic(), self._lang)
+        shown = (*key_line(state, self.width(), self._lang), warning)
         if shown == self._shown:
             return
         left, right, _ = self._shown = shown
