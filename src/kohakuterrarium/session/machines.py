@@ -15,6 +15,9 @@ MIRROR_FOLDER = "mirror"
 MACHINE_KEYS = (_NOW, _BEFORE, _ENDS)
 # The sessions on other machines that are one team with this one; empty: it left one.
 TEAM_KEY = "cluster_members"
+# Channel -> the machines that heard it of this session and in which of theirs, also
+# while it does not run.
+HEARD_BY_KEY = "heard_by"
 # What the host never takes from a worker.
 HOST_KEYS = (*MACHINE_KEYS, TEAM_KEY)
 
@@ -44,6 +47,7 @@ def workers_of(meta: Mapping[str, Any]) -> list[str]:
 
 
 __all__ = [
+    "HEARD_BY_KEY",
     "HOST_KEYS",
     "HOST_NODE",
     "MACHINE_KEYS",
