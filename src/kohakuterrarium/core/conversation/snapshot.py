@@ -9,6 +9,7 @@ from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
 from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
 from kohakuterrarium.session.history.replay import (
+    REWOUND_EVENT,
     compact_covered_event_ids,
     select_live_event_ids,
 )
@@ -250,7 +251,18 @@ def _lacks_turns(record: dict, events: list[dict]) -> bool:
                 return False
             held.add(pair)
     path = {tuple(pair) for pair in record["path"]}
-    cutoff = record.get("context_cutoff_event_id", 0)
+    # What was rewound is gone on purpose.
+    cutoff = max(
+        (
+            event["event_id"]
+            for event in events
+            if event.get("type") == REWOUND_EVENT
+            and event.get("event_id", 0) <= record["watermark"]
+            and (event.get("turn_index"), event.get("branch_id")) in path
+        ),
+        default=0,
+    )
+    cutoff = max(cutoff, record.get("context_cutoff_event_id", 0))
     missing = {
         pair
         for event in events
@@ -316,7 +328,7 @@ def _summarized_results(
     return summarized
 
 
-def _replay_context(
+def replay_context(
     events: list[dict],
     selected: dict[int, int],
     cutoff: int,
@@ -324,6 +336,7 @@ def _replay_context(
     replay: Callable,
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[dict]:
+    """Replay the selected branches after ``cutoff``, with calls whose results came later."""
     live_ids = select_live_event_ids(
         events, branch_view=selected, parent_paths=parent_paths
     )
@@ -480,7 +493,9 @@ _STREAMED_EVENTS = _CONTENT_EVENTS - {"user_message", "assistant_message", "tool
 _INPUT_EVENTS = frozenset(
     {"assistant_round_start", "user_input_injected", "inbound_message"}
 )
-_REWRITE_EVENTS = frozenset({"compact_complete", "compact_replace", "context_cleared"})
+_REWRITE_EVENTS = frozenset(
+    {"compact_complete", "compact_replace", "context_cleared", REWOUND_EVENT}
+)
 
 
 def _job(event: dict) -> str:
@@ -949,7 +964,7 @@ def prepare_snapshot(
             for message in record["messages"]
             if message["role"] == "system"
         ]
-        replayed_tail = _replay_context(
+        replayed_tail = replay_context(
             events, selected, cutoff, before_turn, replay, parent_paths
         )
         messages.extend(join_loose_slips(messages, replayed_tail))

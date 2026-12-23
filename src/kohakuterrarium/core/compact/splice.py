@@ -15,6 +15,9 @@ from kohakuterrarium.core.conversation.elide import estimate_message_tokens
 from kohakuterrarium.core.notes.compaction import NOTES_CHARS
 from kohakuterrarium.llm.message import create_message
 
+# Whether a summary is followed by a user message it already tells of.
+REATTACHED = "compact_reattached"
+
 _COPY_SLICE = 256  # messages copied before the event loop gets its turn
 
 
@@ -133,6 +136,7 @@ def splice_conversation(
     )
     summary_msg.metadata["compact_result_event_ids"] = sorted(result_event_ids or ())
     summary_msg.metadata[NOTES_CHARS] = notes_chars
+    summary_msg.metadata[REATTACHED] = retained_user is not None
     retained = [retained_user] if retained_user is not None else []
     conversation._messages = [system_msg, summary_msg, *retained, *live_zone]
 
