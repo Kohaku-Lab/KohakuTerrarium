@@ -187,6 +187,8 @@ class TestSymbionts:
             [link] = re.findall(r"open=settings/providers&point=([\w-]+)", said)
             at_page = ("call", "kt_look", "at=page")
             assert "It has not been opened." in await kt_link(*at_page)
+            guide = ("call", "kt_look", "at=guide/models-and-keys")
+            assert "kt_point" not in await kt_link(*guide)
             async with connect(server.url.replace("http", "ws") + "/ws/page") as tab:
 
                 async def says(**frame) -> None:
@@ -200,6 +202,8 @@ class TestSymbionts:
                 assert [step["done"] for step in taken["steps"]] == ["click", "filled"]
                 await says(type="here", place="history", layout="phone", visible=True)
                 await says(type="guide", guide=link, at=1, ended="")
+
+                assert "The user has KT open now." in await kt_link(*guide)
 
                 # Then in the page that is open now, which says what is in view.
                 looking = asyncio.create_task(kt_link(*at_page))
