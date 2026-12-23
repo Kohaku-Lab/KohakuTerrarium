@@ -15,6 +15,7 @@
     <DesktopOpenHost />
     <DesktopFirstRun v-if="desktop" />
     <DesktopBackendBanner />
+    <AddressClosedBar />
     <UpdateBar />
     <UpdateProgress />
     <DeepLinkInstallDialog />
@@ -31,6 +32,7 @@
 import { onBeforeUnmount, ref, watch } from "vue"
 
 import AuthGate from "@/components/auth/AuthGate.vue"
+import AddressClosedBar from "@/components/chrome/AddressClosedBar.vue"
 import CommandPalette from "@/components/chrome/CommandPalette.vue"
 import DesktopBackendBanner from "@/components/chrome/DesktopBackendBanner.vue"
 import ShortcutHelp from "@/components/chrome/ShortcutHelp.vue"

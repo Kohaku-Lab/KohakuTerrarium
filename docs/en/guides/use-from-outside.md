@@ -111,7 +111,8 @@ this switch itself. Only one thing stays at the computer: allowing a new device.
 devices you would hand your keyboard to.
 
 A device that closes the address it uses, or opens another way, cuts itself off until somebody
-opens it again.
+opens it again. A page that is still open says so when its address was closed; after a lost
+connection it comes back by itself.
 
 If KT has [user accounts](authentication.md), pairing comes first and the login after it.
 
