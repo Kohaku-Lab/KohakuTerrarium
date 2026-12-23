@@ -838,7 +838,7 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。 |
+| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。会把当前目录注册为工作区。 |
 | `kt mcp-serve restart [--wait 30]` | 应用变更后的配置。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |

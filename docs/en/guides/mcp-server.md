@@ -70,7 +70,7 @@ kt mcp-serve url
 
 **`setup` only saves endpoint configuration.** It does not register workspaces, start the service, install tunnel software, register an account, create a tunnel or DNS route, allocate a domain or test public connectivity. It checks local dependencies before saving; see [Command options and non-interactive use](#command-options-and-non-interactive-use) for when each check runs.
 
-`workspace add` registers an existing directory under the name `myproject`; clients then use that name as `workspace_id`. You can register several workspaces; see [Registering and managing workspaces](#registering-and-managing-workspaces) for the rules. The endpoint also starts with no registered workspaces, but clients then have nothing to operate on besides `workspaces`.
+`workspace add` registers an existing directory under the name `myproject`; clients then use that name as `workspace_id`. You can register several workspaces; see [Registering and managing workspaces](#registering-and-managing-workspaces) for the rules. `start` registers the folder it runs in by itself, so inside a project you can leave this command out. The endpoint also starts with no registered workspaces, but clients then have nothing to operate on besides `workspaces`.
 
 `start` launches the service from the saved configuration and waits for the public readiness check. Exit code 0 means an authenticated initialization succeeded through the public entry point and reached this exact instance. A nonzero exit code does not necessarily mean the local process failed to start; see [Local readiness and public readiness](#local-readiness-and-public-readiness).
 
@@ -158,6 +158,8 @@ kt mcp-serve workspace remove myproject
 ```
 
 `workspace add NAME PATH` registers an existing directory. A relative path resolves against the directory the command runs in, and symlinks and Windows path case are resolved. Names must start with a letter or digit, may contain only letters, digits, `_`, `.` and `-`, are at most 64 characters, and must be unique within the configuration environment. Names are independent of directories: moving a directory does not update its registration, and the same directory can be registered under several names, each with its own runtime.
+
+`kt mcp-serve start` also registers the folder it runs in, under the folder's name, and says so. It adds nothing when the folder is inside a registered workspace, is your home folder or is the top of a drive.
 
 These three commands always print JSON; `--json` prints it on a single line.
 

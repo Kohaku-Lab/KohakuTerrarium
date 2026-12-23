@@ -931,7 +931,7 @@ Offer KT's tools to other programs as an authenticated MCP server. See
 | Command | Notes |
 |---|---|
 | `kt mcp-serve setup [flags]` | Questions and answers, or the flags below with `--non-interactive`. |
-| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. |
+| `kt mcp-serve start [--wait 30]` | `--wait`: seconds to wait until the public address answers. Registers the current folder as a workspace. |
 | `kt mcp-serve restart [--wait 30]` | Applies changed settings. |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
