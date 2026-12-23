@@ -22,7 +22,7 @@ node owns the creature (chat) or fan out across all nodes
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Collection
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id
@@ -322,12 +322,14 @@ class MultiNodeTerrariumService(
     # Global reads — fan out across workers, then union.
     # ------------------------------------------------------------------
 
-    async def list_creatures(self) -> tuple[CreatureInfo, ...]:
-        """Fan out across workers in parallel; merge prior cache on failure.
+    async def list_creatures(
+        self, *, nodes: Collection[str] | None = None
+    ) -> tuple[CreatureInfo, ...]:
+        """The creatures of every node, or of ``nodes`` alone.
 
         Thin delegator to :func:`multi_node_routing.list_creatures_fanout`.
         """
-        return await list_creatures_fanout(self)
+        return await list_creatures_fanout(self, nodes)
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []

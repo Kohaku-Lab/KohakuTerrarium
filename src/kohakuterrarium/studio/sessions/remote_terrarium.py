@@ -102,7 +102,11 @@ async def start_remote_terrarium(
                     await service.start_creature(creature.creature_id)
             requested_name = name.strip() if name and name.strip() else None
             base_name = requested_name or recipe.name
-            existing_names = {entry.get("name") for entry in meta_for(service).values()}
+            existing_names = {
+                entry.get("name")
+                for session_id, entry in meta_for(service).items()
+                if session_id != graph.graph_id
+            }
             session_name = base_name
             suffix = 2
             while session_name in existing_names:
@@ -121,6 +125,7 @@ async def start_remote_terrarium(
                     extra={"graph_id": graph.graph_id},
                 )
             raise
+    await _tell_name(service, on_node, graph.graph_id, session_name)
     meta_for(service)[graph.graph_id] = {
         "session_id": graph.graph_id,
         "name": session_name,
@@ -156,6 +161,18 @@ async def start_remote_terrarium(
         has_root=any(creature.is_privileged for creature in creatures),
         home_node=on_node,
     )
+
+
+async def _tell_name(
+    service: MultiNodeTerrariumService, on_node: str, session_id: str, name: str
+) -> None:
+    """Have the worker save the session's name; what splits off is called after it."""
+    # As one of a team, a creature that is alone in it keeps its own name.
+    args = {"session_id": session_id, "name": name, "in_team": True}
+    try:
+        await service.node_call("sessions.rename", args, node=on_node)
+    except Exception as exc:  # noqa: BLE001 - an older worker goes on without it
+        logger.info("the worker does not know the session's name", error=str(exc))
 
 
 async def _discard_remote_recipe(remote_service, graph_id: str) -> None:

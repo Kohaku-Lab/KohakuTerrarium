@@ -35,9 +35,10 @@ from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.sessions import lifecycle, remote_meta
+from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.owner import record_owner
 from kohakuterrarium.studio.sessions.registry import session_pwd
+from kohakuterrarium.studio.sessions.rejoined import follow_sessions
 from kohakuterrarium.terrarium.config import CreatureConfig
 from kohakuterrarium.terrarium.multi_node.service import (
     HOST_NODE,
@@ -266,7 +267,9 @@ async def rename_session_creature(
 
 
 async def _resolve_session(service: TerrariumService, identifier: str):
-    """Resolve a live session from either a graph or creature identifier.
+    """Resolve a live session from a graph or creature identifier.
+
+    A session that a merge ended leads to the one it is part of now.
 
     Creature lookup is service-routed for worker-hosted sessions. Async session
     reads refresh cached remote model metadata before returning, preserving
@@ -276,6 +279,7 @@ async def _resolve_session(service: TerrariumService, identifier: str):
         return await lifecycle.get_session_async(service, identifier)
     except KeyError:
         gid = await lifecycle.find_session_for_creature(service, identifier)
+        gid = gid or lifecycle.successor_of(service, identifier)
         if gid is not None:
             return await lifecycle.get_session_async(service, gid)
         raise
@@ -329,9 +333,7 @@ async def list_active_agents(service: TerrariumService = Depends(get_service)):
     Refresh remote metadata first so worker-side model switches appear in the
     listing. Sessions leave this view after gaining additional creatures.
     """
-    await remote_meta.refresh_all_remote_creature_meta(
-        lifecycle.meta_for(service), service
-    )
+    await follow_sessions(service)
     return await asyncio.to_thread(_list_solo_legacy_sync, service)
 
 
@@ -342,9 +344,7 @@ async def list_active_terrariums(service: TerrariumService = Depends(get_service
     Refresh remote metadata first so worker-side model switches appear in the
     listing.
     """
-    await remote_meta.refresh_all_remote_creature_meta(
-        lifecycle.meta_for(service), service
-    )
+    await follow_sessions(service)
     return await asyncio.to_thread(_list_multi_legacy_sync, service)
 
 
@@ -378,9 +378,7 @@ async def active_session_rows(service: TerrariumService) -> list[dict]:
     Refresh remote metadata first so model changes made directly on workers are
     visible on the next read.
     """
-    await remote_meta.refresh_all_remote_creature_meta(
-        lifecycle.meta_for(service), service
-    )
+    await follow_sessions(service)
     sessions = await asyncio.to_thread(lifecycle.list_sessions, service)
     return [s.to_dict() for s in sessions]
 

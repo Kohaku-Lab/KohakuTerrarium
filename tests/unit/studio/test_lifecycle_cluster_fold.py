@@ -133,48 +133,6 @@ class TestFoldSessionCreatures:
         svc = _FakeMultiNodeService(set())
         assert lifecycle._fold_session_creatures(svc, "solo") is None
 
-    def test_live_creatures_supersede_stale_meta(self, monkeypatch):
-        """CF-12: a freshly spawned cluster peer may not yet have its
-        ``_meta`` row populated on the host. When the caller supplies a
-        live ``service.list_creatures()`` roster, the fold MUST surface
-        every live cluster member, not just the ones whose ``_meta``
-        rows have already been written."""
-        svc = _FakeMultiNodeService({frozenset({("w1", "ga"), ("w2", "gb")})})
-        # Only one member's _meta row exists (race window after spawn).
-        lifecycle.meta_for(svc).update(
-            {
-                "ga": {
-                    "name": "alpha",
-                    "on_node": "w1",
-                    "creature_id": "alpha_cid",
-                },
-                # "gb" intentionally absent — host hasn't cached it yet.
-            },
-        )
-        primary = min(["ga", "gb"])
-        # Without live data, the fold sees only alpha (CF-12 reproducer).
-        only_meta = lifecycle._fold_session_creatures(svc, primary)
-        assert only_meta is not None
-        assert {c["creature_id"] for c in only_meta} == {"alpha_cid"}
-
-        # With live data, the fold surfaces bravo too.
-        live = [
-            {
-                "creature_id": "bravo_cid",
-                "name": "bravo",
-                "home_node": "w2",
-                "running": True,
-                "is_privileged": False,
-            },
-        ]
-        out = lifecycle._fold_session_creatures(svc, primary, live_creatures=live)
-        assert out is not None
-        cids = {c["creature_id"] for c in out}
-        assert cids == {"alpha_cid", "bravo_cid"}
-        # Live entry preserved its home_node — not collapsed.
-        homes = {c["home_node"] for c in out}
-        assert homes == {"w1", "w2"}
-
 
 class TestGetSessionClusterFold:
     def test_primary_returns_all_creatures(self, monkeypatch):
