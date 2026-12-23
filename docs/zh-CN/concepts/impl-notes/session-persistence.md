@@ -64,6 +64,8 @@ tags:
 5. 将事件重播给 output module 的 `on_resume` → 为 TTY 用户
   重绘 scrollback。
 6. 加载 `sub-agents[parent:name:run]` → 重新接回子 Agent 对话。
+7. 关闭上一个进程留下、还没回答的问题与审批：记录一条原因为 `cancelled` 的
+   `widget_close`。它不属于任何回合，所以在每个显示这张卡片的分支都有效。
 
 ### 重新回答的回合
 

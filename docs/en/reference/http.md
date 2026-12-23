@@ -1184,7 +1184,8 @@ From the client:
   waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
   `edited`, `cancelled` or `already_sent`.
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`: answer a question or
-  an approval. The answer is `ui_reply_ack`.
+  an approval. The answer is `ui_reply_ack` with the `status` `accepted`,
+  `superseded` (answered elsewhere) or `unknown` (nobody waits for it any more).
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
   and what happens in them.
