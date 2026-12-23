@@ -1,0 +1,138 @@
+import { mount } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
+
+const opened = vi.hoisted(() => [])
+vi.mock("@/features/shell/places/places", () => ({
+  openPlace: (parts) => opened.push(parts.join("/")),
+}))
+
+import PointLayer from "@/features/pointing/PointLayer.vue"
+import { end, point, progress, step } from "@/features/pointing/pointing"
+
+let layer
+let beat
+
+/** A control of the page; `seen` false is one in a tab in the background. */
+function put(html, seen = true) {
+  const holder = document.createElement("div")
+  holder.innerHTML = html
+  document.body.append(holder)
+  for (const one of holder.querySelectorAll("*"))
+    one.getBoundingClientRect = () => ({
+      left: 50,
+      top: 50,
+      right: 150,
+      bottom: 80,
+      width: seen ? 100 : 0,
+      height: 30,
+    })
+  return holder
+}
+const show = async () => {
+  beat()
+  await nextTick()
+}
+const find = (name) => document.querySelector(`[data-test="${name}"]`)
+const shown = (name) => find(name) && find(name).style.display !== "none"
+const click = async (selector) => {
+  document.querySelector(selector).dispatchEvent(new MouseEvent("click", { bubbles: true }))
+  await show()
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  opened.length = 0
+  let now = 0
+  vi.stubGlobal("requestAnimationFrame", (run) => ((beat = run), 1))
+  vi.stubGlobal("cancelAnimationFrame", () => {})
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
+  vi.spyOn(performance, "now").mockImplementation(() => (now += 1000))
+  Element.prototype.scrollIntoView = () => {}
+  layer = mount(PointLayer)
+})
+afterEach(() => {
+  end()
+  layer.unmount()
+  document.body.innerHTML = ""
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it("leads through a setup that waits for the server, where the user already is", async () => {
+  put('<button data-control="setup.way:address">Address</button>', false)
+  put(
+    '<button data-control="setup.way:address" id="way">Address</button><button id="other">Copy</button>',
+  )
+  const steps = [
+    { control: "setup.way:address", text: "Your own", done: "click" },
+    { control: "setup.value:address", text: "Where it is", done: "filled" },
+    {
+      control: "setup.models",
+      text: "Pick one",
+      done: "click",
+      unless: ["setup.done", "setup.problem"],
+    },
+    { control: "setup.done", text: "It answered", done: "next" },
+  ]
+  expect(point(steps)).toBe(true)
+  await nextTick()
+  await show()
+  // It is in view here, so the user is not led away to Settings.
+  expect(opened).toEqual([])
+  expect(find("point-note").textContent).toContain("Your own")
+
+  await click("#way")
+  // Nothing to frame yet: other things can be pressed, and the guide says that it waits.
+  await click("#other")
+  await show()
+  expect(step.value.text).toBe("Where it is")
+  expect(shown("point-note")).toBe(false)
+  expect(find("point-wait")).not.toBeNull()
+
+  put('<label data-control="setup.value:address"><input id="field"></label>')
+  await show()
+  expect(find("point-wait")).toBeNull()
+  const field = document.querySelector("#field")
+  field.value = "http://localhost:1/v1"
+  field.dispatchEvent(new Event("change", { bubbles: true }))
+  await show()
+  expect(step.value.text).toBe("Pick one")
+
+  // The server had only one model and took it: that step is not needed.
+  put('<p data-control="setup.done">Hello</p>')
+  await show()
+  await show()
+  expect(step.value.text).toBe("It answered")
+  expect(progress.value).toEqual({ at: 3, of: 4 })
+  find("point-next").click()
+  await nextTick()
+  expect(step.value).toBeNull()
+  expect(opened).toEqual([])
+})
+
+it("opens the place of a control that is not in view, and a click beside ends it", async () => {
+  point([{ control: "keys.unfold", text: "Here", done: "click" }])
+  expect(opened).toEqual(["settings/providers"])
+  put('<button data-control="keys.unfold">More</button><button id="other">x</button>')
+  await nextTick()
+  await show()
+  await click("#other")
+  expect(step.value).toBeNull()
+  expect(find("point-note")).toBeNull()
+})
+
+it("takes no guide with a control that no page has", () => {
+  expect(
+    point([
+      { control: "keys.unfold", text: "a", done: "click" },
+      { control: "nowhere", text: "b", done: "next" },
+    ]),
+  ).toBe(false)
+  expect(step.value).toBeNull()
+})

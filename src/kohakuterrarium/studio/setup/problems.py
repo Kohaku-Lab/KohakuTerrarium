@@ -85,7 +85,10 @@ class SetupProblem(Exception):
 
 
 def action(name: str, **extra: Any) -> dict[str, Any]:
-    """An action by its id with what a screen needs to carry it out."""
+    """An action by its id with what a screen needs to carry it out.
+
+    ``says`` names another text for its label.
+    """
     return {"id": name, **extra}
 
 
@@ -273,8 +276,8 @@ def _explained(name: str) -> dict[str, Any]:
 
 def _action_view(entry: dict[str, Any], lang: str) -> dict[str, Any]:
     values = entry.get("values", {})
-    shown = {key: value for key, value in entry.items() if key not in ("explain",)}
-    shown["label"] = text(f"action.{entry['id']}", lang, **values)
+    shown = {k: v for k, v in entry.items() if k not in ("explain", "says")}
+    shown["label"] = text(f"action.{entry.get('says', entry['id'])}", lang, **values)
     if key := entry.get("explain"):
         shown["text"] = text(key, lang)
     return shown

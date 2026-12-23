@@ -224,6 +224,7 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
+kt setup --source server --url https://api.example.com/v1 --key-env EXAMPLE_KEY [--api anthropic]
 kt setup --source codex-cli
 kt setup --approvals free
 kt setup --tutorial
@@ -238,7 +239,10 @@ kt setup --check [--json]
 - `--provider`: the company of the key.
 - `--key-env NAME`: the variable that holds the key. `key` copies it into KT;
   `env` uses the variable each time and copies nothing.
-- `--url`: address of an OpenAI-compatible server.
+- `--url`: address of a model server or of a provider that is not in the list; its
+  key comes from `--key-env`.
+- `--api`: the kind of API behind `--url`: `openai` (chat completions), `responses`
+  or `anthropic`. Without it the address decides, `openai` for most.
 - `--model`: the model to use. Needed when a server offers several.
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.

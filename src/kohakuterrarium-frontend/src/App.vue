@@ -16,6 +16,7 @@
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
+    <PointLayer v-if="step" />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
@@ -28,6 +29,7 @@
 import { onBeforeUnmount, ref, watch } from "vue"
 
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
+import { step } from "@/features/pointing/pointing"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
@@ -79,6 +81,7 @@ const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRe
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
 const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
+const PointLayer = lazyView(() => import("@/features/pointing/PointLayer.vue"), { quiet: true })
 const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
 
 // The place of the app that its address named when it was opened.
