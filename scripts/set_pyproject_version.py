@@ -1,6 +1,7 @@
 """Read, compute and stamp the version fields in ``pyproject.toml``.
 
-``[project] version`` is the single source of truth. The nightly workflow asks
+``[project] version`` is the single source of truth; ``__version__`` of the
+package is stamped with it. The nightly workflow asks
 this script for the version rather than composing one inline, which is how a
 build ends up claiming a version unrelated to the tree it was cut from.
 
@@ -22,7 +23,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 
+INIT_PY = Path("src/kohakuterrarium/__init__.py")
+
 VERSION_LINE = re.compile(r'^version = "([^"]*)"', re.MULTILINE)
+INIT_LINE = re.compile(r'^__version__ = "[^"]*"', re.MULTILINE)
 CORE = re.compile(r"^(\d+)\.(\d+)\.(\d+)")
 NIGHTLY = re.compile(r"^(\d+)\.(\d+)\.(\d+)\.dev(\d{8})$")
 RELEASE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
@@ -116,13 +120,20 @@ def patch_android(version: str) -> str:
 
 
 def patch(version: str) -> None:
-    """Rewrite every authoritative top-level version field in pyproject.toml."""
+    """Rewrite the version fields in pyproject.toml and the package's ``__version__``."""
+    init = PYPROJECT.parent / INIT_PY
+    source, stamped = INIT_LINE.subn(
+        f'__version__ = "{version}"', init.read_text(encoding="utf-8")
+    )
+    if stamped != 1:
+        raise SystemExit(f"expected 1 __version__ line, matched {stamped}")
     text = PYPROJECT.read_text(encoding="utf-8")
     # Project packaging and Briefcase each read their own top-level version field.
     updated, count = VERSION_LINE.subn(f'version = "{version}"', text)
     if count == 0:
         raise SystemExit("no ``version = ...`` line matched in pyproject.toml")
     PYPROJECT.write_text(updated, encoding="utf-8")
+    init.write_text(source, encoding="utf-8")
     print(f"[set_pyproject_version] patched {count} version line(s) -> {version}")
 
 
