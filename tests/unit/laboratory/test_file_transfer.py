@@ -18,10 +18,8 @@ from aiofiles.base import AiofilesContextManager
 from aiofiles.threadpool.binary import AsyncBufferedReader
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
-from kohakuterrarium.laboratory.adapters.terrarium.files import (
-    STREAM_CHUNK_BYTES,
-    TerrariumFilesAdapter,
-)
+from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
+from kohakuterrarium.laboratory.file_limits import STREAM_CHUNK_BYTES
 from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_file,

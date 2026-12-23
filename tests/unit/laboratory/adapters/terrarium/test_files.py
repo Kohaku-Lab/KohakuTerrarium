@@ -12,7 +12,6 @@ from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.terrarium import file_mutations
 from kohakuterrarium.laboratory.adapters.terrarium import files as mod
 from kohakuterrarium.laboratory.adapters.terrarium.files import (
-    MAX_ONESHOT_BYTES,
     TerrariumFilesAdapter,
     _b64encode,
     _decode_wire_bytes,
@@ -22,6 +21,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.files import (
     _unpack_bundle_entry,
 )
 from kohakuterrarium.laboratory.adapters.file_scopes import ScopeError, resolve_in_scope
+from kohakuterrarium.laboratory.file_limits import MAX_ONESHOT_BYTES
 from kohakuterrarium.session.occupancy import family
 from tests.unit.laboratory.file_mutation_enrollment_helpers import assert_idle
 
