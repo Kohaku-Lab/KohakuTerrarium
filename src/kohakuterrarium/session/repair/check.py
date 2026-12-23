@@ -6,6 +6,7 @@ from contextlib import closing
 from pathlib import Path
 
 from kohakuterrarium.session.files import version_in_name
+from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.repair.mark import FileMark, file_mark
 from kohakuterrarium.session.vault.read import wal_path
 
@@ -43,8 +44,11 @@ def looks_broken(path: Path) -> bool:
     """Whether the start and the length of a file show that it is not whole.
 
     Reads the header only. A file with write-ahead data is not judged, nor is
-    an empty one that a new session may be about to fill.
+    an empty one that a new session may be about to fill, nor one that a store of
+    this process has open.
     """
+    if live_store_for(path) is not None:
+        return False
     try:
         size = path.stat().st_size
         wal = wal_path(path)

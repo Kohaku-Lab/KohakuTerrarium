@@ -7,6 +7,15 @@ import pytest
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size, shrink_pages
+from tests.helpers.other_process import run_elsewhere
+
+IMPORT = """
+import sys
+from pathlib import Path
+from kohakuterrarium.session.vault.pages import page_size, shrink_pages
+"""
+SHRINK = IMPORT + "shrink_pages(Path(sys.argv[1]))"
+SIZE = IMPORT + "print(page_size(Path(sys.argv[1])))"
 
 
 def _vault(path, size):
@@ -52,8 +61,8 @@ def test_a_file_in_use_is_left_alone(tmp_path):
     path = _filled(tmp_path / "v.db", 32768)
     with closing(_vault(path, 32768)) as user:
         user["mine"] = 1
-        shrink_pages(path)
-        assert page_size(path) == 32768
+        run_elsewhere(SHRINK, path)
+        assert int(run_elsewhere(SIZE, path)) == 32768
         user["mine"] = 2
         assert user["mine"] == 2
     shrink_pages(path)
