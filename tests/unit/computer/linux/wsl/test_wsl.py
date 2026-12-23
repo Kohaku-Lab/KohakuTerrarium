@@ -7,6 +7,7 @@ import tarfile
 import pytest
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
+from kohakuterrarium.computer.linux.wsl import command as command_module
 from kohakuterrarium.computer.linux.wsl import distribution as distribution_module
 from kohakuterrarium.computer.linux.wsl import place as place_module
 from kohakuterrarium.computer.linux.wsl.command import WslError, inside
@@ -84,7 +85,8 @@ def fake(monkeypatch, tmp_path):
     for module in (place_module, distribution_module):
         monkeypatch.setattr(module, "wsl", fake.wsl)
         monkeypatch.setattr(module, "run_inside", fake.run_inside)
-    monkeypatch.setattr(place_module, "wsl_program", lambda: "wsl.exe")
+    for module in (place_module, command_module):
+        monkeypatch.setattr(module, "wsl_program", lambda: "wsl.exe")
     monkeypatch.setattr(FakeRunning, "started", [])
     monkeypatch.setattr(FakeRunning, "alive", True)
     monkeypatch.setattr(place_module, "_Running", FakeRunning)

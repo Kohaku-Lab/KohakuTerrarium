@@ -94,7 +94,7 @@ class _Switched(BasePlugin):
     def get_tool_visibility(self, context):
         if self.chosen:
             return None
-        return ToolVisibility(hidden_tools=frozenset({"show_app"}))
+        return ToolVisibility(hidden_tools=frozenset({"canvas"}))
 
     def get_prompt_content(self, context):
         return "SWITCHED-SECTION" if self.chosen else None
