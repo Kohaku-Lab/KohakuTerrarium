@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-4 text-xs text-warm-700 dark:text-warm-200" data-test="invite-panel">
-    <p class="text-warm-500 leading-relaxed">{{ t(sessionId ? "guests.intro" : "symbionts.intro") }}</p>
+    <p class="text-warm-500 dark:text-warm-400 leading-relaxed" data-test="invite-intro">{{ t(sessionId ? "guests.intro" : "symbionts.intro") }}</p>
 
     <fieldset v-if="kinds.length > 1" class="flex flex-col gap-1.5 border-none p-0 m-0 min-w-0">
       <legend class="pb-1 font-medium text-warm-600 dark:text-warm-300">{{ t("guests.rights") }}</legend>

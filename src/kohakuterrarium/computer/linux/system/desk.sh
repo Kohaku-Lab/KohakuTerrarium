@@ -79,7 +79,8 @@ start)
     mkdir -p "$DESK/upper" "$DESK/work" "$DESK/root"
     [ -e "$DESK/name" ] || printf '%s' "$NAME" > "$DESK/name"
     exec 9> "$DESK/lock"
-    flock -n 9 || exit 0
+    # whoever asks if the desk runs holds the lock for a moment
+    flock -w 2 9 || exit 0
     mkdir -p /run/kt-desks
     rm -f "$NUMBER"
     set -- --mount --pid --fork --kill-child --ipc --uts

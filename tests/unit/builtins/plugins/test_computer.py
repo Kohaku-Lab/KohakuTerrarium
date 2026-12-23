@@ -107,6 +107,17 @@ async def test_a_saved_session_keeps_its_desk_and_an_unsaved_one_does_not(
         await places["desk.one"].remove("alice@saved-1")
 
 
+async def test_a_lost_desk_of_an_unsaved_session_is_removed_too(places, tmp_path):
+    save_settings({"places": ["desk.one"]})
+    plugin = ComputerPlugin()
+    await plugin.on_load(context(tmp_path, session_id=""))
+    await plugin.session().look()
+    (desktop,) = places["desk.one"].desktops.values()
+    desktop.lost = True
+    await plugin.on_agent_stop()
+    assert places["desk.one"].desktops == {}
+
+
 async def test_a_new_answer_of_the_model_raises_the_round(plugin):
     save_settings({"places": ["desk.one"]})
     session = plugin.session()

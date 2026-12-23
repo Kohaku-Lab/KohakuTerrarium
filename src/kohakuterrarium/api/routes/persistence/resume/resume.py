@@ -57,6 +57,7 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ask_for_legacy_folder,
     limit_resume,
 )
+from kohakuterrarium.api.routes.persistence.resume.opening import when_open
 from kohakuterrarium.api.routes.persistence.resume.remote import (
     RemoteMirrorRollbackError,
     persist_remote_workspace_meta as _persist_remote_workspace_meta,
@@ -153,6 +154,21 @@ async def preflight_resume(
             status_code=422,
             detail="pwd and workspace_overrides are mutually exclusive",
         )
+    return await when_open(
+        lambda: _preflight(
+            session_name, req, folders, service_factory, metadata_reader, work
+        )
+    )
+
+
+async def _preflight(
+    session_name: str,
+    req: WorkspacePreflightRequest | None,
+    folders: SessionFolders,
+    service_factory: Callable[[], TerrariumService],
+    metadata_reader: MetadataReader | None,
+    work: WorkFolders,
+) -> dict[str, Any]:
     path, session_dir = await read_local_preflight(folders.locate, session_name)
     if path is None:
         raise HTTPException(status_code=404, detail="Session not found")
@@ -284,26 +300,22 @@ async def resume_session(
             status_code=422,
             detail="pwd and workspace_overrides are mutually exclusive",
         )
-    path, session_dir = await asyncio.to_thread(folders.locate, session_name)
-    if path is None:
-        raise HTTPException(
-            status_code=404, detail=f"Session {session_name!r} not found"
-        )
-    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
-    key = await asyncio.to_thread(session_coordination_key, path, session_dir)
+    path, session_dir, key = await when_open(lambda: _locate(folders, session_name))
     intent = _resume_intent(body)
     try:
         flight = resume_coordinator.start(
             key,
-            lambda: _resume_session(
-                session_name,
-                request,
-                body,
-                path,
-                session_dir,
-                service_factory,
-                work,
-                present,
+            lambda: when_open(
+                lambda: _resume_session(
+                    session_name,
+                    request,
+                    body,
+                    path,
+                    session_dir,
+                    service_factory,
+                    work,
+                    present,
+                )
             ),
             intent=intent,
         )
@@ -314,6 +326,18 @@ async def resume_session(
     if wait:
         return await asyncio.shield(flight.task)
     return await answer_operation(flight)
+
+
+async def _locate(folders: SessionFolders, session_name: str) -> tuple[Path, Path, str]:
+    """The file to resume, its session folder and the key its resumes share."""
+    path, session_dir = await asyncio.to_thread(folders.locate, session_name)
+    if path is None:
+        raise HTTPException(
+            status_code=404, detail=f"Session {session_name!r} not found"
+        )
+    path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    key = await asyncio.to_thread(session_coordination_key, path, session_dir)
+    return path, session_dir, key
 
 
 async def _resume_session(

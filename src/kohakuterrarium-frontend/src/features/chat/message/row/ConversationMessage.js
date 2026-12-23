@@ -4,6 +4,7 @@ import "./conversation-message.css"
 import TextPart from "./ConversationTextPart"
 
 import { triggerRenderers } from "@/ext/kinds/renderers.js"
+import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
 import { skippedReason } from "@/features/chat/message/compaction"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
@@ -359,9 +360,11 @@ export default defineComponent({
         content = h("section", { class: "kt-conversation-banner is-compact" }, [
           h(
             "strong",
-            message.content
-              ? t("chat.row.triggeredBy", { name: message.content })
-              : t("chat.row.triggered"),
+            message.triggerName === RESTARTED
+              ? t("chat.row.serverRestarted")
+              : message.content
+                ? t("chat.row.triggeredBy", { name: message.content })
+                : t("chat.row.triggered"),
           ),
           renderer
             ? h(renderer.component, { event: message })

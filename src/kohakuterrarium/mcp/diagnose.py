@@ -20,10 +20,12 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-try:
-    import truststore
-except ImportError:
-    truststore = None
+truststore = None
+if sys.platform == "darwin":
+    try:
+        import truststore
+    except ImportError:
+        pass
 
 from kohakuterrarium import mcp
 from kohakuterrarium.errors import (
