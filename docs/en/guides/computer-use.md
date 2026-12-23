@@ -48,6 +48,10 @@ files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
 
+On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
+Only what holds up the place itself stays closed: it is not root on the phone, and a
+Docker or WSL desktop cannot mount drives or create devices.
+
 ### Android phones
 
 An installed Android SDK is used if it has the emulator, `adb` and the Android 16
