@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 import { LANGUAGES } from "@/utils/i18n/languages"
 import { loadLocale, messages, sessionMessages } from "@/utils/i18n/locales"
 import english from "virtual:kt-texts/session/en"
+import settingsEnglish from "virtual:kt-texts/settings/en"
 
 const SOURCES = import.meta.glob(["/src/**/*.{vue,js}", "!/src/**/*.test.js"], {
   query: "?raw",
@@ -49,4 +50,16 @@ it("has every text the code asks for", () => {
       .map((key) => `${path}: ${key}`),
   )
   expect(missing).toEqual([])
+})
+
+it("shows the texts of Settings only in parts that load them", () => {
+  const LOADS = /^\/src\/(?:components\/settings\/|utils\/i18n\/|stores\/remoteAccess\.js)/
+  const keys = Object.keys(settingsEnglish)
+  expect(keys.length).toBeGreaterThan(50)
+  const elsewhere = Object.entries(SOURCES).flatMap(([path, text]) =>
+    LOADS.test(path)
+      ? []
+      : keys.filter((key) => text.includes(`"${key}"`)).map((key) => `${path}: ${key}`),
+  )
+  expect(elsewhere).toEqual([])
 })

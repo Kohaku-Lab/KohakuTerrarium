@@ -1,21 +1,10 @@
 import { useClusterStore } from "@/stores/cluster"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
+import { registerInlineSettingsSections } from "@/stores/settingsSectionRegistry"
 import { hasDesktopHost } from "@/utils/hostBridge"
 
-export const EXTENSIONS_GROUP = "extensions"
-
-/** Groups the built-in sections are filed under, in nav order. */
-export const BUILTIN_GROUPS = [
-  { id: "general", labelKey: "settings.group.general", order: 10 },
-  { id: "ai", labelKey: "settings.group.ai", order: 20 },
-  { id: "agents", labelKey: "settings.group.agents", order: 30 },
-  { id: "account", labelKey: "settings.group.account", order: 40 },
-  { id: "system", labelKey: "settings.group.system", order: 50 },
-  { id: EXTENSIONS_GROUP, labelKey: "settings.group.extensions", order: 90 },
-]
-
 /** Built-in sections; SettingsPage renders each by id. Icon classes live here so the icon scan sees them. */
-export const BUILTIN_SECTIONS = [
+const BUILTIN_SECTIONS = [
   {
     id: "appearance",
     labelKey: "settings.section.appearance",
@@ -141,3 +130,7 @@ export const BUILTIN_SECTIONS = [
     width: "wide",
   },
 ]
+
+/** Put the built-in sections into the registry. Idempotent. */
+export const registerBuiltinSettingsSections = () =>
+  registerInlineSettingsSections(BUILTIN_SECTIONS)

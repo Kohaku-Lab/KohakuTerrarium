@@ -19,6 +19,7 @@ const RETRIES = 3
 const IDLE_TIMEOUT_MS = 2000
 
 const views = []
+const Nothing = () => null
 
 /** `part` inside the view's own `frame`, which is left the way the view is: by its `close` and `back`. */
 const framed = (part, frame, frameProps) =>
@@ -34,16 +35,20 @@ const framed = (part, frame, frameProps) =>
 
 /**
  * @param {() => Promise<{default: object}>} loader  dynamic import of the component
- * @param {{prefetch?: boolean | (() => boolean), frame?: object, frameProps?: object}} [opts]  whether `prefetchViews`
+ * @param {{prefetch?: boolean | (() => boolean), quiet?: boolean, frame?: object, frameProps?: object}} [opts]  whether `prefetchViews`
  *   loads it, asked at that time; `false` for a large library few pages open. `frame` is the page
- *   or sheet the view brings along, drawn around what stands in for it
+ *   or sheet the view brings along, drawn around what stands in for it. `quiet` draws nothing in
+ *   its place, for a part that is mostly invisible
  */
-export function lazyView(loader, { prefetch = true, frame = null, frameProps = {} } = {}) {
+export function lazyView(
+  loader,
+  { prefetch = true, quiet = false, frame = null, frameProps = {} } = {},
+) {
   const view = defineAsyncComponent({
     loader: async () => (await loader()).default,
     delay: LOADING_AFTER_MS,
-    loadingComponent: framed(LoadingPart, frame, frameProps),
-    errorComponent: framed(MissingPart, frame, frameProps),
+    loadingComponent: quiet ? Nothing : framed(LoadingPart, frame, frameProps),
+    errorComponent: quiet ? Nothing : framed(MissingPart, frame, frameProps),
     async onError(error, retry, fail, attempts) {
       if ((await partFailed()) || attempts > RETRIES) fail(error)
       else setTimeout(retry, RETRY_MS * attempts)
