@@ -27,7 +27,7 @@
         <FullBadge :creature="c" class="ml-auto" />
       </div>
       <div v-if="lod === 'near'" class="flex items-center gap-1 min-w-0 text-[10px] font-mono">
-        <span v-if="c.subagents.length" class="px-1 rounded bg-taaffeite/12 text-taaffeite" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
+        <span v-if="c.subagents.length" class="px-1 rounded bg-taaffeite/12 text-taaffeite-shadow dark:text-taaffeite-light" :title="c.subagents.join(', ')">◇ {{ t("graph.node.subagentCount", { count: c.subagents.length }) }}</span>
         <span class="px-1 rounded bg-warm-100 dark:bg-warm-800 text-warm-500" :title="t('graph.node.tools')">{{ t("graph.node.toolCount", { count: c.tools }) }}</span>
       </div>
     </div>

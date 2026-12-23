@@ -120,6 +120,44 @@ KohakuTerrarium on the host"。所以更新时先更新主机。`GET
 /api/lab/status` 会给出主机和每个已连接工作节点的 `lab_version` 与
 `kt_version`。
 
+## 登录时启动工作节点
+
+在 Windows 和 macOS 上，工作节点可以在你每次登录那台电脑时自己连回来。没有打开
+之前它是关着的。打开的方式有三种：
+
+- 设置 → **站点**：每台已连接的机器有一个开关。
+- **启动客户端…** 窗口：勾选之后会写出下面的命令。
+- 在工作节点的电脑上：
+
+```bash
+kt service install --client --name gpu1 --host-url ws://192.168.1.10:8100 --host-token <token>
+kt service status --client
+kt service uninstall --client --name gpu1
+```
+
+`install` 会立刻在后台启动工作节点。`uninstall` 会结束它，并保留它的文件夹。设置
+里的开关只改变下次登录时的行为，运行中的工作节点会继续。
+
+- 需要登录：电脑重启后，在你登录之前工作节点不会在线。不需要管理员权限。
+- 地址、token 和名称保存在工作节点文件夹的 `client.yaml`。系统的启动项和运行中
+  工作节点的命令行里都没有 token。在 macOS 上只有你能读这个文件；在 Windows 上它的访问权限和所在
+  文件夹相同。
+- 文件夹是 `~/.kohakuterrarium`；同一台电脑的另一个工作节点用
+  `~/.kohakuterrarium-workers/<名称>`。加上 `--home-dir` 时，是那个文件夹下面以
+  工作节点名称命名的文件夹。
+- 输出写到文件夹里的 `at-login/worker.log`。失败或被主机拒绝时，5 秒后重新启动，
+  之后每次等待加倍，最长 10 分钟。
+- 更新 KohakuTerrarium 之后会启动新版本。当初安装用的 Python 不见时，`status` 和
+  设置页会说出来；重新安装一次即可。
+- 轮换配对 token 时，已连接且会在登录时启动的工作节点会拿到新的。其他的请用新
+  token 再运行一次 `install`。你自己指定给主机的 token 在主机重启后会再次生效，
+  所以轮换出来的不会传给它们。
+
+Windows 把启动项保存在你用户的 `Run` 注册表项，也可以在“启动应用”列表里关掉它；
+macOS 保存在 `~/Library/LaunchAgents`。在 macOS 的“登录项”里关掉也有效，但
+`status` 和设置页仍会显示为开启。在 Linux 上，同一条命令会安装
+[systemd unit](deployment-systemd.md)，需要 root，并随电脑启动工作节点。
+
 ## 机器之间的加密
 
 主机的端口本身没有加密。两台电脑之间用 `ws://` 时，中间网络上的其他

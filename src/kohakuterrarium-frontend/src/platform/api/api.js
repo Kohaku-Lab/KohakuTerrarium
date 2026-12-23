@@ -1802,6 +1802,15 @@ export const labAPI = {
     const { data } = await api.get("/lab/clients/blocklist")
     return data
   },
+  /** Which workers join again when their user logs in: `{workers: {name: {supported, on, gone}}}`. */
+  async startsAtLogin() {
+    const { data } = await api.get("/lab/clients/at-login")
+    return data
+  },
+  async setStartAtLogin(nodeId, on) {
+    const { data } = await api.put(`/lab/clients/${encodeURIComponent(nodeId)}/at-login`, { on })
+    return data
+  },
   async rotatePairingToken() {
     const { data } = await api.post("/lab/pairing-tokens/rotate")
     return data

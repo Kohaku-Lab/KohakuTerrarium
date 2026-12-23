@@ -23,6 +23,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteTriggers,
     RemoteWidgets,
 )
+from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.host_api import is_loopback
@@ -416,6 +417,10 @@ class RemoteEngine:
 
     def __init__(self, session: "RemoteSession"):
         self.session = session
+
+    @property
+    def moved(self) -> dict[str, Moved]:
+        return self.session.moved
 
     @property
     def remote_drives(self) -> RemoteDrives:

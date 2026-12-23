@@ -2,13 +2,16 @@
 
 from typing import Any
 
-from kohakuterrarium.studio.setup.texts import en, zh_cn, zh_tw
+from kohakuterrarium.studio.setup.texts import de, en, ja, ko, zh_cn, zh_tw
 from kohakuterrarium.utils.language import closest, system_locale
 
 LANGUAGES: dict[str, dict[str, str]] = {
     "en": en.TEXTS,
     "zh-CN": zh_cn.TEXTS,
     "zh-TW": zh_tw.TEXTS,
+    "ja": ja.TEXTS,
+    "ko": ko.TEXTS,
+    "de": de.TEXTS,
 }
 
 

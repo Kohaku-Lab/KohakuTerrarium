@@ -97,6 +97,10 @@ In the installed desktop app, closing the window leaves KT in the tray as long a
 lives there. The setup also offers to start KT with the computer; later that is
 **Start at login** in [Settings → Desktop](desktop-app.md#tray-and-attention).
 
+With `kt app`, closing the window leaves KT running without a tray icon. Open it again
+with `kt app`, end it with **Quit KT** in the settings of the Gem or with
+`kt app --quit`.
+
 ## In Discord
 
 A Gem can be reached from Discord, through a bot that is yours. Discord

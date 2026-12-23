@@ -354,6 +354,11 @@ export default {
   "settings.desktop.summonUnavailable": "无法使用该快捷键，可能已被其他应用占用。",
   "settings.desktop.trayTitle": "在托盘中继续运行",
   "settings.desktop.trayGem": "这里住着一只 Gem，所以就算关掉这个开关，KT 也会留在托盘。",
+  "settings.desktop.stayTitle": "这里住着一只 Gem",
+  "settings.desktop.stayHint":
+    "关闭窗口后 KT 会继续运行。退出 KT 会停下所有事，包括 Gem，直到你再次打开 KT。",
+  "settings.desktop.stayQuit": "退出 KT",
+  "settings.desktop.stayAsk": "KT 会退出，这里的 Gem 会睡到你再次打开 KT。要退出吗？",
   "settings.desktop.trayHint":
     "关闭窗口时只隐藏而不退出，生物会继续工作。托盘图标会显示等待你处理的内容；请从托盘菜单退出。",
   "settings.desktop.updateTitle": "应用更新",
@@ -584,6 +589,8 @@ export default {
   "chat.file.noData": "这个文件没有可显示的数据。",
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
+  "app.errorAtLine": "第 {line} 行：{message}",
+  "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.sent": "应用已发送：{name}",
   "app.openLinkTitle": "打开应用中的链接？",

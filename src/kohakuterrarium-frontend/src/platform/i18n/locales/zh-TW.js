@@ -355,6 +355,11 @@ export default {
   "settings.desktop.summonUnavailable": "無法使用該快速鍵，可能已被其他應用程式佔用。",
   "settings.desktop.trayTitle": "在系統匣中持續執行",
   "settings.desktop.trayGem": "這裡住著一隻 Gem，所以就算關掉這個開關，KT 也會留在系統匣。",
+  "settings.desktop.stayTitle": "這裡住著一隻 Gem",
+  "settings.desktop.stayHint":
+    "關閉視窗後 KT 會繼續執行。結束 KT 會停下所有事，包括 Gem，直到你再次打開 KT。",
+  "settings.desktop.stayQuit": "結束 KT",
+  "settings.desktop.stayAsk": "KT 會結束，這裡的 Gem 會睡到你再次打開 KT。要結束嗎？",
   "settings.desktop.trayHint":
     "關閉視窗時只會隱藏而不結束，生物會繼續工作。系統匣圖示會顯示等待你處理的項目；請從系統匣選單結束。",
   "settings.desktop.updateTitle": "應用程式更新",
@@ -586,6 +591,8 @@ export default {
   "chat.file.noData": "這個檔案沒有可顯示的資料。",
   "app.loading": "正在載入應用程式…",
   "app.scriptError": "應用程式發生錯誤：{error}",
+  "app.errorAtLine": "第 {line} 行：{message}",
+  "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
   "app.sent": "應用程式已送出：{name}",
   "app.openLinkTitle": "開啟應用程式中的連結？",

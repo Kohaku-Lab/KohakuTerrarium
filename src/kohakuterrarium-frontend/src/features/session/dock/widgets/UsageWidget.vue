@@ -21,7 +21,7 @@
         <span class="font-mono text-[10px] text-warm-400 w-9 text-right">{{ r.pct }}%</span>
       </div>
       <div class="h-1 rounded-full bg-warm-100 dark:bg-warm-800 overflow-hidden">
-        <div class="h-full rounded-full" :class="r.sub ? 'bg-taaffeite/60' : 'bg-iolite/60'" :style="{ width: `${r.pct}%` }" />
+        <div class="h-full rounded-full" :class="r.sub ? 'bg-taaffeite/60' : 'bg-iolite-mark opacity-75'" :style="{ width: `${r.pct}%` }" />
       </div>
     </div>
   </div>

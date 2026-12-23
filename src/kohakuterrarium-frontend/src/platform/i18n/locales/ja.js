@@ -266,6 +266,12 @@ export default {
   "settings.desktop.trayTitle": "トレイで実行を続ける",
   "settings.desktop.trayGem":
     "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
+  "settings.desktop.stayTitle": "ここには Gem が住んでいます",
+  "settings.desktop.stayHint":
+    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gem も含めてすべて止まります。",
+  "settings.desktop.stayQuit": "KT を終了",
+  "settings.desktop.stayAsk":
+    "KT は終了し、次に KT を開くまでここの Gem は眠ります。終了しますか？",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",
@@ -517,6 +523,8 @@ export default {
   "chat.file.noData": "このファイルには表示するデータがありません。",
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
+  "app.errorAtLine": "{line} 行目: {message}",
+  "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.sent": "アプリが送信: {name}",
   "app.openLinkTitle": "アプリのリンクを開きますか？",

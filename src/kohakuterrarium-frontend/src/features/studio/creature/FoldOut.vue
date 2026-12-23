@@ -6,7 +6,7 @@
       <span class="flex-1 text-sm font-medium text-warm-800 dark:text-warm-200">
         {{ title }}
       </span>
-      <span v-if="count != null" class="text-[11px] text-warm-500 dark:text-warm-500 tabular-nums"> ({{ count }}) </span>
+      <span v-if="count != null" class="text-[11px] text-warm-500 tabular-nums"> ({{ count }}) </span>
     </button>
     <div v-if="open" class="px-4 pb-3 pt-1">
       <slot />

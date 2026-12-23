@@ -41,6 +41,16 @@ class ParserState(Enum):
     IN_SELF_CLOSING = auto()
 
 
+_INSIDE = frozenset(
+    {
+        ParserState.IN_BLOCK,
+        ParserState.MAYBE_CLOSE,
+        ParserState.IN_CLOSE_NAME,
+        ParserState.EXPECT_CLOSE_SLASH,
+    }
+)
+
+
 class StreamParser:
     """Convert streamed bracket, XML, or custom blocks into parse events.
 
@@ -393,12 +403,7 @@ class StreamParser:
         name = self.current_name
         content = self.block_buffer
 
-        if self._fmt.arg_style == "inline" and self.inline_args:
-            args = dict(self.inline_args)
-            body = content.strip()
-        else:
-            args, body = self._parse_block_content(content)
-
+        args, body = self._split_block(content)
         raw = self._build_raw(name, args, body)
 
         # Output tags take precedence over registries with overlapping names.
@@ -408,12 +413,7 @@ class StreamParser:
             logger.debug("Parsed output block", target=output_target)
 
         elif is_tool_tag(name, self.config.known_tools):
-            tool_args = {**args}
-            if body:
-                content_arg = self.config.content_arg_map.get(name, "content")
-                # Explicit arguments take precedence over block body content.
-                if content_arg not in tool_args:
-                    tool_args[content_arg] = body
+            tool_args = self._tool_arguments(name, args, body)
             events.append(ToolCallEvent(name=name, args=tool_args, raw=raw))
             logger.debug("Parsed tool call", tool_name=name)
 
@@ -443,6 +443,36 @@ class StreamParser:
         self.state = ParserState.NORMAL
 
         return events
+
+    def open_tool(self) -> tuple[str, int]:
+        """The tool whose block is still open and the size of the block, else ``("", 0)``."""
+        name = self.current_name
+        outputs = self.config.known_outputs
+        if (
+            self.state not in _INSIDE
+            or is_output_tag(name, outputs)[0]
+            or not is_tool_tag(name, self.config.known_tools)
+        ):
+            return "", 0
+        return name, len(self.block_buffer)
+
+    def open_arguments(self) -> dict[str, str]:
+        """The arguments of the open tool block as far as they are written."""
+        args, body = self._split_block(self.block_buffer)
+        return self._tool_arguments(self.current_name, args, body)
+
+    def _split_block(self, content: str) -> tuple[dict[str, str], str]:
+        if self._fmt.arg_style == "inline" and self.inline_args:
+            return dict(self.inline_args), content.strip()
+        return self._parse_block_content(content)
+
+    def _tool_arguments(
+        self, name: str, args: dict[str, str], body: str
+    ) -> dict[str, str]:
+        """``args`` with the body; explicit arguments take precedence over it."""
+        if not body:
+            return dict(args)
+        return {self.config.content_arg_map.get(name, "content"): body, **args}
 
     def _parse_block_content(self, content: str) -> tuple[dict[str, str], str]:
         """Split leading argument lines from the remaining block body."""

@@ -1,7 +1,7 @@
 <template>
   <el-dialog v-model="visible" :title="t('cluster.wizard.title')" width="560px">
     <div class="space-y-3 text-[13px]">
-      <p class="text-warm-500 dark:text-warm-400">{{ t("cluster.wizard.description") }}</p>
+      <p class="text-warm-500">{{ t("cluster.wizard.description") }}</p>
 
       <div>
         <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
@@ -17,6 +17,11 @@
       <div>
         <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.workerName") }}</label>
         <el-input v-model="workerName" size="small" placeholder="worker-1" />
+      </div>
+
+      <div>
+        <el-checkbox v-model="atLogin" size="small" data-test="wizard-at-login">{{ t("cluster.login.choose") }}</el-checkbox>
+        <p v-if="atLogin" class="text-[11px] text-warm-400">{{ t("cluster.login.chosen") }}</p>
       </div>
 
       <div class="rounded border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 p-3">
@@ -64,6 +69,7 @@ const visible = computed({
 const hostUrl = ref("")
 const token = ref("")
 const workerName = ref("worker-1")
+const atLogin = ref(false)
 
 async function fillAddress() {
   const page = hosts.activeHost?.url || window.location.href
@@ -83,6 +89,7 @@ const commandText = computed(() => {
   const t1 = token.value || "<paste-token-here>"
   const u = hostUrl.value || "ws://<host>:8100"
   const n = workerName.value || "worker-1"
+  if (atLogin.value) return `kt service install --client --name ${n} --host-url ${u} --host-token ${t1}`
   return `kt client --host ${u} --token ${t1} --name ${n}`
 })
 

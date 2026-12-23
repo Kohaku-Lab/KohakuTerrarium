@@ -236,8 +236,8 @@ export default {
   "settings.prefs.notificationPreviewHint":
     "Systembenachrichtigungen enthalten eine kurze Vorschau des Inhalts.",
   "attention.notify.waitingTitle": "KohakuTerrarium wartet auf Eingabe",
-  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von Ihnen.",
-  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von Ihnen: {summary}",
+  "attention.notify.waitingBody": "{target} wartet auf eine Antwort von dir.",
+  "attention.notify.waitingBodySummary": "{target} wartet auf eine Antwort von dir: {summary}",
   "attention.notify.completedTitle": "KohakuTerrarium hat geantwortet",
   "attention.notify.completedBody": "{target} hat eine neue Antwort bereit.",
   "attention.notify.completedBodySummary": "{target} hat eine neue Antwort bereit: {summary}",
@@ -277,6 +277,12 @@ export default {
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
   "settings.desktop.trayGem":
     "Hier lebt ein Gem, deshalb bleibt KT auch ohne diesen Schalter im Infobereich.",
+  "settings.desktop.stayTitle": "Hier lebt ein Gem",
+  "settings.desktop.stayHint":
+    "KT läuft weiter, wenn du das Fenster schließt. Beenden hält alles an, auch das Gem, bis du KT wieder öffnest.",
+  "settings.desktop.stayQuit": "KT beenden",
+  "settings.desktop.stayAsk":
+    "KT wird beendet und das Gem hier schläft, bis du KT wieder öffnest. Beenden?",
   "settings.desktop.trayHint":
     "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
@@ -938,8 +944,7 @@ export default {
   "chat.file.remote":
     "Das KohakuTerrarium auf der Maschine dieser Kreatur ist zu alt, um ihre Dateien hier zu zeigen. Aktualisiere es dort.",
   "chat.file.away": "Die Maschine, auf der diese Datei liegt, ist gerade nicht verbunden.",
-  "chat.file.notRunning":
-    "Starten Sie diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
+  "chat.file.notRunning": "Starte diese Sitzung, um Dateien aus ihrem Arbeitsverzeichnis zu lesen.",
   "chat.file.invalid": "Das ist kein gültiger Dateipfad.",
   "chat.file.failed": "Die Datei konnte nicht gelesen werden: {error}",
   "chat.file.loading": "Datei wird geladen…",
@@ -952,6 +957,8 @@ export default {
   "chat.file.noData": "Diese Datei enthält keine Daten zum Anzeigen.",
   "app.loading": "App wird geladen…",
   "app.scriptError": "In der App ist ein Fehler aufgetreten: {error}",
+  "app.errorAtLine": "Zeile {line}: {message}",
+  "app.errorTold": "Die Kreatur erfährt davon.",
   "app.dismiss": "Ausblenden",
   "app.sent": "App hat gesendet: {name}",
   "app.openLinkTitle": "Link aus der App öffnen?",

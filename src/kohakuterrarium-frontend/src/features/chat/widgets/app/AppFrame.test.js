@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { ref } from "vue"
 
 vi.mock("@/platform/api/api", () => ({ default: { get: vi.fn() } }))
 
@@ -339,18 +340,40 @@ describe("AppFrame full screen, toolbar and viewport", () => {
     w.unmount()
   })
 
-  it("shows a script error as an overlay the user can dismiss", async () => {
-    const { w, frameEl } = await mountApp()
-    window.dispatchEvent(
-      new MessageEvent("message", {
-        source: frameEl.contentWindow,
-        data: { jsonrpc: "2.0", method: "kt/error", params: { message: "boom" } },
-      }),
-    )
+  it("shows different script errors in one line above the page, which the user can dismiss", async () => {
+    const told = ref(false)
+    const pageErrors = { failed: vi.fn(), told: () => told.value }
+    const { w, frameEl } = await mountApp({ host: { ...host(), pageErrors } })
+    const fail = async (params) => {
+      const data = { jsonrpc: "2.0", method: "kt/error", params }
+      window.dispatchEvent(new MessageEvent("message", { source: frameEl.contentWindow, data }))
+      await flushPromises()
+    }
+    for (let i = 0; i < 3; i++) await fail({ message: "Uncaught boom", line: 4 })
+    const line = w.find('[data-test="app-frame-error"]')
+    expect(line.text()).toContain("line 4: boom")
+    expect(line.element.nextElementSibling.contains(frameEl)).toBe(true)
+    expect(w.find('[data-test="app-frame-error-more"]').exists()).toBe(false)
+    expect(w.find('[data-test="app-frame-error-note"]').exists()).toBe(false)
+    await fail({ message: "then this" })
+    expect(line.text()).toContain("line 4: boom")
+    expect(w.find('[data-test="app-frame-error-more"]').text()).toBe("+1")
+    expect(pageErrors.failed.mock.calls).toHaveLength(4)
+    expect(pageErrors.failed.mock.calls[3]).toEqual([
+      { message: "then this", line: 0, sent: false },
+    ])
+    told.value = true
     await flushPromises()
-    expect(w.find('[data-test="app-frame-error"]').text()).toContain("boom")
+    expect(line.text()).toContain("The creature reads this too.")
+    await w.find('[data-test="app-frame-error-toggle"]').trigger("click")
+    const all = w.findAll('[data-test="app-frame-error-all"] > *').map((one) => one.text())
+    expect(all).toEqual(["then this", "The creature reads this too."])
+    expect(w.find('[data-test="app-frame-error-note"]').exists()).toBe(false)
     await w.find('[data-test="app-frame-error-dismiss"]').trigger("click")
+    await fail({ message: "Uncaught boom", line: 4 })
     expect(w.find('[data-test="app-frame-error"]').exists()).toBe(false)
+    await fail({ message: "something new" })
+    expect(w.find('[data-test="app-frame-error"]').text()).toContain("something new")
     w.unmount()
   })
 })

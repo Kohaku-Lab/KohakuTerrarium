@@ -364,6 +364,11 @@ export default {
     "That shortcut could not be used. Another app may already own it.",
   "settings.desktop.trayTitle": "Keep running in the tray",
   "settings.desktop.trayGem": "A Gem lives here, so KT stays in the tray even with this off.",
+  "settings.desktop.stayTitle": "A Gem lives here",
+  "settings.desktop.stayHint":
+    "KT keeps running when you close the window. Quitting ends everything, the Gem too, until you open KT again.",
+  "settings.desktop.stayQuit": "Quit KT",
+  "settings.desktop.stayAsk": "KT ends and the Gem here sleeps until you open KT again. Quit?",
   "settings.desktop.trayHint":
     "Closing the window hides it instead of quitting, so creatures keep working. The tray icon shows what is waiting for you; use its menu to quit.",
   "settings.desktop.updateTitle": "App updates",
@@ -604,6 +609,8 @@ export default {
   "chat.file.noData": "This file has no data to show.",
   "app.loading": "Loading app…",
   "app.scriptError": "The app hit an error: {error}",
+  "app.errorAtLine": "line {line}: {message}",
+  "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
   "app.sent": "App sent: {name}",
   "app.openLinkTitle": "Open link from the app?",

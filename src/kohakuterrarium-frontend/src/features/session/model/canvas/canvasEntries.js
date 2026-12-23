@@ -1,11 +1,11 @@
 /**
- * What the canvas lists: the session's pearls, then what the open conversation
+ * What the canvas lists: what creatures write now, the session's pearls, then what the open conversation
  * put there without a record (inline UI, widgets, all of it when no session keeps it).
  */
 
 import { artifactIcon } from "@/features/session/model/widgets/widgetData"
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
-import { localKey } from "@/features/canvas/store/pearls"
+import { draftKey, localKey } from "@/features/canvas/store/pearls"
 
 const APP_RENDERER = "kt.app"
 
@@ -34,8 +34,19 @@ function isRecorded(item, { pearls, pictures, recorded, widget }) {
   return message?.renderer === APP_RENDERER && !!message.spec?.document_url
 }
 
-/** `[{key, name, icon, pearl | local}]`, pearls first and newest first in each part. */
-export function canvasEntries({ pearls = [], locals = [], recorded = false, widget = () => null }) {
+/**
+ * `[{key, name, icon, pearl | draft | local}]`: drafts, pearls and the others, newest
+ * first in each part. `drafts` is `[{creature, draft}]`; a new version of a pearl
+ * takes its kind and title from it.
+ */
+export function canvasEntries({
+  drafts = [],
+  pearls = [],
+  locals = [],
+  recorded = false,
+  widget = () => null,
+  untitled = "",
+}) {
   const pictures = new Set(
     pearls
       .filter((pearl) => pearl.kind === "image")
@@ -44,6 +55,18 @@ export function canvasEntries({ pearls = [], locals = [], recorded = false, widg
   const context = { pearls, pictures, recorded, widget }
   const byTime = [...pearls].sort((a, b) => (b.latest.made_at || 0) - (a.latest.made_at || 0))
   return [
+    ...drafts.map(({ creature, draft }) => {
+      const pearl = pearls.find((one) => one.creature === creature && one.pearl_id === draft.pearl)
+      const kind = draft.kind || pearl?.kind || "code"
+      const title = draft.title || pearl?.title || ""
+      return {
+        key: draftKey(creature),
+        name: title || untitled,
+        icon: pearlIcon(kind),
+        creature,
+        draft: { ...draft, kind, title },
+      }
+    }),
     ...byTime.map((pearl) => ({
       key: pearl.key,
       name: pearl.title,

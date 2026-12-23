@@ -393,7 +393,6 @@ async def _run(
         )
         if store is not None:
             run_end.ready(engine, graph_id)
-        waiting = False
 
         try:
             if task is not None:
@@ -420,7 +419,7 @@ async def _run(
                     surface="ktui",
                     creature_id=focus_creature_id,
                 )
-                waiting = await run_engine_with_ktui(engine, focus_creature_id, store)
+                await run_engine_with_ktui(engine, focus_creature_id, store)
             elif io_mode == "tui":
                 from kohakuterrarium.terrarium.engine.cli.tui import run_engine_with_tui
 
@@ -446,7 +445,7 @@ async def _run(
                     await asyncio.sleep(1)
         finally:
             if store is not None:
-                removable = session == "__auto__" and not waiting
+                removable = session == "__auto__"
                 await run_end.leave(engine, graph_id, store, removable)
         return 0
 

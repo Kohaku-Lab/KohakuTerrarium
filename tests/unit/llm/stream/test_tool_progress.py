@@ -52,6 +52,29 @@ class TestThrottle:
             {"index": 1, "name": "read", "chars": 5},
         ]
 
+    async def test_text_comes_often_only_for_the_tools_that_show_it(self):
+        seen, record = _recorder()
+        now = [10.0]
+        progress = ToolCallProgress(step=100, clock=lambda: now[0])
+
+        async def grow(name, *sizes):
+            for size in sizes:
+                now[0] += 0.1
+                await progress.update(0, name, size, lambda: "x" * size)
+
+        with observe_tool_call_progress(record, {"canvas"}.__contains__):
+            await grow("canvas", 1, 2, 3, 3, 3, 4, 200)
+            await grow("write", 1, 2, 3, 4, 5)
+            await grow("write", 0)
+        assert [(p["name"], p["chars"], p.get("arguments")) for p in seen] == [
+            ("canvas", 1, "x"),
+            ("canvas", 3, "xxx"),
+            ("canvas", 4, "xxxx"),
+            ("canvas", 200, "x" * 200),
+            ("write", 1, None),
+            ("write", 0, None),
+        ]
+
     async def test_only_the_observing_task_hears_reports(self):
         seen, record = _recorder()
         with observe_tool_call_progress(record):
