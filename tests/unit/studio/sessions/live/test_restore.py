@@ -225,7 +225,7 @@ async def test_a_row_moves_to_the_converted_file(
         (outcome,) = await restore_live_sessions(lambda _d: service)
         assert outcome["status"] == "restored"
         converted = engine._session_stores[outcome["session_id"]].path
-        assert converted == f"{path}.v4"
+        assert converted == f"{path}-v4"
         # The old file's row would bring the session back after the user ends it.
         assert [row["path"] for row in live_sessions().rows()] == [str(converted)]
     finally:

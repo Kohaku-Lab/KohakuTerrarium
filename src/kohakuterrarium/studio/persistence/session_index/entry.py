@@ -64,11 +64,11 @@ def starter_name(meta: dict[str, Any]) -> str:
     return str(mark.get("name") or "") if isinstance(mark, dict) else ""
 
 
-def _source_of(meta: dict[str, Any]) -> list:
-    record = meta.get(SOURCE_KEY)
-    if not isinstance(record, dict):
-        return []
-    return [record.get("file"), *(record.get("mark") or [])]
+def _older_files_of(meta: dict[str, Any]) -> dict[str, list]:
+    records = meta.get(SOURCE_KEY)
+    if not isinstance(records, dict):
+        return {}
+    return {name: record.get("mark") or [] for name, record in records.items()}
 
 
 @dataclass
@@ -117,7 +117,7 @@ class SessionIndexEntry:
     # The name of the Gem or Symbiont that started it; an older row has none.
     started_by: str = ""
     # Name and mark of the older file this one was converted from.
-    converted_from: list = field(default_factory=list)
+    converted_from: dict = field(default_factory=dict)
 
     _search_rowid: int = 0
 
@@ -203,7 +203,7 @@ class SessionIndexEntry:
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
             started_by=starter_name(meta),
-            converted_from=_source_of(meta),
+            converted_from=_older_files_of(meta),
         )
 
     @classmethod

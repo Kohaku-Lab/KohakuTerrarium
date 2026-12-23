@@ -26,7 +26,7 @@ def save(tmp_path, monkeypatch):
         path = tmp_path / folder / f"{name}.kohakutr"
         noted = str(path)
         if version == FORMAT_VERSION:
-            path = path.with_name(f"{path.name}.v{version}")
+            path = path.with_name(f"{path.name}-v{version}")
         path.parent.mkdir(exist_ok=True)
         store = SessionStore(path)
         store.init_meta(name, "agent", "", str(tmp_path), ["jewel"])
@@ -101,6 +101,6 @@ def test_a_kept_file_is_opened_again_only_when_it_changed(save, monkeypatch):
 def test_a_kept_session_that_goes_on_in_a_new_file_is_read_again(save):
     folder = save("own", "gem", gem=True, version=OLD_FORMAT)
     assert kept_names(folder) == {"gem": RUBY}
-    assert kept_names(folder, but={session_key(folder / "gem.kohakutr.v4")}) == {}
+    assert kept_names(folder, but={session_key(folder / "gem.kohakutr-v4")}) == {}
     save("own", "gem", version=FORMAT_VERSION)
     assert kept_names(folder) == {}, "in its new file it was joined with the user's"

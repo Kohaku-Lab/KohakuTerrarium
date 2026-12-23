@@ -132,5 +132,5 @@ async def test_what_was_followed_in_an_older_format_is_still_heard(life, ruby):
     start = life.clock.now() + 1
     await creature.agent.run("hello")
     assert len(await _wakes_after(life, start)) == 1
-    ruby.watcher.unfollow(f"{path}.v4")
+    ruby.watcher.unfollow(f"{path}-v4")
     assert ruby.gem.state.follows == {}

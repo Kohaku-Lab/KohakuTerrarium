@@ -15,7 +15,7 @@ from kohakuterrarium.launcher.paths import config_home
 SHELL_RECORD = "desktop-shell.json"
 SESSION_SUFFIX = ".kohakutr"
 # A session that goes on in a newer format has that at the end of its name.
-_SESSION_NAME = re.compile(rf"{re.escape(SESSION_SUFFIX)}(?:\.v[0-9]+)?\Z")
+_SESSION_NAME = re.compile(rf"{re.escape(SESSION_SUFFIX)}(?:[.-]v[0-9]+)?\Z")
 
 
 def shell_executable() -> Path | None:

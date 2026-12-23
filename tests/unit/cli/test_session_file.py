@@ -82,8 +82,8 @@ def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
 
 
 def test_a_converted_session_is_its_new_file_only(saved, tmp_path, monkeypatch, capsys):
-    new = tmp_path / "cat_one.kohakutr.v4"
-    fork = tmp_path / "cat_one-fork.kohakutr.v4"
+    new = tmp_path / "cat_one.kohakutr-v4"
+    fork = tmp_path / "cat_one-fork.kohakutr-v4"
     for age, path in ((8, fork), (9, new)):
         SessionStore(path).close()
         os.utime(path, (100 + age, 100 + age))

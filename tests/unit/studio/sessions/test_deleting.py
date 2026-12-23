@@ -348,7 +348,7 @@ def test_a_deletion_without_a_server_leaves_a_note_for_it(tmp_path):
 def _in_two_formats(folder: Path, name: str, node: str) -> tuple[Path, Path]:
     """A session of ``node`` with a picture, and its file here in the new format."""
     old = folder / f"{name}.kohakutr"
-    new = old.with_name(f"{old.name}.v{FORMAT_VERSION}")
+    new = old.with_name(f"{old.name}-v{FORMAT_VERSION}")
     ran_there = given_to({}, node)
     for path, version, machines, pictures in (
         (old, OLD_FORMAT, ran_there, ["cat"]),

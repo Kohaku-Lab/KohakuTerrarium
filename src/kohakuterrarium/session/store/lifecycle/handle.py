@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_dir_for,
     write_artifact_bytes,
@@ -101,7 +102,7 @@ class StoreHandleMixin:
         stored = self.meta.get("session_id") if "session_id" in self.meta else None
         if stored:
             return str(stored)
-        return Path(self._path).stem
+        return normalize_session_stem(Path(self._path))
 
     @property
     def path(self) -> str:

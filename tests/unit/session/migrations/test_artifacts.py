@@ -18,7 +18,7 @@ def files(tmp_path):
     return tmp_path
 
 
-def _copy(folder, source="s.kohakutr", target="s.kohakutr.v4"):
+def _copy(folder, source="s.kohakutr", target="s.kohakutr-v4"):
     building = folder / ".copy.migrating.artifacts"
     copy_artifacts(folder / source, folder / target, building)
     assert not building.exists()

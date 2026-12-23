@@ -867,7 +867,7 @@ class TestWithdraw:
         """This machine took the session of w1 over, converted it and restarted."""
         folder = tmp_path if elsewhere else tmp_path / "mirror"
         old = folder / "s.kohakutr"
-        new = old.with_name(f"{old.name}.v{FORMAT_VERSION}")
+        new = old.with_name(f"{old.name}-v{FORMAT_VERSION}")
         for path, version, meta in (
             (old, 3, given_to({}, "w1")),
             (new, FORMAT_VERSION, given_to(given_to({}, "w1"), "_host")),

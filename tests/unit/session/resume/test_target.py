@@ -41,7 +41,7 @@ def successor(source, target, **overrides):
 
 
 def test_a_noted_path_finds_the_file_in_use(tmp_path):
-    old, new = tmp_path / "a.kohakutr", tmp_path / "a.kohakutr.v4"
+    old, new = tmp_path / "a.kohakutr", tmp_path / "a.kohakutr-v4"
     assert current_file(old) == old, "nothing is there"
     store = saved(old)
     store.meta["format_version"] = OLD_FORMAT
@@ -49,7 +49,7 @@ def test_a_noted_path_finds_the_file_in_use(tmp_path):
     assert current_file(old) == current_file(tmp_path / "a.kohakutr.v3") == old
     saved(new).close(update_status=False)
     (tmp_path / "a.kohakutr.v99").touch()
-    (tmp_path / "a-fork.kohakutr.v4").touch()
+    (tmp_path / "a-fork.kohakutr-v4").touch()
     assert current_file(str(old)) == current_file(new) == new
     old.unlink()
     assert current_file(old) == new

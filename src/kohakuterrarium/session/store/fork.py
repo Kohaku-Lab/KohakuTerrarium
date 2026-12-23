@@ -11,7 +11,10 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_dir_for,
+    artifacts_folder,
+)
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.snapshot import (
     clear_checkpoints,
@@ -253,7 +256,7 @@ def _copy_artifacts(source_path: Path, dest_path: Path) -> None:
     Physical copies keep relative references valid after detachment and avoid
     shared mutable files. A missing source directory is a no-op.
     """
-    source_art = source_path.parent / f"{source_path.stem}.artifacts"
+    source_art = artifacts_folder(source_path)
     if not source_art.exists():
         return
     dest_art = artifacts_dir_for(dest_path)
@@ -439,7 +442,7 @@ def perform_fork(
         _decode_key(key): value
         for key, value in read_prefix(source.meta, what="parent meta key")
     }
-    parent_session_id = str(parent_meta.get("session_id") or Path(source.path).stem)
+    parent_session_id = str(parent_meta.get("session_id") or source.session_id)
     child_session_id = new_child_id(parent_session_id)
     child_name = name or child_session_id
 

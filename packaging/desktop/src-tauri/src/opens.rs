@@ -18,19 +18,27 @@ pub const SESSION_EXTENSION: &str = "kohakutr";
 #[derive(Default)]
 pub struct PendingOpens(Mutex<Vec<Value>>);
 
-/// Whether `path` is named like a session file: `x.kohakutr`, or `x.kohakutr.v4` for one
-/// that goes on in a newer format.
+/// Whether `path` is named like a session file: `x.kohakutr`, or `x.kohakutr-v4` and
+/// `x.kohakutr.v3` for one that goes on in a newer format.
 pub fn is_session_name(path: &Path) -> bool {
     let extension = |path: &Path| path.extension()?.to_str().map(str::to_ascii_lowercase);
     match extension(path) {
         Some(last) if last == SESSION_EXTENSION => true,
-        Some(last) => {
-            let number = last.strip_prefix('v').unwrap_or("");
-            let numbered = !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
-            numbered && extension(&path.with_extension("")).as_deref() == Some(SESSION_EXTENSION)
-        }
+        Some(last) => match last.strip_prefix(SESSION_EXTENSION) {
+            Some(rest) => rest.strip_prefix('-').is_some_and(is_version),
+            None => {
+                is_version(&last)
+                    && extension(&path.with_extension("")).as_deref() == Some(SESSION_EXTENSION)
+            }
+        },
         None => false,
     }
+}
+
+fn is_version(text: &str) -> bool {
+    text.strip_prefix('v').is_some_and(|number| {
+        !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+    })
 }
 
 /// What opening `path` means: a session file or a folder to work in.
@@ -133,10 +141,12 @@ mod tests {
     #[test]
     fn a_session_in_a_newer_format_is_a_session() {
         for (name, is_session) in [
-            ("s.kohakutr.v4", true),
+            ("s.kohakutr-v4", true),
+            ("s.kohakutr.v3", true),
+            ("s.kohakutr-4", false),
             ("S.KOHAKUTR.V12", true),
             ("s.kohakutr.v", false),
-            ("s.kohakutr.v4.lock", false),
+            ("s.kohakutr-v4.lock", false),
             ("notes.v4", false),
         ] {
             assert_eq!(is_session_name(Path::new(name)), is_session, "{name}");

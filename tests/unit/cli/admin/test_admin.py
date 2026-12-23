@@ -386,7 +386,7 @@ class TestMigrate:
         (cfg / "sessions").mkdir()
         (cfg / "sessions" / "alpha.kohakutr").write_bytes(b"hello-session")
         # A converted session has its new file, its Drives and its pictures too.
-        with_it = ["alpha.kohakutr.v4", "alpha.kohakutr.v4.drives"]
+        with_it = ["alpha.kohakutr-v4", "alpha.kohakutr-v4.drives"]
         for name in (*with_it, "alpha.kohakutr.lock", "note.txt"):
             (cfg / "sessions" / name).write_bytes(b"x")
         (cfg / "sessions" / "alpha.kohakutr.artifacts").mkdir()

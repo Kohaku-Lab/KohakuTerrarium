@@ -264,20 +264,19 @@ def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
 
 
 def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
-    """Whether the file a session was converted from is not as it was, and at rest."""
+    """Whether an older file of a converted session is not as it was, and at rest."""
     if len(group) < 2:
         return False
     used = group[0]
-    source = (index.get(used.path.name) or {}).get("converted_from")
-    if not source:
-        return False
+    marks = (index.get(used.path.name) or {}).get("converted_from") or {}
     for old in group[1:]:
-        if old.path.name != source[0] or old.path.parent != used.path.parent:
+        if old.path.name not in marks or old.path.parent != used.path.parent:
             continue
         if old.stat is None or time.time() - old.stat.st_mtime < _AT_REST_SECONDS:
-            return False
+            continue
         wal = wal_bytes(old.path) if old.in_use else 0
-        return mark_of(old.stat, wal) != source[1:]
+        if mark_of(old.stat, wal) != marks[old.path.name]:
+            return True
     return False
 
 

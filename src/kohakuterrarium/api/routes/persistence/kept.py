@@ -5,7 +5,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.session.files import lasting_path, session_key
+from kohakuterrarium.session.files import lasting_path, name_with_version, session_key
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
@@ -32,7 +32,8 @@ def _started_by(path: Path, key: str) -> Any:
 def _state(path: Path) -> tuple:
     """What the disk tells of the session's file in every format there may be."""
     bare = lasting_path(path)
-    names = [bare, *(f"{bare}.v{n}" for n in range(2, FORMAT_VERSION + 1))]
+    newer = range(2, FORMAT_VERSION + 1)
+    names = [bare, *(name_with_version(bare, version) for version in newer)]
     return tuple(
         found and (found.st_ino, found.st_size, found.st_mtime_ns)
         for file in map(Path, names)

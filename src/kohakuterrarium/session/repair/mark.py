@@ -7,14 +7,14 @@ from pathlib import Path
 from kohakuterrarium.session.vault.read import wal_path
 
 FileMark = list[int]
-# In a converted file: the old one's name, its mark and its events at that time. The
-# copy made of what an older KT added later is under ``kept``.
+# In a converted file: for each older file of the session, by its name, its mark and how
+# many events it had. The copy made of what an older KT added later is under ``kept``.
 SOURCE_KEY = "converted_from"
 
 
 def source_record(source: Path, ends: Mapping[str, int]) -> dict:
-    """What a file converted from ``source`` keeps of it; ``ends`` counts its events."""
-    return {"file": source.name, "mark": file_mark(source), "events": dict(ends)}
+    """What a converted file keeps of the older ``source``, which has ``ends`` events."""
+    return {"mark": file_mark(source), "events": dict(ends)}
 
 
 def mark_of(stat: os.stat_result, wal: int = 0) -> FileMark:

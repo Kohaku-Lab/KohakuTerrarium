@@ -10,7 +10,6 @@ from kohakuterrarium.session.migrations import (
     MAX_SUPPORTED_VERSION,
     MIGRATORS,
     _chain,
-    _strip_version_suffix,
     discover_versions,
     ensure_latest_version,
     migrate,
@@ -30,14 +29,6 @@ def _meta(path, version=None):
 
 
 # ── path helpers ──────────────────────────────────────────────────
-
-
-class TestStripVersionSuffix:
-    def test_with_suffix(self):
-        assert _strip_version_suffix(Path("a.kohakutr.v2")) == Path("a.kohakutr")
-
-    def test_no_suffix(self):
-        assert _strip_version_suffix(Path("a.kohakutr")) == Path("a.kohakutr")
 
 
 class TestPathForVersion:
@@ -202,7 +193,7 @@ class TestEnsureLatestVersion:
         assert out == Path(target)
 
     def test_already_latest(self, tmp_path, monkeypatch):
-        v = tmp_path / f"a.kohakutr.v{MAX_SUPPORTED_VERSION}"
+        v = tmp_path / f"a.kohakutr-v{MAX_SUPPORTED_VERSION}"
         _meta(v, MAX_SUPPORTED_VERSION)
         out = ensure_latest_version(v)
         assert out == v
@@ -229,8 +220,8 @@ class TestEnsureLatestVersion:
         monkeypatch.setitem(MIGRATORS, (2, 4), _migrator)
         out = ensure_latest_version(src)
         # Each step ran once and the newest path is returned.
-        assert out == tmp_path / "a.kohakutr.v4"
-        assert [d.name for _, d in migrated] == ["a.kohakutr.v2", "a.kohakutr.v4"]
+        assert out == tmp_path / "a.kohakutr-v4"
+        assert [d.name for _, d in migrated] == ["a.kohakutr.v2", "a.kohakutr-v4"]
         assert out.exists()
 
 

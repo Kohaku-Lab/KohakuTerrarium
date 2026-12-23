@@ -138,7 +138,7 @@ class TestGemsIntegration:
         assert life.wakes()[-1]["outcome"] == "done"
         assert "the user woke you" in minds.read[-1]
         assert life.ruby.gem.state.session_path == own_file
-        assert _file_in_use(life) == f"{own_file}.v{FORMAT_VERSION}"
+        assert _file_in_use(life) == f"{own_file}-v{FORMAT_VERSION}"
         assert live_sessions().rows() == [], "in either format it is not listed"
 
         # Three days off are one wake, which says how late it is.
@@ -153,7 +153,7 @@ class TestGemsIntegration:
 
         # Its session file is gone: it goes on in a new one and says so.
         await life.end()
-        for file in (own_file, f"{own_file}.v{FORMAT_VERSION}"):
+        for file in (own_file, f"{own_file}-v{FORMAT_VERSION}"):
             Path(file).unlink()
         await life.begin()
         await life.settled()
@@ -515,7 +515,7 @@ class TestGemsIntegration:
         await life.pass_time(10)
         await until(lambda: line("dm", "Ruby: Good morning."))
         assert "late one" in said[-1] and said[-1].startswith("[")
-        assert _file_in_use(life).endswith(f".v{FORMAT_VERSION}")
+        assert _file_in_use(life).endswith(f"-v{FORMAT_VERSION}")
         texts = chat.texts("dm")
         assert texts.count("Ruby: Yes, once.") == 1
         assert texts.count("Ruby: The build is green.") == 1

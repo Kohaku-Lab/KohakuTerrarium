@@ -1,9 +1,12 @@
 """Which session a file path stands for, and which file that session is in now.
 
 A session that is continued in a newer format goes on in a new file beside the old
-one, ``name.kohakutr`` in ``name.kohakutr.v4``. Whoever keeps the path of a session
+one, ``name.kohakutr`` in ``name.kohakutr-v4``. Whoever keeps the path of a session
 keeps :func:`lasting_path`, compares with :func:`session_key` or
 :func:`same_session`, and opens what ``session.resume.target.current_file`` gives.
+
+Formats 2 and 3 end in ``.vN``. KT 2.2 refuses a session with a ``.vN`` it does not
+know beside it, and takes no notice of ``-vN``.
 """
 
 import re
@@ -11,8 +14,9 @@ from pathlib import Path
 
 from kohakuterrarium.utils.file.look import file_key
 
-_VERSION_RE = re.compile(r"\.v[0-9]+$")
-_FILE_RE = re.compile(r"\.(?:kohakutr(?:\.v[0-9]+)?|kt)\Z")
+_FIRST_WITH_DASH = 4
+_VERSION_RE = re.compile(r"(?:(?<=\.kohakutr)|(?<=\.kt))[.-]v([0-9]+)\Z", re.IGNORECASE)
+_FILE_RE = re.compile(r"\.(?:kohakutr(?:[.-]v[0-9]+)?|kt)\Z")
 
 
 def is_session_file_name(name: str) -> bool:
@@ -31,9 +35,8 @@ def normalize_session_stem(path: Path) -> str:
         return name[: -len(".kohakutr")]
     if name.endswith(".kt"):
         return name[: -len(".kt")]
-    if ".kohakutr.v" in name:
-        idx = name.find(".kohakutr.v")
-        return name[:idx]
+    if found := re.search(r"\.kohakutr[.-]v", name):
+        return name[: found.start()]
     return path.stem
 
 
@@ -58,7 +61,13 @@ def same_session(one: str | Path, other: str | Path) -> bool:
 def version_in_name(path: Path) -> int:
     """The number a session file carries in its name, 0 for one without."""
     match = _VERSION_RE.search(path.name)
-    return int(match[0][2:]) if match else 0
+    return int(match[1]) if match else 0
+
+
+def name_with_version(name: str, version: int) -> str:
+    """The name of the ``version`` file of the session file ``name``."""
+    dash = "-" if version >= _FIRST_WITH_DASH else "."
+    return f"{lasting_path(name)}{dash}v{version}"
 
 
 def newest_sessions(folder: Path) -> list[Path]:
@@ -76,6 +85,7 @@ def newest_sessions(folder: Path) -> list[Path]:
 __all__ = [
     "is_session_file_name",
     "lasting_path",
+    "name_with_version",
     "newest_sessions",
     "normalize_session_stem",
     "same_session",

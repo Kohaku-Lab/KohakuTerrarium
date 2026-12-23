@@ -3687,7 +3687,7 @@ class TestResumedMessageSlips:
         after = await self._next_request(path)
         assert after[1 : len(before)] == before[1:]
 
-        path = Path(f"{path}.v4").rename(tmp_path / "again.kohakutr")
+        path = Path(f"{path}-v4").rename(tmp_path / "again.kohakutr")
         self._save_with_the_old_key(path)
         llm = ScriptedLLM(["again"])
         agent, store = resume_agent(path, llm=llm)

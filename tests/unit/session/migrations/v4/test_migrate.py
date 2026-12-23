@@ -156,7 +156,7 @@ def _contents(store):
 
 def test_migrated_file_reads_the_same_and_stores_nodes(tmp_path):
     source = tmp_path / "s.kohakutr.v2"
-    target = tmp_path / "s.kohakutr.v4"
+    target = tmp_path / "s.kohakutr-v4"
     before = _build(source, 2, turns=300)
     source_bytes = source.read_bytes()
 
@@ -203,7 +203,7 @@ def test_migrated_file_reads_the_same_and_stores_nodes(tmp_path):
 
 def test_refuses_a_missing_source_and_an_existing_target(tmp_path):
     source = tmp_path / "s.kohakutr.v2"
-    target = tmp_path / "s.kohakutr.v4"
+    target = tmp_path / "s.kohakutr-v4"
     with pytest.raises(FileNotFoundError):
         migrate_v2(str(source), str(target))
     _build(source, 2, turns=2)
@@ -227,13 +227,13 @@ def test_resume_path_migrates_and_a_failed_rewrite_leaves_no_target(
         patched.setattr(migrate_module, "convert_events", broken)
         with pytest.raises(RuntimeError, match="v2→v4 failed"):
             ensure_latest_version(source)
-    assert not (tmp_path / "s.kohakutr.v4").exists()
+    assert not (tmp_path / "s.kohakutr-v4").exists()
     # Nothing of the abandoned copy is left behind.
     assert _session_files(tmp_path) == ["s.kohakutr.v2"]
     assert not list(tmp_path.glob("*.migrating*"))
 
     migrated = ensure_latest_version(source)
-    assert migrated == tmp_path / "s.kohakutr.v4"
+    assert migrated == tmp_path / "s.kohakutr-v4"
     store = SessionStore(migrated, read_only=True)
     try:
         assert store.get_events(AGENT) == before["events"]
@@ -273,7 +273,7 @@ async def test_the_drives_of_a_session_move_to_the_new_version(tmp_path, monkeyp
     place = copying.place
 
     def stop_before_the_session(copy, target):
-        if target.name.endswith(".v4"):
+        if target.name.endswith("-v4"):
             raise OSError("killed")
         place(copy, target)
 
@@ -285,7 +285,7 @@ async def test_the_drives_of_a_session_move_to_the_new_version(tmp_path, monkeyp
     await _titles(source, new="added since")
 
     migrated = ensure_latest_version(source)
-    assert migrated.name == "s.kohakutr.v4"
+    assert migrated.name == "s.kohakutr-v4"
     kept = ["added since", "keep watching"]
     assert sorted(await _titles(migrated)) == kept
     assert sorted(await _titles(source)) == kept
@@ -294,7 +294,7 @@ async def test_the_drives_of_a_session_move_to_the_new_version(tmp_path, monkeyp
 
 def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):
     source = tmp_path / "s.kohakutr.v2"
-    target = tmp_path / "s.kohakutr.v4"
+    target = tmp_path / "s.kohakutr-v4"
     before = _build(source, 2, turns=3)
     seen = []
 
@@ -322,7 +322,7 @@ def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):
     ]
     # The finished file stands alone: no write-ahead data beside it.
     assert sorted(path.name for path in tmp_path.iterdir() if "v4" in path.name) == [
-        "s.kohakutr.v4"
+        "s.kohakutr-v4"
     ]
     assert not list(tmp_path.glob(".*.migrating*"))
     view = SessionReadView(target)
@@ -338,7 +338,7 @@ def test_migration_reports_each_phase_and_its_row_count(tmp_path):
     _build(source, 2, turns=20)
     seen = []
     with progress_sink(lambda *report: seen.append(report)):
-        migrate_v2(str(source), str(tmp_path / "s.kohakutr.v4"))
+        migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
     phases = [report[0] for report in seen]
     assert phases[0] == "copying" and phases[-1] == "compacting"
     rows = [r for r in seen if r[0] == "migrating" and r[2] is not None]
@@ -359,14 +359,14 @@ def test_only_long_abandoned_copies_are_cleared(tmp_path):
     old = time.time() - copying.ABANDONED_SECONDS - 60
     os.utime(stale, (old, old))
     os.utime(stale_wal, (old, old))
-    migrate_v2(str(source), str(tmp_path / "s.kohakutr.v4"))
+    migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
     assert not stale.exists() and not stale_wal.exists()
     # Another migration may still be writing this one.
     assert recent.read_bytes() == b"partial"
 
 
 def test_the_next_attempt_removes_what_a_killed_one_left(tmp_path, monkeypatch):
-    source, target = tmp_path / "s.kohakutr.v2", tmp_path / "s.kohakutr.v4"
+    source, target = tmp_path / "s.kohakutr.v2", tmp_path / "s.kohakutr-v4"
     _build(source, 2, turns=2)
     left = []
 
@@ -398,7 +398,7 @@ def test_a_disk_that_is_full_leaves_only_the_source(tmp_path, monkeypatch):
 
     monkeypatch.setattr(copying, "_backup", full)
     with pytest.raises(sqlite3.OperationalError, match="full"):
-        migrate_v2(str(source), str(tmp_path / "s.kohakutr.v4"))
+        migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
     assert source.read_bytes() == before
     assert not list(tmp_path.glob(".*.migrating*"))
     assert _session_files(tmp_path) == [source.name]
@@ -436,12 +436,12 @@ def test_a_copy_that_cannot_be_packed_is_used_as_it_is(tmp_path, monkeypatch, ca
         return real_connect(*args, factory=Full, **kwargs)
 
     monkeypatch.setattr(copying.sqlite3, "connect", connect)
-    migrate_v2(str(source), str(tmp_path / "s.kohakutr.v4"))
+    migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
     monkeypatch.undo()
     assert "was not compacted" in caplog.text
-    assert _session_files(tmp_path) == ["s.kohakutr.v2", "s.kohakutr.v4"]
+    assert _session_files(tmp_path) == ["s.kohakutr-v4", "s.kohakutr.v2"]
     assert not list(tmp_path.glob(".*.migrating*"))
-    store = SessionStore(tmp_path / "s.kohakutr.v4", read_only=True)
+    store = SessionStore(tmp_path / "s.kohakutr-v4", read_only=True)
     try:
         assert store.get_events(AGENT) == before["events"]
     finally:
@@ -472,7 +472,7 @@ def test_the_new_file_has_small_pages_and_no_search_tables(tmp_path, version):
 
 def test_a_target_that_appears_meanwhile_is_not_overwritten(tmp_path, monkeypatch):
     source = tmp_path / "s.kohakutr.v2"
-    target = tmp_path / "s.kohakutr.v4"
+    target = tmp_path / "s.kohakutr-v4"
     _build(source, 2, turns=2)
     seal = copying._seal
 
@@ -495,11 +495,11 @@ def test_a_live_source_is_copied_with_its_buffered_events(tmp_path):
     live._flush._every_seconds = 0
     try:
         live.append_event(AGENT, "text", {"content": "still buffered"})
-        migrate_v2(str(source), str(tmp_path / "s.kohakutr.v4"))
+        migrate_v2(str(source), str(tmp_path / "s.kohakutr-v4"))
         expected = live.get_events(AGENT)
     finally:
         live.close(update_status=False)
-    store = SessionStore(tmp_path / "s.kohakutr.v4", read_only=True)
+    store = SessionStore(tmp_path / "s.kohakutr-v4", read_only=True)
     try:
         assert store.get_events(AGENT) == expected
         assert expected[-1]["content"] == "still buffered"
@@ -517,7 +517,7 @@ def test_every_conversation_moves_into_segments(tmp_path, version):
     target = ensure_latest_version(source)
 
     assert source.read_bytes() == source_bytes
-    assert _session_files(tmp_path) == ["s.kohakutr", "s.kohakutr.v4"]
+    assert _session_files(tmp_path) == ["s.kohakutr", "s.kohakutr-v4"]
     store = SessionStore(target)
     try:
         assert _contents(store) == before
@@ -592,7 +592,7 @@ def test_a_session_open_for_writing_keeps_its_format_until_it_is_closed(
         live.close(update_status=False)
     store = SessionStore(ensure_latest_version(source))
     try:
-        assert store.path.endswith(".v4")
+        assert store.path.endswith("-v4")
         assert store.load_conversation("bob")[0]["content"] == "during the run"
         assert store.get_events(AGENT)[-1]["content"] == "last words"
     finally:

@@ -673,7 +673,7 @@ class TestReconcile:
         self, idx, session_dir
     ):
         old = _make_session(session_dir, "alice")
-        new = Path(shutil.copy(old, f"{old}.v{FORMAT_VERSION}"))
+        new = Path(shutil.copy(old, f"{old}-v{FORMAT_VERSION}"))
         for running in ({session_key(old)}, {session_key(new)}):
             assert reconcile(idx, session_dir, running=running).read == 0
         assert reconcile(idx, session_dir).read == 1

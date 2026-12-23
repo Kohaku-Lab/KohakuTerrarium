@@ -42,14 +42,19 @@ def keep_older_writes(session: Path) -> Path | None:
 
     A session somebody is writing to is left for another time.
     """
-    record = read_session_meta(session, keys=(SOURCE_KEY,)).get(SOURCE_KEY)
-    if not isinstance(record, dict):
+    records = read_session_meta(session, keys=(SOURCE_KEY,)).get(SOURCE_KEY)
+    if not isinstance(records, dict):
         return None
-    old = session.with_name(str(record.get("file")))
+    made = [_look_at(session, session.with_name(name)) for name in records]
+    return next(filter(None, made), None)
+
+
+def _look_at(session: Path, old: Path) -> Path | None:
     if old == session or normalize_session_stem(old) != normalize_session_stem(session):
         # A copy under another name has no old file beside it.
         return None
     mark = file_mark(old)
+    record = read_session_meta(session, keys=(SOURCE_KEY,))[SOURCE_KEY][old.name]
     if mark is None or mark == record.get("mark") or _nothing_new.get(str(old)) == mark:
         return None
     try:
@@ -89,7 +94,7 @@ def _keep(store: SessionStore, session: Path, old: Path, record: dict) -> Path:
         earlier = None
     title = _copy_as_own(store, old, target)
     record |= {"kept": target.name, "kept_mark": file_mark(target)}
-    store.meta[SOURCE_KEY] = record
+    store.meta[SOURCE_KEY] = {**store.meta[SOURCE_KEY], old.name: record}
     if earlier is None:
         add_file_note(store, WENT_ON, file=str(old), session=title)
     logger.warning("An older KT went on", file=str(old), kept_as=str(target))
@@ -98,7 +103,7 @@ def _keep(store: SessionStore, session: Path, old: Path, record: dict) -> Path:
 
 def _was_opened(copy: Path, mark: FileMark | None) -> bool:
     """Whether a copy is not as it was made, so that it cannot be made again."""
-    return file_mark(copy) != mark or any(copy.parent.glob(f"{copy.name}.v*"))
+    return file_mark(copy) != mark or any(copy.parent.glob(f"{copy.name}[.-]v*"))
 
 
 def _free_name(old: Path) -> Path:

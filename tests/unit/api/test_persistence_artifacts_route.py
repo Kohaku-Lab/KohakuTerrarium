@@ -107,7 +107,7 @@ class TestArtifactRoute:
             (tmp_path / folder).mkdir()
             for name, data in files.items():
                 (tmp_path / folder / name).write_bytes(data)
-        for name in ("s.kohakutr", "s.kohakutr.v4"):
+        for name in ("s.kohakutr", "s.kohakutr-v4"):
             (tmp_path / name).touch()
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
         client = TestClient(_app())

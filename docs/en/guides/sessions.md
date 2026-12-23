@@ -119,10 +119,12 @@ must restore store counters and invalidate derived event indexes before reuse.
 ### Older session formats
 
 Opening a session of an older format to continue it writes a new file beside it,
-`<name>.kohakutr.v4`, and continues there. The old file stays as it was, so the
-two together need more disk space. Older KohakuTerrarium versions refuse to write
-a session that has a newer file. To go back to such a version, move the
-`.kohakutr.v4` file away: the old file holds the session as it was before.
+`<name>.kohakutr-v4`, and continues there. The old file stays as it was, so the
+two together need more disk space. KohakuTerrarium 2.x goes on in the old file,
+which holds the session as it was before; what is written there becomes a session
+of its own once a newer version opens or lists it. 2.2 refuses a session that also
+has a `.kohakutr.v3` file; move that file away first. Sessions made with the new
+version are only for the new version.
 
 Some older writers recorded canonical messages with event, turn, and branch IDs
 without updating the session format marker. Migration preserves those event logs,

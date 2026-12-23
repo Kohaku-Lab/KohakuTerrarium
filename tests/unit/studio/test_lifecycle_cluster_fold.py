@@ -247,7 +247,7 @@ class TestPersistClusterMembersToMirror:
         mirror_dir.mkdir()
         resumed, copy = tmp_path / "sa.kohakutr", mirror_dir / "gb.kohakutr"
         newer = [
-            path.with_name(f"{path.name}.v{FORMAT_VERSION}") for path in (resumed, copy)
+            path.with_name(f"{path.name}-v{FORMAT_VERSION}") for path in (resumed, copy)
         ]
         for path in (resumed, copy, *newer):
             store = SessionStore(path)

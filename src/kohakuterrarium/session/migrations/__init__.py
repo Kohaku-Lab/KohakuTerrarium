@@ -1,11 +1,10 @@
 """Discover and non-destructively migrate versioned session files.
 
-Bare files retain their detected version, while migrated versions use ``.vN``
-suffixes so source files remain available.
+Bare files retain their detected version. A migrated file lies beside its source
+with its version at the end of the name.
 """
 
 import os
-import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
@@ -14,6 +13,7 @@ from pathlib import Path
 
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.attach.service import attached_outputs
+from kohakuterrarium.session.files import lasting_path, name_with_version
 from kohakuterrarium.session.migrations import v1_to_v2
 from kohakuterrarium.session.migrations.v4.copying import is_being_built
 from kohakuterrarium.session.migrations.v4.migrate import migrate_v2, migrate_v3
@@ -57,29 +57,16 @@ MIGRATORS: dict[tuple[int, int], Callable[[str, str], None]] = {
     (3, 4): migrate_v3,
 }
 
-_VERSION_SUFFIX_RE = re.compile(r"\.v(\d+)$")
-
-
-def _strip_version_suffix(path: Path) -> Path:
-    """Return the bare ``.kohakutr`` path for a versioned file.
-
-    Paths without a version suffix are returned unchanged.
-    """
-    match = _VERSION_SUFFIX_RE.search(path.name)
-    if match is None:
-        return path
-    return path.with_name(path.name[: match.start()])
-
 
 def path_for_version(base_path: str | Path, version: int) -> Path:
     """Return the on-disk path for a specific format version.
 
-    Version 1 uses the bare path; later versions use ``.vN`` suffixes.
+    Version 1 uses the bare path; later versions have theirs at the end.
     """
-    bare = _strip_version_suffix(Path(base_path))
     if version <= 1:
-        return bare
-    return bare.with_name(f"{bare.name}.v{version}")
+        return Path(lasting_path(base_path))
+    path = Path(base_path)
+    return path.with_name(name_with_version(path.name, version))
 
 
 def _read_discovery_version(path: Path) -> int:

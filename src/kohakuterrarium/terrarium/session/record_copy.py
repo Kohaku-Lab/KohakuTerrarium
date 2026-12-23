@@ -19,7 +19,10 @@ from kohakuterrarium.session.store.events.counters import (
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.state import retarget_trigger
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_dir_for,
+    artifacts_folder,
+)
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
     plugin_state_agents,
@@ -522,8 +525,7 @@ class ArtifactCopy:
     """Copy every artifact file whose relative path ``dst`` does not use."""
 
     def __init__(self, src: SessionStore, dst: SessionStore) -> None:
-        path = Path(src.path)
-        self._root = path.parent / f"{path.stem}.artifacts"
+        self._root = artifacts_folder(Path(src.path))
         self.dst = dst
         # Size and mtime of each source file when it was copied.
         self._copied: dict[Path, tuple[int, int]] = {}

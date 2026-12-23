@@ -4,12 +4,10 @@ import os
 import shutil
 from pathlib import Path
 
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
-
-
-def artifacts_beside(session: Path) -> Path:
-    """Where the artifacts of ``session`` are, or would be."""
-    return session.parent / f"{session.stem}.artifacts"
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_dir_for,
+    artifacts_folder,
+)
 
 
 def copy_artifacts(source: Path, target: Path, building: Path) -> None:
@@ -18,7 +16,7 @@ def copy_artifacts(source: Path, target: Path, building: Path) -> None:
     Versions that share one directory need no copy, and files that ``target``
     already has are kept.
     """
-    origin, into = artifacts_beside(source), artifacts_beside(target)
+    origin, into = artifacts_folder(source), artifacts_folder(target)
     if origin == into or not origin.is_dir():
         return
     try:

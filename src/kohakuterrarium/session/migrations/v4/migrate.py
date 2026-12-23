@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.file_note import UNREADABLE
+from kohakuterrarium.session.files import version_in_name
 from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.migrations.v4.branch_paths import convert_events
 from kohakuterrarium.session.migrations.v4.conversations import cut_conversations
@@ -14,6 +15,7 @@ from kohakuterrarium.session.migrations.v4.copying import migrate_copy
 from kohakuterrarium.session.repair.mark import SOURCE_KEY, source_record
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.path_codec import NODE_FORMAT_VERSION
+from kohakuterrarium.session.store.lifecycle.version import archive_family
 from kohakuterrarium.session.store.records.snapshot import is_records_key
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
 from kohakuterrarium.utils.logging import get_logger
@@ -46,17 +48,38 @@ def convert_copy(source: Path, building: Path, version: int) -> None:
 
     store = SessionStore(str(building))
     try:
-        record = source_record(source, store.event_ends())
+        records = {source.name: source_record(source, store.event_ends())}
+        records |= _other_files(source)
         lost = convert_events(store, rewrite=version < NODE_FORMAT_VERSION)
         others = _drop_damaged_rows(store)
         _note(store, lost, cut_conversations(store), others, source_path)
         _record(store, lineage)
-        store.meta[SOURCE_KEY] = record
+        store.meta[SOURCE_KEY] = records
         # The last write: until it, the copy reads as its source's format.
         store.meta["format_version"] = TARGET_VERSION
         store.flush()
     finally:
         store.close(update_status=False)
+
+
+def _other_files(source: Path) -> dict[str, dict]:
+    """The records of the files of the session that are older than ``source``."""
+    records = {}
+    for version, path in archive_family(source):
+        if path.name == source.name or (version or 0) > version_in_name(source):
+            continue
+        try:
+            older = SessionStore.open_readonly(path)
+        except Exception as exc:
+            logger.warning(
+                "Older session file unreadable", path=str(path), error=str(exc)
+            )
+            continue
+        try:
+            records[path.name] = source_record(path, older.event_ends())
+        finally:
+            older.close(update_status=False)
+    return records
 
 
 def _migrate(source_path: str, target_path: str, version: int) -> None:

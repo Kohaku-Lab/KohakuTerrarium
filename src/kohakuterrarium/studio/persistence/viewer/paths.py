@@ -84,9 +84,9 @@ def resolve_session_path(
 
     versions = sorted(
         (
-            (int(p.name.rsplit(".v", 1)[1]), p)
-            for p in session_dir.glob(f"{session_name}.kohakutr.v*")
-            if p.name.rsplit(".v", 1)[-1].isdigit()
+            (version_in_name(p), p)
+            for p in session_dir.glob(f"{session_name}.kohakutr[.-]v*")
+            if version_in_name(p)
         ),
         reverse=True,
     )

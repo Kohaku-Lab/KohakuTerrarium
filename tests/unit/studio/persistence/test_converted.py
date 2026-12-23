@@ -41,7 +41,7 @@ async def converted(life, monkeypatch):
     await lifecycle.stop_session(life.service, creature.graph_id)
     session = await resume_session(life.service, old)
     store = life.engine._session_stores[session.session_id]
-    assert store.path == f"{old}.v{FORMAT_VERSION}" and old.exists()
+    assert store.path == f"{old}-v{FORMAT_VERSION}" and old.exists()
     return old, session.session_id
 
 
@@ -62,7 +62,7 @@ async def test_a_worker_is_found_by_the_file_it_was_resumed_from(
     monkeypatch.setattr(f"{running}.graph_homes", lambda service: {session_id: "w1"})
     monkeypatch.setattr(life.service, "connected_nodes", lambda: ("w1",), raising=False)
     register_session_meta(life.service, session_id, {"resumed_from": str(old)})
-    new = Path(f"{old}.v{FORMAT_VERSION}")
+    new = Path(f"{old}-v{FORMAT_VERSION}")
     assert await where_running(life.service, new) == (session_id, "w1")
     other = old.with_name("other.kohakutr")
     assert await where_running(life.service, other) is None
@@ -71,7 +71,7 @@ async def test_a_worker_is_found_by_the_file_it_was_resumed_from(
 async def test_only_the_file_in_use_is_marked_at_a_stop(life, converted):
     old, session_id = converted
     meta = {session_id: {"resumed_from": str(old)}}
-    mirror, new = old.parent / "mirror", Path(f"{old}.v{FORMAT_VERSION}")
+    mirror, new = old.parent / "mirror", Path(f"{old}-v{FORMAT_VERSION}")
     assert host_copies([session_id], meta, mirror) == [new]
     store = life.engine._session_stores[session_id]
     assert host_copies([session_id], meta, mirror, live_store=store) == []

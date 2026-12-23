@@ -124,11 +124,16 @@ anyway.
 New sessions are written in format 4. Formats 2 (branch paths in full in every
 event) and 3 (branch paths as nodes) store every conversation whole. A session in
 an older format is never rewritten in place. Opening it to continue writes a
-`.kohakutr.v4` file beside it, with its Drives and artifacts, and continues
-there. The new file is built out of sight, the conversations are read back and
-compared, and only a complete file gets its name; if anything differs, the
-session does not open and the source is as it was. The source stays for older
-installations, which refuse to write a session that has a newer file.
+`.kohakutr-v4` file beside it, with its Drives and artifacts, and continues
+there. The new file is built out of sight and gets its name only when it is
+complete. The conversations are read back and compared; the session opens in any
+case, and a line in the chat says what could not be read and where the untouched
+source is. Damaged rows are left out the same way.
+
+The source stays for KohakuTerrarium 2.x. That is why the name ends in `-v4` and
+not in `.v4`: 2.2 refuses a session with a `.vN` file it does not know. The new
+file notes the state of every older one; what 2.x adds to one of them later becomes
+a session of its own.
 
 A session that is running, in this process or another one, keeps its format and
 is converted the next time it is opened.

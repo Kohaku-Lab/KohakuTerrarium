@@ -6,6 +6,7 @@ does: open it, write, close it, open it again.
 
 import asyncio
 import os
+import shutil
 import sqlite3
 import time
 from contextlib import closing, contextmanager
@@ -312,8 +313,14 @@ async def test_words_an_older_kt_adds_become_a_session_of_their_own(tmp_path):
     ] * 2
 
 
-async def test_opening_tells_of_an_older_kt_without_the_list(tmp_path):
+@pytest.mark.parametrize("between", [False, True], ids=["one", "two"])
+async def test_opening_tells_of_an_older_kt_without_the_list(tmp_path, between):
+    """Also when it wrote in the older of two files."""
     path = await _new_session(tmp_path, 3)
+    if between:
+        shutil.copy(path, f"{path}.v3")
+        with _store(path) as store:
+            store.meta["format_version"] = 2
     ensure_latest_version(path)
     _an_older_kt_writes(path, "written with 2.1", 3)
 
@@ -345,7 +352,7 @@ async def test_a_message_that_waited_in_the_old_file_gets_its_turn_once(tmp_path
     path = await _new_session(tmp_path, 3)
     with _store(path) as store:
         take(store, "alice", {"id": "typed", "content": "never sent"})
-    new = path.with_name("s.kohakutr.v4")
+    new = path.with_name("s.kohakutr-v4")
 
     async with Terrarium(session_dir=str(tmp_path)) as engine:
         service = LocalTerrariumService(engine)

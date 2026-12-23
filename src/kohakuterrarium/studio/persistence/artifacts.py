@@ -8,6 +8,7 @@ from pathlib import Path
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_folder,
     resolve_artifact_file as resolve_artifact_file,
 )
 from kohakuterrarium.studio.persistence.store import resolve_session_path_default
@@ -40,7 +41,7 @@ def resolve_artifacts_dir(
         else resolve_session_path_default(session_name)
     )
     if session_path is not None:
-        sibling = session_path.parent / f"{session_path.stem}.artifacts"
+        sibling = artifacts_folder(session_path)
         if sibling.is_dir():
             return sibling
     raise NotFoundError("session artifacts not found")

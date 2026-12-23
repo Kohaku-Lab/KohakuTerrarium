@@ -4,6 +4,7 @@ import os
 import re
 from pathlib import Path
 
+from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.readonly.metadata import (
     MetaDecodeError,
     read_strict_session_meta,
@@ -65,8 +66,8 @@ def archive_family(path: str | Path) -> list[tuple[int | None, Path]]:
     """Return exact bare and numeric-suffixed archive companions."""
     source = coerce_fs_path(path)
     name = os.path.normcase(source.name)
-    bare = source.with_name(re.sub(r"\.v[0-9]+$", "", name))
-    pattern = re.compile(re.escape(bare.name) + r"(?:\.v([0-9]+))?$")
+    bare = source.with_name(lasting_path(name))
+    pattern = re.compile(re.escape(bare.name) + r"(?:[.-]v([0-9]+))?$")
     try:
         entries = list(bare.parent.iterdir())
     except FileNotFoundError:

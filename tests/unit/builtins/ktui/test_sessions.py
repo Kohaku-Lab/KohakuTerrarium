@@ -72,9 +72,9 @@ def test_no_folder_and_an_unreadable_file(monkeypatch, tmp_path):
 def test_a_converted_session_is_listed_once_by_its_new_file(monkeypatch, tmp_path):
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
     old = _session(tmp_path, "s", meta={"name": "Before"}, age=7200)
-    new = tmp_path / "s.kohakutr.v4"
+    new = tmp_path / "s.kohakutr-v4"
     _session(tmp_path, "later", meta={"name": "Now"}).rename(new)
-    (tmp_path / "nameless.kohakutr.v4").write_bytes(b"not a session")
+    (tmp_path / "nameless.kohakutr-v4").write_bytes(b"not a session")
     entries = {entry.name: entry.action for entry in saved_sessions()}
-    assert entries.pop("nameless").endswith("nameless.kohakutr.v4")
+    assert entries.pop("nameless").endswith("nameless.kohakutr-v4")
     assert entries == {"Now": str(new)} and old.exists()

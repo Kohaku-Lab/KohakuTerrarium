@@ -221,7 +221,7 @@ class TestSymbionts:
             await resume_session(life.service, tmp_path / f"sessions/{here}.kohakutr")
             [mine] = [c for c in life.engine.list_creatures() if c.name == "Mine"]
             store = life.engine._session_stores[mine.graph_id]
-            assert store.path.endswith(f"{here}.kohakutr.v{FORMAT_VERSION}")
+            assert store.path.endswith(f"{here}.kohakutr-v{FORMAT_VERSION}")
             waiting = asyncio.create_task(kt_link("wait", "--only", here))
             await _is_waiting(page)
             await mine.agent.run("hello")
