@@ -69,7 +69,7 @@ export const DEFAULT_PRESET_ID = "chat-focus"
 
 /** Chat focus — chat | status rail (top) + creature state (bottom).
  *  The rail holds session / creatures / tokens / jobs / modules; the
- *  state panel holds drives / scratchpad / history search / compaction. */
+ *  state panel holds drives / memory / history search / compaction. */
 const CHAT_FOCUS_PRESET = {
   id: "chat-focus",
   label: "Chat Focus",
@@ -244,7 +244,7 @@ export function registerBuiltinPanels() {
   layout.registerPanel({
     id: "state",
     label: "Creature State",
-    description: "Drives, scratchpad, history search, and compaction for the focused creature.",
+    description: "Drives, memory, history search, and compaction for the focused creature.",
     component: StatePanel,
   })
   layout.registerPanel({

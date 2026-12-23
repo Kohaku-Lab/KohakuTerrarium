@@ -13,17 +13,15 @@ Resolution rules:
 - Any other value is looked up as a creature name in the terrarium.
   Unknown / stopped creatures are logged and skipped.
 
-Delivery is fire-and-forget: each target receives its event via
-``asyncio.create_task(target_agent._process_event(event))`` so the
-source creature's ``_finalize_processing`` never blocks on a downstream
-LLM round. Plugins installed on the receiver see the event through the
-existing ``on_event`` notify in ``Agent._process_event``.
+Delivery only queues: each target has the event on its inbox when ``emit``
+returns (``Agent.post_event``), and the source's ``_finalize_processing``
+never waits for a turn of the target.
 """
 
 import asyncio
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.core.events import create_creature_output_event
+from kohakuterrarium.core.events import EventNotice, create_creature_output_event
 from kohakuterrarium.core.output_wiring import (
     ROOT_TARGET,
     OutputWiringEntry,
@@ -221,10 +219,8 @@ class TerrariumOutputWiringResolver:
     ) -> None:
         """Dispatch one event per entry into the resolved target's queue.
 
-        Fire-and-forget: tasks are created but not awaited. The source
-        creature's turn-finalisation returns immediately. Exceptions
-        inside ``_process_event`` on the receiver are logged by the
-        receiver's own code path and do not propagate here.
+        A local target has the event when this returns; a remote one gets it
+        from a task of its own. No turn of a target is awaited.
         """
         for entry in entries:
             target_agent = self._resolve_target(entry.to, source=source)
@@ -313,9 +309,7 @@ class TerrariumOutputWiringResolver:
                 prompt_override=prompt_text,
                 note=note,
             )
-            # Runs before the delivery task so the visual cue lands first.
-            notify_inbound_delivery(
-                target_agent,
+            event.notice = inbound_notice(
                 source=source,
                 to=entry.to,
                 content=delivered_content,
@@ -324,18 +318,7 @@ class TerrariumOutputWiringResolver:
                 turn_index=turn_index,
                 note=note,
             )
-            # Fire-and-forget: don't block the source's finalisation on
-            # the target's turn-processing.
-            task = asyncio.create_task(
-                _safe_deliver(target_agent, event),
-                name=f"wiring_{source}_to_{entry.to}_{turn_index}",
-            )
-            # Attach a done-callback so we can surface receiver-side
-            # exceptions at warning-level (instead of the default
-            # "Task exception was never retrieved" noise).
-            task.add_done_callback(
-                lambda t, tgt=entry.to: _log_task_error(t, source, tgt)
-            )
+            target_agent.post_event(event)
             logger.debug(
                 "output_wiring emission dispatched",
                 source=source,
@@ -345,8 +328,7 @@ class TerrariumOutputWiringResolver:
             )
 
 
-def notify_inbound_delivery(
-    target_agent: "Agent",
+def inbound_notice(
     *,
     source: str,
     to: str,
@@ -355,64 +337,34 @@ def notify_inbound_delivery(
     source_event_type: str,
     turn_index: int,
     note: str = "",
-) -> None:
-    """Surface an inbound delivery as a ``wire_inbound`` activity on the
-    receiver's output bus, so its chat tab (live stream and history
-    replay alike) renders an "Inbound from <source>" block instead of
-    the receiver visibly starting a turn with no explanation.
+    cross_node: bool = False,
+) -> EventNotice:
+    """Build the ``wire_inbound`` notice of a delivery from another creature.
 
-    Shared by output wiring, ``group_send``, and ``group_add_node``
-    initial-task delivery — every path that pushes a ``creature_output``
-    event into another creature. Best-effort: a router without activity
-    support is skipped silently.
+    The receiver's chat shows it as "Inbound from <source>" where a turn takes
+    the event. Output wiring and every direct message of the group tools use it.
     """
-    try:
-        router = getattr(target_agent, "output_router", None)
-        if router is None or not hasattr(router, "notify_activity"):
-            return
-        preview = (content or "").strip()
-        if len(preview) > 240:
-            preview = preview[:239] + "…"
-        preview = "\n".join(part for part in (preview, note) if part)
-        router.notify_activity(
-            "wire_inbound",
-            f"Inbound from {source}",
-            metadata={
-                "from": source,
-                "to": to,
-                "with_content": with_content,
-                "content_preview": preview,
-                "source_event_type": source_event_type,
-                # The SOURCE's turn number. Never emitted as ``turn_index``:
-                # stream frames and store rows interpret that key as
-                # receiver-timeline coordinates, and the frontend's branch
-                # gate drops frames whose turn/branch pair mixes timelines.
-                "source_turn_index": turn_index,
-            },
-        )
-    except Exception:
-        logger.debug(
-            "wire_inbound notify failed; receiver router may not support activity emit",
-        )
-
-
-async def _safe_deliver(target_agent: "Agent", event) -> None:
-    """Invoke target's ``_process_event`` and swallow its errors.
-
-    The receiver has its own error handling inside ``_process_event``
-    (``_process_event_with_controller`` catches and logs exceptions).
-    This wrapper is a last line of defence so the task created in
-    ``emit`` never propagates an error into the asyncio event loop.
-    """
-    try:
-        await target_agent._process_event(event)
-    except Exception as exc:
-        logger.warning(
-            "output_wiring delivery raised inside receiver",
-            target=getattr(target_agent, "config", None) and target_agent.config.name,
-            error=str(exc),
-            exc_info=True,
-        )
+    preview = (content or "").strip()
+    if len(preview) > 240:
+        preview = preview[:239] + "…"
+    preview = "\n".join(part for part in (preview, note) if part)
+    return EventNotice(
+        "wire_inbound",
+        f"Inbound from {source}",
+        {
+            "from": source,
+            "to": to,
+            "with_content": with_content,
+            "content_preview": preview,
+            "source_event_type": source_event_type,
+            # The SOURCE's turn number. Never emitted as ``turn_index``:
+            # stream frames and store rows interpret that key as
+            # receiver-timeline coordinates, and the frontend's branch
+            # gate drops frames whose turn/branch pair mixes timelines.
+            "source_turn_index": turn_index,
+            **({"cross_node": True} if cross_node else {}),
+        },
+    )
 
 
 def _log_task_error(task: asyncio.Task, source: str, target: str) -> None:

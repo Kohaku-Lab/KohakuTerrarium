@@ -1,4 +1,4 @@
-"""Configured-input polling with serial turns and busy-safe command admission."""
+"""Configured-input polling: lines reach the agent as they are read."""
 
 import asyncio
 
@@ -8,7 +8,12 @@ logger = get_logger(__name__)
 
 
 async def drive_input(agent, *, startup: bool = False) -> None:
-    """Poll configured input, admitting opted-in commands during foreground turns."""
+    """Poll configured input and hand each line to the agent at once.
+
+    A command that needs an idle agent waits for the running turn, and what was
+    read after it waits behind it. With ``serial_turns`` every line is a turn of
+    its own.
+    """
 
     async def start() -> None:
         if startup:
@@ -21,6 +26,22 @@ async def drive_input(agent, *, startup: bool = False) -> None:
         return
 
     queue = asyncio.Queue()
+    turns: set[asyncio.Task] = set()
+    failed: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+
+    def turn_ended(turn: asyncio.Task) -> None:
+        turns.discard(turn)
+        queue.task_done()
+        if turn.cancelled() or failed.done():
+            return
+        if (error := turn.exception()) is not None:
+            failed.set_exception(error)
+
+    async def turns_ended() -> None:
+        while turns:
+            await asyncio.wait(turns)
+        async with agent._processing_lock:
+            pass
 
     async def wait_until_idle() -> None:
         await queue.join()
@@ -38,12 +59,13 @@ async def drive_input(agent, *, startup: bool = False) -> None:
         await start()
         while True:
             event = await queue.get()
+            handed_over = False
             try:
                 if event is None:
+                    await turns_ended()
                     return
                 if event.context.pop("deferred_input_command", False):
-                    async with agent._processing_lock:
-                        pass
+                    await turns_ended()
                     result = await agent.input.run_deferred_command(event.content)
                     if result is not None:
                         if getattr(agent.input, "_exit_requested", False):
@@ -52,9 +74,15 @@ async def drive_input(agent, *, startup: bool = False) -> None:
                             continue
                         if result.output:
                             event.content = result.output
-                await agent._process_event(event)
+                turn = asyncio.create_task(agent._process_event(event))
+                turns.add(turn)
+                turn.add_done_callback(turn_ended)
+                handed_over = True
+                if getattr(agent.input, "serial_turns", False):
+                    await turns_ended()
             finally:
-                queue.task_done()
+                if not handed_over:
+                    queue.task_done()
 
     input_module = agent.input
     previous_waiter = input_module.command_idle_waiter
@@ -63,13 +91,20 @@ async def drive_input(agent, *, startup: bool = False) -> None:
     reader = asyncio.create_task(read())
     tasks = [reader, processor]
     try:
-        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        done, _ = await asyncio.wait(
+            [*tasks, failed], return_when=asyncio.FIRST_COMPLETED
+        )
+        if reader in done and processor not in done and failed not in done:
+            reader.result()
+            done, _ = await asyncio.wait(
+                [processor, failed], return_when=asyncio.FIRST_COMPLETED
+            )
         for task in done:
             task.result()
-        if tasks[0] in done:
-            await tasks[1]
     finally:
         input_module.command_idle_waiter = previous_waiter
+        failed.cancel()
+        tasks += turns
         for task in tasks:
             if not task.done():
                 task.cancel()

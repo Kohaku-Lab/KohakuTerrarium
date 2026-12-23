@@ -17,6 +17,7 @@ from kohakuterrarium.core.loader import (
     ModuleLoader,
     ModuleLoadError,
 )
+from kohakuterrarium.core.notes.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
@@ -256,3 +257,17 @@ def init_tools(
             continue
         if tool:
             registry.register_tool(tool, origin=config_tool_origin(tool_config, config))
+    if wants_memory_tool(config):
+        registry.register_tool(get_builtin_tool(TOOL_NAME), origin=BUILTIN_ORIGIN)
+
+
+def wants_memory_tool(config: AgentConfig) -> bool:
+    """Whether a creature gets the memory tool without listing it.
+
+    One that lists the tool, or its former name, keeps what it lists.
+    """
+    listed = {tool.name for tool in config.tools}
+    return config.memory.get("enabled", True) and not listed & {
+        TOOL_NAME,
+        FORMER_TOOL_NAME,
+    }

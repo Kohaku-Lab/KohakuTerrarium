@@ -4,7 +4,7 @@ import json
 from typing import Any
 
 from kohakuterrarium.core.conversation.conversation import Conversation
-from kohakuterrarium.core.conversation.slips import SLIPS_KEY, slips_after_drop
+from kohakuterrarium.core.conversation.slips import AT_END, SLIPS_KEY, slips_after_drop
 from kohakuterrarium.llm.recovery.context_repair import ContextRepair
 from kohakuterrarium.llm.recovery.errors import drop_last_tool_round
 from kohakuterrarium.utils.logging import get_logger
@@ -25,7 +25,9 @@ def apply_emergency_drop(
 ) -> None:
     """Give a conversation the messages a provider kept after dropping a tool round."""
     try:
-        _, retained = drop_last_tool_round(conversation.snapshot_messages())
+        before = conversation.snapshot_messages()
+        _, retained = drop_last_tool_round(before)
+        _keep_dropped_slips(before, retained)
         identities = [msg.pop("metadata", {}) for msg in retained]
         if any(SLIPS_KEY in metadata for metadata in identities):
             # The request has the slips in its text; the conversation does not.
@@ -49,6 +51,22 @@ def apply_emergency_drop(
             error=str(exc),
             exc_info=True,
         )
+
+
+def _keep_dropped_slips(before: list[dict], retained: list[dict]) -> None:
+    """Move the slips of dropped messages behind the text that replaced them."""
+    pairs = zip(before, retained)
+    place = next((i for i, (old, new) in enumerate(pairs) if old != new), None)
+    if place is None:
+        return
+    dropped = before[place : len(before) - len(retained) + place + 1]
+    lost = [
+        [AT_END, f"\n\n{entry[1].strip()}", *entry[2:]]
+        for msg in dropped
+        for entry in (msg.get("metadata") or {}).get(SLIPS_KEY) or []
+    ]
+    if lost:
+        retained[place]["metadata"] = {SLIPS_KEY: lost}
 
 
 def attach_recovery_hooks(agent: Any, llm: Any) -> None:

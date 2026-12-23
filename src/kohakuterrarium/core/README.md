@@ -24,7 +24,7 @@ concerns stay at the top level.
 | `channel.py`          | `AgentChannel`, `ChannelMessage`, `ChannelRegistry`: named pub/sub channels                              |
 | `session.py`          | `Session`: keyed shared state registry (channels, scratchpad, TUI, extras)                               |
 | `environment.py`      | `Environment`: inter-creature state per user request                                                     |
-| `scratchpad.py`       | Session-scoped key-value working memory (framework-managed, cheap)                                       |
+| `scratchpad.py`       | The memory's notes as a key-value store (`notes/` holds what they are, `slips/` text only the model reads) |
 | `termination.py`      | `TerminationConditions`: max_turns / max_tokens / max_duration / idle / keywords                         |
 | `trigger_manager.py`  | `TriggerManager`: owns trigger instances + async tasks, hot-add/remove                                   |
 | `output_wiring.py`    | Turn-end event delivery between creatures through configured wiring                                      |

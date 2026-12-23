@@ -324,7 +324,7 @@ Plus **plugins**, which modify the connections *between* modules without forking
 ### Environment and session
 
 - **Environment**: shared terrarium state (shared channels).
-- **Session**: private creature state (scratchpad, private channels, sub-agent state).
+- **Session**: private creature state (memory, private channels, sub-agent state).
 
 Private by default, shared by opt-in.
 
@@ -482,7 +482,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
         print(turn.user_text, "->", turn.assistant_text[:80], turn.tool_calls)
 ```
 
-`.kohakutr` files store conversation, tool calls, events, scratchpad, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
+`.kohakutr` files store conversation, tool calls, events, memory, sub-agent state, channel messages, jobs, resumable triggers, and config metadata.
 
 See [Sessions](docs/en/guides/sessions.md), [History search](docs/en/guides/history-search.md).
 

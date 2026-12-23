@@ -12,6 +12,7 @@ from operator import is_
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import estimate_message_tokens
+from kohakuterrarium.core.notes.compaction import NOTES_CHARS
 from kohakuterrarium.llm.message import create_message
 
 _COPY_SLICE = 256  # messages copied before the event loop gets its turn
@@ -77,6 +78,7 @@ def splice_conversation(
     retain_latest_user: bool = False,
     source_path: set[tuple[int, int]] | None = None,
     result_event_ids: set[int] | None = None,
+    notes_chars: int = 0,
 ) -> bool:
     """Atomic splice: replace compact zone with summary message.
 
@@ -130,6 +132,7 @@ def splice_conversation(
         sorted([t, b] for t, b in source_path) if source_path else None
     )
     summary_msg.metadata["compact_result_event_ids"] = sorted(result_event_ids or ())
+    summary_msg.metadata[NOTES_CHARS] = notes_chars
     retained = [retained_user] if retained_user is not None else []
     conversation._messages = [system_msg, summary_msg, *retained, *live_zone]
 

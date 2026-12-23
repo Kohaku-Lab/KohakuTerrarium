@@ -1,0 +1,130 @@
+"""Unit tests for :mod:`kohakuterrarium.builtins.ktui.pages.work.memory`: a creature here and
+one in a server."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from kohakuterrarium.builtins.ktui.pages.work.items import MEMORY, groups
+from kohakuterrarium.builtins.ktui.pages.work.memory import Memory, NoteDetail
+from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteAgent
+from kohakuterrarium.core.notes.model import CREATURE, USER, subagent_author
+from kohakuterrarium.core.scratchpad import Scratchpad
+from kohakuterrarium.terrarium.creature.memory import agent_change_memory, agent_memory
+
+
+class _Server:
+    """The memory route of a server over a real memory."""
+
+    session_id = "s"
+
+    def __init__(self, agent):
+        self.agent, self.error = agent, None
+
+    async def get(self, path, **_):
+        assert path == "/api/sessions/s/creatures/c/memory"
+        if self.error is not None:
+            raise self.error
+        return agent_memory(self.agent)
+
+    async def put(self, path, body):
+        assert path == "/api/sessions/s/creatures/c/memory"
+        return agent_change_memory(self.agent, **body)
+
+
+@pytest.fixture(params=["here", "in a server"])
+async def page(request):
+    local = SimpleNamespace(scratchpad=Scratchpad(), session_store=None)
+    notes = local.scratchpad.notes
+    notes.write("plan", "one\ntwo", CREATURE)
+    notes.write("found: it", "42", subagent_author("explore"))
+    agent, sync = local, None
+    if request.param != "here":
+        agent = RemoteAgent(_Server(local), {"creature_id": "c", "name": "coder"})
+        sync = agent.load_memory
+        await sync()
+    view = SimpleNamespace(
+        name="coder",
+        jobs={},
+        finished=[],
+        artifacts=[],
+        traces=SimpleNamespace(items={}),
+    )
+    answers, asked, said = [], [], []
+
+    async def panel(spec):
+        asked.append(spec)
+        answer = answers.pop(0)
+        return answer() if callable(answer) else answer
+
+    drawn = []
+    text = SimpleNamespace(update=lambda **props: drawn.append(props["value"]))
+    doc = SimpleNamespace(add=lambda spec: drawn.append(spec.value) or text)
+    shell = SimpleNamespace(
+        entries={"c": SimpleNamespace(view=view, agent=agent)},
+        interactions=SimpleNamespace(items=[]),
+        panel=panel,
+        app=SimpleNamespace(
+            notify=lambda text, tone: said.append(text), add_document=lambda: doc
+        ),
+    )
+    return SimpleNamespace(
+        shell=shell, notes=notes, answers=answers, asked=asked, said=said, drawn=drawn,
+        memory=Memory(shell), agent=agent, sync=sync,
+    )  # fmt: skip
+
+
+async def test_notes_are_listed_the_newest_first_and_read_in_full(page):
+    ((title, entries),) = groups(page.shell, [])
+    assert title == MEMORY
+    assert [(e.name, e.about, e.action) for e in entries] == [
+        ("found: it", "42", "note:c:found: it"),
+        ("plan", "one", "note:c:plan"),
+    ]
+    detail = NoteDetail(page.shell, page.memory, "c", "found: it")
+    assert detail.facts().startswith("memory of coder · changed by sub-agent explore ")
+    page.notes.write("found: it", "43", USER)
+    if page.sync:
+        await page.sync()
+    detail.refresh()
+    detail.refresh()
+    assert page.drawn == ["42", "43"], "redrawn once, when it changed"
+    assert "changed by you" in detail.facts()
+
+
+async def test_a_note_is_edited_whole_and_deleted_from_its_menu(page):
+    page.answers += ["one\ntwo\nthree"]
+    await page.memory.edit("c", "plan")
+    assert (page.asked[0].value, page.asked[0].multiline) == ("one\ntwo", True)
+    note = page.notes.get("plan")
+    assert (note.text, note.by) == ("one\ntwo\nthree", USER)
+
+    page.answers += [None, "one\ntwo\nthree", "delete"]
+    await page.memory.edit("c", "plan")
+    await page.memory.edit("c", "plan")
+    assert page.notes.get("plan") is note, "given up, or left as it was"
+    await page.memory.menu("c", "plan")
+    assert page.notes.get("plan") is None
+    assert page.said == ["note saved", "note deleted"]
+
+
+@pytest.mark.parametrize("picked, kept", [("theirs", "NEW"), ("mine", "MINE")])
+async def test_a_note_changed_during_the_edit_is_shown_first(page, picked, kept):
+    def write_meanwhile():
+        page.notes.write("plan", "NEW", CREATURE)
+        return "MINE"
+
+    page.answers += [write_meanwhile, picked]
+    await page.memory.edit("c", "plan")
+    assert "the creature changed it meanwhile: NEW" in page.asked[1].title
+    assert page.notes.get("plan").text == kept
+
+
+async def test_a_server_without_a_memory_has_no_notes(page):
+    if page.sync is None:
+        return
+    before = page.agent.remote_notes
+    page.agent.session.error = RemoteError("not found", 404)
+    await page.sync()
+    assert page.agent.remote_notes == before

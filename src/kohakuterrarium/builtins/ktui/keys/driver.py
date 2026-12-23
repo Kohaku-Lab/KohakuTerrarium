@@ -69,7 +69,7 @@ class Keys:
             working=entry.view.name if working else "",
             chats=len(chrome.conversations()),
             waiting=shell.interactions.count,
-            queued=entry.view.queued_count,
+            queued=entry.view.cancellable,
             active=len(shell.board.segments()) if shell.mode == "inline" else 0,
             can=chrome.pages.can(),
         )

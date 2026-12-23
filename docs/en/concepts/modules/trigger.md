@@ -42,7 +42,10 @@ A trigger implements:
 - a `trigger_id` for addressability (so tools can list / cancel it).
 
 The trigger manager starts one background task per registered trigger.
-Each task loops over `fire()` and pushes events.
+Each task loops over `fire()` and queues every event at once, also while a
+turn runs. A trigger class with `waits_for_turn = True` (`timer`,
+`scheduler`, `context`) starts its next wait only after the turn that
+answered the last firing, so a slow turn does not pile up ticks.
 
 ## How we implement it
 

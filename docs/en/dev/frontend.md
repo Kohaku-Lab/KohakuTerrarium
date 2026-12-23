@@ -89,7 +89,7 @@ src/kohakuterrarium-frontend/src/
 │   ├── layoutPanels.js        # Panel + preset registration (called from main.js)
 │   ├── canvas.js              # Artifact detection + storage
 │   ├── files.js               # Touched files derived from chat events
-│   ├── scratchpad.js          # Scratchpad REST client
+│   ├── memory.js              # The notes in the creatures' memory
 │   ├── palette.js             # Command palette registry + fuzzy search
 │   ├── notifications.js       # Toast + history
 │   ├── instances.js           # Running instance list

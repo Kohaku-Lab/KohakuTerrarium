@@ -69,6 +69,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
+| `memory` | bool \| dict | `true` | no | `false` leaves out the [`memory`](builtins.md#interactive-and-memory) tool; `{enabled: false}` says the same. |
 | `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
@@ -618,8 +619,8 @@ Notes:
 - Unknown / stopped targets are logged and skipped; they never raise
   into the source creature's turn-finalisation.
 - The source's `_finalize_processing` runs to completion immediately;
-  each target's `_process_event` runs in its own `asyncio.Task` so a
-  slow receiver doesn't block the source.
+  the event is queued at each target at once, so a slow receiver doesn't
+  block the source.
 
 ### Termination
 

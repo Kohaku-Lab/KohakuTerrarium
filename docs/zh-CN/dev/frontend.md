@@ -80,7 +80,7 @@ src/kohakuterrarium-frontend/src/
 │   ├── layoutPanels.js        # Panel + preset 注册（由 main.js 调用）
 │   ├── canvas.js              # Artifact 检测与存储
 │   ├── files.js               # 从 chat event 推导 touched files
-│   ├── scratchpad.js          # Scratchpad REST client
+│   ├── memory.js              # The notes in the creatures' memory
 │   ├── palette.js             # 命令面板注册 + 模糊搜索
 │   ├── notifications.js       # Toast + 历史记录
 │   ├── instances.js           # 正在运行的实例列表

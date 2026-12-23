@@ -626,6 +626,10 @@ export default {
   "app.cancel": "取消",
   "chat.processingWaitingBg": "KohakUwUing...（等待 {n} 個背景任務）",
   "chat.queued": "排隊中",
+  "chat.waiting": "等待中",
+  "chat.waitingResult": "{name} 的結果",
+  "chat.waitingTrigger": "觸發器",
+  "chat.waitingDrive": "Drive",
   "chat.queueSendNow": "立即傳送（中斷目前回覆）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 個待處理請求等待回覆" : `有 ${count} 個待處理請求等待回覆`,
@@ -668,7 +672,6 @@ export default {
   "creatures.notInChannel": "不在此頻道中",
 
   "state.tab.drives": "驅動",
-  "state.tab.scratchpad": "草稿區",
   "state.noDrives": "此生物尚無驅動。",
   "state.noDrivesInGraph": "此圖尚無驅動。",
   "state.drivesUnavailable": "此節點未啟用驅動。",
@@ -679,8 +682,6 @@ export default {
   "state.tab.history": "歷史",
   "state.tab.compact": "壓縮",
   "state.loading": "載入中...",
-  "state.scratchpadEmpty": "草稿區是空的",
-  "state.scratchpadUnavailable": "草稿區僅在根與生物分頁中可用。",
   "state.searchHistory": "搜尋此工作階段...",
   "state.searching": "搜尋中...",
   "state.noHistoryResults": '找不到 "{query}" 的結果',

@@ -33,6 +33,11 @@ from kohakuterrarium.core.jobs.single_flight import (
     SingleFlightDispatch,
     SingleFlightLease,
 )
+from kohakuterrarium.core.notes.compaction import (
+    NOTES_CHARS,
+    notes_reserve,
+    with_notes,
+)
 from kohakuterrarium.core.token_ledger import reset_context_tokens
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
 from kohakuterrarium.utils.async_utils import let_loop_run
@@ -475,16 +480,20 @@ class CompactManager:
             # begins the round can no longer be cancelled — it either
             # completes the swap or aborts on a shape change.
             self._splicing = True
+            noted = with_notes(
+                self._agent, summary, source_path, self.config.max_tokens
+            )
             applied = self._splice_conversation(
                 conversation,
                 boundary,
-                summary,
+                noted.text,
                 expected_last=compact_messages[-1],
                 expected_content=captured,
                 retain_latest_user=boundary > preferred_boundary
                 or (latest_user_index(messages) or boundary) < boundary,
                 source_path=source_path,
                 result_event_ids=set(metadata["compact_result_event_ids"]),
+                notes_chars=noted.added,
             )
             if not applied:
                 logger.warning(
@@ -500,6 +509,7 @@ class CompactManager:
                 self._last_compact_time = time.time()
                 return
 
+            noted.mark_seen(self._agent)
             self._compact_count += 1
             self._last_compact_time = time.time()
             # The next round's usage still measures the pre-splice
@@ -517,7 +527,8 @@ class CompactManager:
             # tail-replays events the compacted snapshot already contains.
             run = getattr(self._session_store, "run", None)
             if self._output_router:
-                metadata["summary"] = summary
+                metadata["summary"] = noted.text
+                metadata[NOTES_CHARS] = noted.added
                 metadata["context_tokens"] = 0
                 self._output_router.notify_activity(
                     "compact_complete",
@@ -625,7 +636,8 @@ class CompactManager:
             self.config.keep_recent_turns,
             target_tokens=int(self.config.max_tokens * self.config.target),
             prompt_tokens=prompt_tokens,
-            summary_tokens=self._summary_max_tokens(),
+            summary_tokens=self._summary_max_tokens()
+            + notes_reserve(self._agent, self.config.max_tokens),
         )
 
     def _summary_max_tokens(self) -> int:
@@ -707,6 +719,7 @@ class CompactManager:
         retain_latest_user: bool = False,
         source_path: set[tuple[int, int]] | None = None,
         result_event_ids: set[int] | None = None,
+        notes_chars: int = 0,
     ) -> bool:
         """Atomic splice — see :func:`compact_splice.splice_conversation`."""
         return splice_conversation(
@@ -719,6 +732,7 @@ class CompactManager:
             retain_latest_user=retain_latest_user,
             source_path=source_path,
             result_event_ids=result_event_ids,
+            notes_chars=notes_chars,
         )
 
     async def wait_for_current(self) -> None:

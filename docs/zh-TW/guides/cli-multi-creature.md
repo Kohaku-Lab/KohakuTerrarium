@@ -103,7 +103,7 @@ CLI 裡最慢的互動動作。
 
 ## Slash 指令
 
-既有的 slash 指令（`/clear`、`/model`、`/status`、`/scratchpad` 等）
+既有的 slash 指令（`/clear`、`/model`、`/status`、`/memory` 等）
 作用於**焦點** creature。1.5 新增的拓樸感知指令：
 
 | 指令 | 作用 |
@@ -114,7 +114,7 @@ CLI 裡最慢的互動動作。
 | `/spawn <recipe>` | 啟動一個新 creature（僅特權焦點） |
 | `/jobs` | 列出焦點 creature 正在執行的 jobs |
 | `/channels` | 列出焦點 creature 參與的 channels |
-| `/scratchpad` | 顯示焦點 creature 的草稿區 |
+| `/memory` | 顯示焦點 creature 記憶裡的筆記；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看與修改 |
 
 ## Ctrl+A：agent 總覽
 

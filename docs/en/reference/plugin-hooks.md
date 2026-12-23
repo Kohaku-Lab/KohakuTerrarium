@@ -48,9 +48,19 @@ hooks cannot block.
 | `contribute_termination_check` | `def contribute_termination_check() -> Callable[[TerminationContext], TerminationDecision \| None] \| None` | During termination wiring. | Checker function or `None`. |
 
 `PluginContext` gives the plugin access to the host agent, session store,
-scratchpad, registry, controller, subagent manager, and helper methods like
+memory (`context.scratchpad`), registry, controller, subagent manager, and helper methods like
 `switch_model(...)`, `inject_event(...)`, and `inject_message_before_llm(...)`.
+`inject_event(...)` queues the event before it returns; a running turn takes it
+at its next round boundary, an idle agent opens a turn.
 Plugins can also declare a static filter with `applies_to = {agent_names, model_patterns}`.
+
+`add_slip(text, key=None, in_summary=False, meta=None)` gives the model a text
+with its next request that the user does not see in the conversation; it
+returns an id for `withdraw_slip(id)`, which works until the slip is placed. It
+starts no turn. A waiting slip with the same `key` is replaced, and one of a
+branch that is left is dropped. A slip is recorded with the session and leaves
+the context at the next compaction; `in_summary=True` lets the summary use it.
+Say in the text itself where it comes from.
 
 Read `context.model_identity` inside a hook to get the host controller's current
 selection, including switches that change only a variation. Each read returns a

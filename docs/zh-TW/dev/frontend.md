@@ -81,7 +81,7 @@ src/kohakuterrarium-frontend/src/
 │   ├── layoutPanels.js        # Panel + preset 註冊 (main.js 會呼叫)
 │   ├── canvas.js              # Artifact 偵測與儲存
 │   ├── files.js               # 從 chat 事件衍生出來的被動過的檔案
-│   ├── scratchpad.js          # Scratchpad REST client
+│   ├── memory.js              # The notes in the creatures' memory
 │   ├── palette.js             # Command palette registry + 模糊搜尋
 │   ├── notifications.js       # Toast + 歷史紀錄
 │   ├── instances.js           # 執行中的 instance 清單

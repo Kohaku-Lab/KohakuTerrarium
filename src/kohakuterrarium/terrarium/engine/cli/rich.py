@@ -94,7 +94,7 @@ async def run_engine_with_rich_cli(
     a roster row above the input, focus switching via Tab/Shift+Tab,
     ``@name`` retargeting, Ctrl+A overlay, topology-aware slash
     commands (``/stop`` / ``/start`` / ``/jobs`` / ``/channels`` /
-    ``/scratchpad`` / ``/spawn``).
+    ``/memory`` / ``/spawn``).
 
     Input is still swapped only for the focus creature (stdin can't
     be shared); every other creature gets a :class:`MultiplexedRichOutput`

@@ -15,7 +15,7 @@ tags:
 Two levels of state:
 
 - **Session**: private to one creature. Holds the creature's
-  scratchpad, private channels, TUI reference, job store, and any
+  memory, private channels, TUI reference, job store, and any
   custom extras.
 - **Environment**: shared across a whole run (specifically, a whole
   terrarium). Holds the shared channel registry and a small
@@ -27,7 +27,7 @@ and one session per creature.
 ## Why it exists
 
 In a multi-agent system, the wrong default is "everything is shared."
-If every creature can write every other creature's scratchpad, you
+If every creature can write every other creature's memory, you
 have built Global Mutable State with extra steps. Debugging becomes
 impossible.
 
@@ -46,7 +46,7 @@ Environment (optional, one per terrarium)
 └── <no private state here>
 
 Session (one per creature)
-├── scratchpad       (key-value, private)
+├── scratchpad       (the memory: named notes, private)
 ├── channels         (private ChannelRegistry; may be aliased to shared)
 ├── tui              (TUI reference, when applicable)
 ├── extras           (dict, user-defined)
@@ -60,7 +60,7 @@ Rules:
   can skip it.
 - Shared channels live on the environment. A creature opts in by
   adding a `ChannelTrigger` for a given channel name.
-- Scratchpad is always session-private.
+- The memory is always session-private.
 
 ## How we implement it
 
@@ -69,18 +69,18 @@ sessions by key. `core/environment.py` defines `Environment`. The
 `Terrarium` engine creates one environment per graph and attaches the
 appropriate session store to each hosted creature.
 
-The `scratchpad` builtin tool reads/writes the current creature's
-session scratchpad. The `send_message` tool picks the right channel
+The `memory` builtin tool reads and writes the current creature's
+notes, which `session.scratchpad` holds. The `send_message` tool picks the right channel
 registry (private first, then shared).
 
 ## What you can therefore do
 
-- **Private cross-turn memory.** Each creature uses its scratchpad as
+- **Private cross-turn memory.** Each creature uses its memory as
   a working notebook; nothing leaks.
 - **Shared rendezvous.** Two creatures that both listen on a shared
   channel can coordinate without knowing each other's internals.
 - **Session as state bus for one creature.** Cooperating tools inside
-  one creature use scratchpad as a KV rendezvous.
+  one creature can meet in `session.scratchpad`, a key-value store.
 - **Environment-scoped custom context.** An HTTP app that drives a
   terrarium can stash user-identity / request-id on the environment's
   `context` dict and let plugins pick it up.
@@ -88,7 +88,7 @@ registry (private first, then shared).
 ## Don't be bounded
 
 Standalone creatures do not need environments. Trigger-only creatures
-do not strictly need scratchpads. The framework enforces the
+do not strictly need a memory. The framework enforces the
 private/shared split only where it matters; it is happy to treat a
 single-creature session as the only state.
 

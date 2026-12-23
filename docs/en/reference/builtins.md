@@ -227,10 +227,15 @@ Stateful.
 - Args: `question` (required), `placeholder`, `multiline`,
   `timeout_s` (default: no limit), `surface` (`chat` or `modal`).
 
-**`scratchpad`**: Session-scoped KV store. Shared across agents in a
-session.
+**`memory`**: The creature's memory: named notes that return word for word
+after older messages are summarized. Every creature has it unless its config
+says `memory: false`. `scratchpad` is its former name; a config that lists it
+gets the former tool (`action` `get` | `set` | `delete` | `list`, `key`,
+`value`) on the same notes.
 
-- Args: `action` (`get` | `set` | `delete` | `list`), `key`, `value`.
+- Args: `action` (`write` | `edit` | `read` | `delete`), `name`, `content`,
+  `old` (for `edit`: the text to replace).
+- Keys in a known format are masked when a note is saved.
 
 **`search_history`**: Search what the session said and did before. Each hit
 comes with the events around it; tool events are one line each.
