@@ -36,6 +36,47 @@ input: {{type: none}}
 output: {{type: none}}
 """
 
+PACKAGE = """name: {name}
+version: 1.0.0
+ui: {{api: "{name}_page:router"{more}}}
+"""
+NODE_CODE = """import os
+
+def look(engine):
+    return {"pid": os.getpid(), "names": [c.name for c in engine.list_creatures()]}
+"""
+PAGE = """from fastapi import APIRouter, Depends
+from kohakuterrarium.api.ext import package_node
+
+router = APIRouter()
+
+@router.get("/look")
+async def look(node=Depends(package_node)):
+    return await node.call("look")
+"""
+OLD_PAGE = """from fastapi import APIRouter, Depends
+from kohakuterrarium.api.ext import current_engine
+
+router = APIRouter()
+
+@router.get("/look")
+async def look(engine=Depends(current_engine)):
+    return len(engine.list_creatures())
+
+@router.get("/unused")
+async def unused():
+    return "nobody uses it"
+"""
+
+
+def _install(root, name, page, more="", **modules):
+    folder = root / "packages" / name
+    (folder / "ui").mkdir(parents=True)
+    text = PACKAGE.format(name=name, more=more)
+    (folder / "kohaku.yaml").write_text(text, encoding="utf-8")
+    for module, source in {f"{name}_page": page, **modules}.items():
+        (folder / f"{module}.py").write_text(source, encoding="utf-8")
+
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
@@ -54,6 +95,9 @@ def world(tmp_path, monkeypatch):
     def replies(*script_entries):
         script.write_text(json.dumps({"script": script_entries}), encoding="utf-8")
 
+    more = ", node: look_node"
+    _install(tmp_path / "config", "look", PAGE, more, look_node=NODE_CODE)
+    _install(tmp_path / "config", "old", OLD_PAGE)
     replies("fine")
     deps.set_service(None)
     yield replies
@@ -133,6 +177,14 @@ class TestNodeProcessIntegration:
             # The list of saved sessions does not take it for one that was cut off.
             (saved_row,) = get("/api/sessions")["sessions"]
             assert saved_row["stop_reason"] is None
+
+            # A package finds the creatures there; one made for a single process says so.
+            seen = get("/api/ext/look/look")
+            assert seen == {"pid": first_pid, "names": ["Walk"]}
+            for path in ("look", "unused"):
+                answer = client.get(f"/api/ext/old/{path}")
+                assert answer.status_code == 501
+                assert "ui.node" in answer.json()["detail"]["message"]
 
             # A Gem lives there too.
             made = client.post("/api/gems", json={"name": "Ruby"})

@@ -19,7 +19,7 @@ import asyncio
 import inspect
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +58,8 @@ class UICallContext:
     where ``user_id`` is ``None`` for an anonymous caller. ``is_admin`` says
     whether the caller passes the server's administrator check. ``account_dir``
     holds the caller's data on the machine that runs the owner; ``None`` is the
-    config directory.
+    config directory. ``node`` reaches the functions of a package's ``ui.node``
+    module; only the handler of a package has it.
     """
 
     user_id: int | None
@@ -68,6 +69,7 @@ class UICallContext:
     multi_user: bool
     is_admin: bool
     account_dir: str | None = None
+    node: Any = field(default=None, repr=False, compare=False)
 
     @property
     def data_dir(self) -> Path:

@@ -82,6 +82,7 @@ ui:
     en: ui/i18n/en.json
   handler: my_pkg.ui:PackageUI  # optional package owner class
   api: my_pkg.api:router        # optional raw-route fallback (APIRouter / FastAPI)
+  node: my_pkg.node             # optional module whose functions run beside the creatures
   contributes:
     - kind: settings            # settings | tab | rail | panel | tool-renderer | trigger-renderer | widget | overlay | command | status-item | action | message-renderer | message-decorator | file-view | graph-badge | graph-panel | tray-item | notification-channel
       id: login                 # [a-z0-9][a-z0-9._-]*, unique in the package
@@ -885,6 +886,57 @@ host:
 Runtime owners (plugin / tool / trigger) live in one user's engine, so
 their pushes reach every subscriber of that creature.
 
+### Code that runs beside the creatures (`ui.node`)
+
+The creatures run in the server or in
+[a process of their own](../reference/configuration.md#node-process-nodejson).
+`ui.api` and `ui.handler` always run in the server, so what looks at live
+creatures, or at anything your plugins and tools keep in memory, goes into the
+module that `ui.node` names. It works the same in both cases:
+
+```python
+# my_pkg/node.py                       (ui.node: my_pkg.node)
+from kohakuterrarium.errors import NotFoundError
+
+def bots(engine):
+    return [c.name for c in engine.list_creatures()]
+
+async def status(engine, *, creature):         # sync or async
+    if creature not in engine:
+        raise NotFoundError("That creature does not run")
+    return engine.get_creature(creature).get_status()
+```
+
+```python
+# my_pkg/api.py                        (ui.api: my_pkg.api:router)
+from fastapi import APIRouter, Depends
+from kohakuterrarium.api.ext import package_node
+
+router = APIRouter()
+
+@router.get("/bots")
+async def bots(node=Depends(package_node)):
+    return await node.call("bots")
+
+# my_pkg/ui.py                         (ui.handler: my_pkg.ui:PackageUI)
+class PackageUI:
+    async def ui_state(self, context):
+        return {"bots": await context.node.call("bots")}
+```
+
+- A function takes the engine first, then keyword arguments. Arguments and
+  answers are JSON data. Only public functions that the module itself defines
+  can be called; an unknown name is a `NotFoundError`.
+- A call without an answer after 30 seconds raises. The typed errors of
+  `kohakuterrarium.errors` arrive as themselves (`NotFoundError` is 404,
+  `InvalidRequestError` 400, `ConflictError` 409 in a route).
+- `node.call(...)` asks for the creatures of the caller. On a host with user
+  accounts, `node.call_all(...)` asks for those of every account and gives a
+  list. It raises when one does not answer. Put it behind `require_admin`.
+- Before you delete a file that a creature may use, ask, and delete only when
+  the answer came and says that none does.
+- `examples/packages/live2d_pet` is a complete package.
+
 ### Host-wide resources
 
 Some package resources belong to the whole host, not to one user (a chat
@@ -999,13 +1051,14 @@ subscriptions are removed.
   `/api/ext/<pkg>/` with the host's auth and state; when the host requires
   user accounts, an anonymous request gets 401 before reaching the package.
   Use the helpers in `kohakuterrarium.api.ext` (`current_service`,
-  `current_engine`, `studio`, `current_user`, `require_user`,
+  `package_node`, `current_engine`, `studio`, `current_user`, `require_user`,
   `require_admin`, `caller_is_admin`, `package_name`) instead of importing
   `api.auth`.
-- Reach creatures through `current_service`. `current_engine` gives the engine
-  only while creatures run in the server; with
-  [a process of their own](../reference/configuration.md#node-process-nodejson)
-  a route that depends on it answers 501.
+- Reach creatures through `current_service` or
+  [`ui.node`](#code-that-runs-beside-the-creatures-uinode). `current_engine`
+  gives the engine only while creatures run in the server. When they run in a
+  process of their own, a router with a route that depends on it answers 501 on
+  all its routes, with the reason.
 - The Element Plus copy given to extensions has its `:root` / dark-mode
   theme variables removed at build time, so the dashboard's theme wins.
 

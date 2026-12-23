@@ -9,6 +9,7 @@ from kohakuterrarium.studio.node import (
     computer,
     memory,
     owners,
+    package_code,
     process,
     rights,
 )
@@ -52,6 +53,7 @@ _MODULES: tuple[ModuleType, ...] = (
     file_actions,
     memory,
     owners,
+    package_code,
     process,
     rights,
     gems,
