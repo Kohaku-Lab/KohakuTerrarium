@@ -568,7 +568,7 @@ Show or choose where the creatures of a server run
 starts.
 
 ```
-kt config node {show | set process <same|separate|default>}
+kt config node {show | set process <same|separate|default> | set idle_minutes <minutes|default>}
 ```
 
 ### `kt config logs`

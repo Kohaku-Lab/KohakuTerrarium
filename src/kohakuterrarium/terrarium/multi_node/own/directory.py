@@ -36,6 +36,8 @@ class OwnDirectory:
     graphs: dict[str, KnownGraph] = field(default_factory=dict)
     # What Studio told of the node itself.
     about: Mapping[str, Any] = field(default_factory=dict)
+    # The node has ended until somebody needs it, and brings all of this back then.
+    asleep: bool = False
     # Called after a report, with the ids of the graphs that changed or went.
     on_change: list[Callable[[set[str]], None]] = field(default_factory=list)
     # Called when the node has told everything it runs, after each of its starts.

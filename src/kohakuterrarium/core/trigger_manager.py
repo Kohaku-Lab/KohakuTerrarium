@@ -220,6 +220,10 @@ class TriggerManager:
             created_at=self._created_at.get(trigger_id, datetime.now()),
         )
 
+    def sources(self) -> "list[BaseTrigger]":
+        """The registered triggers themselves, also paused ones."""
+        return [*self._triggers.values()]
+
     def list(self) -> list[TriggerInfo]:
         """List all active triggers."""
         return [

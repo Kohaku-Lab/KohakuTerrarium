@@ -12,6 +12,7 @@ from kohakuterrarium.studio.node import (
     package_code,
     process,
     rights,
+    staying,
 )
 from kohakuterrarium.studio.node.attach import (
     chat,
@@ -56,6 +57,7 @@ _MODULES: tuple[ModuleType, ...] = (
     package_code,
     process,
     rights,
+    staying,
     gems,
     symbionts,
     deleting,

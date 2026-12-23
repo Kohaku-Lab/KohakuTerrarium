@@ -77,6 +77,7 @@ Priority 越低越早執行。用它把外掛放到正確的位置。
 | `on_load(context)` | agent 啟動時初始化 |（無）|
 | `on_unload()` | 停止時清理 |（無）|
 | `on_disable()` | 同步；執行期停用生效後呼叫 | 只是通知，不是拆除屏障：釋放外掛持有的資源；管理器不會等待清理，需自行安排它與之後重新啟用時 `on_load` 的順序，並在 `on_unload` 中等待 |
+| `keeps_awake()` | 同步；回傳 `bool` | [閒置的程序](serving.md#讓生物在自己的程序裡執行)現在結束的話，是否會錯過或失去外掛的什麼。它的 task 與觸發器會自動算進去；執行緒、程式與連線由它說明 |
 | `should_apply(context)` | 回傳 `bool` | 依代理或模型動態決定是否適用 |
 | `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息 |
 | `post_llm_call(messages, response, usage, **kwargs)` | 回傳 `str \| None` | 改寫助理最後的文字 |

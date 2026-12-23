@@ -17,6 +17,13 @@ from kohakuterrarium.api import deps
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.at_work import sessions_at_work
 from kohakuterrarium.api.node import make_node
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.auth.db import (
+    _reset_migration_state_for_tests,
+    connection,
+    ensure_migrated,
+)
+from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -319,6 +326,83 @@ class TestNodeProcessIntegration:
             gone = client.delete(f"/api/sessions/{saved}")
             assert gone.status_code == 200, gone.text
             assert not file.exists() and not client.get("/api/sessions/active").json()
+
+    def test_an_accounts_process_ends_while_nobody_needs_it(
+        self, world, tmp_path, monkeypatch
+    ):
+        monkeypatch.setenv("KT_AUTH_DB", str(tmp_path / "auth.db"))
+        settings = {"process": "separate", "idle_minutes": 0.03}
+        (tmp_path / "config" / "node.json").write_text(json.dumps(settings), "utf-8")
+        timed = tmp_path / "timed"
+        timed.mkdir()
+        text = CREATURE.format(name="timed")
+        text += "triggers:\n  - {type: timer, options: {interval: 9999, prompt: hm}}\n"
+        (timed / "config.yaml").write_text(text, encoding="utf-8")
+        _reset_migration_state_for_tests()
+        ensure_migrated()
+        with connection() as conn:
+            for name in ("ann", "ben"):
+                create_user(conn, name, "secret", role="admin", bcrypt_rounds=4)
+        app = create_app()
+        app.state.auth_config = AuthConfig(multi_user="required", bcrypt_rounds=4)
+
+        def node_of(client):
+            return app.state.scopes.peek(client.get("/api/auth/me").json()["id"])
+
+        def begin(client, name, folder):
+            login = {"username": name, "password": "secret"}
+            assert client.post("/api/auth/login", json=login).status_code == 200
+            made = client.post(
+                "/api/sessions/active/creature",
+                json={"config_path": str(folder), "pwd": str(tmp_path)},
+            )
+            assert made.status_code == 200, made.text
+            sid = made.json()["session_id"]
+            return sid, made.json()["creatures"][0]["creature_id"]
+
+        with TestClient(app) as ann:
+            ben = TestClient(app)
+            # Both ask the server that runs in the loop of the first.
+            ben.portal = ann.portal
+            sid, cid = begin(ann, "ann", tmp_path / "alice")
+            begin(ben, "ben", timed)
+            hers, his = node_of(ann), node_of(ben)
+            chat = f"/ws/sessions/{sid}/creatures/{cid}/chat"
+            with ann.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "hello"})
+                _read_until(ws, "idle")
+                # A page that is open and says nothing keeps it.
+                time.sleep(5)
+                pid = hers.keeper.status.pid
+                assert hers.keeper.status.state == "ready"
+            _until(lambda: hers.keeper.status.state == "asleep")
+            _until(lambda: not psutil.pid_exists(pid))
+            # It is no work, and nobody else wakes it.
+            assert not ann.portal.call(sessions_at_work, app.state)
+            assert hers.keeper.status.state == "asleep"
+            # A creature that is to wake up by itself keeps the other one.
+            assert his.keeper.status.state == "ready"
+
+            # The next page finds everything, and the creature goes on.
+            rows = ann.get("/api/sessions/active").json()
+            assert [row["session_id"] for row in rows] == [sid]
+            world("welcome back")
+            with ann.websocket_connect(chat) as ws:
+                ws.send_json({"type": "input", "content": "again"})
+                _read_until(ws, "idle")
+            history = ann.get(f"/api/sessions/{sid}/creatures/{cid}/history").text
+            assert "hello" in history and "welcome back" in history
+            assert hers.keeper.status.pid not in (None, pid)
+            assert his.keeper.status.state == "ready"
+
+            # With a Gem it stays, whether the Gem works or not.
+            assert ann.post("/api/gems", json={"name": "Ruby"}).status_code == 200
+            gem = hers.keeper.status.pid
+            time.sleep(6)
+            assert hers.keeper.status.pid == gem
+            assert hers.keeper.status.state == "ready"
+            ben.close()
+        _reset_migration_state_for_tests()
 
     async def test_its_creatures_work_with_other_machines(self, world, tmp_path):
         body = f"@@config_path={tmp_path / 'bob'}\n@@machine=w1\n@@task=find the logs\n"

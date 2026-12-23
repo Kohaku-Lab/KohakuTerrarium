@@ -880,8 +880,9 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/node`、`PUT /api/settings/node`
 
 [生物在哪里运行](configuration.md#节点进程-nodejson)：`{"process": "same" | "separate",
-"can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
-的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
+"idle_minutes", "can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
+的值，没有则为 `null`。`PUT` 的 body 放要变更的值：`process` 或
+`idle_minutes`；`null` 恢复默认。下次启动服务器时生效。
 设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/logs`、`PUT /api/settings/logs`

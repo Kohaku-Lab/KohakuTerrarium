@@ -129,6 +129,9 @@ class HostNode:
         if limits is not None or self.engine.limits is not None:
             self.engine.set_limits(limits)
 
+    def wake(self) -> None:
+        """Have what runs the creatures ready soon; somebody needs it (any thread)."""
+
     async def open(self) -> HostEngine:
         """Let workers join from now on, and return what they join."""
         if self._stopped:

@@ -149,6 +149,17 @@ With [`node.process: separate`](../reference/configuration.md#node-process-nodej
 - **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
 - **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
 
+With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
+
+- a page, a terminal or a connected machine of the account
+- a creature at work, a job, a message that waits, or context compaction
+- a Gem, also a resting one, or an invited agent from outside KT
+- a Drive that is active, waiting or blocked
+- a trigger, such as a timer (a channel alone does not count), or an input of a package, such as a chat app
+- an open browser, a connected MCP server, or a task that a package started
+- a session that is not saved
+- a plugin that says so with `keeps_awake()`
+
 The log file of the server, in `~/.kohakuterrarium/logs/`, has the exit code of a process that ended. Old log files are [deleted after 30 days](../reference/configuration.md#log-files-logsjson).
 
 ## Troubleshooting

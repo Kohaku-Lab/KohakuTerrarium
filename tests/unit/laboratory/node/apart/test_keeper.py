@@ -156,6 +156,46 @@ async def test_a_restart_in_order_is_no_crash(monkeypatch):
     await world.keeper.stop()
 
 
+async def test_a_process_that_sleeps_starts_for_who_needs_it(monkeypatch):
+    world = _World(monkeypatch)
+    keeper = world.keeper
+    assert not await keeper.sleep()
+    keeper.start()
+    await wait_until(lambda: keeper.status.state == "ready")
+    world.slow = asyncio.Event()
+    sleeping = asyncio.create_task(keeper.sleep())
+    await wait_until(lambda: keeper.status.state == "asleep")
+    # Two who come while it still ends wait for the next one.
+    asks = [asyncio.create_task(keeper.ready()) for _ in range(2)]
+    await asyncio.sleep(0.1)
+    assert world.log == ["start 1"] and not any(one.done() for one in asks)
+    world.slow.set()
+    assert await asyncio.wait_for(sleeping, 5)
+    await asyncio.wait_for(asyncio.gather(*asks), 5)
+    assert world.log == ["start 1", "end 1", "start 2"]
+    await wait_until(lambda: keeper.status.state == "ready")
+
+    assert await keeper.sleep()
+    await asyncio.sleep(0.1)
+    assert (keeper.status.state, keeper.status.pid) == ("asleep", None)
+    assert keeper.status.crashes == 0 and world.log[3:] == ["end 2"]
+    keeper.wake()
+    keeper.wake()
+    await wait_until(lambda: keeper.status.state == "ready")
+    keeper.wake()
+    assert [order.why for order in world.started] == [FRESH, AGAIN, AGAIN]
+    # A crash after it counts as one.
+    await world.crash()
+    assert world.started[-1].why == AFTER_CRASH
+
+    assert await keeper.sleep()
+    await keeper.stop()
+    keeper.wake()
+    with pytest.raises(NodeStoppedError):
+        await keeper.ready()
+    assert len(world.started) == 4
+
+
 async def _closing(monkeypatch):
     """A world whose process is ready, and takes its time to end."""
     world = _World(monkeypatch)

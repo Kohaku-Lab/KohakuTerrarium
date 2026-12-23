@@ -492,7 +492,7 @@ kt config spawn {show | set first <數字|unlimited|default> | set ratio <0-1|de
 伺服器在啟動時讀取。
 
 ```
-kt config node {show | set process <same|separate|default>}
+kt config node {show | set process <same|separate|default> | set idle_minutes <分鐘|default>}
 ```
 
 ### `kt config logs`

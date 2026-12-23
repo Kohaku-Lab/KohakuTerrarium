@@ -10,6 +10,7 @@ from fastapi import FastAPI
 
 from kohakuterrarium.api.auth.account_changes import account_changes, watch_accounts
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
+from kohakuterrarium.api.auth.idle import end_idle_nodes
 from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
 from kohakuterrarium.api.boot_restore import restore_on_boot
 from kohakuterrarium.api.deps import node_of, open_shared, stop_shared
@@ -17,6 +18,7 @@ from kohakuterrarium.api.restore_setting import auto_resume_enabled
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.node.settings import load_settings, runs_separate
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.persistence.session_index import close_session_index
@@ -106,6 +108,9 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     parts.stops_with("remote access", app.state.remote_access.shut_down)
     if has_accounts:
         parts.ends("accounts", await watch_accounts(account_changes(app)))
+        if runs_separate() and (minutes := load_settings().idle_minutes):
+            idle = end_idle_nodes(app.state.scopes, minutes * 60)
+            parts.ends("idle nodes", asyncio.create_task(idle))
     await app.state.remote_access.reopen()
     for keeper in keepers.values():
         keeper.start(after=restore_task)

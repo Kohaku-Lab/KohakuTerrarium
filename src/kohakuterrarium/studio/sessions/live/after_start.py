@@ -100,6 +100,11 @@ def bring_back(
     return _coming
 
 
+def still_coming() -> bool:
+    """Whether sessions are being brought back at this moment."""
+    return _coming is not None and not _coming.done()
+
+
 @node_op("sessions.brought_back")
 async def brought_back(service: Any) -> list[dict]:
     """What came of each session, once all are back."""
@@ -122,4 +127,4 @@ async def bring_one_back(service: Any, *, path: str) -> dict:
     )
 
 
-__all__ = ["at_work", "bring_back", "rows_of"]
+__all__ = ["at_work", "bring_back", "rows_of", "still_coming"]

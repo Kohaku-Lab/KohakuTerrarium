@@ -9,10 +9,13 @@ some never is.
 import asyncio
 import threading
 import time
+import weakref
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
+
+from starlette.websockets import WebSocketState
 
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.models import User
@@ -81,6 +84,11 @@ def user_is_limited(user_id: int | None) -> bool:
     return user is None or user.limited
 
 
+def _is_open(socket: Any) -> bool:
+    ended = WebSocketState.DISCONNECTED
+    return ended not in (socket.client_state, socket.application_state)
+
+
 class Scopes:
     """The nodes of all accounts, from the start of the server to its end."""
 
@@ -109,6 +117,8 @@ class Scopes:
         self.loop: asyncio.AbstractEventLoop | None = None
         self._nodes: dict[str, HostNode] = {}
         self._last_used: dict[str, float] = {}
+        # The WebSockets each account has opened; those that ended are dropped.
+        self._sockets: dict[str, weakref.WeakSet[Any]] = {}
         # Request dependencies ask from threads.
         self._lock = threading.Lock()
         self._monotonic = time.monotonic
@@ -141,6 +151,7 @@ class Scopes:
                 del self._last_used[key]
                 self._last_used[key] = self._monotonic()
                 live.set_rights(host_resources, limits)
+                live.wake()
                 return live
             if retired is None and len(self._nodes) >= self._max_active:
                 retired = self._take_oldest_idle_locked()
@@ -214,6 +225,22 @@ class Scopes:
                 exc_info=True,
             )
             return False
+
+    def visited(self, user_id: int | None, socket: Any) -> None:
+        """Count the account as here until its ``socket`` is closed."""
+        with self._lock:
+            self._sockets.setdefault(self._key(user_id), weakref.WeakSet()).add(socket)
+
+    def unused(self, seconds: float) -> list[HostNode]:
+        """The nodes nobody has asked for that long and nobody has a socket to."""
+        now = self._monotonic()
+        with self._lock:
+            return [
+                node
+                for key, node in self._nodes.items()
+                if now - self._last_used[key] >= seconds
+                and not any(map(_is_open, self._sockets.get(key, ())))
+            ]
 
     def peek(self, user_id: int | None) -> HostNode | None:
         """The running node of an account, without making or touching it."""

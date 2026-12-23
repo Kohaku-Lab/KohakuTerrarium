@@ -1036,9 +1036,10 @@ admin token when one is set.
 #### `GET /api/settings/node`, `PUT /api/settings/node`
 
 [Where creatures run](configuration.md#node-process-nodejson): `{"process":
-"same" | "separate", "can_separate", "from_environment"}`. `from_environment` is the
+"same" | "separate", "idle_minutes", "can_separate", "from_environment"}`. `from_environment` is the
 value of `KT_NODE_PROCESS`, which goes before the setting, or `null`. The body of `PUT`
-is `{"process"}`; `null` brings the default back. The next server start reads it. `PUT`
+holds the values to change, `process` or `idle_minutes`; `null` brings a default back. The
+next server start reads them. `PUT`
 needs the admin token when one is set.
 
 #### `GET /api/settings/logs`, `PUT /api/settings/logs`

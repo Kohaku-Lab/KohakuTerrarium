@@ -476,6 +476,14 @@ class BasePlugin(UIOwnerMixin):
         """A user switched this plugin on in a running creature; ``on_load`` follows."""
         return None
 
+    def keeps_awake(self) -> bool:
+        """Whether something of this plugin would be missed or lost if KT ended the
+        idle process of its creature and brought the session back later.
+
+        Its tasks and triggers count by themselves; say so for threads, programs and
+        connections."""
+        return False
+
     def refuses_disable(self) -> bool:
         """Whether a runtime request to disable this plugin must be refused."""
         return False

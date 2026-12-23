@@ -102,6 +102,11 @@ def _known(place: str) -> Place:
     return found
 
 
+def is_setting_up() -> bool:
+    """Whether a place is being set up now."""
+    return bool(_going_on)
+
+
 def _go_on(work: Awaitable[None]) -> None:
     async def run() -> None:
         try:
@@ -114,4 +119,4 @@ def _go_on(work: Awaitable[None]) -> None:
     task.add_done_callback(_going_on.discard)
 
 
-__all__ = ["clear", "delete_desk", "desks", "read", "save", "set_up"]
+__all__ = ["clear", "delete_desk", "desks", "is_setting_up", "read", "save", "set_up"]

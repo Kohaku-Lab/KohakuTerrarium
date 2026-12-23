@@ -60,6 +60,15 @@ def saved_symbionts(root: Path) -> list[Path]:
     return sorted(path.parent for path in root.glob(f"*/{FILE}"))
 
 
+def present_symbionts(root: Path) -> list[Path]:
+    """Those of :func:`saved_symbionts` that have a key, or whose file is unreadable."""
+    return [
+        path
+        for path in saved_symbionts(root)
+        if (one := SymbiontFolder(path).load()) is None or not one.state.left
+    ]
+
+
 class SymbiontFolder:
     """Everything stored of one Symbiont (requires blocking)."""
 
