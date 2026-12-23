@@ -55,11 +55,11 @@ creature gets no browser tools until the plugin is on.
 plugins:
   - name: browser
     options:
-      allow_loopback: true      # reach a dev server on localhost
+      headless: false           # show the window
 ```
 
-With no `options` every default applies, and the browser can reach public web
-sites only. The browser starts on the first browser call, not when the
+With no `options` every default applies: the browser reaches public web sites,
+servers on this machine and the local network. The browser starts on the first browser call, not when the
 creature starts.
 
 ### At runtime
@@ -89,7 +89,7 @@ from kohakuterrarium.builtins.plugins.browser.plugin import BrowserPlugin
 
 agent = await Agent.build(
     "path/to/creature",
-    plugins=[BrowserPlugin(options={"allow_loopback": True})],
+    plugins=[BrowserPlugin(options={"headless": False})],
 )
 ```
 
@@ -282,8 +282,9 @@ creature is built.
 | `profile_dir` | string | none | Persistent profile directory. None means a fresh throwaway profile each launch. |
 | `allow_hosts` | list | `[]` | If not empty, the only hosts pages may reach. |
 | `block_hosts` | list | `[]` | Hosts pages may never reach. Checked before `allow_hosts`. |
-| `allow_loopback` | bool | `false` | Allow `localhost` and other loopback addresses (local dev servers). |
-| `allow_private` | bool | `false` | Allow private-network addresses (10/8, 172.16/12, 192.168/16, carrier-grade NAT, IPv6 unique-local). |
+| `allow_loopback` | bool | `true` | Allow `localhost` and other loopback addresses (local dev servers). |
+| `allow_private` | bool | `true` | Allow private-network addresses (10/8, 172.16/12, 192.168/16, carrier-grade NAT, IPv6 unique-local). |
+| `allow_host_api` | bool | `false` | Allow the KohakuTerrarium servers on this machine: the web UI and its API, the multi-node port, the MCP server. |
 | `secrets` | map | `{}` | Secret names, each to `{env: VAR_NAME, origins: [...]}`: the environment variable that holds it and the web origins it may be typed into, for `type` actions. See [Secrets](#secrets). |
 | `nav_timeout_s` | number | `30` | Navigation timeout, in seconds (above 0, at most 3600). |
 | `action_timeout_s` | number | `5` | Timeout of each action and page read, in seconds (above 0, at most 3600). A whole `browser_act` batch gets 60 s, or three times (this + 10 s) when that is longer. |
@@ -313,9 +314,10 @@ For each connection the proxy:
 2. refuses a host in `block_hosts`, then, when `allow_hosts` is not empty, a
    host that is not in it;
 3. asks the sandbox plugin, when it is active (see below);
-4. resolves the host and refuses special addresses: loopback unless
-   `allow_loopback`; private, carrier-grade NAT and IPv6 unique-local unless
-   `allow_private`; and always link-local (which includes the
+4. resolves the host and refuses special addresses: loopback when
+   `allow_loopback` is off; private, carrier-grade NAT and IPv6 unique-local when
+   `allow_private` is off; the ports of KohakuTerrarium's own servers on this
+   machine unless `allow_host_api`; and always link-local (which includes the
    `169.254.169.254` cloud metadata address), unspecified, multicast and
    reserved ranges. An IPv4 address carried inside an IPv6 one is judged as
    the IPv4 address;
@@ -332,15 +334,15 @@ run, and the result says `Navigation blocked` and that the page did not
 load. `browser_navigate` also refuses non-web schemes
 (`file:`, `javascript:` …) and URLs with embedded credentials up front.
 
-**Local dev servers.** Loopback is blocked by default. Testing a local app is
-one option away: `allow_loopback: true`. To keep the rest of the internet out
-at the same time, add `allow_hosts`:
+**Local dev servers.** Local apps can be opened without any option. Only
+KohakuTerrarium's own servers stay closed, so a page cannot drive them; to test the
+web UI itself set `allow_host_api: true`. To keep the rest of the internet out,
+set `allow_hosts`:
 
 ```yaml
 plugins:
   - name: browser
     options:
-      allow_loopback: true
       allow_hosts: ["localhost", "127.0.0.1"]
 ```
 
@@ -530,9 +532,9 @@ it secrets or tools it does not need.
 On a server with user accounts, only administrators' engines may use host
 resources. For every other user (and the anonymous slot), the browser runs
 only headless, with a throwaway profile, the bundled Chromium, public
-addresses and no secrets. A creature whose options ask for more
-(`headless: false`, `profile_dir`, `executable_path`, `channel`,
-`allow_loopback`, `allow_private` or `secrets`) gets an error on every browser
+addresses (whatever `allow_loopback` and `allow_private` say) and no secrets. A
+creature whose options ask for more (`headless: false`, `profile_dir`,
+`executable_path`, `channel` or `secrets`) gets an error on every browser
 call naming the refused options, before any browser starts. Such a creature
 never falls back to an installed Chrome or Edge: without the bundled Chromium
 the error says to run `playwright install chromium`, and a browser started
@@ -692,7 +694,7 @@ signature.
 
 [`examples/agent-apps/web_tester`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/agent-apps/web_tester)
 is a small creature that checks a web app running on your machine. It turns on
-the browser with `allow_loopback` and `allow_hosts` limited to `localhost` and
+the browser with `allow_hosts` limited to `localhost` and
 `127.0.0.1`, uses native tool calling so screenshots reach the model, and has a
 prompt that asks it to report only what the page showed.
 
@@ -715,8 +717,7 @@ kt run examples/agent-apps/web_tester --llm <your preset>
   code that sets `WindowsSelectorEventLoopPolicy`. Start the server without
   `--reload`, or remove the policy.
 - **A navigation is blocked.** The error names the URL and the reason. For a
-  local server set `allow_loopback: true` (and `allow_private: true` for a
-  machine on your LAN); for a host missing from `allow_hosts`, add it; check
+  KohakuTerrarium server of your own set `allow_host_api: true`; for a host missing from `allow_hosts`, add it; check
   the sandbox's `network_allowlist` too. Link-local addresses cannot be
   allowed.
 - **"dialog pending" on every call.** A `confirm` or `prompt` dialog is open. Answer it with a `dialog` action in `browser_act` (`accept`

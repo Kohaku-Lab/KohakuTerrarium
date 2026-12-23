@@ -207,7 +207,7 @@ subagents:
 fork_enabled: false
 ```
 
-三个检查型子代理使用 `read`、`glob`、`grep` 与 `tree`，模型调用的软/硬预算是 8/12，工具调用是 24/40，绝对上限 14 次调用，timeout 600 秒，不自动压缩。服务型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。限制与 `/btw` 命令见[子代理指南](sub-agents.md)。
+三个检查型子代理使用 `read`、`glob`、`grep` 与 `tree`，每 12 次模型调用、每 40 次工具调用提醒一次收尾，没有上限，不自动压缩。服务型 preset 使用 `default_plugins: ["auto-compact"]`、`turn_budget: [40, 60]` 与 `tool_call_budget: [75, 100]`。限制与 `/btw` 命令见[子代理指南](sub-agents.md)。
 
 对于纯 YAML 专家，使用不带 `module`/`config` 的 `type: custom`，并把 `SubAgentConfig` 字段直接写在条目里：
 

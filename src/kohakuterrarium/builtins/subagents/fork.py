@@ -19,16 +19,14 @@ instructions. Return a direct answer with evidence and explicit uncertainty.
 Stop when sufficiently answered. Budget notices require a useful partial report,
 not invented completion. Do not repeat the inherited conversation in the answer.""",
     fork_context=True,
-    max_turns=14,
-    timeout=600,
     model="inherit",
     budget_inherit=False,
     plugins=[
         {
             "name": "budget",
             "options": {
-                "turn_budget": [8, 12],
-                "tool_call_budget": [24, 40],
+                "turn_budget": [12, 0],
+                "tool_call_budget": [40, 0],
             },
         }
     ],

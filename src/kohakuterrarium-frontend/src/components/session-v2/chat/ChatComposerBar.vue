@@ -28,7 +28,7 @@
     </div>
 
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
+    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
         <span v-if="guest" class="flex items-center gap-1.5 px-2 min-w-0 text-xs text-warm-500" data-test="composer-guest"
           ><GuestMark /><span class="truncate">{{ it("guests.mark") }}</span></span
@@ -69,7 +69,6 @@ import { useDensity } from "@/composables/useDensity"
 import { formatDroppedPaths } from "@/composables/useDesktopFileDrop"
 import ActionButtons from "@/ext/ActionButtons.vue"
 import { ChatComposer, handleSlashKeydown, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
-import { MAX_ATTACHMENT_BYTES, MAX_IMAGE_BYTES } from "@/utils/chatAttachments"
 import { clipboardFilePaths, hasDesktopHost } from "@/utils/hostBridge"
 import { useI18n } from "@/utils/i18n"
 import { PROJECT_MOVE_HINT } from "@/utils/projectMove"

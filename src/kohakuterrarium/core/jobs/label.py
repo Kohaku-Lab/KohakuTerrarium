@@ -32,6 +32,13 @@ def make_job_label(job_id: str) -> tuple[str, str]:
     return tool_name, label
 
 
+def call_subject(args: dict) -> str:
+    """What a call works on, in one short line: its command or its file."""
+    subject = args.get("command") or args.get("path") or args.get("file_path") or ""
+    line = " ".join(str(subject).split())
+    return line if len(line) <= 60 else line[:59] + "…"
+
+
 def delivery_labels(metadata: dict) -> list[str]:
     """Display labels of every job a ``background_result`` activity delivered."""
     labels = [str(label) for label in metadata.get("labels") or () if label]

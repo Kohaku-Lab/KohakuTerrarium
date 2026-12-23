@@ -11,6 +11,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
+from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
@@ -72,6 +73,7 @@ from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog
 from kohakuterrarium.serving.process_metrics import get_aggregator
 from kohakuterrarium.studio.identity.drive_settings import settings as _drive_settings
+from kohakuterrarium.utils import host_api
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -114,6 +116,7 @@ from kohakuterrarium.api.routes.catalog import (
 from kohakuterrarium.api.routes.catalog import validate as catalog_validate
 from kohakuterrarium.api.routes.catalog import workspace as catalog_workspace
 from kohakuterrarium.api.routes.identity import api_keys as identity_api_keys
+from kohakuterrarium.api.routes.identity import audit as identity_audit
 from kohakuterrarium.api.routes.identity import codex as identity_codex
 from kohakuterrarium.api.routes.identity import grok as identity_grok
 from kohakuterrarium.api.routes.identity import config_files as identity_config_files
@@ -269,8 +272,10 @@ async def lifespan(app: FastAPI):
                 heartbeat_timeout_seconds=30.0,
             ),
             WebSocketTransport(),
+            framework_version=__version__,
         )
         await host_engine.start()
+        host_api.announce(bind_port, host_api.LAB)
         # The host's Terrarium stores only cross-node channel and output-wire
         # coordination state. Creatures and Drive runtimes remain worker-local.
         coordination_engine = Terrarium(
@@ -414,6 +419,7 @@ async def lifespan(app: FastAPI):
                 logger.exception("engine.shutdown failed")
         if host_engine is not None:
             try:
+                host_api.withdraw(_parse_bind(app.state.lab_bind)[1])
                 await host_engine.stop()
             except Exception:  # pragma: no cover - defensive
                 logger.exception("host_engine.stop failed")
@@ -935,6 +941,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     # Identity configuration remains under ``/api/settings`` to match the
     # frontend settings contract.
     app.include_router(identity_llm.router, prefix="/api/settings", tags=["identity"])
+    app.include_router(identity_audit.router, prefix="/api/audit", tags=["identity"])
     app.include_router(
         identity_module_defaults.router, prefix="/api/settings", tags=["identity"]
     )

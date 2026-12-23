@@ -71,7 +71,7 @@ class ExtensionDispatcher:
         if slot is None:
             await _error(scope, receive, send, 404, "extension_not_found", pkg)
             return
-        if not slot_enabled(slot, self._auth_config()):
+        if not slot_enabled(slot):
             await _error(scope, receive, send, 404, "extension_disabled", pkg)
             return
         head, _, tail = rest.partition("/")

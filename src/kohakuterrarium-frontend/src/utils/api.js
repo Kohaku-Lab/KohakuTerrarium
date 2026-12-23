@@ -900,6 +900,16 @@ export const filesAPI = {
     return data
   },
 
+  /** Save a file attached to a message of `scope.creature`; answers its `path`. */
+  async saveAttachment({ session, creature }, file) {
+    const { data } = await api.post("/files/upload", file, {
+      params: { path: file.name, session, creature },
+      headers: { "Content-Type": "application/octet-stream" },
+      timeout: 0,
+    })
+    return data
+  },
+
   async readBlob(path) {
     const { data } = await api.get("/files/raw", {
       params: { path },

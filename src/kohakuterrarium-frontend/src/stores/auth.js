@@ -73,6 +73,8 @@ export const useAuthStore = defineStore("auth", {
     /** True after the first check of a host — components can use this to
      *  hold UI until we know what's on. */
     ready: false,
+    /** The invitation of the link this page was opened with. */
+    invitation: "",
     /** L4 identity for SAME-ORIGIN mode.  Remote hosts persist the
      *  logged-in user on their host record (``hosts.activeUser``);
      *  same-origin has no host record, so the ``GET /me`` snapshot
@@ -145,6 +147,12 @@ export const useAuthStore = defineStore("auth", {
      *  management. */
     isAdmin() {
       return this.multiUserEnabled && this.currentUser?.role === "admin"
+    },
+
+    /** Whether this page may change what every user of the host shares: keys,
+     *  models, packages, MCP servers and updates. */
+    mayChangeHost() {
+      return !this.multiUserEnabled || this.isAdmin || !!useHostsStore().activeAdminToken
     },
   },
 
@@ -288,8 +296,16 @@ export const useAuthStore = defineStore("auth", {
       } else if (!remote && data?.user) {
         this.sameOriginUser = data.user
       }
+      this.invitation = ""
       if (target.id === hosts.activeHostId) this._loggedIn()
       return data
+    },
+
+    /** Ask for the new account an invitation link is for. */
+    async openInvitation() {
+      if (!this.invitation || this.gate || this.currentUser || !this.multiUserEnabled) return
+      if (useHostsStore().activeHostId) return
+      await this.requestLogin().catch(() => {})
     },
 
     /** The gate opens and whoever waits for the login goes on. */

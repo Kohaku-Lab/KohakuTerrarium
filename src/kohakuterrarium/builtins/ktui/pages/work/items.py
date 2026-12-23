@@ -63,7 +63,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.detail, 120),
+                about=one_line(job.where if job.waiting_for else job.detail, 120),
                 kind=clock(now - job.started),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",

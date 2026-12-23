@@ -13,6 +13,7 @@ import yaml
 from kohakuterrarium.packages.install import (
     can_update,
     install_package_spec,
+    untried_note,
     uninstall_package,
     update_package,
 )
@@ -95,7 +96,8 @@ def update_package_op(name: str) -> tuple[int, str]:
     # A new revision may change manifest visibility, so cached discovery is no
     # longer authoritative after a successful update.
     invalidate_scan_caches()
-    return 0, f"Updated: {name}"
+    note = untried_note(name)
+    return 0, f"Updated: {name}" + (f"\n{note}" if note else "")
 
 
 def update_all_packages_op() -> tuple[int, list[str], int, int]:

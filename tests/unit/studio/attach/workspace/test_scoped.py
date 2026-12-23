@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.errors import WorkspaceFileError
-from kohakuterrarium.studio.attach.workspace import scoped
+from kohakuterrarium.studio.attach.workspace import files, scoped
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 
@@ -247,3 +247,49 @@ async def test_a_name_taken_over_reads_the_folder_of_its_new_owner(tmp_path):
         assert got["content"] == owner
         raw = await scoped.read_file_raw(engine, sam.graph_id, shown, "who.txt")
         assert raw[0] == owner.encode()
+
+
+async def chunks(*parts):
+    for part in parts:
+        yield part
+
+
+@pytest.mark.asyncio
+class TestAttachments:
+    async def test_a_file_lands_in_the_attachments_folder_and_replaces_nothing(
+        self, world, monkeypatch
+    ):
+        monkeypatch.setattr(files, "MAX_UPLOAD_BYTES", 1)
+
+        async def save(name):
+            return await scoped.save_attachment(
+                world.engine, "g1", "alice", name, chunks(b"ab", b"cd")
+            )
+
+        folder = world.root / "attachments"
+        first, second = await save("log.txt"), await save("log.txt")
+        assert Path(first["path"]) == folder / "log.txt"
+        assert Path(second["path"]) == folder / "log-2.txt"
+        assert (folder / "log-2.txt").read_bytes() == b"abcd" and first["size"] == 4
+        for name in ("../../x.txt", "C:\\a\\x.txt", "..", "", "a:b.txt", "."):
+            saved = Path((await save(name))["path"])
+            assert saved.parent == folder and saved.read_bytes() == b"abcd", name
+
+    async def test_a_refused_or_remote_creature_keeps_nothing(self, world):
+        def check(path):
+            raise PermissionError(str(path))
+
+        with pytest.raises(PermissionError):
+            await scoped.save_attachment(
+                world.engine, "g1", "alice", "x", chunks(b"a"), check=check
+            )
+        assert not (world.root / "attachments").exists()
+        cluster = SimpleNamespace(engine=world.engine, connected_nodes=lambda: [])
+        for service, cid, code in (
+            (cluster, "alice", "remote"),
+            (world.engine, "nowhere", "missing"),
+            (world.engine, "nobody", "not_running"),
+        ):
+            with pytest.raises(WorkspaceFileError) as caught:
+                await scoped.save_attachment(service, "g1", cid, "x", chunks(b"a"))
+            assert caught.value.code == code

@@ -61,6 +61,22 @@ describe("PromptCard", () => {
     expect(second.emitted("answer")).toBeUndefined()
   })
 
+  it("offers to never ask again where the host does, on the card and the whole call", async () => {
+    const options = [{ id: "allow_once" }, { id: "deny" }, { id: "never_ask" }]
+    for (const Part of [PromptCard, PromptSheet]) {
+      const part = mount(Part, {
+        props: { item: item(1, { options }) },
+        global: { stubs: { teleport: true } },
+      })
+      await settle()
+      await part.find("[data-test=prompt-never]").trigger("click")
+      expect(part.emitted("answer")).toEqual([["never_ask"]])
+      part.unmount()
+    }
+    const without = mount(PromptCard, { props: { item: item(1) } })
+    expect(without.find("[data-test=prompt-never]").exists()).toBe(false)
+  })
+
   it("offers no permission wider than this call", () => {
     const card = mount(PromptCard, { props: { item: item(1) } })
     expect(card.text()).not.toContain("allow_session")

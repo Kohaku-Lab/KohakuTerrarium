@@ -77,6 +77,7 @@ from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAtt
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
@@ -530,34 +531,67 @@ class TestAuthIntegration:
             r = client.get("/api/auth/me", headers=host_bearer)
             assert r.status_code == 200
             assert r.json()["username"] == "operator"
+            renewed = r.headers["set-cookie"]
+            assert operator_cookie in renewed and "expires=" in renewed.lower()
 
             # ── 7b. The admin's engine may use host-wide resources ───
             client.get("/api/nodes", headers=host_bearer)
             assert app.state.engine_pool.peek(operator.id).host_resources is True
 
-            # ── 8. Config-mutation without admin token → L3 rejects ──
+            # ── 8. Config-mutation by nobody in particular → L3 rejects ──
             # ``/api/settings/keys`` is one of the L3-gated routes
             # (the identity api_keys router is mounted at
             # ``/api/settings`` by app.py:659).
             r = client.post(
                 "/api/settings/keys",
                 json={"provider": "openai", "key": "sk-x"},
-                headers=host_bearer,
+                headers={**host_bearer, "Cookie": "kt_session=none"},
             )
             assert r.status_code == 401
-            assert r.headers.get("X-Auth-Required", "").lower() == "admin"
 
-            # ── 9. Same call WITH admin token → passes L3 ────────────
+            # ── 9. Same call by the admin account or the admin token ─
             # We only assert L3 auth resolution; anything that's NOT
             # 401 here means L3 let us through to the handler (the
             # handler's own success / business-error response is
             # outside this test's scope).
-            r = client.post(
-                "/api/settings/keys",
-                json={"provider": "openai", "key": "sk-x"},
-                headers={**host_bearer, "X-Admin-Token": "ADMIN-TOKEN"},
-            )
-            assert r.status_code != 401
+            for extra in ({}, {"X-Admin-Token": "ADMIN-TOKEN"}):
+                r = client.post(
+                    "/api/settings/keys",
+                    json={"provider": "openai", "key": "sk-x"},
+                    headers={**host_bearer, **extra},
+                )
+                assert r.status_code not in (401, 403)
+
+            # ── 9b. Open registration shows on the audit page, whose button ends it
+            def opened():
+                r = client.get("/api/audit", headers=host_bearer)
+                assert r.status_code == 200, r.text
+                return {finding["id"] for finding in r.json()["findings"]}
+
+            def registration(mode):
+                r = client.put(
+                    "/api/auth/admin/registration",
+                    json={"mode": mode},
+                    headers=host_bearer,
+                )
+                assert r.status_code == 200, r.text
+
+            assert "accounts.open_registration" not in opened()
+            registration("open")
+            assert "accounts.open_registration" in opened()
+            visitor = {"username": "visitor", "password": "x"}
+            for status in (200, 400):
+                r = client.post(
+                    "/api/auth/register",
+                    json=visitor,
+                    headers={**host_bearer, "Cookie": "kt_session=none"},
+                )
+                assert r.status_code == status, r.text
+                client.cookies.clear()
+                client.cookies["kt_session"] = operator_cookie
+                registration("invite_only")
+                visitor = {"username": "latecomer", "password": "x"}
+            assert "accounts.open_registration" not in opened()
 
             # ── 10. Rotate host token via admin route ────────────────
             r = client.post(
@@ -803,6 +837,20 @@ class TestAuthIntegration:
             }
             r = client2.get("/api/files/read", params=scope, headers=new_bearer)
             assert r.json()["content"] == "alice only"
+            sent = {**scope, "path": "big.bin"}
+            r = client2.post(
+                "/api/files/upload", params=sent, content=b"xy", headers=new_bearer
+            )
+            assert r.status_code == 200, r.text
+            saved = Path(r.json()["path"])
+            assert saved.parent.name == "attachments" and saved.read_bytes() == b"xy"
+            r = client2.post(
+                "/api/files/upload",
+                params=sent,
+                content=b"xy",
+                headers=operator_headers,
+            )
+            assert r.json()["code"] == "not_running"
             for route in ("read", "raw"):
                 r = client2.get(
                     f"/api/files/{route}", params=scope, headers=operator_headers
@@ -945,6 +993,7 @@ async def _run_creatures_on(worker, session_dir):
     engine = Terrarium()
     attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
     TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
+    TerrariumNodeAdapter(engine, worker)
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
     return engine, attacher
@@ -1017,6 +1066,16 @@ def _lists_name_who_started(client, host, engine, config):
     eventually(people["alice"], [graph.graph_id])
     eventually(people["carol"], [graph.graph_id])
     eventually(people["operator"], [hers, theirs, f"{hers}-copy"])
+
+    # The operator reads which creatures of a machine never ask; other users do not.
+    refused = client.get("/api/audit", headers=people["alice"])
+    assert refused.headers["X-Auth-Required"] == "admin"
+    audit = client.get("/api/audit", headers=people["operator"]).json()
+    assert audit["silent"] == []
+    [free] = [f for f in audit["findings"] if f["id"] == "creatures.free"]
+    assert free["node"] == "w1"
+    assert {item["creature"] for item in free["items"]} == set(pair)
+    assert {item["session"] for item in free["items"]} == {graph.graph_id}
 
 
 class _FastSleepAsyncio:

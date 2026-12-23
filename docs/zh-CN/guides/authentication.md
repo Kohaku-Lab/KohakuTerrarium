@@ -49,7 +49,7 @@ admin_token = ""                  # 空字符串 = 关闭
 multi_user = "off"                # off | optional | required
 registration = "admin_only"       # open | invite_only | admin_only
 loopback_bypass = true            # 127.0.0.1 跳过 L2
-session_expire_hours = 168        # 7 天
+session_expire_hours = 2160       # 登录 90 天没使用才失效
 session_idle_minutes = 0          # 0 = 不按空闲过期
 bcrypt_rounds = 12                # 密码哈希成本因子
 refuse_public_without_login = true  # 见“来自互联网的请求”
@@ -178,7 +178,8 @@ kt admin set-admin-token
 密码"和"需要登录"。
 
 这就是**家庭服务器**模式：拥有主机令牌的人可以对话 / 读取配置；
-只有持有管理员令牌的运营者可以修改 LLM 配置文件或安装软件包。
+只有持有管理员令牌的运营者可以修改 LLM 配置文件或安装软件包。启用用户账户（第 4 层）后，
+admin 角色的账户不需要管理员令牌。
 
 ## 第 4 层：用户账户
 
@@ -204,8 +205,8 @@ UI 文件。带管理员令牌的请求访问大多数主机级路由时不需�
 **影响整个主机的更改只限运营者。** 启用账户时（``required`` 或 ``optional``），没有
 admin 角色的用户会被拒绝：
 
-- 受管理员令牌保护的设置（LLM 密钥和配置文件、MCP 服务器、软件包）：设置了管理员令牌时
-  需要该令牌，否则需要 admin 角色。
+- 受管理员令牌保护的设置（LLM 密钥和配置文件、MCP 服务器、软件包）：需要 admin 角色
+  或管理员令牌。
 - 断开、阻止 worker 或向其部署，轮换配对令牌，更改或执行应用更新，以及启用或停用
   skill：需要 admin 角色或管理员令牌。
 
@@ -214,8 +215,10 @@ admin 角色的用户会被拒绝：
 | 模式 | 自助注册 | 新用户来自 |
 |---|---|---|
 | ``open`` | 是 | ``POST /api/auth/register``（任何人） |
-| ``invite_only`` | 是，需令牌 | 管理员通过 ``kt admin invitations create`` 生成一次性邀请 |
+| ``invite_only`` | 是，需令牌 | 管理员在管理页面创建一次性链接，或用 ``kt admin invitations create`` 生成令牌 |
 | ``admin_only`` | 否 | 管理员运行 ``kt admin users add <username>`` |
+
+所有用户共用的设置（密钥、模型、包、MCP 服务器、更新）只显示给有权修改的人。
 
 **身份验证形态：**
 
@@ -328,8 +331,8 @@ kt admin invitations create --role user --expires-in-hours 168
 kt serve start --host 0.0.0.0
 ```
 
-通过你选择的渠道把邀请令牌发给每位家庭成员；他们使用令牌调用
-``POST /api/auth/register`` 创建账户。
+把链接 ``<KT 的地址>/#invite=<令牌>`` 发给每位家庭成员，打开后就能取名字、设密码。
+在管理页面创建的邀请会直接显示成这条链接。
 
 ## 把现有单用户主机迁移到多用户
 
@@ -356,6 +359,8 @@ kt admin migrate --from-shared-state --to-user operator
 API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法被重放。
 
 ## 威胁模型
+
+**设置 → 检查** 列出主机现在开放的内容，例如别人不用登录就能连到的服务器、开放的注册，每一项都有一个按钮。`kt doctor` 会打印同一份清单。
 
 | 威胁 | 防御层 |
 |---|---|

@@ -564,6 +564,14 @@ class TestGraphManifest:
             parse_manifest(_raw_manifest(creatures=[row]))
         assert raised.value.field == "creatures[0].display_name"
 
+    def test_created_name_is_optional_and_round_trips(self):
+        plain = manifest_to_dict(parse_manifest(_raw_manifest()))
+        assert "created_name" not in plain["creatures"][0]
+        row = {**_creature_row(), "created_name": "first"}
+        parsed = parse_manifest(_raw_manifest(creatures=[row]))
+        assert parsed.creatures[0].created_name == "first"
+        assert manifest_to_dict(parsed)["creatures"][0]["created_name"] == "first"
+
     def test_capture_records_provenance_topology_and_empty_channel(self):
         root = _runtime_creature(
             "creature_root",

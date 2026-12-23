@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 from kohakuterrarium.core.agent.history import compact as _agent_compact
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.identity.session_summary import SummarySettings
 from kohakuterrarium.studio.sessions.lifecycle import start_creature
@@ -11,6 +12,7 @@ from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.studio.sessions.summary.sources import LLM_MARKER
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptEntry
+from kohakuterrarium.testing.llm_seam import real_llm_providers
 
 
 async def _chat(service, cid, text):
@@ -137,6 +139,10 @@ def test_creature_agent_and_summary_llm_resolution(tmp_path, scripted):
             llm="active", _build_compact_llm=lambda cfg: "active"
         )
         assert tracking.summary_llm(fallback, SummarySettings()) is None
+        with real_llm_providers():
+            demo = DemoProvider("en")
+        scripted_one = SimpleNamespace(llm="x", _build_compact_llm=lambda cfg: demo)
+        assert tracking.summary_llm(scripted_one, SummarySettings()) is None
         bare = SimpleNamespace(llm="active")
         assert tracking.summary_llm(bare, SummarySettings()) is None
         assert tracking.summary_llm(None, SummarySettings()) is None

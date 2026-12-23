@@ -40,6 +40,11 @@ class Connection(Protocol):
         """Monotonic time at which something came from the peer last; 0 if unknown."""
         ...
 
+    @property
+    def is_private(self) -> bool:
+        """Whether nobody between the ends can read it: encrypted, or on one computer."""
+        ...
+
     async def send_frame(self, data: bytes) -> None:
         """Send one frame.
 

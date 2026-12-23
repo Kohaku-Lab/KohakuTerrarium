@@ -107,6 +107,36 @@ def test_pair_returns_canonical_identity_without_mutating_payload(
         store.close()
 
 
+def test_a_pair_that_replaces_a_message_keeps_where_it_came_from(tmp_path):
+    store = SessionStore(tmp_path / "replace.kohakutr")
+    try:
+        web = {"content": "a", "source": "web"}
+        append_user_event_pair(store, "alice", web, 1, 1, [])
+        append_user_event_pair(store, "alice", {"content": "b"}, 2, 1, [(1, 1)])
+        for turn, content in ((1, "a2"), (2, "b2"), (9, "c")):
+            append_user_event_pair(
+                store, "alice", {"content": content}, turn, 2, [], replaces=(turn, 1)
+            )
+        own = {"content": "a3", "source": "cli"}
+        append_user_event_pair(store, "alice", own, 1, 3, [], replaces=(1, 1))
+
+        found = {
+            event["content"]: event.get("source")
+            for event in store.get_events("alice")
+            if event["type"] == "user_message"
+        }
+        assert found == {
+            "a": "web",
+            "b": None,
+            "a2": "web",
+            "b2": None,
+            "c": None,
+            "a3": "cli",
+        }
+    finally:
+        store.close()
+
+
 def test_selects_plain_uncompacted_history_before_target():
     events = [
         _event(1, "system_prompt_set", content="system"),

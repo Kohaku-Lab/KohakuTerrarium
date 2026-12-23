@@ -16,8 +16,8 @@ from kohakuterrarium.browser.session.reading import READ_MAX_CHARS, PageRead
 from kohakuterrarium.builtins.plugins.browser.gates import (
     CONFINEMENT_REFUSAL,
     SandboxLink,
-    bundled_only,
     host_resource_refusal,
+    restricted,
 )
 
 
@@ -34,7 +34,7 @@ async def read_page_for(
     Before anything launches, ``BrowserUnavailableError`` refuses the read
     when the sandbox requires OS confinement, or when ``options`` (default
     ``BrowserOptions()``) ask for host resources the creature may not use; such
-    a creature gets the bundled Chromium only. Every connection is judged by
+    a creature gets the bundled Chromium and public addresses only. Every connection is judged by
     the sandbox among ``context``'s runtime services when the call began: its
     option changes apply during the read; services added or removed
     afterwards do not. Downloads the page starts are cancelled, so nothing is
@@ -52,5 +52,6 @@ async def read_page_for(
     async with BrowserSession(
         options, driver=driver, external_check=link.check
     ) as session:
-        await session.require_bundled(bundled_only(context))
+        await session.require_bundled(restricted(context))
+        await session.require_public(restricted(context))
         return await session.read_page(url, max_chars=max_chars)

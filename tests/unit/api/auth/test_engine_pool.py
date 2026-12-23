@@ -82,6 +82,7 @@ class TestGetOrCreate:
         assert created == [
             {
                 "session_dir": str(fresh_dirs / "users" / "7" / "sessions"),
+                "data_dir": str(fresh_dirs / "users" / "7"),
                 "host_resources": False,
                 "limits": None,
             }

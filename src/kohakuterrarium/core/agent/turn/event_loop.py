@@ -20,7 +20,7 @@ from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output
 from kohakuterrarium.core.controller.context import declare_message_origin
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
 from kohakuterrarium.core.event_inbox import EventEnvelope, EventInbox, TurnOutcome
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import TriggerEvent, message_source
 from kohakuterrarium.core.metrics_hook import metrics
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.turn import ReplyCapture
@@ -540,6 +540,8 @@ class AgentEventLoopMixin:
         pending_id = pending_id_of(event)
         if pending_id:
             payload["pending_id"] = pending_id
+        if source := message_source(event):
+            payload["source"] = source
         await self.session_store.run(
             append_user_event_pair,
             self.session_store,
@@ -560,7 +562,9 @@ class AgentEventLoopMixin:
         content = _to_serializable_content(self._resolve_injected_content(evt))
         pending_id = pending_id_of(evt)
         if not opens_turn:
-            await self._record_injected_input_event(content, pending_id=pending_id)
+            await self._record_injected_input_event(
+                content, pending_id=pending_id, source=message_source(evt)
+            )
         metadata = {
             "content": content,
             "turn_index": self._turn_index,

@@ -303,3 +303,37 @@ describe("auth store — identity of the page's own server", () => {
     expect(cfg.withCredentials).toBe(true)
   })
 })
+
+describe("auth store: what an account may change", () => {
+  function host(multiUser, user, adminToken = "") {
+    const auth = useAuthStore()
+    auth.capabilitiesByHost = {
+      _same_origin: {
+        multi_user: { enabled: multiUser, mode: "optional", registration: "invite_only" },
+      },
+    }
+    auth.sameOriginUser = user
+    useHostsStore().page = { ...useHostsStore().page, adminToken }
+    return auth
+  }
+
+  it("lets everybody change a host without accounts, else only its administrators", () => {
+    expect(host(false, null).mayChangeHost).toBe(true)
+    expect(host(true, null).mayChangeHost).toBe(false)
+    expect(host(true, { role: "user" }).mayChangeHost).toBe(false)
+    expect(host(true, { role: "admin" }).mayChangeHost).toBe(true)
+    expect(host(true, { role: "user" }, "secret").mayChangeHost).toBe(true)
+  })
+
+  it("asks for the new account of an invitation link only when nobody is signed in", async () => {
+    const auth = host(true, { role: "user" })
+    auth.invitation = "code"
+    await auth.openInvitation()
+    expect(auth.pendingLoginPrompt).toBeNull()
+    auth.sameOriginUser = null
+    const asked = auth.openInvitation()
+    expect(auth.pendingLoginPrompt).not.toBeNull()
+    auth.rejectLoginPrompt()
+    await expect(asked).resolves.toBeUndefined()
+  })
+})
