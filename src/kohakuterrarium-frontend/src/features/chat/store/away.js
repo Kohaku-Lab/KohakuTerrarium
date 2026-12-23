@@ -42,8 +42,10 @@ export const awayActions = {
     this._machineByTab = present
     const left = Object.keys(away).filter((tab) => !before[tab])
     if (left.length) this._restTabs(left)
-    if (left.length || Object.keys(before).some((tab) => !away[tab])) void this._reviewWaiting()
+    const back = Object.keys(before).filter((tab) => !away[tab])
+    if (left.length || back.length) void this._reviewWaiting()
     this._reachEveryMachine()
+    for (const tab of back) this._readAgain(tab)
   },
 
   /** The machines a socket opened now reaches; `again` opens another in its place. */
@@ -68,6 +70,14 @@ export const awayActions = {
     if (this.wsStatus !== "open" || Object.values(this.processingByTab).some(Boolean)) return
     if (Object.keys(this._machineByTab).some((tab) => this._isOffSocket(tab)))
       this._openSocketAgain()
+  },
+
+  /** Read the history of a creature that is back; one that nobody looks at when it is opened. */
+  _readAgain(tab) {
+    const page = this.historyPageByTab[tab]
+    if (!page) return
+    this.historyPageByTab[tab] = { ...page, stale: true, loadFailed: false, loadError: "" }
+    if (this.visibleTabs.includes(tab)) void this.ensureVisibleHistory(tab)
   },
 
   _restTabs(tabs) {

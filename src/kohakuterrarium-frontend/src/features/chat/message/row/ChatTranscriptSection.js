@@ -71,7 +71,7 @@ export default defineComponent({
     canLoadEarlier: { type: Boolean, default: false },
     earlierCount: { type: Number, default: 0 },
     earlierLabel: { type: String, default: "" },
-    // "loading", "failed", "more" or "start" replaces the button by a line that tells the state.
+    // "loading", "failed", "away", "more" or "start" replaces the button by a line that tells the state.
     earlierState: { type: String, default: "" },
     earlierStatus: { type: String, default: "" },
     retryLabel: { type: String, default: "" },
@@ -193,7 +193,7 @@ export default defineComponent({
         )
       }
       const isEffectivelyEmpty =
-        !["loading", "failed"].includes(props.earlierState) &&
+        !["loading", "failed", "away"].includes(props.earlierState) &&
         props.messages.length === 0 &&
         totalCount === 0 &&
         props.earlierCount === 0

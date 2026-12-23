@@ -92,5 +92,5 @@ const about = computed(() => {
   const { description } = (ctx.instance.value?.channels || []).find((c) => c.name === channel.value) || {}
   return [channel.value, description].filter(Boolean).join(" · ")
 })
-const line = computed(() => about.value || (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [soleConfigName(ctx.instance.value, name.value), t(...stateLine(rows.value))].filter(Boolean).join(" · ")))
+const line = computed(() => about.value || (asks.value.length ? waitLine(asks.value[0], name.value, t) : away.value ? t("machine.awayShort") : rosterPending(ctx.instance.value) ? t("touch.session.loading") : [soleConfigName(ctx.instance.value, name.value), ...stateLine(rows.value).map((part) => t(...part))].filter(Boolean).join(" · ")))
 </script>
