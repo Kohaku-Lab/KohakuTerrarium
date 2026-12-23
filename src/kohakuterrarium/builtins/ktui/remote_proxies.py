@@ -189,8 +189,9 @@ class RemoteAgent:
             frame["event_id"] = pending_id
         self.session.send_frame(frame)
 
-    def interrupt(self) -> None:
-        self.session.spawn(self.session.post(self._path("interrupt")))
+    def interrupt(self, *, send_now: bool = False) -> None:
+        body = {"send_now": True} if send_now else None
+        self.session.spawn(self.session.post(self._path("interrupt"), body))
 
     def cancel_pending(self, pending_id: str) -> bool:
         self.session.send_frame({"type": "input_cancel", "event_id": pending_id})

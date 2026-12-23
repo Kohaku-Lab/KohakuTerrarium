@@ -6381,10 +6381,13 @@ describe("chat store — interrupt targets the given tab", () => {
     await chat.interrupt("root_b")
 
     expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy).toHaveBeenCalledWith("graph_1", "root_b")
+    expect(spy).toHaveBeenCalledWith("graph_1", "root_b", { sendNow: false })
     expect(chat.processingByTab.root_b).toBe(false)
     // The globally-active tab (root_a) was NOT interrupted.
     expect(chat.processingByTab.root_a).toBe(true)
+
+    await chat.interrupt("root_a", { sendNow: true })
+    expect(spy).toHaveBeenLastCalledWith("graph_1", "root_a", { sendNow: true })
 
     spy.mockRestore()
     history.mockRestore()

@@ -6429,8 +6429,8 @@ class TestMidTurnBatchDrain:
                 for m in agent.controller.conversation.get_messages()
                 if getattr(m, "role", None) == "user"
             ]
-            combined = user_msgs[-1].content
-            assert "hello" in combined
+            assert user_msgs[-1].content == "hello"
+            combined = user_msgs[-2].content
             assert "[Tool bash_1 completed]\ntool out" in combined
             assert (
                 "[Tool bash_2 failed, exit 3]\nError: permission denied\npartial"

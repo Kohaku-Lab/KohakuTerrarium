@@ -23,8 +23,21 @@ WORKING_SLIP = (
     "[The user sent the following while you were working. Your current tasks still "
     "stand unless the user says otherwise or stops you.]"
 )
-_WORKING_SLIP_RE = re.compile(
-    r"\[The user sent the following while you were working\..*?stops you\.\]",
+SEPARATE_SLIP = (
+    "[The user sent these messages separately. Handle every one of them; where two "
+    "conflict, the later one counts.]"
+)
+# Between the two stand the requests that were cut off.
+CUT_OFF_HEAD = "[The user sent the following ahead of work that is not finished"
+CUT_OFF_TAIL = (
+    "Handle it first, then return to that work or say that it is still open, unless "
+    "the user says otherwise.]"
+)
+_QUOTED_SLIP_RE = re.compile(
+    r"\[The user sent the following while you were working\..*?stops you\.\]"
+    r"|\[The user sent these messages separately\..*?one counts\.\]"
+    r"|\[The user sent the following ahead of work.*?says otherwise\.\]"
+    r"|\[Message \d+\]\s*",
     re.DOTALL,
 )
 
@@ -55,12 +68,36 @@ def loaded_messages(messages: list[Any]) -> list[Any]:
     ]
 
 
+def _is_bound(entry: list[Any]) -> bool:
+    """Whether an entry belongs to one message of the user, not to the whole."""
+    return len(entry) > 2 and entry[2].get("back") is not None
+
+
+def bound_slips(metadata: dict[str, Any] | None) -> bool:
+    """Whether a message holds slips of its user's messages."""
+    return any(_is_bound(entry) for entry in (metadata or {}).get(SLIPS_KEY) or [])
+
+
+def bind_slip(metadata: dict[str, Any], position: int, slip: Slip) -> None:
+    """Put ``slip`` directly before the user's message that begins at ``position``."""
+    slips = list(metadata.get(SLIPS_KEY) or [])
+    if all(len(e) < 3 or e[2].get("id") != slip.id for e in slips):
+        index = sum(entry[0] <= position for entry in slips)
+        slips.insert(index, [position, f"{slip.text}\n\n", slip.info()])
+        metadata[SLIPS_KEY] = slips
+
+
 def put_slip(role: str, metadata: dict[str, Any], slip: Slip) -> None:
     """Add ``slip`` to a message: before what a user wrote, else behind it."""
     slips = list(metadata.get(SLIPS_KEY) or [])
     if role == "user" and metadata.get("kind") != "tool_results":
         before = 0
-        while before < len(slips) and slips[before][0] == 0 and len(slips[before]) > 2:
+        while (
+            before < len(slips)
+            and slips[before][0] == 0
+            and len(slips[before]) > 2
+            and not _is_bound(slips[before])
+        ):
             before += 1
         slips.insert(before, [0, f"{slip.text}\n\n", slip.info()])
     else:
@@ -139,7 +176,7 @@ def slips_after_drop(slips: list[list[Any]], kept: list[bool]) -> list[list[Any]
 
 def without_slip_text(text: str) -> str:
     """Return ``text`` without the slips it quotes."""
-    return _WORKING_SLIP_RE.sub("", text)
+    return _QUOTED_SLIP_RE.sub("", text)
 
 
 def without_slips(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:

@@ -42,6 +42,17 @@ class TestElideStaleToolResults:
         assert after < before
         assert conv._metadata.total_chars == after
 
+    def test_a_result_the_model_has_not_answered_stays_whole(self):
+        conv = Conversation()
+        conv.append("system", "sys")
+        conv.append("assistant", "calling tools")
+        result = _feedback(conv, "[tool result] " + BIG)
+        conv.append("user", "and this")
+        assert elide_stale_tool_results(conv) == 0
+        conv.append("assistant", "answer")
+        assert elide_stale_tool_results(conv) == 1
+        assert ELISION_MARKER in result.content
+
     def test_all_results_stale_once_the_turn_ended(self):
         conv = Conversation()
         conv.append("system", "sys")

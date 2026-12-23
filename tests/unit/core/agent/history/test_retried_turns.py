@@ -1,11 +1,15 @@
 """Answering a named turn again keeps what ``/regen`` keeps."""
 
+import re
+
 import pytest
 
 from kohakuterrarium.builtins.user_commands.clear import ClearCommand
+from kohakuterrarium.core.agent.history.message_history import replay_with_settled_tools
 from kohakuterrarium.modules.user_command.base import UserCommandContext
 from kohakuterrarium.session.history.raw import UserMessageSelector
 from tests.helpers.queued_turns import CALL_GATE, queued_turns, typed_contents
+from tests.helpers.waiting import wait_until
 from tests.unit.core.agent.history.test_regenerated_compacted_turns import compact
 from tests.unit.core.agent.history.test_regenerated_turns import (
     TURNS,
@@ -16,6 +20,8 @@ from tests.unit.core.agent.history.test_regenerated_turns import (
     saved,
     say,
     store as store,
+    the_user_who_adds_something,
+    the_user_who_is_answered_first,
 )
 from tests.unit.core.agent.turn.test_inbound import deliver
 
@@ -44,6 +50,22 @@ WAYS = {
 }
 
 
+def without_ids(messages):
+    """``messages`` with the random part of a job's name taken out."""
+    return [
+        (role, re.sub(r"gate_[0-9a-f]{8}", "gate", text)) for role, text in messages
+    ]
+
+
+def from_log(store):
+    """Role and text of the messages a rebuild from the log gives the model."""
+    messages = replay_with_settled_tools(store.get_events("queued"))
+    return [
+        (m["role"], m["content"] or m["tool_calls"][0]["function"]["name"])
+        for m in messages
+    ]
+
+
 async def retry(turns, **named):
     await turns.agent.regenerate_last_response(**named)
     await turns.settle()
@@ -52,10 +74,10 @@ async def retry(turns, **named):
 def rows(store, turn=2, branch=2):
     """What the log holds of one branch of a turn."""
     return [
-        (row["type"], row["content"])
+        (row["type"], row.get("content", row.get("output", row.get("name"))))
         for row in store.get_events("queued")
         if (row.get("turn_index"), row.get("branch_id")) == (turn, branch)
-        and "content" in row
+        and ("content" in row or row["type"] in ("tool_call", "tool_result"))
     ]
 
 
@@ -70,7 +92,7 @@ def regenerated(tmp_path):
             await say(turns, "hi")
             await turn(turns)
             await retry(turns)
-            found = live(turns), rows(store)
+            found = without_ids(live(turns)), rows(store)
         store.close()
         return found
 
@@ -90,13 +112,68 @@ async def test_every_way_to_retry_is_that_of_regen(
         for text in later:
             await say(turns, text)
         await retry(turns, **WAYS[way](turns))
-        assert (live(turns), rows(store)) == await regenerated(turn)
+        found = without_ids(live(turns)), rows(store)
+        assert found == await regenerated(turn)
         assert (turns.agent._turn_index, turns.agent._branch_id) == (2, 2)
         assert turns.agent._parent_branch_path == [(1, 1)]
         assert saved(store) == live(turns)
         await say(turns, "and now")
         assert live(turns)[-1] == ("assistant", "last")
         assert saved(store) == live(turns)
+
+
+RESULT = ("user", "[Tool gate completed]\ngate opened")
+KEPT = {
+    the_user_who_adds_something: [RESULT, ("user", "and this")],
+    the_user_who_is_answered_first: [("assistant", "early"), RESULT],
+}
+
+
+@pytest.mark.parametrize("turn", KEPT, ids=lambda turn: turn.__name__)
+async def test_the_result_of_a_background_tool_stays_apart_from_the_user(
+    tmp_path, store, turn
+):
+    async with queued_turns(
+        tmp_path, ["hello", *TURNS[turn], "again"], store=store
+    ) as turns:
+        await say(turns, "hi")
+        await turn(turns)
+        said = without_ids(live(turns))
+        assert all(message in said for message in KEPT[turn])
+        await retry(turns)
+        assert without_ids(live(turns)[-3:]) == [*KEPT[turn], ("assistant", "again")]
+        assert rows(store)[1:] == [
+            ("user_message", "question"),
+            ("tool_call", "gate"),
+            ("tool_result", "gate opened"),
+            ("user_input_injected", "and this"),
+            ("text_chunk", "again"),
+        ]
+        assert from_log(store)[2:] == [
+            ("user", "question"),
+            ("assistant", "gate"),
+            ("tool", "gate opened"),
+            ("user", "and this"),
+            ("assistant", "again"),
+        ]
+
+
+async def test_the_result_of_an_older_turn_stays_with_the_retried_one(tmp_path, store):
+    script = [CALL_GATE, "hello", "early", "first", "again"]
+    async with queued_turns(tmp_path, script, store=store) as turns:
+        await turns.start("hi")
+        await say(turns, "go on")
+        await say(turns, "question")
+        turns.gate.release.set()
+        await wait_until(lambda: turns.llm.call_count == 4, timeout=10)
+        await turns.settle()
+        await retry(turns)
+        assert without_ids(live(turns)[-2:]) == [RESULT, ("assistant", "again")]
+        kinds = [kind for kind, _ in rows(store)]
+        assert "tool_result" in kinds and "tool_call" not in kinds
+        told = from_log(store)
+        assert told.count(("tool", "gate opened")) == 1
+        assert not any("interrupted" in text for _, text in told)
 
 
 async def test_a_retried_turn_can_be_edited_and_retried_again(tmp_path, store):

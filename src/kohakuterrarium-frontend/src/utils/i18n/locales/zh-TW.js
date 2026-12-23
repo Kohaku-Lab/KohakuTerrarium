@@ -974,6 +974,7 @@ export default {
   "studio.creature.detail.remove": "移除",
   "studio.creature.detail.wired": "已連結",
 
+  "studio.creature.validation.warnings": ({ count }) => `${count} 項設定沒有作用`,
   "studio.creature.validation.title": ({ count }) => `${count} 項驗證錯誤,請在儲存前修正`,
 
   "studio.creature.confirm.unsavedLeave": "有尚未儲存的變更,確定要離開嗎?",

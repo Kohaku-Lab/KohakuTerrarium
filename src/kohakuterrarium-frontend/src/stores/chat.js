@@ -3190,8 +3190,11 @@ const _chatStoreOptions = {
       this.ensureVisibleHistory(tab)
     },
 
-    /** Interrupt the active tab's agent. Also stops its streaming flag. */
-    async interrupt(tab) {
+    /**
+     * Interrupt the active tab's agent. Also stops its streaming flag.
+     * `sendNow` is for a waiting message: the agent is told what it cut off.
+     */
+    async interrupt(tab, { sendNow = false } = {}) {
       if (!this._instanceId) return
       const target = tab || this.activeTab
       if (!target || target.startsWith("ch:")) return
@@ -3206,7 +3209,7 @@ const _chatStoreOptions = {
           // Unified routing: every session has a session_id (graph_id)
           // and creatures keyed by name. ``interruptCreature`` works
           // for both solo (1-creature graph) and multi-creature.
-          await terrariumAPI.interruptCreature(this._instanceGraphId, target)
+          await terrariumAPI.interruptCreature(this._instanceGraphId, target, { sendNow })
           if (generation === this._instanceGeneration) {
             await this._resyncHistory(target, { generation })
             // The frames of this interrupt can outdate the read above.

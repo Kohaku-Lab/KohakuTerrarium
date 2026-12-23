@@ -27,6 +27,7 @@ agent/
 │   ├── run.py             AgentTurnMixin        typed run / run_stream
 │   ├── drive.py           AgentDriveMixin       run_forever, inject_input / inject_event
 │   ├── interrupt.py       AgentInterruptMixin   interrupt, cancel job, promote to background
+│   ├── requests.py        AgentRequestsMixin    notes on separate messages and on work "Send now" cut off
 │   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
