@@ -20,6 +20,8 @@ BLOCK_START = "# >>> kohakuterrarium >>>"
 BLOCK_END = "# <<< kohakuterrarium <<<"
 _BROADCAST = 0xFFFF
 _SETTING_CHANGE = 0x001A
+# Below HKEY_CURRENT_USER.
+_REGISTRY_KEY = "Environment"
 
 
 WINDOWS_SEPARATOR = ";"
@@ -81,7 +83,7 @@ def profile_path() -> Path:
 
 
 def _read_registry_path() -> str:
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as key:
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _REGISTRY_KEY) as key:
         try:
             return winreg.QueryValueEx(key, "Path")[0]
         except FileNotFoundError:
@@ -90,7 +92,7 @@ def _read_registry_path() -> str:
 
 def _write_registry_path(value: str) -> None:
     with winreg.OpenKey(
-        winreg.HKEY_CURRENT_USER, "Environment", 0, winreg.KEY_SET_VALUE
+        winreg.HKEY_CURRENT_USER, _REGISTRY_KEY, 0, winreg.KEY_SET_VALUE
     ) as key:
         winreg.SetValueEx(key, "Path", 0, winreg.REG_EXPAND_SZ, value)
     ctypes.windll.user32.SendMessageTimeoutW(

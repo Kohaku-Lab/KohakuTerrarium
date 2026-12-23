@@ -64,9 +64,9 @@ from kohakuterrarium.laboratory._internal.protocol import (
     WelcomePayload,
     build_reject,
     build_welcome,
+    host_can_serve,
     is_node_name,
     parse_hello,
-    protocol_compatible,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -106,6 +106,11 @@ class ConnectedClient:
     is_disconnecting: bool = False
     # Random key of its process, or of this connection when it sent none.
     instance: str = field(default_factory=new_request_id)
+    # Its laboratory version, and its KohakuTerrarium version when it sent one.
+    lab_version: str = ""
+    kt_version: str = ""
+    # Whether nobody on the network between can read what is sent.
+    is_private: bool = True
     # Its requests to other clients without a reply yet: request id to client.
     forwarded: dict[str, str] = field(default_factory=dict)
 
@@ -259,6 +264,17 @@ class HostEngine:
         client = self._clients.get(node_id)
         return client.instance if client is not None else None
 
+    def client_versions(self, node_id: str) -> tuple[str, str]:
+        """The laboratory and KohakuTerrarium version of a client, empty when unknown."""
+        client = self._clients.get(node_id)
+        return (client.lab_version, client.kt_version) if client else ("", "")
+
+    def unencrypted_clients(self) -> list[str]:
+        """The connected clients whose messages others on the network can read."""
+        return sorted(
+            name for name, client in self._clients.items() if not client.is_private
+        )
+
     def block_client_id(self, client_id: str) -> None:
         self._blocked_clients.add(client_id)
 
@@ -383,18 +399,31 @@ class HostEngine:
             self._pending_request_targets.pop(request_id, None)
             self._pending_asks.pop(request_id, None)
 
+    def lab_version_of(self, node_id: str) -> str:
+        """The laboratory version of a connected client, empty for any other."""
+        client = self._clients.get(node_id)
+        return client.lab_version if client is not None else ""
+
     def patience_with(self, node_id: str) -> float:
         """Seconds until a node counts as silent when nothing more comes from it.
 
         That is one and a half heartbeats after it was heard last.
         """
         limit = self._config.heartbeat_interval_seconds * _SILENT_AFTER_HEARTBEATS
+        self._note_heard(node_id)
+        info = self._membership.info(node_id)
+        if info is None:
+            return limit
+        return info.last_heartbeat + limit - time.monotonic()
+
+    def _note_heard(self, node_id: str) -> None:
+        """Count whatever came from a node last, also part of a message, as a sign."""
         client = self._clients.get(node_id)
         info = self._membership.info(node_id)
         if client is None or info is None:
-            return limit
-        heard = max(info.last_heartbeat, client.connection.heard_at)
-        return heard + limit - time.monotonic()
+            return
+        if client.connection.heard_at > info.last_heartbeat:
+            self._membership.heartbeat(node_id, now=client.connection.heard_at)
 
     async def _accept_loop(self) -> None:
         assert self._server is not None
@@ -433,6 +462,7 @@ class HostEngine:
         try:
             raw = await conn.recv_frame()
         except ConnectionClosed:
+            await conn.close()
             return None
         try:
             env = Envelope.decode(raw)
@@ -461,20 +491,21 @@ class HostEngine:
             capabilities=list(hello.capabilities),
         )
 
-        if not protocol_compatible(hello.protocol_version):
+        if not host_can_serve(hello.protocol_version):
             _log.warning(
-                "rejecting client: protocol mismatch",
+                "a worker is newer than this host: update KohakuTerrarium here",
                 client_name=hello.client_name,
-                client_protocol=hello.protocol_version,
-                host_protocol=LAB_PROTOCOL_VERSION,
+                worker_laboratory=hello.protocol_version,
+                host_laboratory=LAB_PROTOCOL_VERSION,
+                worker_kt=hello.framework_version,
             )
             await self._send_reject(
                 conn,
                 hello.client_name,
                 reason="protocol_mismatch",
                 detail=(
-                    f"client speaks {hello.protocol_version}; "
-                    f"host supports {LAB_PROTOCOL_VERSION}"
+                    f"laboratory version of the host {LAB_PROTOCOL_VERSION}, "
+                    f"of this machine {hello.protocol_version}"
                 ),
             )
             return None
@@ -556,6 +587,9 @@ class HostEngine:
             client_id=client_id,
             connection=conn,
             capabilities=hello.capabilities,
+            lab_version=hello.protocol_version,
+            kt_version=hello.framework_version,
+            is_private=conn.is_private if hello.private is None else hello.private,
             send_buffer=BoundedSendBuffer(
                 maxsize=self._config.backpressure_buffer_size
             ),
@@ -577,6 +611,10 @@ class HostEngine:
             first_join=is_new,
             connected_count=len(self._clients),
         )
+        if is_new and not client.is_private:
+            _log.warning(
+                "a worker is connected without encryption", client_name=client_id
+            )
 
     async def _send_reject(
         self,
@@ -1047,6 +1085,8 @@ class HostEngine:
         try:
             while not self._stopped:
                 await asyncio.sleep(self._reaper_interval_seconds)
+                for node_id in self._clients:
+                    self._note_heard(node_id)
                 lost = self._membership.check_lost(now=time.monotonic())
                 for node_id in lost:
                     _log.warning(

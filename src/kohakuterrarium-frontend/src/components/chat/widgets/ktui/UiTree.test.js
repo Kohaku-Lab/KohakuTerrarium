@@ -160,6 +160,11 @@ describe("kt.ui renderer", () => {
     expect(wrapper.text()).toContain("unsupported component: mystery")
   })
 
+  it("line layout has no frame class of the other layouts", () => {
+    const { wrapper } = mountTree(widget({ spec: { ...SPEC, layout: "line" }, closed: true }))
+    expect(wrapper.find(".ktui").classes()).toEqual(["ktui", "ktui-line", "ktui-closed"])
+  })
+
   it("page layout gets the page header", () => {
     const { wrapper } = mountTree(widget({ spec: { ...SPEC, layout: "page" } }))
     expect(wrapper.find(".ktui").classes()).toContain("ktui-page")

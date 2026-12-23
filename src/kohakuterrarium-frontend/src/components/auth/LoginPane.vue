@@ -8,7 +8,7 @@
       <span :class="LABEL">{{ t("hosts.login.password") }}</span>
       <input v-model="form.password" type="password" :autocomplete="registering ? 'new-password' : 'current-password'" :class="INPUT" data-test="login-password" @input="error = ''" />
     </label>
-    <label v-if="registering && invited">
+    <label v-if="registering && invited && !fromLink">
       <span :class="LABEL">{{ t("hosts.login.invitation") }}</span>
       <input v-model="form.invitationToken" type="text" autocomplete="off" spellcheck="false" :class="INPUT" data-test="login-invitation" @input="error = ''" />
     </label>
@@ -42,14 +42,16 @@ const auth = useAuthStore()
 const { t } = useI18n()
 
 const first = ref(null)
-const registering = ref(false)
-const form = ref({ username: "", password: "", invitationToken: "" })
-const error = ref("")
-const busy = ref(false)
-
 const mode = computed(() => props.registration || auth.registrationMode)
 const invited = computed(() => mode.value === "invite_only")
 const mayRegister = computed(() => invited.value || mode.value === "open")
+// The page's own server gave the link; another server knows nothing of it.
+const fromLink = computed(() => !props.host && !!auth.invitation)
+const registering = ref(fromLink.value && mayRegister.value)
+const form = ref({ username: "", password: "", invitationToken: fromLink.value ? auth.invitation : "" })
+const error = ref("")
+const busy = ref(false)
+
 const complete = computed(() => {
   const { username, password, invitationToken } = form.value
   return username.trim() && password && (!registering.value || !invited.value || invitationToken.trim())

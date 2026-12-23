@@ -62,6 +62,7 @@ from kohakuterrarium.terrarium.drive.store.store import (
     DriveRepositoryClosedError,
     SqliteDriveRepository,
 )
+from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.studio.sessions.naming import rename_creature
 from kohakuterrarium.terrarium.config import (
     ChannelConfig,
@@ -80,6 +81,10 @@ from kohakuterrarium.terrarium.drive.registration.registration import (
     GenericDriveRegistration,
 )
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
+
+from tests.helpers.fed_llm import FedLLM
+from tests.helpers.shown import ShownInOrder
+from tests.helpers.waiting import wait_until
 from kohakuterrarium.llm.presets.catalog import get_all_presets
 from kohakuterrarium.testing.llm import ScriptEntry
 from kohakuterrarium.terrarium.creature.ops import build_runtime_graph_snapshot_for
@@ -264,10 +269,7 @@ async def _events(service: LocalTerrariumService, sink: list) -> asyncio.Task:
 
 
 async def _settle() -> None:
-    """Drain the engine's deferred channel-trigger runner tasks.
-    ``connect`` / ``add_channel`` wiring spawns a task that performs
-    the actual channel ``subscribe()`` — it has not run yet when the
-    sync call returns. A few event-loop turns let it land."""
+    """Let the tasks that the engine has scheduled run."""
     for _ in range(5):
         await asyncio.sleep(0)
 
@@ -351,7 +353,6 @@ class TestTerrariumIntegration:
         assert info_carol.send_channels == ()
 
         # Broadcast on the live channel and capture engine events.
-        await _settle()  # let the receiver's async subscribe land
         events: list = []
         collector = await _events(service, events)
         env = service.engine._environments[gid]
@@ -378,7 +379,6 @@ class TestTerrariumIntegration:
         await service.stop_creature("bob")
         assert "bob_ops" not in ops._subscribers
         await service.start_creature("bob")
-        await _settle()
         assert set(ops._subscribers) == {"bob_ops"}
         assert [t["trigger_id"] for t in await service.list_triggers("bob")] == [
             "channel_bob_ops"
@@ -682,7 +682,6 @@ class TestTerrariumIntegration:
             },
             context=ctx,
         )
-        await _settle()
         # 5. send_channel — the privileged lead broadcasts on the wired
         # channel; the message lands in channel history + the worker's
         # subscription queue.
@@ -716,6 +715,62 @@ class TestTerrariumIntegration:
                     return text
 
         assert await asyncio.wait_for(next_reply("worker"), timeout=5) == "ack"
+
+        # 6a. while the worker writes, six messages reach it: they wait in the
+        # order they were sent, cut no reply, and its next round takes them all.
+        worker_agent = engine.get_creature(worker_id).agent
+        usual, writer = worker_agent.controller.llm, FedLLM()
+        worker_agent.controller.llm = writer
+        plan = writer.feed("write the plan")
+        writer.replies["direct 1"] = "all six read"
+        shown = ShownInOrder()
+        worker_agent.output_router.add_secondary(shown)
+        written = asyncio.create_task(worker_agent.run("write the plan"))
+        plan.put_nowait('The plan [1]: <ui title="Pl')
+        await wait_until(lambda: "text" in shown.kinds("text"), what="the first words")
+        for n in (1, 2, 3):
+            await GroupSendTool()._execute(
+                {"to": worker_id, "message": f"direct {n}"}, context=ctx
+            )
+            await SendChannelTool()._execute(
+                {"channel": "orders", "message": f"news {n}"}, context=ctx
+            )
+            await wait_until(
+                lambda n=n: len(worker_agent.waiting_events) == 2 * n,
+                what="both messages to wait",
+            )
+        previews = [f"{kind} {n}" for n in (1, 2, 3) for kind in ("direct", "news")]
+        waiting = worker_agent.waiting_events
+        assert [item["preview"] for item in waiting] == previews
+        assert [item["kind"] for item in waiting] == ["message", "channel"] * 3
+        plan.put_nowait('an"></ui>')
+        plan.put_nowait(None)
+        assert (await asyncio.wait_for(written, 10)).ok
+        assert len(writer.requests) == 2
+        places = [writer.requests[1].index(text) for text in previews]
+        assert places == sorted(places)
+        notices = ["wire_inbound", "trigger_fired"] * 3
+        rows = shown.conversation(*notices)
+        assert [kind for kind, _ in rows] == ["text", *notices, "text"]
+        texts = [value for kind, value in rows if kind == "text"]
+        assert texts == ['The plan [1]: <ui title="Plan"></ui>', "all six read"]
+        assert worker_agent.waiting_events == []
+        # The log replays in the order that was seen, without the waiting list.
+        logged = [
+            row["type"].removeprefix("activity:")
+            for row in worker_agent.session_store.get_events(worker_agent.config.name)
+        ]
+        assert "event_queue" not in logged
+        assert not {"wire_inbound", "trigger_fired"} & set(logged)
+        rows = worker_agent.session_store.get_events(worker_agent.config.name)
+        seen = [
+            as_shown(row)["type"].removeprefix("activity:")
+            for row in rows
+            if row["type"] in ("text_chunk", "inbound_message")
+        ]
+        assert seen[-8:] == ["text_chunk", *notices, "text_chunk"]
+        worker_agent.output_router.remove_secondary(shown)
+        worker_agent.controller.llm = usual
 
         # 6b. a second spawn — a model-less child joins on the lead's model,
         # linked with no channel; group_send reaches it by name.
@@ -1797,7 +1852,6 @@ class TestTerrariumIntegration:
         await service.add_channel(gid, "relay", "host-helper relay")
         await service.connect("host", "helper", channel="relay")
         assert (await service.get_creature_info("helper")).listen_channels == ("relay",)
-        await _settle()  # let the receiver's subscribe task land
         env = engine._environments[gid]
         relay = env.shared_channels.get("relay")
         await relay.send(ChannelMessage(sender="host", content="ping"))
@@ -1975,7 +2029,6 @@ class TestTerrariumIntegration:
         # all three hold a subscription and all three queues receive
         # the send — the per-creature ChannelTrigger, not the channel
         # layer, is what filters a creature's own sends.
-        await _settle()
         env = engine._environments[gid]
         findings = env.shared_channels.get("findings")
         assert set(findings._subscribers) == {
@@ -2946,7 +2999,7 @@ class TestTerrariumIntegration:
     async def test_drive_delivery_waits_for_startup_trigger(
         self, patched_llm, tmp_path
     ):
-        """Respect startup restoration, assignee waiting/resume, and owner pause.
+        """Respect startup restoration, waiting, and pauses that either side ends.
 
         Chats that wake the saved creature then share nothing with its startup
         turns: not the reply, the history, the resumed session, or a rerun.
@@ -3061,6 +3114,9 @@ class TestTerrariumIntegration:
                 expected_revision=current.revision,
                 actor=actor,
             )
+            # The creature may resume what the user paused; its spent budget
+            # still gives it no turn, and the user may pause it again.
+            before_resume = await manager.list_deliveries(record.drive_id)
             result = await worker.agent.registry.get_tool("drive_transition").execute(
                 {
                     "drive_id": record.drive_id,
@@ -3069,10 +3125,20 @@ class TestTerrariumIntegration:
                 },
                 context=_ctx_for(LocalTerrariumService(engine), "worker"),
             )
-            assert result.error is not None
-            assert (
-                await manager.get_drive(record.drive_id)
-            ).status is DriveStatus.PAUSED
+            assert result.error is None, result.error
+            assert "Resumed by worker, " in result.output
+            await manager._scan_ready()
+            await manager.dispatcher.dispatch_once()
+            await manager.dispatcher.drain()
+            assert await manager.list_deliveries(record.drive_id) == before_resume
+            resumed = await manager.get_drive(record.drive_id)
+            paused = await manager.transition(
+                record.drive_id,
+                DriveStatus.PAUSED,
+                expected_revision=resumed.revision,
+                actor=actor,
+            )
+            assert paused.status_change.by == actor
             before_completion = await manager.list_deliveries(record.drive_id)
             completed = await LocalTerrariumService(engine).propose_drive_transition(
                 record.drive_id,

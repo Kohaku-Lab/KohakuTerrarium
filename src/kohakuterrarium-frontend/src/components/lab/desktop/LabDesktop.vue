@@ -41,7 +41,7 @@
         </template>
         <div v-else-if="!loading" class="flex-1 min-h-0 flex flex-col overflow-y-auto">
           <LabAwayMachines v-if="cluster.away.length" :rows="recent.rows.value" />
-          <div class="flex-1 flex items-center justify-center py-6"><LabEmptyHero :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
+          <div class="flex-1 flex"><LabStart :starts="recent.starts.value" @new="$emit('new', $event)" /></div>
         </div>
       </section>
       <LabRecentPanel :recent="recent" />
@@ -68,7 +68,7 @@ import LabFocus from "@/components/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/components/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/components/lab/desktop/LabSessionTile.vue"
 import { TILE, graphHeights, tileColumns } from "@/components/lab/model/labSessions"
-import LabEmptyHero from "@/components/lab/shared/LabEmptyHero.vue"
+import LabStart from "@/components/setup/LabStart.vue"
 import { useClusterStore } from "@/stores/cluster"
 import { useI18n } from "@/utils/i18n"
 import { lazyView } from "@/utils/lazyView"

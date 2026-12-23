@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.sessions import (
     delete_user_sessions,
     gc_expired,
     get_session_user,
+    session_expiry,
     touch_last_seen,
 )
 from kohakuterrarium.api.auth.users import create_user, set_active
@@ -98,18 +99,26 @@ class TestTouchLastSeen:
         stored = None if age is None else (now - timedelta(seconds=age)).isoformat()
         with connection() as conn:
             sid, _ = create_session(conn, db_with_user.id, expire_hours=24)
+            before = session_expiry(conn, sid, db_with_user.id)
             conn.execute("UPDATE sessions SET last_seen = ?", (stored,))
-            touch_last_seen(conn, sid)
-            row = conn.execute("SELECT last_seen FROM sessions").fetchone()
+            touch_last_seen(conn, sid, expire_hours=48)
+            row = conn.execute("SELECT last_seen, expires_at FROM sessions").fetchone()
         if age == 5:
-            assert row["last_seen"] == stored
+            assert (row["last_seen"], row["expires_at"]) == (stored, before)
         else:
             assert row["last_seen"] >= now.isoformat()
+            assert row["expires_at"] >= (now + timedelta(hours=48)).isoformat()
+
+    def test_an_ended_session_is_not_brought_back(self, db_with_user):
+        with connection() as conn:
+            sid, _ = create_session(conn, db_with_user.id, expire_hours=-1)
+            assert get_session_user(conn, sid) is None
+            assert session_expiry(conn, sid, db_with_user.id + 1) is None
 
     def test_empty_session_id_is_silent(self, db_with_user):
         # No raise; no DB write.
         with connection() as conn:
-            touch_last_seen(conn, "")
+            touch_last_seen(conn, "", expire_hours=1)
 
 
 class TestDeleteSession:

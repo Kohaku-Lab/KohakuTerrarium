@@ -1,5 +1,6 @@
 /** The words of the drive pages in the language of the app. */
 
+import { parseActor } from "@/utils/driveStatus"
 import { useI18n } from "@/utils/i18n"
 import { relativeTime } from "@/utils/relativeTime"
 
@@ -13,8 +14,25 @@ export function useDriveText() {
     return text === `drive.${group}.${value}` ? String(value || "—") : text
   }
 
+  /** An actor for the reader; `names` maps creature ids to names. */
+  function who(actor, names) {
+    const { kind, identity } = parseActor(actor)
+    if (kind === "user") return t("who.you")
+    if (kind === "system") return "KT"
+    return names?.get(identity) || identity || "—"
+  }
+
+  /** Who gave the drive its status, and when; "" while it only was started. */
+  function change(record, names, now) {
+    const { what, by, at } = record.status_change || {}
+    if (!what || what === "started") return ""
+    return `${t(`change.${what}`, { who: who(by, names) })} · ${relativeTime(at, locale.value, now)}`
+  }
+
   return {
     t,
+    who,
+    change,
     word,
     status: (value) => word("status", value),
     availability: (value) => word("availability", value),

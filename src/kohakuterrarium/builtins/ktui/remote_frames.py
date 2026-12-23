@@ -5,6 +5,7 @@ questions, ``<ui>`` block state, channel messages and errors.
 
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.notes.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 
@@ -21,6 +22,7 @@ class FrameDispatch:
     channel_history: dict[str, list[dict]]
     _seen_messages: set[str]
     on_state: Any
+    spawn: Any
 
     def _publish(self, ev: EngineEvent) -> None:
         raise NotImplementedError
@@ -52,6 +54,13 @@ class FrameDispatch:
         if kind == "channel_message":
             self._channel_message(frame)
             return
+        if kind == "input_waits":
+            where = frame.get("machine", "")
+            self.on_state(
+                "warning",
+                f"not on {where} yet: the message arrives there once it is back",
+            )
+            return
         if kind == "error" and not frame.get("source"):
             self.on_state("error", str(frame.get("content", "")))
             return
@@ -65,6 +74,10 @@ class FrameDispatch:
             agent._turn_index, agent._branch_id = turn, branch
             if kind != "user_input" and hasattr(out, "view"):
                 out.view.adopt_turn(turn)
+        if kind in ("processing_start", "processing_end") or (
+            frame.get("activity_type") == CHANGED_EVENT
+        ):
+            self.spawn(agent.load_memory())
         match kind:
             case "inline_ui_state":
                 key = (frame.get("ui_turn"), frame.get("ui_branch"), frame.get("block"))

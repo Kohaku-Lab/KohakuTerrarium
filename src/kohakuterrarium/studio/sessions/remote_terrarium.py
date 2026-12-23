@@ -17,6 +17,7 @@ from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim
 from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.recipe.loader import recipe_names
+from kohakuterrarium.terrarium.recipe.models import recipe_models
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -69,6 +70,7 @@ async def start_remote_terrarium(
     defaults = session_defaults(watched)
     remote_service = service.service_for(on_node)
     recipe = load_terrarium_config(config_path)
+    models = await asyncio.to_thread(recipe_models, recipe)
     choose = choose_for_recipe(recipe_names(recipe))
     with claim_ids(service) as claim:
         graph, creatures = await remote_service.apply_recipe(
@@ -78,6 +80,7 @@ async def start_remote_terrarium(
             persist=True,
             start=not defaults,
             taken_ids=await claim.take(on_node, choose),
+            models=models,
         )
         registered_ids: list[str] = []
         try:

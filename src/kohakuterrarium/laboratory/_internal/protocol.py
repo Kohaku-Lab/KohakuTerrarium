@@ -1,7 +1,8 @@
-"""Laboratory wire protocol version + Hello/Welcome/Reject handshake.
+"""Laboratory version + Hello/Welcome/Reject handshake.
 
-The protocol version is independent of the KohakuTerrarium framework
-version, so framework releases using the same protocol can interoperate.
+The laboratory version says what a machine's laboratory can do. It is separate
+from the KohakuTerrarium version: a worker fits a host whose laboratory is as new
+as its own or newer.
 
 The handshake sequence on every client connection is:
 
@@ -14,7 +15,7 @@ Control envelopes using NodeId addressing.
 """
 
 from dataclasses import asdict, dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 from kohakuvault import DataPacker
 
@@ -27,11 +28,14 @@ _PACKER = DataPacker("msgpack")
 """Process-wide msgpack codec for the inner payload of handshake envelopes."""
 
 
-LAB_PROTOCOL_VERSION = "1.0"
-"""Current wire protocol version this implementation speaks."""
+LAB_PROTOCOL_VERSION = "1.1"
+"""The laboratory version of this machine, ``major.minor``.
 
-SUPPORTED_PROTOCOL_VERSIONS: frozenset[str] = frozenset({"1.0"})
-"""Set of protocol versions this implementation accepts from peers."""
+It goes up when a worker comes to need something that older hosts lack.
+"""
+
+MESSAGE_IDS_SINCE = "1.1"
+"""From this laboratory version on a worker takes a message sent twice only once."""
 
 HOST_NODE_ID = "_host"
 """Sentinel NodeId for the host. Both sides know this convention.
@@ -60,16 +64,16 @@ def is_node_name(name: str) -> bool:
     )
 
 
-def protocol_compatible(
-    remote_version: str,
-    local_supported: Iterable[str] = SUPPORTED_PROTOCOL_VERSIONS,
-) -> bool:
-    """Return whether this implementation can speak ``remote_version``.
+def host_can_serve(worker: str, host: str = LAB_PROTOCOL_VERSION) -> bool:
+    """Whether a host's laboratory is at least as new as a worker's."""
+    try:
+        return _numbers(worker) <= _numbers(host)
+    except ValueError:
+        return False
 
-    Compatibility requires the remote version to appear exactly in the
-    local supported set.
-    """
-    return remote_version in set(local_supported)
+
+def _numbers(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
 
 
 @dataclass(frozen=True)
@@ -77,9 +81,8 @@ class HelloPayload:
     """Client → host handshake payload.
 
     Attributes:
-        protocol_version: Lab wire protocol version (independent of KT
-            framework version).
-        framework_version: KohakuTerrarium version, for diagnostics only.
+        protocol_version: Laboratory version of the client.
+        framework_version: KohakuTerrarium version, only shown to people.
         client_name: Human-readable client identifier from
             :class:`~kohakuterrarium.laboratory.config.ClientConfig`.
         token: Shared cluster token. Validated by host's
@@ -87,6 +90,8 @@ class HelloPayload:
         capabilities: Strings the client advertises (e.g. ``["gpu"]``).
         instance: Random key of the running client process, the same on every
             connection it makes. Empty when the client sends none.
+        private: Whether nobody can read the connection where it leaves the client;
+            None when the client does not say.
     """
 
     protocol_version: str
@@ -95,6 +100,7 @@ class HelloPayload:
     token: str
     capabilities: tuple[str, ...] = field(default_factory=tuple)
     instance: str = ""
+    private: bool | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize to a plain dict for embedding in an envelope payload."""
@@ -105,6 +111,7 @@ class HelloPayload:
             "token": self.token,
             "capabilities": list(self.capabilities),
             "instance": self.instance,
+            "private": self.private,
         }
 
     @classmethod
@@ -138,6 +145,7 @@ class HelloPayload:
             token=data["token"],
             capabilities=capabilities,
             instance=str(data.get("instance") or ""),
+            private=None if data.get("private") is None else bool(data["private"]),
         )
 
 
@@ -148,9 +156,8 @@ class WelcomePayload:
     Sent in response to a valid Hello.
 
     Attributes:
-        protocol_version: Lab wire protocol version (host's choice within
-            the intersection of host and client supported sets).
-        framework_version: Host's KT version, diagnostics only.
+        protocol_version: Laboratory version of the host.
+        framework_version: KohakuTerrarium version, only shown to people.
         host_node_id: Host's NodeId (typically :data:`HOST_NODE_ID`).
         assigned_client_id: NodeId the host has assigned to this client.
             May equal the client's requested name, or may be uniquified
@@ -372,16 +379,16 @@ __all__ = [
     "HOST_NODE_ID",
     "HelloPayload",
     "LAB_PROTOCOL_VERSION",
+    "MESSAGE_IDS_SINCE",
     "ProtocolError",
     "RejectPayload",
-    "SUPPORTED_PROTOCOL_VERSIONS",
     "WelcomePayload",
     "build_hello",
     "build_reject",
     "build_welcome",
+    "host_can_serve",
     "is_node_name",
     "parse_hello",
     "parse_reject",
     "parse_welcome",
-    "protocol_compatible",
 ]

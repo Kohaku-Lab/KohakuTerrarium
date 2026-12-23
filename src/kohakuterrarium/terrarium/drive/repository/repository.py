@@ -22,6 +22,8 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveProgress,
     DriveRecord,
     DriveStatus,
+    DriveStatusChange,
+    with_status,
 )
 from kohakuterrarium.terrarium.drive.policy import is_terminal, validate_transition
 from kohakuterrarium.terrarium.drive.repository.rows import (
@@ -285,6 +287,7 @@ def build_create(
         expires_at=request.expires_at,
         dependency_ids=request.dependency_ids,
         policy_options=dict(request.policy_options),
+        status_change=DriveStatusChange(before=None, by=actor, at=now),
     )
     assignment = _initial_assignment(drive_id, request, graph_id, actor, now, mint)
     audit = new_audit(
@@ -410,15 +413,14 @@ def build_transition(
 ) -> tuple[Mutation, DriveRecord]:
     validate_transition(current.status, target, extra_transitions=extra_transitions)
     fields: dict[str, Any] = {
-        "status": target,
         "revision": current.revision + 1,
         "updated_by": actor,
         "updated_at": now,
     }
-    fields["status_reason"] = status_reason
     if is_terminal(target) and terminal_evidence is not None:
         fields["terminal_evidence"] = terminal_evidence
-    updated = replace(current, **fields)
+    moved = with_status(current, target, by=actor, at=now, reason=status_reason)
+    updated = replace(moved, **fields)
     audit = new_audit(
         updated, actor, operation, now, mint(), before=current.status, after=target
     )

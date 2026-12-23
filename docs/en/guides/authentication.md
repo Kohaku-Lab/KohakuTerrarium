@@ -56,7 +56,7 @@ admin_token = ""                  # off if empty
 multi_user = "off"                # off | optional | required
 registration = "admin_only"       # open | invite_only | admin_only
 loopback_bypass = true            # 127.0.0.1 skips L2 only
-session_expire_hours = 168        # 7 days
+session_expire_hours = 2160       # a login unused for 90 days ends
 session_idle_minutes = 0          # 0 = no idle expiry
 bcrypt_rounds = 12                # password hash cost factor
 refuse_public_without_login = true  # see "Requests from the internet"
@@ -196,7 +196,8 @@ frontend can distinguish "need admin pswd" from "need login."
 
 This is the **family server** pattern: anyone with the host token can
 chat / read configs; only the operator with the admin token can
-change LLM profiles or install packages.
+change LLM profiles or install packages.  With user accounts (layer 4) an
+account with the admin role needs no admin token.
 
 ## Layer 4: user accounts
 
@@ -228,7 +229,7 @@ may use the host too.
 ``optional``), a user without the admin role is refused:
 
 - Settings behind the admin token (LLM keys and profiles, MCP servers, packages):
-  the admin token when one is set, otherwise the admin role.
+  the admin role or the admin token.
 - Disconnecting, blocking or deploying to workers, rotating the pairing token,
   changing or running app updates, and switching skills on or off: the admin role
   or the admin token.
@@ -238,8 +239,11 @@ Three registration modes:
 | Mode | Self-registration | New users come from |
 |---|---|---|
 | ``open`` | yes | ``POST /api/auth/register`` (anyone) |
-| ``invite_only`` | yes, with token | Admin generates a one-shot invite via ``kt admin invitations create`` |
+| ``invite_only`` | yes, with token | An administrator creates a one-time link in the admin page, or a token via ``kt admin invitations create`` |
 | ``admin_only`` | no | Admin runs ``kt admin users add <username>`` |
+
+The settings that all users share (keys, models, packages, MCP servers,
+updates) are shown only to those who may change them.
 
 **Authentication shapes:**
 
@@ -334,9 +338,10 @@ terminal, logs and environment variables get 403 ``limited_account``.
 
 A change of the folders holds at once. When an account becomes limited, its
 running creatures stop and its sessions stay saved. When it becomes trusted, all
-folders open at once and commands work in sessions opened after that. A change made
-in the account list also ends the account's open connections, terminals included; the
-page connects again with the new rights.
+folders open at once and commands work in sessions opened after that. Any
+change of an account also ends its open connections, terminals included, and the page
+connects again with the new rights. Changes made with ``kt admin`` reach a running
+server within a few seconds.
 
 On a lab host, where accounts share their sessions, a limited account can use a
 creature that a trusted account started, and that creature can run commands. Give
@@ -366,9 +371,9 @@ kt admin invitations create --role user --expires-in-hours 168
 kt serve start --host 0.0.0.0
 ```
 
-Each family member receives an invitation token via your channel of
-choice; they call ``POST /api/auth/register`` with the token to
-create their account.
+Send each family member a link, ``<address of KT>/#invite=<token>``: it opens
+the page where they choose a name and a password. An invitation created in the
+admin page is shown as that link.
 
 ## Migrating an existing single-user host to multi-user
 
@@ -397,6 +402,10 @@ API tokens and invitations are generated CSPRNG and stored hashed,
 so a DB leak cannot be replayed.
 
 ## Threat model
+
+**Settings → Check** lists what a host leaves open at the moment, such as a server
+others reach without a login or open registration, with a button for each.
+`kt doctor` prints the same list.
 
 | Threat | Defended by |
 |---|---|

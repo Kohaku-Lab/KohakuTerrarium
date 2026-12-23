@@ -22,7 +22,7 @@ The one-line installers and what they download.
    activates it in `~/.kohakuterrarium/runtime/versions/` (shared with the desktop app),
    with progress on stderr (`KT_LAUNCHER_TERMINAL=1`).
 3. It runs `kt shims install` through the launcher, with `KT_PYTHON` / `KT_BOOTSTRAP_DIR`
-   naming the runtime, which writes `kt`, `kt-ui`, `kt-cli`, `kt-tui` wrappers into
+   naming the runtime, which writes `kt`, `kt-ui`, `kt-cli`, `kt-tui`, `kt-link` wrappers into
    `~/.local/bin` (Windows: `%LOCALAPPDATA%\KohakuTerrarium\bin`, added to the user PATH).
 4. When `~/.local/bin` is not on PATH, `install.sh` adds one marked line to the start file
    of the user's shell. `KT_NO_MODIFY_PATH` prints the line instead.
@@ -31,7 +31,7 @@ The one-line installers and what they download.
    installer's, whatever the user does in the setup.
 
 Afterwards `kt self-update` installs newer trees (and refreshes the launcher copy in
-`runtime/terminal/bootstrap`); `kt self-uninstall` removes the wrappers, the PATH line and the runtime.
+`runtime/terminal/bootstrap`); `kt self-uninstall` removes the wrappers, their PATH entry and the runtime.
 
 ## Releases
 

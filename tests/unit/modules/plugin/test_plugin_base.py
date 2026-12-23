@@ -25,6 +25,7 @@ from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.plugin.option_validation import PluginOptionError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.output import OutputRecorder
+from kohakuterrarium.utils.project_key import project_key
 
 
 class _FakeStore:
@@ -89,6 +90,23 @@ class TestPluginContextNoAgent:
         assert ctx.pin_message("persona", "user", "hi") is False
         assert ctx.unpin_message("persona") is False
 
+    async def test_host_hooks_work_without_an_agent(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "config"))
+        ctx = PluginContext(
+            agent_name="solo", working_dir=tmp_path, _plugin_name="journal"
+        )
+        assert await ctx.conversation() == []
+        assert ctx.background_model() is None
+        ctx.record_usage("journal", {"prompt_tokens": 3})
+        assert ctx.data_dir() == tmp_path / "config" / "plugins" / "journal"
+        info = ctx.creature
+        assert (info.name, info.config_ref, info.working_dir) == (
+            "solo",
+            "solo",
+            tmp_path,
+        )
+        assert info.project_key == project_key(tmp_path)
+
     def test_get_state_returns_none_without_store(self):
         ctx = PluginContext(agent_name="a", _plugin_name="p")
         assert ctx.get_state("key") is None
@@ -136,7 +154,16 @@ class TestPluginContextWithAgent:
         ctx = PluginContext(agent_name="a", _host_agent=_ModelAgent())
         assert ctx.switch_model("opus") == "resolved:opus"
 
-    def test_inject_event_pushes_into_controller_queue(self):
+    def test_inject_event_reaches_the_queue_of_the_agent(self):
+        posted = []
+        agent = _FakeAgent(controller=_FakeController())
+        agent.post_event = posted.append
+        event = object()
+        PluginContext(agent_name="a", _host_agent=agent).inject_event(event)
+        assert posted == [event]
+        assert agent.controller.pushed == []
+
+    def test_inject_event_of_a_host_without_a_queue_reaches_its_controller(self):
         ctrl = _FakeController()
         agent = _FakeAgent(controller=ctrl)
         ctx = PluginContext(agent_name="a", _host_agent=agent)

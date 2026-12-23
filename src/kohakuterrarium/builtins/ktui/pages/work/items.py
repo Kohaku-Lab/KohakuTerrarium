@@ -5,13 +5,16 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import TERMINAL_STATUSES
 from kohakuterrarium.builtins.ktui.format import clock, one_line
+from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
 from kohakuterrarium.builtins.ktui.palette.entry import Entry
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON
+from kohakuterrarium.terrarium.drive.status_change import change_text
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
+MEMORY = "memory"
 FINISHED, MEDIA = "finished", "pictures and sounds"
 FINISHED_SHOWN = 20
 # of one conversation
@@ -31,7 +34,11 @@ def groups(shell: "KtuiShell", drives: list[dict]) -> Groups:
     found = [
         (NEEDS_YOU, waiting(shell)),
         (RUNNING, running(shell)),
-        (GOALS, [_goal(d) for d in drives if d["status"] not in TERMINAL_STATUSES]),
+        (
+            GOALS,
+            [_goal(shell, d) for d in drives if d["status"] not in TERMINAL_STATUSES],
+        ),
+        (MEMORY, memory(shell)),
         (FINISHED, finished(shell, over)),
         (MEDIA, media(shell)),
     ]
@@ -63,7 +70,7 @@ def running(shell: "KtuiShell") -> list[Entry]:
             agent = job.kind == "subagent"
             made = Entry(
                 name=job.name,
-                about=one_line(job.detail, 120),
+                about=one_line(job.where if job.waiting_for else job.detail, 120),
                 kind=clock(now - job.started),
                 action=f"{'trace' if agent else 'job'}:{cid}:{job.job_id}",
                 icon="◆" if agent else "⚙",
@@ -85,7 +92,9 @@ def finished(shell: "KtuiShell", drives: list[dict]) -> list[Entry]:
                 item = (t.name, t.task, t.took(), f"trace:{cid}:{t.job_id}")
                 found.append((t.ended or 0.0, _done(t.status, *item)))
     found.sort(key=lambda f: f[0], reverse=True)
-    return [made for _, made in found[:FINISHED_SHOWN]] + [_goal(d) for d in drives]
+    return [made for _, made in found[:FINISHED_SHOWN]] + [
+        _goal(shell, d) for d in drives
+    ]
 
 
 def _done(status: str, name: str, about: str, took: float, action: str) -> Entry:
@@ -99,13 +108,33 @@ def _done(status: str, name: str, about: str, took: float, action: str) -> Entry
     )
 
 
-def _goal(drive: dict[str, Any]) -> Entry:
+def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
+    change = drive.get("status_change")
+    names = {cid: entry.view.name for cid, entry in shell.entries.items()}
+    moved = change and change["what"] != "started"
     return Entry(
         name=one_line(str(drive["title"]), 60),
+        about=change_text(change, names) if moved else "",
         kind=str(drive["status"]),
         action=f"drive:{drive['drive_id']}",
         icon="◇",
     )
+
+
+def memory(shell: "KtuiShell") -> list[Entry]:
+    """The notes the creatures keep, the newest of each first."""
+    many = len(shell.entries) > 1
+    return [
+        Entry(
+            name=one_line(note["name"], 60),
+            about=one_line(note["text"], 120),
+            kind=entry.view.name if many else "",
+            action=f"note:{cid}:{note['name']}",
+            icon="≡",
+        )
+        for cid, entry in shell.entries.items()
+        for note in notes_in(entry)
+    ]
 
 
 def media(shell: "KtuiShell") -> list[Entry]:

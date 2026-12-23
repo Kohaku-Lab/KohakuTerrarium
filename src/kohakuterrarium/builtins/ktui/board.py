@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from kohakutui.ui import Card, Node, Picker
 
 from kohakuterrarium.builtins.ktui.format import duration, one_line
+from kohakuterrarium.builtins.ktui.guests import MARK, guest_of, presence
 from kohakuterrarium.builtins.ktui.trace import (
     Trace,
     board_detail,
@@ -80,10 +81,14 @@ class Board:
                 view = entry.view
                 running = shell.is_busy(entry)
                 extra = f" · {view.unread} new" if view.unread else ""
+                icon, state = ("⚙", "running") if running else ("●", "idle")
+                what = view.usage.model or "model ?"
+                if (guest := guest_of(entry.creature)) is not None:
+                    icon, state, what = MARK, presence(guest), "outside KT"
                 items.append(
                     {
-                        "label": f"{'⚙' if running else '●'} {view.name}",
-                        "detail": f"{'running' if running else 'idle'} · {view.usage.model or 'model ?'}{extra}",
+                        "label": f"{icon} {view.name}",
+                        "detail": f"{state} · {what}{extra}",
                         "value": f"creature:{cid}",
                         "group": "creatures",
                         "current": cid == shell.focus_id,
@@ -106,11 +111,10 @@ class Board:
                 if job.kind != "tool":
                     continue
                 icon = "⏵" if job.background else "⚙"
-                where = "background" if job.background else "foreground"
                 items.append(
                     {
                         "label": f"{icon} {job.name}  {one_line(job.detail, 50)}",
-                        "detail": f"{entry.view.name} · {where} · {duration(time.monotonic() - job.started)}",
+                        "detail": f"{entry.view.name} · {job.where} · {duration(time.monotonic() - job.started)}",
                         "value": f"job:{cid}:{job.job_id}",
                         "group": "jobs",
                     }
@@ -161,12 +165,19 @@ class Board:
             shell.app.notify("that job already finished", "info")
             return
         actions = [{"id": "stop", "label": "Stop"}]
+        holder = job.holder
+        if holder:
+            actions.insert(0, {"id": "holder", "label": "Stop what it waits for"})
         if not job.background:
             actions.append({"id": "background", "label": "Move to background"})
         actions.append({"id": "back", "label": "Back"})
         body = f"`{job.detail}`\n\n{entry.view.name} · running {duration(time.monotonic() - job.started)}"
+        if holder:
+            body += f"\n\n{job.where}"
         choice = await shell.panel(Card(title=job.name, body=body, actions=actions))
         match choice:
+            case "holder":
+                entry.agent._cancel_job(holder, entry.view.job_name(holder))
             case "stop":
                 entry.agent._cancel_job(job_id, job.name)
             case "background":

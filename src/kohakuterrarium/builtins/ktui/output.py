@@ -12,9 +12,12 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
+    delivered_line,
     duration,
+    inbound_line,
     one_line,
     parse_detail,
+    trigger_line,
 )
 from kohakuterrarium.builtins.ktui.replay import (
     RESUME_TURNS,
@@ -24,11 +27,7 @@ from kohakuterrarium.builtins.ktui.replay import (
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.core.jobs.label import (
-    canonical_tool_name,
-    delivery_labels,
-    delivery_summary,
-)
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -239,21 +238,24 @@ class KtuiOutput(BaseOutputModule):
                     job.background = True
                 view.traces.promoted(job_id)
                 view.render("promote", job_id, job.name if job else (name or job_id))
+            case "tool_waiting":
+                job = view.jobs.get(job_id)
+                if job is not None:
+                    job.waiting_for = _waited_for(md)
+                    job.holder = str(md.get("waiting_for") or "")
+                    view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
                 for entry in delivered:
                     view.end_job(str(entry.get("job_id", "")), "ok")
-                names = [canonical_tool_name(label) for label in delivery_labels(md)]
-                noun = "result" if len(names) <= 1 else f"{len(names)} results"
-                view.render(
-                    "notice",
-                    f"↙ background {noun} delivered · {delivery_summary(names)}",
-                    "accent",
-                    None,
-                )
+                view.render("notice", delivered_line(md), "accent", None)
             case "token_usage":
                 self._usage(md)
+            case "event_queue":
+                view.wait_for(md.get("waiting") or [])
             case "session_info":
+                if "waiting" in md:
+                    view.wait_for(md["waiting"] or [])
                 view.usage.model = (
                     md.get("llm_name") or md.get("model") or view.usage.model
                 )
@@ -281,8 +283,10 @@ class KtuiOutput(BaseOutputModule):
                     "accent",
                     None,
                 )
+            case "wire_inbound":
+                view.render("notice", inbound_line(md), "attention", None)
             case "trigger_fired":
-                self._trigger(name, md)
+                view.render("notice", trigger_line(md, name), "attention", None)
             case "drive_turn":
                 label = f"⟳ drive turn · {md.get('drive_kind') or 'drive'} {md.get('drive_id', '')}"
                 view.render(
@@ -345,13 +349,6 @@ class KtuiOutput(BaseOutputModule):
         if prompt:
             usage.last_prompt = prompt
 
-    def _trigger(self, name: str, md: dict) -> None:
-        channel = md.get("channel", "")
-        sender = md.get("sender", "")
-        content = one_line(content_display_text(md.get("content", "")), 100)
-        source = f"#{channel} · {sender}" if channel else (name or "trigger")
-        self.view.render("notice", f"⚡ {source}: {content}", "attention", None)
-
     def _progress(self, event: OutputEvent, payload: dict) -> None:
         key = str(event.update_target or event.id or payload.get("label", "progress"))
         done = bool(payload.get("complete", False))
@@ -376,6 +373,15 @@ def _card_body(payload: dict) -> str:
     for link in links:
         body += f"\n\n[{link.get('label', link['url'])}]({link['url']})"
     return body
+
+
+def _waited_for(md: dict) -> str:
+    """``bash[ff6427] npm run build``: the job another one waits for."""
+    job_id = str(md.get("waiting_for") or "")
+    if not job_id:
+        return ""
+    label = make_job_label(job_id)[1]
+    return one_line(f"{label} {md.get('waiting_for_about') or ''}".strip(), 70)
 
 
 def _took(job: Job | None) -> float:

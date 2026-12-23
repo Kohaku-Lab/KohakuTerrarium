@@ -20,7 +20,7 @@ argparse command catalog.
 | `marketplace.py` | `kt marketplace`: list / add / remove / refresh / search / info over marketplace sources                                |
 | `model.py`       | `kt model list/default/show`: compatibility wrapper that delegates to `config_cli`                                      |
 | `history.py`     | `kt history` with its short forms `kt search` / `kt embedding`: search, index, rebuild                                        |
-| `gem.py`         | `kt gem`: the Gems of the running KT server over HTTP: set up, wake, rest, diary, list, settings                          |
+| `gem/`           | `kt gem`: the Gems of the running KT server over HTTP: set up, wake, rest, diary, list, settings (`gem.py`), chat apps (`chat.py`) |
 | `serve.py`       | `kt serve start/stop/status`: manage a detached web server process (PID + state files under `~/.kohakuterrarium/run/`)  |
 | `serve_on_demand.py` | The same server started in the background when none runs (`kt-ui --daemon`); it stops itself once unused |
 | `config/`        | `kt config` command group (`config.py`): unified LLM profile / backend / API-key / MCP management (+ interactive `prompts.py`) |
@@ -30,6 +30,7 @@ argparse command catalog.
 | `select/`        | Shared selection logic for interactive commands, with CLI and TUI front ends (`cli.py`, `tui.py`, `args.py`)             |
 | `entry/`         | Console-script entry points: `kt-ui` (ktui: launcher, start, resume, attach, `--daemon`), `kt-cli` / `kt-tui` (ktui inline / full screen; the old front ends as `legacy-cli` / `legacy-tui` and without kohakutui) |
 | `mcp/`           | `kt mcp serve` / `setup`                                                                                                 |
+| `link.py`        | `kt link invite` / `list` / `remove`; every other word goes to the `kt-link` client (`link/client.py`)                   |
 | `service.py`     | Multi-node service runner (+ `lab_client.py`)                                                                            |
 | `self_update.py` | Launcher-managed self-update                                                                                             |
 | `self_uninstall.py` | `kt self-uninstall`: remove the commands and the runtime the one-line installer put here |

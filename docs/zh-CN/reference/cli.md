@@ -57,7 +57,7 @@ Positional：
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |
 | `--task-foreground` | flag | （无） | 配合 `--task`：所有工具和子代理调用都在前台执行，不向模型提供后台执行。等同于在 creature 配置里写 `background_jobs: false`。 |
 | `--task-timeout` | 秒 | （无） | 超过这个时间就放弃任务，后台作业及其后续回合也计入。没有人能回答的问题也计入时间。 |
-| `--task-background-wait` | 秒 | `3600` | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出，`inf` 表示没有上限。 |
+| `--task-background-wait` | 秒 | (无) | 只剩后台作业在运行的时间超过这个值就放弃。`0` 表示第一个回合结束后就退出。 |
 
 行为：
 
@@ -75,8 +75,8 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
 
 - creature 把输入当作一个回合执行（包含工具和子代理）。仍在运行的后台作业会让
   进程继续等待：作业的结果会开启新的回合，没有这类作业后进程才退出。只剩后台
-  作业在运行时，stderr 会列出它们的名字；自己不会结束的作业（例如开发服务器）
-  会让进程一直等到 `--task-background-wait` 到期。
+  作业在运行时，stderr 会列出它们的名字，之后每小时再列一次；自己不会结束的作业（例如开发服务器）
+  会让进程一直等到你停下它，或给定的 `--task-background-wait` 到期。
 - stdout 只输出最后一段有内容的回复。日志、错误和会话提示输出到 stderr。creature 配置的输入和
   默认输出不会挂载。
 - 退出码：`0` 运行完成；`1` 运行失败（或 creature 无法启动，包括模型没有凭证）；
@@ -184,16 +184,18 @@ kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
 kt setup --source codex-cli
 kt setup --approvals free
+kt setup --tutorial
 kt setup --check [--json]
 ```
 
-- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。写出某个登录，就是允许 KT 读取它；写出某个程序，就会安装它的扩展包。
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程序的登录（`codex-cli`、`grok-cli`、`opencode`），或自己登录的程序（`claude-code`、`agy`）。写出某个登录，就是允许 KT 读取它（`codex-cli` 还允许把更新后的登录写回 CLI 的文件）；写出某个程序，就会安装它的扩展包。
 - `--provider`：key 属于哪一家公司。
 - `--key-env NAME`：存放 key 的环境变量。`key` 会把它复制进 KT；`env` 每次读取变量，不复制。
 - `--url`：兼容 OpenAI 的服务器地址。
 - `--model`：要用的模型。服务器有好几个模型时必填。
 - `--start`：`ready` 用 kt-biome 的生物开始，`own` 创建一只你自己的简单生物。
 - `--approvals`：`ask` 或 `free`，creature 改东西之前是否先询问；见[改东西前先询问](../guides/configuration.md#改东西前先询问)。
+- `--tutorial`：在练习文件夹（配置文件夹里的 `practice`）上五堂短课：生物、改东西前的询问、频道、后台工作，以及关掉再回来的会话。没有模型时是演示，回答事先写好，工具、文件和询问都是真的。
 - `--check`：只说明是否已接上模型。已接上时退出码为 `0`。
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。
@@ -204,7 +206,7 @@ kt setup --check [--json]
 
 ### `kt doctor`
 
-检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。
+检查环境：配置目录、已安装套件、终端指令、桌面窗口支持、默认模型。全部通过时退出码才是 `0`。检查之后会列出现在开放的内容，和 **设置 → 检查** 是同一份清单：读取这台电脑上正在运行的服务器；没有服务器时，只看这台电脑本身。这份清单不影响退出码。
 
 ```
 kt doctor [target] [--llm NAME] [--ping]
@@ -222,9 +224,30 @@ kt doctor [target] [--llm NAME] [--ping]
 kt open <path>...
 ```
 
+### `kt link`
+
+邀请在 KT 外面运行的 Agent（Claude Code、Codex 等）进入运行中服务器的一个会话。见[共生者](../guides/symbionts.md)。
+
+```
+kt link invite [--privileged] [--at URL] [--session NAME] [--url URL]
+kt link list [--session NAME] [--url URL]
+kt link remove NAME [--session NAME] [--url URL]
+```
+
+- `invite`：打印要交给 Agent 的那一行。代码只能用一次，10 分钟内有效。
+- `list`：邀请了谁，以及最后一次看到的时间。
+- `remove`：请 Agent 离开；它的密钥随即失效。
+- `--privileged`：Agent 可以改动整张图，和你自己加入的 Creature 相同。
+- `--at`：Agent 在另一台机器时，它连到这个服务器的地址。
+- `--session`：会话的 id 或名称；只开着一个时不必写。
+- `--url`：要询问的 KT 服务器；默认是这台机器上 `kt serve` 启动的那个。
+
+Agent 自己用的是 `kt-link`（`kt link` 后面接 `join`、`who`、`send`、`ask`、`wait`、`read` 等是同一个程序）；
+`kt-link --help` 列出它的命令。
+
 ### `kt shims`
 
-为没有放上 PATH 的安装，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui` 放到 PATH。
+为没有放上 PATH 的安装，把 `kt`、`kt-ui`、`kt-cli`、`kt-tui`、`kt-link` 放到 PATH。
 
 ```
 kt shims {install | status | uninstall}
@@ -580,7 +603,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 | `show` | `show <drive_id>` | 完整记录（用它读当前 revision）。 |
 | `create` | `create --kind K --title T [--scope graph\|creature] [--creature ID] [--graph ID] [--priority N] [--spec-json JSON]` | operator 拥有的 Drive。`--scope creature` 需要 `--creature`；session 有多个图时需要 `--graph`。 |
 | `assign` | `assign <drive_id> <creature> --revision N` | 指派给一个图成员。 |
-| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/… |
+| `transition` | `transition <drive_id> <status> --revision N [--reason R]` | pause/resume/cancel/…；`active` 也会重新开始一个已取消的。 |
 | `deliveries` | `deliveries <drive_id>` | 投递历史。 |
 | `replay` | `replay <delivery_id>` | 重放一个死信投递。 |
 
@@ -597,7 +620,7 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
 - `--json`：打印 server 的回答。`<gem>` 是名称或 id。
@@ -612,6 +635,8 @@ kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | r
 | `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
 | `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
 | `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `connect` | `connect <gem> [--app APP]` | 一步一步连接聊天应用（例如 Discord）的机器人；装了多个时用 `--app` 选择。见[指南](../guides/gems.md#在-discord-里)。 |
+| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | 连到了哪里、谁会被听到；加上参数就是修改。 |
 | `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
 | `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
 
@@ -831,7 +856,7 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安装器放置的指令与运行环境。
+移除安装器放置的指令、它们在 PATH 中的条目与运行环境。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
@@ -898,7 +923,7 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。 |
+| `kt mcp-serve start [--wait 30]` | `--wait`：等待公开地址响应的秒数。会把当前目录注册为工作区。 |
 | `kt mcp-serve restart [--wait 30]` | 应用变更后的配置。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |

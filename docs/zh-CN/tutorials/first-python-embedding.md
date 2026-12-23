@@ -49,7 +49,7 @@ from kohakuterrarium import Agent
 
 
 async def main() -> None:
-    agent = await Agent.build("@kt-biome/creatures/general")
+    agent = await Agent.build("@kt-biome/creatures/general", io="headless")
     await agent.start()
     try:
         result = await agent.run(
@@ -93,7 +93,7 @@ from kohakuterrarium import Agent, Activity, TextChunk, TurnEnded
 
 
 async def main() -> None:
-    agent = await Agent.build("@kt-biome/creatures/general")
+    agent = await Agent.build("@kt-biome/creatures/general", io="headless")
     await agent.start()
     try:
         async for event in agent.run_stream("Plan a tropical terrarium."):
@@ -137,6 +137,7 @@ async def main() -> None:
     agent = await kt.Agent.build(
         "@kt-biome/creatures/general",
         tools=[check_stock],
+        io="headless",
     )
     await agent.start()
     try:

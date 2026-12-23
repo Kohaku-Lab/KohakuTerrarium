@@ -162,7 +162,7 @@ class Watcher:
         return min(settings.collect_seconds * 2 ** min(over, 20), longest)
 
     def own_sessions(self) -> list[str]:
-        """The running sessions this Gem has started."""
+        """The running sessions that are its own: its home and those it started."""
         return [sid for sid in self._engine._session_stores if self._is_own_start(sid)]
 
     # What becomes of it

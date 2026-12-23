@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.user_commands import (
     get_builtin_user_command,
     list_builtin_user_commands,
 )
+from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.controller.controller import Controller, ControllerConfig
@@ -110,6 +111,8 @@ class AgentInitMixin:
             self._loader,
             strict=getattr(self, "_strict", True),
         )
+        if self.config.mcp_servers:
+            register_mcp_tools(self, CALL_TOOLS)
         self._drop_unsupported_provider_native_tools()
         self._auto_inject_provider_native_tools()
 
@@ -210,6 +213,7 @@ class AgentInitMixin:
     def _init_executor(self) -> None:
         """Initialize background executor."""
         self.executor = Executor(queue_completion_events=False)
+        self.executor.background_mover = self._background_mover
 
         for tool_name in self.registry.list_tools():
             tool = self.registry.get_tool(tool_name)
@@ -289,7 +293,12 @@ class AgentInitMixin:
         self.subagent_manager._parent_plugins = self.plugins
         self.subagent_manager._capture_context = self.capture_context
 
-        init_subagents(self.config, self.subagent_manager, self._loader)
+        init_subagents(
+            self.config,
+            self.subagent_manager,
+            self._loader,
+            strict=getattr(self, "_strict", True),
+        )
 
     def _resolve_tool_format(self) -> ToolCallFormat | None:
         """Resolve configured call syntax; native mode bypasses stream parsing."""
@@ -336,9 +345,7 @@ class AgentInitMixin:
 
         # The primary controller also owns framework command dispatch.
         self.controller = self._create_controller()
-        self.controller.before_llm_request = getattr(
-            self, "apply_pending_prompt_refresh", None
-        )
+        self.controller.before_llm_request = getattr(self, "before_model_request", None)
         if getattr(self, "plugins", None):
             self.controller.plugins = self.plugins
 
@@ -734,4 +741,10 @@ class AgentInitMixin:
     def _init_triggers(self) -> None:
         """Initialize trigger modules from config into trigger_manager."""
         session = getattr(self, "session", None)
-        init_triggers(self.config, self.trigger_manager, session, self._loader)
+        init_triggers(
+            self.config,
+            self.trigger_manager,
+            session,
+            self._loader,
+            strict=getattr(self, "_strict", True),
+        )

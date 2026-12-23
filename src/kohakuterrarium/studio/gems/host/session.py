@@ -14,9 +14,10 @@ from kohakuterrarium.studio.manage.catalog import OWN_KIND, find_startable
 from kohakuterrarium.studio.manage.targets import (
     main_creature,
     members,
+    residents,
     session_path,
 )
-from kohakuterrarium.studio.manage.unattended import GATE
+from kohakuterrarium.studio.manage.unattended import GATE, clear_started, mark_started
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.live.tracking import keep, mark_live, release
@@ -62,6 +63,7 @@ class GemSession:
             if creature.agent.paused:
                 creature.agent.resume()
             await self._equip(creature.agent)
+            self._desk.places.look()
             return creature
 
     async def follow(self) -> None:
@@ -87,10 +89,11 @@ class GemSession:
             session_id = self.id
             if not session_id:
                 return
-            if len(members(self._service, session_id)) == 1:
+            store = self._engine._session_stores[session_id]
+            await clear_started(store)
+            if len(residents(self._service, session_id)) == 1:
                 await lifecycle.stop_session(self._service, session_id)
                 return
-            store = self._engine._session_stores[session_id]
             await asyncio.to_thread(mark_live, self._engine, session_id, store)
             await agent_toggle_plugin(self.creature.agent, GemsPlugin.name, False)
 
@@ -131,6 +134,8 @@ class GemSession:
             watched=False,
         )
         await self._enter(session.session_id)
+        store = self._engine._session_stores[session.session_id]
+        await mark_started(store, "gem", self._gem.id, "")
         await record_owner(self._service, session, self._reach.owner)
 
     async def _enter(self, session_id: str) -> None:

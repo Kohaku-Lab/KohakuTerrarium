@@ -5,20 +5,21 @@ require an authenticated account, and administrative routes require the admin ro
 Generated bearer and invitation plaintexts are returned only at creation time.
 """
 
+import dataclasses
+import platform
+import secrets
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-
-import dataclasses
-import platform
-import secrets
 
 import kohakuterrarium.api.auth.invitations as invitations_db
 import kohakuterrarium.api.auth.sessions as sessions_db
 import kohakuterrarium.api.auth.tokens as tokens_db
 import kohakuterrarium.api.auth.users as users_db
 from kohakuterrarium import __version__
+from kohakuterrarium.api.auth.account_changes import account_changes
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
@@ -29,15 +30,13 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool
 from kohakuterrarium.api.auth.entrance_mark import device_of
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.invitations import Invitation
+from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
-from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -219,6 +218,7 @@ def _set_session_cookie(
         httponly=True,
         samesite="lax",
         path="/",
+        expires=datetime.fromisoformat(expires_at),
     )
     # Explicit expiry metadata lets clients warn before the browser drops the cookie.
     response.headers["X-Session-Expires"] = expires_at
@@ -410,7 +410,17 @@ def logout(
 
 
 @router.get("/me")
-def me(user: User = Depends(get_current_user)) -> dict[str, object]:
+def me(
+    response: Response,
+    user: User = Depends(get_current_user),
+    session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
+) -> dict[str, object]:
+    """The signed-in user; a browser's cookie then lasts as long as its session."""
+    if session_id:
+        with connection() as conn:
+            expires_at = sessions_db.session_expiry(conn, session_id, user.id)
+        if expires_at:
+            _set_session_cookie(response, session_id, expires_at)
     return _user_public(user)
 
 
@@ -592,13 +602,8 @@ def admin_patch_user(
                 # Disabled users must lose all existing session access immediately.
                 sessions_db.delete_user_sessions(conn, user_id)
         updated = users_db.get_user_by_id(conn, user_id)
-    pool: EnginePool | None = getattr(request.app.state, "engine_pool", None)
-    if pool is not None and pool.peek(user_id) is not None:
-        pool.get_or_create(
-            user_id, is_admin=updated.role == "admin", limited=updated.limited
-        )
     if updated != target:
-        open_sockets(request.app).end(user_id)
+        account_changes(request.app).apply(user_id, updated)
     return {"user": _user_public(updated)}  # type: ignore[arg-type]
 
 
@@ -617,7 +622,7 @@ def admin_delete_user(
                 {"error": "last_admin", "message": "cannot delete last active admin"},
             )
         users_db.delete_user(conn, user_id)
-    open_sockets(request.app).end(user_id)
+    account_changes(request.app).apply(user_id, None)
     return {"status": "deleted", "id": user_id}
 
 
@@ -688,16 +693,14 @@ def admin_revoke_invitation(
 # Administrative host and admin token rotation.
 
 
-def _rotate_token_in_config(field: str, request_app) -> str:
-    """Persist a generated token and replace the live auth snapshot.
+def _change_auth(request_app, **changes: object) -> None:
+    """Persist auth settings and replace the live auth snapshot.
 
-    CLI and API rotation share one writer. Unsupported TOML shapes become an explicit
-    client error, and successful rotation affects the next middleware decision without
-    requiring process restart.
+    CLI and API share one writer. Unsupported TOML shapes become an explicit client
+    error, and the change affects the next middleware decision without a restart.
     """
-    new_token = secrets.token_hex(32)
     try:
-        write_auth_section({field: new_token})
+        write_auth_section(changes)
     except ValueError as e:
         raise HTTPException(
             status_code=400,
@@ -712,12 +715,15 @@ def _rotate_token_in_config(field: str, request_app) -> str:
                 "writer_error": str(e),
             },
         ) from e
-    # Replace only the rotated field while preserving the immutable policy snapshot.
     cached = getattr(request_app.state, "auth_config", None)
     if isinstance(cached, AuthConfig):
-        request_app.state.auth_config = dataclasses.replace(
-            cached, **{field: new_token}
-        )
+        request_app.state.auth_config = dataclasses.replace(cached, **changes)
+
+
+def _rotate_token_in_config(field: str, request_app) -> str:
+    """Store a generated token as ``field`` and require it from now on."""
+    new_token = secrets.token_hex(32)
+    _change_auth(request_app, **{field: new_token})
     return new_token
 
 
@@ -775,6 +781,25 @@ def admin_rotate_admin_token(
     new_token = _rotate_token_in_config("admin_token", request.app)
     logger.info("auth: admin_token rotated via API by admin")
     return {"token": new_token, "field": "admin_token"}
+
+
+class RegistrationRequest(BaseModel):
+    """How new accounts come about."""
+
+    mode: Literal["open", "invite_only", "admin_only"]
+
+
+@router.put("/admin/registration")
+def admin_set_registration(
+    req: RegistrationRequest,
+    request: Request,
+    actor: User = Depends(get_current_user),
+) -> dict[str, str]:
+    """Choose who may make an account, from the next request on."""
+    _require_admin(actor)
+    _change_auth(request.app, registration=req.mode)
+    logger.info("auth: registration changed", mode=req.mode)
+    return {"mode": req.mode}
 
 
 __all__ = ["router"]

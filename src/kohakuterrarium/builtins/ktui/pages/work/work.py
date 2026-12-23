@@ -17,8 +17,13 @@ from kohakuterrarium.builtins.ktui.pages.work.detail import (
     Question,
     TraceDetail,
 )
-from kohakuterrarium.builtins.ktui.pages.work.goals import GoalDetail, Goals
+from kohakuterrarium.builtins.ktui.pages.work.goals import (
+    RUN_ACTIONS,
+    GoalDetail,
+    Goals,
+)
 from kohakuterrarium.builtins.ktui.pages.work.items import Groups, groups
+from kohakuterrarium.builtins.ktui.pages.work.memory import Memory, NoteDetail
 from kohakuterrarium.builtins.ktui.pages.work.output import JobDetail
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,9 +42,10 @@ class WorkPage:
         self.shell = shell
         self.drives = drives
         self.goals = Goals(shell)
+        self.memory = Memory(shell)
         self.frame = ListDetail(shell)
         # the entry the list is on: ask:<id>, job|trace:<creature>:<job>, drive:<id>,
-        # art:<creature>:<number>, or none: while there is nothing
+        # note:<creature>:<name>, art:<creature>:<number>, or none: while there is nothing
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
@@ -156,6 +162,8 @@ class WorkPage:
                 art = entry.view.artifacts
                 if int(job_id) < len(art):
                     return Media(shell, art[int(job_id)], entry.view.media)
+            case "note" if self.memory.find(cid, job_id) is not None:
+                return NoteDetail(shell, self.memory, cid, job_id)
             case "drive":
                 row = self._drive(rest)
                 if row is not None:
@@ -172,7 +180,8 @@ class WorkPage:
 
     def can(self) -> frozenset[str]:
         """What the keys do with the entry the list is on: ``read`` ``answer`` ``menu``
-        ``stop`` ``background`` ``chat`` ``pause`` ``resume`` ``edit`` ``new_goal`` ``scroll``.
+        ``stop`` ``stop_holder`` ``background`` ``chat`` ``pause`` ``resume`` ``edit``
+        ``new_goal`` ``scroll``.
         """
         kind, _, rest = self.at.partition(":")
         entry = self.shell.entries.get(rest.partition(":")[0])
@@ -181,20 +190,24 @@ class WorkPage:
         can.add("scroll" if reading else "read")
         if reading and kind == "ask":
             can.add("answer")
-        elif reading and kind == "drive":
+        elif reading and kind in ("drive", "note"):
             can.add("menu")
+        if kind == "note":
+            can.add("edit")
         if entry is not None:
             can.add("chat")
         job = self._job()
         if job is not None:
             can.add("stop")
+            if job.holder:
+                can.add("stop_holder")
             if not job.background:
                 can.add("background")
         row = self._drive(rest) if kind == "drive" else None
         if row is not None:
             known = {a["id"] for a in enabled_actions(row)}
-            can |= known & {"pause", "resume"}
-            if known:
+            can |= known.intersection(RUN_ACTIONS)
+            if known - {"restart"}:
                 can.add("edit")
         return frozenset(can)
 
@@ -236,15 +249,19 @@ class WorkPage:
                 at = actions.index(self.at) if self.at in actions else 0
                 self._go(actions[max(0, min(at + STEPS[name], len(actions) - 1))])
             case "stop" if "stop" in can:
-                self._stop(cid)
+                self._stop(cid, self._job().job_id)
+            case "stop_holder" if "stop_holder" in can:
+                self._stop(cid, self._job().holder)
             case "background" if "background" in can:
                 if not shell.entries[cid].agent._promote_handle(self._job().job_id):
                     text = "this one cannot move to the background"
                     shell.app.notify(text, "warning")
             case "chat" if "chat" in can:
                 shell.chrome.open(f"creature:{cid}")
-            case "pause" if can & {"pause", "resume"}:
+            case "pause" if can.intersection(RUN_ACTIONS):
                 self._start(self.goals.act(rest, "pause_resume"))
+            case "edit" if "edit" in can and kind == "note":
+                self._start(self.memory.edit(cid, rest.partition(":")[2]))
             case "edit" if "edit" in can:
                 self._start(self.goals.act(rest, "edit"))
             case "new_goal" if "new_goal" in can:
@@ -265,6 +282,9 @@ class WorkPage:
             self._inside()
         elif "answer" in can:
             shell.interactions.open(shell.interactions.find(rest))
+        elif "menu" in can and kind == "note":
+            cid, _, name = rest.partition(":")
+            self._start(self.memory.menu(cid, name))
         elif "menu" in can:
             self._start(self.goals.menu(rest))
 
@@ -281,10 +301,11 @@ class WorkPage:
         self.drives.again()
         self.shell.refresh()
 
-    def _stop(self, cid: str) -> None:
-        agent, job = self.shell.entries[cid].agent, self._job()
-        agent._cancel_job(job.job_id, job.name)
-        self.shell.app.notify(f"stopping {job.name}", "info")
+    def _stop(self, cid: str, job_id: str) -> None:
+        entry = self.shell.entries[cid]
+        name = entry.view.job_name(job_id)
+        entry.agent._cancel_job(job_id, name)
+        self.shell.app.notify(f"stopping {name}", "info")
 
     async def new_goal(self) -> None:
         """For the creature of the conversation."""

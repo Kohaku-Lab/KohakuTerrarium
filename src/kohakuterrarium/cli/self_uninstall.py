@@ -1,7 +1,7 @@
 """``kt self-uninstall`` — remove what the one-line installer put on this machine.
 
-Removes the ``kt`` / ``kt-ui`` / ``kt-cli`` / ``kt-tui`` wrappers, the line ``install.sh`` added
-to the shell's start file, and the launcher runtime
+Removes the ``kt`` wrappers (``kt shims``), their folder's entry on the user's PATH (on
+Windows in the registry, elsewhere in the shell's start file), and the launcher runtime
 (``~/.kohakuterrarium/runtime``: the terminal install's interpreter and launcher, and the
 release trees). Config, sessions and packages stay unless ``--purge`` removes the whole
 ``~/.kohakuterrarium``. A desktop app, if any, reinstalls its bundled release on its next start.
@@ -24,6 +24,7 @@ from kohakuterrarium.cli.shell_path import remove_from_path
 from kohakuterrarium.cli.shims import SHIM_SUBCOMMANDS, _dest_for, build_plan, is_ours
 from kohakuterrarium.cli.shims import shims_uninstall
 from kohakuterrarium.launcher.paths import config_home, runtime_dir
+from kohakuterrarium.utils.user_path import is_on_user_path, remove_from_user_path
 
 
 def _targets(purge: bool) -> list[Path]:
@@ -48,6 +49,17 @@ def _our_shims() -> list[Path]:
         if dest.exists() and is_ours(dest):
             found.append(dest)
     return found
+
+
+def _leave_user_path() -> None:
+    """Take the folder of the wrappers off the PATH new terminals get."""
+    folder = build_plan().target_dir
+    try:
+        if is_on_user_path(folder):
+            remove_from_user_path(folder)
+            print(f"removed {folder} from your PATH")
+    except OSError as exc:
+        print(f"{folder} is still on your PATH: {exc}")
 
 
 def _ps_quote(path: Path) -> str:
@@ -106,6 +118,7 @@ def self_uninstall_cli(args: argparse.Namespace) -> int:
                 "Nothing was removed. Run this command again once the server is gone."
             )
             return 1
+    _leave_user_path()
     if os.name == "nt":
         shims = _our_shims()
         _remove_later([*shims, *targets])

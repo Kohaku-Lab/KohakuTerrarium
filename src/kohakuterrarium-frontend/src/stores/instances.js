@@ -286,6 +286,8 @@ function _mapSession(data) {
     status: c.running ? "running" : "idle",
     running: !!c.running,
     is_privileged: !!c.is_privileged,
+    // An agent outside KT that visits the session: `{last_seen, waiting}`.
+    guest: c.guest || null,
     model: c.model || "",
     llm_name: c.llm_name || "",
     // Model-selection flags of a package backend bound to the creature's class.

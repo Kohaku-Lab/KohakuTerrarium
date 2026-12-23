@@ -128,6 +128,7 @@ constrained to the versions the running release already ships. Pass
 Beyond `tools`, `plugins`, and `llm_presets`, packages can now contribute:
 
 - `io:`: package-resolved input/output module classes
+- `chat_apps:`: chat apps through which a Gem is reached ([Custom modules](custom-modules.md#chat-apps), new in 3.0)
 - `triggers:`: package-resolved trigger classes
 - `skills:`: procedural skill bundles (`SKILL.md`) discoverable by creatures
 - `commands:`: controller `##name##` commands
@@ -378,7 +379,7 @@ kt marketplace reset                         # restore the default-only source l
 
 | Form | Resolves to |
 |---|---|
-| `@kt-biome` | Newest non-yanked version of `kt-biome` from the first source that lists it |
+| `@kt-biome` | Newest non-yanked version of `kt-biome` from the first source that lists it, one whose author names your KohakuTerrarium first; when none does, the newest is installed with a note |
 | `@kt-biome@v1.2.0` | Exact version pin (yanked versions allowed for reproducibility) |
 | `@myfork/kt-biome` | `kt-biome` restricted to the source aliased `myfork` |
 
@@ -438,7 +439,7 @@ Listing on TerrariumMarket is **not required**: packages are still just git repo
 
 ### Versioning
 
-Keep `version:` in sync with git tags. `kt update` re-resolves a marketplace package to its newest compatible version and swaps it in transactionally; a plain git clone is fast-forwarded. A package installed with an explicit version (`kt install @pkg@v1.2.0`) is refused, because that is what a pin means — move it with `kt install @pkg@<newversion>`:
+Keep `version:` in sync with git tags. `kt update` re-resolves a marketplace package to its newest version whose author names your KohakuTerrarium (or, when none does, to the newest one, and says so) and swaps it in transactionally; a plain git clone is fast-forwarded. A package installed with an explicit version (`kt install @pkg@v1.2.0`) is refused, because that is what a pin means — move it with `kt install @pkg@<newversion>`:
 
 ```bash
 cd ~/.kohakuterrarium/packages/my-pack

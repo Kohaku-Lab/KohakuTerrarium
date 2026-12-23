@@ -84,6 +84,7 @@ class SessionLifecycleMixin:
     ) -> None:
         self._driver = driver
         self.bundled_only = False
+        self.public_only = False
         self._proxy_factory = proxy_factory
         self._external_check = external_check
         self._stage_timeout = stage_timeout
@@ -127,7 +128,9 @@ class SessionLifecycleMixin:
     @property
     def policy(self) -> NetworkPolicy:
         """The network policy this session's proxy enforces."""
-        return self.options.network_policy(self._external_check)
+        return self.options.network_policy(
+            self._external_check, public_only=self.public_only
+        )
 
     async def process_ids(self) -> list[int]:
         """Ids of the running browser's processes, browser process first.
@@ -162,6 +165,17 @@ class SessionLifecycleMixin:
         stack = self._stack
         if required and stack is not None and not stack.bundled_only:
             await self.close_browser()
+
+    async def require_public(self, required: bool) -> None:
+        """Keep pages to public addresses from now on while ``required``.
+
+        Connections already open are judged by :meth:`rejudge_connections`.
+        """
+        if required == self.public_only:
+            return
+        self.public_only = required
+        if self._stack is not None:
+            await self._stack.proxy.set_policy(self.policy, drop=False)
 
     async def rejudge_connections(self) -> int:
         """Cut the open proxy connections the policy now refuses; how many were cut."""

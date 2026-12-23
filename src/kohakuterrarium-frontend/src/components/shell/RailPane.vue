@@ -54,7 +54,7 @@
       <!-- Footer -->
       <div class="mx-2 shrink-0 border-t border-warm-200 dark:border-warm-700" />
       <div class="flex shrink-0 items-center gap-1 px-2 pt-1.5">
-        <button class="flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded-md kt-text-body text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="tabs.activeId === 'settings' && !inStudio ? 'text-warm-800 dark:text-warm-200 font-medium' : 'text-warm-600 dark:text-warm-400'" data-test="rail-settings" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings shrink-0" />{{ t("shell.quick.settings") }}</button>
+        <button class="flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded-md kt-text-body text-left hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :class="tabs.activeId === 'settings' && !inStudio ? 'text-warm-800 dark:text-warm-200 font-medium' : 'text-warm-600 dark:text-warm-400'" data-test="rail-settings" @click="openShellTab({ kind: 'settings', id: 'settings' })"><span class="i-carbon-settings shrink-0" />{{ t("shell.quick.settings") }}<AuditCount class="ml-auto" /></button>
         <DesktopStatusChip icon-only class="w-7 h-7 rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" />
         <button v-if="auth.isAdmin" class="w-7 h-7 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="t('shell.quick.admin')" data-test="rail-admin" @click="openShellTab({ kind: 'admin', id: 'admin' })"><span class="i-carbon-user-admin" /></button>
       </div>
@@ -82,6 +82,7 @@ import { computed, ref } from "vue"
 
 import DesktopStatusChip from "@/components/chrome/DesktopStatusChip.vue"
 import HostChip from "@/components/hosts/HostChip.vue"
+import AuditCount from "@/components/settings/audit/AuditCount.vue"
 import BrandMark from "@/components/shell/BrandMark.vue"
 import { NewSessionDialog } from "@/components/shell/newSession/lazyDialog"
 import RailAppSwitch from "@/components/shell/rail/RailAppSwitch.vue"

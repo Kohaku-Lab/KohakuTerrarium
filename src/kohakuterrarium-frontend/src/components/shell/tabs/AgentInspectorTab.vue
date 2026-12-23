@@ -1,7 +1,7 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden">
     <!-- Compact live-status header — folds the live-only data (running
-         jobs, live token counts, scratchpad, ctx%) onto the viewer frame. -->
+         jobs, live token counts, ctx%) onto the viewer frame. -->
     <InspectorHeader :target="target" :instance="instance" :session-name="sessionName" />
 
     <!-- The Inspect surface IS the session-history-viewer, bound to the
@@ -38,7 +38,7 @@ provideScope(target.value)
 // Views mounted in this live inspector (the Trace tab) belong to this chat scope.
 provideViewOwner(target.value)
 
-// Open the live feed so the header's jobs / tokens / scratchpad update.
+// Open the live feed so the header's jobs / tokens update.
 // Pass the scope explicitly (Vue's inject doesn't see a same-component
 // provide). initForInstance short-circuits when already bound, so an
 // inspector alongside a chat tab reuses the live WS.

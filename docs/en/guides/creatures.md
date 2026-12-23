@@ -315,7 +315,7 @@ use `max_iterations` on the creature and sub-agent `budget_*` options.
 
 ## Session key
 
-Multiple creatures can share the same `Session` (scratchpad + channels) by setting `session_key`:
+Multiple creatures can share the same `Session` (memory + channels) by setting `session_key`:
 
 ```yaml
 session_key: shared_workspace

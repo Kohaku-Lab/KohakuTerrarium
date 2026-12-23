@@ -6,14 +6,17 @@ import sys
 from pathlib import Path
 
 from kohakuterrarium.cli.entry.first import enter_first_folder
-from kohakuterrarium.cli.entry.open import open_creature
+from kohakuterrarium.cli.entry.open import open_creature, open_lessons
 from kohakuterrarium.cli.setup import headless
-from kohakuterrarium.cli.setup.dialog import Dialog
+from kohakuterrarium.cli.setup.dialog import DEMO, Dialog
 from kohakuterrarium.cli.setup.prompts import Left, Prompts
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import LANGUAGES, system_language
+from kohakuterrarium.studio.setup.tutorial import run
+from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 
 
 def in_terminal() -> bool:
@@ -46,6 +49,8 @@ def setup_cli(args: argparse.Namespace) -> int:
     if not in_terminal():
         print(prompts.text("cli.needs_terminal"), file=sys.stderr)
         return 2
+    if args.tutorial:
+        return _lessons(prompts, lang)
     return guided_setup(lang)
 
 
@@ -70,7 +75,9 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
         if not prompts.yes(prompts.text("cli.already", model=name)):
             return 0
     dialog = Dialog(flow, prompts, lang)
-    creature = dialog.connect()["creature"]
+    if (event := dialog.connect()) is DEMO:
+        return _lessons(prompts, lang, demo=True)
+    creature = event["creature"]
     dialog.choose_approvals()
     if not creature:
         try:
@@ -78,7 +85,19 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
         except (KTError, OSError) as error:
             prompts.say(prompts.text("cli.details", text=str(error)))
             return 1
+        if not creature:
+            return _lessons(prompts, lang)
     return _start(flow, prompts, lang, creature)
+
+
+def _lessons(prompts: Prompts, lang: str, *, demo: bool = False) -> int:
+    """Open the tutorial. Where ktui is missing, say beforehand what to type."""
+    creature = run.begin(lang, demo=demo)
+    if ktui_unavailable():
+        for title, message in run.outline(lang):
+            prompts.say(f"  {title}: {message}")
+        run.leave()
+    return open_lessons(str(creature), str(practice_folder()))
 
 
 def _start(flow: SetupFlow, prompts: Prompts, lang: str, creature: str) -> int:
@@ -120,6 +139,11 @@ def add_setup_subparser(subparsers) -> None:
         "--approvals",
         choices=("ask", "free"),
         help="whether creatures ask before they change something; free: none ever asks",
+    )
+    parser.add_argument(
+        "--tutorial",
+        action="store_true",
+        help="five short lessons in a practice folder; a demo without a model",
     )
     parser.add_argument(
         "--check", action="store_true", help="only say whether a model is connected"

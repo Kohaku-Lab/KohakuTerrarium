@@ -7,6 +7,7 @@
         <span class="flex-1 min-w-0">
           <span class="block truncate text-sm font-medium text-warm-800 dark:text-warm-100">{{ row.name }}</span>
           <span class="block truncate text-xs text-warm-500">{{ row.type }} · {{ row.tab ? tabLabel(row.tab, chat._rootSourceName) : "—" }} · {{ chat.getJobElapsed(chat.runningJobs[row.id]) || "—" }}</span>
+          <WaitingLine :job-id="row.id" />
         </span>
         <span v-if="row.cancelling" class="text-xs text-warm-500 shrink-0">{{ t("status.cancelling") }}</span>
         <button v-else type="button" class="kt-v2-b h-10 px-3 shrink-0 rounded-lg border border-coral/30 text-sm text-coral active:bg-coral/10" @click="stopJob(row)">{{ t("status.stop") }}</button>
@@ -26,6 +27,7 @@
         <tr v-for="row in rows" :key="row.id" class="border-b last:border-b-0 kt-v2-line" :data-test="`status-job-${row.id}`">
           <td class="px-4 py-2">
             <span class="inline-flex items-center gap-1.5 font-medium text-warm-800 dark:text-warm-100"><span class="i-carbon-circle-dash animate-spin text-aquamarine" />{{ row.name }}</span>
+            <WaitingLine :job-id="row.id" class="mt-0.5" />
           </td>
           <td class="px-2 py-2 text-warm-500">{{ row.type }}</td>
           <td class="px-2 py-2 text-warm-600 dark:text-warm-300">{{ row.tab ? tabLabel(row.tab, chat._rootSourceName) : "—" }}</td>
@@ -43,6 +45,7 @@
 <script setup>
 import { computed } from "vue"
 
+import WaitingLine from "@/components/chat/WaitingLine.vue"
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { jobRows } from "@/components/session-v2/model/status/statusModel"

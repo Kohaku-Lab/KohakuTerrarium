@@ -262,6 +262,8 @@ def split_session_store(
             new_store.meta["parent_session_ids"] = [str(parent_id)] if parent_id else []
             new_store.meta["split_at"] = time.time()
             _inherit_resumable_meta(full_old_meta, new_store)
+            if full_old_meta.get("started_by"):
+                new_store.meta["started_by"] = full_old_meta["started_by"]
             _inherit_conversation_lifecycle(
                 full_old_meta,
                 new_store,
@@ -697,7 +699,7 @@ def _refresh_graph_meta(
     g = engine._topology.graphs.get(graph_id)
     if g is None:
         return
-    creatures = list(g.creature_ids)
+    creatures = g.resident_ids
     agents: list[str] = []
     for cid in creatures:
         c = engine._creatures.get(cid)

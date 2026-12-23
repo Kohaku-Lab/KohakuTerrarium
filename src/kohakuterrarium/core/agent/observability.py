@@ -5,7 +5,10 @@ Route scratchpad writes and plugin timings through agent observability sinks.
 
 from typing import Any
 
+from kohakuterrarium.core.agent.turn.startup_output import output_turn
 from kohakuterrarium.core.metrics_hook import metrics
+from kohakuterrarium.core.notes.model import CHANGED_EVENT, NoteChange, Pair
+from kohakuterrarium.core.notes.store import NotesHost, notes_of
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -30,8 +33,56 @@ def init_branch_state(agent: Any) -> None:
     agent._turn_usage_accum = dict.fromkeys(_TOKEN_KEYS, 0)
 
 
+def _live_path(agent: Any) -> set[Pair]:
+    """The turns and branches the agent's conversation consists of."""
+    path = {tuple(pair) for pair in getattr(agent, "_parent_branch_path", None) or ()}
+    return path | {(getattr(agent, "_turn_index", 0), getattr(agent, "_branch_id", 0))}
+
+
+def _current_pair(agent: Any) -> Pair | None:
+    turn, branch, _ = output_turn(agent, CHANGED_EVENT)
+    if type(turn) is int and type(branch) is int and turn > 0 and branch > 0:
+        return turn, branch
+    return None
+
+
+def _record_note(agent: Any, change: NoteChange) -> None:
+    output = getattr(agent, "_session_output", None)
+    if output is not None:
+        output.record_note(change)
+    router = getattr(agent, "output_router", None)
+    if router is not None:
+        name = agent.config.name
+        router.notify_activity(
+            CHANGED_EVENT,
+            f"[{name}] {'delete' if change.text is None else 'write'} {change.name}",
+            metadata={**change.payload(), "agent": name},
+        )
+
+
+def _record_notes_seen(agent: Any, ids: list[str], pair: Pair | None) -> None:
+    output = getattr(agent, "_session_output", None)
+    if output is not None:
+        output.record_notes_seen(ids, pair)
+
+
+_NOTES_HOST = NotesHost(
+    path=_live_path,
+    pair=_current_pair,
+    changed=_record_note,
+    seen=_record_notes_seen,
+)
+
+
+def wire_notes(agent: Any) -> None:
+    """Let the notes follow the agent's branches and report every change."""
+    notes = notes_of(agent)
+    if notes is not None:
+        notes.bind(agent, _NOTES_HOST)
+
+
 def wire_scratchpad_observer(agent: Any) -> None:
-    """Route scratchpad set/delete calls to the agent's output router.
+    """Route writes of the scratchpad's code entries to the agent's output router.
 
     No-op when session / scratchpad / router is missing.
     """

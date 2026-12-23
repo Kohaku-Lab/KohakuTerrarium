@@ -86,8 +86,8 @@ async def main() -> None:
 
     print(f"Document:\n{document}\n")
 
-    extractor = factory(make_extractor_config())
-    enricher = factory(make_enricher_config())
+    extractor = factory(make_extractor_config(), io="headless")
+    enricher = factory(make_enricher_config(), io="headless")
 
     # ``>>`` lifts the plain JSON parser into the agent pipeline.
 

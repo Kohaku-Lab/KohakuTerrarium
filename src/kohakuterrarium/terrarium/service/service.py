@@ -62,6 +62,10 @@ from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
 )
+from kohakuterrarium.terrarium.creature.memory import (
+    agent_patch_scratchpad as _agent_patch_scratchpad,
+    agent_scratchpad as _agent_scratchpad,
+)
 from kohakuterrarium.terrarium.creature.ops import (
     agent_env as _agent_env,
     agent_get_module_options as _agent_get_module_options,
@@ -70,8 +74,6 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_list_modules as _agent_list_modules,
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
-    agent_patch_scratchpad as _agent_patch_scratchpad,
-    agent_scratchpad as _agent_scratchpad,
     agent_set_module_options as _agent_set_module_options,
     agent_set_native_tool_options as _agent_set_native_tool_options,
     agent_set_working_dir as _agent_set_working_dir,
@@ -91,6 +93,10 @@ from kohakuterrarium.terrarium.creature.ops import (
 from kohakuterrarium.terrarium.service.history import (
     HistoryServiceProtocol,
     LocalHistoryServiceMixin,
+)
+from kohakuterrarium.terrarium.service.guests import (
+    GuestServiceProtocol,
+    LocalGuestServiceMixin,
 )
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.pearls import (
@@ -119,6 +125,7 @@ _normalize_command_args = normalize_command_args
 class TerrariumService(
     HistoryServiceProtocol,
     PearlServiceProtocol,
+    GuestServiceProtocol,
     DriveServiceProtocol,
     SubagentServiceProtocol,
     NodeCallsProtocol,
@@ -551,6 +558,7 @@ class LocalTerrariumService(
     LocalNodeCallsMixin,
     LocalHistoryServiceMixin,
     LocalPearlServiceMixin,
+    LocalGuestServiceMixin,
     LocalCommandServiceMixin,
     LocalSubagentServiceMixin,
     DriveServiceMixin,
@@ -734,6 +742,7 @@ class LocalTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
+        message_id: str = "",
     ) -> SentToChannel:
         # Local-mode imports kept module-level (ChannelMessage); avoid
         # in-function imports per CLAUDE.md.
@@ -745,6 +754,8 @@ class LocalTerrariumService(
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
         msg = _ChannelMessage(sender=sender, content=content)
+        if message_id:
+            msg.message_id = message_id
         return await send_and_confirm(ch, msg)
 
     async def connect(

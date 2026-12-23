@@ -4,6 +4,8 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.studio.manage.targets import main_creature
+
 from tests.helpers.waiting import wait_until
 
 
@@ -28,11 +30,24 @@ async def test_a_message_reaches_a_saved_session_under_the_own_name(desk):
     assert "[direct from Ruby] one" in history and "[direct from Ruby] two" in history
 
 
+async def test_words_to_a_session_never_reach_an_agent_from_outside(desk):
+    creature = await desk.life.creature("helper", "Lead")
+    sid = creature.graph_id
+    creature.is_privileged = False
+    await desk.life.service.seat_guest(
+        creature.creature_id, guest_id="g", name="claude", privileged=True
+    )
+    assert main_creature(desk.life.service, sid) is creature
+    assert _names(desk, sid) == ["Lead", "claude"]
+
+
 async def test_the_user_the_own_session_and_strangers(desk):
     own = await desk.life.creature("jewel", "Ruby")
     desk.home = own.graph_id
     assert (await desk("kt_send", to="user", text="done")).text == "told"
     assert desk.book.told == ["done"]
+    assert (await desk("kt_send", to="#chat", text="hello")).text == "posted"
+    assert desk.book.told[-1] == ("#chat", "hello") and desk.book.files == []
     for to in (own.graph_id, "nobody", "../../etc/passwd", "C:/x"):
         assert (await desk("kt_send", to=to, text="x")).failed
     assert (await desk("kt_change", action="stop", at=own.graph_id)).failed

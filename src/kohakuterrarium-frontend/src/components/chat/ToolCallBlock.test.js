@@ -518,3 +518,101 @@ describe("ToolCallBlock — sub-agent transcript renderer (UXI-05)", () => {
     getConv.mockRestore()
   })
 })
+
+it("shows which job a call waits for, until it goes on or is a tab's own business", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  const send = (activity_type, extra) =>
+    chat._handleActivity("root", { activity_type, name: "edit", job_id: "edit_1", ...extra })
+  send("tool_start", { args: { path: "a.py" } })
+  const [tc] = chat.messagesByTab.root.flatMap((m) => m.parts).filter((p) => p.type === "tool")
+  const wrapper = mountBlock(tc)
+  const waiting = () => wrapper.find("[data-testid='tool-waiting']")
+  expect(waiting().exists()).toBe(false)
+
+  const held = {
+    waiting_for: "bash_9",
+    waiting_for_tool: "bash",
+    waiting_for_about: "npm run dev",
+  }
+  chat._handleActivity("other", { activity_type: "tool_waiting", job_id: "edit_1", ...held })
+  chat._handleActivity("root", { activity_type: "tool_waiting", job_id: "gone_1", ...held })
+  await flushPromises()
+  expect(waiting().exists()).toBe(false)
+
+  send("tool_waiting", held)
+  await flushPromises()
+  expect(waiting().text()).toBe("waiting for bash · npm run dev")
+  expect(waiting().find("button").exists()).toBe(false)
+  expect(chat.messagesByTab.root.flatMap((m) => m.parts)).toHaveLength(1)
+
+  send("tool_waiting", { waiting_for: "" })
+  await flushPromises()
+  expect(waiting().exists()).toBe(false)
+  send("tool_waiting", held)
+  send("tool_done", { result: "ok" })
+  await flushPromises()
+  expect(waiting().exists()).toBe(false)
+})
+
+it("names the job a call waits for as its own row does, and stops that job, not the call", async () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { root: [] }
+  chat._instanceGraphId = "g1"
+  const send = (activity_type, job_id, extra) =>
+    chat._handleActivity("root", { activity_type, name: job_id.split("_")[0], job_id, ...extra })
+  send("tool_start", "bash_9", { name: "bash[9]" })
+  send("tool_start", "edit_1", { args: { path: "a.py" } })
+  const held = { waiting_for: "bash_9", waiting_for_tool: "bash", waiting_for_about: "npm run dev" }
+  send("tool_waiting", "edit_1", held)
+  const calls = chat.messagesByTab.root.flatMap((m) => m.parts).filter((p) => p.type === "tool")
+  const wrapper = mountBlock(calls.find((part) => part.jobId === "edit_1"))
+  await flushPromises()
+  const line = wrapper.get("[data-testid='tool-waiting']")
+  expect(line.text()).toContain("waiting for bash[9] · npm run dev")
+  const button = wrapper.get("[data-testid='tool-waiting-stop']")
+  expect(button.attributes("title")).toBe("Stop bash[9]")
+
+  const stop = vi.spyOn(terrariumAPI, "stopCreatureTask")
+  stop.mockRejectedValueOnce(new Error("no route"))
+  await button.trigger("click")
+  await vi.waitFor(() => expect(line.get("[role='alert']").text()).toBe("no route"))
+  stop.mockResolvedValueOnce({})
+  await button.trigger("click")
+  await vi.waitFor(() => expect(button.attributes("disabled")).toBeDefined())
+  expect(stop.mock.calls).toEqual([
+    ["g1", "root", "bash_9"],
+    ["g1", "root", "bash_9"],
+  ])
+  expect(line.find("[role='alert']").exists()).toBe(false)
+  expect(wrapper.emitted("toggle")).toBeUndefined()
+
+  // A client that cannot stop a single job says what is waited for, without a button.
+  vi.spyOn(terrariumAPI, "stopCreatureTask", "get").mockReturnValue(undefined)
+  const bare = mountBlock(calls.find((part) => part.jobId === "edit_1"))
+  expect(bare.get("[data-testid='tool-waiting']").text()).toContain("waiting for bash[9]")
+  expect(bare.find("[data-testid='tool-waiting-stop']").exists()).toBe(false)
+  vi.restoreAllMocks()
+})
+
+it("takes the waits of a history read, unless the stream has said something newer", () => {
+  const chat = useChatStore()
+  const now = Date.now()
+  const waitOf = (id) => chat.runningJobs[id].waitingFor?.id
+  const job = (extra) => ({ name: "edit", type: "tool", tab: "root", startedAt: now, ...extra })
+  const old = { waitingFor: { id: "gone_1", name: "bash" }, waitChangedAt: now - 5000 }
+  chat.runningJobs = {
+    missed: job(),
+    over: job(old),
+    newer: job({ waitingFor: null, waitChangedAt: now + 5000 }),
+    elsewhere: job({ ...old, tab: "other" }),
+  }
+  const holder = { id: "bash_9", tool: "bash", about: "npm run dev" }
+  chat._restoreWaits("root", { missed: holder, newer: holder }, now)
+  expect(chat.runningJobs.missed.waitingFor).toEqual({
+    id: "bash_9",
+    name: "bash",
+    about: "npm run dev",
+  })
+  expect(["over", "newer", "elsewhere"].map(waitOf)).toEqual([undefined, undefined, "gone_1"])
+})

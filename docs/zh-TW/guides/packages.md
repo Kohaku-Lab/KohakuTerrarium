@@ -126,6 +126,7 @@ KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應
 除了 `tools`、`plugins` 與 `llm_presets`，套件現在還可以提供：
 
 - `io:`：由套件解析的輸入 / 輸出模組類別
+- `chat_apps:`：用來聯絡 Gem 的聊天應用（[自訂模組](custom-modules.md#聊天應用)，3.0 新增）
 - `triggers:`：由套件解析的觸發器類別
 - `skills:`：生物可以發現的程序性 skill 包 (`SKILL.md`)
 - `commands:`：控制器的 `##name##` 指令
@@ -326,7 +327,7 @@ kt marketplace reset                         # 還原成只剩預設來源
 
 | 形式 | 解析成 |
 |---|---|
-| `@kt-biome` | 第一個有列出它的來源裡，`kt-biome` 最新的未下架版本 |
+| `@kt-biome` | 第一個有列出它的來源裡，`kt-biome` 最新的未下架版本，優先選作者標明支援你的 KohakuTerrarium 的版本；都沒標明時安裝最新的並提示 |
 | `@kt-biome@v1.2.0` | 精確的版本鎖定 (為了可重現性，允許已下架的版本) |
 | `@myfork/kt-biome` | 限定到別名 `myfork` 來源的 `kt-biome` |
 
@@ -386,7 +387,7 @@ kt edit @my-pack/creatures/researcher
 
 ### 版本管理
 
-讓 `version:` 跟 git tag 保持同步。`kt update` 底層做 `git pull`；鎖定在某個 tag 的使用者可以手動 checkout：
+讓 `version:` 跟 git tag 保持同步。`kt update` 會把市集套件換成上述規則選出的版本；一般的 git clone 則做 `git pull`；鎖定在某個 tag 的使用者可以手動 checkout：
 
 ```bash
 cd ~/.kohakuterrarium/packages/my-pack

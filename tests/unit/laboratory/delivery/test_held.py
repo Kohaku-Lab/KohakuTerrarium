@@ -4,8 +4,8 @@ import asyncio
 
 import pytest
 
-from kohakuterrarium.laboratory.adapters.delivery.held import Delivery, HeldMessages
-from kohakuterrarium.laboratory.adapters.delivery.seen import SeenMessages
+from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from tests.helpers.waiting import wait_until
 
 

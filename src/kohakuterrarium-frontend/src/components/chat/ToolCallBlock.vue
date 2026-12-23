@@ -1,7 +1,7 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1.5 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono shrink-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
         {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
@@ -17,6 +17,8 @@
       <button v-if="canPromote" class="text-[10px] px-1.5 py-0.5 rounded bg-iolite/15 text-iolite hover:bg-iolite/25 shrink-0 font-mono" :title="t('chat.call.promote')" :aria-label="t('chat.call.promoteLabel')" @click.stop="chat.promoteTask(tc.jobId || tc.id)">→ bg</button>
       <span v-if="tc.result || tc.tools_used?.length || tc.children?.length || tc.status === 'running'" class="i-carbon-chevron-down text-warm-400 transition-transform text-[10px] shrink-0" :class="{ 'rotate-180': expanded }" />
     </div>
+
+    <WaitingLine v-if="tc.status === 'running'" :job-id="String(tc.jobId || tc.id || '')" class="px-3 pb-1.5" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" />
 
     <!-- Pinned media (the tool's product) stays visible while details are collapsed;
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
@@ -131,6 +133,7 @@ import { builtinToolBody } from "./toolBodies/builtinToolBodies.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "./VideoFilePreview.vue"
+import WaitingLine from "./WaitingLine.vue"
 
 const props = defineProps({
   tc: { type: Object, required: true },

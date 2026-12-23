@@ -49,10 +49,11 @@ def test_the_cell_in_a_sentence(here, row, column, said):
 
 
 def test_a_cell_is_told_as_its_channel_and_its_creature(here):
-    here.entries["coder"].agent.scratchpad = SimpleNamespace(to_dict=lambda: {"k": 1})
+    here.entries["coder"].agent.remote_notes = [{"name": "plan", "text": "one\ntwo"}]
     team = read(here)
     told = about(here, team, Spot("channel:review", "coder"))
-    assert [title for title, _ in told] == ["# review", "coder", "Scratchpad"]
+    assert [title for title, _ in told] == ["# review", "coder", "Memory"]
+    assert told[2][1] == [("plan", "one")]
     assert told[0][1] == [
         ("sends", "coder"),
         ("listens", "kid"),
@@ -111,3 +112,15 @@ def test_the_newest_messages_of_all_channels_are_below(here):
     assert latest[0][0] == "10:30 lead → #tasks"
     here.engine.history = {}
     assert list(dict(session(here, read(here), 0.0))) == ["Session"]
+
+
+def test_an_agent_outside_kt_has_no_model_or_tokens_to_tell():
+    seat = entry("claude", guest={"waiting": True, "last_seen": 0})
+    here = shell(entry("lead"), seat, send_edges={"claude": {"tasks"}})
+    team, spot = read(here), Spot(None, "claude")
+    ((title, rows),) = about(here, team, spot)
+    told = dict(rows)
+    assert (title, told["state"]) == ("claude", "waits for messages")
+    assert (told["agent"], told["sends"]) == ("runs outside KT", "#tasks")
+    assert not {"model", "provider", "context", "prompt"} & set(told)
+    assert brief(here, team, spot)[0] == "claude · waits for messages · runs outside KT"

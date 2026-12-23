@@ -77,3 +77,15 @@ async def test_the_letters_do_nothing_where_they_have_no_use(page):
     page.show(Place(page=GRAPH))
     await asyncio.sleep(0.1)
     assert "A new channel: type its name" not in "\n".join(page.shell.app.screen())
+
+
+async def test_an_agent_outside_kt_is_invited_and_not_started_or_given_a_model(page):
+    asked = []
+    page.shell.spawn = asked.append
+    page.shell.guests = SimpleNamespace(open=lambda: "the invitation")
+    page.key("invite")
+    assert asked == ["the invitation"]
+    assert page.can() >= {"model", "stop"}
+    page.shell.entries["c0"] = entry("c0", guest={"waiting": True, "last_seen": 0})
+    assert not page.can() & {"model", "stop", "start"}
+    assert page.can() >= {"remove", "invite"}

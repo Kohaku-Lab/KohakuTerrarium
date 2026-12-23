@@ -22,6 +22,7 @@ import KButton from "@/components/common/ActionButton.vue"
 import { useSecondsLeft } from "@/components/settings/remote/useSecondsLeft"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { useI18n } from "@/utils/i18n"
+import "@/utils/i18n/settingsTexts"
 
 /** Asks at the computer whether a device that scanned the code may use it. */
 const props = defineProps({ request: { type: Object, required: true } })

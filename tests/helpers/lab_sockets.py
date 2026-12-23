@@ -1,6 +1,7 @@
 """A laboratory host and workers on this machine, connected by real WebSockets."""
 
 import asyncio
+import ssl
 from contextlib import asynccontextmanager
 
 from kohakuterrarium.laboratory._internal.client import ClientConnector
@@ -17,7 +18,12 @@ def address_of(host: HostEngine) -> str:
 
 
 async def join(
-    host: HostEngine, name: str, token: str = TOKEN, *, over: "Wire | None" = None
+    host: HostEngine,
+    name: str,
+    token: str = TOKEN,
+    *,
+    over: "Wire | None" = None,
+    kt_version: str = "",
 ) -> ClientConnector:
     """Connect a worker called ``name``, which beats as often as the host expects.
 
@@ -30,14 +36,18 @@ async def join(
         heartbeat_interval_seconds=host._config.heartbeat_interval_seconds,
         reconnect_initial_delay_seconds=0.1,
     )
-    client = ClientConnector(config, WebSocketTransport())
+    client = ClientConnector(config, WebSocketTransport(), framework_version=kt_version)
     await client.start()
     return client
 
 
 @asynccontextmanager
 async def laboratory(
-    *names: str, bind_host: str = "127.0.0.1", token: str = TOKEN, beat: float = 5.0
+    *names: str,
+    bind_host: str = "127.0.0.1",
+    token: str = TOKEN,
+    beat: float = 5.0,
+    lost_after: float = 15.0,
 ):
     """A running host, then one connected worker per name."""
     config = HostConfig(
@@ -45,6 +55,7 @@ async def laboratory(
         bind_port=0,
         token=token,
         heartbeat_interval_seconds=beat,
+        heartbeat_timeout_seconds=lost_after,
     )
     host = HostEngine(config, WebSocketTransport())
     await host.start()
@@ -61,18 +72,25 @@ async def laboratory(
 class Wire:
     """A line between one worker and the host that can go dead."""
 
-    def __init__(self, host: HostEngine) -> None:
+    def __init__(self, host: HostEngine, tls: ssl.SSLContext | None = None) -> None:
+        self._tls = tls
         self._port = host._server.local_addr[1]
         self._through = asyncio.Event()
         self._through.set()
+        self._mute = False
         # Bytes that pass at once, and the seconds between.
         self.pace = (65536, 0.0)
         self._lines: list[tuple] = []
         self._tasks: list[asyncio.Task] = []
 
     async def __aenter__(self) -> "Wire":
-        self._server = await asyncio.start_server(self._accept, "127.0.0.1", 0)
-        self.address = f"ws://127.0.0.1:{self._server.sockets[0].getsockname()[1]}/"
+        self._server = await asyncio.start_server(
+            self._accept, "127.0.0.1", 0, ssl=self._tls
+        )
+        scheme = "wss" if self._tls else "ws"
+        self.address = (
+            f"{scheme}://127.0.0.1:{self._server.sockets[0].getsockname()[1]}/"
+        )
         return self
 
     async def __aexit__(self, *_exc) -> None:
@@ -96,8 +114,13 @@ class Wire:
     async def _carry(self, line, source, target) -> None:
         while data := await source.read(self.pace[0]):
             await asyncio.sleep(self.pace[1])
-            if self._through.is_set() and line in self._lines[-1:]:
+            lost = self._mute and target is line[1]
+            if self._through.is_set() and line in self._lines[-1:] and not lost:
                 target.write(data)
+
+    def mute_worker(self) -> None:
+        """Swallow what the worker sends; it still gets what the host sends."""
+        self._mute = True
 
     def go_dead(self) -> None:
         """Swallow what is sent, without either end noticing."""
@@ -108,8 +131,14 @@ class Wire:
         self._through.clear()
         self._lines[-1][0].close()
 
+    def cut(self) -> None:
+        """End the connection for both."""
+        self.cut_at_worker()
+        self._lines[-1][1].close()
+
     def repair(self) -> None:
         """Let new connections through; what was swallowed stays lost."""
+        self._mute = False
         self._through.set()
 
 

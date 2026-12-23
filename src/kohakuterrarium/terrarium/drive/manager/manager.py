@@ -47,6 +47,7 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveRecord,
     DriveStatus,
 )
+from kohakuterrarium.terrarium.drive.policy import RESUMABLE_STATUSES, is_assignee
 from kohakuterrarium.terrarium.drive.requests import (
     CreateDriveRequest,
     DrivePatch,
@@ -386,6 +387,7 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         status_reason: str | None = None,
         idempotency_key: str | None = None,
         is_privileged: bool = False,
+        extra_grants: frozenset[DriveCapability] = frozenset(),
     ) -> DriveRecord:
         if target_status in _TRANSITION_FORBIDDEN_TARGETS:
             raise DriveValidationError(
@@ -400,20 +402,30 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
             status_reason=status_reason,
             idempotency_key=idempotency_key,
             is_privileged=is_privileged,
+            extra_grants=extra_grants,
         )
         if not fresh:
             return record
-        self._emit(
-            "drive_status_changed",
-            drive_id,
-            {"status": record.status.value, "revision": record.revision},
-        )
+        self._emit_status(record)
         if record.status is DriveStatus.ACTIVE:
-            # A resumed drive whose generation already settled needs a fresh
-            # logical key, or dispatch supersedes the resume as a duplicate.
-            await self._ensure_wake_generation(record)
-            await self._maybe_enqueue(record, "ready")
+            await self._deliver_resumed(record, actor)
         return record
+
+    async def _deliver_resumed(self, record: DriveRecord, actor: ActorRef) -> None:
+        """Give a resumed drive its next turn.
+
+        Resumed by its own assignee, it waits for its registration's readiness;
+        anyone else means a turn now.
+        """
+        # A generation that already settled needs a fresh logical key, or
+        # dispatch supersedes the resume as a duplicate.
+        await self._ensure_wake_generation(record)
+        before = record.status_change.before if record.status_change else None
+        assignment = await self._repo.get_assignment(record.drive_id)
+        if before in RESUMABLE_STATUSES and not is_assignee(actor, assignment):
+            await self._maybe_enqueue(record, "resume", manual=True)
+        else:
+            await self._maybe_enqueue(record, "ready")
 
     async def wake_drive(
         self,
@@ -423,37 +435,45 @@ class DriveManager(DriveManagerOps, DriveManagerReconcileMixin, ManagerReadiness
         expected_revision: int | None = None,
         is_privileged: bool = False,
     ) -> DriveRecord:
-        """Manually wake with full transition authority, overriding readiness."""
-        current = await self._require(drive_id)
+        """Give a drive a turn now, whatever its readiness says.
+
+        A drive that does not run is made active first. Needs full control.
+        """
+        record = await self._require(drive_id)
         assignment = await self._repo.get_assignment(drive_id)
         authorize(
             DriveOperation.TRANSITION,
             actor,
-            current,
+            record,
             assignment,
             self._snapshot,
             is_privileged=is_privileged,
         )
-        record = current
-        if current.status is DriveStatus.WAITING:
+        if record.status is not DriveStatus.ACTIVE:
             revision = (
-                expected_revision if expected_revision is not None else current.revision
+                expected_revision if expected_revision is not None else record.revision
             )
-            record = await self._repo.transition_drive(
+            record, _ = await self._commit_control_transition(
                 drive_id,
                 DriveStatus.ACTIVE,
                 expected_revision=revision,
                 actor=actor,
+                status_reason=None,
+                idempotency_key=None,
+                is_privileged=is_privileged,
                 operation="wake",
             )
-            self._emit(
-                "drive_status_changed",
-                drive_id,
-                {"status": record.status.value, "revision": record.revision},
-            )
+            self._emit_status(record)
         await self._ensure_wake_generation(record)
         await self._maybe_enqueue(record, "manual_wake", manual=True)
         return record
+
+    def _emit_status(self, record: DriveRecord) -> None:
+        self._emit(
+            "drive_status_changed",
+            record.drive_id,
+            {"status": record.status.value, "revision": record.revision},
+        )
 
     async def _ensure_wake_generation(self, record: DriveRecord) -> None:
         """Advance generation when manual wake follows acknowledged work.

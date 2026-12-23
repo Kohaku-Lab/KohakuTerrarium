@@ -3,8 +3,8 @@
 from pathlib import Path
 
 import pytest
-from fastapi import HTTPException
 
+from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace import files as wf
 
 # ── _validate_path error path ───────────────────────────────
@@ -20,9 +20,9 @@ class TestValidatePathError:
 
         monkeypatch.setattr(Path, "resolve", _boom)
         try:
-            with pytest.raises(HTTPException) as exc:
+            with pytest.raises(WorkspaceFileError) as exc:
                 wf._validate_path("/some/path")
-            assert exc.value.status_code == 400
+            assert exc.value.code == "invalid"
         finally:
             monkeypatch.setattr(Path, "resolve", original_resolve)
 
@@ -149,9 +149,9 @@ class TestReadFileErrors:
             raise PermissionError("denied")
 
         monkeypatch.setattr(Path, "read_text", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.read_file(str(f))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "denied"
 
     async def test_oserror_500(self, monkeypatch, tmp_path):
         f = tmp_path / "x.txt"
@@ -161,9 +161,9 @@ class TestReadFileErrors:
             raise OSError("disk")
 
         monkeypatch.setattr(Path, "read_text", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.read_file(str(f))
-        assert exc.value.status_code == 500
+        assert exc.value.code == "failed"
 
 
 # ── write_file error branches ──────────────────────────────
@@ -175,18 +175,18 @@ class TestWriteFileErrors:
             raise PermissionError("denied")
 
         monkeypatch.setattr(Path, "write_text", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.write_file(str(tmp_path / "x.txt"), "data")
-        assert exc.value.status_code == 400
+        assert exc.value.code == "denied"
 
     async def test_oserror_500(self, monkeypatch, tmp_path):
         def _boom(self, *a, **kw):
             raise OSError("disk full")
 
         monkeypatch.setattr(Path, "write_text", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.write_file(str(tmp_path / "x.txt"), "data")
-        assert exc.value.status_code == 500
+        assert exc.value.code == "failed"
 
 
 # ── rename_file error branches ─────────────────────────────
@@ -202,9 +202,9 @@ class TestRenameFileErrors:
             raise PermissionError("denied")
 
         monkeypatch.setattr(Path, "rename", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.rename_file(str(a), str(b))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "denied"
 
     async def test_oserror_500(self, monkeypatch, tmp_path):
         a = tmp_path / "a.txt"
@@ -215,9 +215,9 @@ class TestRenameFileErrors:
             raise OSError("disk")
 
         monkeypatch.setattr(Path, "rename", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.rename_file(str(a), str(b))
-        assert exc.value.status_code == 500
+        assert exc.value.code == "failed"
 
 
 # ── delete_file error branches ─────────────────────────────
@@ -232,9 +232,9 @@ class TestDeleteFileErrors:
             raise PermissionError("denied")
 
         monkeypatch.setattr(Path, "unlink", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.delete_file(str(f))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "denied"
 
     async def test_oserror_500_on_file(self, monkeypatch, tmp_path):
         f = tmp_path / "x.txt"
@@ -244,9 +244,9 @@ class TestDeleteFileErrors:
             raise OSError("disk")
 
         monkeypatch.setattr(Path, "unlink", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.delete_file(str(f))
-        assert exc.value.status_code == 500
+        assert exc.value.code == "failed"
 
 
 # ── make_directory error branches ──────────────────────────
@@ -258,15 +258,27 @@ class TestMakeDirectoryErrors:
             raise PermissionError("denied")
 
         monkeypatch.setattr(Path, "mkdir", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.make_directory(str(tmp_path / "newd"))
-        assert exc.value.status_code == 400
+        assert exc.value.code == "denied"
 
     async def test_oserror_500(self, monkeypatch, tmp_path):
         def _boom(self, *a, **kw):
             raise OSError("disk")
 
         monkeypatch.setattr(Path, "mkdir", _boom)
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(WorkspaceFileError) as exc:
             await wf.make_directory(str(tmp_path / "newd"))
-        assert exc.value.status_code == 500
+        assert exc.value.code == "failed"
+
+
+async def test_an_upload_below_a_file_is_a_readable_error(tmp_path):
+    (tmp_path / "note.txt").write_text("kept", encoding="utf-8")
+
+    async def body():
+        yield b"x"
+
+    with pytest.raises(WorkspaceFileError) as raised:
+        await wf.upload_file(str(tmp_path / "note.txt" / "a.bin"), body())
+    assert raised.value.code == "failed"
+    assert (tmp_path / "note.txt").read_text(encoding="utf-8") == "kept"

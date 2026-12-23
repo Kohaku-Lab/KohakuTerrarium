@@ -225,6 +225,26 @@ class TestInitTools:
         assert "bash" in reg.list_tools()
         assert reg.get_tool("bash").tool_name == "bash"
 
+    @pytest.mark.parametrize(
+        ("listed", "memory", "expected"),
+        [
+            ([], {}, ["memory"]),
+            (["memory"], {}, ["memory"]),
+            (["scratchpad"], {"embedding": {}}, ["scratchpad"]),
+            ([], {"enabled": False}, []),
+            (["memory"], {"enabled": False}, ["memory"]),
+        ],
+    )
+    def test_every_creature_gets_a_memory_unless_told_otherwise(
+        self, listed, memory, expected
+    ):
+        registry = Registry()
+        tools = [ToolConfigItem(name=name) for name in listed]
+        init_tools(AgentConfig(name="t", tools=tools, memory=memory), registry, None)
+        assert registry.list_tools() == expected
+        for name in expected:
+            assert registry.get_origin(name).kind == "builtin"
+
     def test_skips_failed_tools(self):
         cfg = AgentConfig(
             name="a",

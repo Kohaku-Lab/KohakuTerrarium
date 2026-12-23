@@ -7,17 +7,20 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.format import clock, one_line, tokens
+from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.picture import state
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Spot, Team
 from kohakuterrarium.builtins.ktui.pages.sections import Section
 from kohakuterrarium.builtins.ktui.pages.settings.facts import estimate
+from kohakuterrarium.builtins.ktui.pages.work.memory import notes_in
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 EMPTY = "—"
 NOBODY = "nobody"
+OUTSIDE = "runs outside KT"
 THE_USER = "you or the recipe"
 CLOSED = "only its creator's team and privileged creatures add members"
 LATEST = 5
@@ -66,11 +69,10 @@ def about(shell: "KtuiShell", team: Team, at: Spot) -> list[Section]:
     if entry is None:
         return out
     out.append((entry.view.name, _creature(shell, team, cid)))
-    pad = getattr(entry.agent, "scratchpad", None)
-    kept = pad.to_dict() if pad is not None else {}
-    if kept:
-        rows = [(key, one_line(str(value), 200)) for key, value in kept.items()]
-        out.append(("Scratchpad", rows))
+    if notes := notes_in(entry):
+        out.append(
+            ("Memory", [(note["name"], one_line(note["text"], 200)) for note in notes])
+        )
     return out
 
 
@@ -83,9 +85,13 @@ def brief(shell: "KtuiShell", team: Team, at: Spot) -> list[str]:
     entry = shell.entries.get(at.column or at.direct or "")
     if entry is not None:
         usage, pct = entry.view.usage, entry.view.usage.context_pct()
-        parts = [entry.view.name, state(shell, entry)[2], _model(usage.model)[0]]
-        parts += [f"context {pct}%"] if pct is not None else []
-        parts.append(f"{tokens(usage.tokens_in + usage.tokens_out)} tokens")
+        parts = [entry.view.name, state(shell, entry)[2]]
+        if guest_of(entry.creature) is not None:
+            parts.append(OUTSIDE)
+        else:
+            parts.append(_model(usage.model)[0])
+            parts += [f"context {pct}%"] if pct is not None else []
+            parts.append(f"{tokens(usage.tokens_in + usage.tokens_out)} tokens")
         lines.append(" · ".join(parts))
         if at.row is None:
             wired = _wired(team, at.column)
@@ -120,6 +126,9 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
 
 def _creature(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     entry = shell.entries[cid]
+    if guest_of(entry.creature) is not None:
+        rows = [("state", state(shell, entry)[2]), ("agent", OUTSIDE)]
+        return rows + _wired(team, cid) + _origin(shell, team, cid)
     usage = entry.view.usage
     pct = usage.context_pct()
     model, provider = _model(usage.model)

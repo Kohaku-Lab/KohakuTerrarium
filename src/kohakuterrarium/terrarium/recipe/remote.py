@@ -30,12 +30,14 @@ class RemoteRecipeServiceMixin:
         start: bool = True,
         persist: bool = False,
         taken_ids: Collection[str] = (),
+        models: Collection[str] | None = None,
     ) -> tuple[GraphTopology, list[CreatureInfo]]:
         """Apply one complete recipe on this worker without cross-node splitting.
 
         Persistence is worker-owned so display names and controller-provided
         paths can never select the session file. ``taken_ids`` are creature ids
-        in use on other nodes, which the worker then does not give out.
+        in use on other nodes, which the worker then does not give out. ``models``
+        are the selectors of the members, None when they are not known here.
         """
         body = await self._making_req(
             "apply_recipe",
@@ -47,6 +49,7 @@ class RemoteRecipeServiceMixin:
                 "start": start,
                 "persist": persist,
                 "taken_ids": sorted(taken_ids),
+                "models": None if models is None else list(models),
             },
         )
         graph = unpack_graph_topology(body["graph"])

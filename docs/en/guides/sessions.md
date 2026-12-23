@@ -11,7 +11,7 @@ tags:
 
 For readers persisting, resuming, or archiving agent runs.
 
-A session records a run's conversation, events, sub-agent conversations, channel history, scratchpad, job records, resumable triggers, and config metadata in a `.kohakutr` file. Resume reconstructs a creature from these records; it does not snapshot a running process or roll back external resources.
+A session records a run's conversation, events, sub-agent conversations, channel history, memory, job records, resumable triggers, and config metadata in a `.kohakutr` file. Resume reconstructs a creature from these records; it does not snapshot a running process or roll back external resources.
 
 Concept primer: [history and compaction](../concepts/modules/history-and-compaction.md), [session and environment](../concepts/modules/session-and-environment.md).
 
@@ -22,7 +22,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Table | Purpose |
 |---|---|
 | `meta` | session metadata, config snapshot, terrarium topology |
-| `state` | per-agent scratchpad, turn count, cumulative token usage, resumable triggers |
+| `state` | per-agent memory notes, turn count, cumulative token usage, resumable triggers |
 | `events` | append-only log of every text chunk, tool call, trigger, token usage event |
 | `channels` | channel message history keyed by channel name |
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
@@ -201,7 +201,7 @@ On each turn KohakuTerrarium records:
 - **Conversation snapshots**: raw message dicts via msgpack. Preserves `tool_calls`, multimodal content, and metadata.
 - **Event log**: one entry per chunk, tool call, sub-agent output, trigger fire, channel message, compact, interrupt, or error. This is the canonical history.
 - **Sub-agent conversations**: saved before the sub-agent is destroyed, so you can inspect what it did after the fact.
-- **Scratchpad and channel messages**: per-agent and per-channel.
+- **Memory and channel messages**: per-agent and per-channel.
 - **Job records**: outputs of long-running tools and sub-agents.
 - **Resumable triggers**: any `BaseTrigger` subclass with `resumable: True` serializes to `state` and restores on resume.
 - **Config snapshot**: the fully-resolved config at run time, so resume can rebuild the agent even if the on-disk config changed.
@@ -309,7 +309,7 @@ What resume does:
 1. Reads the config snapshot from `meta`.
 2. Reloads the current on-disk config (so prompt/tool changes you made since take effect).
 3. Merges: config snapshot provides the session identity; current config provides the running logic.
-4. Rebuilds the agent, attaches the same `SessionStore`, reinjects the conversation snapshot, replays scratchpad/channel/trigger state.
+4. Rebuilds the agent, attaches the same `SessionStore`, reinjects the conversation snapshot, replays memory/channel/trigger state.
 5. Starts the controller fresh; previous events are in context.
 
 This means small config drift is fine (swapping an LLM, changing a prompt). Structural drift (renaming the creature, removing a tool it was actively using) can cause replay errors; pin a session to its original config if you need perfect fidelity.
@@ -444,6 +444,13 @@ The live endpoint also rejects `since_event_id`; replace it with the opaque
 `after` cursor. A snapshot-only session may return `stream=snapshot` even when
 an initial events page was requested; always inspect the response stream.
 
+Every event names the branch of each earlier turn in `parent_branch_path`, so
+in a long session the paths outweigh the events. With `shared_paths=true` a page
+sends each path once, in `history_page.branch_paths`, and an event names its path
+by position in `parent_branch_path_ref`. An entry is `[kept, added]`: the first
+`kept` pairs of the entry before it, followed by `added`. Such a page also holds
+more events when the byte limit is what ends it.
+
 Keep previously loaded pages when refreshing the head of the same history.
 Treat token totals computed from an incomplete loaded range as partial. Large
 records may be previews with `_history_truncated` and `_history_detail`; fetch
@@ -510,7 +517,7 @@ every store the engine minted, so files no longer get stuck at
 
 ### Resuming
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`:
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`:
   build a fresh engine and adopt the saved session.
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`:
   resume into a running engine; returns the new `graph_id`.

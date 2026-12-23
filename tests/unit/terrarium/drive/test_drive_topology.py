@@ -23,7 +23,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveIdempotencyConflictError,
     DriveProposalConflictError,
 )
-from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
+from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR, ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.repository.repository import Mutation
 from kohakuterrarium.terrarium.drive.requests import (
     CreateDriveRequest,
@@ -384,6 +384,8 @@ class TestSplit:
             assert dependent is not None
             assert dependent.status is DriveStatus.BLOCKED
             assert dependent.status_reason == "cross_graph_dependency"
+            assert dependent.status_change.by == SYSTEM_ACTOR
+            assert dependent.status_change.before is DriveStatus.ACTIVE
         finally:
             await rt.stop()
 

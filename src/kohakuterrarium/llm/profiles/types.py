@@ -19,6 +19,11 @@ def _window(value: Any) -> int | None:
     return value if type(value) is int and value > 0 else None
 
 
+def _flag(value: Any) -> bool | None:
+    """A stored yes or no, or ``None`` when absent or malformed."""
+    return value if isinstance(value, bool) else None
+
+
 def _is_codex_identity(backend_type: str, provider_name: str) -> bool:
     """Whether a backend uses the Codex transport and the Codex provider identity."""
     return backend_type == "codex" and provider_name == "codex"
@@ -36,6 +41,9 @@ class LLMBackend:
     # ``None`` (Codex identity with the key omitted) inherits the built-in Codex tools.
     provider_native_tools: list[str] | None = field(default_factory=list)
     api_dialect: str | None = None
+    # Whether requests beside each other are fine; ``None``: yes, unless the
+    # endpoint is on this machine or a private network.
+    parallel: bool | None = None
 
     def __post_init__(self) -> None:
         self.api_dialect = validate_api_dialect(
@@ -60,6 +68,8 @@ class LLMBackend:
             and _is_codex_identity(self.backend_type, self.provider_name)
         ):
             data["provider_native_tools"] = list(self.provider_native_tools)
+        if self.parallel is not None:
+            data["parallel"] = self.parallel
         return data
 
     @classmethod
@@ -81,6 +91,7 @@ class LLMBackend:
             provider_name=provider_name,
             provider_native_tools=tools,
             api_dialect=data.get("api_dialect"),
+            parallel=_flag(data.get("parallel")),
         )
 
 
@@ -109,6 +120,8 @@ class LLMPreset:
         default=None, repr=False, compare=False
     )
     api_dialect: str | None = None
+    # A small model for work beside a creature; ``None`` says nothing about it.
+    background: bool | None = None
 
     def __post_init__(self) -> None:
         self.api_dialect = validate_api_dialect(self.api_dialect)
@@ -187,6 +200,8 @@ class LLMPreset:
             data["provider_native_tools"] = list(self.provider_native_tools)
         if self.variation_groups:
             data["variation_groups"] = self.variation_groups
+        if self.background is not None:
+            data["background"] = self.background
         return data
 
     @classmethod
@@ -215,6 +230,7 @@ class LLMPreset:
             context_window=_window(data.get("context_window")),
             api_dialect=data.get("api_dialect"),
             context_aliases=context_aliases(data.get("context_aliases")),
+            background=_flag(data.get("background")),
         )
 
 

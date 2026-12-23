@@ -12,17 +12,22 @@ from uuid import uuid4
 
 from kohakutui.ui import Card, Picker
 
-from kohakuterrarium.builtins.ktui.setup.steps import Steps
+from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
+from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.demo.provider import DemoProvider
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
+from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language, text
+from kohakuterrarium.studio.setup.tutorial import run
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
 
 LATER = "later"
 PICK = "pick"
+LESSONS = "lessons"
 # how often the offer checks whether a model was set up another way
 CHECK_SECONDS = 1.0
 
@@ -45,6 +50,7 @@ class Setup:
         self._lang = system_language()
         self._offering = False
         self._question = ""
+        self._lessons = Lessons(shell, self._flow, self._lang, self._leave_for)
         self._held: dict[str, tuple[str, str, Any]] = {}
         self._answered = False
 
@@ -64,6 +70,8 @@ class Setup:
         if self._shell.draft:
             self._shell.composing.set_text(self._shell.draft)
             self._shell.draft = ""
+        if await self._lessons.lead():
+            return
         if not self.missing():
             return
         self._offering = True
@@ -131,7 +139,18 @@ class Setup:
                 )
         if view["connected"]:
             items.append(self._item(PICK))
+        items.append(self._lessons_item(view))
         return [*items, self._item(LATER)]
+
+    def _lessons_item(self, view: dict[str, Any]) -> dict[str, Any]:
+        """The five lessons, as a demo while no model is connected."""
+        name = "tutorial" if view["connected"] else "demo"
+        texts = view["texts"]
+        return {
+            "id": LESSONS,
+            "label": texts[f"{name}_title"]["text"],
+            "description": texts[name]["text"],
+        }
 
     def _item(self, name: str) -> dict[str, Any]:
         return {
@@ -148,10 +167,14 @@ class Setup:
         if choice == PICK:
             await shell.settings.pick_model(shell.focused)
             return not self.missing()
+        if choice == LESSONS:
+            return await self._start_lessons()
         source = next(item["source"] for item in items if item["id"] == choice)
         event = await Steps(shell, self._flow, self._lang).connect(source)
         if event is None:
             return False
+        if event is DEMO:
+            return await self._start_lessons(demo=True)
         shell.app.notify(event["text"]["text"], "success")
         await self._choose_approvals()
         if event["creature"]:
@@ -194,8 +217,29 @@ class Setup:
     async def _choose_start(self) -> None:
         """The first run asks how to begin: ready-made creatures or an own one."""
         view = await self._flow.view(self._lang)
-        if await self._pick(view["start"]) == "own":
-            await self._start(await self._flow.choose_start("own"))
+        lessons = {
+            "id": LESSONS,
+            "title": view["texts"]["tutorial_title"],
+            "detail": view["texts"]["tutorial"],
+        }
+        start = {**view["start"], "options": [*view["start"]["options"], lessons]}
+        match await self._pick(start):
+            case "own":
+                await self._start(await self._flow.choose_start("own"))
+            case "lessons":
+                await self._start_lessons()
+
+    async def _start_lessons(self, *, demo: bool = False) -> bool:
+        """Close this session and open the practice session of the tutorial."""
+        creature = await asyncio.to_thread(run.begin, self._lang, demo=demo)
+        self._leave_for(str(creature), str(practice_folder()))
+        return True
+
+    def _leave_for(self, creature: str, folder: str = "") -> None:
+        shell = self._shell
+        shell.next_creature, shell.next_folder = creature, folder
+        shell.draft = "\n\n".join(said for _, said, _ in self._held.values())
+        shell.exit()
 
     async def _start(self, creature: str) -> bool:
         """Offer to go on in a new session with ``creature``."""
@@ -210,9 +254,7 @@ class Setup:
         )
         if await self._shell.panel(card) != "start":
             return False
-        self._shell.next_creature = creature
-        self._shell.draft = "\n\n".join(said for _, said, _ in self._held.values())
-        self._shell.exit()
+        self._leave_for(creature)
         return True
 
     # -- messages without a model ---------------------------------------
@@ -244,7 +286,7 @@ class Setup:
 
     def turn_finished(self, agent: Any) -> None:
         """Remember once that a creature answered."""
-        if self._answered or self._remote:
+        if self._answered or self._remote or isinstance(agent.llm, DemoProvider):
             return
         if "".join(getattr(agent, "_last_turn_text", None) or []).strip():
             self._answered = True

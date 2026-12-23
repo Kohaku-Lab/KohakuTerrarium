@@ -9,7 +9,11 @@ from kohakuterrarium.core.compact.branch import (
     compact_rule_from_event,
 )
 from kohakuterrarium.core.conversation.locator import INBOUND_KIND
+from kohakuterrarium.core.conversation.slips import replay_slip
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
+from kohakuterrarium.core.notes.compaction import NOTES_CHARS
+from kohakuterrarium.core.notes.model import CHANGED_EVENT, SEEN_EVENT
+from kohakuterrarium.core.slips.model import SLIP_EVENT, slip_from_info
 from kohakuterrarium.llm.message import coalesce_user_contents
 from kohakuterrarium.session.history.assistant import (
     _coerce_tool_args_to_json,
@@ -371,13 +375,15 @@ def compact_replacement_rules(
     parent_paths: dict[int, tuple[tuple[int, int], ...]] | None = None,
 ) -> list[CompactRule]:
     """Select summary ranges; supplied paths must match unchanged events and order."""
+    rules = [
+        rule for evt in events if (rule := compact_rule_from_event(evt)) is not None
+    ]
+    if not rules:
+        return []
     if parent_paths is None:
         parent_paths = index_parent_paths(events)
     selected = resolve_selected_branches(events, parent_paths, branch_view)
     selected_pairs = set(selected.items())
-    rules = [
-        rule for evt in events if (rule := compact_rule_from_event(evt)) is not None
-    ]
     eligible = [r for r in rules if _rule_priority(r, selected_pairs)[0] > 0]
     return (
         [
@@ -530,6 +536,7 @@ def replay_conversation(
                                 if rule.source_recorded and rule.source_path
                                 else None
                             ),
+                            NOTES_CHARS: rule.notes_chars,
                         }
                     messages.append(message)
                 pending_rules.pop(i)
@@ -604,6 +611,8 @@ def replay_conversation(
             "turn_token_usage",
             "cache_stats",
             "scratchpad_write",
+            CHANGED_EVENT,
+            SEEN_EVENT,
             "plugin_hook_timing",
             "processing_start",
             "processing_complete",
@@ -707,6 +716,10 @@ def replay_conversation(
                     "tool_result_phase": "final",
                 }
             messages.append(message)
+        elif etype == SLIP_EVENT:
+            if include_metadata:
+                slip = slip_from_info(str(evt.get("slip_text") or ""), evt)
+                replay_slip(messages, slip)
         elif etype == "workspace_moved" and evt.get("notice"):
             message = {"role": "user", "content": evt["notice"]}
             if include_metadata:

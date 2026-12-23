@@ -28,10 +28,15 @@ into the destination graph(s).
 """
 
 from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.terrarium.drive.errors import DriveError, DriveValidationError
-from kohakuterrarium.terrarium.drive.models import DriveStatus
+from kohakuterrarium.terrarium.drive.models import (
+    SYSTEM_ACTOR,
+    DriveStatus,
+    with_status,
+)
 from kohakuterrarium.terrarium.drive.policy import (
     GraphComponent,
     select_split_placement,
@@ -291,6 +296,7 @@ def _place_drives(
             target,
             payload,
             drive_id,
+            now=engine._drive_runtime._clock(),
             block_reason=block_reason.get(drive_id),
             orphaned=drive_id in orphaned,
         )
@@ -321,13 +327,14 @@ def _emit_drive(
     payload: dict[str, Any],
     drive_id: str,
     *,
+    now: datetime,
     block_reason: str | None = None,
     orphaned: bool = False,
 ) -> None:
     rehomed = _rehome_record(record, target_gid)
     if block_reason is not None:
-        rehomed = replace(
-            rehomed, status=DriveStatus.BLOCKED, status_reason=block_reason
+        rehomed = with_status(
+            rehomed, DriveStatus.BLOCKED, by=SYSTEM_ACTOR, at=now, reason=block_reason
         )
     dest["drives"].append(pack_drive_record(rehomed))
     if assignment is not None:

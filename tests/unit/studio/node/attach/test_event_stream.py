@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.jobs.executor import Executor
+from kohakuterrarium.core.jobs.serial_lock import LockedCall
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.output.output import SessionOutput
@@ -90,6 +92,19 @@ class TestSessionInfoFrame:
         creature = self._creature()
         creature.agent.llm._profile_context_window = 1_000_000
         assert session_info_frame(creature)["context_window"] == 1_000_000
+
+    def test_carries_what_waits_and_streams_its_changes(self):
+        waiting = [{"id": "e1", "kind": "message", "from": "bob", "preview": "hi"}]
+        creature = self._creature()
+        assert session_info_frame(creature)["waiting"] == []
+        creature.agent.waiting_events = waiting
+        assert session_info_frame(creature)["waiting"] == waiting
+        q: asyncio.Queue = asyncio.Queue()
+        StreamOutput("alice", q, []).on_activity_with_metadata(
+            "event_queue", "", {"waiting": waiting}
+        )
+        frame = q.get_nowait()
+        assert (frame["activity_type"], frame["waiting"]) == ("event_queue", waiting)
 
     def test_session_info_activity_forwards_context_window(self):
         q: asyncio.Queue = asyncio.Queue()
@@ -222,6 +237,29 @@ class TestStreamOutputSync:
         assert msg["pending_id"] == "c_input"
         # Unknown keys are filtered.
         assert "unknown_key" not in msg
+
+    def test_a_wait_for_the_lock_reaches_the_page_with_the_job_that_holds_it(
+        self, _stream
+    ):
+        so, q, _log = _stream
+        agent = SimpleNamespace(
+            output_router=SimpleNamespace(notify_activity=so.on_activity_with_metadata)
+        )
+        executor = Executor()
+        executor._agent = agent
+        call = LockedCall("edit_1", "edit", "a.py")
+        executor._emit_waiting_for(call, LockedCall("bash_9", "bash", "npm run dev"))
+        msg = q.get_nowait()
+        assert (msg["activity_type"], msg["job_id"]) == ("tool_waiting", "edit_1")
+        assert (
+            msg["waiting_for"],
+            msg["waiting_for_tool"],
+            msg["waiting_for_about"],
+        ) == ("bash_9", "bash", "npm run dev")
+        while not q.empty():
+            q.get_nowait()
+        executor._emit_waiting_for(call, None)
+        assert q.get_nowait()["waiting_for"] == ""
 
     def test_subagent_model_identity_is_streamed(self, _stream):
         so, q, _log = _stream

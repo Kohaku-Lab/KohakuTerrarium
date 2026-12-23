@@ -58,19 +58,15 @@ def _validate_package(pkg_dir: Path, name: str) -> None:
     """Basic validation of a package structure.
 
     A package is valid if it has at least one of: creatures/, terrariums/,
-    or manifest entries for tools, plugins, llm_presets, or llm_backends.
+    or manifest entries for tools, plugins, llm_presets, llm_backends, or chat_apps.
     """
     has_creatures = (pkg_dir / "creatures").is_dir()
     has_terrariums = (pkg_dir / "terrariums").is_dir()
     if not has_creatures and not has_terrariums:
         # Check manifest for extension modules
         manifest = _load_manifest(pkg_dir)
-        has_tools = bool(manifest.get("tools"))
-        has_plugins = bool(manifest.get("plugins"))
-        has_presets = bool(manifest.get("llm_presets"))
-        has_backends = bool(manifest.get("llm_backends"))
-        has_ui = bool(manifest.get("ui"))
-        if not (has_tools or has_plugins or has_presets or has_backends or has_ui):
+        slots = ("tools", "plugins", "llm_presets", "llm_backends", "chat_apps", "ui")
+        if not any(manifest.get(slot) for slot in slots):
             logger.warning(
                 "Package has no creatures/, terrariums/, or extension modules",
                 package=name,

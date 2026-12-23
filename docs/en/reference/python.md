@@ -89,8 +89,9 @@ same failure historically raised (`FileNotFoundError` / `ValueError` /
 
 **Strict by default.** Programmatic constructors (`Agent.build`,
 `Agent.from_path`, `Terrarium.add_creature`, `Terrarium.apply_recipe`)
-take `strict: bool = True`: an unresolvable LLM, unknown tool, or
-broken plugin raises instead of degrading silently. Interactive
+take `strict: bool = True`: an unresolvable LLM, unknown tool, broken
+plugin, or a trigger or sub-agent entry that cannot be loaded raises
+instead of degrading silently. Interactive
 frontends pass `strict=False`. `Agent.run` / `Creature.run` raise
 `TurnError` / `TurnTimeoutError` on failure unless you pass
 `raise_on_error=False`.
@@ -159,6 +160,8 @@ Runtime extension (each refreshes the live system prompt):
 
 Other runtime controls:
 
+- `agent.post_event(event) -> asyncio.Future | None`: queue a `TriggerEvent` at once, from any task of the agent's loop. The future ends with the turn that took the event; `None` when the agent takes no more events.
+- `agent.waiting_events -> list[dict]`: what waits for the running (or paused) agent, oldest first: `id`, `kind`, `from`, `channel`, `preview`, `editable`.
 - `await agent.inject_input(content, source="programmatic") -> bool`: push input without consuming output.
 - `agent.turn_input_ids -> tuple[str, ...]`: pending ids of the fresh user inputs the running turn has claimed, oldest first; an input folded mid-turn is listed from the moment it is claimed, even if it turns out empty. `()` when no turn is running. Reruns (regenerate / edit) and inputs without a string id are left out.
 - `agent.switch_model(profile_name) -> str` / `agent.llm_identifier() -> str`
@@ -304,17 +307,20 @@ graph.
 
 Construction:
 
-- `Terrarium(*, pwd=None, session_dir=None)`: bare engine.
+- `Terrarium(*, pwd=None, session_dir=None, data_dir=None)`: bare engine.
+  `data_dir` is where plugins of its creatures keep files that outlive a
+  session; without it they use the config directory.
   `session_dir` turns on **autosession**: every new graph automatically
   gets a `<session_dir>/<graph_id>.kohakutr` store (merge / split
   children land there too).
 - `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`:
   engine with a recipe applied (`TerrariumConfig` or YAML path / `@pkg` ref).
-- `await Terrarium.resume(store, *, pwd=None, llm=None) -> Terrarium`:
+- `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`:
   fresh engine + adopt a saved session (`SessionStore` or path;
-  `llm` is a selector string override).
-- `await Terrarium.with_creature(config, *, pwd=None) -> tuple[Terrarium, Creature]`:
-  engine + one creature in one call.
+  `llm` is a selector string override). `io` as in `add_creature`; the
+  default leaves out the saved config's input.
+- `await Terrarium.with_creature(config, *, pwd=None, io=None) -> tuple[Terrarium, Creature]`:
+  engine + one creature in one call; `io` as in `add_creature`.
 - `async with Terrarium() as engine: ...`: `__aexit__` calls `shutdown()`.
 
 Creature CRUD:
@@ -532,7 +538,7 @@ Persistence is an engine feature, with no manual `SessionStore` +
 - `engine.add_creature(..., session="runs/x.kohakutr")`: per-creature
   store (path | `True` | `False` | `SessionStore` | `None`).
 - `engine.apply_recipe(..., session=...)`: one store for the recipe graph.
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`:
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`:
   fresh engine from a saved session.
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None) -> str`:
   resume into a running engine.
@@ -692,14 +698,16 @@ plain callables. Exports: `agent`, `factory`, `AgentRunnable`,
 
 Agent wrappers:
 
-- `await agent(config, *, engine=None, pwd=None, llm=None) -> AgentRunnable`:
+- `await agent(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentRunnable`:
   persistent agent (conversation accumulates across calls); async
   context manager. `config` is an `AgentConfig`, a path, or an
-  `@pkg/...` ref; `llm` follows the standard selector grammar. With
+  `@pkg/...` ref; `llm` follows the standard selector grammar. `io` is
+  that of `Agent.build`, with `"none"` as default: a piece of a pipeline
+  does not read the keyboard. With
   `engine=None` a private `Terrarium` is created and torn down with the
   runnable; pass a shared engine to amortize startup (closing then only
   removes the creature).
-- `factory(config, *, engine=None, pwd=None, llm=None) -> AgentFactory`:
+- `factory(config, *, engine=None, pwd=None, llm=None, io="none") -> AgentFactory`:
   ephemeral. A fresh agent per call, destroyed after.
 
 Operators (all return a `BaseRunnable`):

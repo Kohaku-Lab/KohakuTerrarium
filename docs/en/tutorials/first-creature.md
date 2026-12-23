@@ -99,7 +99,7 @@ kt resume --last
 ```
 
 This picks up the most recent session. You are back in the same
-conversation with the same scratchpad, tool history, and model. Exit
+conversation with the same memory, tool history, and model. Exit
 again when you are done.
 
 ## Step 5: Fork the creature into a local folder

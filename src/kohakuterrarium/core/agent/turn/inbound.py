@@ -1,8 +1,8 @@
 """Session records of what reaches an agent from someone other than its user.
 
 Messages of other creatures, channel messages, timers and Drive wakes each get
-one ``inbound_message`` event with the exact text the model reads, so a
-conversation rebuilt from the log holds them.
+one ``inbound_message`` event with the exact text the model reads and the notice
+clients draw, so both a rebuilt conversation and a reloaded chat hold them.
 """
 
 from typing import Any
@@ -47,28 +47,38 @@ def inbound_payload(event: TriggerEvent, content: Any) -> dict[str, Any]:
         "source_event_type": context.get("source_event_type"),
         "channel": context.get("channel"),
     }
-    return {
+    record = {
         key: value if key == "content" else str(value)
         for key, value in payload.items()
         if value
     }
+    if event.notice is not None:
+        record["notice"] = {
+            "activity": event.notice.activity,
+            "detail": event.notice.detail,
+            **event.notice.metadata,
+        }
+        if record["notice"].get("content") == content:
+            del record["notice"]["content"]
+    return record
 
 
-async def record_inbound(agent: Any, event: TriggerEvent, content: Any = None) -> None:
+async def record_inbound(agent: Any, event: TriggerEvent, content: Any = None) -> bool:
     """Append ``event`` to the agent's log at the turn it was taken into.
 
-    ``content`` is the text the model reads when it is already made.
+    ``content`` is the text the model reads when it is already made. Returns
+    whether the log holds the event now.
     """
     store = getattr(agent, "session_store", None)
     if store is None:
-        return
+        return False
     try:
         if content is None:
             content = format_events_for_context([event])
         if isinstance(content, list):
             content = content_parts_to_dicts(content)
         if not content:
-            return
+            return False
         turn_index, branch_id, path = output_turn(agent)
         if not turn_index or not branch_id:
             # Like the rest of what happens before the first user message.
@@ -82,6 +92,7 @@ async def record_inbound(agent: Any, event: TriggerEvent, content: Any = None) -
             branch_id=branch_id,
             parent_branch_path=[tuple(pair) for pair in path or ()],
         )
+        return True
     except Exception as exc:
         logger.warning(
             "Inbound message was not recorded",
@@ -89,6 +100,7 @@ async def record_inbound(agent: Any, event: TriggerEvent, content: Any = None) -
             error=str(exc),
             exc_info=True,
         )
+        return False
 
 
 def carry_inbound(
@@ -120,6 +132,7 @@ def carry_inbound(
                         "from",
                         "source_event_type",
                         "channel",
+                        "notice",
                     )
                     if key in event
                 },

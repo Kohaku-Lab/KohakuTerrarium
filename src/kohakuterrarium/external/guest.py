@@ -1,0 +1,94 @@
+"""``GuestCreature``: the seat of an agent that runs outside KT and visits a graph.
+
+It has no reasoning loop. What reaches it is handed to ``on_direct`` and wakes
+whoever waits for it; what its agent says goes out as this creature's own text.
+"""
+
+import asyncio
+import time
+from collections.abc import Callable
+from typing import Any
+
+from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.external.assembly import ExternalCreature
+from kohakuterrarium.external.types import ExternalInput
+
+#: Event type of what the outside agent says through its seat.
+GUEST_SAYS = "guest_says"
+#: ``context["to"]`` of a message addressed to the person in the session.
+TO_USER = "user"
+
+
+def guest_says(text: str, to: str = TO_USER) -> TriggerEvent:
+    """One message of the outside agent, shown as a turn of its own."""
+    return TriggerEvent(
+        type=GUEST_SAYS, content=text, context={"to": to}, stackable=False
+    )
+
+
+class GuestCreature(ExternalCreature):
+    """A creature whose agent sits outside KT and comes and goes like a user."""
+
+    interfaces = frozenset({"converse", "tools", "triggers"})
+    is_guest = True
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self.on_direct: Callable[[ExternalInput], None] | None = None
+        # Set by the engine side of the seat (``terrarium/guest``).
+        self.record: Any = None
+        self.known_channels: set[str] = set()
+        self.watcher: asyncio.Task | None = None
+        self.left = False
+        self._arrived = asyncio.Event()
+        self._waiting = 0
+        self.last_seen = time.time()
+        super().__init__(*args, **kwargs)
+
+    async def run_turn(self, inputs: list[ExternalInput]) -> None:
+        for item in inputs:
+            if item.kind == GUEST_SAYS:
+                await self.host.emit_text(item.text)
+            elif self.on_direct is not None:
+                self.on_direct(item)
+        self.announce()
+
+    async def _emit_output_wiring(
+        self, trigger_event: TriggerEvent, *, publish_content: bool = True
+    ) -> None:
+        """Only what the guest tells everyone travels on its output wires."""
+        context = trigger_event.context or {}
+        if trigger_event.type == GUEST_SAYS and context.get("to") == TO_USER:
+            await super()._emit_output_wiring(
+                trigger_event, publish_content=publish_content
+            )
+
+    def announce(self) -> None:
+        """Wake every waiter: something new can be read."""
+        self._arrived.set()
+        self._arrived = asyncio.Event()
+
+    @property
+    def arrival(self) -> asyncio.Event:
+        """Set at the next arrival; take it before reading what is there."""
+        return self._arrived
+
+    def seen(self) -> None:
+        """Record contact from the outside agent."""
+        self.last_seen = time.time()
+
+    def begin_wait(self) -> None:
+        self._waiting += 1
+        self.seen()
+
+    def end_wait(self) -> None:
+        self._waiting -= 1
+        self.seen()
+
+    @property
+    def idle_for(self) -> float:
+        """Seconds without contact; 0 while the agent waits for messages."""
+        return 0.0 if self._waiting else max(0.0, time.time() - self.last_seen)
+
+    def presence(self) -> dict[str, Any]:
+        """What is known about the outside agent: last contact, and if it waits."""
+        return {"last_seen": self.last_seen, "waiting": self._waiting > 0}

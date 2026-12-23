@@ -1,5 +1,7 @@
 import { snapshotContent } from "./contentSnapshot.js"
+import { fitPicture } from "./pictureFit.js"
 
+// What one message carries itself; files beyond it are saved in the working folder.
 const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
@@ -24,6 +26,7 @@ function partName(part) {
 }
 
 export function formatBytes(bytes) {
+  if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(1) + " GB"
   if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + " MB"
   if (bytes >= 1024) return (bytes / 1024).toFixed(1) + " KB"
   return bytes + " B"
@@ -115,10 +118,17 @@ export function contentToEditableDraft(content) {
   }
 }
 
-export async function buildEditedMessageParts(sourceContent, draftText, attachments = []) {
+/** `options` as for `buildMessageParts`. */
+export async function buildEditedMessageParts(
+  sourceContent,
+  draftText,
+  attachments = [],
+  options = {},
+) {
   if (typeof sourceContent === "string" || !Array.isArray(sourceContent)) {
-    return buildMessageParts(draftText, attachments)
+    return buildMessageParts(draftText, attachments, options)
   }
+  const toPart = partBuilder(options)
 
   const textParts = []
   sourceContent.forEach((part, originalIndex) => {
@@ -161,7 +171,7 @@ export async function buildEditedMessageParts(sourceContent, draftText, attachme
       if (replacement.existingPart && !replacement.file) {
         nextPart = clonePart(replacement.existingPart)
       } else {
-        nextPart = await attachmentToPart(replacement)
+        nextPart = await toPart(replacement)
       }
       if (nextPart?.type === "file") newFiles.push(originalIndex)
       parts.push(nextPart)
@@ -170,7 +180,7 @@ export async function buildEditedMessageParts(sourceContent, draftText, attachme
     parts.push(clonePart(part))
   }
   for (const attachment of appended) {
-    const part = await attachmentToPart(attachment)
+    const part = await toPart(attachment)
     if (part?.type === "file") newFiles.push(Symbol("new file"))
     parts.push(part)
   }
@@ -266,8 +276,8 @@ export function detectAttachmentKind(file) {
 }
 
 export function validateAttachment(file, kind = detectAttachmentKind(file), options = {}) {
-  const maxAttachmentBytes = options.maxAttachmentBytes ?? MAX_ATTACHMENT_BYTES
-  const maxImageBytes = options.maxImageBytes ?? MAX_IMAGE_BYTES
+  const maxAttachmentBytes = options.maxAttachmentBytes ?? Infinity
+  const maxImageBytes = options.maxImageBytes ?? Infinity
   const limit = kind === "image" ? maxImageBytes : maxAttachmentBytes
   if (file.size > limit) {
     return { code: "too-large", name: file.name, size: file.size, limit, kind }
@@ -296,13 +306,41 @@ export async function attachmentToPart(attachment) {
   return genericFileToPart(attachment.file)
 }
 
-export async function buildMessageParts(text, attachments = []) {
+function savedFilePart(file, path) {
+  const mime = file.type || "application/octet-stream"
+  return { type: "file", file: { name: file.name, mime, path } }
+}
+
+/** Turns the attachments of one message into parts, counting what it carries itself. */
+function partBuilder({ saveFile = null } = {}) {
+  let room = MAX_ATTACHMENT_BYTES
+  return async (attachment) => {
+    let { file, kind } = attachment
+    if (attachment.existingPart || !file) return attachmentToPart(attachment)
+    if (kind === "image") {
+      const limit = Math.min(room, MAX_IMAGE_BYTES)
+      if (file.size > limit) file = await fitPicture(file, limit)
+      if (file.size > limit) kind = "file"
+    }
+    if (saveFile && file.size > room) return savedFilePart(file, await saveFile(file))
+    room -= file.size
+    return attachmentToPart({ ...attachment, file, kind })
+  }
+}
+
+/**
+ * The parts of a message. Images over 5 MB are made smaller. `saveFile(file)` stores a
+ * file the message cannot carry and resolves to its path; without it every file goes
+ * into the message.
+ */
+export async function buildMessageParts(text, attachments = [], options = {}) {
+  const toPart = partBuilder(options)
   const parts = []
   if (typeof text === "string" && text.trim()) {
     parts.push({ type: "text", text })
   }
   for (const attachment of attachments) {
-    parts.push(await attachmentToPart(attachment))
+    parts.push(await toPart(attachment))
   }
   return parts
 }

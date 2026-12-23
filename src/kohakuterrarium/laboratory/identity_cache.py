@@ -11,6 +11,7 @@ import weakref
 from typing import Any
 
 from kohakuterrarium.laboratory.protocols import LabSender
+from kohakuterrarium.llm.profiles import changes
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     local_backend_key,
@@ -187,6 +188,7 @@ class IdentityCache:
         when set restricts the drop to one entry; otherwise the whole
         kind is cleared.
         """
+        changes.note()
         if kind == "all":
             self._keys.clear()
             self._profiles.clear()
@@ -233,6 +235,7 @@ class IdentityCache:
                 return entry.value
             value = await fetcher(key)
             cache[key] = _Entry(value, time.monotonic() + ttl)
+            changes.note()
             return value
 
     async def _fetch_api_key(self, provider: str) -> str:

@@ -211,6 +211,24 @@ describe("graph model", () => {
     expect(predictChannelRemoval(linear, channelNodeId("g", "y"))).toEqual([["a", "b"], ["c"]])
   })
 
+  it("expects no split from an agent outside KT, and no link through it", () => {
+    const visited = buildGraphModel({
+      graphs: [
+        {
+          graph_id: "g",
+          channels: [{ name: "x" }, { name: "y" }],
+          creatures: [
+            creature("a", { send_channels: ["x"] }),
+            creature("b", { listen_channels: ["y"] }),
+            creature("claude", { send_channels: ["x", "y"], guest: { waiting: false } }),
+          ],
+        },
+      ],
+    })
+    expect(predictRemoval(visited, "claude")).toEqual([])
+    expect(predictChannelRemoval(visited, channelNodeId("g", "x"))).toEqual([["a"], ["b"]])
+  })
+
   it("hides direct creature channels but still counts them as links for split prediction", () => {
     const direct = buildGraphModel({
       graphs: [

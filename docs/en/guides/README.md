@@ -30,6 +30,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Plugins](plugins.md): lifecycle hooks and prompt contributions.
 - [Sub-agents](sub-agents.md): builtin and inline specialists, runtime budget plugins, and auto-compaction.
 - [External creatures](external-creatures.md): run an external agent harness as a creature; interfaces, host services, backend binding.
+- [Symbionts](symbionts.md): invite Claude Code, Codex or another agent outside KT into a session with `kt-link`.
 - [Custom Modules](custom-modules.md): writing tools, inputs, outputs, triggers, sub-agents.
 - [MCP](mcp.md): registering MCP servers per-agent or globally.
 - [MCP server](mcp-server.md): expose KT tools and local delegation to external MCP clients.

@@ -4,13 +4,17 @@ import warnings
 
 import pytest
 
+from kohakuterrarium.core.conversation.continuation import persist_branch_view
+from kohakuterrarium.session.resume.async_flow import resume_agent_async
 from kohakuterrarium.session.resume.images import (
     MissingResumeImagesError,
     MissingResumeImagesWarning,
     apply_resume_image_policy,
     inspect_resume_images,
 )
+from kohakuterrarium.session.resume.resume import SavedConversation
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 def image_part(url):
@@ -151,3 +155,103 @@ def test_unfinished_turn_is_reported_but_protected(saved, tmp_path):
     with pytest.raises(MissingResumeImagesError):
         apply_resume_image_policy(path, "error", confirmation=report.confirmation)
     assert inspect_resume_images(path) == report
+
+
+@pytest.fixture
+def resumable(saved, tmp_path):
+    """The saved session with a creature to rebuild, a second turn and one image."""
+    path, original = saved
+    config = tmp_path / "creature"
+    config.mkdir()
+    (config / "config.yaml").write_text(
+        "name: alice\nsystem_prompt: test\ninput: {type: none}\n"
+        "output: {type: stdout}\n"
+    )
+    (path.with_suffix(".artifacts") / "tool_outputs").mkdir(parents=True)
+    (path.with_suffix(".artifacts") / "tool_outputs" / "gone.png").write_bytes(b"there")
+    store = SessionStore(path)
+    try:
+        store.meta["config_path"] = str(config)
+        write_turn(store, "later", 2)
+    finally:
+        store.close(update_status=False)
+    return path, original
+
+
+def count_log_reads(monkeypatch):
+    reads = []
+    whole = SessionStore.get_events
+
+    def counted(self, agent, since_event_id=None):
+        reads.append(agent)
+        return whole(self, agent, since_event_id)
+
+    monkeypatch.setattr(SessionStore, "get_events", counted)
+    return reads
+
+
+async def resumed_parts(path, **kwargs):
+    """The image turn's parts, as the resumed creature has them."""
+    agent, store = await resume_agent_async(path, llm=ScriptedLLM(["x"]), **kwargs)
+    try:
+        messages = agent.controller.conversation.to_messages()
+        assert [m["content"] for m in messages if m["role"] == "user"][1:] == ["later"]
+        return next(m["content"] for m in messages if m["role"] == "user")
+    finally:
+        store.close(update_status=False)
+
+
+@pytest.mark.parametrize("policy", ["ignore", "warn", "error"])
+async def test_resume_reads_the_log_once(resumable, monkeypatch, policy):
+    path, original = resumable
+    original.write_bytes(b"there")
+    reads = count_log_reads(monkeypatch)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", MissingResumeImagesWarning)
+        parts = await resumed_parts(path, missing_images=policy)
+    assert [part["type"] for part in parts] == ["image_url", "image_url"]
+    assert reads == ["alice"]
+
+
+async def test_a_missing_image_is_reported_by_the_one_read(resumable, monkeypatch):
+    path, original = resumable
+    expected = inspect_resume_images(path)
+    assert [issue.image.url for issue in expected.issues] == [original.as_uri()]
+    reads = count_log_reads(monkeypatch)
+    with pytest.warns(MissingResumeImagesWarning) as warned:
+        parts = await resumed_parts(path)
+    assert warned[0].message.report == expected
+    assert parts[0] == image_part(original.as_uri())
+    assert reads == ["alice"]
+    reads.clear()
+    with pytest.raises(MissingResumeImagesError) as refused:
+        await resumed_parts(path, missing_images="error")
+    assert refused.value.report == expected
+    assert reads == ["alice"]
+
+
+async def test_a_confirmed_repair_reaches_the_resumed_conversation(resumable):
+    path, _ = resumable
+    parts = await resumed_parts(
+        path,
+        missing_images="error",
+        image_repair_confirmation=inspect_resume_images(path).confirmation,
+    )
+    assert "Historical image unavailable" in parts[0]["text"]
+    assert parts[1]["type"] == "image_url"
+
+
+@pytest.mark.parametrize("change", ["event", "view"])
+def test_a_reading_is_dropped_once_the_store_moved_on(saved, change):
+    store = SessionStore(saved[0])
+    try:
+        reading = SavedConversation(store, "alice")
+        assert len(reading.final_messages()) == 1
+        assert reading.is_current()
+        if change == "event":
+            write_turn(store, "later", 2)
+        else:
+            persist_branch_view(store, "alice", {1: 1})
+        assert not reading.is_current()
+    finally:
+        store.close(update_status=False)

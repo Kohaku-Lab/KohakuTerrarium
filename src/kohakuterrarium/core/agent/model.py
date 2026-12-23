@@ -3,6 +3,7 @@
 Provide model switching and canonical LLM identifiers for agents.
 """
 
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -17,17 +18,30 @@ from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.external.access import check_model_selection
+from kohakuterrarium.llm.base import fork_llm
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
-from kohakuterrarium.llm.profiles import login_consent
+from kohakuterrarium.llm.profiles import changes, login_consent
+from kohakuterrarium.llm.profiles.background import (
+    BackgroundModel,
+    least_reasoning,
+    runs_in_parallel,
+    small_preset,
+)
+from kohakuterrarium.llm.profiles.resolve import (
+    _get_preset_definition as get_preset_definition,
+)
 from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     provider_available,
     resolve_controller_llm,
 )
+from kohakuterrarium.llm.profiles.types import ModelIdentity, model_identity_for
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+_NO_MODEL_SECONDS = 10.0
 
 
 class AgentModelMixin:
@@ -43,6 +57,8 @@ class AgentModelMixin:
     session_store: Any
     _llm_selector: str | None
     _llm_identifier: str
+    # While no model is found: the count of changes then, and when to look again.
+    _no_model: tuple[int, float] | None = None
 
     def _init_model_state(self, llm: Any) -> None:
         # A chat without a SessionStore still owns one routing ID across switches.
@@ -54,6 +70,7 @@ class AgentModelMixin:
         self._llm_selector = llm if isinstance(llm, str) else None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
         self._llm_identifier = ""
+        self._no_model = None
 
     def _bind_model_session(self, provider: Any) -> str:
         """Bind the main provider to this chat, including after a model switch."""
@@ -137,6 +154,7 @@ class AgentModelMixin:
             self.llm.reason = str(exc)
             return
         self._llm_identifier = ""
+        self._no_model = None
         identifier = self.llm_identifier()
         self._adopt_llm(new_llm, identifier)
         self._announce_llm(identifier)
@@ -202,6 +220,60 @@ class AgentModelMixin:
             },
         )
 
+    def background_model(self, selector: str = "") -> BackgroundModel | None:
+        """A new model for work beside this agent.
+
+        ``selector`` is the user's choice, and raises when it cannot be built.
+        Without one it is the small model of the agent's provider, else the agent's
+        own with the least reasoning, or ``None`` when neither can be built.
+        """
+        if selector:
+            llm = create_llm_from_profile_name(selector)
+            provider = model_identity_for(llm).provider or selector.partition("/")[0]
+            parallel = runs_in_parallel(provider)
+            return BackgroundModel(llm, selector, is_own=False, parallel=parallel)
+        own = model_identity_for(self.llm)
+        selector = small_preset(own)
+        if selector and selector != f"{own.provider}/{own.preset}":
+            try:
+                llm = create_llm_from_profile_name(selector)
+                parallel = runs_in_parallel(own.provider)
+                return BackgroundModel(llm, selector, is_own=False, parallel=parallel)
+            except Exception as exc:
+                logger.warning(
+                    "Small model unusable; background work runs on the agent's own",
+                    agent_name=self.config.name,
+                    selector=selector,
+                    error=str(exc),
+                )
+        return self._own_background_model(own)
+
+    def _own_background_model(self, own: ModelIdentity) -> BackgroundModel | None:
+        """The agent's own model as an instance of its own."""
+        parallel = runs_in_parallel(own.provider)
+        preset = (
+            get_preset_definition(own.preset, own.provider)
+            if own.preset and own.provider
+            else None
+        )
+        if preset is not None:
+            chosen = least_reasoning(preset, dict(own.selected_variations or {}))
+            options = ",".join(f"{group}={name}" for group, name in chosen.items())
+            selector = f"{own.provider}/{own.preset}" + (
+                f"@{options}" if options else ""
+            )
+            try:
+                llm = create_llm_from_profile_name(selector)
+                return BackgroundModel(llm, selector, is_own=True, parallel=parallel)
+            except Exception as exc:
+                logger.debug("Own model not rebuilt", selector=selector, error=str(exc))
+        if isinstance(self.llm, DeferredLLMProvider):
+            return None
+        llm = fork_llm(self.llm)
+        if llm is self.llm:
+            return None
+        return BackgroundModel(llm, own.model or "", is_own=True, parallel=parallel)
+
     def llm_identifier(self) -> str:
         """Return the canonical ``provider/name[@variations]`` for the
         currently-bound LLM profile.
@@ -210,10 +282,16 @@ class AgentModelMixin:
         agent goes through the bootstrap path instead, so first access
         resolves from config and caches the result — the banner,
         ``/model`` command, and frontend pill all see the identifier
-        the user can paste back into ``/model``.
+        the user can paste back into ``/model``. Empty while no model is
+        found; that is looked up again after a change of a key, login or
+        profile, and every ``_NO_MODEL_SECONDS`` for changes made elsewhere.
         """
         if self._llm_identifier:
             return self._llm_identifier
+        seen = changes.count()
+        if self._no_model and self._no_model[0] == seen:
+            if time.monotonic() < self._no_model[1]:
+                return ""
         controller_data: dict[str, Any] = {
             "llm": self._llm_selector or self.config.llm_profile or None,
             "model": self.config.model,
@@ -226,4 +304,6 @@ class AgentModelMixin:
             self._llm_identifier = getattr(self.llm, "model", "")
         else:
             self._llm_identifier = profile_to_identifier(profile)
+        if not self._llm_identifier:
+            self._no_model = (seen, time.monotonic() + _NO_MODEL_SECONDS)
         return self._llm_identifier

@@ -1,5 +1,6 @@
 """Expose a Terrarium engine through the ``terrarium.runtime`` namespace."""
 
+import asyncio
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,7 @@ from typing import Any
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.adapters.terrarium.runtime_drive import (
     handle_drive_request,
     is_drive_verb,
@@ -29,8 +31,11 @@ from kohakuterrarium.terrarium.creature.ops import (
     agent_execute_command,
 )
 from kohakuterrarium.terrarium.graph.identity import GraphIdentityError
+from kohakuterrarium.terrarium.config import load_terrarium_config
+from kohakuterrarium.terrarium.recipe.models import recipe_models
 from kohakuterrarium.terrarium.recipe.discard import discard_recipe_graph_shielded
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.pearls import pack_pearl_content
 from kohakuterrarium.terrarium.service.service import (
@@ -49,7 +54,7 @@ from kohakuterrarium.terrarium.service.wire import (
     unpack_content,
     unpack_creature_build_input,
 )
-from kohakuterrarium.terrarium.service.limited import received
+from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
 
@@ -88,6 +93,7 @@ class TerrariumRuntimeAdapter:
         # Workers prewarm remote identity before constructing LLM providers.
         self._identity_cache = identity_cache
         self._service: LocalTerrariumService | None = None
+        self._seen = SeenMessages()
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         logger.info(
             "lab adapter registered",
@@ -132,6 +138,24 @@ class TerrariumRuntimeAdapter:
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.runtime handler failed: %s", msg.type)
             return {"error": {"kind": "engine", "message": str(e)}}
+
+    async def _send_channel_message(
+        self, service: LocalTerrariumService, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Send a user's message to a channel; one that comes again counts once."""
+        message_id = body.get("message_id") or ""
+        key = (body["graph_id"], body["name"], message_id)
+        if message_id and key in self._seen:
+            return SentToChannel(message_id).to_dict()
+        with self._seen.taking(key):
+            sent = await service.send_channel_message(
+                body["graph_id"],
+                body["name"],
+                unpack_content(body["content"]),
+                sender=body.get("sender", "human"),
+                message_id=message_id,
+            )
+        return sent.to_dict()
 
     def _require_hosted(self, creature_id: str):
         """Look up the creature on this engine or raise :class:`_NotHostedHere`."""
@@ -187,6 +211,18 @@ class TerrariumRuntimeAdapter:
                 prov = model.split("/", 1)[0]
         if prov:
             await cache.prefetch_for_provider(prov)
+
+    async def _prepare_recipe(self, recipe_path: str, llm: str | None) -> None:
+        """Get what the models of a recipe need from the controller, if it has it."""
+        if self._identity_cache is None:
+            return
+        try:
+            recipe = await asyncio.to_thread(load_terrarium_config, recipe_path)
+        except Exception:  # applying the recipe reports it
+            return
+        models = await asyncio.to_thread(recipe_models, recipe) or ()
+        for selector in dict.fromkeys([*models, llm or ""]):
+            await self.prepare_model(selector)
 
     async def prepare_model(self, selector: str) -> None:
         """Get what building a model needs from the controller, if it has it."""
@@ -318,7 +354,6 @@ class TerrariumRuntimeAdapter:
                 llm = msg.body.get("llm")
                 if llm is not None and not isinstance(llm, str):
                     raise ValueError("llm must be a selector string")
-                await self._prewarm_profile_by_selector(llm or "")
                 recipe_path = str(msg.body.get("recipe_path") or "")
                 if not recipe_path:
                     raise ValueError("recipe_path is required")
@@ -329,6 +364,7 @@ class TerrariumRuntimeAdapter:
                 persist = msg.body.get("persist", False)
                 if not isinstance(persist, bool):
                     raise ValueError("persist must be a boolean")
+                await self._prepare_recipe(recipe_path, llm)
                 ids = self._engine._recipe_identities
                 with ids.avoiding(msg.body.get("taken_ids", [])):
                     graph = await self._engine.apply_recipe(
@@ -462,13 +498,7 @@ class TerrariumRuntimeAdapter:
                 return {"messages": history}
 
             case "send_channel_message":
-                sent = await service.send_channel_message(
-                    msg.body["graph_id"],
-                    msg.body["name"],
-                    unpack_content(msg.body["content"]),
-                    sender=msg.body.get("sender", "human"),
-                )
-                return sent.to_dict()
+                return await self._send_channel_message(service, msg.body)
 
             case "connect":
                 result = await self._engine.connect(
@@ -547,6 +577,12 @@ class TerrariumRuntimeAdapter:
                 if msg.type == "read_pearl_content":
                     return pack_pearl_content(result)
                 return result
+
+            case "seat_guest" | "guest_request":
+                body = without_caller(msg.body)
+                cid = body.pop("creature_id")
+                self._require_hosted(cid)
+                return await getattr(service, msg.type)(cid, **body)
 
             case "chat_history":
                 cid = msg.body["creature_id"]

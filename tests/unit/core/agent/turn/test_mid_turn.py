@@ -216,6 +216,13 @@ class TestFoldedMessageNotes:
                 e["content"] for e in events if e["type"] == "user_input_injected"
             ]
             assert injected == ["TASK B", "TASK C"]
+            typed = [e for e in events if e["type"].startswith("user_")]
+            assert {e["type"] for e in typed} == {
+                "user_input",
+                "user_message",
+                "user_input_injected",
+            }
+            assert all(e["source"] for e in typed)
             assert "while you were working" not in repr(events)
             assert "[User message" not in repr(events)
         finally:

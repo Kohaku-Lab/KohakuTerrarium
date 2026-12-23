@@ -3,6 +3,7 @@
 from types import SimpleNamespace
 
 import kohakuterrarium.builtins.ktui.palette.sources as sources
+from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 
 PRESETS = [
@@ -29,9 +30,7 @@ def _shell(mode="fullscreen"):
         creature = SimpleNamespace(creature_id=f"id-{name}", graph_id="g")
         return SimpleNamespace(view=view, agent=agent, creature=creature)
 
-    job = SimpleNamespace(
-        job_id="j1", name="bash", kind="tool", background=False, started=0.0
-    )
+    job = Job("j1", "bash", kind="tool", started=0.0)
     entries = {"id-coder": entry("coder", job), "id-lead": entry("lead")}
     graph = SimpleNamespace(
         creature_ids=set(entries),
@@ -126,3 +125,13 @@ def test_a_source_that_fails_leaves_the_others():
     shell.models.listed = lambda entry: 1 / 0
     kinds = {e.kind for e in sources.entries(shell)}
     assert "plugin" in kinds and "model for coder" not in kinds
+
+
+def test_an_agent_outside_kt_says_whether_it_waits():
+    shell = _shell()
+    shell.entries["id-lead"].creature.guest = {"waiting": True, "last_seen": 0}
+    (lead,) = sources.creatures(shell)
+    assert (lead.icon, lead.about) == (
+        "◇",
+        "waits for messages · 2 new · outside KT",
+    )

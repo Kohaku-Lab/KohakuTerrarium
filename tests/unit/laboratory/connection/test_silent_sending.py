@@ -1,0 +1,218 @@
+"""What a user sends to a creature on a machine from which nothing comes any more."""
+
+import asyncio
+import time
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+
+import pytest
+from fastapi import WebSocketDisconnect
+
+from kohakuterrarium.api.app import _watch_membership
+from kohakuterrarium.api.routes.sessions_v2.topology import send_session_channel
+from kohakuterrarium.api.schemas import ChannelSend
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory._internal.client import RequestTimeoutError
+from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
+from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.studio.attach.io import attach_io
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(60)
+
+BEAT = 0.5
+
+
+class _Page:
+    """A browser page that is connected to a creature's chat."""
+
+    def __init__(self, service, info) -> None:
+        self.frames: list[dict] = []
+        self.closed_with = None
+        self._typed: asyncio.Queue = asyncio.Queue()
+        self._serving = asyncio.create_task(
+            attach_io(self, service, info.graph_id, info.creature_id)
+        )
+
+    async def send_json(self, frame) -> None:
+        self.frames.append(frame)
+
+    async def receive_json(self) -> dict:
+        frame = await self._typed.get()
+        if frame is None:
+            raise WebSocketDisconnect()
+        return frame
+
+    async def close(self, code=1000, reason="") -> None:
+        self.closed_with = code
+
+    def type(self, text: str, event_id: str) -> None:
+        self._typed.put_nowait({"type": "input", "content": text, "event_id": event_id})
+
+    def cancel(self, event_id: str) -> None:
+        self._typed.put_nowait({"type": "input_cancel", "event_id": event_id})
+
+    def of_type(self, kind: str) -> list[dict]:
+        return [frame for frame in self.frames if frame.get("type") == kind]
+
+    async def leave(self) -> None:
+        self._typed.put_nowait(None)
+        await asyncio.gather(self._serving, return_exceptions=True)
+
+
+@asynccontextmanager
+async def _creature_far_away(monkeypatch):
+    """A creature with a channel on ``w1``, reached over a line that can go dead."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with laboratory(beat=BEAT) as (host,), Wire(host) as wire:
+        service = MultiNodeTerrariumService(host=host)
+        watching = asyncio.create_task(_watch_membership(host, service))
+        await asyncio.sleep(0)
+        worker = await join(host, "w1", over=wire)
+        engine = Terrarium()
+        TerrariumRuntimeAdapter(engine, worker)
+        TerrariumNodeAdapter(engine, worker)
+        await wait_until(lambda: service.connected_nodes() == ("w1",))
+        info = await service.add_creature(AgentConfig(name="alice"), on_node="w1")
+        await service.add_channel(info.graph_id, "news")
+
+        def heard() -> list[str]:
+            history = engine.get_creature(info.creature_id).agent.conversation_history
+            return [m["content"] for m in history if m["role"] == "user"]
+
+        async def come_back() -> None:
+            wire.cut()
+            await wait_until(lambda: service.connected_nodes() == ())
+            wire.repair()
+            await wait_until(lambda: service.connected_nodes() == ("w1",))
+
+        try:
+            yield SimpleNamespace(
+                host=host,
+                wire=wire,
+                service=service,
+                info=info,
+                heard=heard,
+                come_back=come_back,
+                news=engine._environments[info.graph_id].shared_channels.get("news"),
+            )
+        finally:
+            await service.shutdown()
+            watching.cancel()
+            await worker.stop()
+            await engine.shutdown()
+
+
+async def test_a_channel_message_waits_for_a_silent_machine(monkeypatch):
+    async with _creature_far_away(monkeypatch) as far:
+
+        async def send(text):
+            began = time.monotonic()
+            request = ChannelSend(content=text)
+            answer = await send_session_channel(
+                far.info.graph_id, "news", request, far.service
+            )
+            assert time.monotonic() - began < 3
+            assert answer.pop("status") == "sent"
+            return answer
+
+        def there():
+            return [(m.content, m.message_id) for m in far.news.history]
+
+        one = await send("one")
+        assert there() == [("one", one["message_id"])]
+
+        # It arrives, but its confirmation does not.
+        far.wire.mute_worker()
+        two = await send("two")
+        assert two.pop("held_for") == ["w1"]
+        far.wire.go_dead()
+        three = await send("three")
+        assert three.pop("held_for") == ["w1"]
+
+        await far.come_back()
+        await wait_until(lambda: len(far.news.history) >= 3, timeout=15)
+        four = await send("four")
+        assert there() == [
+            ("one", one["message_id"]),
+            ("two", two["message_id"]),
+            ("three", three["message_id"]),
+            ("four", four["message_id"]),
+        ]
+        with pytest.raises(Exception, match="not found") as failure:
+            await send_session_channel(
+                far.info.graph_id, "olds", ChannelSend(content="x"), far.service
+            )
+        assert failure.value.status_code == 400
+
+
+async def test_an_older_machine_gets_a_channel_message_only_once(monkeypatch):
+    async with _creature_far_away(monkeypatch) as far:
+        far.host._clients["w1"].lab_version = "1.0"
+        far.service._remotes["w1"]._timeout = 2.0
+        far.wire.mute_worker()
+        with pytest.raises(RequestTimeoutError):
+            await far.service.send_channel_message(far.info.graph_id, "news", "one")
+        await far.come_back()
+        await asyncio.sleep(1)
+        assert len(far.news.history) <= 1
+
+
+async def test_what_is_typed_waits_for_a_silent_machine(monkeypatch):
+    async with _creature_far_away(monkeypatch) as far:
+        page = _Page(far.service, far.info)
+        page.type("one", "e1")
+        await wait_until(lambda: page.of_type("idle"), timeout=10)
+        assert far.heard() == ["one"]
+
+        far.wire.mute_worker()
+        page.type("two", "e2")
+        await wait_until(lambda: "two" in far.heard(), timeout=5)
+        far.wire.go_dead()
+        page.type("three", "e3")
+        page.type("never", "e4")
+        page.cancel("e4")
+        await wait_until(lambda: len(page.of_type("input_waits")) == 2, timeout=4)
+        waits = page.of_type("input_waits")
+        assert [(one["event_id"], one["machine"]) for one in waits] == [
+            ("e2", "w1"),
+            ("e3", "w1"),
+        ]
+        await far.come_back()
+        await wait_until(lambda: page.closed_with is not None)
+        assert page.closed_with == 1012
+
+        page = _Page(far.service, far.info)
+        page.type("four", "e5")
+        await wait_until(lambda: "four" in far.heard(), timeout=15)
+        assert far.heard() == ["one", "two", "three", "four"]
+        assert not any(
+            "confirm" in f or f["type"] == "input_taken" for f in page.frames
+        )
+        await page.leave()
+
+
+async def test_what_is_typed_arrives_although_the_page_is_closed(monkeypatch):
+    async with _creature_far_away(monkeypatch) as far:
+        page = _Page(far.service, far.info)
+        await wait_until(lambda: page.frames, timeout=5)
+        # Closed at once: it arrives over the chat or after it, never twice.
+        page.type("one", "e1")
+        await page.leave()
+        await wait_until(lambda: far.heard() == ["one"], timeout=5)
+
+        page = _Page(far.service, far.info)
+        await wait_until(lambda: page.frames, timeout=5)
+        far.wire.go_dead()
+        page.type("two", "e2")
+        await page.leave()
+        await far.come_back()
+        await wait_until(lambda: "two" in far.heard(), timeout=15)
+        await asyncio.sleep(0.5)
+        assert far.heard() == ["one", "two"]

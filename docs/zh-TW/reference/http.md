@@ -47,15 +47,28 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 | 路由 | 作用 |
 |---|---|
-| `GET /api/setup` | 設定畫面要顯示的內容。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
+| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
 | `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
 | `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | creature 改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的 creature 也生效。 |
-| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`。回傳 `{creature, folder, message}`。 |
+| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時接上的那隻。回傳 `{creature, folder, message}`。 |
+| `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
+| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
 | `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
 | `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
+
+## 開放了什麼
+
+**設定 → 檢查** 的清單；啟用帳戶時需要管理員角色或管理員權杖。不會因為清單裡的任何一項而拒絕什麼。
+
+| 路由 | |
+|---|---|
+| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
+| `POST /api/audit/ask` | `{node?}` 上的新工作階段，在 creature 改東西之前先詢問。 |
+| `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
+| `PUT /api/auth/admin/registration` | 誰能建立帳戶，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |
 
 ## Terrarium
 
@@ -425,6 +438,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 
 唯讀的已存歷程。`target` 要 URL-encode，接受 `"root"`、生物名稱、或 `"ch:<channel_name>"`。
 
+- Query：`shared_paths=true` 時每條分支路徑只傳送一次，放在 `history_page.branch_paths`；每一項是 `[kept, added]`，即前一項的前 `kept` 對再接上 `added`，事件用 `parent_branch_path_ref` 指出自己的路徑。
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
 
 ### `GET /api/sessions/{session_name}/search`
@@ -487,6 +501,12 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/modules/{module_type}/{name}/options`
 
 讀取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。沒有執行時選項的工具，其 `schema` 為空。
+
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
+
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。
+
+`PUT` 接受 `{"name", "text", "base"}` 並回傳筆記；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
 #### 由誰建立，以及生成上限
 
@@ -606,6 +626,10 @@ job 不存在時回傳 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一項；空的 `wake` 取消它的時間。 |
 | `GET /api/gems/{gem_id}/results` | 它告訴使用者的結果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 標記為已讀。 |
+| `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gem 的機器人：狀態、問題、地點、誰會被聽到。 |
+| `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
+| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
+| `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）；或忘掉這個地點。 |
 
 ---
 
@@ -627,7 +651,7 @@ job 不存在時回傳 404。
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | 指派/重新指派給一個圖成員（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | 取消指派（圖權限）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | 轉移所有權邊界（經稽核）。 |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel（通用轉換）。 |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | pause/resume/wait/block/cancel，或用 `active` 重新開始一個已取消的。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | 帶證據提議一次終態轉換（complete/fail）。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | 批准一個待定的終態提議。 |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | 追加一條進度觀測（僅追加）。 |
@@ -643,7 +667,9 @@ Body 與語義：
 - detail/回應形狀是 service 的 `DriveView` 序列化（record + assignment
   + 衍生的 `availability`/`durability` + 按 actor 限定的
   `allowed_actions`）。`pending_proposal_id` 是正在等待審批的終態
-  提案，沒有則為 null。
+  提案，沒有則為 null。`status_change` 是 `{"what", "by", "at"}`：什麼給了
+  Drive 目前的狀態（`resumed`、`restarted`、`paused`、`interrupted`、
+  `cancelled`……）、actor 與時間；較早寫下的記錄沒有它，為 null。
 - `propose` 在策略立即接受時回傳更新後的 detail，或在需要驗證器/另一個
   審批者定案時回傳 `{"proposal_id": ..., "target_status": ..., "pending": true}`——
   然後用那個 `proposal_id` 呼叫 `approve`。
@@ -676,6 +702,14 @@ Drive sidecar（`<name>.kohakutr.drives`）讀取而不 resume 它。列是遮�
 
 ## 檔案
 
+除 `browse` 外，這裡的每個端點都接受 query 參數 `node`：指已連線的哪一台機器的檔案。
+不帶時是本伺服器的檔案。另一台機器的上傳與下載會經由本伺服器串流傳輸。
+
+錯誤帶有 `{"code", "detail"}`：`outside`、`denied` → `403`；`missing`、`not_running` → `404`；
+`exists` → `409`；`remote`（那台機器上的 KohakuTerrarium 版本太舊）→ `409`；`too_large` → `413`；
+`binary` → `415`；`no_space` → `507`；`invalid`、`directory`、`not_a_folder` → `400`；`failed` → `500`。
+對帳戶未開放的路徑，有些會改為回傳[認證](../guides/authentication.md)中說明的 `403`。
+
 ### `GET /api/files/tree`
 
 巢狀檔案樹。
@@ -701,19 +735,25 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 參數：`path` (必填)、`session` 與 `creature` (選填，須一起提供)。
 - Response：`{"path", "content", "size", "modified", "language"}`。
-- 錯誤：binary 檔、權限不足 → `400`；不存在 → `404`。
 
 提供 `session` 與 `creature` 時，讀取範圍限於該 creature：`path` 可以相對於其工作目錄，
-也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）一律拒絕。
-creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶 `{"code", "detail"}`：
-`outside`、`denied` → `403`；`missing`、`not_running` → `404`；`remote`（creature 在另一台機器上）→ `409`；
-`too_large`（超過 2 MB）→ `413`；`binary` → `415`；`invalid`、`directory` → `400`。
+也可以是該工作階段的 artifact URL；範圍外的路徑（經由 `..`、連結、網路共用或 URL）以 `outside` 拒絕，
+超過 2 MB 的文字以 `too_large` 拒絕。creature 只在發出請求的使用者自己的 engine 中尋找，
+檔案在執行該 creature 的機器上讀取。
 
 ### `GET /api/files/raw`
 
-傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB。
+傳回檔案的原始位元組與 media type。Query 參數、範圍與錯誤同 `GET /api/files/read`，限定範圍時上限為 32 MB，
+帶 `download=true` 時沒有上限。
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
 限定範圍時 HTML 以 `text/plain` 傳回。
+
+### `GET /api/files/space`
+
+還能放下多大的檔案；`path` 可以尚不存在。
+
+- Query 參數：`path` (必填)。
+- Response：`{"free"}`，單位為位元組。
 
 ### `POST /api/files/write`
 
@@ -727,7 +767,10 @@ creature 只在發出請求的使用者自己的 engine 中尋找。錯誤會帶
 
 - Query 參數：`path` (必填)、`replace` (預設 `false`)。
 - Response：`{"success": true, "size"}`。
-- 錯誤：`path` 已存在且沒有設定 `replace` → `409`；超過 512 MB → `413`。
+- 帶 `session` 和 `creature` 時，檔案是訊息的附件，大小不限：`path` 是檔名，存進該生物工作目錄的
+  `attachments/`，在執行該生物的機器上，不會蓋掉同名檔案，回應裡的 `path` 是那裡的完整路徑。
+- 錯誤：`path` 已存在且沒有設定 `replace` → `409`。沒有大小限制；
+  磁碟寫滿時回傳 `507`，不留下任何部分檔案。
 
 ### `POST /api/files/rename`
 

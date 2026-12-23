@@ -18,6 +18,11 @@ from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveRecord
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
+from kohakuterrarium.terrarium.drive.tools.common import last_change
+from kohakuterrarium.terrarium.drive.tools.notice import (
+    note_running_again,
+    stopped_by_user,
+)
 from kohakuterrarium.terrarium.drive.tools.self_service import (
     _drive_error_result,
     _err,
@@ -78,6 +83,7 @@ async def _summary(call: _GroupDriveCall, record: DriveRecord) -> dict[str, Any]
         "kind": record.kind,
         "title": record.title,
         "status": record.status.value,
+        "last_change": last_change(call.gctx, record),
         "revision": record.revision,
         "scope_type": record.scope_type,
         "scope_id": record.scope_id,
@@ -117,7 +123,10 @@ class GroupDriveTool(BaseTool):
 
     @property
     def description(self) -> str:
-        return "Administer this graph's drives (create/list/assign/wake/retire/replay)"
+        return (
+            "Administer this graph's drives (create/list/assign/wake/retire/replay); "
+            "wake also runs a paused, blocked or cancelled one again"
+        )
 
     def get_parameters_schema(self) -> dict:
         return {
@@ -293,13 +302,16 @@ class GroupDriveTool(BaseTool):
         guard = await self._require_in_graph(call, drive_id)
         if guard is not None:
             return guard
+        stopped = stopped_by_user(await call.manager.repository.list_audit(drive_id))
         record = await call.manager.wake_drive(
             drive_id,
             actor=call.actor,
             expected_revision=_int_or_none(args.get("expected_revision")),
             is_privileged=True,
         )
-        return _ok(await _summary(call, record))
+        summary = await _summary(call, record)
+        summary["notice"] = await note_running_again(call.caller, record, stopped)
+        return _ok(summary)
 
     async def _retire(self, call: _GroupDriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id, rev, err = self._id_and_rev(args)

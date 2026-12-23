@@ -37,6 +37,16 @@ describe("lazy views", () => {
     expect(shown.text()).toBe("chat")
   })
 
+  it("draws nothing in place of a quiet view that cannot load", async () => {
+    partFailed.mockResolvedValue(true)
+    const broken = () => Promise.reject(new Error("gone"))
+    const loud = page(lazy.lazyView(broken))
+    const quiet = page(lazy.lazyView(broken, { quiet: true }))
+    await flushPromises()
+    expect(loud.text()).toBe("missing")
+    expect(quiet.text()).toBe("")
+  })
+
   it("draws a loaded view at once", async () => {
     const view = lazy.lazyView(async () => text("chat"))
     await lazy.loadView(view)

@@ -171,6 +171,7 @@ def install_package_spec(
                 "source_alias": entry.source_alias or None,
                 "pinned": requested is not None,
                 "version": version.tag,
+                "framework": version.framework or entry.framework,
             },
         )
     return install_package(
@@ -236,6 +237,17 @@ def can_update(root: Path) -> bool:
         return True
     spec = (_read_install_info(root) or {}).get("spec")
     return bool(spec) and marketplace.is_spec(spec)
+
+
+def untried_note(name: str) -> str:
+    """The note for an installed package whose author has not tried it with this KohakuTerrarium."""
+    root = get_package_root(name)
+    info = _read_install_info(root) if root is not None else None
+    if not info or not info.get("framework"):
+        return ""
+    return marketplace.untried_note(
+        name, info.get("version") or "it", info["framework"]
+    )
 
 
 def update_package(name: str, *, deps: str = "auto") -> str:
@@ -353,6 +365,7 @@ def _update_from_marketplace(
         source_alias=alias,
         pinned=False,
         version=version.tag,
+        framework=version.framework or entry.framework,
     )
     logger.info("Package updated", package=name, version=version.tag)
     return name
@@ -498,12 +511,14 @@ def _write_install_info(
     source_alias: str | None = None,
     pinned: bool = False,
     version: str | None = None,
+    framework: str | None = None,
 ) -> None:
     """Persist what the user asked for, not only what was resolved.
 
     ``pinned`` is true only when the spec named an explicit version. Every
     marketplace install resolves to a concrete ref, so ``ref`` alone cannot
-    distinguish "give me the newest" from "give me exactly this".
+    distinguish "give me the newest" from "give me exactly this". ``framework``
+    is the KohakuTerrarium range the author names for the version.
     """
     info_path = target / ".kt_install_info.json"
     payload = {
@@ -513,6 +528,7 @@ def _write_install_info(
         "source_alias": source_alias,
         "pinned": pinned,
         "version": version,
+        "framework": framework,
         "written": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     try:

@@ -17,7 +17,7 @@
     <div v-if="!empty" class="relative flex-1 min-h-[16px]" data-test="projects-tail-dropzone" @dragleave="dragLeaveTail" @dragover.stop="dragOverTail" @drop.stop="dropOnTail" />
 
     <FolderSheet v-if="isCompact && pickerOpen" :depth="1" :title="t('lab.rail.projects.add')" @close="pickerOpen = false" @pick="onFolder" />
-    <DirectoryPickerDialog v-else-if="!isCompact" v-model="pickerOpen" @pick="onPick" />
+    <DirectoryPicker v-else-if="!isCompact && pickerUsed" v-model="pickerOpen" @pick="onPick" />
     <NewSession v-if="newPwd !== null" :key="newPwd" :initial-pwd="newPwd" @close="newPwd = null" />
   </div>
 </template>
@@ -26,12 +26,13 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import DirectoryPickerDialog from "@/components/common/DirectoryPickerDialog.vue"
+import { DirectoryPicker } from "@/components/common/dialog/laterDialogs"
 import RailProjectRow from "@/components/shell/rail/RailProjectRow.vue"
 import { projectRowsFromCache, sessionOrderAtDrop, sessionSavedName } from "@/components/shell/rail/projectSessions"
 import NewSession from "@/components/shell/newSession/NewSession.vue"
 import { FolderSheet } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
+import { useOnce } from "@/composables/useOnce"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { projectNode, useProjectsStore } from "@/stores/projects"
@@ -51,6 +52,7 @@ const conversations = useConversationsStore()
 const cluster = useClusterStore()
 const { isCompact } = useDensity()
 const pickerOpen = ref(false)
+const pickerUsed = useOnce(pickerOpen)
 const newPwd = ref(null)
 const drag = ref(null)
 const hovered = ref(null)

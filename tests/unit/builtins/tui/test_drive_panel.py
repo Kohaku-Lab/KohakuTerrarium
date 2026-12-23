@@ -127,6 +127,8 @@ async def test_load_drive_rows_scope_graph_uses_graph_id_and_orders():
 def test_detail_lines_render_labels_and_progress():
     view = make_view("d1", DriveStatus.BLOCKED, actions=("transition",))
     row = project_view(view)
+    at = NOW.isoformat()
+    row["status_change"] = {"what": "resumed", "by": "creature:lead", "at": at}
     progress = [DriveProgress("p1", "d1", USER, "looked into it", NOW)]
     lines = detail_lines(row, progress)
     text = "\n".join(lines)
@@ -134,6 +136,7 @@ def test_detail_lines_render_labels_and_progress():
     assert "blocked" in text
     assert "user:local -> c1" in text
     assert "looked into it" in text
+    assert "last change: Resumed by lead, " in text
 
 
 def test_detail_lines_escape_user_markup():
@@ -155,6 +158,8 @@ def test_detail_lines_escape_user_markup():
 def test_capability_filter_matches_shared_gating():
     row = {"status": "paused", "allowed_actions": ("transition",)}
     assert {a["id"] for a in enabled_actions(row)} == {"resume", "cancel"}
+    row["status"] = "cancelled"
+    assert {a["id"] for a in enabled_actions(row)} == {"restart"}
     row_none = {"status": "active", "allowed_actions": ()}
     assert enabled_actions(row_none) == []
 

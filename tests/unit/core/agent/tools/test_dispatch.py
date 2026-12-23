@@ -65,6 +65,9 @@ class _FakeExecutor:
     def get_result(self, jid):
         return self._results.get(jid)
 
+    def background_note(self, jid):
+        return f" Note on {jid}."
+
 
 class _FakeAgent(AgentToolsMixin, AgentCallEndsMixin, AgentEventLoopMixin):
     def __init__(self):
@@ -612,6 +615,7 @@ class TestHandlePromotion:
         # PR3: the slot closes immediately with a definitive ack.
         assert last.metadata["tool_result_phase"] == "final"
         assert "bash_x" in last.content
+        assert last.content.endswith("Note on bash_x.]")
 
     def test_promoted_slot_closed_no_later_pairing(self, agent):
         """PR3: the promotion ack is definitive — no response slot stays

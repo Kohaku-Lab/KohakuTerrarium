@@ -106,6 +106,28 @@ has been connected keeps trying after every loss, also while the host
 refuses it: after a changed token it logs the refusal, and joins again
 as soon as its token is accepted. To give it another token, restart it.
 
+The host and its workers may run different KohakuTerrarium versions. Only the
+laboratory version counts, a number of its own: a worker's may be the same as
+the host's or lower. A worker with a higher one is refused and says "the host
+is older than this machine: update KohakuTerrarium on the host". So when you
+update, update the host first. `GET /api/lab/status` gives `lab_version` and
+`kt_version` of the host and of each connected worker.
+
+## Encryption between the machines
+
+The port of the host has no encryption of its own. Over `ws://` between two
+computers, others on the network between can read what is sent: the token, the
+conversations and the model logins the host lends. Such a connection works; the
+host and the worker write a warning to their logs, Settings lists the machine
+among the things that are open, and its row in `GET /api/lab/status` says
+`private: false`.
+
+It makes no difference on one computer, inside a VPN or through an SSH tunnel.
+Otherwise put TLS in front of the host, as in
+[Reverse-proxy deployment](deployment-reverse-proxy.md), and give the workers
+the `wss://` address. A VPN looks like any other network to KohakuTerrarium, so
+the warning stays there.
+
 ## Per-worker provider credentials
 
 `Settings → Providers` has a **Manage on:** dropdown that picks the
@@ -125,10 +147,11 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-The host lends a login only while it starts a creature, applies a
-recipe, resumes a session or switches a model on that worker, and only the login that
-model uses. If the creature's config lies on the worker, the host
-cannot read which one that is and lends at most two.
+The host lends a login only while it starts a creature, applies a recipe,
+resumes a session or switches a model on that worker, and only the login that
+model uses; for a recipe, the logins of the models its creatures name. If the
+host cannot read the config of a creature, because it lies on the worker, it
+does not know the login and lends at most two.
 
 A Codex login is lent as an access token without the refresh token;
 the worker asks the host for a new one when it runs out. After the
@@ -437,6 +460,12 @@ connection. After about one and a half heartbeats without a sign of life
 (7.5 seconds), reading its creatures ends with "machine 'worker-1' does not
 answer". Anything the worker sends counts as a sign of life, so a large answer
 over a slow line is waited for.
+
+What you send to a creature or channel on such a worker is not lost. A note says
+that the message waits, and it arrives once, in order, when the worker answers
+again or is back, also when you have closed the page. It waits at the host for up
+to an hour and does not outlive the host's process. On a worker with an older
+KohakuTerrarium, what had not arrived when it hung is lost.
 
 You need not wait for it: resume its session on another connected worker.
 The session belongs to that worker from then on. When the first one comes

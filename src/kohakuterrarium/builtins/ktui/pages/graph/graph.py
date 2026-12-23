@@ -10,6 +10,7 @@ from kohakutui.ui import Cell, Divider, Field, Matrix, Node, Pane, Stack, Text
 
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import about_columns, is_narrow
+from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.keys.stack import MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.graph import facts, picture
 from kohakuterrarium.builtins.ktui.pages.graph.edits import GraphEdit
@@ -191,14 +192,16 @@ class GraphPage:
 
     def can(self) -> frozenset[str]:
         """What the keys do where it is: ``send`` ``listen`` ``name`` ``add`` ``remove``
-        ``edit`` ``limits`` ``model`` ``stop`` ``start`` ``undo`` ``scroll``."""
-        at, can = self.at, {"name", "add", "scroll"}
+        ``edit`` ``limits`` ``model`` ``stop`` ``start`` ``undo`` ``invite`` ``scroll``.
+        """
+        at, can = self.at, {"name", "add", "invite", "scroll"}
         if at.channel is not None and at.column is not None:
             can |= {"send", "listen"}
         if at.row is None and at.column is not None:
-            can.add("model")
             entry = self.shell.entries[at.column]
-            can.add("stop" if runs(entry) else "start")
+            # an agent outside KT has a model and a life of its own
+            if guest_of(entry.creature) is None:
+                can |= {"model", "stop" if runs(entry) else "start"}
             if growth(entry.creature) is not None:
                 can.add("limits")
             if len(self.shell.entries) > 1:
@@ -246,6 +249,8 @@ class GraphPage:
                 edits.start(edits.stop_creature(at.column))
             case "start":
                 edits.start(edits.start_creature(at.column))
+            case "invite":
+                shell.spawn(shell.guests.open())
             case "undo":
                 edits.start(edits.undo())
 

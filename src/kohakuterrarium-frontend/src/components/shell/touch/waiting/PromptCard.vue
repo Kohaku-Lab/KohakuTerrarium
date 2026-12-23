@@ -18,6 +18,7 @@
         <button type="button" :class="[BUTTON, 'flex-1 border border-coral/50 text-coral-shadow dark:text-coral-light']" data-test="prompt-deny" @click="guard(() => $emit('answer', approval.deny))">{{ t("touch.ask.deny") }}</button>
         <button type="button" :class="[BUTTON, PRIMARY]" data-test="prompt-allow" @click="guard(() => $emit('answer', approval.allow))">{{ t("touch.ask.allow") }}</button>
       </div>
+      <button v-if="approval.never" type="button" class="shrink-0 w-full min-h-[46px] px-3.5 text-left text-[13.5px] text-iolite dark:text-iolite-light" data-test="prompt-never" @click="guard(() => $emit('answer', approval.never))">{{ t("touch.ask.never") }}</button>
       <!-- A second tap on the line this card grew from lands here, and only opens the details. -->
       <button type="button" class="shrink-0 w-full min-h-[46px] flex items-center gap-2 px-3.5 text-left text-[12.5px] text-warm-600 dark:text-warm-400" data-test="prompt-details" @click="guard(() => $emit('read'))">
         <span class="flex-1 min-w-0 truncate">{{ approval.cwd ? t("touch.ask.runsIn", { path: pathEnd(approval.cwd) }) : t("touch.ask.details") }}</span>
@@ -39,7 +40,7 @@ import { useI18n } from "@/utils/i18n"
 
 /**
  * One question that waits, to answer in place: a tool approval with the call,
- * its folder, Deny and Allow once, or another prompt in its usual form. Of a
+ * its folder, Deny, Allow once and, where offered, Never ask again, or another prompt in its usual form. Of a
  * long call it shows the first and last lines and how many there are. Emits `answer(id, values)`, `read` for the
  * whole call and `collapse`. For a moment after any question appears or leaves, its buttons do nothing.
  */

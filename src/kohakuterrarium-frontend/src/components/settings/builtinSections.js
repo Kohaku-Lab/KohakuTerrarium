@@ -1,21 +1,19 @@
+import { useAuditStore } from "@/stores/audit"
+import { useAuthStore } from "@/stores/auth"
 import { useClusterStore } from "@/stores/cluster"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
+import { registerBuiltinSections } from "@/stores/settingsSectionRegistry"
 import { hasDesktopHost } from "@/utils/hostBridge"
+import { lazyView } from "@/utils/lazyView"
 
-export const EXTENSIONS_GROUP = "extensions"
+const SetupSection = lazyView(() => import("@/components/setup/settings/SetupSection.vue"), {
+  prefetch: false,
+})
 
-/** Groups the built-in sections are filed under, in nav order. */
-export const BUILTIN_GROUPS = [
-  { id: "general", labelKey: "settings.group.general", order: 10 },
-  { id: "ai", labelKey: "settings.group.ai", order: 20 },
-  { id: "agents", labelKey: "settings.group.agents", order: 30 },
-  { id: "account", labelKey: "settings.group.account", order: 40 },
-  { id: "system", labelKey: "settings.group.system", order: 50 },
-  { id: EXTENSIONS_GROUP, labelKey: "settings.group.extensions", order: 90 },
-]
+const mayChangeHost = () => useAuthStore().mayChangeHost
 
 /** Built-in sections; SettingsPage renders each by id. Icon classes live here so the icon scan sees them. */
-export const BUILTIN_SECTIONS = [
+const BUILTIN_SECTIONS = [
   {
     id: "appearance",
     labelKey: "settings.section.appearance",
@@ -63,6 +61,7 @@ export const BUILTIN_SECTIONS = [
     order: 10,
     keywords: ["api key", "oauth", "login", "backend"],
     scope: "node",
+    visible: mayChangeHost,
   },
   {
     id: "models",
@@ -73,6 +72,7 @@ export const BUILTIN_SECTIONS = [
     order: 20,
     keywords: ["preset", "profile", "default model"],
     width: "fill",
+    visible: mayChangeHost,
   },
   {
     id: "mcp",
@@ -82,6 +82,7 @@ export const BUILTIN_SECTIONS = [
     group: "ai",
     order: 30,
     keywords: ["server", "tools"],
+    visible: mayChangeHost,
   },
   {
     id: "modules",
@@ -91,6 +92,7 @@ export const BUILTIN_SECTIONS = [
     group: "agents",
     order: 20,
     keywords: ["tools", "plugins", "search", "backend", "defaults"],
+    visible: mayChangeHost,
   },
   {
     id: "runtime",
@@ -100,6 +102,7 @@ export const BUILTIN_SECTIONS = [
     group: "agents",
     order: 10,
     keywords: ["session", "summary", "drive"],
+    visible: mayChangeHost,
   },
   {
     id: "account",
@@ -131,6 +134,16 @@ export const BUILTIN_SECTIONS = [
     keywords: ["update", "version", "about", "channel", "diagnostics"],
   },
   {
+    id: "setup",
+    labelKey: "setup.section",
+    descriptionKey: "setup.sectionDesc",
+    icon: "i-carbon-education",
+    group: "system",
+    order: 5,
+    keywords: ["first run", "tutorial", "demo", "login", "ask", "approval", "permission"],
+    component: SetupSection,
+  },
+  {
     id: "storage",
     labelKey: "settings.section.storage",
     descriptionKey: "settings.desc.storage",
@@ -139,5 +152,20 @@ export const BUILTIN_SECTIONS = [
     order: 20,
     keywords: ["config", "files", "paths", "yaml"],
     width: "wide",
+    visible: mayChangeHost,
+  },
+  {
+    id: "audit",
+    labelKey: "audit.section",
+    descriptionKey: "audit.desc",
+    icon: "i-carbon-inspection",
+    group: "system",
+    order: 30,
+    keywords: ["audit", "security", "open", "permission", "approval", "login"],
+    visible: mayChangeHost,
+    badge: () => useAuditStore().fresh.length,
   },
 ]
+
+/** Put the built-in sections into the registry. Idempotent. */
+export const registerBuiltinSettingsSections = () => registerBuiltinSections(BUILTIN_SECTIONS)

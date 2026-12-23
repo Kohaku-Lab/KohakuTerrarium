@@ -33,11 +33,12 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `frame/look.py` | Where the theme's layers are used; violet behind something means it has the keys |
 | `frame/widths.py` | Which widths have room for what; the only place that knows the limits |
 | `pages/graph/` | The Graph page (`graph`): who is on which channel (`team`) as a matrix (`picture`) and in words (`facts`), its changes and their undo (`edits`), how far a creature's team may grow (`growth`) |
-| `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`) |
+| `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
+| `guests.py` | `Guests`: `/invite`, agents outside KT in the session (Symbionts): the line that lets one join, who was invited, taking one out |
 | `sign_in.py` | `/login`, provider keys and the Codex sign-in card (esc cancels it) |
 | `sessions.py` | The saved sessions (`/resume`, the launcher), `/rename`, `/export` |
 | `palette/` | ctrl+k and `/`: what is listed (`sources`), what words find (`rank`), a row (`entry`), the list on screen (`palette`) |
@@ -116,7 +117,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   the chat, the tabs, the columns and the input (a click on the input or esc gives it the keys back).
 - **Work** (alt+3): a list of what waits for an answer, what runs, the goals, what is finished
   (sub-agents, and calls that ran in the background or a second and longer), pictures and sounds of
-  the conversations, then the creatures (with their scratchpads) and the session's totals. It opens on the first that needs you, else the first that runs;
+  the conversations. The creatures' notes stand between the goals and what is finished: enter or e
+  on a note edits it, enter also deletes it. It opens on the first that needs you, else the first that runs;
   ↑↓ move and the entry is shown beside the list: a question with everything it says, a call's
   command and output, a sub-agent's trace, a goal's progress. Output follows its newest line
   until you scroll up. A command whose output is not readable while it runs (in a sandbox, for
@@ -266,12 +268,14 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `n` | a new channel |
 | `u` | undo the last change to a channel or to who sends or listens |
 | `a` | add a creature |
+| `i` | invite an agent outside KT; who was invited |
 | `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |
 | `s` | stop the call or the sub-agent |
+| `w` | stop what the call waits for |
 | `b` | let the call run in the background |
 | `p` | pause or resume the goal |
-| `e` | edit the goal |
+| `e` | edit the goal or the note |
 | `o` | open the creature's conversation |
 | `n` | a new goal |
 | `↑ ↓` | the entry above, below; it is shown beside the list |

@@ -18,12 +18,13 @@ _GENERIC_CONTRACT = (
     "A drive is a durable, assignable commitment the runtime delivers to you as "
     "an ordinary event. You interpret it, act with your normal tools, and report "
     "outcomes — the runtime owns identity, delivery, and recovery.\n"
-    "- Ownership: you may create and manage your own drives; a drive owned by "
-    "someone else and assigned to you permits reports/proposals and these controls: "
-    "active to waiting, waiting to active when the awaited work is ready, and "
-    "active/waiting to blocked (use 'blocked' when you need user intervention). "
-    "Every other control needs the owner or a privileged creature. If you resume "
-    "a drive the user paused, tell them.\n"
+    "- Ownership: you may create your own drives and set the status of yours and "
+    "of those of creatures below you. A drive owned by someone else and assigned "
+    "to you permits reports, proposals and these statuses: 'waiting', 'blocked' "
+    "(when you need the user) and 'active'. Every other control needs the owner "
+    "or a privileged creature.\n"
+    "- Resuming: 'active' makes a waiting, blocked, paused or cancelled drive run "
+    "again, whoever stopped it; drive_status says who did and when.\n"
     "- Recovery: a redelivered drive may follow an attempt that already ran side "
     "effects. Inspect current state and reconcile before repeating actions.\n"
     "- Delivery: the active Drive's projected objective and identity arrive in "
@@ -34,7 +35,7 @@ _GENERIC_CONTRACT = (
     "do not assert a terminal outcome yourself.\n"
     "- Budgets: obey declared budgets; exhausting a budget stops continuation "
     "without changing the drive's status — it never completes and never resumes "
-    "on its own. Recovery is an explicit owner act (raise the budget and wake)."
+    "on its own. To go on, raise the budget and wake it."
 )
 
 

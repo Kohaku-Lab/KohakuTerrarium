@@ -65,6 +65,7 @@ class TestJobStatusBasics:
             "output_bytes": 12,
             "preview": "complete",
             "error": None,
+            "waiting_for": "",
         }
         assert status.context == {"session_id": "synthetic"}
 

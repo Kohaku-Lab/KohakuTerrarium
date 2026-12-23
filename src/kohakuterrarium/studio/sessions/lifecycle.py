@@ -547,27 +547,11 @@ def list_sessions(service: "TerrariumService") -> list[SessionListing]:
             )
         )
         seen.add(graph.graph_id)
-    # Remote metadata makes worker sessions visible, but membership still
-    # determines liveness so disconnected workers do not leave zombie listings.
-    connected: set[str] = set()
-    connected_fn = getattr(service, "connected_nodes", None)
-    # An empty membership set is authoritative when the service supports the
-    # query; it means every worker is disconnected, not that liveness is unknown.
-    have_membership = callable(connected_fn)
-    if have_membership:
-        try:
-            connected = set(connected_fn())
-        except Exception:  # pragma: no cover - defensive
-            connected = set()
-            have_membership = False
     for sid in list(meta_registry.keys()):
         meta = meta_registry.get(sid)
         if meta is None or sid in seen or not meta.get("on_node"):
             continue
-        node = meta.get("on_node")
-        if have_membership and node not in connected:
-            # Purge metadata once its owning worker leaves membership.
-            meta_registry.pop(sid, None)
+        if remote_meta.is_away(service, meta):
             continue
         out.append(
             SessionListing(
@@ -599,6 +583,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
     meta = meta_registry.get(session_id)
     if meta is not None and meta.get("on_node"):
         home = meta.get("on_node", "_host") or "_host"
+        if remote_meta.is_away(service, meta):
+            raise KeyError(f"machine {home!r} is not connected")
         # A cluster Session exposes every member creature while preserving each
         # creature's home node.
         clustered = cluster_fold.fold_session_creatures(
@@ -753,8 +739,8 @@ def rename_session(service: "TerrariumService", session_id: str, name: str) -> S
         meta = meta_registry.setdefault(session_id, {})
         meta["name"] = name
         graph = next(g for g in engine.list_graphs() if g.graph_id == session_id)
-        if len(graph.creature_ids) == 1:
-            for cid in graph.creature_ids:
+        if len(graph.resident_ids) == 1:
+            for cid in graph.resident_ids:
                 try:
                     creature = engine.get_creature(cid)
                 except KeyError:
@@ -929,6 +915,8 @@ def list_creatures(service: "TerrariumService", session_id: str) -> list[dict]:
     meta = meta_for(service).get(session_id)
     if meta is not None and meta.get("on_node"):
         home = meta.get("on_node", "_host") or "_host"
+        if remote_meta.is_away(service, meta):
+            raise KeyError(f"machine {home!r} is not connected")
         return [
             {
                 "creature_id": meta.get("creature_id") or session_id,

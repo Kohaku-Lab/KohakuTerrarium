@@ -1,6 +1,7 @@
 /**
  * Fails when index.html loads a chunk that belongs to a lazily opened
- * surface (a session, the touch screens, the code editor, diagrams, graphs, the terminal),
+ * surface (a session, the touch screens, dialogs, the code editor, diagrams, graphs, the
+ * terminal, the styles and Element Plus parts of any of them),
  * loads more than the first screen is allowed, loads anything from another
  * host, or does not end its stylesheets with the utility classes, which must
  * win over component styles.
@@ -25,8 +26,13 @@ const LAZY = [
   "touch",
   "session",
   "views",
+  "dialogs",
+  "element-dialogs",
+  "element-session",
+  "element-views",
+  "styles",
 ]
-export const MAX_STARTUP_KB = 2050
+export const MAX_STARTUP_KB = 1550
 const STATIC_IMPORT =
   /(?:^|[;}\s])(?:import|export)\s*(?:[^"'()]*?from\s*)?["'](\.{1,2}\/[^"']+\.js)["']/g
 

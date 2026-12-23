@@ -12,6 +12,7 @@ or use ``search_history`` to get them back.
 from typing import Any
 
 from kohakuterrarium.core.compact.text import extract_message_text
+from kohakuterrarium.core.conversation.text_size import CHARS_PER_TOKEN, text_weight
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -107,27 +108,16 @@ def elide_stale_tool_results(conversation: Any) -> int:
     return elided
 
 
-# Conservative chars-per-token for prompt-size estimation: slightly low for
-# English/code, which over-estimates tokens and errs toward eliding when a
-# rebuilt conversation is close to the threshold.
-CHARS_PER_TOKEN = 3.5
-
-
-def _text_weight(text: str) -> int:
-    """UTF-8 length: a CJK character costs about one token, not a fraction of one."""
-    return len(text) if text.isascii() else len(text.encode("utf-8", "surrogatepass"))
-
-
 def estimate_message_tokens(msg: Any) -> int:
     """Conservatively estimate one message's model-visible tokens."""
     total_chars = 0
-    total_chars += _text_weight(extract_message_text(msg) or "")
+    total_chars += text_weight(extract_message_text(msg) or "")
     for call in getattr(msg, "tool_calls", None) or []:
         fn = call.get("function") or {}
         args = fn.get("arguments") or ""
         if not isinstance(args, str):
             args = str(args)
-        total_chars += _text_weight(args)
+        total_chars += text_weight(args)
     return max(1, int(total_chars / CHARS_PER_TOKEN))
 
 

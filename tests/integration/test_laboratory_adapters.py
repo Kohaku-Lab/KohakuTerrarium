@@ -599,7 +599,8 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
     app = FastAPI()
     app.state.lab_mode = "lab-host"
-    app.state.session_mirror = SessionMirrorWriter(host, sessions / "mirror")
+    mirror = app.state.session_mirror = SessionMirrorWriter(host, sessions / "mirror")
+    service._record.saved_owner = mirror.owner_of
     app.dependency_overrides[get_service] = lambda: service
     app.dependency_overrides[get_service_factory] = lambda: lambda: service
     app.dependency_overrides[resolve_request_session_dir] = lambda: sessions
@@ -826,9 +827,9 @@ class TestWorkerSessionResume:
         async with _worker_cluster(
             tmp_path, monkeypatch, "w1", "w2", "w3", autosession=False
         ) as cluster:
-            await self._take_over(cluster)
+            await self._take_over(cluster, monkeypatch)
 
-    async def _take_over(self, cluster):
+    async def _take_over(self, cluster, monkeypatch):
         service, workers = cluster.service, cluster.workers
         mirror = cluster.app.state.session_mirror
         asked, prepare = [], cluster.sessions_of["w2"]
@@ -865,16 +866,70 @@ class TestWorkerSessionResume:
             timeout=5,
         )
 
+        transport = httpx.ASGITransport(app=cluster.app)
+
+        async def active():
+            """What the session list and the session itself answer."""
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://kt"
+            ) as http:
+                rows = (await http.get("/active")).json()
+                one = await http.get(f"/active/{graph_id}")
+            listed = {row["session_id"]: row["node_id"] for row in rows}
+            shown = [c["creature_id"] for c in one.json().get("creatures", ())]
+            return listed, one.status_code, sorted(shown)
+
         # A short absence changes nothing, for the team neither.
+        before = await active()
+        assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
         assert cluster_groups(service) == {}
+        assert await active() == ({stays.session_id: "w3"}, 404, [])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team
+        assert await active() == before
+
+        async def resume_while_listed(node, *, lost=False):
+            """Resume on ``node``; the creatures are listed before its answer is here."""
+            ask, listed = cluster.host.request, []
+
+            async def answer_late(**message):
+                answer = await ask(**message)
+                if message["type"].startswith("resume"):
+                    assert workers[node][1].get_creature(alpha).is_running
+                    listed.append(await service.list_creatures())
+                    await wait_until(lambda: not service._retiring, timeout=10)
+                    if lost:
+                        raise ConnectionError("the answer is lost")
+                return answer
+
+            with monkeypatch.context() as scoped:
+                scoped.setattr(cluster.host, "request", answer_late)
+                async with httpx.AsyncClient(
+                    transport=transport, base_url="http://kt"
+                ) as http:
+                    answer = await http.post(
+                        f"/sessions/{graph_id}/resume", json={"on_node": node}
+                    )
+            assert len(listed) == 1
+            return answer
+
+        # A resume that fails while its worker is away takes nothing from it.
+        service.drop_remote("w1")
+        failed = await resume_while_listed("w2", lost=True)
+        assert failed.status_code == 502, failed.text
+        assert workers["w2"][1].list_graphs() == []
+        service.add_remote("w1")
+        await service.list_creatures()
+        await wait_until(lambda: not service._retiring, timeout=10)
+        assert workers["w1"][1].get_creature(alpha).is_running
+        assert service._home[alpha] == "w1"
+        assert cluster_groups(service) == team
+        asked.clear()
 
         # Its worker is away and works on; the user goes on elsewhere.
         service.drop_remote("w1")
-        transport = httpx.ASGITransport(app=cluster.app)
         async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
             resumed = await http.post(
                 f"/sessions/{graph_id}/resume", json={"on_node": "w2"}
@@ -916,6 +971,16 @@ class TestWorkerSessionResume:
         live = workers["w3"][1].get_creature(creature["creature_id"])
         assert told(live.agent.session_store) == ["first", "said to the old one"]
         assert service._home[alpha] == "w2"
+
+        # Back on its first worker it runs on, whoever lists the creatures meanwhile.
+        await lifecycle.stop_session(service, graph_id)
+        resumed = await resume_while_listed("w1")
+        assert resumed.status_code == 200, resumed.text
+        await service.list_creatures()
+        await wait_until(lambda: not service._retiring, timeout=10)
+        assert workers["w1"][1].get_creature(alpha).is_running
+        assert service._home[alpha] == "w1"
+        await say("w1", "third")
 
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers

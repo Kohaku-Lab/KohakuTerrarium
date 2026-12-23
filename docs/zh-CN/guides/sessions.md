@@ -325,7 +325,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 
 ### 恢复
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None)`：
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`：
   起一个新引擎并接管已保存的会话。
 - `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`：
   恢复进运行中的引擎；返回新的 `graph_id`。

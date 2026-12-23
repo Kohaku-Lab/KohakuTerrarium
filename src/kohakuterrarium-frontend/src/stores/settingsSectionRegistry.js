@@ -9,13 +9,17 @@
 
 import { markRaw, reactive } from "vue"
 
-import {
-  BUILTIN_GROUPS,
-  BUILTIN_SECTIONS,
-  EXTENSIONS_GROUP,
-} from "@/components/settings/builtinSections"
+export const EXTENSIONS_GROUP = "extensions"
 
-export { EXTENSIONS_GROUP }
+/** Groups the built-in sections are filed under, in nav order. */
+const BUILTIN_GROUPS = [
+  { id: "general", labelKey: "settings.group.general", order: 10 },
+  { id: "ai", labelKey: "settings.group.ai", order: 20 },
+  { id: "agents", labelKey: "settings.group.agents", order: 30 },
+  { id: "account", labelKey: "settings.group.account", order: 40 },
+  { id: "system", labelKey: "settings.group.system", order: 50 },
+  { id: EXTENSIONS_GROUP, labelKey: "settings.group.extensions", order: 90 },
+]
 
 export const settingsGroups = reactive(new Map())
 export const settingsSections = reactive(new Map())
@@ -96,12 +100,13 @@ export function visibleSettingsGroups() {
     }))
 }
 
-/** Register the built-in groups and sections. Idempotent. */
-export function registerBuiltinSettingsSections() {
+/** Register the built-in groups and `sections`; SettingsPage draws those without a component. Idempotent. */
+export function registerBuiltinSections(sections) {
   for (const group of BUILTIN_GROUPS) {
     if (!settingsGroups.has(group.id)) registerSettingsGroup(group)
   }
-  for (const section of BUILTIN_SECTIONS) {
-    if (!settingsSections.has(section.id)) registerSettingsSection({ ...section, inline: true })
+  for (const section of sections) {
+    if (!settingsSections.has(section.id))
+      registerSettingsSection({ ...section, inline: !section.component })
   }
 }

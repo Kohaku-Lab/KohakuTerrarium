@@ -135,6 +135,7 @@ class GemHost:
                 await living.session.leave()
             except Exception:  # noqa: BLE001 - the Gem goes all the same
                 logger.exception("The session of a Gem was not unloaded")
+            await living.places.delete()
             living.folder.lock.release()
             await asyncio.to_thread(living.folder.delete)
             self._living.pop(living.gem.id, None)

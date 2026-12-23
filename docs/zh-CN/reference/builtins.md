@@ -25,10 +25,16 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
 
 - 参数：`command`（必填）、`type`（shell，默认 `bash`）、`timeout`（秒）、
   `allow_concurrent`（不等一次一个的锁）。
+- 没给 `timeout` 时，执行超过 60 秒的命令会转到后台继续跑，结果在之后的回合送达；给了
+  `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
+  没有后台可转，这种命令在 60 秒后结束。
+- `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个，在后台的命令也算。
+  等了 60 秒还轮不到的调用不会开始（等待不计入它的 `timeout`），并回答它在等哪个任务；Creature 可以继续等、用
+  `stop_task` 停掉它，或加上 `allow_concurrent=true` 重来。等待期间，网页与终端界面会显示在等哪个任务。
 
  **`python`**：执行 Python 子进程。在 Creature 的工作目录执行。直接执行。
 
-- 参数：`code`（必填）、`timeout`（秒）。
+- 参数：`code`（必填）、`timeout`（秒）。没给 `timeout` 时，和 shell 命令一样会转到后台，但不需要排队。
 
 ### 文件操作
 
@@ -156,9 +162,10 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - 参数：`question`（必填）、`placeholder`、`multiline`、
   `timeout_s`（默认不限）、`surface`（`chat` 或 `modal`）。
 
- **`scratchpad`**：以 session 为范围的 KV 存储。由同一个 session 中的各 agent 共享。
+ **`memory`**：Creature 的记忆：有名字的笔记，旧消息被摘要之后一字不差地回来。除非配置写 `memory: false`，每个 Creature 都有。`scratchpad` 是它的旧名；列出 `scratchpad` 的配置会得到旧的工具（`action` 为 `get` | `set` | `delete` | `list`，加上 `key`、`value`），用的是同一份笔记。
 
-- 参数：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
+- 参数：`action`（`write` | `edit` | `read` | `delete`）、`name`、`content`、`old`（`edit` 用：要被替换的文本）。
+- 已知格式的密钥在保存笔记时会被遮住。
 
  **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
 
@@ -258,7 +265,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 内置的 `worker`、`plan`、`research`、`coordinator`、`response` 已移除：旧配置引用它们时，会记一条警告并跳过，严格启动也一样。请更新 kt-biome 或该配置；自定义子代理仍可使用。
 
-`explore`、`critic` 与 `fork` 用 `budget` 插件限制：模型调用软/硬限制 `8/12`、工具调用 `24/40`，`max_turns: 14`，整次执行 `timeout: 600` 秒，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
+`explore`、`critic` 与 `fork` 用 `budget` 插件提醒收尾：每 12 次模型调用、每 40 次工具调用一次，不会被强制停下，且不自动压缩。其余内置子代理加载 `auto-compact`，turn 限制 `40/60`、工具调用 `75/100`。
 
 | 名称 | 工具 | 用途 |
 |---|---|---|
@@ -667,7 +674,7 @@ Runnable 方法：`.map(f)` (后处理输出)、`.contramap(f)` (前处理输入
 
 ## MCP 接口
 
-内置的 MCP 元工具 (当有配置 `mcp_servers` 时暴露)：
+内置的 MCP 元工具。有 MCP 服务器的 Creature 会自动得到 `mcp_list` 与 `mcp_call`，服务器有资源时也会得到两个资源工具；最后两个需列在 `tools:` 中：
 
 - `mcp_list`：有界的 server 概览、单服务器工具摘要、关键词搜索，或查看单个工具的参数与 server instructions。
 - `mcp_call`：调用某个 server 上的某个工具。

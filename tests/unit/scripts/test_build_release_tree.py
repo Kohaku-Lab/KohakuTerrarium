@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import sys
+import tarfile
 
 import pytest
 
@@ -71,3 +72,26 @@ def test_the_installer_asks_for_the_same_glibc(script, repo_root):
     text = (repo_root / "packaging/terminal/install.sh").read_text(encoding="utf-8")
     floor = re.search(r"^MIN_GLIBC=(\S+)", text, re.M)[1]
     assert tuple(int(part) for part in floor.split(".")) == script.GLIBC_FLOOR
+
+
+@pytest.mark.parametrize("use_zstd", [False, True])
+def test_the_archive_holds_the_tree_without_compiled_caches(script, tmp_path, use_zstd):
+    if use_zstd:
+        zstandard = pytest.importorskip("zstandard")
+    package = tmp_path / "root" / "site-packages" / "kt_plain"
+    (package / "__pycache__").mkdir(parents=True)
+    for name in ("__init__.py", "old.pyc", "__pycache__/__init__.cpython-313.pyc"):
+        (package / name).write_text("")
+    archive = tmp_path / "out" / "tree.tar"
+    script._pack_tarball(tmp_path / "root", archive, use_zstd=use_zstd)
+    if use_zstd:
+        plain = tmp_path / "plain.tar"
+        with archive.open("rb") as packed, plain.open("wb") as unpacked:
+            zstandard.ZstdDecompressor().copy_stream(packed, unpacked)
+        archive = plain
+    with tarfile.open(archive) as tar:
+        assert tar.getnames() == [
+            "site-packages",
+            "site-packages/kt_plain",
+            "site-packages/kt_plain/__init__.py",
+        ]

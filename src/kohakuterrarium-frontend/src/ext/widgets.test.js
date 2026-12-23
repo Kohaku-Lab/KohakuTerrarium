@@ -18,6 +18,7 @@ import {
   unregisterWidgetRenderer,
   unregisterWidgetRenderersByKey,
   watchHelloRenderers,
+  widgetBare,
   widgetHidden,
   widgetRenderers,
 } from "@/ext/widgets"
@@ -248,6 +249,15 @@ describe("widget lifecycle hooks and hidden", () => {
     expect(widgetHidden({ renderer: "h.one", spec: {} })).toBe(false)
     expect(widgetHidden({ renderer: "h.two", spec: { quiet: true } })).toBe(false)
     expect(widgetHidden({ renderer: "h.missing" })).toBe(false)
+  })
+
+  it("asks the renderer whether a widget is drawn bare", () => {
+    registerWidgetRenderer("b.one", C, { bare: (w) => w.spec.line === true })
+    registerWidgetRenderer("b.two", D)
+    expect(widgetBare({ renderer: "b.one", spec: { line: true } })).toBe(true)
+    expect(widgetBare({ renderer: "b.one", spec: {} })).toBe(false)
+    expect(widgetBare({ renderer: "b.one" })).toBe(false)
+    expect(widgetBare({ renderer: "b.two", spec: { line: true } })).toBe(false)
   })
 
   it("a renderer without the new options behaves as before", () => {

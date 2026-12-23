@@ -19,6 +19,7 @@ agent/
 ├── restore_hold.py        plugin state while the saved session is not attached yet
 ├── model.py               AgentModelMixin       switch_model, llm_identifier
 ├── observability.py       session-info + observer wiring helpers
+├── slips.py               AgentSlipsMixin       add_slip / withdraw_slip, placement
 ├── workspace.py           WorkspaceController   per-agent working directory
 ├── mcp.py                 MCP init + prompt wiring
 ├── helpers.py             attach_session_helpers
@@ -29,7 +30,8 @@ agent/
 │   ├── event_loop.py      AgentEventLoopMixin   single event consumer, batching, turn_input_ids
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
-│   ├── mid_turn.py        mid-turn user input
+│   ├── mid_turn.py        takes queued events into the running turn at a round boundary
+│   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
 │   ├── input.py           input polling + startup trigger
 │   ├── pre_dispatch.py    pre-dispatch plugin chain
 │   ├── budget_recovery.py provider recovery hooks

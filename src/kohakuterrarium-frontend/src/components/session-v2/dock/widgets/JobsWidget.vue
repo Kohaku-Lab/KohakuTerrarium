@@ -9,6 +9,7 @@
         <div class="text-[11px] text-warm-400 truncate">
           {{ j.type === "subagent" ? t("widget.jobs.subagent") : t("widget.jobs.tool") }}<template v-if="j.tab"> · {{ tabLabel(j.tab, ctx.chat._rootSourceName) }}</template> · <span class="font-mono">{{ elapsed(j) }}</span>
         </div>
+        <WaitingLine :job-id="j.id" class="mt-0.5" />
       </div>
       <button v-if="j.type === 'subagent'" class="h-6 px-2 rounded text-[11px] text-iolite dark:text-iolite-light hover:bg-iolite/10 shrink-0" @click="view(j)">{{ t("widget.jobs.view") }}</button>
       <span v-if="j.cancelling" class="text-[11px] text-warm-400 shrink-0">{{ t("widget.jobs.cancelling") }}</span>
@@ -20,6 +21,7 @@
 <script setup>
 import { computed } from "vue"
 
+import WaitingLine from "@/components/chat/WaitingLine.vue"
 import { tabLabel } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { jobRows } from "@/components/session-v2/model/status/statusModel"

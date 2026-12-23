@@ -53,6 +53,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gpt-6-luna": {
         "provider": "codex",
         "model": "gpt-6-luna",
+        "background": True,
         "max_context": CODEX_CONTEXT_WINDOW,
         "max_output": 128000,
         "context_window": CODEX_CONTEXT_WINDOW,

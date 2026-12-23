@@ -149,6 +149,10 @@ class TokenAccountant(BasePlugin):
         return None   # 不取代回應
 ```
 
+## 範例：外掛自己的模型與檔案
+
+`examples/plugins/turn_journal.py` 為每個回合寫一行，每個專案一個檔案。它讀 `context.conversation()`，問 `context.background_model()`，用 `context.record_usage("journal", usage)` 回報 token，並寫在 `context.data_dir()` 底下。見[外掛可以向生物要什麼](../reference/plugin-hooks.md#外掛可以向生物要什麼)。
+
 ## 範例：seamless memory（在外掛裡用 agent）
 
 做一個 `pre_llm_call` 外掛，先取回相關的歷史事件，再把它們 prepend 到 messages 前面。你甚至可以呼叫一個小型巢狀 agent 來判斷哪些內容相關：plugin 就是普通 Python，所以裡面用 agent 完全合法。可參考 [concepts/python-native/agent-as-python-object](../concepts/python-native/agent-as-python-object.md)。

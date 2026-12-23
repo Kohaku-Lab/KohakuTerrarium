@@ -54,10 +54,8 @@ import { ElMessageBox } from "element-plus"
 
 import DeviceRequest from "./DeviceRequest.vue"
 import RemoteSection from "./RemoteSection.vue"
-import {
-  registerBuiltinSettingsSections,
-  visibleSettingsSections,
-} from "@/stores/settingsSectionRegistry"
+import { registerBuiltinSettingsSections } from "@/components/settings/builtinSections"
+import { visibleSettingsSections } from "@/stores/settingsSectionRegistry"
 import { useRemoteAccessStore } from "@/stores/remoteAccess"
 import { toPairing } from "@/utils/remote/refusals"
 
@@ -251,12 +249,17 @@ describe("at the computer", () => {
     expect(server.asked.at(-1)[2]).toMatchObject({ name: "kt.mine.example" })
     expect(section.get("[data-address]").text()).toBe(address)
 
-    ElMessageBox.confirm.mockRejectedValueOnce("cancel")
+    expect(button(section, "forget").text()).toBe("Set up again: removes this address")
+    const device = (id, place) => ({ id, name: id, place, used_at: 0, connected: false })
+    const devices = [device("a", address), device("b", address), device("c", "home")]
+    server.status = { ...server.status, devices }
+    await poller.callback()
+    await flushPromises()
+    expect(button(section, "forget").text()).toContain("its paired devices (2)")
+    ElMessageBox.confirm.mockClear()
     await button(section, "forget").trigger("click")
     await flushPromises()
-    expect(server.asked.some(([name]) => name === "forgetSetup")).toBe(false)
-    await button(section, "forget").trigger("click")
-    await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(server.asked).toContainEqual(["forgetSetup", "cloudflare_fixed"])
   })
 
@@ -296,7 +299,7 @@ describe("at the computer", () => {
     expect(button(section, "open").attributes("disabled")).toBeDefined()
   })
 
-  it("lists devices and removes one after asking", async () => {
+  it("lists devices and removes one at once", async () => {
     const used_at = Date.now() / 1000 - 7200
     const devices = [
       { id: "d1", name: "iPad, Safari", used_at, connected: false },
@@ -309,9 +312,12 @@ describe("at the computer", () => {
     expect(section.get('[data-device="d1"]').find("[data-row-status]").exists()).toBe(false)
     expect(section.get('[data-device="d2"]').text()).toContain("Unknown device")
     expect(section.get('[data-device="d2"]').text()).toContain("Not used for 90 days")
+    expect(section.text()).toContain("cut off at once and has to pair again")
+    ElMessageBox.confirm.mockClear()
     server.status = CLOSED
     await section.get('[data-device="d1"] button').trigger("click")
     await flushPromises()
+    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(server.asked).toContainEqual(["removeDevice", "d1"])
     expect(section.find("[data-device]").exists()).toBe(false)
   })

@@ -61,15 +61,29 @@ do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
 
 | Route | What it does |
 |---|---|
-| `GET /api/setup` | What the setup screen shows. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
+| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
 | `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
 | `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
 | `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
 | `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
-| `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`. Returns `{creature, folder, message}`. |
+| `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
+| `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
+| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it, `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
 | `POST /api/setup/answered` | The first question was answered. |
 | `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
 | `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
+
+## What is open
+
+The list of **Settings → Check**; with accounts it takes the admin role or the admin
+token. Nothing is refused because of a finding.
+
+| Route | |
+|---|---|
+| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
+| `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
+| `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
+| `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
 
 ## Terrariums
 
@@ -485,6 +499,8 @@ Session metadata and available targets.
 Read-only saved history. `target` is URL-encoded; accepts `"root"`,
 creature name, or `"ch:<channel_name>"`.
 
+- Query: `shared_paths=true` sends each branch path once, in
+  `history_page.branch_paths` (see the Sessions guide).
 - Response: `{"session_name", "target", "meta", "messages", "events"}`.
 
 ### `GET /api/sessions/{session_name}/search`
@@ -570,6 +586,20 @@ exists (a provider-native tool must use `native_tool`).
 
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
+
+#### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
+
+The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
+"where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
+`creature`, `user`, or `earlier` for a note of an older session; `secret` is
+`masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
+content from the web was read.
+
+`PUT` takes `{"name", "text", "base"}` and returns the notes; `text: null`
+deletes the note. With `base`, the `change_id` you edited (`""` for a new
+note), a note that changed since is left as it is and comes back in `conflict`;
+without it the text is saved in any case. A name that cannot be used is a 400.
+`GET` / `PATCH .../scratchpad` keep working as `{key: value}`.
 
 #### Who made what, and spawn limits
 
@@ -697,6 +727,10 @@ logged in gets 401; a laboratory host answers 409.
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
 | `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
+| `GET /api/gems/{gem_id}/chat` | The chat apps that are installed with their steps, and the bots of this Gem with state, problems, places and who is heard. |
+| `POST /api/gems/{gem_id}/chat/links` | Connect a bot: `app`, `token`, `language`. 400 with a sentence that says what to click. |
+| `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | Ask the app again and reconnect; or remove the bot with its token. |
+| `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | Change `kind` (`mine`, `group`), `everybody`, `people` (`{id: name}`); or forget the place. |
 
 ---
 
@@ -720,7 +754,7 @@ Terrarium was constructed with a Drive runtime.
 | `POST /api/sessions/{session_id}/drives/{drive_id}/assign` | Assign/reassign to a graph member (graph authority). |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/unassign` | Unassign (graph authority). |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/owner` | Transfer the ownership boundary (audited). |
-| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | Pause/resume/wait/block/cancel (generic transition). |
+| `POST /api/sessions/{session_id}/drives/{drive_id}/transition` | Pause/resume/wait/block/cancel, or start a cancelled one again with `active`. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/propose` | Propose a terminal transition (complete/fail) with evidence. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/approve` | Approve a pending terminal proposal. |
 | `POST /api/sessions/{session_id}/drives/{drive_id}/progress` | Append a progress observation (append-only). |
@@ -737,7 +771,10 @@ Bodies and semantics:
 - Detail/response shapes are the service `DriveView` serialization
   (record + assignment + derived `availability`/`durability` +
   actor-scoped `allowed_actions`). `pending_proposal_id` names the
-  terminal proposal that waits for an approver, or is null.
+  terminal proposal that waits for an approver, or is null. `status_change`
+  is `{"what", "by", "at"}`: what gave the Drive its status (`resumed`,
+  `restarted`, `paused`, `interrupted`, `cancelled`, …), the actor and the time;
+  null in records written before it was kept.
 - `propose` returns the updated detail when policy accepts immediately,
   or `{"proposal_id": ..., "target_status": ..., "pending": true}` when
   a verifier or a distinct approver must finalize — then call `approve`
@@ -773,6 +810,17 @@ Error bodies are `{"detail": "<message>"}` like every other route.
 
 ## Files
 
+Every route here except `browse` takes the query parameter `node`: the connected
+machine whose files are meant. Without it they are the files of this server.
+Uploads and downloads of another machine are streamed through this server.
+
+Errors carry `{"code", "detail"}`: `outside`, `denied` → `403`; `missing`,
+`not_running` → `404`; `exists` → `409`; `remote` (the other machine runs a version
+of KohakuTerrarium that is too old for this) → `409`; `too_large` → `413`;
+`binary` → `415`; `no_space` → `507`; `invalid`, `directory`, `not_a_folder` →
+`400`; `failed` → `500`. Some paths that are not open to an account get the `403`
+described in [Authentication](../guides/authentication.md) instead.
+
 ### `GET /api/files/tree`
 
 Nested file tree.
@@ -803,22 +851,26 @@ Read a text file.
 
 - Query params: `path` (required), `session` and `creature` (optional, together).
 - Response: `{"path", "content", "size", "modified", "language"}`.
-- Errors: binary files, permission denied → `400`; missing → `404`.
 
 With `session` and `creature` the read is confined to that creature: `path` may
 be relative to its working directory, or be an artifact URL of its session, and
-anything outside (through `..`, links, network shares or URLs) is refused. The
-creature is looked up in the requesting user's own engine. Errors then carry
-`{"code", "detail"}`: `outside`, `denied` → `403`; `missing`, `not_running` →
-`404`; `remote` (the creature runs on another machine) → `409`; `too_large`
-(over 2 MB) → `413`; `binary` → `415`; `invalid`, `directory` → `400`.
+anything outside (through `..`, links, network shares or URLs) is refused as
+`outside`, and a text over 2 MB as `too_large`. The creature is looked up in the
+requesting user's own engine, and the file is read on the machine that runs it.
 
 ### `GET /api/files/raw`
 
 A file's bytes with its media type. Same query params, confinement and errors as
-`GET /api/files/read`, with a 32 MB limit when confined. Responses carry
+`GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
 `Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+
+### `GET /api/files/space`
+
+How much room there is for a file; `path` need not exist yet.
+
+- Query params: `path` (required).
+- Response: `{"free"}`, in bytes.
 
 ### `POST /api/files/write`
 
@@ -833,7 +885,12 @@ complete.
 
 - Query params: `path` (required), `replace` (default `false`).
 - Response: `{"success": true, "size"}`.
-- Errors: `path` exists and `replace` is not set → `409`; over 512 MB → `413`.
+- With `session` and `creature` the file is an attachment of a message, of any size:
+  `path` is its name, it is saved in `attachments/` of that creature's working
+  directory under a name not taken yet, on the machine that runs the creature, and the
+  response carries the full `path` there.
+- Errors: `path` exists and `replace` is not set → `409`. There is no size limit; a
+  disk that fills up answers `507` and keeps nothing of the file.
 
 ### `POST /api/files/rename`
 
