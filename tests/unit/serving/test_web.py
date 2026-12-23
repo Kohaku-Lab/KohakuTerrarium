@@ -21,6 +21,18 @@ from kohakuterrarium.serving.web import (
     find_free_port,
 )
 
+
+class _Switch:
+    """Use from other devices, noting that the server closed it."""
+
+    def __init__(self, is_open=False):
+        self.is_open = is_open
+        self.closed = False
+
+    async def shut_down(self):
+        self.closed = True
+
+
 # ── startup trace ───────────────────────────────────────────────
 
 
@@ -57,11 +69,37 @@ async def test_api_lifespan_records_ready_boundary(monkeypatch):
     app = type(
         "App",
         (),
-        {"state": type("State", (), {"lab_mode": "standalone", "engine_pool": None})()},
+        {
+            "state": SimpleNamespace(
+                lab_mode="standalone", engine_pool=None, remote_access=_Switch()
+            )
+        },
     )()
 
     async with api_app.lifespan(app):
         assert milestones == [("api_lifespan_ready", {"surface": "web"})]
+    assert app.state.remote_access.closed
+
+
+@pytest.mark.parametrize("outside, stops", [(False, True), (True, False)])
+def test_an_unused_server_stays_while_other_devices_may_come(
+    monkeypatch, outside, stops
+):
+    """Devices arrive at a port of their own, so quiet here says nothing about them."""
+    app = SimpleNamespace(state=SimpleNamespace(remote_access=_Switch(outside)))
+    server = SimpleNamespace(should_exit=False)
+    looks = []
+
+    def sleep(_seconds):
+        looks.append(1)
+        if len(looks) == 5:
+            server.should_exit = "looked long enough"
+
+    listing = SimpleNamespace(status_code=200, json=list)
+    monkeypatch.setattr(web_mod.httpx, "get", lambda *_args, **_kwargs: listing)
+    monkeypatch.setattr(web_mod.time, "sleep", sleep)
+    web_mod._exit_when_idle(server, web_mod._Activity(app), "http://x", 0)
+    assert (server.should_exit is True) == stops
 
 
 def _serve_nothing(monkeypatch, state=None) -> list[str]:
