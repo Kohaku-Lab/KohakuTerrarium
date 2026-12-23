@@ -513,6 +513,16 @@ Manage the global MCP server catalog
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 
+### `kt config spawn`
+
+Show or set how many creatures may live below one that another creature made,
+for the whole KT ([Spawn limits](configuration.md#spawn-limits)). A running KT
+follows a change from its next spawn on.
+
+```
+kt config spawn {show | set first <number|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 Manage the [Drive runtime settings](configuration.md#drive-settings-drive-settingsyaml)

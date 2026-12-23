@@ -33,6 +33,7 @@ KohakuTerrarium 的 `kt` CLI 和 Vue 桌面应用是同一个引擎的两种界�
 | `kt login <openai/anthropic/...>` | 设置 → Providers → 内联密钥字段（这些提供方使用 API 密钥，无 OAuth） | ✅ |
 | `kt config mcp list/add/delete` | 设置 → **MCP servers** | ✅ |
 | `kt config mcp edit` | 设置 → MCP servers → 行 **编辑** 按钮 → 弹窗 | ✅ |
+| `kt config spawn show/set` | 设置 → **智能体运行** → 生成智能体的空间 | ✅ |
 | `kt config show / path` | 设置 → **高级** → 文件表 | ✅ |
 | `kt config edit <name>` | 设置 → 高级 → 行 **编辑** | ✅ |
 

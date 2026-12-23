@@ -451,6 +451,15 @@ kt config key delete <provider>
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 
+### `kt config spawn`
+
+显示或设置整个 KT 的[生成上限](configuration.md#生成上限)：由其他 Creature 生成的
+Creature，下面可以活着多少 Creature。运行中的 KT 从下一次生成起就按新的值。
+
+```
+kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 经 Studio 设置门面管理 [Drive 运行时设置](configuration.md#drive-设置-drive-settingsyaml)
