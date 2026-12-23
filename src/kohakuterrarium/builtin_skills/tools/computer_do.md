@@ -36,9 +36,6 @@ windows and a picture of the screen afterwards.
  {"do": "click", "text": "Close", "region": [600, 0, 400, 80]}]
 ```
 
-- On a desktop you share with the user, a step waits while they type or click in the
-  same window, and goes on when they have stopped. The answer says how long it was.
-
 ## Limits
 
 - When the screen has changed at the first point since your last picture, nothing
@@ -108,3 +105,6 @@ takes `back`, `home`, `recents`, `volumeup` and `power`.
 
 The user sees the screen and can take over mouse and keyboard. A running list
 then stops after its step, and your next call waits until they give it back.
+
+On a desktop you share with the user, a step waits while they type or click in the
+same window, and goes on when they have stopped. The answer says how long it was.
