@@ -1269,7 +1269,8 @@ Outbound:
 - `{"type": "line", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones.
+The server first replays the last ~200 lines, then streams new ones. The file is made
+with the first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 

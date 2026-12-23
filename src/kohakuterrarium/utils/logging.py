@@ -5,7 +5,8 @@ Format: [HH:MM:SS] [module.name] [LEVEL] message
 Colors: DEBUG=gray, INFO=green, WARNING=yellow, ERROR=red
 
 Default behavior:
-  - Each process writes its own file in ``<config dir>/logs``; none is rotated or deleted
+  - Each process writes its own file in ``<config dir>/logs``, made at its first line;
+    none is rotated or deleted
   - No stderr output by default, keeps CLI clean
   - Set ``KT_LOG_STDERR=1`` to also log to stderr (for debugging)
   - CLI commands can opt-in via ``enable_stderr_logging`` when the
@@ -22,7 +23,7 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.kt_logger import KTLogger
 
 try:
@@ -246,19 +247,9 @@ class _TokenMaskingFilter(logging.Filter):
         return True
 
 
-def _default_log_dir() -> Path:
-    """Resolve the framework log directory fresh, honouring KT_CONFIG_DIR.
-
-    Previously a module-constant ``Path.home() / ".kohakuterrarium" /
-    "logs"`` computed at import time — that ignored ``KT_CONFIG_DIR``
-    and leaked test-suite logs into the operator's real config dir.
-    """
-    return config_dir() / "logs"
-
-
-# Back-compat — callers that imported the constant for *display* still
-# resolve; live writes use :func:`_default_log_dir`.
-DEFAULT_LOG_DIR = Path.home() / ".kohakuterrarium" / "logs"
+def log_dir() -> Path:
+    """The folder of the log files, which may not exist yet."""
+    return config_path() / "logs"
 
 
 def configure_utf8_stdio(*, log: bool = False) -> None:
@@ -298,8 +289,12 @@ def _make_log_filename() -> str:
     now = datetime.datetime.now()
     date_str = now.strftime("%Y-%m-%d_%H%M%S")
     pid = os.getpid()
+    try:
+        cwd = str(Path.cwd())
+    except OSError:  # the folder was deleted
+        cwd = ""
     # Short hash of working directory to help identify which session
-    cwd_hash = hashlib.md5(str(Path.cwd()).encode()).hexdigest()[:8]
+    cwd_hash = hashlib.md5(cwd.encode()).hexdigest()[:8]
     return f"{date_str}_pid{pid}_{cwd_hash}.log"
 
 
@@ -318,24 +313,61 @@ def _note_file_logging_off(error: OSError) -> None:
     )
 
 
-def _create_file_handler() -> logging.Handler:
-    """Create a per-process file handler with unique filename.
+class _ProcessLogFile(logging.FileHandler):
+    """The log file of this process, made when its first line is written.
 
-    Where the log directory cannot be written (a read-only config directory,
-    a sandbox) the process runs without a log file: a null handler.
+    Until then it follows the config directory. Where the file cannot be made (a
+    read-only config directory, a sandbox) the process runs without one.
     """
-    try:
-        log_dir = _default_log_dir()
-        log_dir.mkdir(parents=True, exist_ok=True)
-        handler: logging.Handler = logging.FileHandler(
-            log_dir / _make_log_filename(), encoding="utf-8"
-        )
-    except OSError as exc:
-        _note_file_logging_off(exc)
-        return logging.NullHandler()
-    handler.setFormatter(ColoredFormatter(use_color=False))
-    handler.setLevel(logging.DEBUG)
-    return handler
+
+    def __init__(self) -> None:
+        super().__init__(log_dir() / _make_log_filename(), encoding="utf-8", delay=True)
+        self._refused = False
+
+    def path(self) -> Path | None:
+        """The file, whether it is there already or not; ``None`` when it was refused."""
+        self.acquire()
+        try:
+            if self._refused:
+                return None
+            if self.stream is None:
+                self._follow()
+            return Path(self.baseFilename)
+        finally:
+            self.release()
+
+    def is_current(self) -> bool:
+        """Whether lines go to a file of this process in the current config directory."""
+        path = self.path()
+        return path is not None and self._fits(path)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self.stream is None and not self._start():
+            return
+        super().emit(record)
+
+    def _start(self) -> bool:
+        """Make the file; say once on stderr when that is refused."""
+        if self._refused:
+            return False
+        self._follow()
+        try:
+            os.makedirs(os.path.dirname(self.baseFilename), exist_ok=True)
+            self.stream = self._open()
+        except OSError as exc:
+            self._refused = True
+            _note_file_logging_off(exc)
+            return False
+        return True
+
+    def _follow(self) -> None:
+        if not self._fits(Path(self.baseFilename)):
+            self.baseFilename = os.path.abspath(log_dir() / _make_log_filename())
+
+    @staticmethod
+    def _fits(path: Path) -> bool:
+        folder = Path(os.path.abspath(log_dir()))
+        return f"pid{os.getpid()}_" in path.name and path.parent == folder
 
 
 def enable_file_logging() -> None:
@@ -346,30 +378,24 @@ def enable_file_logging() -> None:
     """
     global _handler
 
-    try:
-        expected_dir = _default_log_dir().resolve()
-    except OSError:
-        expected_dir = None
-    current_path = getattr(_handler, "baseFilename", None)
-    if current_path is not None:
-        path = Path(current_path)
-        if path.parent.resolve() == expected_dir and f"pid{os.getpid()}_" in path.name:
-            return
+    if isinstance(_handler, _ProcessLogFile) and _handler.is_current():
+        return
 
     root_logger = logging.getLogger("kohakuterrarium")
     if _handler is not None:
         root_logger.removeHandler(_handler)
         _handler.close()
 
-    _handler = _create_file_handler()
+    _handler = _ProcessLogFile()
+    _handler.setFormatter(ColoredFormatter(use_color=False))
+    _handler.setLevel(logging.DEBUG)
     _handler.addFilter(_TokenMaskingFilter())
     root_logger.addHandler(_handler)
 
 
 def current_log_path() -> Path | None:
-    """The file this process logs to, or ``None`` when it keeps no log file."""
-    path = getattr(_handler, "baseFilename", None)
-    return Path(path) if path else None
+    """The file this process logs to, made at its first line; ``None`` when it keeps none."""
+    return _handler.path() if isinstance(_handler, _ProcessLogFile) else None
 
 
 def get_logger(name: str, level: int | str = logging.INFO) -> KTLogger:
