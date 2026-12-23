@@ -752,6 +752,8 @@ export default {
   "studio.compact.maxTokensHint": "超過此數後觸發壓縮。留空會依模型推算。",
   "studio.compact.threshold": "觸發門檻",
   "studio.compact.thresholdHint": "達最大 Token 的多少比例時觸發(0-1)。",
+  "studio.compact.atMost": "達到此數就壓縮",
+  "studio.compact.atMostHint": "或先達到這個 Token 數時就壓縮。留空只看門檻。",
   "studio.compact.target": "目標比例",
   "studio.compact.targetHint": "壓縮至最大 Token 的多少比例(0-1)。",
   "studio.compact.keepRecentTurns": "保留最近的回合數",

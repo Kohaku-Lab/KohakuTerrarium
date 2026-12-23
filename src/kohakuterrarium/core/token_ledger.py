@@ -182,14 +182,11 @@ def context_window(agent: Any) -> tuple[int, int]:
 
     ``max_context`` is the chat model's window, falling back to the compaction
     window. ``compact_threshold`` is the prompt size at which auto-compaction
-    actually fires (compaction window x threshold), or 0 without compaction.
+    actually fires, or 0 without compaction.
     """
     cfg = getattr(getattr(agent, "compact_manager", None), "config", None)
     compact_max = _as_int(getattr(cfg, "max_tokens", 0))
     llm = getattr(agent, "llm", None)
     max_context = _as_int(getattr(llm, "_profile_max_context", 0)) or compact_max
-    threshold = getattr(cfg, "threshold", 0)
-    if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
-        threshold = 0
-    compact_at = int(compact_max * threshold) if compact_max and threshold else 0
+    compact_at = _as_int(getattr(cfg, "starts_at", 0)) if compact_max else 0
     return max_context, compact_at
