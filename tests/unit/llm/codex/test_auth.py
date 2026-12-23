@@ -2,26 +2,13 @@
 
 Behavior-first: assert the token expiry math, the on-disk save/load
 round-trip for BOTH supported shapes (our flat shape + the Codex CLI
-nested shape), the PKCE verifier/challenge relationship, the auth-URL
-parameter set, and the headless-environment detection. The OAuth device
-/ browser flows that require a live ``auth.openai.com`` endpoint are
-NOT exercised here (see the carve-out justification in temp/BUGS.md).
+nested shape) and the worker's resolver. ``sign_in/`` tests getting a login.
 """
 
-import base64
-import hashlib
 import json
 import time
-from urllib.parse import parse_qs, urlparse
 
-from kohakuterrarium.llm.codex.auth import (
-    CLIENT_ID,
-    REDIRECT_URI,
-    SCOPE,
-    CodexTokens,
-    _build_auth_url,
-    _generate_pkce,
-)
+from kohakuterrarium.llm.codex.auth import CodexTokens
 
 
 class TestCodexTokensExpiry:
@@ -101,37 +88,6 @@ class TestCodexTokensPersistence:
         path = tmp_path / "nested" / "dir" / "codex-auth.json"
         CodexTokens(access_token="a", refresh_token="r").save(path)
         assert path.exists()
-
-
-class TestGeneratePKCE:
-    def test_challenge_is_sha256_of_verifier(self):
-        verifier, challenge = _generate_pkce()
-        expected = (
-            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
-            .rstrip(b"=")
-            .decode()
-        )
-        assert challenge == expected
-
-    def test_each_call_produces_a_fresh_verifier(self):
-        v1, _ = _generate_pkce()
-        v2, _ = _generate_pkce()
-        assert v1 != v2
-
-
-class TestBuildAuthURL:
-    def test_auth_url_carries_pkce_and_client_params(self):
-        url = _build_auth_url("challenge123", "state456")
-        parsed = urlparse(url)
-        qs = parse_qs(parsed.query)
-        assert qs["client_id"] == [CLIENT_ID]
-        assert qs["code_challenge"] == ["challenge123"]
-        assert qs["code_challenge_method"] == ["S256"]
-        assert qs["state"] == ["state456"]
-        assert qs["redirect_uri"] == [REDIRECT_URI]
-        assert qs["response_type"] == ["code"]
-        assert qs["scope"] == [SCOPE]
-        assert "offline_access" in SCOPE
 
 
 # ── codex resolver hook (worker mode) ───────────────────────────────

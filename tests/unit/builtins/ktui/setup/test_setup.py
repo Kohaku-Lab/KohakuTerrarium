@@ -7,8 +7,9 @@ import pytest
 
 import kohakuterrarium.builtins.ktui.setup.attempt as attempt_mod
 import kohakuterrarium.builtins.ktui.setup.setup as mod
+import kohakuterrarium.builtins.ktui.setup.steps as steps_mod
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
-from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
+from kohakuterrarium.builtins.ktui.setup.attempt import BY_CODE, AttemptCard
 from kohakuterrarium.builtins.ktui.setup.lessons import Lessons
 from kohakuterrarium.builtins.ktui.setup.steps import DEMO, Steps
 from kohakuterrarium.errors import PackageError
@@ -329,6 +330,50 @@ class _Attempt:
             yield {"type": "done", "code": await self.code}
         finally:
             self.stopped = True
+
+
+async def test_a_page_that_comes_back_by_itself_can_give_way_to_a_code(monkeypatch):
+    opened = []
+
+    class Coming(_Attempt):
+        async def events(self):
+            try:
+                text = {"text": "Open https://x"}
+                yield {"type": "sign_in", "url": "https://x", "text": text}
+                yield {"type": "done", "code": await self.code}
+            finally:
+                self.stopped = True
+
+    class Shell(_Shell):
+        async def panel(self, spec, on_open=None):
+            if not any(action["id"] == "code" for action in spec.actions):
+                await asyncio.Event().wait()
+            return await super().panel(spec, on_open)
+
+    monkeypatch.setattr(attempt_mod, "has_browser", lambda: True)
+    shell, attempt = Shell("code"), Coming()
+    shell.open_url = opened.append
+    event = await asyncio.wait_for(AttemptCard(shell, attempt, "en").run(), 5)
+    assert event == BY_CODE and attempt.stopped and opened == ["https://x"]
+
+    asked = []
+
+    class Flow:
+        def connect(self, request, lang):
+            asked.append(request.same_computer)
+
+    class Card:
+        def __init__(self, *_):
+            pass
+
+        async def run(self):
+            return BY_CODE if len(asked) == 1 else None
+
+    monkeypatch.setattr(steps_mod, "AttemptCard", Card)
+    monkeypatch.setattr(steps_mod, "has_browser", lambda: True)
+    source = {"kind": "codex", "provider": "codex"}
+    assert await Steps(shell, Flow(), "en").connect(source) is None
+    assert asked == [True, False]
 
 
 async def test_a_pasted_code_ends_the_sign_in_and_esc_stops_it(monkeypatch):

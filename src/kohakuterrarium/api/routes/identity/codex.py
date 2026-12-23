@@ -1,12 +1,12 @@
 """Expose node-targeted Codex OAuth, usage, and reset-credit operations.
 
 Worker requests execute on the selected worker because Codex OAuth credentials
-are process-local and cannot be reused from the host. Streaming login is
-host-only because cross-node event streaming is not available.
+are process-local and cannot be reused from the host.
 """
 
 import asyncio
 import json
+from typing import Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,6 +19,7 @@ from kohakuterrarium.api.routes.identity.node_routing import (
     call_node_identity,
     is_host_target,
 )
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.studio.identity.codex.oauth import (
     consume_reset_credit_async,
     get_status,
@@ -34,8 +35,20 @@ router = APIRouter()
 # module-level value also permits shorter test intervals.
 HEARTBEAT_INTERVAL = 15.0
 
+# How long the host waits for a worker to get a code.
+NODE_CODE_TIMEOUT_SECONDS = 60.0
+
 # How long the host waits on a worker for an interactive login.
-NODE_LOGIN_TIMEOUT_SECONDS = 300.0
+NODE_LOGIN_TIMEOUT_SECONDS = 930.0
+
+
+def _said(error: Exception) -> str:
+    """What went wrong, without the type where the message is written for people."""
+    if isinstance(error, HTTPException):
+        return str(error.detail)
+    if isinstance(error, (KTError, TimeoutError)) and str(error):
+        return str(error)
+    return f"{type(error).__name__}: {error}"
 
 
 @router.post("/codex-login", dependencies=[Depends(verify_admin_token)])
@@ -60,23 +73,22 @@ async def codex_login(
     "/codex-login-stream",
     dependencies=[Depends(verify_admin_token)],
 )
-async def codex_login_stream(node: str = ""):
-    """Run host Codex login as a line-delimited JSON event stream.
+async def codex_login_stream(
+    node: str = "",
+    way: Literal["browser", "code"] = "code",
+    service: TerrariumService = Depends(get_service),
+):
+    """Run a Codex sign-in as a line-delimited JSON event stream.
 
-    The stream emits device-code details, periodic keepalive pings, and one
-    terminal completion or error event. Worker login is rejected because the
-    node-routing layer cannot relay incremental events.
+    ``way=browser`` is for a page on the computer that runs KT, because the
+    sign-in page comes back to a local port; a worker always uses the code. The
+    stream emits ``browser_url`` or ``device_code``, periodic pings, and one
+    terminal ``completed`` or ``error``.
     """
-    if not is_host_target(node):
-        raise HTTPException(
-            400,
-            (
-                "Streaming Codex login is only supported on the host node "
-                '(node=""); for worker-side login use POST /codex-login.'
-            ),
-        )
-
     queue: asyncio.Queue = asyncio.Queue()
+
+    async def emit_browser_url(url: str):
+        await queue.put({"event": "browser_url", "url": url})
 
     async def emit_device_code(verification_url: str, user_code: str, expires_in: int):
         """Queue device-code details before polling begins."""
@@ -92,12 +104,24 @@ async def codex_login_stream(node: str = ""):
     async def run_login():
         """Produce login events and terminate the queue with a sentinel."""
         try:
-            # The frontend modal is the interaction surface, so opening a system
-            # browser is redundant and can block on platforms without one. The
-            # redirect listener still supports manually opening the auth URL.
-            result = await login_async(
-                on_device_code=emit_device_code, open_browser=False
-            )
+            if is_host_target(node):
+                result = await login_async(
+                    way=way,
+                    on_browser_url=emit_browser_url,
+                    on_device_code=emit_device_code,
+                    open_browser=False,
+                )
+            else:
+                shown = await call_node_identity(
+                    service, node, "codex_login_code", timeout=NODE_CODE_TIMEOUT_SECONDS
+                )
+                await emit_device_code(shown["url"], shown["code"], shown["seconds"])
+                result = await call_node_identity(
+                    service,
+                    node,
+                    "codex_login_wait",
+                    timeout=NODE_LOGIN_TIMEOUT_SECONDS,
+                )
             await queue.put(
                 {
                     "event": "completed",
@@ -105,9 +129,7 @@ async def codex_login_stream(node: str = ""):
                 }
             )
         except Exception as exc:
-            await queue.put(
-                {"event": "error", "message": f"{type(exc).__name__}: {exc}"}
-            )
+            await queue.put({"event": "error", "message": _said(exc)})
         finally:
             # A sentinel closes the consumer after every terminal outcome.
             await queue.put(None)

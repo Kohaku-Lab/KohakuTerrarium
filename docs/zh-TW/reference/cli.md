@@ -464,7 +464,7 @@ kt config key delete <provider>
 
 ### `kt config login`
 
-`kt login` 的別名。見 [Auth](#auth)。
+`kt login` 的別名，包括 `--device-auth`。見 [Auth](#auth)。
 
 ### `kt config mcp`
 
@@ -512,10 +512,10 @@ kt config drive {show | registrations | set <field> <value> | apply}
 對某個 provider 做驗證。
 
 ```
-kt login <provider>
+kt login <provider> [--device-auth]
 ```
 
-- 沒有 `base_url` 的 `codex` backend：OAuth device-code 流程。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
+- 沒有 `base_url` 的 `codex` backend：在這台電腦的瀏覽器中用 ChatGPT 登入，完成後回到 `127.0.0.1` 的 1455 或 1457 埠。透過 SSH、沒有桌面，或兩個埠都被占用時，會印出一個網址和一個代碼，可在任何裝置上輸入；`--device-auth` 直接使用代碼。Token 存在 `~/.kohakuterrarium/codex-auth.json`。設定了 `base_url`（自訂的 OpenAI Responses 端點）時改為詢問 API key。
 - API-key backend：遮罩提示輸入，存到 `~/.kohakuterrarium/api_keys.yaml`。
 
 ---

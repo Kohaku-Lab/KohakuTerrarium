@@ -1,5 +1,7 @@
 """Options of ``kt config``."""
 
+from kohakuterrarium.cli.parser.model import add_device_auth
+
 
 def add_config_subparser(subparsers):
     """Register configuration management commands."""
@@ -69,6 +71,7 @@ def add_config_subparser(subparsers):
 
     login_parser = sub.add_parser("login", help="Authenticate with a provider")
     login_parser.add_argument("provider")
+    add_device_auth(login_parser)
 
     drive_parser = sub.add_parser("drive", help="Manage Drive runtime settings")
     drive_sub = drive_parser.add_subparsers(dest="config_drive_command")
