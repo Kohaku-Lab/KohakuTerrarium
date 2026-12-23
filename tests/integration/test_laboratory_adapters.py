@@ -883,7 +883,8 @@ class TestWorkerSessionResume:
 
             async def answer_late(**message):
                 answer = await ask(**message)
-                if message["type"].startswith("resume"):
+                job = answer.get("job") if isinstance(answer, dict) else None
+                if job and job["state"] == "done":
                     assert workers[node][1].get_creature(alpha).is_running
                     listed.append(await service.list_creatures())
                     await wait_until(lambda: not service._retiring, timeout=10)

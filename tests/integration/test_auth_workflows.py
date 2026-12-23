@@ -455,7 +455,9 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
         for name in (f"users/{other}/notes.txt", "config.toml", "users/none.txt"):
             for spelled in (inside / name, config / name):
                 query = named | {"path": spelled.as_posix()}
-                refused("GET", f"{files}/{route}", params=query)
+                answer = ask("GET", f"{files}/{route}", params=query)
+                assert answer.status_code == 403, (query, answer.text)
+                assert answer.json()["code"] == "denied"
         own = named | {"path": (inside / f"users/{me}/notes.txt").as_posix()}
         assert "secret" in ask("GET", f"{files}/{route}", params=own).text
     agent.executor._working_dir = str(code.root)
