@@ -42,6 +42,11 @@
         </select>
       </section>
 
+      <p v-if="untried && phase !== 'success'" class="flex items-start gap-2 text-[12px] text-amber-shadow dark:text-amber-light">
+        <span class="i-carbon-warning-alt text-[14px] shrink-0 mt-0.5" />
+        <span>{{ t("library.confirm.untried", { range: untried }) }}</span>
+      </p>
+
       <!-- Status -->
       <section v-if="phase === 'installing'" class="flex items-center gap-2 py-2 text-warm-500 dark:text-warm-400 text-[12px]">
         <span class="i-carbon-renew text-[14px] kohaku-pulse" />
@@ -106,7 +111,16 @@ const selectableVersions = computed(() => {
   return versions.filter((v) => !v.yanked)
 })
 
-const versionLabel = computed(() => selectedTag.value || (selectableVersions.value[0]?.tag ?? "?"))
+// What the server installs for a bare ``@name``: the newest version whose
+// author names this KT, else the newest one.
+const suggested = computed(() => selectableVersions.value.find((v) => v.fits !== false) || selectableVersions.value[0])
+
+const versionLabel = computed(() => selectedTag.value || (suggested.value?.tag ?? "?"))
+
+const untried = computed(() => {
+  const version = selectableVersions.value.find((v) => v.tag === selectedTag.value)
+  return version?.fits === false ? version.framework || props.pkg.framework : ""
+})
 
 watch(
   () => props.pkg,
@@ -114,7 +128,7 @@ watch(
     phase.value = "idle"
     errorMessage.value = ""
     installedName.value = ""
-    selectedTag.value = pkg?.versions?.find((v) => !v.yanked)?.tag || pkg?.versions?.[0]?.tag || ""
+    selectedTag.value = suggested.value?.tag || pkg?.versions?.[0]?.tag || ""
   },
   { immediate: true },
 )
@@ -123,9 +137,8 @@ async function onInstall() {
   if (!props.pkg) return
   phase.value = "installing"
   errorMessage.value = ""
-  // Build the spec including the chosen version (when not latest).
-  const latest = selectableVersions.value[0]?.tag
-  const spec = selectedTag.value && selectedTag.value !== latest ? `@${props.pkg.name}@${selectedTag.value}` : `@${props.pkg.name}`
+  // Name the version only when it is not the suggested one: a named version stays pinned.
+  const spec = selectedTag.value && selectedTag.value !== suggested.value?.tag ? `@${props.pkg.name}@${selectedTag.value}` : `@${props.pkg.name}`
   try {
     const name = await marketplace.install(spec)
     installedName.value = name
