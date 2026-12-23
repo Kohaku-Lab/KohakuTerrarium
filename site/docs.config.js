@@ -242,6 +242,12 @@ function around(locale, settings) {
   }
 }
 
+/** Pages of the docs that have a new address. */
+const moved = [
+  ["guides/memory", "guides/history-search"],
+  ["concepts/modules/memory-and-compaction", "concepts/modules/history-and-compaction"],
+]
+
 export default {
   ...docs,
   docsDir: "../docs",
@@ -251,6 +257,9 @@ export default {
     ["/install.sh", `${installers}/install.sh`],
     ["/install.ps1", `${installers}/install.ps1`],
     ["/download", "/en/download"],
+    ...Object.keys(docs.locales).flatMap((locale) =>
+      moved.map(([from, to]) => [`/${locale}/docs/${from}`, `/${locale}/docs/${to}`]),
+    ),
   ],
   url: "https://terrarium.kohaku-lab.org",
   locales: Object.fromEntries(
