@@ -13,6 +13,7 @@ from kohakuterrarium.llm.profiles.resolve import get_default_model, get_preset
 from kohakuterrarium.studio.setup import readiness, state
 from kohakuterrarium.studio.setup.connect import address
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
+from kohakuterrarium.studio.setup.connect.choice import changed
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.problems import SetupProblem
 from kohakuterrarium.utils.config_dir import config_dir
@@ -213,6 +214,53 @@ async def test_a_server_without_models_suggests_one(server):
     assert problem["actions"][0]["command"].startswith("ollama pull ")
 
 
+@pytest.mark.parametrize(
+    ("api", "typed", "path"),
+    [
+        ("", "/v1", "/v1/chat/completions"),
+        ("", "/anthropic", "/anthropic/v1/messages"),
+        ("anthropic", "/v1", "/v1/messages"),
+        ("responses", "/v1", "/v1/responses"),
+    ],
+)
+async def test_an_own_address_speaks_the_kind_of_api_it_has(server, api, typed, path):
+    server.key = "own-canary-123"
+    url = server.base_url.removesuffix("/v1") + typed
+    events = await _run("server", base_url=url, key=server.key, api=api)
+    assert events[-1]["type"] == "done", events[-1]
+    assert next(p for p, _, body in server.requests if body) == path
+    assert stored_key(get_default_model().split("/")[0]) == server.key
+    assert "canary" not in json.dumps(events)
+
+
+async def test_an_address_that_wants_a_key_or_a_name_says_so_and_goes_on(server):
+    before = _files()
+    server.key, server.list_error = "own-canary-123", (404, {"error": "no list"})
+    server.chat_error = (401, {"error": {"message": "no key", "code": "x"}})
+    first = ConnectRequest("server", base_url=server.base_url, api="openai")
+
+    async def attempt(request):
+        return [event async for event in Attempt(request, "en").events()]
+
+    problem = _problem(await attempt(first))
+    assert problem["id"] == "key_needed"
+    assert "127.0.0.1" in problem["title"]["text"]
+    assert [a["id"] for a in problem["actions"]] == [
+        "edit_key",
+        "edit_address",
+        "other_way",
+    ]
+    keyed = changed(first, "edit_key", server.key)
+    problem = _problem(await attempt(keyed))
+    assert (problem["id"], problem["actions"][0]["id"]) == ("no_list", "choose_model")
+    assert _files() == before
+
+    server.chat_error = None
+    events = await attempt(changed(keyed, "choose_model", "their-model"))
+    assert events[-1]["model"] == get_default_model()
+    assert server.chats[-1]["model"] == "their-model"
+
+
 async def test_a_stopped_server_is_told_from_a_missing_network(server):
     with fake_model_server() as gone:
         url = gone.base_url
@@ -227,6 +275,9 @@ async def test_a_stopped_server_is_told_from_a_missing_network(server):
         ("192.168.1.5:8000", "http://192.168.1.5:8000/v1"),
         ("https://x.example/api/v1/", "https://x.example/api/v1"),
         (" http://h/v1/models ", "http://h/v1"),
+        ("nas:8000", "http://nas:8000/v1"),
+        # a key never travels openly because nobody typed https
+        ("api.x.example/v1", "https://api.x.example/v1"),
     ],
 )
 def test_addresses_as_people_type_them(typed, expected):

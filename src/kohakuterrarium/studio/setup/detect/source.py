@@ -5,6 +5,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium.studio.setup import providers
+from kohakuterrarium.studio.setup.connect.request import APIS
 from kohakuterrarium.studio.setup.texts import message, text
 
 PROGRAM_READY = ("detail", "unknown")
@@ -23,6 +24,9 @@ class Source:
     detail: str = "detail"
     models: tuple[str, ...] = ()
     installs: bool = False
+    # Where the program is installed from, and the command that signs in to it.
+    page: str = ""
+    command: str = ""
     values: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -71,6 +75,27 @@ class Source:
             shown["button"] = text(f"source.program.{button}", lang, **values)
             shown["usable"] = self.detail in PROGRAM_READY
             shown["terms"] = text("source.program.terms", lang, **values)
+            shown |= {
+                "here": self.detail != "absent",
+                "page": self.page,
+                "command": self.command,
+            }
+            if not shown["usable"]:
+                how = f"source.program.how.{self.detail}"
+                shown["how"] = text(how, lang, **values, page=self.page)
+        if self.kind == "address":
+            shown["apis"] = {
+                "title": text("api.title", lang),
+                "options": [
+                    {"id": api, "title": text(f"api.{api or 'auto'}", lang)}
+                    for api in ("", *APIS)
+                ],
+            }
+        if self.kind == "key":
+            shown["pages"] = [
+                {"id": known.id, "name": known.name, "url": known.key_page}
+                for known in map(providers.info, providers.KEY_PROVIDERS)
+            ]
         return shown
 
 
