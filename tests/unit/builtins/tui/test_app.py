@@ -11,6 +11,8 @@ from kohakuterrarium.builtins.tui.app import (
     _safe_id,
 )
 
+from kohakuterrarium.builtins.tui.widgets.input import ChatInput
+
 
 def test_tab_ids_round_trip_without_collisions() -> None:
     names = [
@@ -72,3 +74,11 @@ async def test_reconcile_terrarium_tabs_preserves_retained_panes_and_active_tab(
             f"tab-{_safe_id('new_worker')}",
         }
         assert app.get_active_tab_name() == "root"
+
+
+@pytest.mark.parametrize("tabs", [None, ["root", "#talk"]])
+async def test_what_is_typed_at_the_start_is_in_the_input(tabs) -> None:
+    app = AgentTUI(terrarium_tabs=tabs)
+    async with app.run_test() as pilot:
+        await pilot.press("h", "i")
+        assert app.query_one("#input-box", ChatInput).text == "hi"
