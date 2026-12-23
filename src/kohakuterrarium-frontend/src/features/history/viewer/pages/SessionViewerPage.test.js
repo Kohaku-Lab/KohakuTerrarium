@@ -337,7 +337,7 @@ describe("SessionViewerPage — real viewer workflow", () => {
       expect(w.get('[data-test="viewer-title"]').text()).toBe(title)
       expect(w.get('[data-test="tree-focus"]').text()).toBe(title)
       expect(w.get('[data-test="tree-focus"]').attributes("title")).toBe(file)
-      expect(w.get("h1 + p").text()).toContain(`creature · v2 · ${file}`)
+      expect(w.get("h1 + p").text()).toContain(`Creature · v2 · ${file}`)
     }
     assertTitle("demo-failed")
     const staleMeta = deferred()

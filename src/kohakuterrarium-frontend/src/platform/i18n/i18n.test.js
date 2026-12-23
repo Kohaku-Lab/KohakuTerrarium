@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { LOCALE_DISPLAY_NAMES } from "@/platform/i18n/locale"
+import { messages } from "@/platform/i18n/locales"
 
 import {
   conflictCodeText,
@@ -71,7 +72,13 @@ describe("i18n helpers", () => {
   it("supports german translations and english fallback for missing german keys", () => {
     expect(translate("de", "common.settings")).toBe("Einstellungen")
     expect(translate("de", "chat.sendMessage")).toBe("Nachricht senden")
-    expect(translate("de", "sessionViewer.tabs.trace")).toBe("Trace")
+    expect(translate("de", "sessionViewer.tabs.trace")).toBe("Ablauf")
+    messages.en["test.onlyEnglish"] = "Only English"
+    try {
+      expect(translate("de", "test.onlyEnglish")).toBe("Only English")
+    } finally {
+      delete messages.en["test.onlyEnglish"]
+    }
   })
 
   it("uses stable locale display names for the language selector", () => {

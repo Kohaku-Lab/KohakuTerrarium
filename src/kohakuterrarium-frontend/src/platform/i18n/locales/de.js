@@ -99,10 +99,6 @@ export default {
   "sessions.buildEmbeddings": "Embeddings erstellen",
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
 
-  "sessionViewer.find.noIndex":
-    "Diese Sitzung hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
-  "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
-
   "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
   "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
   "indexBuild.embedderLabel": "Embedding-Modell",
@@ -873,8 +869,6 @@ export default {
   "studio.module.hooks.group.subagent": "Sub-Agent",
   "studio.module.hooks.group.event": "Ereignisse",
   "studio.module.hooks.group.other": "Sonstige",
-  "sessionViewer.trace.turn.loadMore": "Weitere Ereignisse laden",
-  "sessionViewer.detail.title": "Einzelheiten zum Ereignis",
 
   // ─── Cluster (lab-host Multi-Node-Oberfläche) ────────────────────
   "cluster.pill.hostOnly": "LAB · nur Host",
