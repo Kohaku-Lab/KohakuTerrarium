@@ -176,3 +176,21 @@ def test_a_recorded_compaction_stands_behind_the_reply_it_ended_in(app):
     places = ["The answer is whole.", "compacted · round 1", "compacted · round 2"]
     assert [shown.count(place) for place in places] == [1, 1, 1]
     assert sorted(places, key=shown.index) == places
+
+
+def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
+    view = CreatureView(app, "c", "coder")
+    view.set_focused(True)
+    said = []
+    app.notify = lambda text, level="info", ttl=3.0: said.append(text)
+    view.tell("ann left for another session")
+    assert said == []
+    view._text("one ")
+    view.tell("bob left for another session")
+    assert said == ["bob left for another session"], "seen at once"
+    view._text("two")
+    view._assistant_end()
+    app.sync()
+    shown = "\n".join(app.screen())
+    order = [shown.index(part) for part in ("ann left", "one two", "bob left")]
+    assert order == sorted(order), shown
