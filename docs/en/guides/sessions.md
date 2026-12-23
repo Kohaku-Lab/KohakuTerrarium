@@ -612,7 +612,7 @@ compact:
 
 Compaction runs in the background (see [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)): the controller keeps running; when the new summary is ready, the conversation is swapped. Each compaction is logged as an event.
 
-The summary costs the full input price of the model that writes it, so a cheaper model can be chosen for every creature: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
+The summary costs the full input price of the model that writes it, so a cheaper model can be chosen for every creature: Settings → **Models** → **Model for compaction**, or the same entry on ktui's Settings page. One example that was tried is DeepSeek V4.1 Flash (`deepseek/deepseek-v4.1-flash-1214` on OpenRouter): in a small trial with three long conversations its summaries served the later work as well as those of Claude Sonnet 5.6, for 0.003 to 0.014 USD and one to three minutes each. It counts from the next compaction on, in running creatures and on worker machines too. A creature's own `compact_model` comes first; `inherit` there means the creature's own model. When the chosen model fails, the creature's own model writes the summary, and the line in the chat names both. A window smaller than the creature's is no obstacle: the text is summarized in parts.
 
 Manual compaction:
 
