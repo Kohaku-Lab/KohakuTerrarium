@@ -10,7 +10,7 @@
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/story-tall-dark-zh-CN.svg">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/story-tall-light-zh-CN.svg">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/story-wide-dark-zh-CN.svg">
-  <img src="images/readme/story-wide-light-zh-CN.svg" alt="三只生物分工。其中一只再生出一只来测试，去问另一队，最后汇报。">
+  <img src="images/readme/story-wide-light-zh-CN.svg" width="100%" alt="三只生物分工。其中一只再生出一只来测试，去问另一队，最后汇报。">
 </picture>
 
 <p align="center">
@@ -49,7 +49,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/layers-tall-dark-zh-CN.svg">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/layers-tall-light-zh-CN.svg">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/layers-wide-dark-zh-CN.svg">
-  <img src="images/readme/layers-wide-light-zh-CN.svg" alt="laboratory 里有生态瓶，生态瓶里有生物，生物的内部是提示词、模型、工具、插件、记忆、触发器、子代理和输入输出">
+  <img src="images/readme/layers-wide-light-zh-CN.svg" width="100%" alt="laboratory 里有生态瓶，生态瓶里有生物，生物的内部是提示词、模型、工具、插件、记忆、触发器、子代理和输入输出">
 </picture>
 
 不想碰终端？[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的窗口：`.exe` 或 `.msi`、`.dmg`、`.AppImage`、`.deb`、`.rpm`。
@@ -70,7 +70,7 @@ kt install @kt-biome      # 下面用到的生物
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/body-tall-dark-zh-CN.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/body-tall-light-zh-CN.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/body-wide-dark-zh-CN.webp">
-  <img src="images/readme/body-wide-light-zh-CN.webp" alt="一只生物，身上标着控制器、输入、输出、触发器、记忆、子代理、工具、提示词和插件">
+  <img src="images/readme/body-wide-light-zh-CN.webp" width="100%" alt="一只生物，身上标着控制器、输入、输出、触发器、记忆、子代理、工具、提示词和插件">
 </picture>
 
 每个部分都是几行字。改一个部分，就是一只新的生物，其余照抄上一代。
@@ -79,7 +79,7 @@ kt install @kt-biome      # 下面用到的生物
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/kin-tall-dark-zh-CN.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/kin-tall-light-zh-CN.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/kin-wide-dark-zh-CN.webp">
-  <img src="images/readme/kin-wide-light-zh-CN.webp" alt="general 是基底，swe 有自己的提示词，my-swe 多一个工具">
+  <img src="images/readme/kin-wide-light-zh-CN.webp" width="100%" alt="general 是基底，swe 有自己的提示词，my-swe 多一个工具">
 </picture>
 
 这一只带着你给的工具。一个 Python 函数就够了，函数的说明会告诉模型它能做什么：
@@ -115,7 +115,7 @@ asyncio.run(main())
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/spawn-tall-dark-zh-CN.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/spawn-tall-light-zh-CN.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/spawn-wide-dark-zh-CN.webp">
-  <img src="images/readme/spawn-wide-light-zh-CN.webp" alt="写手说它需要一只会写德文的，旁边就多了一只新的生物">
+  <img src="images/readme/spawn-wide-light-zh-CN.webp" width="100%" alt="写手说它需要一只会写德文的，旁边就多了一只新的生物">
 </picture>
 
 两队之间拉一条频道，就接成一队，两边的记录都在。剪断之后各走各的：
@@ -124,7 +124,7 @@ asyncio.run(main())
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/join-tall-dark-zh-CN.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/join-tall-light-zh-CN.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/join-wide-dark-zh-CN.webp">
-  <img src="images/readme/join-wide-light-zh-CN.webp" alt="店员的生态瓶和园丁的生态瓶，正要用 #care 这条频道接起来">
+  <img src="images/readme/join-wide-light-zh-CN.webp" width="100%" alt="店员的生态瓶和园丁的生态瓶，正要用 #care 这条频道接起来">
 </picture>
 
 这些在 Python 里也做得到。跟上面那段一样，放进 `main()` 里：

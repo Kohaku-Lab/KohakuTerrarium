@@ -10,7 +10,7 @@
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/story-tall-dark-zh.svg">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/story-tall-light-zh.svg">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/story-wide-dark-zh.svg">
-  <img src="images/readme/story-wide-light-zh.svg" alt="三隻生物分工。其中一隻再生出一隻來測試，去問另一隊，最後回報。">
+  <img src="images/readme/story-wide-light-zh.svg" width="100%" alt="三隻生物分工。其中一隻再生出一隻來測試，去問另一隊，最後回報。">
 </picture>
 
 <p align="center">
@@ -49,7 +49,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/layers-tall-dark-zh.svg">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/layers-tall-light-zh.svg">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/layers-wide-dark-zh.svg">
-  <img src="images/readme/layers-wide-light-zh.svg" alt="laboratory 裡有生態瓶，生態瓶裡有生物，生物的內部是提示詞、模型、工具、外掛、記憶、觸發器、子代理和輸入輸出">
+  <img src="images/readme/layers-wide-light-zh.svg" width="100%" alt="laboratory 裡有生態瓶，生態瓶裡有生物，生物的內部是提示詞、模型、工具、外掛、記憶、觸發器、子代理和輸入輸出">
 </picture>
 
 不想碰終端機？[桌面程式](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的視窗：`.exe` 或 `.msi`、`.dmg`、`.AppImage`、`.deb`、`.rpm`。
@@ -70,7 +70,7 @@ kt install @kt-biome      # 下面用到的生物
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/body-tall-dark-zh.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/body-tall-light-zh.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/body-wide-dark-zh.webp">
-  <img src="images/readme/body-wide-light-zh.webp" alt="一隻生物，身上標著控制器、輸入、輸出、觸發器、記憶、子代理、工具、提示詞和外掛">
+  <img src="images/readme/body-wide-light-zh.webp" width="100%" alt="一隻生物，身上標著控制器、輸入、輸出、觸發器、記憶、子代理、工具、提示詞和外掛">
 </picture>
 
 每個部分都是幾行字。改一個部分，就是一隻新的生物，其餘照抄上一代。
@@ -79,7 +79,7 @@ kt install @kt-biome      # 下面用到的生物
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/kin-tall-dark-zh.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/kin-tall-light-zh.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/kin-wide-dark-zh.webp">
-  <img src="images/readme/kin-wide-light-zh.webp" alt="general 是基底，swe 有自己的提示詞，my-swe 多一個工具">
+  <img src="images/readme/kin-wide-light-zh.webp" width="100%" alt="general 是基底，swe 有自己的提示詞，my-swe 多一個工具">
 </picture>
 
 這一隻帶著你給的工具。一個 Python 函式就夠了，函式的說明會告訴模型它能做什麼：
@@ -115,7 +115,7 @@ asyncio.run(main())
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/spawn-tall-dark-zh.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/spawn-tall-light-zh.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/spawn-wide-dark-zh.webp">
-  <img src="images/readme/spawn-wide-light-zh.webp" alt="寫手說牠需要一隻會寫德文的，旁邊就多了一隻新的生物">
+  <img src="images/readme/spawn-wide-light-zh.webp" width="100%" alt="寫手說牠需要一隻會寫德文的，旁邊就多了一隻新的生物">
 </picture>
 
 兩隊之間拉一條頻道，就接成一隊，兩邊的紀錄都在。剪斷之後各走各的：
@@ -124,7 +124,7 @@ asyncio.run(main())
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/join-tall-dark-zh.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/join-tall-light-zh.webp">
   <source media="(prefers-color-scheme: dark)" srcset="images/readme/join-wide-dark-zh.webp">
-  <img src="images/readme/join-wide-light-zh.webp" alt="店員的生態瓶和園丁的生態瓶，正要用 #care 這條頻道接起來">
+  <img src="images/readme/join-wide-light-zh.webp" width="100%" alt="店員的生態瓶和園丁的生態瓶，正要用 #care 這條頻道接起來">
 </picture>
 
 這些在 Python 裡也做得到。跟上面那段一樣，放進 `main()` 裡：

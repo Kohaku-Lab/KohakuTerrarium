@@ -10,7 +10,7 @@
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/story-tall-dark-en.svg">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/story-tall-light-en.svg">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/story-wide-dark-en.svg">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/story-wide-light-en.svg" alt="Three creatures share a task. One spawns a tester, asks a second team, and reports back.">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/story-wide-light-en.svg" width="100%" alt="Three creatures share a task. One spawns a tester, asks a second team, and reports back.">
 </picture>
 
 <p align="center">
@@ -49,7 +49,7 @@ It helps you connect a model and opens your first session.
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-dark-en.svg">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-light-en.svg">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-dark-en.svg">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-light-en.svg" alt="A laboratory holds terrariums, a terrarium holds creatures, and inside a creature are its prompt, model, tools, plugins, memory, triggers, sub-agents, input and output">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-light-en.svg" width="100%" alt="A laboratory holds terrariums, a terrarium holds creatures, and inside a creature are its prompt, model, tools, plugins, memory, triggers, sub-agents, input and output">
 </picture>
 
 Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own: `.exe` or `.msi`, `.dmg`, `.AppImage`, `.deb` or `.rpm`.
@@ -70,7 +70,7 @@ A creature is a whole agent: a model that thinks, with everything it needs to ac
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/body-tall-dark-en.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/body-tall-light-en.webp">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/body-wide-dark-en.webp">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/body-wide-light-en.webp" alt="A creature with names at its parts: controller, input, output, triggers, memory, sub-agents, tools, prompt and plugins">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/body-wide-light-en.webp" width="100%" alt="A creature with names at its parts: controller, input, output, triggers, memory, sub-agents, tools, prompt and plugins">
 </picture>
 
 Every part is a few lines. Change one, and you have a new creature; the rest comes from its parent.
@@ -79,7 +79,7 @@ Every part is a few lines. Change one, and you have a new creature; the rest com
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/kin-tall-dark-en.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/kin-tall-light-en.webp">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/kin-wide-dark-en.webp">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/kin-wide-light-en.webp" alt="general, the base. swe has a prompt of its own. my-swe has one more tool.">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/kin-wide-light-en.webp" width="100%" alt="general, the base. swe has a prompt of its own. my-swe has one more tool.">
 </picture>
 
 Here is one with a tool of yours. A Python function is enough, and its text tells the model what it is for:
@@ -115,7 +115,7 @@ The graph changes while it runs. A creature that needs help spawns another one, 
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/spawn-tall-dark-en.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/spawn-tall-light-en.webp">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/spawn-wide-dark-en.webp">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/spawn-wide-light-en.webp" alt="A writer says that it needs someone who writes German, and a new creature appears beside it">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/spawn-wide-light-en.webp" width="100%" alt="A writer says that it needs someone who writes German, and a new creature appears beside it">
 </picture>
 
 A channel between two teams makes them one, with the records of both. Cut it, and each side goes on by itself:
@@ -124,7 +124,7 @@ A channel between two teams makes them one, with the records of both. Cut it, an
   <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/join-tall-dark-en.webp">
   <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/join-tall-light-en.webp">
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/join-wide-dark-en.webp">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/join-wide-light-en.webp" alt="The terrarium of a clerk and the terrarium of a gardener reach for each other over the channel #care">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/join-wide-light-en.webp" width="100%" alt="The terrarium of a clerk and the terrarium of a gardener reach for each other over the channel #care">
 </picture>
 
 You can do the same from Python. This goes into `main()`, like the piece above:
