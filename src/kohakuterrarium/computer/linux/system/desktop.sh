@@ -22,8 +22,11 @@ fi
 cd "$HOME" || exit 1
 rm -f "$RUN/ready"
 touch "$RUN/alive"
-# no abstract socket: those are shared by all that share the network
-Xvfb "$DISPLAY" -screen 0 "${SIZE}x24" -noreset -nolisten tcp -nolisten local \
+# an abstract socket is shared by all that share the network, so it is only for a
+# computer where the folder of the others cannot be written, as with KT in WSL
+OTHER=local
+[ -d /tmp/.X11-unix ] && ! [ -w /tmp/.X11-unix ] && OTHER=unix
+Xvfb "$DISPLAY" -screen 0 "${SIZE}x24" -noreset -nolisten tcp -nolisten $OTHER \
     +extension GLX +extension XTEST &
 SCREEN=$!
 for _ in $(seq 100); do

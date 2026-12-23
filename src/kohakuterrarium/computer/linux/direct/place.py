@@ -11,7 +11,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from kohakuterrarium.computer.errors import PlaceUnavailableError
+from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.linux.bundle import SYSTEM
 from kohakuterrarium.computer.linux.names import desk_name, time_zone
 from kohakuterrarium.computer.linux.screen import USERS_LINUX, LinuxScreen
@@ -38,6 +38,7 @@ PROGRAMS = {
 KEPT = ("PATH", "LANG", "LC_ALL", "USER", "LOGNAME", "SHELL")
 FIRST_DISPLAY = 70
 END_S = 5.0
+SAID_CHARS = 400
 
 
 class DirectPlace:
@@ -88,9 +89,16 @@ class DirectPlace:
             if not _is_running(home):
                 await asyncio.to_thread(_prepare, home, desk)
                 await self._start(home)
-        return await LinuxScreen.connect(
-            ["env", "-i", *_assigned(_environment(home)), "sh", str(SYSTEM / "hand.sh")]
-        )
+        variables = _assigned(_environment(home))
+        try:
+            return await LinuxScreen.connect(
+                ["env", "-i", *variables, "sh", str(SYSTEM / "hand.sh")]
+            )
+        except ScreenLostError as exc:
+            if _is_running(home):
+                raise
+            said = _said(home)
+            raise PlaceUnavailableError(f"the desktop did not start: {said}") from exc
 
     async def stop(self, desk: Desk) -> None:
         await _end(self.folder / self.desk_id(desk))
@@ -116,14 +124,15 @@ class DirectPlace:
     async def _start(self, home: Path) -> None:
         run = home / "run"
         (run / "display").write_text(str(_free_display()), encoding="utf-8")
-        process = await asyncio.create_subprocess_exec(
-            *("sh", str(SYSTEM / "desktop.sh")),
-            env=_environment(home),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-        )
+        with open(run / "log", "wb") as log:
+            process = await asyncio.create_subprocess_exec(
+                *("sh", str(SYSTEM / "desktop.sh")),
+                env=_environment(home),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=log,
+                start_new_session=True,
+            )
         (run / "pid").write_text(str(process.pid), encoding="utf-8")
 
     def _info(self, home: Path, sizes: bool) -> DeskInfo:
@@ -175,11 +184,18 @@ def _assigned(values: dict[str, str]) -> list[str]:
     return [f"{name}={value}" for name, value in values.items()]
 
 
+def _said(home: Path) -> str:
+    text = (home / "run" / "log").read_text("utf-8", "replace")
+    return text.strip()[-SAID_CHARS:]
+
+
 def _free_display() -> int:
     number = FIRST_DISPLAY
-    while any(
-        os.path.exists(path)
-        for path in (f"/tmp/.X{number}-lock", f"/tmp/.X11-unix/X{number}")
+    abstract = Path("/proc/net/unix").read_text("utf-8", "replace").split()
+    while (
+        os.path.exists(f"/tmp/.X{number}-lock")
+        or os.path.exists(f"/tmp/.X11-unix/X{number}")
+        or f"@/tmp/.X11-unix/X{number}" in abstract
     ):
         number += 1
     return number

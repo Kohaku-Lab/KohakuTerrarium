@@ -120,6 +120,10 @@ class WslPlace:
         async with self._starting.setdefault(name, asyncio.Lock()):
             running = self._running.get(name)
             if running is None or not running.alive:
+                if desk.folder is not None and not desk.folder.is_dir():
+                    raise PlaceUnavailableError(
+                        f"the project folder {desk.folder} does not exist"
+                    )
                 await self.distribution.update()
                 running = await _Running.start(self._start_command(name, desk))
                 self._running[name] = running
