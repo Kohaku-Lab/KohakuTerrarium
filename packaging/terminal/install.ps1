@@ -125,6 +125,7 @@ function Install-KohakuTerrarium {
     Write-Host ""
     Write-Host "KohakuTerrarium is installed."
     if (-not $env:KT_NO_SETUP -and (Test-KtTerminal)) {
+        Write-Host "Opening the setup; the first start takes a little longer."
         & (Join-Path $bin "kt.cmd") setup --if-needed  # leaving it is no failure
         $global:LASTEXITCODE = 0
     }
