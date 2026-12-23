@@ -44,6 +44,9 @@ class _World:
         self.current = None
         self.at_work: set[str] = set()
         self.fails = False
+        # Set while a process takes as long to end as a test wants.
+        self.slow: asyncio.Event | None = None
+        self.log: list[str] = []
         monkeypatch.setattr(keeper_mod, "NodeProcess", self._start)
         self.keeper = NodeKeeper(
             self.laboratory, self._order, at_work=lambda _boot: set(self.at_work)
@@ -58,7 +61,8 @@ class _World:
         if self.fails:
             raise OSError("no such program")
         self.started.append(order)
-        self.current = _Process(len(self.started), self.laboratory)
+        self.current = _Process(len(self.started), self)
+        self.log.append(f"start {self.current.pid}")
         self.laboratory.joined.set()
         return self.current
 
@@ -75,17 +79,20 @@ class _World:
 
 
 class _Process:
-    def __init__(self, pid, laboratory):
+    def __init__(self, pid, world):
         self.pid = pid
-        self._laboratory = laboratory
+        self._world = world
         self.ended = asyncio.get_running_loop().create_future()
 
     def end(self, code):
-        self._laboratory.joined.clear()
         if not self.ended.done():
+            self._world.laboratory.joined.clear()
+            self._world.log.append(f"end {self.pid}")
             self.ended.set_result(code)
 
     async def stop(self, _patience):
+        if self._world.slow is not None:
+            await self._world.slow.wait()
         self.end(0)
         return 0
 
@@ -146,6 +153,77 @@ async def test_a_restart_in_order_is_no_crash(monkeypatch):
         await asyncio.wait_for(world.keeper.ready(), 5)
     assert {order.why for order in world.started[1:]} == {AGAIN}
     assert world.keeper.status.crashes == 0
+    await world.keeper.stop()
+
+
+async def _closing(monkeypatch):
+    """A world whose process is ready, and takes its time to end."""
+    world = _World(monkeypatch)
+    world.keeper.start()
+    await wait_until(lambda: world.keeper.status.state == "ready")
+    world.slow = asyncio.Event()
+    return world
+
+
+async def test_a_restart_that_is_asked_for_twice_is_one(monkeypatch):
+    world = await _closing(monkeypatch)
+    keeper = world.keeper
+    first = asyncio.create_task(keeper.restart())
+    await asyncio.sleep(0.01)
+    # A second page, somebody who starts it, and a request that needs the node.
+    second = asyncio.create_task(keeper.restart())
+    keeper.start()
+    asks = asyncio.create_task(keeper.ready())
+    await asyncio.sleep(0.1)
+    assert world.log == ["start 1"] and not asks.done()
+    # The page that asked first is closed.
+    first.cancel()
+    world.slow.set()
+    await asyncio.wait_for(second, 5)
+    await asyncio.wait_for(asks, 5)
+    await wait_until(lambda: keeper.status.state == "ready")
+    await asyncio.sleep(0.05)
+    assert world.log == ["start 1", "end 1", "start 2"]
+    assert keeper.status.pid == world.current.pid == 2
+    # The one keeper there is still starts it again.
+    await world.crash()
+    assert world.log[3:] == ["end 2", "start 3"]
+    await keeper.stop()
+    assert world.log[5:] == ["end 3"]
+
+
+async def test_nothing_starts_after_the_end(monkeypatch):
+    world = await _closing(monkeypatch)
+    keeper = world.keeper
+    restart = asyncio.create_task(keeper.restart())
+    await asyncio.sleep(0.01)
+    asks = asyncio.create_task(keeper.ready())
+    stops = [asyncio.create_task(keeper.stop()) for _ in range(2)]
+    await asyncio.sleep(0.01)
+    assert not any(stop.done() for stop in stops)
+    world.slow.set()
+    await asyncio.wait_for(asyncio.gather(restart, *stops), 5)
+    with pytest.raises(NodeStoppedError):
+        await asyncio.wait_for(asks, 5)
+    keeper.start()
+    await keeper.restart()
+    await asyncio.sleep(0.05)
+    assert world.log == ["start 1", "end 1"]
+
+
+async def test_a_restart_of_a_stopped_one_goes_on_with_no_turn(monkeypatch):
+    world = _World(monkeypatch)
+    world.keeper.start()
+    await asyncio.wait_for(world.keeper.ready(), 5)
+    for _ in range(3):
+        await world.crash()
+    assert world.keeper.status.state == "stopped"
+    await world.keeper.restart()
+    await asyncio.wait_for(world.keeper.ready(), 5)
+    assert world.started[-1].why == AFTER_CRASH
+    # It has its three chances again.
+    await world.crash()
+    assert world.keeper.status.state == "ready" and world.keeper.status.crashes == 1
     await world.keeper.stop()
 
 

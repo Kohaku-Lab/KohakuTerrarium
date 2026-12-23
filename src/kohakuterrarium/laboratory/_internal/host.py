@@ -150,6 +150,7 @@ class HostEngine:
         # Waits for the node process of this computer, when it has one.
         self._own_node_comes: Callable[[], Awaitable[None]] | None = None
         self._own_node_joined = asyncio.Event()
+        self._own_node_closes: Callable[[], bool] = lambda: False
         self._server: Server | None = None
         self._accept_task: asyncio.Task | None = None
         self._reaper_task: asyncio.Task | None = None
@@ -345,13 +346,19 @@ class HostEngine:
         """Whether the node process of this computer is connected."""
         return HOST_NODE_ID in self._clients
 
-    def expect_own_node(self, comes: Callable[[], Awaitable[None]]) -> None:
+    def expect_own_node(
+        self,
+        comes: Callable[[], Awaitable[None]],
+        closes: Callable[[], bool] = lambda: False,
+    ) -> None:
         """Pass on what the host does not serve to a node process of this computer.
 
         ``comes`` waits until that process is connected, or raises when it will not
         be. Requests of the host wait for it; for a worker it counts as not connected.
+        While ``closes`` says so, they wait although one is connected.
         """
         self._own_node_comes = comes
+        self._own_node_closes = closes
 
     async def own_node_joined(self) -> None:
         """Wait until the node process of this computer is connected."""
@@ -441,7 +448,9 @@ class HostEngine:
                     f"{namespace}/{type} took longer than {timeout}s"
                 ) from exc
             return checked_reply(reply, to_node=to_node, namespace=namespace, type=type)
-        if to_node == HOST_NODE_ID and not self.has_own_node:
+        if to_node == HOST_NODE_ID and (
+            not self.has_own_node or self._own_node_closes()
+        ):
             await self._own_node_is_there(timeout)
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")

@@ -71,7 +71,7 @@ class ApartNode(HostNode):
         self.keeper.on_change.append(self._state_changed)
         self.directory.on_change.append(self._sessions_changed)
         self._hearing: asyncio.Task | None = None
-        self.laboratory.expect_own_node(self.keeper.ready)
+        self.laboratory.expect_own_node(self.keeper.ready, lambda: self.keeper.closes)
 
     async def _host_of(self, token: str) -> HostEngine | None:
         known = bool(self._token) and secrets.compare_digest(token, self._token)

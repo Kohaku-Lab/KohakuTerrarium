@@ -121,3 +121,17 @@ async def test_the_node_is_no_member_and_never_too_late():
             await host.request(type="inject", timeout=0.05, **ask)
         with pytest.raises(RequestAbortedError):
             await worker.request(type="inject", **ask)
+
+
+async def test_a_node_that_closes_gets_no_new_request():
+    async with _laboratory() as (host, node, _worker):
+        node.register_app_extension("terrarium.broadcast", _say("node"))
+        next_one, closes = asyncio.Event(), True
+        host.expect_own_node(next_one.wait, lambda: closes)
+        ask = {"to_node": HOST_NODE_ID, "namespace": "terrarium.broadcast"}
+        asking = asyncio.create_task(host.request(type="inject", **ask))
+        await asyncio.sleep(0.1)
+        assert not asking.done()
+        closes = False
+        next_one.set()
+        assert (await asyncio.wait_for(asking, 5))["by"] == "node"

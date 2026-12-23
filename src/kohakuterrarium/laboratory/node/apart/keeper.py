@@ -88,6 +88,10 @@ class _Crashes:
         return len(self.times) >= MOST_CRASHES
 
 
+def _runs(task: asyncio.Task | None) -> bool:
+    return task is not None and not task.done()
+
+
 class NodeKeeper:
     """Starts the process, starts it again when it ends, and stops it.
 
@@ -109,6 +113,12 @@ class NodeKeeper:
         self._crashes = _Crashes()
         self._process: NodeProcess | None = None
         self._keeping: asyncio.Task | None = None
+        self._restarting: asyncio.Task | None = None
+        # Held while a process is ended; nothing starts once it is closed.
+        self._ending = asyncio.Lock()
+        self._closed = False
+        # Why the next process starts, unless the one before was ready.
+        self._why = FRESH
         self._ready = asyncio.Event()
         # Called with the status whenever it changes, except between ready and busy.
         self.on_change: list[Callable[[NodeStatus], Any]] = []
@@ -123,16 +133,28 @@ class NodeKeeper:
 
     def start(self) -> None:
         """Start the process, also after it was stopped for its crashes."""
-        if self._keeping is None or self._keeping.done():
-            # Nothing goes on by itself after a crash.
-            why = AFTER_CRASH if self._status.state == STOPPED else FRESH
-            self._crashes = _Crashes()
-            self._change(state=STARTING, crashes=0, exit_code=None, left_out=())
-            self._keeping = asyncio.create_task(self._keep(why))
+        if self._closed or _runs(self._keeping) or _runs(self._restarting):
+            return
+        self._begin(STARTING)
+        self._keeping = asyncio.create_task(self._keep(self._why))
+
+    def _begin(self, state: str) -> None:
+        self._crashes = _Crashes()
+        self._change(state=state, crashes=0, exit_code=None, left_out=())
+
+    @property
+    def closes(self) -> bool:
+        """Whether a node that is connected takes nothing new any more."""
+        return self._closed or self._status.state == RESTARTING
 
     async def ready(self) -> None:
-        """Wait for a node that answers; raises when it waits to be started."""
-        while not self._laboratory.has_own_node:
+        """Wait for a node that answers; raises when it waits to be started.
+
+        One that closes for a restart takes nothing new: the next one does.
+        """
+        while self.closes or not self._laboratory.has_own_node:
+            if self._closed:
+                raise NodeStoppedError("KohakuTerrarium is closing.")
             if self._status.state == STOPPED:
                 raise NodeStoppedError(
                     "The part of KohakuTerrarium that runs the creatures is stopped, "
@@ -142,14 +164,30 @@ class NodeKeeper:
             await asyncio.sleep(_LOOK_SECONDS)
 
     async def restart(self) -> None:
-        """End the process in order, and start another one."""
-        await self._end()
-        self._change(state=RESTARTING)
-        self._keeping = asyncio.create_task(self._keep(AGAIN))
+        """End the process in order, and start another one.
+
+        One that is asked for while another runs is that one.
+        """
+        if not _runs(self._restarting):
+            self._restarting = asyncio.create_task(self._restart())
+        await asyncio.shield(self._restarting)
+
+    async def _restart(self) -> None:
+        async with self._ending:
+            if self._closed:
+                return
+            why = AGAIN if self._status.state == READY else self._why
+            self._begin(RESTARTING)
+            await self._end()
+            if not self._closed:
+                self._keeping = asyncio.create_task(self._keep(why))
 
     async def stop(self) -> None:
         """End the process for good, once its sessions are closed."""
-        await self._end()
+        self._closed = True
+        self._change(state=STOPPED, exit_code=None)
+        async with self._ending:
+            await self._end()
 
     async def _end(self) -> None:
         keeping, self._keeping = self._keeping, None
@@ -163,6 +201,7 @@ class NodeKeeper:
     async def _keep(self, why: str) -> None:
         left_out: tuple[str, ...] = ()
         while True:
+            self._why = why
             order = self._order(why, left_out)
             try:
                 process = NodeProcess(order)
@@ -173,6 +212,8 @@ class NodeKeeper:
             self._process = process
             self._change(pid=process.pid)
             code = await self._watch(process)
+            self._why = why = AFTER_CRASH
+            self._change(state=RESTARTING)
             at_work = await asyncio.to_thread(self._at_work, order.boot_id)
             left_out = self._crashes.add(at_work)
             logger.error(
@@ -190,7 +231,6 @@ class NodeKeeper:
             )
             if self._crashes.too_many:
                 return
-            why = AFTER_CRASH
 
     async def _watch(self, process: NodeProcess) -> int:
         """Wait until a process ends; gives its exit code."""
