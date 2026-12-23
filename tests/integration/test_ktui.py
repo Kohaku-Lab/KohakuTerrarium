@@ -569,7 +569,7 @@ async def _until(
     while not predicate():
         if time.monotonic() > deadline:
             raise AssertionError(f"timed out waiting for {what}")
-        await asyncio.sleep(0.005)
+        await asyncio.sleep(0.02)
 
 
 def _seen(app: App) -> str:
