@@ -132,11 +132,13 @@ def create_creature_output_event(
     source_event_type: str = "",
     turn_index: int = 0,
     prompt_override: str | None = None,
+    note: str = "",
 ) -> TriggerEvent:
     """Create a turn-end event for output-wiring delivery.
 
     Context distinguishes content deliveries from metadata-only notifications and
-    preserves the source trigger and monotonic turn index for observability.
+    preserves the source trigger and monotonic turn index for observability. It
+    has a ``note`` only when the source did not finish its turn.
     """
     return TriggerEvent(
         type=EventType.CREATURE_OUTPUT,
@@ -147,6 +149,7 @@ def create_creature_output_event(
             "with_content": with_content,
             "source_event_type": source_event_type,
             "turn_index": turn_index,
+            **({"note": note} if note else {}),
         },
         prompt_override=prompt_override,
         stackable=True,
