@@ -440,6 +440,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 只读的已存历程。`target` 要 URL-encode，接受 `"root"`、Creature名称、或 `"ch:<channel_name>"`。
 
+- Query：`shared_paths=true` 时每条分支路径只发送一次，放在 `history_page.branch_paths`；每一项是 `[kept, added]`，即前一项的前 `kept` 对再接上 `added`，事件用 `parent_branch_path_ref` 指出自己的路径。
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
 
 ### `GET /api/sessions/{session_name}/search`

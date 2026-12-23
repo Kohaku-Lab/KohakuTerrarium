@@ -499,6 +499,8 @@ Session metadata and available targets.
 Read-only saved history. `target` is URL-encoded; accepts `"root"`,
 creature name, or `"ch:<channel_name>"`.
 
+- Query: `shared_paths=true` sends each branch path once, in
+  `history_page.branch_paths` (see the Sessions guide).
 - Response: `{"session_name", "target", "meta", "messages", "events"}`.
 
 ### `GET /api/sessions/{session_name}/search`

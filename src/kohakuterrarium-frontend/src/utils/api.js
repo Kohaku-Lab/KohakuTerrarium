@@ -57,6 +57,7 @@ import {
   nodeProxiedTimeout,
 } from "@/utils/apiDeadlines"
 import { hostHeaders } from "@/utils/hostHeaders"
+import { withBranchPaths } from "@/utils/historyPagePaths"
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { readRefusal } from "@/utils/remote/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
@@ -80,7 +81,7 @@ function buildHistoryPageParams({ limit, before, after, history_id, stream } = {
     throw new Error("history page limit must be a positive number")
   }
   const clamped = Math.min(Math.floor(raw), HISTORY_PAGE_LIMIT_MAX)
-  const params = { paged: true, limit: clamped }
+  const params = { paged: true, limit: clamped, shared_paths: true }
   if (history_id != null) params.history_id = history_id
   if (stream != null) params.stream = stream
   if (before != null && after != null) {
@@ -489,7 +490,7 @@ export const terrariumAPI = {
     const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(target)}/history`, {
       params,
     })
-    return data
+    return withBranchPaths(data)
   },
 
   async interruptCreature(id, name) {
@@ -1187,7 +1188,7 @@ export const sessionAPI = {
     const { data } = await api.get(`/sessions/${sessionName}/history/${encodeTarget(target)}`, {
       params,
     })
-    return data
+    return withBranchPaths(data)
   },
 
   async delete(sessionName) {

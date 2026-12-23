@@ -121,12 +121,29 @@ def test_ancestry_helpers_supplied_or_omitted(
     checkpoint, monkeypatch, helper, supplied
 ):
     _, events = checkpoint
+    summary = {
+        "type": "compact_complete",
+        "event_id": 4,
+        "summary": "short",
+        "replaced_from_event_id": 1,
+        "replaced_to_event_id": 1,
+    }
+    events = [*events, summary]
     paths = history.index_parent_paths(events)
     expected = helper(events, branch_view={1: 2, 2: 1})
+    assert expected
     calls = count_indexes(monkeypatch)
     kwargs = {"parent_paths": paths} if supplied else {}
     assert helper(events, branch_view={1: 2, 2: 1}, **kwargs) == expected
-    assert calls == ([] if supplied else [(1, 2, 3)])
+    assert calls == ([] if supplied else [(1, 2, 3, 4)])
+
+
+def test_a_log_without_a_summary_is_not_indexed_for_one(checkpoint, monkeypatch):
+    _, events = checkpoint
+    calls = count_indexes(monkeypatch)
+    assert history.compact_replacement_rules(events, {1: 2, 2: 1}) == []
+    assert history.compact_covered_event_ids(events, {1: 2, 2: 1}) == set()
+    assert calls == []
 
 
 @pytest.mark.parametrize("records", [[], [None, {"path": "bad"}], "malformed"])

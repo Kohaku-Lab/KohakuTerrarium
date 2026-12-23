@@ -20,6 +20,8 @@ class SelectionCompatibility:
         )
         self._paths: dict[int, tuple[Path, int | None]] = {}
         self._pair_conflicts: dict[tuple[int, int], bool] = {}
+        # The path checked last and its earliest conflicting turn.
+        self._latest: tuple[Path, int | None] = ((), None)
         self._custom_compatibility: dict[tuple[int, Path], bool] = {}
 
     def _pair_conflict(self, pair: tuple[int, int]) -> bool:
@@ -28,9 +30,15 @@ class SelectionCompatibility:
         return parent_turn in self._selected and self._selected[parent_turn] != branch
 
     def _path_conflict(self, path: tuple) -> int | None | object:
-        """Return the earliest conflicting turn of a canonical immutable path."""
-        first = None
-        for pair in path:
+        """Return the earliest conflicting turn of a canonical immutable path.
+
+        A path that extends the one checked last is checked from there on.
+        """
+        known, first = self._latest
+        start = len(known)
+        if path[:start] != known:
+            start, first = 0, None
+        for pair in path[start:]:
             if not (
                 type(pair) is tuple
                 and len(pair) == 2
@@ -44,6 +52,7 @@ class SelectionCompatibility:
                 self._pair_conflicts[pair] = conflict
             if conflict and (first is None or pair[0] < first):
                 first = pair[0]
+        self._latest = (path, first)
         return first
 
     def _custom_matches(self, path: tuple, turn: int) -> bool | object:

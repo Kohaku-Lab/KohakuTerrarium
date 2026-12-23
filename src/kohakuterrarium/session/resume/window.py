@@ -65,17 +65,20 @@ def read_resume_window(
     *,
     replay: Callable,
     needs_replay: Callable,
+    records: list[dict] | None = None,
 ) -> ResumeWindow | None:
     """Prepare ``namespace``'s checkpoint from its digest and its unreplaced events.
 
     None means the window cannot answer (no digest support, an irregular log,
     nothing replaced yet, or no checkpoint on the selected lineage that the
     windowed events confirm) and the caller must read the whole log.
+    ``records`` are the namespace's checkpoints, when already loaded.
     """
     digest_of = getattr(store, "event_digest", None)
     if not callable(digest_of):
         return None
-    records = load_records(store, namespace)
+    if records is None:
+        records = load_records(store, namespace)
     if not records:
         return None
     digest = digest_of(namespace)

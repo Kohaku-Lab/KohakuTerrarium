@@ -63,6 +63,37 @@ def _pair(metadata: dict) -> tuple[int, int] | None:
     return None
 
 
+def unavailable_images(
+    messages: list[dict], *, session_path: str | Path | None = None
+) -> dict[int, list[tuple[int, str, str, bool]]]:
+    """The unavailable local images of ``messages``, by message index.
+
+    Each is ``(part index, url, kind, missing)``; ``missing`` is False for a
+    file that is there but cannot be read.
+    """
+    found: dict[int, list[tuple[int, str, str, bool]]] = {}
+    availability: dict[str, tuple[str, bool] | None] = {}
+    for index, message in enumerate(messages):
+        if not isinstance(message, dict):
+            continue
+        content = message.get("content")
+        if not isinstance(content, list):
+            continue
+        for part_index, part in enumerate(content):
+            if not isinstance(part, dict) or part.get("type") != "image_url":
+                continue
+            image = part.get("image_url")
+            url = image.get("url") if isinstance(image, dict) else image
+            if not isinstance(url, str):
+                continue
+            if url not in availability:
+                availability[url] = _unavailable_image(url, session_path)
+            problem = availability[url]
+            if problem is not None:
+                found.setdefault(index, []).append((part_index, url, *problem))
+    return found
+
+
 def inspect_history_images(
     messages: list[dict],
     events: list[dict],
@@ -73,6 +104,9 @@ def inspect_history_images(
     include_completed_tip: bool = False,
 ) -> list[MissingHistoryImage]:
     """Report unavailable local references and whether each can be replaced."""
+    unavailable = unavailable_images(messages, session_path=session_path)
+    if not unavailable:
+        return []
     live_ids = select_live_event_ids(events, branch_view=branch)
     ended, rejected = set(), set()
     origins: dict[str, set[tuple[int, int]]] = {}
@@ -92,7 +126,6 @@ def inspect_history_images(
             rejected.add(key)
     eligible = ended - rejected
     found = []
-    availability: dict[str, tuple[str, bool] | None] = {}
     open_pair = None
     for index, message in enumerate(messages):
         if not isinstance(message, dict):
@@ -127,30 +160,17 @@ def inspect_history_images(
                 and pair[0] == current_turn
             )
         )
-        if not isinstance(message.get("content"), list):
-            continue
-        for part_index, part in enumerate(message["content"]):
-            if not isinstance(part, dict) or part.get("type") != "image_url":
-                continue
-            image = part.get("image_url")
-            url = image.get("url") if isinstance(image, dict) else image
-            if not isinstance(url, str):
-                continue
-            if url not in availability:
-                availability[url] = _unavailable_image(url, session_path)
-            problem = availability[url]
-            if problem is not None:
-                kind, missing = problem
-                found.append(
-                    MissingHistoryImage(
-                        index,
-                        part_index,
-                        pair[0] if pair else None,
-                        url,
-                        kind,
-                        can_replace and missing,
-                    )
+        for part_index, url, kind, missing in unavailable.get(index, ()):
+            found.append(
+                MissingHistoryImage(
+                    index,
+                    part_index,
+                    pair[0] if pair else None,
+                    url,
+                    kind,
+                    can_replace and missing,
                 )
+            )
     return found
 
 
