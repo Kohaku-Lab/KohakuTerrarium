@@ -1,4 +1,4 @@
-"""Unit tests for :mod:`kohakuterrarium.studio.attach.io`."""
+"""Unit tests for the chat stream and the websocket side of a creature attachment."""
 
 import asyncio
 import json
@@ -10,14 +10,18 @@ import pytest
 from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetRecord
-from kohakuterrarium.studio.attach import input_ops as input_ops_mod
 from kohakuterrarium.studio.attach import io as io_mod
-from kohakuterrarium.studio.attach import io_cluster as io_cluster_mod
+from kohakuterrarium.studio.node.attach import chat as chat_mod
+from kohakuterrarium.studio.node.attach import input_ops as input_ops_mod
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.terrarium.service.service import (
+    CreatureInfo,
+    LocalTerrariumService,
+)
 
 
 class _FakeWebSocket:
@@ -27,6 +31,8 @@ class _FakeWebSocket:
 
     async def receive_json(self):
         if not self._frames:
+            # Leave once the server had the time to answer.
+            await asyncio.sleep(0.05)
             raise RuntimeError("disconnect")
         return self._frames.pop(0)
 
@@ -47,22 +53,22 @@ class _SlowWebSocket(_FakeWebSocket):
 
 class TestNormalizeInputContent:
     def test_string_content(self):
-        assert io_mod._normalize_input_content({"content": "hi"}) == "hi"
+        assert chat_mod._normalize_input_content({"content": "hi"}) == "hi"
 
     def test_list_content(self):
-        out = io_mod._normalize_input_content(
+        out = chat_mod._normalize_input_content(
             {"content": [{"type": "text", "text": "x"}]}
         )
         assert isinstance(out, list)
 
     def test_message_fallback(self):
-        assert io_mod._normalize_input_content({"message": "fallback"}) == "fallback"
+        assert chat_mod._normalize_input_content({"message": "fallback"}) == "fallback"
 
     def test_no_content(self):
-        assert io_mod._normalize_input_content({}) == ""
+        assert chat_mod._normalize_input_content({}) == ""
 
     def test_non_str_message(self):
-        assert io_mod._normalize_input_content({"message": 123}) == ""
+        assert chat_mod._normalize_input_content({"message": 123}) == ""
 
 
 # ── _handle_ui_reply ────────────────────────────────────────
@@ -86,14 +92,14 @@ class TestHandleUiReply:
     def test_missing_event_id_silent(self):
         creature = _UiCreature("alice")
         q = asyncio.Queue()
-        io_mod._handle_ui_reply({}, MagicMock(), creature, "s", q)
+        chat_mod._handle_ui_reply({}, MagicMock(), creature, "s", q)
         assert q.empty()
         creature.agent.output_router.submit_reply_with_status.assert_not_called()
 
     def test_full_reply_enqueues_ack_on_bound_creature(self):
         creature = _UiCreature("alice", status=(True, "applied"))
         q = asyncio.Queue()
-        io_mod._handle_ui_reply(
+        chat_mod._handle_ui_reply(
             {
                 "event_id": "e1",
                 "action_id": "act",
@@ -130,9 +136,9 @@ class TestHandleUiReply:
                 return sibling
             return bound
 
-        monkeypatch.setattr(io_mod, "_resolve_target", _resolve)
+        monkeypatch.setattr(chat_mod, "_resolve_target", _resolve)
         q = asyncio.Queue()
-        io_mod._handle_ui_reply(
+        chat_mod._handle_ui_reply(
             {"event_id": "e1", "target": "bob"}, MagicMock(), bound, "s", q
         )
         # The reply reached bob, not the bound alice.
@@ -147,9 +153,9 @@ class TestHandleUiReply:
         def _resolve(engine, creature, sid, data):
             raise KeyError("ghost")
 
-        monkeypatch.setattr(io_mod, "_resolve_target", _resolve)
+        monkeypatch.setattr(chat_mod, "_resolve_target", _resolve)
         q = asyncio.Queue()
-        io_mod._handle_ui_reply(
+        chat_mod._handle_ui_reply(
             {"event_id": "e1", "target": "ghost"}, MagicMock(), bound, "s", q
         )
         bound.agent.output_router.submit_reply_with_status.assert_called_once()
@@ -158,16 +164,9 @@ class TestHandleUiReply:
     def test_submit_reply_raises_swallowed(self):
         creature = _UiCreature("alice", status=RuntimeError("bad"))
         q = asyncio.Queue()
-        io_mod._handle_ui_reply({"event_id": "e1"}, MagicMock(), creature, "s", q)
+        chat_mod._handle_ui_reply({"event_id": "e1"}, MagicMock(), creature, "s", q)
         ack = q.get_nowait()
         assert ack["status"] == "unknown"
-
-    def test_queue_full_dropped(self):
-        creature = _UiCreature("alice")
-        q = asyncio.Queue(maxsize=1)
-        q.put_nowait({"existing": True})
-        # Should not raise on full queue.
-        io_mod._handle_ui_reply({"event_id": "e1"}, MagicMock(), creature, "s", q)
 
 
 # ── _process_input ──────────────────────────────────────────
@@ -179,7 +178,7 @@ class TestProcessInput:
         agent.is_processing = False
         agent.inject_input = AsyncMock(return_value=True)
         q = asyncio.Queue()
-        await io_mod._process_input(agent, "hi", q, "src", "pending_1")
+        await chat_mod._process_input(agent, "hi", q, "src", "pending_1")
         frame = q.get_nowait()
         assert frame["type"] == "idle"
 
@@ -189,7 +188,7 @@ class TestProcessInput:
         agent = MagicMock()
         agent.inject_input = AsyncMock(return_value=False)
         q = asyncio.Queue()
-        await io_mod._process_input(agent, "hi", q, "src", "pending_1")
+        await chat_mod._process_input(agent, "hi", q, "src", "pending_1")
         frame = q.get_nowait()
         assert frame["type"] == "input_queued"
         assert frame["event_id"] == "pending_1"
@@ -201,7 +200,7 @@ class TestProcessInput:
         agent = MagicMock()
         agent.inject_input = AsyncMock(side_effect=RuntimeError("bad"))
         q = asyncio.Queue()
-        await io_mod._process_input(agent, "hi", q, "src", "pending_1")
+        await chat_mod._process_input(agent, "hi", q, "src", "pending_1")
         frame = q.get_nowait()
         assert frame["type"] == "error"
 
@@ -210,7 +209,7 @@ class TestProcessInput:
         agent.inject_input = AsyncMock(side_effect=asyncio.CancelledError())
         q = asyncio.Queue()
         with pytest.raises(asyncio.CancelledError):
-            await io_mod._process_input(agent, "hi", q, "src", "pending_1")
+            await chat_mod._process_input(agent, "hi", q, "src", "pending_1")
 
     async def test_queue_full_dropped_on_idle(self):
         agent = MagicMock()
@@ -219,7 +218,7 @@ class TestProcessInput:
         q = asyncio.Queue(maxsize=1)
         q.put_nowait({"x": 1})
         # Should not raise.
-        await io_mod._process_input(agent, "hi", q, "src", "pending_1")
+        await chat_mod._process_input(agent, "hi", q, "src", "pending_1")
 
     async def test_queue_full_dropped_on_error(self):
         agent = MagicMock()
@@ -227,7 +226,7 @@ class TestProcessInput:
         q = asyncio.Queue(maxsize=1)
         q.put_nowait({"x": 1})
         # Should not raise.
-        await io_mod._process_input(agent, "hi", q, "src", "pending_1")
+        await chat_mod._process_input(agent, "hi", q, "src", "pending_1")
 
 
 # ── _handle_pending_op (input_edit / input_cancel) ──────────────
@@ -247,7 +246,7 @@ class TestHandlePendingOp:
     def test_edit_commits_and_acks(self):
         creature = _PendingCreature("alice", edit_ok=True)
         q = asyncio.Queue()
-        io_mod._handle_pending_op(
+        chat_mod._handle_pending_op(
             {"event_id": "p1", "content": "corrected"},
             "input_edit",
             engine=MagicMock(),
@@ -264,7 +263,7 @@ class TestHandlePendingOp:
     def test_edit_after_claim_reports_already_sent(self):
         creature = _PendingCreature("alice", edit_ok=False)
         q = asyncio.Queue()
-        io_mod._handle_pending_op(
+        chat_mod._handle_pending_op(
             {"event_id": "p1", "content": "x"},
             "input_edit",
             engine=MagicMock(),
@@ -277,7 +276,7 @@ class TestHandlePendingOp:
     def test_cancel_commits_and_acks(self):
         creature = _PendingCreature("alice", cancel_ok=True)
         q = asyncio.Queue()
-        io_mod._handle_pending_op(
+        chat_mod._handle_pending_op(
             {"event_id": "p1"},
             "input_cancel",
             engine=MagicMock(),
@@ -293,7 +292,7 @@ class TestHandlePendingOp:
     def test_missing_event_id_silent(self):
         creature = _PendingCreature("alice")
         q = asyncio.Queue()
-        io_mod._handle_pending_op(
+        chat_mod._handle_pending_op(
             {},
             "input_cancel",
             engine=MagicMock(),
@@ -313,7 +312,7 @@ class TestHandlePendingOp:
         # ``_handle_pending_op`` resolves ``find_creature`` in input_ops.
         monkeypatch.setattr(input_ops_mod, "find_addressed", _no_creature)
         q = asyncio.Queue()
-        io_mod._handle_pending_op(
+        chat_mod._handle_pending_op(
             {"event_id": "p1", "target": "ghost"},
             "input_cancel",
             engine=MagicMock(),
@@ -322,54 +321,6 @@ class TestHandlePendingOp:
             queue=q,
         )
         assert q.get_nowait()["type"] == "error"
-
-
-# ── clustered pending input routing ──────────────────────────
-
-
-class TestClusterPendingInputRouting:
-    @pytest.mark.parametrize("msg_type", ["input_edit", "input_cancel"])
-    async def test_pending_op_routes_to_target_worker(self, msg_type):
-        target = ("node-b", "sid-b", SimpleNamespace(stream_id="stream-b"))
-        default = ("node-a", "sid-a", SimpleNamespace(stream_id="stream-a"))
-        service = SimpleNamespace(host=SimpleNamespace(request=AsyncMock()))
-        data = {
-            "type": msg_type,
-            "target": "bob",
-            "event_id": "pending-1",
-        }
-        if msg_type == "input_edit":
-            data["content"] = "updated"
-
-        handled = await io_cluster_mod._forward_client_frame(
-            service,
-            data,
-            {"bob": target},
-            default,
-        )
-
-        assert handled is True
-        service.host.request.assert_awaited_once_with(
-            to_node="node-b",
-            namespace="terrarium.attach",
-            type="input",
-            body={"stream_id": "stream-b", "frame": data},
-            timeout=10.0,
-        )
-
-
-# ── _forward_queue ──────────────────────────────────────────
-
-
-class TestForwardQueue:
-    async def test_forwards_until_none(self):
-        ws = _FakeWebSocket()
-        q = asyncio.Queue()
-        q.put_nowait({"a": 1})
-        q.put_nowait({"b": 2})
-        q.put_nowait(None)
-        await io_mod._forward_queue(q, ws)
-        assert ws.sent == [{"a": 1}, {"b": 2}]
 
 
 # ── _register_channel_callbacks ─────────────────────────────
@@ -383,12 +334,10 @@ class TestRegisterChannelCallbacks:
         try:
             env = t._environments[t.get_creature("alice").graph_id]
             q = asyncio.Queue()
-            cbs = io_mod._register_channel_callbacks(env, q)
+            cbs = chat_mod._register_channel_callbacks(env, q)
             assert cbs
             # Fire one and assert callback enqueues a message.
             ch, cb = cbs[0]
-            from kohakuterrarium.core.channel import ChannelMessage
-
             msg = ChannelMessage(sender="alice", content="hi", message_id="m1")
             cb("chat", msg)
             frame = q.get_nowait()
@@ -401,7 +350,7 @@ class TestRegisterChannelCallbacks:
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
             env = t._environments[t.get_creature("alice").graph_id]
-            cbs = io_mod._register_channel_callbacks(env, asyncio.Queue())
+            cbs = chat_mod._register_channel_callbacks(env, asyncio.Queue())
             assert cbs == []
         finally:
             await t.shutdown()
@@ -415,9 +364,9 @@ class TestSendChannelHistory:
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
             env = t._environments[t.get_creature("alice").graph_id]
-            ws = _FakeWebSocket()
-            await io_mod._send_channel_history(ws, env)
-            assert ws.sent == []
+            q = asyncio.Queue()
+            chat_mod._send_channel_history(q, env)
+            assert q.empty()
         finally:
             await t.shutdown()
 
@@ -428,42 +377,13 @@ class TestSendChannelHistory:
         try:
             env = t._environments[t.get_creature("alice").graph_id]
             ch = env.shared_channels.get("chat")
-            from kohakuterrarium.core.channel import ChannelMessage
-
             await ch.send(ChannelMessage(sender="alice", content="hi"))
-            ws = _FakeWebSocket()
-            await io_mod._send_channel_history(ws, env)
-            # History replayed.
-            assert ws.sent
-            assert ws.sent[0]["history"] is True
+            q = asyncio.Queue()
+            chat_mod._send_channel_history(q, env)
+            frame = q.get_nowait()
+            assert (frame["content"], frame["history"]) == ("hi", True)
         finally:
             await t.shutdown()
-
-
-# ── _resolve_creature_home ──────────────────────────────────
-
-
-class TestResolveCreatureHome:
-    async def test_no_resolver(self):
-        svc = SimpleNamespace()
-        out = await io_mod._resolve_creature_home(svc, "cid")
-        assert out == "_host"
-
-    async def test_resolver_returns_worker(self):
-        async def _r(cid):
-            return "worker-1"
-
-        svc = SimpleNamespace(_resolve_home=_r)
-        out = await io_mod._resolve_creature_home(svc, "cid")
-        assert out == "worker-1"
-
-    async def test_resolver_raises_returns_none(self):
-        async def _r(cid):
-            raise RuntimeError("bad")
-
-        svc = SimpleNamespace(_resolve_home=_r)
-        out = await io_mod._resolve_creature_home(svc, "cid")
-        assert out is None
 
 
 # ── attach_io: standalone local path ────────────────────────
@@ -662,7 +582,9 @@ class TestAttachIoLocal:
             )
             with pytest.raises(RuntimeError):
                 await io_mod.attach_io(ws, svc, "_", "alice")
-            # Error frame eventually flushed via the queue.
+            errors = [f for f in ws.sent if f["type"] == "error"]
+            assert [f["source"] for f in errors] == ["ghost"]
+            agent.inject_input.assert_not_called()
         finally:
             await t.shutdown()
 
@@ -738,8 +660,6 @@ class TestAttachIoLocal:
         try:
             gid = t.get_creature("alice").graph_id
             ch = t._environments[gid].shared_channels.get("chat")
-            from kohakuterrarium.core.channel import ChannelMessage
-
             # A message that happened BEFORE the WS attached.
             await ch.send(ChannelMessage(sender="bob", content="earlier"))
 
@@ -888,201 +808,78 @@ class TestAttachIoLocal:
             await t.shutdown()
 
 
-# ── _attach_io_remote ───────────────────────────────────────
+# ── attach_io: the service finds the node ──────────────────
 
 
-class TestAttachIoRemote:
-    async def test_unresolved_home_raises(self):
-        async def _r(cid):
-            return None
-
-        svc = SimpleNamespace(_resolve_home=_r)
-        info = SimpleNamespace(creature_id="cid")
-        with pytest.raises(KeyError):
-            await io_mod._attach_io_remote(MagicMock(), svc, info, "_")
-
-    async def test_host_home_raises(self):
-        async def _r(cid):
-            return "_host"
-
-        svc = SimpleNamespace(_resolve_home=_r)
-        info = SimpleNamespace(creature_id="cid")
-        with pytest.raises(KeyError):
-            await io_mod._attach_io_remote(MagicMock(), svc, info, "_")
-
-    async def test_routes_through_proxy(self, monkeypatch):
-        called = {}
-
-        async def _fake_proxy(**kw):
-            called.update(kw)
-
-        monkeypatch.setattr(io_mod, "proxy_ws_to_lab", _fake_proxy)
-
-        async def _r(cid):
-            return "worker-1"
-
-        svc = SimpleNamespace(_resolve_home=_r, host="HOST", demux="DEMUX")
-        info = SimpleNamespace(creature_id="cid-1")
-        rights = CommandAuthority("user:7", False)
-        await io_mod._attach_io_remote(MagicMock(), svc, info, "sid", rights)
-        assert called["target_node"] == "worker-1"
-        assert called["body"] == {
-            "creature_id": "cid-1",
-            "session_id": "sid",
-            "principal": "user:7",
-            "is_operator": False,
-        }
-        assert called["namespace"] == "terrarium.attach"
+def _info(creature_id, name, graph_id="g1"):
+    return CreatureInfo(
+        creature_id=creature_id,
+        name=name,
+        graph_id=graph_id,
+        is_running=True,
+        is_privileged=False,
+        parent_creature_id=None,
+        listen_channels=(),
+        send_channels=(),
+    )
 
 
-# ── attach_io: remote fallback ─────────────────────────────
+class _EndedStream(NodeStream):
+    setup = {}
+
+    async def __anext__(self):
+        raise StopAsyncIteration
+
+    async def aclose(self):
+        return None
 
 
-class TestAttachIoRemoteFallback:
-    async def test_remote_creature_dispatched(self, monkeypatch):
-        t = await TestTerrariumBuilder().build()
-        svc = LocalTerrariumService(t)
-        # The service lists a creature that its own engine does not hold.
-        from kohakuterrarium.terrarium.service.service import CreatureInfo
+class _ServiceOfNodes:
+    """Creatures that run on nodes; every stream ends at once."""
 
-        info = CreatureInfo(
-            creature_id="remote-cid",
-            name="r",
-            graph_id="g-remote",
-            is_running=True,
-            is_privileged=False,
-            parent_creature_id=None,
-            listen_channels=(),
-            send_channels=(),
-        )
-
-        async def _roster():
-            return [info]
-
-        svc.list_creatures = _roster
-        called = []
-
-        async def _attach_remote(ws, svc, info, sid, authority):
-            called.append((ws, info, sid))
-
-        monkeypatch.setattr(io_mod, "_attach_io_remote", _attach_remote)
-        ws = _FakeWebSocket()
-        try:
-            await io_mod.attach_io(ws, svc, "_", "remote-cid")
-            assert called
-        finally:
-            await t.shutdown()
-
-    async def test_remote_creature_unknown_reraises(self):
-        t = await TestTerrariumBuilder().build()
-        svc = LocalTerrariumService(t)
-
-        async def _info(cid):
-            return None
-
-        svc.get_creature_info = _info
-        try:
-            with pytest.raises(KeyError):
-                await io_mod.attach_io(_FakeWebSocket(), svc, "_", "ghost")
-        finally:
-            await t.shutdown()
-
-
-# ── attach_io: lab-host name resolution (regression) ───────────
-
-
-class _FakeMultiNodeService:
-    """A ``MultiNodeTerrariumService``-shaped fake.
-
-    ``connected_nodes`` makes ``host_engine_or_none`` return ``None``
-    (the lab-host path — no host agent engine).  ``get_creature_info``
-    is id-only, exactly like the real service Protocol; the bug under
-    test is that ``attach_io`` in lab-host mode passes the raw URL
-    segment straight to ``get_creature_info`` without the name→id
-    resolution the standalone ``find_creature`` path performs.
-    """
-
-    def __init__(self, infos):
-        self._by_id = {i.creature_id: i for i in infos}
-        self.host = "HOST"
-        self.demux = "DEMUX"
-
-    def connected_nodes(self):
-        return ("worker-1",)
+    def __init__(self, *infos):
+        self._infos = infos
+        self.opened = []
 
     async def list_creatures(self):
-        return tuple(self._by_id.values())
+        return self._infos
 
-    async def get_creature_info(self, cid):
-        return self._by_id.get(cid)  # id-only — names do NOT resolve
-
-    async def _resolve_home(self, cid):
-        return "worker-1" if cid in self._by_id else None
+    async def node_stream(self, name, args, *, creature):
+        self.opened.append((name, args, creature))
+        return _EndedStream()
 
 
-class TestAttachIoLabHostNameResolution:
-    """In lab-host mode the chat WS attaches by the creature's display
-    name (the frontend keys its chat tab off the friendly name). The
-    standalone path resolves names via ``find_creature``; the lab-host
-    path must resolve them too — otherwise the WebSocket closes with
-    ``creature '<name>' not found`` and the user can't attach."""
+class _ClosableSocket(_FakeWebSocket):
+    closed = None
 
-    async def test_attach_by_name_resolves_to_remote(self, monkeypatch):
-        from kohakuterrarium.terrarium.service.service import CreatureInfo
+    async def receive_json(self):
+        await asyncio.Event().wait()
 
-        info = CreatureInfo(
-            creature_id="alice_abc12345",
-            name="alice",
-            graph_id="g1",
-            is_running=True,
-            is_privileged=False,
-            parent_creature_id=None,
-            listen_channels=(),
-            send_channels=(),
-        )
-        svc = _FakeMultiNodeService([info])
-        dispatched = []
+    async def close(self, code=1000, reason=""):
+        self.closed = code
 
-        async def _attach_remote(ws, service, creature_info, sid, authority):
-            dispatched.append(creature_info.creature_id)
 
-        monkeypatch.setattr(io_mod, "_attach_io_remote", _attach_remote)
-        # Attaching by the display NAME must resolve to the worker
-        # creature — not raise KeyError.
-        await io_mod.attach_io(_FakeWebSocket(), svc, "g1", "alice")
-        assert dispatched == ["alice_abc12345"], (
-            "attach_io did not resolve the creature by display name in "
-            "lab-host mode — the chat WebSocket closes 'creature not found'"
-        )
+class TestAttachIoAcrossNodes:
+    @pytest.mark.parametrize("called", ["alice", "alice_1"])
+    async def test_the_stream_is_opened_for_the_sessions_creature(self, called):
+        service = _ServiceOfNodes(_info("bob_1", "bob"), _info("alice_1", "alice"))
+        socket = _ClosableSocket()
+        rights = CommandAuthority("user:7", False)
+        await io_mod.attach_io(socket, service, "g1", called, authority=rights)
+        args = {
+            "session_id": "g1",
+            "creature_id": "alice_1",
+            "called": called,
+            "authority": {"principal": "user:7", "is_operator": False},
+        }
+        assert service.opened == [("attach.chat", args, "alice_1")]
+        assert socket.closed == 1000, "a stream that ended closes the websocket"
 
-    async def test_attach_by_id_still_resolves(self, monkeypatch):
-        # The id form must keep working alongside name resolution.
-        from kohakuterrarium.terrarium.service.service import CreatureInfo
-
-        info = CreatureInfo(
-            creature_id="bob_def67890",
-            name="bob",
-            graph_id="g1",
-            is_running=True,
-            is_privileged=False,
-            parent_creature_id=None,
-            listen_channels=(),
-            send_channels=(),
-        )
-        svc = _FakeMultiNodeService([info])
-        dispatched = []
-
-        async def _attach_remote(ws, service, creature_info, sid, authority):
-            dispatched.append(creature_info.creature_id)
-
-        monkeypatch.setattr(io_mod, "_attach_io_remote", _attach_remote)
-        await io_mod.attach_io(_FakeWebSocket(), svc, "g1", "bob_def67890")
-        assert dispatched == ["bob_def67890"]
-
-    async def test_attach_genuinely_unknown_still_raises(self):
-        svc = _FakeMultiNodeService([])
+    async def test_a_creature_of_another_session_is_not_found(self):
+        service = _ServiceOfNodes(_info("carol_1", "carol", "g2"))
         with pytest.raises(KeyError):
-            await io_mod.attach_io(_FakeWebSocket(), svc, "g1", "nobody")
+            await io_mod.attach_io(_FakeWebSocket(), service, "g1", "carol")
+        assert service.opened == []
 
 
 # ── attach_io: registrations are released when attach fails early ──
@@ -1101,8 +898,9 @@ class _JsonStrictWebSocket:
         json.dumps(data)
         self.sent.append(data)
 
-    async def receive_json(self):  # pragma: no cover - never reached
-        raise AssertionError("receive loop must not start")
+    async def receive_json(self):
+        await asyncio.sleep(0.05)
+        raise RuntimeError("client went away")
 
 
 class _NotJson:
@@ -1168,7 +966,9 @@ async def test_membership_changes_during_attach_and_disconnect():
     ws = Socket([{"type": "client_hello", "renderers": {"kt.ui": 1}}])
     try:
         with pytest.raises(RuntimeError, match="disconnect"):
-            await io_mod.attach_io(ws, engine, alice.graph_id, "alice")
+            await io_mod.attach_io(
+                ws, LocalTerrariumService(engine), alice.graph_id, "alice"
+            )
         engine._creatures["alice"] = alice
         assert _registrations(engine, channel) == before
         assert len(engine._subscribers) == subscribers
@@ -1183,11 +983,15 @@ class TestAttachIoReleasesRegistrationsOnEarlyFailure:
         await channel.send(ChannelMessage(sender="human", content=[_NotJson()]))
         before = _registrations(engine, channel)
 
-        with pytest.raises(TypeError):
+        socket = _JsonStrictWebSocket()
+        with pytest.raises(RuntimeError, match="client went away"):
             await io_mod.attach_io(
-                _JsonStrictWebSocket(), engine, alice.graph_id, "alice"
+                socket, LocalTerrariumService(engine), alice.graph_id, "alice"
             )
 
+        # Only the frame that is not JSON is missing.
+        kinds = {frame.get("activity_type") for frame in socket.sent}
+        assert kinds == {"session_info"}
         assert _registrations(engine, channel) == before
 
     async def test_disconnect_during_session_info_leaves_no_sinks(self):
@@ -1197,7 +1001,7 @@ class TestAttachIoReleasesRegistrationsOnEarlyFailure:
         with pytest.raises(RuntimeError, match="client went away"):
             await io_mod.attach_io(
                 _JsonStrictWebSocket(fail_on_type="activity"),
-                engine,
+                LocalTerrariumService(engine),
                 alice.graph_id,
                 "alice",
             )

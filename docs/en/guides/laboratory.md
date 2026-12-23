@@ -453,7 +453,7 @@ worker hosts the creature; the mirror is on the host.)
 
 ### Distributed debugging
 
-Each worker has its own filesystem, terminal (`TerrariumPtyAdapter`),
+Each worker has its own filesystem, terminal,
 and process group. A creature on `worker-test` can run `pytest`
 without touching the dev box. The host's PTY panel transparently
 proxies stdin/stdout/stderr.

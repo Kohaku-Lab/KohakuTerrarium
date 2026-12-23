@@ -2,8 +2,8 @@
 
 import pytest
 
-from kohakuterrarium.studio.attach.input_ops import addressed_name
-from kohakuterrarium.studio.sessions.find import find_addressed, find_creature
+from kohakuterrarium.studio.node.attach.input_ops import addressed_name
+from kohakuterrarium.studio.node.find import find_addressed, find_creature
 from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 

@@ -108,9 +108,9 @@
     "reason": "mcp.client.streamable_http is loaded only on the streamable-HTTP-transport path"
   },
   {
-    "file": "src/kohakuterrarium/studio/attach/pty/router.py",
+    "file": "src/kohakuterrarium/studio/node/attach/pty/router.py",
     "function": "pty_session",
-    "target": "kohakuterrarium.studio.attach.pty",
+    "target": "kohakuterrarium.studio.node.attach.pty",
     "reason": "platform-selected PTY backend: ConPTY on win32, fcntl/pty/termios elsewhere — each imported only inside its `sys.platform` branch"
   },
   {

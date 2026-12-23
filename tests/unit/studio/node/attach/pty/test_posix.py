@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.studio.attach.pty import posix as pty_posix
+from kohakuterrarium.studio.node.attach.pty import posix as pty_posix
 
 pytestmark = pytest.mark.skipif(os.name != "posix", reason="POSIX I/O required")
 

@@ -25,7 +25,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 )
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.setup.approvals import gate_defaults
-from kohakuterrarium.studio.sessions.find import (
+from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing

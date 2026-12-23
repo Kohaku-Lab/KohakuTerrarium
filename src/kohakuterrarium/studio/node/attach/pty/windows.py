@@ -3,11 +3,13 @@
 import asyncio
 import json
 import os
+import signal
 import sys
+from collections.abc import Awaitable, Callable, Coroutine
 
 from fastapi import WebSocket, WebSocketDisconnect
 
-from kohakuterrarium.studio.attach.pty.router import _find_shell
+from kohakuterrarium.studio.node.attach.pty.router import _find_shell
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -19,6 +21,38 @@ if sys.platform == "win32":
         _WinPTY = None
 else:
     _WinPTY = None
+
+
+# How long the output of an ended shell may take to come to its end.
+_DRAIN_SECONDS = 5.0
+# The threads of winpty use the handles of a console for a moment after its end;
+# released earlier, Windows gives the handles to others and a thread can hang.
+_RELEASE_SECONDS = 0.2
+_endings: set[asyncio.Task] = set()
+
+
+async def _until_one_ends(
+    reading: Coroutine, writing: Coroutine, end: Callable[[], Awaitable[None]]
+) -> None:
+    """Run both directions until one ends or the session is cancelled, then ``end``.
+
+    The end runs to its last step even when the session is cancelled again.
+    """
+    tasks = {asyncio.create_task(reading), asyncio.create_task(writing)}
+
+    async def finish() -> None:
+        for task in tasks:
+            task.cancel()
+        await asyncio.wait(tasks)
+        await end()
+
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        ending = asyncio.create_task(finish())
+        _endings.add(ending)
+        ending.add_done_callback(_endings.discard)
+        await asyncio.shield(ending)
 
 
 async def conpty_session(websocket: WebSocket, cwd: str) -> None:
@@ -58,9 +92,7 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
 
     logger.info("ConPTY spawned", pid=pty.pid)
 
-    await websocket.send_json({"type": "output", "data": ""})
-    stop = asyncio.Event()
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
 
     def _blocking_read():
         """Read in the executor, returning ``None`` for EOF or terminal failure."""
@@ -69,24 +101,27 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
         except Exception:
             return None
 
+    def _drain():
+        """Read what is left; the console is closed after its last output."""
+        while (data := _blocking_read()) is not None:
+            if not data and pty.iseof():
+                return
+
     async def read_pty():
         try:
-            while not stop.is_set():
-                if not pty.isalive() and pty.iseof():
-                    break
+            await websocket.send_json({"type": "output", "data": ""})
+            while pty.isalive() or not pty.iseof():
                 data = await loop.run_in_executor(None, _blocking_read)
                 if data is None:
                     break
                 if data:
                     await websocket.send_json({"type": "output", "data": data})
-        except asyncio.CancelledError:
-            pass
         except Exception as e:
             logger.error("ConPTY read error", error=str(e), exc_info=True)
 
     async def write_pty():
         try:
-            while not stop.is_set():
+            while True:
                 raw = await websocket.receive_text()
                 msg = json.loads(raw)
                 if msg.get("type") == "input" and msg.get("data"):
@@ -97,28 +132,23 @@ async def conpty_session(websocket: WebSocket, cwd: str) -> None:
                     pty.set_size(cols, rows)
         except WebSocketDisconnect:
             pass
-        except asyncio.CancelledError:
-            pass
         except Exception as e:
             logger.error("ConPTY write error", error=str(e), exc_info=True)
 
-    read_task = asyncio.create_task(read_pty())
-    write_task = asyncio.create_task(write_pty())
-    _, pending = await asyncio.wait(
-        [read_task, write_task], return_when=asyncio.FIRST_COMPLETED
-    )
-    stop.set()
+    async def end() -> None:
+        # The programs the shell started end with the console, which closes after it.
+        if pty.isalive():
+            try:
+                os.kill(pty.pid, signal.SIGTERM)
+            except OSError:
+                logger.debug("ConPTY shell had already ended", pid=pty.pid)
+        rest = loop.run_in_executor(None, _drain)
+        if not (await asyncio.wait({rest}, timeout=_DRAIN_SECONDS))[0]:
+            logger.warning("ConPTY output did not end", pid=pty.pid)
+        await asyncio.sleep(_RELEASE_SECONDS)
+        logger.info("ConPTY session ended")
 
-    # Cancelling PTY I/O releases the executor thread blocked in ``read``.
-    try:
-        pty.cancel_io()
-    except Exception:
-        pass
-
-    for t in pending:
-        t.cancel()
-    await asyncio.gather(*pending, return_exceptions=True)
-    logger.info("ConPTY session ended")
+    await _until_one_ends(read_pty(), write_pty(), end)
 
 
 async def pipe_session(websocket: WebSocket, cwd: str) -> None:
@@ -133,24 +163,16 @@ async def pipe_session(websocket: WebSocket, cwd: str) -> None:
         cwd=cwd,
     )
 
-    await websocket.send_json({"type": "output", "data": ""})
-    stop = asyncio.Event()
-
     async def read_out():
-        try:
-            while not stop.is_set():
-                data = await proc.stdout.read(4096)
-                if not data:
-                    break
-                await websocket.send_json(
-                    {"type": "output", "data": data.decode("utf-8", errors="replace")}
-                )
-        except asyncio.CancelledError:
-            pass
+        await websocket.send_json({"type": "output", "data": ""})
+        while data := await proc.stdout.read(4096):
+            await websocket.send_json(
+                {"type": "output", "data": data.decode("utf-8", errors="replace")}
+            )
 
     async def write_in():
         try:
-            while not stop.is_set():
+            while True:
                 raw = await websocket.receive_text()
                 msg = json.loads(raw)
                 if msg.get("type") == "input" and msg.get("data"):
@@ -158,23 +180,15 @@ async def pipe_session(websocket: WebSocket, cwd: str) -> None:
                     await proc.stdin.drain()
         except WebSocketDisconnect:
             pass
-        except asyncio.CancelledError:
+
+    async def end() -> None:
+        try:
+            proc.terminate()
+        except ProcessLookupError:
             pass
+        await proc.wait()
 
-    read_task = asyncio.create_task(read_out())
-    write_task = asyncio.create_task(write_in())
-    _, pending = await asyncio.wait(
-        [read_task, write_task], return_when=asyncio.FIRST_COMPLETED
-    )
-    stop.set()
-    for t in pending:
-        t.cancel()
-    await asyncio.gather(*pending, return_exceptions=True)
-
-    try:
-        proc.terminate()
-    except ProcessLookupError:
-        pass
+    await _until_one_ends(read_out(), write_in(), end)
 
 
 def has_conpty() -> bool:

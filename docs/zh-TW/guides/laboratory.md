@@ -418,7 +418,7 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 
 ### 分散式除錯
 
-每個 worker 各有自己的檔案系統、terminal（`TerrariumPtyAdapter`）
+每個 worker 各有自己的檔案系統、terminal
 與 process group。`worker-test` 上的生物可以跑 `pytest` 而不
 碰到開發機。主機的 PTY 面板會透明地代理 stdin/stdout/stderr。
 

@@ -1,4 +1,4 @@
-"""Behavior tests for :mod:`kohakuterrarium.studio.attach.pty.router`.
+"""Behavior tests for :mod:`kohakuterrarium.studio.node.attach.pty.router`.
 
 Only the platform-agnostic resolver helpers are exercised here.
 ``pty_session`` itself dispatches into ``pty_posix`` / ``pty_windows``
@@ -23,7 +23,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.studio.attach.pty import router as pty_router
+from kohakuterrarium.studio.node.attach.pty import router as pty_router
 
 
 class TestFindShell:
@@ -79,7 +79,7 @@ class TestSessionCwd:
 class TestPtySessionDispatch:
     @pytest.mark.skipif(sys.platform == "win32", reason="POSIX dispatch branch")
     async def test_posix_routes_to_posix_backend(self, monkeypatch):
-        from kohakuterrarium.studio.attach.pty import posix as pty_posix
+        from kohakuterrarium.studio.node.attach.pty import posix as pty_posix
 
         called = {}
 

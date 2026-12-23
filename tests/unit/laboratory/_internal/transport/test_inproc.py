@@ -145,6 +145,20 @@ class TestConnection:
         finally:
             await server.close()
 
+    async def test_closing_wakes_the_own_receiver(self):
+        t = InProcTransport()
+        addr = _addr()
+        server = await t.serve(addr)
+        try:
+            client = await t.connect(addr)
+            reading = asyncio.create_task(client.recv_frame())
+            await asyncio.sleep(0)
+            await client.close()
+            with pytest.raises(ConnectionClosed, match="local side closed"):
+                await asyncio.wait_for(reading, 1)
+        finally:
+            await server.close()
+
     async def test_peer_close_signals(self):
         t = InProcTransport()
         addr = _addr()
