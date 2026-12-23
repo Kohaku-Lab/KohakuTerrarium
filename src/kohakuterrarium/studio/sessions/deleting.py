@@ -2,16 +2,19 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.computer.desks import delete_desks_of, desks_of
 from kohakuterrarium.studio.persistence.deletion import (
     Deletion,
     WorkerCopy,
     copy_deleted,
     delete_saved,
     describe_deletion,
+    session_ids,
     waiting_copies,
     worker_copies,
 )
@@ -62,9 +65,28 @@ async def describe(
         return None
     ids, nodes = found.pop("session_ids"), found.pop("nodes")
     away = [node for node in nodes if not is_connected(service, node)]
-    if nodes and nodes[0] not in away and not found["files"]:
-        found |= await _files_there(service, nodes[0], ids)
+    found["desks"] = await count_desks(await run(_ids_of, name, session_dir))
+    present = [node for node in nodes if node not in away]
+    answers = await asyncio.gather(
+        *(_files_there(service, node, ids) for node in present)
+    )
+    for node, there in zip(present, answers, strict=True):
+        found["desks"] += there.pop("desks", 0)
+        if node == nodes[0] and not found["files"]:
+            found |= there
     return found | {"node": ", ".join(away or nodes), "node_away": bool(away)}
+
+
+def _ids_of(name: str, session_dir: Path) -> set[str]:
+    return session_ids(session_targets_of(name, session_dir))
+
+
+async def count_desks(sessions: set[str]) -> int:
+    """How many desktops of these sessions are kept; 0 when no place answers soon."""
+    try:
+        return len(await asyncio.wait_for(desks_of(sessions), _ASK_SECONDS))
+    except asyncio.TimeoutError:
+        return 0
 
 
 async def _files_there(service: Any, node: str, ids: list[str]) -> dict[str, int]:
@@ -90,9 +112,11 @@ async def delete_session(
 ) -> tuple[Deletion, list[str]]:
     """Delete a session that does not run, here and on the machines that ran it.
 
+    With ``artifacts`` its pictures, other files and desktops go too.
     Returns what was deleted and the machines that still have to delete their copy.
     """
     mirror = mirror_of(service, session_dir)
+    own = await run(_ids_of, name, session_dir) if artifacts else set()
     ids: tuple[str, ...] = ()
     if mirror is not None:
         targets = await run(session_targets_of, name, session_dir)
@@ -108,6 +132,8 @@ async def delete_session(
     gone = {normalize_session_stem(path) for path in done.files}
     record_of(service).deleted_channels.forget(gone)
     record_of(service).heirs.settle(gone)
+    if done.files and own:
+        done = replace(done, desks_left=await delete_desks_of(own))
     waiting = []
     # One after the other: two workers of one computer may share their folders.
     for copy in done.workers:

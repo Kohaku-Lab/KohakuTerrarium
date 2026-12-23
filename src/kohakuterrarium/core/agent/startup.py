@@ -17,7 +17,7 @@ from kohakuterrarium.core.agent.mcp import (
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
-from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.plugin.base import PluginContext
 from kohakuterrarium.plugins_context import spawn_child_agent
 from kohakuterrarium.utils.logging import get_logger
@@ -116,7 +116,7 @@ class AgentStartupMixin:
             ctx = event.context or {}
             channel = ctx.get("channel", "")
             sender = ctx.get("sender", "")
-            text = render_content_text(ctx.get("raw_content"))
+            content = content_display_text(ctx.get("raw_content", ""))
             detail = f"[{trigger_id}] channel={channel} sender={sender}"
             event.notice = EventNotice(
                 "trigger_fired",
@@ -129,7 +129,7 @@ class AgentStartupMixin:
                     "event_type": event.type,
                     "channel": channel,
                     "sender": sender,
-                    "content": text[:2000],
+                    "content": content[:2000],
                 },
             )
 

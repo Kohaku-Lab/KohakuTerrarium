@@ -136,8 +136,8 @@ class TestToolSwitchCommand:
         agent = await _real_agent(tmp_path)
         agent.set_tool_enabled("probe", False)
         out = (await _run(agent, "")).output
-        tools_part = out.split("\nTools\n", 1)[1]
-        rows = {line.split()[1]: line for line in tools_part.splitlines()[:6]}
+        tools_part = out.split("\nTools\n", 1)[1].split("\n\n", 1)[0]
+        rows = {line.split()[1]: line for line in tools_part.splitlines()}
         assert rows["read"].lstrip().startswith("●") and "builtin" in rows["read"]
         assert rows["probe"].lstrip().startswith("○") and "runtime" in rows["probe"]
         assert "mcp:sandbox-lab" in rows["lab_query"]

@@ -28,11 +28,12 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行內 UI：回答裡的 `<ui>` 元件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出檢視修改，由使用者套用（渲染器 `kt.view`）。預設關閉。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
+| [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
 | `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gem 開啟；在其他生物裡不增加任何東西。 |
 
 `pre_*` hook 由 priority 低的先執行。上面的順序是預設的註冊順序。
 
-`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，其他外掛預設關閉。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的用戶端畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
+`computer`、`persistent`、`repeat_guard`、`ui.apps` 與 `ui.declarative` **預設開啟**，其他外掛預設關閉。`computer` 在設定裡開啟一個地方之前不加入任何東西。`persistent` 只有在使用者用 `/persistent on` 開啟模式期間才加入提示詞與工具。`repeat_guard` 不加入提示詞，也不加入工具；兩個 `ui.*` 在連著的用戶端畫得出它們的渲染器之前不加入任何東西，所以無頭的生物不會從它們得到提示詞或工具。在 `plugins:` 裡加一項就能關閉：
 
 ```yaml
 plugins:
@@ -494,6 +495,18 @@ plugins:
     options:
       timeout_s: 60
 ```
+
+## `computer`
+
+每隻生物自己的桌面，附 `computer_look` 與 `computer_do`。外掛對所有生物都是開的，但在**設定 >
+電腦操作**開啟一個地方之前什麼都不顯示。
+
+| 選項 | 預設 | 說明 |
+| --- | --- | --- |
+| `places` | `[]` | 只給這隻生物的地方：`linux.docker`、`linux.wsl`、`linux.direct`。空的就用設定裡的。 |
+
+slash 指令 `/computer` 列出保留的桌面，`/computer reset` 讓這隻生物的桌面重新開始，
+`/computer delete <id>` 刪除一個。請見[指南](../guides/computer-use.md)。
 
 ## `browser`
 

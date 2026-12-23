@@ -30,13 +30,15 @@ of the sandbox plugin, see
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`, `pre_llm_call` | Inline UI: `<ui>` components in replies (renderer `kt.ui`). |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
+| [`computer`](#computer) | 0 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
 | `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gem](../guides/gems.md). The KT server switches it on for a Gem; in any other creature it adds nothing. |
 
 Lower priority runs earlier on `pre_*` hooks. The order above is the
 default registration order.
 
-`persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on by
-default**; every other plugin starts off. `persistent` adds its prompt text
+`computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
+by default**; every other plugin starts off. `computer` adds nothing until a place
+is turned on in the settings. `persistent` adds its prompt text
 and its tool only while the user has switched the mode on with `/persistent on`.
 `repeat_guard` adds no prompt text and no tool; the
 `ui.*` pair adds nothing until an attached client draws their renderer, so a
@@ -677,6 +679,20 @@ plugins:
     options:
       timeout_s: 60
 ```
+
+## `computer`
+
+A desktop for each creature, with `computer_look` and `computer_do`. The plugin is on
+for every creature and shows nothing until a place is turned on in **Settings >
+Computer use**.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `places` | `[]` | Places for this creature alone: `linux.docker`, `linux.wsl`, `linux.direct`. Empty means those of the settings. |
+
+The slash command `/computer` lists the desktops that are kept, `/computer reset`
+starts this creature's desktop over, and `/computer delete <id>` removes one. See the
+[guide](../guides/computer-use.md).
 
 ## `browser`
 

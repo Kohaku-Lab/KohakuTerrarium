@@ -1,0 +1,202 @@
+"""Do a checked list of steps on a screen, one after the other."""
+
+import asyncio
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
+from kohakuterrarium.computer.places.protocol import Region, Screen, Window
+from kohakuterrarium.computer.steps.conditions import Judge
+from kohakuterrarium.computer.steps.kinds import KINDS
+
+WAIT_S = 15.0
+CHECK_S = 2.0
+# a window needs a moment to appear after the click that opens it
+WINDOW_MOMENT_S = 0.03
+SETTLE_STILL_MS = 250.0
+SETTLE_S = 1.5
+REPEAT_TIMES = 100
+GO, STOP = "go", "stop"
+
+# Called before each step; raises ``StepStopped`` when the list must not go on.
+Gate = Callable[[], None]
+
+
+class StepStopped(Exception):
+    """The list ends here; the text says why."""
+
+
+@dataclass
+class StepReport:
+    """What came of a list of steps."""
+
+    done: int = 0
+    stopped_at: str = ""
+    stopped: str = ""
+    notes: list[str] = field(default_factory=list)
+    opened: list[str] = field(default_factory=list)
+    closed: list[str] = field(default_factory=list)
+    pictures: list[tuple[str, bytes, Region | None]] = field(default_factory=list)
+    seconds: float = 0.0
+
+
+class StepRun:
+    """One list on one screen.
+
+    ``on_new_window`` is ``stop`` or ``go``: whether a window that opens, and that
+    the next step does not wait for, ends the list.
+    """
+
+    def __init__(self, screen: Screen, *, on_new_window: str, gate: Gate) -> None:
+        self._screen = screen
+        self._judge = Judge(screen)
+        self._stops_at_windows = on_new_window == STOP
+        self._gate = gate
+        self._known: dict[str, str] = {}
+        self._remembers = False
+        self._before_first: Callable[[dict[str, Any]], Awaitable[None]] | None = None
+        self.report = StepReport()
+
+    async def go(
+        self,
+        steps: list[dict[str, Any]],
+        before_first: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+    ) -> StepReport:
+        """Do ``steps``; ``before_first`` may refuse the first that acts on the screen."""
+        report, started = self.report, time.monotonic()
+        self._remembers = _uses(steps, "changed")
+        self._before_first = before_first
+        first = await self._windows()
+        self._known = dict(first)
+        try:
+            await self._steps(steps, "")
+        except StepStopped as exc:
+            report.stopped = str(exc)
+        except ScreenLostError:
+            raise
+        except ScreenError as exc:
+            report.stopped = str(exc)
+        except asyncio.CancelledError:
+            await asyncio.shield(self._screen.let_go())
+            raise
+        if report.stopped:
+            await self._screen.let_go()
+        await self._judge.wait_for({"still": SETTLE_STILL_MS}, SETTLE_S)
+        last = await self._windows()
+        report.opened = [title for key, title in last.items() if key not in first]
+        report.closed = [title for key, title in first.items() if key not in last]
+        report.seconds = time.monotonic() - started
+        return report
+
+    async def _steps(self, steps: list[dict[str, Any]], path: str) -> None:
+        for index, step in enumerate(steps):
+            where = f"{path}{index + 1}"
+            self.report.stopped_at = where
+            self._gate()
+            if KINDS[step["do"]].acts:
+                await self._ask_first(step)
+                if self._remembers and "steps" not in step:
+                    await self._judge.remember()
+            await self._one(step, where)
+            if "steps" not in step:
+                self.report.done += 1
+            following = steps[index + 1] if index + 1 < len(steps) else None
+            await self._look_for_windows(step, where, following)
+        if not path:
+            self.report.stopped_at = ""
+
+    async def _ask_first(self, step: dict[str, Any]) -> None:
+        if self._before_first is not None and "steps" not in step:
+            ask, self._before_first = self._before_first, None
+            await ask(step)
+
+    async def _one(self, step: dict[str, Any], where: str) -> None:
+        match step["do"]:
+            case "wait" if "until" not in step:
+                await asyncio.sleep(step["ms"] / 1000)
+            case "wait":
+                seconds = step.get("timeout", WAIT_S)
+                holds, seen = await self._judge.wait_for(
+                    step["until"], seconds, self._gate
+                )
+                if not holds:
+                    raise StepStopped(f"waited {seconds:g} s in vain; {seen}")
+            case "check":
+                seconds = step.get("timeout", CHECK_S)
+                holds, seen = await self._judge.wait_for(
+                    step["that"], seconds, self._gate
+                )
+                if not holds:
+                    raise StepStopped(f"the check does not hold; {seen}")
+            case "hold":
+                await self._screen.perform({"do": "keys_down", "keys": step["keys"]})
+                await self._steps(step["steps"], f"{where}.")
+                await self._screen.perform({"do": "keys_up", "keys": step["keys"]})
+            case "repeat":
+                await self._repeat(step, where)
+            case "picture":
+                region = step.get("region")
+                png = await self._screen.picture(region)
+                self.report.pictures.append((where, png, region))
+            case "run":
+                self._note_script(await self._screen.perform(step) or {}, where)
+            case _:
+                await self._screen.perform(step)
+
+    async def _repeat(self, step: dict[str, Any], where: str) -> None:
+        times, until = step.get("times", REPEAT_TIMES), step.get("until")
+        rounds, seen = 0, ""
+        for rounds in range(1, times + 1):
+            await self._steps(step["steps"], f"{where}.{rounds}.")
+            if until is not None:
+                holds, seen = await self._judge.holds(until)
+                if holds:
+                    self.report.notes.append(
+                        f"{where} repeat: held after round {rounds}"
+                    )
+                    return
+        self.report.stopped_at = where
+        if until is not None:
+            raise StepStopped(f"still not so after {rounds} rounds; {seen}")
+
+    def _note_script(self, result: dict[str, Any], where: str) -> None:
+        text = result.get("text", "")
+        if result.get("cut"):
+            text = "[start left out]\n" + text
+        if result.get("exit") is None:
+            raise StepStopped(f"the script ran out of time and was ended\n{text}")
+        if result["exit"]:
+            raise StepStopped(f"the script ended with code {result['exit']}\n{text}")
+        self.report.notes.append(f"{where} run: {text or 'done, no output'}")
+
+    async def _look_for_windows(
+        self, step: dict[str, Any], where: str, following: dict[str, Any] | None
+    ) -> None:
+        if not KINDS[step["do"]].acts or "steps" in step:
+            # what a wait or check was about is no surprise any more
+            self._known.update(await self._windows())
+            return
+        await asyncio.sleep(WINDOW_MOMENT_S)
+        now = await self._windows()
+        new = [title for key, title in now.items() if key not in self._known]
+        self._known.update(now)
+        expected = following is None or following["do"] in ("wait", "check")
+        if new and self._stops_at_windows and not expected:
+            names = "; ".join(title or "(no title)" for title in new)
+            raise StepStopped(f"a new window opened: {names}")
+
+    async def _windows(self) -> dict[str, str]:
+        listed: list[Window] = await self._screen.windows()
+        return {window.id: window.title for window in listed}
+
+
+def _uses(steps: list[dict[str, Any]], condition: str) -> bool:
+    for step in steps:
+        for name in ("until", "that"):
+            if condition in step.get(name, {}):
+                return True
+        if _uses(step.get("steps", []), condition):
+            return True
+    return False

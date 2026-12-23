@@ -280,8 +280,9 @@ async def delete_session(
     through fuzzy lookup for session names that omit the canonical suffix.
     A session that is still running is stopped first so its writer lock is
     released before the file family is detached. With ``artifacts`` its pictures,
-    videos and other files go too, unless another session may show them. The
-    copies on the machines that ran it go now, or when the machine is back.
+    videos and other files go too, unless another session may show them, and its
+    desktops. The copies on the machines that ran it go now, or when the machine
+    is back.
     """
     session_dir = await run_in_persistence_executor(folders.folder_of, session_name)
     await _stop_live_session_holders(session_name, session_dir, service)
@@ -327,6 +328,7 @@ async def delete_session(
         "name": session_name,
         "files": [p.name for p in deleted_paths],
         "artifacts": done.artifacts,
+        "desks_left": done.desks_left,
         "node": ", ".join(waiting or [copy.node for copy in done.workers]),
         "node_waits": bool(waiting),
     }

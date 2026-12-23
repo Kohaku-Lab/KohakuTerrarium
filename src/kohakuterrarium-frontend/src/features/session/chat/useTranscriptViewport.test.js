@@ -766,6 +766,18 @@ describe("useTranscriptViewport loading earlier messages", () => {
     expect(s.viewport.earlierState.value).toBe("start")
   })
 
+  it("reads back page by page to a message, and gives up at the beginning", async () => {
+    const s = start({ loaded: 40, pages: 5 })
+    const first = () => s.chat.messagesByTab.lead[0].id
+    const oldest = Number(first().slice(1))
+    const find = (id) => () => s.chat.messagesByTab.lead.find((row) => row.id === id)
+    const wanted = `m${oldest - 12}`
+    expect((await s.viewport.readBackTo(find(wanted))).id).toBe(wanted)
+    expect(s.chat.historyPageByTab.lead.hasOlder).toBe(true)
+    expect(await s.viewport.readBackTo(find("none"))).toBe(null)
+    expect(s.chat.historyPageByTab.lead.hasOlder).toBe(false)
+  })
+
   it("stops at a failure until the reader retries", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {})
     const s = start({ loaded: 40, pages: 3 })

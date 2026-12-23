@@ -6,9 +6,11 @@ feedback skipped), the last reply text after it, and the number of prompts.
 """
 
 import json
+import sys
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
+from kohakuterrarium.modules.trigger.channel_text import said_in_channel
 
 QUOTE_LIMIT = 400
 EMPTY_EXCHANGE = {"last_user": "", "last_reply": "", "turn_count": 0}
@@ -43,6 +45,21 @@ def flatten_text(content: Any, limit: int = 200) -> str:
     if isinstance(content, dict):
         return flatten_text([content], limit)
     return str(content)[:limit]
+
+
+def prompt_text(content: Any, limit: int = 200) -> str:
+    """The bounded text of a prompt; of channel messages only what was said."""
+    return said_in_channel(flatten_text(content, sys.maxsize)).strip()[:limit]
+
+
+def saved_summary(meta: dict) -> dict[str, str]:
+    """``{text, source}`` of a session's one-line summary, empty without one."""
+    saved = meta.get("summary")
+    saved = saved if isinstance(saved, dict) else {}
+    return {
+        "text": said_in_channel(str(saved.get("text") or "")),
+        "source": str(saved.get("source") or ""),
+    }
 
 
 def primary_agent(meta: dict) -> str:
@@ -80,7 +97,7 @@ def _prompt_indexes(messages: list) -> list[int]:
     return [
         i
         for i, m in enumerate(messages)
-        if is_user_prompt(m) and flatten_text(m.get("content")).strip()
+        if is_user_prompt(m) and prompt_text(m.get("content"))
     ]
 
 
@@ -113,7 +130,7 @@ def recent_exchanges(
         out.append(
             {
                 "turn": turn,
-                "user": flatten_text(messages[start].get("content"), limit).strip(),
+                "user": prompt_text(messages[start].get("content"), limit),
                 "reply": _reply_after(messages, start + 1, stop, limit),
             }
         )
