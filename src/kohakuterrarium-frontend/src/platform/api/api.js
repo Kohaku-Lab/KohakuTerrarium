@@ -1060,7 +1060,14 @@ export const sessionAPI = {
   },
 
   async stopActive(id) {
-    await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    const { data } = await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    return data
+  },
+
+  /** Take back that a session stops or ends once its machine is back. */
+  async keepActive(id) {
+    const { data } = await api.post(`/sessions/active/${encodeTarget(id)}/keep`)
+    return data
   },
 
   /** Add a creature from a config path into a running session. */

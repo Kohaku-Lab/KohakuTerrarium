@@ -11,7 +11,7 @@
           <span class="truncate">{{ t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
         </span>
-        <span v-if="away" class="block truncate text-[10px] text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ t("lab.history.status.away") }}</span>
+        <span v-if="away" class="block truncate text-[10px] text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name)) }}</span>
       </button>
       <WaitingLine :asks="asks" :name="shownName" class="w-full text-[10px]" @pick="waiting.show" />
     </div>
@@ -36,6 +36,7 @@ import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
@@ -62,7 +63,7 @@ const menuPosition = ref(null)
 const editingName = ref(false)
 const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name })
 
-const { awaySentence } = useMachineTexts()
+const { awaySentence, sessionLine } = useMachineTexts()
 const away = computed(() => (props.instance.is_live ? null : useClusterStore().awayOf(props.instance.saved_name)))
 const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : away.value ? props.instance.saved_name : null))
 const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget(runtimeTarget.value) : {}))
@@ -169,6 +170,8 @@ function onDetach() {
   menuPosition.value = null
 }
 
+const sayWhatWaits = useWaitingToast()
+
 async function endConversation() {
   const instance = props.instance
   const initialTarget = runtimeTarget.value
@@ -185,7 +188,8 @@ async function endConversation() {
 
   const target = runtimeTarget.value || initialTarget
   try {
-    await conversations.endConversation(instance)
+    const ended = await conversations.endConversation(instance)
+    sayWhatWaits(ended?.waiting, "machine.endedLater")
     if (target) tabs.detach(target)
   } catch (error) {
     console.error(t("shell.rail.endError"), error)

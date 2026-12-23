@@ -10,6 +10,11 @@
           <p class="m-0 text-warm-600 dark:text-warm-300" :class="strip ? 'text-xs leading-[18px]' : 'mt-1 text-sm'" data-test="machine-hint">{{ hint }}</p>
         </div>
 
+        <p v-if="stopping" class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-warm-700 dark:text-warm-200" :class="strip ? 'basis-60' : 'justify-center'" data-test="machine-stops">
+          {{ t(stopping === "end_session" ? "machine.sessionEnds" : "machine.sessionStops", { machine: machine.nodeId }) }}
+          <button type="button" class="kt-tap-around border-none bg-transparent text-[13px] text-iolite dark:text-iolite-light hover:underline" data-test="machine-keep" @click="keep">{{ t("machine.keep") }}</button>
+        </p>
+
         <div v-if="!machine.silent && targets.length" class="min-w-0" :class="strip ? 'flex-1 basis-72 flex flex-wrap items-center gap-x-3 gap-y-1' : 'w-full flex flex-wrap items-center justify-center gap-x-4 gap-y-2'">
           <div class="shrink-0 flex items-center gap-2">
             <select v-if="targets.length > 1" v-model="target" class="h-8 max-w-40 px-2 rounded-lg border kt-v2-edge kt-v2-panel text-[13px] text-warm-700 dark:text-warm-200 focus:outline-none focus:border-iolite" :disabled="busy" :aria-label="t('machine.takeover.choose')" data-test="machine-target">
@@ -29,13 +34,16 @@
 </template>
 
 <script setup>
+import { ElMessage } from "element-plus"
 import { computed } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useTakeover } from "@/features/cluster/away/useTakeover"
 import WaitingMessages from "@/features/cluster/away/WaitingMessages.vue"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
+import { sessionAPI } from "@/platform/api/api"
 import { resumeLabel } from "@/platform/api/resumeProgress"
 
 /**
@@ -64,6 +72,18 @@ const hint = computed(() => {
   if (props.machine.silent) return t("machine.silentHint")
   return t(targets.value.length ? "machine.wait" : "machine.waitOnly")
 })
+
+const cluster = useClusterStore()
+const stopping = computed(() => cluster.stoppingOf(props.sessionId || props.sessionName))
+
+async function keep() {
+  try {
+    await sessionAPI.keepActive(props.sessionId || props.sessionName)
+    await cluster.refreshAway()
+  } catch (err) {
+    ElMessage.error(err?.response?.data?.detail || err?.message || String(err))
+  }
+}
 
 function read() {
   useTabsStore().openTab({ kind: "session-viewer", id: `session:${props.sessionName}`, name: props.sessionName, config_name: props.title || props.sessionName })

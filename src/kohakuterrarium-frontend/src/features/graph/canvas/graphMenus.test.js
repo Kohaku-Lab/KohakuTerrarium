@@ -25,6 +25,8 @@ describe("graph context menus", () => {
     [{ held: "pause" }, ["stop"]],
     [{ held: "stop" }, ["start"]],
     [{ held: "kill" }, ["start"]],
+    [{ held: "stop_session" }, ["start"]],
+    [{ held: "end_session" }, ["start"]],
     [{ running: false }, []],
   ])("of one whose machine is away with %o it offers %o, and to remove it", (now, offered) => {
     const item = { status: "away", ...now }
