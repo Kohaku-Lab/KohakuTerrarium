@@ -28,6 +28,7 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     resolve_selected_branches,
 )
+from kohakuterrarium.session.notes.read import restore_scratchpad
 from kohakuterrarium.session.resume.open import (
     # Re-exported for callers that import them from this module.
     detect_session_type as detect_session_type,  # noqa: F401
@@ -43,7 +44,6 @@ from kohakuterrarium.session.resume.branch import (
     snapshot_mismatches_path,
     snapshot_needs_settled_tool_replay,
 )
-from kohakuterrarium.session.notes.read import restore_scratchpad
 from kohakuterrarium.session.resume.build import (
     build_conversation as _build_conversation,
 )
