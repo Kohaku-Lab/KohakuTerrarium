@@ -23,14 +23,23 @@ what was spent, knowing what spends it, and setting limits.
 | Who writes the session summaries | Settings → **Creature runtime** → **Session summaries** | | |
 | Stop a creature at a limit | The session's Settings → **Tools & Plugins** → **Plugins** → `budget` | `/plugin` → `budget` | [`budget`](../reference/builtin-plugins.md#budget) under `plugins:` |
 
-## How the estimate is made
+## How the cost is worked out
 
-KT multiplies the tokens by the list price of the model, where it knows one. Cached input counts at the
-cached price. A model without a known price shows no amount, and a subscription is not charged by
-the token at all, so the bill of your provider is what counts.
-KT has no page that lists prices; your provider has them.
+KT works out the price of every request when it is made, from one table of prices taken from the makers' own
+price pages. The web page shows the rates of each model with the day they were read. The table knows the
+cached price, the price of writing to a cache, the higher rates of very long requests and the faster service
+tiers. An endpoint that reports the dollars itself, such as OpenRouter, is believed instead.
 
-On the web page the token totals include the sub-agents; the estimate covers only the conversations listed.
+- **A subscription** (Codex, Grok, Kimi Code, GLM Coding, OpenCode Go) shows *part of your subscription*, with
+  what the same tokens would cost by API beside it. That amount is not charged.
+- **A model without a known price** is named as such, with its tokens. They are in no amount.
+- **Older sessions**, recorded without a cost, are estimated from their tokens.
+
+Sub-agents are counted: in the totals, and in a row of their own. Pictures, videos and the requests that write
+summaries are not in the amounts. The bill of your provider is what counts.
+
+A provider of your own that a flat plan pays for: add `subscription: true` to its entry under `backends:` in
+[`llm_profiles.yaml`](../reference/configuration.md).
 
 ## What spends tokens
 

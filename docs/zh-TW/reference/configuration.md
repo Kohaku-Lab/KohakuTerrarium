@@ -865,6 +865,7 @@ backends:
     backend_type: openai | anthropic | codex  # transport 實作
     base_url: str
     api_key_env: str
+    subscription: true | false          # 由固定方案支付 token 時設定
 
 presets:
   <preset-name>:

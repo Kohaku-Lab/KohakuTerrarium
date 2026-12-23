@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.ktui.models.book import ModelBook
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SettingsPage
 from kohakuterrarium.builtins.ktui.settings import Settings
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -166,9 +167,7 @@ class Shell:
         return self.entries[self.focus_id]
 
     def host(self, creature):
-        usage = SimpleNamespace(
-            model=model_id(creature.agent), tokens_in=0, tokens_out=0
-        )
+        usage = Usage(model=model_id(creature.agent))
         view = SimpleNamespace(name=creature.name, usage=usage)
         self.entries[creature.creature_id] = SimpleNamespace(
             creature=creature, agent=creature.agent, view=view

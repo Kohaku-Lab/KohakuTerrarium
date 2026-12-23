@@ -12,6 +12,7 @@ from kohakuterrarium.core.token_ledger import (
     reset_context_tokens,
     token_snapshot,
 )
+from kohakuterrarium.llm.cost import no_cost
 
 
 def _store(slot: dict | None, name: str = "alice") -> SimpleNamespace:
@@ -33,6 +34,8 @@ class TestTokenLedger:
             "completion": 30,
             "cached": 40,
             "total": 280,
+            **no_cost(),
+            "unpriced_tokens": 280,
         }
         assert ledger.context_tokens == 150
 
@@ -61,7 +64,30 @@ class TestTokenLedger:
             "completion": 3,
             "cached": 0,
             "total": 10,
+            **no_cost(),
+            "unpriced_tokens": 10,
         }
+
+    def test_each_call_costs_what_its_model_does(self):
+        ledger = TokenLedger()
+        call = {"prompt_tokens": 1_000_000}
+        opus = SimpleNamespace(provider_name="anthropic", model="claude-opus-5-6")
+        codex = SimpleNamespace(provider_name="codex", model="claude-sonnet-5-6")
+        assert ledger.add(call, opus)["cost_usd"] == 4
+        assert ledger.add(call, codex)["covered_usd"] == 2
+        totals = ledger.totals()
+        assert (totals["cost_usd"], totals["covered_usd"]) == (6, 2)
+        assert totals["covered_tokens"] == 1_000_000
+
+    def test_totals_saved_without_a_cost_are_estimated_once(self):
+        opus = SimpleNamespace(provider_name="anthropic", model="claude-opus-5-6")
+        ledger = TokenLedger()
+        ledger.seed(_store({"total_output_tokens": 100_000}), "alice", opus)
+        assert ledger.totals()["cost_usd"] == 2
+        saved = {"total_output_tokens": 100_000, "cost_usd": 0.5}
+        ledger = TokenLedger()
+        ledger.seed(_store(saved), "alice", opus)
+        assert ledger.totals()["cost_usd"] == 0.5
 
     def test_new_store_merges_field_wise_maximum(self):
         ledger = TokenLedger()
@@ -100,7 +126,14 @@ class TestAgentHelpers:
         agent = _agent()
         ledger_for(agent).add({"prompt_tokens": 30, "completion_tokens": 2})
         assert token_snapshot(agent) == {
-            "token_usage": {"prompt": 30, "completion": 2, "cached": 0, "total": 32},
+            "token_usage": {
+                "prompt": 30,
+                "completion": 2,
+                "cached": 0,
+                "total": 32,
+                **no_cost(),
+                "unpriced_tokens": 32,
+            },
             "context_tokens": 30,
         }
         reset_context_tokens(agent)

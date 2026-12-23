@@ -6,6 +6,7 @@ from typing import Any
 from kohakuterrarium.builtins.kt_ui.inline_state import INLINE_UI_STATE, block_ids
 from kohakuterrarium.core.agent.turn.inbound import JOINED_EVENTS
 from kohakuterrarium.core.slips.model import SLIP_EVENT
+from kohakuterrarium.llm.cost import COST_FIELDS
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.session.store.events.carried import CARRIED, is_carried
 
@@ -49,6 +50,7 @@ _OWN_FIELDS = frozenset(
         "prompt_tokens",
         "completion_tokens",
         "cached_tokens",
+        *COST_FIELDS,
     }
 )
 

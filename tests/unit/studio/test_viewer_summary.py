@@ -608,6 +608,9 @@ class TestSummaryReadReuse:
                     "cached": 2 if graph else 4,
                 },
                 "cost_usd": 0.6000000000000001,
+                "covered_usd": 0,
+                "covered_tokens": 0,
+                "unpriced_tokens": 22 if graph else 6,
                 "tool_calls": 2,
                 "errors": 2,
                 "compacts": 1,
@@ -623,15 +626,35 @@ class TestSummaryReadReuse:
                     "cost_usd": cost,
                     "tokens_in": tin,
                     "tokens_out": tout,
+                    "covered_usd": 0,
+                    "covered_tokens": 0,
+                    "unpriced_tokens": unknown,
                 }
-                for turn, cost, tin, tout in [
-                    (3, None, 2, 1),
-                    (4, None, 2, 1),
-                    (1, 0.4, 57 if graph else 50, 9 if graph else 6),
-                    (2, 0.2, 9, 3),
+                for turn, cost, tin, tout, unknown in [
+                    # What the saved row of the turn names is known; bob's part is not.
+                    (
+                        1,
+                        0.4,
+                        57 if graph else 50,
+                        9 if graph else 6,
+                        10 if graph else 0,
+                    ),
+                    (2, 0.2, 9, 3, 0),
+                    # Turns without a known cost come after the priced ones.
+                    (3, None, 2, 1, 3),
+                    (4, None, 2, 1, 3),
                 ]
             ],
         )
+        if graph:
+            # The last report of job1, and the one without a job.
+            expected["totals"]["subagents"] = {
+                "tokens": {"prompt": 11, "completion": 4, "cached": 0},
+                "cost_usd": 0.2,
+                "covered_usd": 0,
+                "covered_tokens": 0,
+                "unpriced_tokens": 3,
+            }
         assert build_summary_payload(store, "sample", agent) == expected
 
     @pytest.mark.parametrize("name", ["", 7, [], {}])
