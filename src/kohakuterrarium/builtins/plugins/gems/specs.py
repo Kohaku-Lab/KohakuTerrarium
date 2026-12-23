@@ -27,11 +27,12 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "subscriptions; 'usage/30': 30 days). Empty: what runs."
                 ),
                 "search": _text(
-                    "Words to find in sessions; with at='guide' or 'settings' in these."
+                    "Words to find in all sessions; with at='guide' or "
+                    "'settings' in these."
                 ),
                 "last": {
                     "type": "integer",
-                    "description": "How many exchanges (3) or channel messages (10).",
+                    "description": "Exchanges (3) or channel messages (10) to read.",
                 },
             },
         },
@@ -72,7 +73,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                 ),
                 "text": _TEXT,
                 "reply_to": _text(
-                    "Id of the channel message this answers, as kt_look shows it."
+                    "Id of the channel message it answers, from kt_look."
                 ),
                 "files": {
                     "type": "array",
