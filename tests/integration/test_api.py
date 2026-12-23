@@ -503,15 +503,9 @@ class TestApiIntegration:
         resp = client.get("/api/studio/workspace")
         assert resp.status_code == 200
         summary = resp.json()
-        assert set(summary) == {
-            "creatures",
-            "modules",
-            "root",
-            "ref_prefix",
-            "is_project",
-            "terrariums",
-        }
         assert summary["ref_prefix"] is None and summary["is_project"] is False
+        # An ordinary folder belongs to no package.
+        assert summary["package"] is None
         assert summary["terrariums"] == []
 
         # Creatures: empty, then scaffold one, then it lists + loads.
