@@ -27,6 +27,7 @@ import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
 import { restoredTabKind } from "@/features/shell/tabs/store/useTabPersistence"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
+import { watchAway } from "@/platform/desktop/vscode/away"
 import { listenToEditor } from "@/platform/desktop/vscode/inbox"
 import { watchVersions } from "@/platform/desktop/vscode/versions"
 import { installDefaultContextMenuGuard } from "@/platform/desktop/defaultContextMenu"
@@ -105,6 +106,7 @@ async function bootstrap() {
   watchPageVersion()
   watchTyping()
   watchVersions()
+  watchAway()
   const contextReady = await startDesktopContext(
     overlayKey ? "overlay" : popoutScope ? "popout" : "main",
     () => {

@@ -14,7 +14,7 @@
     <AddressClosedBar />
     <ServerSilentBar />
     <UpdateBar />
-    <VersionBar v-if="framed" />
+    <EditorBar v-if="framed" />
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
@@ -38,7 +38,7 @@ import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import UpdateBar from "@/features/shell/update/UpdateBar.vue"
-import VersionBar from "@/features/shell/vscode/VersionBar.vue"
+import EditorBar from "@/features/shell/vscode/EditorBar.vue"
 import UpdateProgress from "@/features/shell/update/UpdateProgress.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"

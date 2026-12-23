@@ -6,5 +6,8 @@
   "openTab": "在編輯器分頁開啟",
   "reload": "重新載入",
   "configure": "設定 KohakuTerrarium 的網址",
-  "useAutomaticDiscovery": "自動尋找 KohakuTerrarium"
+  "useAutomaticDiscovery": "自動尋找 KohakuTerrarium",
+  "open": "打開 KohakuTerrarium",
+  "setting.startAutomatically": "打開 KohakuTerrarium 的畫面時，如果沒有在執行就啟動它。關掉 VS Code 之後它會繼續執行。",
+  "setting.command": "kt 指令的完整路徑。留空就用 PATH 上的，或安裝程式放的那一個。"
 }
