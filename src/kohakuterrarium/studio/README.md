@@ -77,6 +77,11 @@ It is offered by name with `@node_op` / `@node_stream`
 For the local engine that is a plain function call; for another node the call
 travels as `terrarium.node`. Arguments and answers are plain data either way.
 
+What a start does not need (Gems, Symbionts, desktops, the tutorial, the search) is
+named in `LATER` of `node/operations.py`, and its module is imported when one of its
+names is first asked. A new operation of such a module is added there too;
+`tests/unit/studio/node/test_operations.py` compares the two.
+
 A running session is asked of the node that writes this machine's session folder:
 `ask_live(service, "sessions.<name>", session, ...)` (`persistence/live.py`). It
 raises `SessionNotLiveError` when the session does not run there; its file is then
