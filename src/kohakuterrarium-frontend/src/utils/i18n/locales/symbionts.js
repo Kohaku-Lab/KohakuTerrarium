@@ -16,11 +16,9 @@ export default {
     "symbionts.older": "Show older entries",
     "symbionts.open": "Open",
     "symbionts.write": "Write to {name}",
-    "symbionts.endHint":
-      "{name} no longer manages KT and its key stops working. Its own program and the sessions it started keep running; what it did stays readable here.",
     "symbionts.forget": "Delete the record",
-    "symbionts.forgetHint":
-      "Everything {name} said, did and noted here is deleted. The sessions stay.",
+    "symbionts.forgotten": "Deleted the record of {name}",
+    "symbionts.undo": "Undo",
     "symbionts.empty": "Nothing has happened yet.",
     "symbionts.news.asks": "{who} asks",
     "symbionts.news.ended": "{who} finished",
@@ -58,10 +56,9 @@ export default {
     "symbionts.older": "顯示更早的內容",
     "symbionts.open": "打開",
     "symbionts.write": "寫給 {name}",
-    "symbionts.endHint":
-      "{name} 不再管理 KT，它的金鑰會失效。它自己的程式和它開的工作階段會繼續執行，它做過的事仍可在這裡查看。",
     "symbionts.forget": "刪除紀錄",
-    "symbionts.forgetHint": "{name} 在這裡說過、做過和記下的一切都會刪除。工作階段會保留。",
+    "symbionts.forgotten": "已刪除 {name} 的紀錄",
+    "symbionts.undo": "復原",
     "symbionts.empty": "還沒有任何事情。",
     "symbionts.news.asks": "{who} 在問",
     "symbionts.news.ended": "{who} 做完了",
@@ -99,10 +96,9 @@ export default {
     "symbionts.older": "显示更早的内容",
     "symbionts.open": "打开",
     "symbionts.write": "写给 {name}",
-    "symbionts.endHint":
-      "{name} 不再管理 KT，它的密钥会失效。它自己的程序和它开的会话会继续运行，它做过的事仍可在这里查看。",
     "symbionts.forget": "删除记录",
-    "symbionts.forgetHint": "{name} 在这里说过、做过和记下的一切都会删除。会话会保留。",
+    "symbionts.forgotten": "已删除 {name} 的记录",
+    "symbionts.undo": "撤销",
     "symbionts.empty": "还没有任何事情。",
     "symbionts.news.asks": "{who} 在问",
     "symbionts.news.ended": "{who} 做完了",
@@ -140,11 +136,9 @@ export default {
     "symbionts.older": "以前の記録を表示",
     "symbionts.open": "開く",
     "symbionts.write": "{name} に書く",
-    "symbionts.endHint":
-      "{name} は KT を管理しなくなり、キーは無効になります。自身のプログラムと、始めたセッションは動き続けます。記録はここに残ります。",
     "symbionts.forget": "記録を削除",
-    "symbionts.forgetHint":
-      "{name} がここで話し、行い、記したことはすべて削除されます。セッションは残ります。",
+    "symbionts.forgotten": "{name} の記録を削除しました",
+    "symbionts.undo": "元に戻す",
     "symbionts.empty": "まだ何もありません。",
     "symbionts.news.asks": "{who} の質問",
     "symbionts.news.ended": "{who} が完了",
@@ -182,11 +176,9 @@ export default {
     "symbionts.older": "이전 기록 보기",
     "symbionts.open": "열기",
     "symbionts.write": "{name}에게 쓰기",
-    "symbionts.endHint":
-      "{name}은(는) 더 이상 KT를 관리하지 않으며 키가 작동하지 않습니다. 자체 프로그램과 시작한 세션은 계속 실행되고, 기록은 여기에 남습니다.",
     "symbionts.forget": "기록 삭제",
-    "symbionts.forgetHint":
-      "{name}이(가) 여기서 말하고, 하고, 적은 모든 것이 삭제됩니다. 세션은 남습니다.",
+    "symbionts.forgotten": "{name} 기록 삭제됨",
+    "symbionts.undo": "실행 취소",
     "symbionts.empty": "아직 아무 일도 없습니다.",
     "symbionts.news.asks": "{who}의 질문",
     "symbionts.news.ended": "{who} 완료",
@@ -224,11 +216,9 @@ export default {
     "symbionts.older": "Ältere Einträge zeigen",
     "symbionts.open": "Öffnen",
     "symbionts.write": "An {name} schreiben",
-    "symbionts.endHint":
-      "{name} verwaltet KT nicht mehr und sein Schlüssel gilt nicht mehr. Sein eigenes Programm und die Sitzungen, die er gestartet hat, laufen weiter; was er getan hat, bleibt hier lesbar.",
     "symbionts.forget": "Aufzeichnung löschen",
-    "symbionts.forgetHint":
-      "Alles, was {name} hier gesagt, getan und notiert hat, wird gelöscht. Die Sitzungen bleiben.",
+    "symbionts.forgotten": "Aufzeichnung von {name} gelöscht",
+    "symbionts.undo": "Rückgängig",
     "symbionts.empty": "Bisher ist nichts geschehen.",
     "symbionts.news.asks": "{who} fragt",
     "symbionts.news.ended": "{who} ist fertig",
