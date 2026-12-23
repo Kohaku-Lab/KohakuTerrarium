@@ -221,6 +221,7 @@ async def list_creatures_fanout(
     for graph_id in joined | set(back):
         service.team_sync.wake(graph_id)
     homes = back | graph_homes(service)
+    creatures_at = dict(service._home)
     for node_id, resp in answered:
         if isinstance(resp, BaseException):
             _note_unanswered(service, node_id, resp)
@@ -271,6 +272,9 @@ async def list_creatures_fanout(
     group = getattr(service, "group", None)
     if group is not None:
         group.kin.follow()
+    messages = getattr(service, "messages", None)
+    if messages is not None and service._home != creatures_at:
+        messages.try_now()
     return tuple(results)
 
 
@@ -329,6 +333,14 @@ def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
     broken = {*record.links, *(one.link for one in record.unheard)}
     team = record.team_of(service, graph_id)
     return any(graph in team for link in broken for _node, graph in link)
+
+
+def is_starting(service: "MultiNodeTerrariumService", creature_id: str) -> bool:
+    """Whether the session of a creature is being resumed: it may not run yet."""
+    return any(
+        is_being_resumed(service, graph_id)
+        for graph_id, _node, _id in service.names.get(creature_id) or ()
+    )
 
 
 async def resolve_home(

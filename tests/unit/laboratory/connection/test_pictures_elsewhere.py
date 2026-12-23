@@ -21,6 +21,9 @@ from kohakuterrarium.api.deps import (
 )
 from kohakuterrarium.api.routes.attach import files as file_routes
 from kohakuterrarium.api.routes.persistence import artifacts
+from kohakuterrarium.api.routes.persistence.resume import (
+    artifacts as resume_artifacts,
+)
 from kohakuterrarium.api.routes.persistence.resume import resume
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.tools.output import artifact_served_url
@@ -41,7 +44,7 @@ from kohakuterrarium.laboratory.delivery.pictures import with_pictures
 from kohakuterrarium.llm.media.reference import resolve_session_image_urls
 from kohakuterrarium.llm.message import ImagePart, TextPart
 from kohakuterrarium.session.artifact_sync.send import ArtifactTee
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.workspace.machine import NodeFiles
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium import Terrarium
@@ -81,14 +84,14 @@ async def machines(tmp_path, monkeypatch, *names):
         app.include_router(resume.router, prefix="/api/sessions")
         app.include_router(artifacts.router, prefix="/api/sessions")
         app.include_router(file_routes.router, prefix="/api/files")
-        engines, attachers = {"_host": here}, []
+        engines, attachers = {"_host": here}, {}
         for node in nodes:
             name = node.client_id
             engine = engines[name] = Terrarium()
             attacher = WorkerSessionAttacher(
                 engine, node, session_dir=tmp_path / name, worker_name=name
             )
-            attachers.append(attacher)
+            attachers[name] = attacher
             TerrariumRuntimeAdapter(engine, node, session_attacher=attacher)
             TerrariumSessionAdapter(engine, node, session_attacher=attacher)
             TerrariumFilesAdapter(engine, node)
@@ -99,10 +102,14 @@ async def machines(tmp_path, monkeypatch, *names):
         async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
             try:
                 yield SimpleNamespace(
-                    service=service, engines=engines, http=http, saved=saved
+                    service=service,
+                    engines=engines,
+                    attachers=attachers,
+                    http=http,
+                    saved=saved,
                 )
             finally:
-                for attacher in attachers:
+                for attacher in attachers.values():
                     attacher.close_all()
                 for engine in engines.values():
                     await engine.shutdown()
@@ -276,6 +283,53 @@ async def test_a_picture_still_on_its_way_to_the_host_goes_along_too(
             session_id = await session_with(kt, "w1", PIXEL)
             await move(kt, session_id, "w2")
             assert seen_by_model(the_creature(kt, "w2"))[1] == [PIXEL]
+
+
+async def test_a_picture_the_host_no_longer_takes_is_fetched(tmp_path, monkeypatch):
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        bring, mirror = ArtifactTee._bring, kt.service.mirror
+
+        async def after_the_hand_over(self, named):
+            await wait_until(lambda: mirror._handed_to, timeout=10)
+            await bring(self, named)
+
+        monkeypatch.setattr(ArtifactTee, "_bring", after_the_hand_over)
+        session_id = await session_with(kt, "w1", PIXEL)
+        fetch = resume_artifacts._bring_all
+
+        async def once_refused(*args):
+            await wait_until(lambda: not kt.attachers["w1"]._ending, timeout=10)
+            await fetch(*args)
+
+        monkeypatch.setattr(resume_artifacts, "_bring_all", once_refused)
+        await move(kt, session_id, "w2")
+        assert seen_by_model(the_creature(kt, "w2"))[1] == [PIXEL]
+
+
+@pytest.mark.parametrize("node", ["w2", None])
+async def test_the_last_records_are_waited_for(tmp_path, monkeypatch, node):
+    async with machines(tmp_path, monkeypatch, "w1", "w2") as kt:
+        session_id = await session_with(kt, "w1")
+        store = kt.engines["w1"]._session_stores[session_id]
+        send = SessionEventTee._send
+
+        async def slowly(self, *args):
+            await asyncio.sleep(0.05)
+            await send(self, *args)
+
+        monkeypatch.setattr(SessionEventTee, "_send", slowly)
+        for number in range(20):
+            store.append_event("alpha", "text", {"content": f"last {number}"})
+        await lifecycle.stop_session(kt.service, session_id)
+        answer = await kt.http.post(
+            f"/api/sessions/{session_id}/resume", json={"on_node": node} if node else {}
+        )
+        assert answer.status_code == 200, answer.text
+        gone_on = kt.engines[node or "_host"]._session_stores[session_id]
+        told = [e.get("content") for e in gone_on.get_events("alpha")]
+        assert [one for one in told if str(one).startswith("last")] == [
+            f"last {number}" for number in range(20)
+        ]
 
 
 async def test_a_picture_by_its_path_is_never_taken_from_this_disk(

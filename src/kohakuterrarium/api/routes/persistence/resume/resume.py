@@ -66,6 +66,7 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
     partial_dirty as _partial_dirty,
     resume_intent as _resume_intent,
 )
+from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.routes.persistence.resume.running import (
     Running,
     answer_running,
@@ -424,14 +425,16 @@ async def _resume_alone_here(
     chosen: ResumeFolders,
     work: WorkFolders,
 ) -> dict[str, Any]:
-    session = await resume_here(
-        service,
-        request,
-        path,
-        chosen,
-        work=work,
-        image_repair_confirmation=req.image_repair_confirmation,
-    )
+    with claim_ids(service) as claim:
+        claim.resumes.add(normalize_session_stem(path))
+        session = await resume_here(
+            service,
+            request,
+            path,
+            chosen,
+            work=work,
+            image_repair_confirmation=req.image_repair_confirmation,
+        )
     return {
         "instance_id": session.session_id,
         "type": "terrarium" if len(session.creatures) > 1 else "agent",
@@ -498,6 +501,7 @@ async def _resume_with_workers(
             running=running,
         )
 
+    await wait_for_the_rest(service, path)
     chosen = await limit_resume(
         work,
         path,

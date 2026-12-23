@@ -28,7 +28,7 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
     part_of,
 )
 from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
-from kohakuterrarium.terrarium.multi_node.routing import may_return
+from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
@@ -151,6 +151,8 @@ class GroupHost:
         except RequestEndedError as exc:
             return {"refused": f"machine {machine!r} did not take the message: {exc}"}
         except RequestTimeoutError:
+            return {"away": machine}
+        if refusal and is_starting(service, creature_id):
             return {"away": machine}
         return {"refused": refusal} if refusal else {"to": creature_id}
 
