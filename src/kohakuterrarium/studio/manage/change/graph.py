@@ -10,7 +10,7 @@ from kohakuterrarium.studio.manage.catalog import find_startable
 from kohakuterrarium.studio.manage.change.arguments import text_of
 from kohakuterrarium.studio.manage.targets import Target
 from kohakuterrarium.studio.sessions import lifecycle, topology, wiring
-from kohakuterrarium.studio.sessions.find import find_addressed
+from kohakuterrarium.studio.node.find import find_addressed
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.terrarium.config import CreatureConfig
 

@@ -17,7 +17,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
     resolve_session_path,
 )
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.find import find_addressed
+from kohakuterrarium.studio.node.find import find_addressed
 
 
 @dataclass(frozen=True)

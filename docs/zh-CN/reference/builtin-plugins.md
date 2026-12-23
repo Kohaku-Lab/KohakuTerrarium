@@ -26,6 +26,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互动式使用者批准工具呼叫。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户应用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
+| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gem 开启；在其他 Creature 里不增加任何东西。 |
 
 `pre_*` hook 在低 priority 先跑。上面列的顺序是预设注册顺序。
 

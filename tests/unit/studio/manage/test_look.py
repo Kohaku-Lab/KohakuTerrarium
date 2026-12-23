@@ -2,6 +2,9 @@
 
 import asyncio
 
+from kohakuterrarium.terrarium.service.direct import question_of
+from tests.helpers.waiting import wait_until
+
 
 async def test_running_sessions_and_their_exchanges(desk):
     assert (await desk("kt_look")).text == "No session is running."
@@ -34,7 +37,7 @@ async def test_a_waiting_question_with_its_choices_can_be_found(desk):
     creature = await desk.life.creature("helper", "Asker")
     await desk.life.service.toggle_plugin(creature.creature_id, "permgate", False)
     turn = asyncio.create_task(creature.agent.run("[direct from me] ask first"))
-    await desk.life.settled()
+    await wait_until(lambda: question_of(creature))
     text = (await desk("kt_look", at="waiting")).text
     assert text.endswith("Blue or red?") and "helper" not in text.split(" from ")[0]
     question = text.split(" from ")[0]

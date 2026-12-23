@@ -6,7 +6,6 @@ from kohakuterrarium.studio.gems.host.gem import LivingGem
 from kohakuterrarium.studio.gems.record.model import Gem
 from kohakuterrarium.studio.gems.record.settings import (
     IDEAS,
-    PLACES,
     RHYTHMS,
     GemSettings,
 )
@@ -60,7 +59,6 @@ def options() -> dict[str, Any]:
             for name in RHYTHMS
         ],
         "own_ideas": list(IDEAS),
-        "places": list(PLACES),
         "wake_forms": WAKE_FORMS,
         "defaults": GemSettings().to_dict(),
     }

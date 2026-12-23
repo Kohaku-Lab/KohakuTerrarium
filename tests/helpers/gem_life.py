@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.studio.gems.host.host import GemHost
-from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
@@ -171,7 +170,6 @@ def new_life(folder: Path, monkeypatch: Any, start: float) -> tuple[Life, Minds]
     """A server that has not begun, with the creatures ``jewel`` and ``helper``."""
     minds = Minds()
     install_llm_seam(monkeypatch, lambda: Mind(minds))
-    register_group_hooks()
     for name in ("jewel", "helper"):
         (folder / name).mkdir()
         text = CREATURE.format(name=name)

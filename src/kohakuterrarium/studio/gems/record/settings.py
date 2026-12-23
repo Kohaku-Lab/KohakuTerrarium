@@ -9,7 +9,6 @@ from kohakuterrarium.errors import InvalidRequestError
 
 RHYTHMS = ("day", "patrol", "steady")
 IDEAS = ("branch", "in_place")
-PLACES = ("computer", "sandbox")
 CLOCK_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 
 
@@ -26,7 +25,6 @@ class GemSettings:
     steady_minutes: float = 60
     # Where changes go that the Gem thought of itself; told in the prompt.
     own_ideas: str = "branch"
-    place: str = "computer"
     # The creature of a session it starts without naming one; empty: its own kind.
     worker: str = ""
     quiet_from: str = "22:00"
@@ -106,7 +104,6 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
     "timezone": _is_zone,
     "steady_minutes": _number(1, _YEAR_MINUTES),
     "own_ideas": _one_of(IDEAS),
-    "place": _one_of(PLACES),
     "worker": lambda value: isinstance(value, str),
     "quiet_from": is_clock_time,
     "quiet_to": is_clock_time,
@@ -124,4 +121,4 @@ _CHECKS: dict[str, Callable[[Any], bool]] = {
 assert set(_CHECKS) == {f.name for f in fields(GemSettings)}
 
 
-__all__ = ["GemSettings", "IDEAS", "PLACES", "RHYTHMS", "is_clock_time"]
+__all__ = ["GemSettings", "IDEAS", "RHYTHMS", "is_clock_time"]

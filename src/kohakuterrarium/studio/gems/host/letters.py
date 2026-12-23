@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Any
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.studio.manage.targets import running, session_name
+from kohakuterrarium.terrarium.tools.hooks import register_outside
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.gems.host.host import GemHost
@@ -15,6 +16,7 @@ _hosts: "WeakKeyDictionary[Any, GemHost]" = WeakKeyDictionary()
 def register(engine: Any, host: "GemHost") -> None:
     """The Gems of ``host`` can be written to by the creatures of ``engine``."""
     _hosts[engine] = host
+    register_outside(names, deliver)
 
 
 def unregister(engine: Any) -> None:
