@@ -29,11 +29,11 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     result_summary,
     tokens,
-    waiting_line,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import UiContext
+from kohakuterrarium.builtins.ktui.view_inbound import InboundCells
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
 from kohakuterrarium.builtins.ktui.view_state import (
@@ -52,25 +52,24 @@ from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
 # finished tool calls kept for the Work page: those that ran in the background or this long
 KEEP_FINISHED = 40
 WORTH_LISTING = 1.0
-# rows of the live region that say what waits for the creature
-WAITING_ROWS = 6
 UNREAD_KINDS = {
     "user_message",
     "assistant_end",
     "tool_start",
     "subagent_start",
     "notice",
+    "inbound",
 }
 # rows in the shared live region: only the focused creature shows them
 LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 # a new transcript entry (or turn) freezes the live <ui> blocks above it, inline (D26)
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
-    "status_on", "compact_start", "tool_start", "subagent_start",
+    "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
 }  # fmt: skip
 
 
-class CreatureView(SubagentCells, NoticeCells):
+class CreatureView(SubagentCells, NoticeCells, InboundCells):
     """Draws one creature into its own document and, while focused, the live region."""
 
     def __init__(
@@ -122,9 +121,7 @@ class CreatureView(SubagentCells, NoticeCells):
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
         self._queued: dict[str, tuple[str, Node | None]] = {}
-        # events from elsewhere that wait for the creature (id, line, tone) and their rows
-        self._waiting: list[tuple[str, str, str]] = []
-        self._waiting_rows: list[Node] = []
+        self._init_inbound()
         # cells that finished while a reply was being written: they follow it
         self._after_reply: list[Any] = []
         self._runs = ToolRuns(self.doc, batch_size)
@@ -217,6 +214,8 @@ class CreatureView(SubagentCells, NoticeCells):
         unfinished = {node.id for node in self._cells.values()} | self._runs.open_ids()
         if self._assistant is not None:
             unfinished.add(self._assistant.id)
+        if self._taken is not None:
+            unfinished.add(self._taken.cell.id)
         for gone in self.doc.trim(unfinished, self._older):
             self.messages.pop(gone, None)
 
@@ -238,7 +237,7 @@ class CreatureView(SubagentCells, NoticeCells):
                 self.app.show_document(self.doc)
             self.doc.set_printing(self._inline())
         old.remove()
-        self._assistant = self._reply = None
+        self._assistant = self._reply = self._taken = None
         self._lingering.clear()
         self._cells.clear()
         self._children.clear()
@@ -321,6 +320,7 @@ class CreatureView(SubagentCells, NoticeCells):
             if not self._held.strip():
                 return
             chunk, self._held = self._held.lstrip("\n"), ""
+            self._inbound_end()
             self._runs.end()
             self._assistant = self.doc.add(Cell(role="assistant", stream_flush=True))
             self._reply = ReplyStream(
@@ -331,6 +331,7 @@ class CreatureView(SubagentCells, NoticeCells):
 
     def _assistant_end(self, end_run: bool = True) -> None:
         self._held = ""
+        self._inbound_end()
         if self._assistant is not None:
             self._reply.close()
             if self._reply.text.strip():
@@ -420,35 +421,7 @@ class CreatureView(SubagentCells, NoticeCells):
     @property
     def queued_count(self) -> int:
         """Messages and events that wait for the creature."""
-        return len(self._queued) + sum(
-            1 for wid, _, _ in self._waiting if wid not in self._queued
-        )
-
-    def wait_for(self, waiting: list[dict]) -> None:
-        """Shows what waits in the creature's queue beside the messages sent from here."""
-        self._waiting = [
-            (str(item.get("id", "")), *waiting_line(item)) for item in waiting
-        ]
-        self._waiting_draw()
-
-    def _waiting_draw(self) -> None:
-        self._waiting_clear()
-        if not self.focused:
-            return
-        rows = [
-            (line, tone) for wid, line, tone in self._waiting if wid not in self._queued
-        ]
-        more = len(rows) - WAITING_ROWS
-        if more > 0:
-            rows = [*rows[:WAITING_ROWS], (f"  … {more} more waiting", "faint")]
-        self._waiting_rows = [
-            self.app.live.add(Text(line, tone=tone)) for line, tone in rows
-        ]
-
-    def _waiting_clear(self) -> None:
-        for row in self._waiting_rows:
-            row.remove()
-        self._waiting_rows = []
+        return len(self._queued) + len(self.waiting_elsewhere())
 
     # -- tools and sub-agents ---------------------------------------------
 
