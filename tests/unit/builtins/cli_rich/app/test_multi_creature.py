@@ -69,7 +69,7 @@ class _FakeAgent:
     def llm_identifier(self):
         return self.llm.model
 
-    async def inject_input(self, text, source="cli"):
+    async def inject_input(self, text, source="cli", pending_id=None):
         self.injected.append(text)
 
 

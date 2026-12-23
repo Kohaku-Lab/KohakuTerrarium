@@ -1554,7 +1554,9 @@ class TestPartialOpenCleanup:
         failures = 0
         resource.setrlimit(resource.RLIMIT_NOFILE, (limit, hard))
         try:
+            # Later collections then look only at what the failed opens made.
             gc.collect()
+            gc.freeze()
             while True:
                 try:
                     burned.append(os.open(os.devnull, os.O_RDONLY))
@@ -1576,6 +1578,7 @@ class TestPartialOpenCleanup:
                 break
             assert failures > 0 and burned
         finally:
+            gc.unfreeze()
             for fd in burned:
                 os.close(fd)
             resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))

@@ -12,11 +12,11 @@ from kohakuterrarium.cli.config.prompts import prompt as _prompt
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.mcp.client import MCPServerConfig
 from kohakuterrarium.studio.identity.mcp.servers import (
-    MCP_SERVERS_PATH,
     delete_server,
     find_server,
     load_agent_mcp_servers,
     load_servers,
+    mcp_config_path,
     prompt_server_dict,
     upsert_server,
 )
@@ -49,9 +49,9 @@ def logout_cli(name: str, agent_path: str | None = None) -> int:
 
 
 def list_cli() -> int:
-    """Show the global ``~/.kohakuterrarium/mcp_servers.yaml`` registry."""
+    """Show the global ``mcp_servers.yaml`` registry."""
     servers = load_servers()
-    print(f"MCP config file: {MCP_SERVERS_PATH}")
+    print(f"MCP config file: {mcp_config_path()}")
     if not servers:
         print("No MCP servers configured.")
         return 0

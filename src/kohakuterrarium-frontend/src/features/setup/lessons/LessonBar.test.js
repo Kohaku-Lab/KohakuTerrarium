@@ -160,6 +160,17 @@ describe("LessonBar", () => {
     const bar = await open(lessonView())
     expect(at(bar, "lesson-act").element.disabled).toBe(true)
     expect(at(bar, "lesson-next").element.disabled).toBe(false)
+
+    // While the guide waits for an answer in the chat, the button does not look busy.
+    const spins = () => at(bar, "lesson-act").find(".animate-spin").exists()
+    expect(spins()).toBe(true)
+    const question = { role: "ui_event", uiEventType: "confirm", interactive: true }
+    held.chat.messagesByTab = { guide: [question] }
+    await flushPromises()
+    expect(spins()).toBe(false)
+    held.chat.messagesByTab = { guide: [{ ...question, replied: true }] }
+    await flushPromises()
+    expect(spins()).toBe(true)
   })
 
   it("does not fall back to an answer that is older than the last step", async () => {

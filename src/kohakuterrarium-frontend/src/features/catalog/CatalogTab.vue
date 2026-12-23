@@ -394,4 +394,6 @@ onMounted(() => {
   loadInstalled()
 })
 useServerChanged(["packages"], loadInstalled)
+// The list of libraries is one of the settings.
+useServerChanged(["settings"], () => marketplace.fetch())
 </script>

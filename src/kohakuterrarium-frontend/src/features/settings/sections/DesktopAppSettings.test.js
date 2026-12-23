@@ -539,6 +539,12 @@ describe("DesktopAppSettings", () => {
     await flushPromises()
     expect(wrapper.find("[data-setting='explorer-verbs']").exists()).toBe(false)
     expect(invoke).not.toHaveBeenCalledWith("get_explorer_verbs", expect.anything())
+    // Telling the server what the shell has reads the shell again, and then it is quiet.
+    const reads = () => invoke.mock.calls.filter(([name]) => name === "get_shell_settings").length
+    await flushPromises()
+    const before = reads()
+    await flushPromises()
+    expect(reads()).toBe(before)
     delete window.__TAURI_INTERNALS__
   })
 

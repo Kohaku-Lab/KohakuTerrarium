@@ -13,8 +13,6 @@ from kohakuterrarium.errors import ProviderMissingError
 from kohakuterrarium.llm.dialect import configured_api_dialect, validate_api_dialect
 from kohakuterrarium.llm.demo.profile import is_demo
 from kohakuterrarium.llm.profiles import login_consent
-from kohakuterrarium.llm.profiles.api_keys import KEYS_PATH as KEYS_PATH
-from kohakuterrarium.llm.profiles.api_keys import KT_DIR as KT_DIR
 from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP as PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.api_keys import backend_api_key, get_api_key
 from kohakuterrarium.llm.profiles.api_keys import list_api_keys as list_api_keys
@@ -30,7 +28,6 @@ from kohakuterrarium.llm.profiles.backends import (
     _LEGACY_BACKEND_TYPE_VALUES as _LEGACY_BACKEND_TYPE_VALUES,
 )
 from kohakuterrarium.llm.profiles.backends import _SCHEMA_VERSION as _SCHEMA_VERSION
-from kohakuterrarium.llm.profiles.backends import PROFILES_PATH as PROFILES_PATH
 from kohakuterrarium.llm.profiles.backends import (
     _normalize_backend_type as _normalize_backend_type,
 )

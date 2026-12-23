@@ -49,7 +49,9 @@ def _zoom(given: Any) -> float:
     return round(factor, 2)
 
 
-def _group(values: dict[str, tuple[str, str, Callable[[Any], Any]]]) -> Writer:
+def _group(
+    values: dict[str, tuple[str, str, Callable[[Any], Any]]], holds: str = _HOLDS
+) -> Writer:
     """Preferences by name: the stored key, what it takes, and how it is parsed."""
 
     def reader(key: str) -> Callable[[Any], Any]:
@@ -68,7 +70,7 @@ def _group(values: dict[str, tuple[str, str, Callable[[Any], Any]]]) -> Writer:
             for name, (key, takes, parse) in values.items()
         ],
         save,
-        _HOLDS,
+        holds,
     )
 
 
@@ -83,6 +85,26 @@ LOOK = _group(
         ),
         "language": ("kt-locale", ", ".join(LANGUAGES), one_of(*LANGUAGES)),
     }
+)
+OPEN_FILE_KEY = "kt.workspace.tellOpenFile"
+
+
+def _save_open_file(here: Any, new: dict[str, Any]) -> None:
+    value = {None: None, True: "1", False: "0"}[new["tell"]]
+    save_prefs({OPEN_FILE_KEY: value}, user_id=here.reach.user_id, everywhere=True)
+
+
+OPEN_FILE = group(
+    [
+        Value(
+            "tell",
+            "on or off",
+            lambda here: load_prefs(here.reach.user_id).get(OPEN_FILE_KEY, "1") != "0",
+            switch,
+        )
+    ],
+    _save_open_file,
+    "Every open page follows within seconds; it holds from the next message on.",
 )
 DISPLAY = _group(
     {
@@ -102,4 +124,62 @@ NOTIFICATIONS = _group(
     }
 )
 
-__all__ = ["DISPLAY", "LANGUAGES", "LOOK", "NOTIFICATIONS"]
+
+def _text(given: Any) -> str:
+    if not isinstance(given, str) or not given.strip():
+        raise ValueError(given)
+    return given.strip()
+
+
+# What the desktop app keeps itself: its page tells it here and takes what is set.
+DESKTOP_KEY = "kt.desktop."
+_ON = "on or off"
+_DESKTOP = {
+    "tray": ("closeToTray", f"{_ON}: closing the window leaves it in the tray", switch),
+    "start_at_login": ("autostart", _ON, switch),
+    "start_hidden": ("startHidden", f"{_ON}: a start at login shows no window", switch),
+    "shortcut": (
+        "summonShortcut",
+        "keys that bring it to the front, such as Ctrl+Alt+K; default for none",
+        _text,
+    ),
+    "keep_awake": (
+        "keepAwake",
+        "whether the computer stays awake while creatures work: never, running, or "
+        "running-on-ac (only on mains power)",
+        one_of("never", "running", "running-on-ac"),
+    ),
+    "reopen_windows": (
+        "restorePopouts",
+        f"{_ON}: windows of single sessions open again at the next start",
+        switch,
+    ),
+    "answer_from_notifications": ("notifyActions", _ON, switch),
+    "window_material": (
+        "windowMaterial",
+        "none, auto, mica or acrylic",
+        one_of("none", "auto", "mica", "acrylic"),
+    ),
+    "explorer_menu": (
+        "explorerVerbs",
+        f"{_ON}: 'Open with KohakuTerrarium' in the Windows Explorer",
+        switch,
+    ),
+}
+DESKTOP = _group(
+    {name: (DESKTOP_KEY + key, *rest) for name, (key, *rest) in _DESKTOP.items()},
+    "The desktop app takes it when its window is open, else at its next start; what "
+    "this computer does not have stays as it is. 'none' as the old value means that "
+    "the app has not told it yet.",
+)
+
+__all__ = [
+    "DESKTOP",
+    "DESKTOP_KEY",
+    "DISPLAY",
+    "LANGUAGES",
+    "LOOK",
+    "NOTIFICATIONS",
+    "OPEN_FILE",
+    "OPEN_FILE_KEY",
+]

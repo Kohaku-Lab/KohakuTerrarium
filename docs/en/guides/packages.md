@@ -438,7 +438,7 @@ kt marketplace info @kt-biome   # detail view for a marketplace entry
 kt edit @my-pack/creatures/researcher
 ```
 
-Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`). For editable installs this edits the source; for regular installs it edits the copy under `~/.kohakuterrarium/packages/`.
+Opens `config.yaml` in `$EDITOR` (falls back to `$VISUAL`, then `nano`; Notepad on Windows). For editable installs this edits the source; for regular installs it edits the copy under `~/.kohakuterrarium/packages/`.
 
 ## Publishing
 

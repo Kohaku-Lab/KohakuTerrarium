@@ -111,7 +111,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
@@ -119,6 +119,7 @@ import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
 import { formatMemory, formatUptime, useBackendStatus } from "@/platform/api/useBackendStatus"
 import { useStays } from "@/features/gems/stay/stays"
+import { desktopChoicesTaken, syncDesktopChoices } from "@/platform/desktop/sharedChoices"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
 import { useTerminalCommand } from "@/features/shell/desktop/useTerminalCommand"
 import { acceleratorFromEvent, displayAccelerator } from "@/platform/desktop/accelerator"
@@ -326,6 +327,13 @@ async function setLogin(enabled) {
   const applied = await setAutostart(enabled)
   if (applied !== null) autostart.value = applied
 }
+
+// By value: reading the shell again gives a new object with the same settings.
+watch(
+  () => JSON.stringify([closeToTray.value, autostart.value, summonShortcut.value, explorerVerbs.value, shell.settings.value]),
+  () => void syncDesktopChoices(),
+)
+watch(desktopChoicesTaken, () => void loadAutostart())
 
 let stopHostReady = () => {}
 

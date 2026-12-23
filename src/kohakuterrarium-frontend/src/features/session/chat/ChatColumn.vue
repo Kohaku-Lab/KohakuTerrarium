@@ -72,7 +72,7 @@ import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { isOpenPrompt } from "@/features/shell/waiting/model"
+import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
@@ -174,7 +174,10 @@ const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))
 const recovery = computed(() => chat.modelRecoveryForTab?.(tabKey.value))
 const toolArgs = computed(() => chat.toolArgsProgressForTab?.(tabKey.value) || null)
 const streaming = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
-const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || runningJobs.value > 0 || streaming.value)
+const asked = computed(() => !room.channel.value && (viewport.messages.value || []).some(holdsTurn))
+// On a phone an approval has its own line in the transcript.
+const askedBelow = computed(() => !!slots.above && (viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message)))
+const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   const n = runningJobs.value
@@ -182,7 +185,7 @@ const processingLabel = computed(() => {
     const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
     return it(n ? `${key}Bg` : key, { n })
   }
-  if ((viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message))) return it("chat.processingAsk")
+  if (asked.value) return it("chat.processingAsk")
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })

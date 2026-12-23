@@ -1,10 +1,10 @@
 <template>
   <div class="rounded-lg overflow-hidden min-w-0" :class="tc.kind === 'subagent' ? 'border border-taaffeite/25 dark:border-taaffeite/30' : 'border border-sapphire/20 dark:border-sapphire/25'">
     <!-- Header -->
-    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${tc.name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
+    <div role="button" tabindex="0" :aria-expanded="expanded" :aria-label="`${t(tc.kind === 'subagent' ? 'chat.call.subagent' : 'chat.call.tool')} ${name}`" class="flex items-center gap-2 text-xs px-3 py-1 min-h-8 cursor-pointer select-none min-w-0" :class="tc.kind === 'subagent' ? 'bg-taaffeite/8 dark:bg-taaffeite/12' : 'bg-sapphire/8 dark:bg-sapphire/12'" @click="$emit('toggle')" @keydown.enter="$emit('toggle')" @keydown.space.prevent="$emit('toggle')">
       <span :class="statusIcon.class">{{ statusIcon.icon }}</span>
       <span class="font-semibold font-mono truncate min-w-0" :class="tc.kind === 'subagent' ? 'text-taaffeite dark:text-taaffeite-light' : 'text-iolite dark:text-iolite-light'">
-        {{ tc.kind === "subagent" ? `[sub] ${tc.name}` : tc.name }}
+        {{ tc.kind === "subagent" ? `[sub] ${name}` : name }}
       </span>
       <span class="text-warm-400 dark:text-warm-500 truncate flex-1 font-mono min-w-0">
         <template v-for="(piece, i) in argPieces" :key="i"
@@ -131,6 +131,7 @@ import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversa
 import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
+import { toolName } from "./chatToolGrouping.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
@@ -148,6 +149,7 @@ const emit = defineEmits(["toggle"])
 const chat = inject("chatStore", null) || useChatStore()
 // The conversation this call belongs to; the active one where no message row says.
 const messageTab = inject("messageTab", null)
+const name = computed(() => toolName(props.tc.name))
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
 const openFile = useFileLinks()

@@ -78,7 +78,7 @@ def edges(monkeypatch_module) -> set[tuple[str, str]]:
     dep_graph = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dep_graph)
     monkeypatch_module.chdir(REPO_ROOT)
-    facts, errors, modules = dep_graph.collect_facts()
+    facts, errors, modules = dep_graph.collect_facts(dep_graph.ROOT / "browser")
     assert errors == []
     graph, _ = dep_graph.build_graph(
         facts, modules, include_in_function=True, skip_type_checking=False

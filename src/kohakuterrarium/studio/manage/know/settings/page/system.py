@@ -13,12 +13,11 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
     NOT_KNOWN,
-    ON_THE_PAGE,
     Here,
     counted,
     setting,
 )
-from kohakuterrarium.studio.manage.know.settings.write import running
+from kohakuterrarium.studio.manage.know.settings.write import running, system
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -199,7 +198,7 @@ ENTRIES = (
         "app-update",
         host=False,
         words=("update", "rollback"),
-        by_user=ON_THE_PAGE,
+        by_user=NOTHING,
     ),
     setting(
         "software",
@@ -209,7 +208,7 @@ ENTRIES = (
         "app-update",
         words=("automatic", "beta", "mirror"),
         cards=("update-source",),
-        by_user=ON_THE_PAGE,
+        write=system.UPDATES,
     ),
     setting(
         "software",
@@ -256,7 +255,7 @@ ENTRIES = (
         "settings",
         host=False,
         words=("lesson", "demo"),
-        by_user=ON_THE_PAGE,
+        by_user=NOTHING,
     ),
     setting(
         "storage",
@@ -266,7 +265,7 @@ ENTRIES = (
         "settings",
         more=_config_files,
         words=("yaml", "json"),
-        by_user=ON_THE_PAGE,
+        by_user=ACCESS,
     ),
     setting(
         "audit",

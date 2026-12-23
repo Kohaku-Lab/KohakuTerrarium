@@ -1025,13 +1025,13 @@ class TestPackagesIntegration:
             drive_catalog.installed_descriptors()
             assert "kt_watch_reg" not in _sys.modules
             assert pkg_root not in _sys.path
-            # Enable/validate through the supported resolver succeeds even though
+            # Enabling through the supported resolver succeeds even though
             # the root was never manually added to sys.path.
             reg = drive_catalog.instantiate_registration("watch")
             assert reg.name == "watch" and reg.kind == "watch"
-            validated = drive_catalog.validate_drive_registration("watch")
-            assert validated["loaded"] is True
-            assert validated["kind"] == "watch"
+            listed = drive_catalog.list_drive_registrations_status({"watch"})
+            [enabled] = [one for one in listed if one["name"] == "watch"]
+            assert enabled["loaded"] is True and enabled["kind"] == "watch"
             # The low-level resolver still works when handed a ready descriptor.
             assert ensure_package_importable("drivepkg") is True
             assert resolve_registration(installed[0]).kind == "watch"

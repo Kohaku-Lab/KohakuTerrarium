@@ -6,7 +6,6 @@ from typing import Any
 from kohakuterrarium.llm.catalog_cache import invalidate_discovery
 from kohakuterrarium.llm.catalog_endpoints import CATALOG_KEY_ENVS
 from kohakuterrarium.llm.profiles.api_keys import (
-    KEYS_PATH,
     backend_api_key,
     list_api_keys,
 )
@@ -19,8 +18,6 @@ from kohakuterrarium.llm.profiles.resolve import (
     load_backends,
     save_api_key,
 )
-
-KEYS_FILE_PATH = KEYS_PATH
 
 
 def _manages_own_credentials(backend_type: str) -> bool:

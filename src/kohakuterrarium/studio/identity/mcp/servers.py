@@ -17,11 +17,6 @@ from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, parse_transpor
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.private import write_private_text
 
-# Retain legacy display constants; live persistence resolves through
-# :func:`mcp_config_path` so configuration-directory changes remain visible.
-KT_DIR = Path.home() / ".kohakuterrarium"
-MCP_SERVERS_PATH = KT_DIR / "mcp_servers.yaml"
-
 TRANSPORT_LABEL = f"Transport ({', '.join(MCP_TRANSPORT_CHOICES)})"
 
 
