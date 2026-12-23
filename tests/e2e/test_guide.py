@@ -94,6 +94,8 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
         page.get_by_role("button", name="Send message", exact=True).click()
 
         note = page.locator("[data-test=point-note]")
+        note.wait_for(timeout=SHOWN)
+        words = next(json.loads(r)["words"] for r in reports if '"words"' in r)
         for name, text, value in STEPS:
             if name == "model.new":
                 # The page of the models shows what this menu opens, so it is left out.
@@ -103,6 +105,9 @@ def test_a_gem_shows_how_to_add_a_provider(tmp_path, browser):
                 f"[data-control='{name}']:visible, [data-control-as='{name}']:visible"
             ).first
             _is_framed(page, control)
+            if name != "model.found":
+                stands = [control.inner_text(), control.get_attribute("placeholder")]
+                assert any(w in str(stands) for w in words[name].split(" / ")), name
             if value is not None:
                 field = control.locator("input").or_(
                     control.and_(page.locator("input"))
