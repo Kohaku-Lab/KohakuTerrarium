@@ -50,7 +50,6 @@ class Steps:
         return None
 
     async def _request(self, source: dict[str, Any]) -> ConnectRequest | None:
-        detail = source["detail"]["text"]
         match source["kind"]:
             case "key":
                 key = await self._ask("ktui.key", secret=True)
@@ -58,33 +57,10 @@ class Steps:
             case "address":
                 address = await self._ask("ktui.address")
                 return request_for(source, value=address) if address else None
-            case "grok":
-                self._shell.app.notify(detail, "info")
-                return None
-            case "program":
-                if not source["usable"]:
-                    self._shell.app.notify(detail, "info")
-                    return None
-                body = f"{detail}\n\n{source['terms']}"
-                agreed = await self._agree(source["title"]["text"], body, source)
-                return request_for(source) if agreed else None
-        if source["needs_consent"]:
-            consent = source["consent"]
-            if not await self._agree(consent["question"], consent["detail"], source):
-                return None
+        if source["kind"] == "grok" or source.get("usable") is False:
+            self._shell.app.notify(source["detail"]["text"], "info")
+            return None
         return request_for(source, same_computer=has_browser())
-
-    async def _agree(self, title: str, body: str, source: dict[str, Any]) -> bool:
-        """Ask for consent; the declining answer is the highlighted one."""
-        yes = source.get("button") or source["consent"]["yes"]
-        no = {"id": "no", "label": text("consent.no", self._lang)}
-        card = Card(
-            title=title,
-            body=body,
-            actions=[no, {"id": "yes", "label": yes}],
-            default="no",
-        )
-        return await self._shell.panel(card) == "yes"
 
     async def _after_problem(
         self, request: ConnectRequest, problem: dict[str, Any]

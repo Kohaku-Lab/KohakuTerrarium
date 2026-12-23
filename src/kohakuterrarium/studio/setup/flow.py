@@ -7,7 +7,7 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.llm.profiles import login_consent
-from kohakuterrarium.studio.setup import readiness, start, state, view
+from kohakuterrarium.studio.setup import approvals, readiness, start, state, view
 from kohakuterrarium.studio.setup.connect.attempt import Attempt
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import Sources, find_sources
@@ -62,6 +62,16 @@ class SetupFlow:
         chosen = "" if choice == "ready" else creature
         await asyncio.to_thread(state.update, creature=chosen)
         return creature
+
+    def choose_approvals(self, choice: str) -> None:
+        """Whether creatures ask before they change something, in the whole KT.
+
+        ``ask`` holds for the sessions from now on; ``free`` also for every
+        creature that is running, and for what it is asking right now.
+        """
+        if choice not in ("ask", "free"):
+            raise InvalidRequestError(f"Unknown answer: {choice}")
+        approvals.choose(choice == "ask")
 
     async def first_creature(self) -> str:
         """The creature of the first session; empty when it has to be fetched."""

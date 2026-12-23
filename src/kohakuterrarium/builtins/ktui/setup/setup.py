@@ -14,6 +14,7 @@ from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.setup.steps import Steps
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.texts import system_language, text
 
@@ -123,7 +124,7 @@ class Setup:
                     {
                         "id": source["id"],
                         "label": source["title"]["text"],
-                        "description": source["detail"]["text"],
+                        "description": described(source),
                         "group": view["texts"][part]["text"],
                         "source": source,
                     }
@@ -152,6 +153,7 @@ class Setup:
         if event is None:
             return False
         shell.app.notify(event["text"]["text"], "success")
+        await self._choose_approvals()
         if event["creature"]:
             return await self._start(event["creature"])
         await self._use(event["model"])
@@ -168,22 +170,31 @@ class Setup:
         for entry in entries or [shell.focused]:
             await shell.settings.use_model(entry, model)
 
-    async def _choose_start(self) -> None:
-        """The first run asks how to begin: ready-made creatures or an own one."""
-        view = await self._flow.view(self._lang)
-        start = view["start"]
+    async def _pick(self, question: dict[str, Any]) -> str:
+        """The id of the picked option, or an empty string."""
         items = [
             {
                 "label": option["title"]["text"],
                 "detail": option["detail"]["text"],
                 "value": option["id"],
             }
-            for option in start["options"]
+            for option in question["options"]
         ]
-        picked = await self._shell.panel(
-            Picker(items=items, title=start["title"]["text"])
-        )
-        if picked == "own":
+        picker = Picker(items=items, title=question["title"]["text"])
+        return str(await self._shell.panel(picker) or "")
+
+    async def _choose_approvals(self) -> None:
+        """Ask once whether creatures ask before changes; esc keeps that they do."""
+        question = (await self._flow.view(self._lang))["approvals"]
+        if question["answered"]:
+            return
+        if picked := await self._pick(question):
+            self._flow.choose_approvals(picked)
+
+    async def _choose_start(self) -> None:
+        """The first run asks how to begin: ready-made creatures or an own one."""
+        view = await self._flow.view(self._lang)
+        if await self._pick(view["start"]) == "own":
             await self._start(await self._flow.choose_start("own"))
 
     async def _start(self, creature: str) -> bool:

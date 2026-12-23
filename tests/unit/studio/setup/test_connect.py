@@ -239,13 +239,11 @@ def test_unusable_addresses_are_refused(typed):
     assert error.value.problem.id == "address_invalid"
 
 
-async def test_a_borrowed_login_needs_a_yes_and_is_remembered_only_when_it_works():
+async def test_a_borrowed_login_is_remembered_only_when_it_works():
     path = login_consent.login_path("codex-cli")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}")
-    refused = await _run("codex-cli")
-    assert _problem(refused)["id"] == "unknown"
-    assert _problem(await _run("codex-cli", consent=True))["id"] == "login_missing"
+    assert _problem(await _run("codex-cli"))["id"] == "login_missing"
     assert not login_consent.allowed("codex-cli")
 
 

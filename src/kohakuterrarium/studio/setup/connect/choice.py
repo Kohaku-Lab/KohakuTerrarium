@@ -13,7 +13,7 @@ INFORM = ("set_proxy", "certificate", "pull_model", "copy_command")
 def request_for(
     source: dict[str, Any], *, value: str = "", same_computer: bool = False
 ) -> ConnectRequest:
-    """The request for a source the user picked and, where asked, agreed to.
+    """The request for a source the user picked.
 
     ``value`` is the typed key or address.
     """
@@ -27,8 +27,16 @@ def request_for(
                 "server", source["provider"], base_url=source["base_url"]
             )
     return ConnectRequest(
-        source["kind"], source["provider"], consent=True, same_computer=same_computer
+        source["kind"], source["provider"], same_computer=same_computer
     )
+
+
+def described(source: dict[str, Any]) -> str:
+    """What picking ``source`` does, in one text for a list."""
+    detail = source["detail"]["text"]
+    if source.get("usable"):
+        return f"{detail} {source['button']}. {source['terms']}"
+    return detail
 
 
 def changed(request: ConnectRequest, action: str, value: str = "") -> ConnectRequest:
@@ -46,4 +54,4 @@ def changed(request: ConnectRequest, action: str, value: str = "") -> ConnectReq
     return request
 
 
-__all__ = ["INFORM", "PAGES", "changed", "request_for"]
+__all__ = ["INFORM", "PAGES", "changed", "described", "request_for"]

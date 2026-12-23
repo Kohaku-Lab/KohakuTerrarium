@@ -10,17 +10,15 @@ import kohakuterrarium.builtins.ktui.setup.setup as mod
 from kohakuterrarium.builtins.ktui.setup.attempt import AttemptCard
 from kohakuterrarium.builtins.ktui.setup.steps import Steps
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
-from kohakuterrarium.studio.setup import state
+from kohakuterrarium.studio.setup import approvals, state
 from kohakuterrarium.studio.setup.flow import SetupFlow
 
 CODEX = {
     "id": "login",
     "kind": "codex-cli",
     "provider": "codex",
-    "needs_consent": True,
     "title": {"text": "Codex"},
     "detail": {"text": "found"},
-    "consent": {"question": "May KT read it?", "detail": "why", "yes": "Y", "no": "N"},
 }
 
 
@@ -78,6 +76,12 @@ def view(monkeypatch):
     """What setup shows: one login of another application."""
     monkeypatch.setenv("LC_ALL", "en")
     shown = {"found": [CODEX], "other": [], "connected": False}
+    options = [
+        {"id": name, "title": {"text": name}, "detail": {"text": ""}}
+        for name in ("ask", "free")
+    ]
+    question = {"title": {"text": "Ask?"}, "options": options}
+    shown["approvals"] = {**question, "answered": True}
     shown["texts"] = {"found": {"text": "Found"}, "other": {"text": "Other"}}
 
     async def look(self, lang, **_):
@@ -126,17 +130,38 @@ async def test_nothing_is_offered_with_a_model_or_for_a_servers_creature(view):
     assert shell.notices == []
 
 
-async def test_a_refused_login_is_not_read_and_the_offer_comes_back(view, monkeypatch):
-    monkeypatch.setattr(SetupFlow, "connect", None)
-    shell = _Shell("no")
+async def test_a_picked_login_is_connected_without_another_question(view, monkeypatch):
+    connected = []
+
+    def connect(self, request, lang):
+        connected.append(request.kind)
+
+    async def run(self):
+        return None
+
+    monkeypatch.setattr(SetupFlow, "connect", connect)
+    monkeypatch.setattr(AttemptCard, "run", run)
+    shell = _Shell()
     _, task = await _offered(shell)
     shell.asked.put_nowait("login")
     while len(shell.notices) < 2:
         await asyncio.sleep(0)
-    assert shell.panels[0].default == "no"
-    assert [action["id"] for action in shell.panels[0].actions] == ["no", "yes"]
+    assert connected == ["codex-cli"] and shell.panels == []
     assert shell.notices[1] == shell.notices[0]
     task.cancel()
+
+
+@pytest.mark.parametrize(
+    ("answer", "asks"), [("free", False), ("ask", True), (None, True)]
+)
+async def test_the_approvals_question_comes_once_a_model_answers(
+    view, monkeypatch, answer, asks
+):
+    view["approvals"]["answered"] = False
+    shell = _Shell(answer)
+    await mod.Setup(shell)._choose_approvals()
+    assert [option["value"] for option in shell.panels[0].items] == ["ask", "free"]
+    assert approvals.asks() is asks and approvals.answered() is bool(answer)
 
 
 async def test_a_creature_of_its_own_starts_in_a_new_session(view, monkeypatch):

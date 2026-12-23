@@ -35,6 +35,12 @@ def setup_cli(args: argparse.Namespace) -> int:
         return headless.check(flow, prompts, lang, as_json=args.json)
     if args.if_needed and not flow.needed():
         return 0
+    if args.approvals:
+        flow.choose_approvals(args.approvals)
+        if not args.source:
+            chosen = f"default.approvals.{args.approvals}"
+            prompts.say(prompts.text(chosen))
+            return 0
     if args.source:
         return headless.connect(flow, args, prompts, lang)
     if not in_terminal():
@@ -65,6 +71,7 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
             return 0
     dialog = Dialog(flow, prompts, lang)
     creature = dialog.connect()["creature"]
+    dialog.choose_approvals()
     if not creature:
         try:
             creature = dialog.choose_creature()
@@ -110,10 +117,9 @@ def add_setup_subparser(subparsers) -> None:
         help="begin with the creatures of kt-biome, or with one of your own",
     )
     parser.add_argument(
-        "--yes",
-        "-y",
-        action="store_true",
-        help="agree to reading the named login or installing its package",
+        "--approvals",
+        choices=("ask", "free"),
+        help="whether creatures ask before they change something; free: none ever asks",
     )
     parser.add_argument(
         "--check", action="store_true", help="only say whether a model is connected"

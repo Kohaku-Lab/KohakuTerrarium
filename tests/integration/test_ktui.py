@@ -50,6 +50,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
@@ -428,7 +429,11 @@ async def _first_run(monkeypatch, tmp_path) -> None:
             await _until(lambda: "› http://127.0.0.1:9/v1" in screen(), "the address")
             app.inject({"key": "ctrl+u"})
             await _type(app, server.base_url)
+            await _until(lambda: "Do creatures ask before" in screen(), "the question")
+            assert "queued · who are you" in screen()
+            app.inject({"key": "down"}, {"key": "enter"})
             await _until(lambda: "hello from the server" in screen(), "the answer")
+            assert not approvals.asks()
             assert "queued" not in screen() and "F2 to answer" not in screen()
             asked = [body["messages"][-1]["content"] for body in server.chats]
             assert "who are you" in str(asked[-1])

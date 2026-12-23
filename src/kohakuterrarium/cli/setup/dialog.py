@@ -11,6 +11,7 @@ from kohakuterrarium.studio.setup.connect.choice import (
     INFORM,
     PAGES,
     changed,
+    described,
     request_for,
 )
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
@@ -45,6 +46,21 @@ class Dialog:
                     case _:
                         request = self._after_problem(request, event["problem"])
 
+    def choose_approvals(self) -> None:
+        """Ask once whether creatures ask before they change something."""
+        question = asyncio.run(self._flow.view(self._lang))["approvals"]
+        if question["answered"]:
+            return
+        prompts = self._prompts
+        options = [
+            f"{option['title']['text']}\n     {option['detail']['text']}"
+            for option in question["options"]
+        ]
+        prompts.say()
+        prompts.say(question["detail"]["text"])
+        picked = prompts.pick(question["title"]["text"], options)
+        self._flow.choose_approvals(question["options"][picked]["id"])
+
     def choose_creature(self) -> str:
         """Ask how to begin and return the creature to start with."""
         view = asyncio.run(self._flow.view(self._lang))
@@ -76,7 +92,7 @@ class Dialog:
                 say()
                 say(texts["found" if number <= len(view["found"]) else "other"]["text"])
             say(f"  {number}. {source['title']['text']}")
-            say(f"     {source['detail']['text']}")
+            say(f"     {described(source)}")
         say()
         return self._request(sources[self._prompts.choose(sources)])
 
@@ -93,17 +109,8 @@ class Dialog:
             case "grok":
                 prompts.say(source["detail"]["text"])
                 return None
-            case "program":
+            case "program" if not source["usable"]:
                 prompts.say(source["detail"]["text"])
-                if not source["usable"]:
-                    return None
-                prompts.say(source["terms"])
-                if not prompts.yes(f"{source['button']}?", default=False):
-                    return None
-        if source.get("consent"):
-            consent = source["consent"]
-            prompts.say(consent["detail"])
-            if not prompts.yes(consent["question"]):
                 return None
         return request_for(source, same_computer=has_browser())
 

@@ -16,7 +16,7 @@ tags:
 
 - `kt`：安裝後的 console script。
 - `python -m kohakuterrarium`：同上。
-- 不加子指令執行 (例如從 Briefcase 雙擊) 時，`kt` 會自動開桌面 app。
+- 不加子指令時，`kt` 開啟終端機介面（`kt ui`）；新安裝會先接上模型。`kt app` 開啟桌面視窗；雙擊圖示開啟打包版也一樣。
 
 ## 全域旗標
 
@@ -182,17 +182,18 @@ kt setup
 kt setup --source key --key-env OPENAI_API_KEY [--provider openai] [--model NAME]
 kt setup --source env --provider openai
 kt setup --source server --url http://127.0.0.1:11434/v1 --model qwen3:8b
-kt setup --source codex-cli --yes
+kt setup --source codex-cli
+kt setup --approvals free
 kt setup --check [--json]
 ```
 
-- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。
+- `--source`：`key`、`env`、`server`、`codex`、`openrouter`，其他程式的登入（`codex-cli`、`grok-cli`、`opencode`），或自己登入的程式（`claude-code`、`agy`）。寫出某個登入，就是允許 KT 讀取它；寫出某個程式，就會安裝它的套件。
 - `--provider`：key 屬於哪一家公司。
 - `--key-env NAME`：放著 key 的環境變數。`key` 會把它複製進 KT；`env` 每次讀取變數，不複製。
 - `--url`：相容 OpenAI 的伺服器位址。
 - `--model`：要用的模型。伺服器有好幾個模型時必填。
 - `--start`：`ready` 用 kt-biome 的生物開始，`own` 建立一隻你自己的簡單生物。
-- `--yes`、`-y`：同意讀取指定的登入，或安裝它的套件。
+- `--approvals`：`ask` 或 `free`，creature 改東西之前是否先詢問；見[改東西前先詢問](../guides/configuration.md#改東西前先詢問)。
 - `--check`：只說明是否已接上模型。已接上時結束代碼為 `0`。
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。

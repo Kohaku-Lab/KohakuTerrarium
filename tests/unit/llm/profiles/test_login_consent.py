@@ -5,6 +5,7 @@ import time
 
 import pytest
 
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex.auth import (
     CodexTokens,
@@ -12,6 +13,15 @@ from kohakuterrarium.llm.codex.auth import (
 )
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.profiles import login_consent as consent
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.resolve import (
+    choose_login_of,
+    get_default_model,
+    list_all,
+    set_default_model,
+)
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.config_dir import config_dir
 
 
@@ -65,6 +75,38 @@ def test_each_source_is_agreed_to_and_withdrawn_on_its_own(logins):
     consent.withdraw(consent.GROK_CLI)
     assert GrokTokens.load_bootstrap_candidates() == []
     assert CodexTokens.load().access_token == "codex-cli"
+
+
+def test_naming_a_model_is_choosing_its_login(logins):
+    save_api_key("openai", "sk-test-0123456789abcdef")
+    listed = {entry["provider"]: entry["available"] for entry in list_all()}
+    assert listed["codex"] is True
+    assert get_default_model().partition("/")[0] != "codex", "never by itself"
+    choose_login_of("no-such-model")
+    choose_login_of(None)
+    assert consent.waiting("codex") and consent.waiting("grok-subscription")
+    codex = next(e for e in list_all() if e["provider"] == "codex")
+    set_default_model(f"codex/{codex['name']}")
+    assert consent.allowed(consent.CODEX_CLI) and not consent.waiting("codex")
+    assert consent.waiting("grok-subscription")
+    grok = next(e for e in list_all() if e["provider"] == "grok-subscription")
+    choose_login_of(f"grok-subscription/{grok['name']}")
+    assert consent.allowed(consent.GROK_CLI) and consent.allowed(consent.OPENCODE)
+
+
+@pytest.mark.parametrize("host_resources", [True, False])
+async def test_switching_to_its_model_chooses_a_login_only_for_the_host(
+    logins, host_resources
+):
+    codex = next(e for e in list_all() if e["provider"] == "codex")
+    async with Terrarium(host_resources=host_resources) as engine:
+        config = AgentConfig(name="c", system_prompt="x", tool_format="native")
+        creature = await engine.add_creature(config, llm=ScriptedLLM(["ok"]), io="none")
+        try:
+            creature.agent.switch_model(f"codex/{codex['name']}")
+        except LLMNotConfiguredError:
+            pass
+    assert consent.allowed(consent.CODEX_CLI) is host_resources
 
 
 def test_a_trial_ends_with_its_block(logins):

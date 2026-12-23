@@ -23,6 +23,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
     session_defaults,
 )
+from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.studio.sessions.find import (
     find_creature,  # noqa: F401 — re-export for external callers
@@ -139,6 +140,8 @@ async def start_creature(
         # The engine must receive the display name before autosession attaches;
         # persisted event keys are derived from the configured name at attach time.
         engine = as_engine(service)
+        if engine.host_resources:
+            choose_login_of(llm)
         if config_path:
             creature = await engine.add_creature(
                 config_path,
@@ -351,6 +354,8 @@ async def start_terrarium(
 
     defaults = session_defaults(watched)
     engine = _resolve_engine_for_recipe(service)
+    if engine.host_resources:
+        choose_login_of(llm)
     pwd = _normalize_pwd(pwd)
     if config_path:
         # The config loader resolves package references.

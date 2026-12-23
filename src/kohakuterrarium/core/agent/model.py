@@ -17,10 +17,12 @@ from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
 from kohakuterrarium.core.token_ledger import context_window, model_context_window
 from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
+from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.llm.profiles.resolve import (
     profile_to_identifier,
     resolve_controller_llm,
 )
+from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -88,6 +90,8 @@ class AgentModelMixin:
         if profile is None:
             raise ValueError(f"Model profile not found: {profile_name}")
         check_model_selection(self, profile)
+        if host_resources_allowed(self):
+            login_consent.choose(profile.provider)
         new_llm = create_llm_from_profile_name(profile_name)
         identifier = profile_to_identifier(profile)
         self._llm_selector = profile_name
