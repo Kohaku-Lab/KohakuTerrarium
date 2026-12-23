@@ -10,6 +10,7 @@ from dataclasses import replace
 from kohakuterrarium.laboratory.node.apart.order import NodeOrder
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger, log_dir, log_file_name
+from kohakuterrarium.utils.process_name import process_name
 
 logger = get_logger(__name__)
 
@@ -57,8 +58,9 @@ class NodeProcess:
         threading.Thread(
             target=self._wait, args=(loop,), name=f"node-{self.pid}", daemon=True
         ).start()
+        told = replace(order, log_name=name, process_name=process_name())
         try:
-            self._process.stdin.write(replace(order, log_name=name).to_line())
+            self._process.stdin.write(told.to_line())
             self._process.stdin.flush()
         except OSError as exc:
             logger.warning("the node process ended at once", error=str(exc))
