@@ -30,19 +30,16 @@ kt link invite --privileged     # rights of a creature you add yourself
 kt link invite --kt             # manages the whole KT
 ```
 
-You get one line to give to the agent, such as:
+You get a short text. Paste it into your chat with the agent and add what you want from it. It
+holds the command that joins:
 
 ```
-kt-link join k3f9-w2mc-7hqd-p5ta
+kt-link join k3f9-w2mc-7hqd-p5ta --at http://127.0.0.1:8001
 ```
 
 The code works once and for 10 minutes. An agent on another machine needs an address it can
-reach: `kt link invite --at http://my-machine:8001`. A machine without KT needs only Python:
-
-```
-curl -fsSO http://my-machine:8001/api/link/kt-link.py
-python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
-```
+reach: open KT at that address before you invite, or use `kt link invite --at http://my-machine:8001`.
+A machine without KT needs only Python; the text also says how the agent gets the program there.
 
 To teach the agent the command for good, save the output of `kt-link skill` where it keeps its
 skills. The first `kt-link join` also tells it how to find this text.
@@ -54,12 +51,18 @@ Codex needs two things. Its sandbox has no network, so let the command out with 
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
+Where the agent uses the downloaded program, the pattern is `["python", "kt-link.py"]`.
+
 The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a pipe, a `$` or
 `Start-Process` around it, and one whose text has curly quotes or long dashes (`’`, `“`, `—`).
 
 And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
 says when yours has none. The Codex session has to stay open: `codex exec` ends with its answer, so
 nothing can wake it.
+
+In the chat of a symbiont, the line under the text field says whether it hears you now
+("waiting for messages") or when it was last here. A message to one that does not wait is read
+when it looks.
 
 ## Normal and privileged
 
