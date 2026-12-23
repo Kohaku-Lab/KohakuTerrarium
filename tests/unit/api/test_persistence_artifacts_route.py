@@ -96,6 +96,33 @@ class TestArtifactRoute:
         assert response.status_code == 200
         assert response.content == b"retained"
 
+    def test_a_session_in_a_newer_file_shows_what_it_made_since(
+        self, monkeypatch, tmp_path
+    ):
+        made = {
+            "s.artifacts": {"early.png": b"early", "page.html": b"first"},
+            "s.kohakutr.artifacts": {"late.png": b"late", "page.html": b"second"},
+        }
+        for folder, files in made.items():
+            (tmp_path / folder).mkdir()
+            for name, data in files.items():
+                (tmp_path / folder / name).write_bytes(data)
+        for name in ("s.kohakutr", "s.kohakutr.v4"):
+            (tmp_path / name).touch()
+        monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path))
+        client = TestClient(_app())
+
+        for name in ("s", "s.kohakutr"):
+            shown = {
+                file: client.get(f"/sessions/{name}/artifacts/{file}").content
+                for file in ("early.png", "late.png", "page.html")
+            }
+            assert shown == {
+                "early.png": b"early",
+                "late.png": b"late",
+                "page.html": b"second",
+            }
+
 
 class TestArtifactPathRoute:
     def test_requires_login_when_user_isolation_is_required(
