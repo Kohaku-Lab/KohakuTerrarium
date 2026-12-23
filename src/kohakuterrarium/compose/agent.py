@@ -68,11 +68,13 @@ class AgentFactory(BaseRunnable):
         drive_config: Any = None,
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
+        io: str = "none",
     ):
         self._config = config
         self._engine = engine
         self._pwd = pwd
         self._llm = llm
+        self._io = io
         self._drive = (
             drive_config,
             None if drive_registrations is None else tuple(drive_registrations),
@@ -86,6 +88,7 @@ class AgentFactory(BaseRunnable):
             pwd=self._pwd,
             llm=self._llm,
             drive=self._drive,
+            io=self._io,
         )
         try:
             parts: list[str] = []
@@ -113,6 +116,7 @@ async def agent(
     drive_config: Any = None,
     drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
     drive_store: Any = None,
+    io: str = "none",
 ) -> AgentRunnable:
     """Create and start a persistent :class:`AgentRunnable`.
 
@@ -124,6 +128,8 @@ async def agent(
         drive_config: Drive configuration for a private engine.
         drive_registrations: Drive registrations for a private engine.
         drive_store: Drive store for a private engine.
+        io: As for ``Terrarium.add_creature``; ``"headless"`` also keeps the
+            answer off the console.
 
     Usage::
 
@@ -140,6 +146,7 @@ async def agent(
             None if drive_registrations is None else tuple(drive_registrations),
             drive_store,
         ),
+        io=io,
     )
     return AgentRunnable(session)
 
@@ -153,10 +160,13 @@ def factory(
     drive_config: Any = None,
     drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
     drive_store: Any = None,
+    io: str = "none",
 ) -> AgentFactory:
     """Create a lazy factory that uses a fresh agent for each call.
 
-    Drive arguments apply only when the factory owns its engine.
+    Drive arguments apply only when the factory owns its engine. ``io`` is as
+    for ``Terrarium.add_creature``; ``"headless"`` also keeps the answers off
+    the console.
 
     Usage::
 
@@ -171,6 +181,7 @@ def factory(
         drive_config=drive_config,
         drive_registrations=drive_registrations,
         drive_store=drive_store,
+        io=io,
     )
 
 
@@ -205,6 +216,7 @@ async def _engine_session(
     pwd: str | Path | None,
     llm: Any,
     drive: "tuple[Any, tuple[Any, ...] | None, Any]" = (None, None, None),
+    io: str = "none",
 ) -> _EngineChatSession:
     owns_engine = engine is None
     if owns_engine:
@@ -217,7 +229,7 @@ async def _engine_session(
         await engine.__aenter__()
     try:
         spec = str(config) if isinstance(config, (str, Path)) else config
-        creature = await engine.add_creature(spec, pwd=pwd, llm=llm)
+        creature = await engine.add_creature(spec, pwd=pwd, llm=llm, io=io)
     except BaseException:
         if owns_engine:
             await engine.shutdown()

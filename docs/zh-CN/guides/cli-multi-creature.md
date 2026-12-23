@@ -103,7 +103,7 @@ creature 的历史，而不是所有 creature 的交错日志：
 
 ## Slash 命令
 
-原有的 slash 命令（`/clear`、`/model`、`/status`、`/scratchpad` 等）
+原有的 slash 命令（`/clear`、`/model`、`/status`、`/memory` 等）
 作用于**焦点** creature。1.5 新增的拓扑感知命令：
 
 | 命令 | 作用 |
@@ -114,7 +114,7 @@ creature 的历史，而不是所有 creature 的交错日志：
 | `/spawn <recipe>` | 启动一个新 creature（仅特权焦点） |
 | `/jobs` | 列出焦点 creature 正在运行的 jobs |
 | `/channels` | 列出焦点 creature 参与的 channels |
-| `/scratchpad` | 显示焦点 creature 的草稿区 |
+| `/memory` | 显示焦点 creature 记忆里的笔记；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看与修改 |
 
 ## Ctrl+A：agent 总览
 

@@ -82,11 +82,23 @@ Types include `user_input`, `idle`, `timer`, `context_update`,
 `tool_complete`, `subagent_output`, `channel_message`, `monitor`,
 `error`, `startup`, `shutdown`.
 
-The event queue is in `core/controller/controller.py:push_event` /
-`_collect_events` (lines 252-299). Stackable events collected in the
-same tick are merged into one turn's user message; non-stackable events
-break a batch; anything past the batch is saved in `_pending_events`
-for the next turn.
+Every producer hands its event to `agent.post_event(event)`, which puts it
+on the agent's `EventInbox` (`core/event_inbox.py`) before it returns. One
+consumer per agent (`core/agent/turn/event_loop.py`) opens a turn with the
+first events; `core/agent/turn/mid_turn.py` folds what waits into the running
+turn at each round boundary. Stackable events merge into one user message; a
+non-stackable event and an awaited `run()` get their own turn, and hold back
+only later events of the same sender. A pending workspace move leaves events
+that arrive after its request for the new folder.
+
+What a client shows for an event travels on it as `event.notice`
+(`EventNotice`) and is emitted when a turn takes the event. Until then the
+event is part of `agent.waiting_events`, published as the `event_queue`
+activity on every change. The session log has one `inbound_message` row for
+each message that did not come from the user: the exact text the model read and
+the notice. `session/history/inbound.py:as_shown` turns it into the row that
+clients draw. The waiting list is not logged, so a replay has the order that
+was seen live.
 
 Per-turn flow in `agent_handlers.py:_run_controller_loop`:
 
@@ -240,11 +252,11 @@ Writes happen on:
 - every tool call, text chunk, trigger fire, and token-usage emission
   (event log),
 - end of each turn (conversation snapshot),
-- scratchpad write,
+- memory change,
 - channel send.
 
 Resume (`session/resume/resume.py`): load `meta`, load the conversation
-snapshot per agent, restore scratchpad/state, restore triggers, replay
+snapshot per agent, restore memory/state, restore triggers, replay
 events to the output module (for scrollback), reattach sub-agent
 conversations. Non-resumable state (open files, LLM connections, TUI,
 asyncio tasks) is rebuilt from config.
@@ -345,6 +357,8 @@ and [concepts/multi-agent/privileged-node.md](../concepts/multi-agent/privileged
   Supports `send` / `receive` / `try_receive`.
 - `AgentChannel`: broadcast. Each subscriber holds its own queue via
   `ChannelSubscription`. Late subscribers miss old messages.
+  A creature subscribes in the moment it is wired to listen, also when it
+  starts later; it then reads what was sent meanwhile.
 
 Channels live in a `ChannelRegistry` under `environment.shared_channels`
 (terrarium-wide) or `session.channels` (per-creature private). Auto-

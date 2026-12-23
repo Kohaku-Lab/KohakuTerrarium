@@ -836,3 +836,17 @@ class TestSpawnLimits:
         # Limits of a kind that is gone are not read.
         saved["spawn"] = {"generations": 1, "total": "unlimited"}
         assert unpack_agent_config(saved).spawn == SpawnConfig()
+
+
+@pytest.mark.parametrize(
+    ("written", "memory"),
+    [
+        ("false", {"enabled": False}),
+        ("true", {"enabled": True}),
+        ("{folder: x}", {"folder": "x"}),
+    ],
+)
+def test_memory_is_a_block_or_switched_off(tmp_path, written, memory):
+    path = tmp_path / "config.yaml"
+    path.write_text(f"name: a\nmemory: {written}\n", encoding="utf-8")
+    assert load_agent_config(tmp_path).memory == memory

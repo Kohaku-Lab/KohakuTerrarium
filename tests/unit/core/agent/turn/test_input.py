@@ -1,4 +1,4 @@
-"""Configured-input admission preserves serial turns and busy-safe commands."""
+"""Configured input reaches the agent at once; commands that need it idle wait."""
 
 import asyncio
 from types import SimpleNamespace
@@ -27,7 +27,7 @@ class Command:
 
 
 @pytest.mark.asyncio
-async def test_polling_admits_safe_alias_and_serializes_normal_commands():
+async def test_lines_reach_the_agent_at_once_and_commands_wait_for_idle():
     lines = asyncio.Queue()
     calls = []
     started = asyncio.Event()
@@ -45,8 +45,8 @@ async def test_polling_admits_safe_alias_and_serializes_normal_commands():
     lock = asyncio.Lock()
 
     async def process(event):
+        processed.append(event.content)
         async with lock:
-            processed.append(event.content)
             started.set()
             await release.wait()
 
@@ -70,7 +70,7 @@ async def test_polling_admits_safe_alias_and_serializes_normal_commands():
         for _ in range(20):
             await asyncio.sleep(0)
         assert calls == ["side", "later"]
-        assert processed == ["main"]
+        assert processed == ["main", "next"]
         release.set()
         for _ in range(20):
             await asyncio.sleep(0)
@@ -82,6 +82,33 @@ async def test_polling_admits_safe_alias_and_serializes_normal_commands():
     finally:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_piped_lines_are_turns_of_their_own():
+    lines = asyncio.Queue()
+    module = TUIInput()
+    module.serial_turns = True
+    module._running = True
+    module._tui = SimpleNamespace(get_input=lambda prompt: lines.get())
+    running, seen = [], []
+
+    async def process(event):
+        running.append(event.content)
+        seen.append(list(running))
+        await asyncio.sleep(0.01)
+        running.remove(event.content)
+
+    agent = SimpleNamespace(
+        input=module,
+        _running=True,
+        _process_event=process,
+        _processing_lock=asyncio.Lock(),
+    )
+    for line in ("one", "two", "three", ""):
+        lines.put_nowait(line)
+    await asyncio.wait_for(drive_input(agent), 1)
+    assert seen == [["one"], ["two"], ["three"]]
 
 
 @pytest.mark.asyncio

@@ -45,6 +45,15 @@ python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
 To teach the agent the command for good, save the output of `kt-link skill` where it keeps its
 skills. The first `kt-link join` also tells it how to find this text.
 
+Codex needs two things. Its sandbox has no network, so let the command out with one line in
+`~/.codex/rules/default.rules`:
+
+```
+prefix_rule(pattern = ["kt-link"], decision = "allow")
+```
+
+And only a version with `codex queue` can be woken; `kt-link wait --wake codex` says when yours has none.
+
 ## Normal and privileged
 
 Whatever the invitation says, a symbiont may write to every creature, use the channels and
@@ -66,8 +75,8 @@ KT's settings or files beyond what its own program can already reach.
 | Command | |
 |---|---|
 | `kt-link who` | who is here and which channels exist |
-| `kt-link send @name "text"` | a message to one creature; `'#channel'` and `@user` work too |
-| `kt-link ask @name "text"` | the same, and wait for the answer |
+| `kt-link send NAME "text"` | a message to one creature; `'#channel'` and `user` work too |
+| `kt-link ask NAME "text"` | the same, and wait for the answer |
 | `kt-link wait` | end when somebody writes to it, and print the message |
 | `kt-link read --last 20`, `--after 14:30` | what was said, also while it was away |
 | `kt-link listen '#name'`, `mute '#name'` | hear a channel or not |

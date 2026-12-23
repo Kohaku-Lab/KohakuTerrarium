@@ -1,7 +1,6 @@
 """Asynchronous tool execution, status tracking, and completion events."""
 
 import asyncio
-import math
 import time
 from contextlib import contextmanager
 from functools import partial
@@ -28,6 +27,7 @@ from kohakuterrarium.core.jobs.serial_lock import LockedCall, SerialLock
 from kohakuterrarium.core.tools.gate import tool_turned_off_message
 from kohakuterrarium.core.tools.output import normalize_tool_result, with_note
 from kohakuterrarium.llm.media.reference import store_media_scope
+from kohakuterrarium.modules.output.event import NobodyAnsweredError
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
@@ -69,7 +69,7 @@ class Executor(ExecutorContextMixin):
         # Unsafe tools share one lock to protect mutable resources while safe
         # tools remain parallel.
         self._serial_lock = SerialLock(self._show_lock_wait)
-        # Seconds a call without a time limit of its own waits for that lock.
+        # Seconds a call waits for that lock before it answers that it did not start.
         self.lock_wait_seconds = 60.0
         # Given a job id, returns what moves that job to the background, or
         # ``None`` when the job has to end within its turn.
@@ -166,17 +166,14 @@ class Executor(ExecutorContextMixin):
         call: LockedCall,
         args: dict[str, Any],
         execute: Callable[[dict[str, Any]], Any],
-        timeout: float | None,
     ) -> ToolResult:
         """Run ``execute`` while ``call`` holds the serial lock.
 
-        ``timeout`` is one budget for the wait and the command (0 = none); without
-        one the wait ends after ``lock_wait_seconds``.
+        The wait ends after ``lock_wait_seconds`` and takes nothing from a time
+        limit in ``args``.
         """
-        clock = None if timeout is None else WorkClock()
-        seconds = self.lock_wait_seconds if timeout is None else timeout
         started = time.monotonic()
-        taken = await self._serial_lock.acquire(call, seconds, clock)
+        taken = await self._serial_lock.acquire(call, self.lock_wait_seconds)
         try:
             wait_ms = (time.monotonic() - started) * 1000.0
             # Ignore sub-millisecond contention to avoid noisy telemetry.
@@ -184,20 +181,7 @@ class Executor(ExecutorContextMixin):
                 self._emit_tool_wait(call.tool_name, wait_ms, "serial_lock")
             if not taken:
                 return self._still_locked(call)
-            if timeout:
-                remaining = timeout - clock.spent
-                if remaining <= 0:
-                    return ToolResult(
-                        error="Command timed out before it started.",
-                        exit_code=-1,
-                        metadata={"timed_out": True, "command_started": False},
-                    )
-                # Tenths of a second, rounded up: approval cards show this number.
-                budget = math.ceil(remaining * 10) / 10
-                if budget < timeout:
-                    args = {**args, "timeout": budget}
-            with counting(self._serial_lock.waits):
-                return await execute(args)
+            return await execute(args)
         finally:
             self._serial_lock.release(call)
 
@@ -345,16 +329,16 @@ class Executor(ExecutorContextMixin):
                     with self._moving_to_background(move, seconds):
                         return await exec_fn(call_args, context=context)
 
-                timeout, timeout_error = None, None
+                timeout_error = None
                 if tool.tool_name == "bash" and not context.open_ended:
-                    timeout, timeout_error = resolve_timeout_arg(
+                    _, timeout_error = resolve_timeout_arg(
                         args, tool.config.timeout if isinstance(tool, BaseTool) else 60
                     )
                 if timeout_error is not None:
                     result = ToolResult(error=timeout_error)
                 elif needs_lock and not allow_concurrent:
                     call = LockedCall(job_id, tool.tool_name, call_subject(args))
-                    result = await self._run_locked(call, args, execute, timeout)
+                    result = await self._run_locked(call, args, execute)
                 else:
                     result = await execute(args)
             if notes and result.success:
@@ -403,9 +387,11 @@ class Executor(ExecutorContextMixin):
 
             return job_result
 
-        except asyncio.CancelledError:
+        except asyncio.CancelledError as cancelled:
             error_msg = "User manually interrupted this job."
-            logger.info("Tool cancelled by user", job_id=job_id)
+            if isinstance(cancelled, NobodyAnsweredError):
+                error_msg = f"This call was stopped: {cancelled}"
+            logger.info("Tool cancelled", job_id=job_id, reason=error_msg)
 
             self.job_store.update_status(
                 job_id,

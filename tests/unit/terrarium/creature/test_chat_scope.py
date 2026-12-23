@@ -7,7 +7,7 @@ import pytest
 
 from kohakuterrarium import Terrarium
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -181,7 +181,9 @@ class TestOtherTurns:
         llm = FedLLM()
         other = llm.feed("OTHER")
         creature = await _add(engine, llm, startup=False)
-        event = TriggerEvent(type="timer", prompt_override="OTHER", stackable=False)
+        event = TriggerEvent(
+            type=EventType.STARTUP, prompt_override="OTHER", stackable=False
+        )
         running = asyncio.create_task(creature.agent.inject_event(event))
         await wait_until(lambda: llm.requests == ["OTHER"])
         reply = asyncio.create_task(_text(creature.chat("NEW")))
@@ -276,7 +278,9 @@ class TestOtherTurns:
         creature = await _add(engine, llm, startup=False, tool_format="bracket")
         job = _GateJob()
         creature.agent.add_tool(job)
-        event = TriggerEvent(type="timer", prompt_override="OTHER", stackable=False)
+        event = TriggerEvent(
+            type=EventType.STARTUP, prompt_override="OTHER", stackable=False
+        )
         running = asyncio.create_task(creature.agent.inject_event(event))
         await wait_until(lambda: llm.requests == ["OTHER"])
         other.put_nowait("OLD1")

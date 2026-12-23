@@ -264,7 +264,7 @@ termination:
 
 ## Session key
 
-多只Creature可通过设置 `session_key` 共享同一个 `Session`（scratchpad + channels）：
+多只Creature可通过设置 `session_key` 共享同一个 `Session`（记忆 + channels）：
 
 ```yaml
 session_key: shared_workspace

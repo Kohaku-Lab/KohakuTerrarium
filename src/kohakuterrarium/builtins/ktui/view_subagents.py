@@ -87,7 +87,6 @@ class SubagentCells:
         status = "error" if error else "ok"
         summary = one_line(error, 70) if error else stats
         if cell is None:
-            self._assistant_end()
             spec = Cell(
                 role="tool",
                 icon="◆",
@@ -96,7 +95,7 @@ class SubagentCells:
                 tone="agent",
                 detail=summary,
             )
-            self._seal(spec)
+            self._seal_late(spec)
             return
         if error:
             cell.add(Text(error, tone="danger"))

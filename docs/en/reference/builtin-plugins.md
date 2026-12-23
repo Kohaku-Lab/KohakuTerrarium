@@ -530,7 +530,9 @@ The web UI and TUI render the approval as an inline prompt on the
 output stream; CLI surfaces it via the same output bus and replies
 through the input loop. Headless deployments without a user surface
 should disable permgate or set `timeout_s`, so an unanswered call is
-denied instead of waiting forever.
+denied instead of waiting forever. The model is then told that nobody was here to
+answer. A turn that ends at its own `timeout` while it waits for an answer names
+the open question in `TurnResult.error` and `TurnTimeoutError`.
 
 ### Example
 

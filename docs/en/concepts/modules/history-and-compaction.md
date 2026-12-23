@@ -62,7 +62,7 @@ in the live tail; summarisation does not pause the controller.
 
 - `meta`: session metadata, snapshots, config
 - `events`: append-only event log
-- `state`: scratchpad, counters, per-agent state
+- `state`: memory notes, counters, per-agent state
 - `channels`: message history
 - `conversation`: latest snapshot for fast resume
 - `subagents`: conversation snapshots for sub-agents
@@ -95,6 +95,25 @@ still be pending. See the
 [cancellation and terminal-event contract](../impl-notes/non-blocking-compaction.md#cancellation-and-terminal-events)
 for cancellation, retry, and round-number semantics.
 
+### The creature's memory
+
+A summary loses detail, so a creature writes down what must stay exact:
+the `memory` tool keeps short named notes, and after each compaction they
+stand behind the summary word for word. About 2,000 tokens of notes
+return whole, the newest first; a longer one returns by its beginning and
+the rest by name and first line, which `read` completes. Before a context
+is compacted, a creature that has written nothing for a while is told so
+once.
+
+You read, change and delete the same notes in the Memory panel of the web
+page, on the Work page of `ktui`, or with `/memory`. The creature is told
+what you changed with its next request, and shown a note that changed
+under it before its own edit of that note is accepted.
+
+Every change is an event of the log, stamped with its turn and branch:
+going back to an earlier branch goes back to its notes. The notes belong
+to the session. `memory: false` in a creature's config leaves the tool out.
+
 ## How we implement it
 
 - `session/store.py`: KohakuVault-backed persistent store.
@@ -103,6 +122,9 @@ for cancellation, retry, and round-number semantics.
 - `session/search/index.py`: FTS5 queries and vector search.
 - `session/search/embedding.py`: model2vec / sentence-transformer / API
   providers for embeddings.
+- `core/notes/`: the memory's notes, how they return and what the model is
+  told about changes; `core/slips/` and `core/conversation/slips.py` place
+  text that only the model reads.
 - `core/compact/manager.py`: `CompactManager` with the atomic-splice trick.
   See [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md).
 

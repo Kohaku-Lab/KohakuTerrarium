@@ -92,7 +92,7 @@ Ctrl+K 就算 input 聚焦也會觸發。Preset 快捷鍵在 text input/textarea
 只有模型、context bar 與執行中的作業。Settings preset 使用它。
 
 ### Creature State (分頁)
-四個分頁：Drives (聚焦生物的驅動，管理能力與完整 Drives 面板相同：暫停、恢復、喚醒、取消、完成、進度紀錄，以及新增目標表單；範圍切換可看整個圖，「開啟完整面板」會把 Drives 面板以抽屜開啟)、Scratchpad (代理工作記憶的 key-value)、Memory (對工作階段事件做 FTS5 搜尋)、Compaction (歷次壓縮紀錄)。
+四個分頁：Drives (聚焦生物的驅動，管理能力與完整 Drives 面板相同：暫停、恢復、喚醒、取消、完成、進度紀錄，以及新增目標表單；範圍切換可看整個圖，「開啟完整面板」會把 Drives 面板以抽屜開啟)、記憶 (生物的筆記：查看、修改、刪除、新增)、歷史搜尋 (對工作階段事件做 FTS5 搜尋)、Compaction (歷次壓縮紀錄)。
 
 ### Drives
 工作階段裡的全部驅動，按受派者分組，含完整紀錄詳情。可從面板選擇器、標題列徽章，以及 Creature State 面板的「開啟完整面板」進入。

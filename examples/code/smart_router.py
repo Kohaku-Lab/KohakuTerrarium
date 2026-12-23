@@ -65,13 +65,21 @@ def make_specialist_config(role: str, description: str):
 
 def build_router():
     """Construct a classifier that routes original requests to specialists."""
-    classifier = factory(make_classifier_config())
+    classifier = factory(make_classifier_config(), io="headless")
 
     specialists = {
-        "code": factory(make_specialist_config("code", "software engineer")),
-        "writing": factory(make_specialist_config("writing", "professional writer")),
-        "research": factory(make_specialist_config("research", "research analyst")),
-        "_default": factory(make_specialist_config("general", "helpful assistant")),
+        "code": factory(
+            make_specialist_config("code", "software engineer"), io="headless"
+        ),
+        "writing": factory(
+            make_specialist_config("writing", "professional writer"), io="headless"
+        ),
+        "research": factory(
+            make_specialist_config("research", "research analyst"), io="headless"
+        ),
+        "_default": factory(
+            make_specialist_config("general", "helpful assistant"), io="headless"
+        ),
     }
 
     # Pair the routing key with the original request because dict routing consumes
@@ -94,7 +102,7 @@ async def main(request: str) -> None:
     # Retry classification/routing once before using an independent generalist.
     router = build_router()
     safe_router = (router * 2) | factory(
-        make_specialist_config("general", "helpful assistant")
+        make_specialist_config("general", "helpful assistant"), io="headless"
     )
 
     print("Classifying and routing...")

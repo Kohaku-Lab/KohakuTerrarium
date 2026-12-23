@@ -44,6 +44,14 @@ python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
 想讓代理一直會用這個指令，把 `kt-link skill` 的輸出存到它放 skill 的地方。第一次 `kt-link join`
 也會告訴它怎麼看這份說明。
 
+Codex 需要兩樣東西。它的沙盒不能連網，所以在 `~/.codex/rules/default.rules` 加一行，讓這個指令出去：
+
+```
+prefix_rule(pattern = ["kt-link"], decision = "allow")
+```
+
+另外，只有帶 `codex queue` 的版本叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說。
+
 ## 一般與特權
 
 不管邀請寫的是哪一種，共生者都能寫給每隻生物、使用頻道、寫給你。種類只決定它能怎麼改動群組，規則和生物相同：
@@ -63,8 +71,8 @@ python kt-link.py join k3f9-w2mc-7hqd-p5ta --at http://my-machine:8001
 | 指令 | |
 |---|---|
 | `kt-link who` | 誰在這裡、有哪些頻道 |
-| `kt-link send @name "text"` | 寫給一隻生物；也可以寫 `'#channel'` 和 `@user` |
-| `kt-link ask @name "text"` | 同上，並等它回答 |
+| `kt-link send NAME "text"` | 寫給一隻生物；也可以寫 `'#channel'` 和 `user` |
+| `kt-link ask NAME "text"` | 同上，並等它回答 |
 | `kt-link wait` | 有人寫給它時結束，並印出訊息 |
 | `kt-link read --last 20`、`--after 14:30` | 讀說過的話，不在時的也讀得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 聽或不聽某個頻道 |

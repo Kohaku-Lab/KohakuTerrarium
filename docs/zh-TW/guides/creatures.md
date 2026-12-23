@@ -264,7 +264,7 @@ termination:
 
 ## Session key
 
-多隻生物可透過設定 `session_key` 共享同一個 `Session`（scratchpad + channels）：
+多隻生物可透過設定 `session_key` 共享同一個 `Session`（記憶 + channels）：
 
 ```yaml
 session_key: shared_workspace

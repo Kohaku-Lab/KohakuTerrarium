@@ -98,9 +98,13 @@ class _FakeAgent:
         """Retain the attached store without installing production output sinks."""
         self.session_store = store
 
-    async def _process_event(self, event: Any) -> None:
+    def post_event(self, event: Any) -> None:
         """Record synthetic events delivered by group send or output wiring."""
         self.processed_events.append(event)
+
+    async def _process_event(self, event: Any) -> None:
+        """Record an event whose turn the sender would wait for."""
+        self.post_event(event)
 
     async def inject_input(self, message, *, source: str = "chat") -> None:
         """Record input and replay the next response through output handlers."""

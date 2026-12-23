@@ -7,6 +7,9 @@ import pytest
 import kohakuterrarium as kt
 from kohakuterrarium.errors import TurnError
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.core.notes.model import USER
+from kohakuterrarium.core.notes.render import PLAIN
+from kohakuterrarium.core.notes.store import notes_of
 from kohakuterrarium.core.turn import ReplyCapture
 from kohakuterrarium.external.turn import IMAGE_OMITTED
 from kohakuterrarium.modules.plugin.base import BasePlugin
@@ -271,3 +274,29 @@ class TestKTLoopNeverRuns:
         async with creature:
             await creature.run("x")
         assert creature._last_turn_text == ["wired reply"]
+
+
+class TestSlips:
+    async def test_the_harness_hears_note_changes_and_the_notes_after_its_compaction(
+        self,
+    ):
+        heard = []
+
+        async def step(creature, inputs):
+            heard.append(inputs[0].text)
+            await creature.host.emit_text("fine")
+
+        async def compacting(creature, inputs):
+            heard.append(inputs[0].text)
+            await creature.host.emit_activity("compact_done", {"detail": "c"})
+
+        creature, _ = build(turns=[[step], [compacting], [step], [step]])
+        async with creature:
+            await creature.run("one")
+            notes_of(creature).write("plan", "SHIP", USER)
+            await creature.run("two")
+            await creature.run("three")
+            await creature.run("four")
+        assert heard[0] == "one" and heard[3] == "four"
+        assert "The user changed your memory" in heard[1] and heard[1].endswith("two")
+        assert heard[2].startswith(PLAIN) and "SHIP" in heard[2]
