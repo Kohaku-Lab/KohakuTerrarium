@@ -382,6 +382,9 @@ class TestSendChannelHistory:
             chat_mod._send_channel_history(q, env)
             frame = q.get_nowait()
             assert (frame["content"], frame["history"]) == ("hi", True)
+            # A replayed message keeps the time at which it was sent.
+            sent = env.shared_channels.get("chat").history[0].timestamp
+            assert frame["ts"] == sent.timestamp()
         finally:
             await t.shutdown()
 

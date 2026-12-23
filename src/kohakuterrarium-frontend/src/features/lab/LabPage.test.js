@@ -612,6 +612,15 @@ describe("LabPage on a phone", () => {
     ]
     const { w } = await mountLab()
     expect(w.find("[data-test='lab-saved-saved_ab12']").exists()).toBe(false)
+    expect(w.text()).toContain("lab.recent")
+    useConversationsStore().rows = ["saved_ab12", "saved_cd34"].map((saved_name) => ({
+      id: saved_name,
+      saved_name,
+      runtime_id: `g_${saved_name}`,
+      is_live: true,
+    }))
+    await flushPromises()
+    expect(w.text()).not.toContain("lab.recent")
   })
 
   it("shows a machine that is away with its sessions, and opens one by a tap", async () => {

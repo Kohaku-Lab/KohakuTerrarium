@@ -77,6 +77,9 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
 letters. `/` in an empty input lists the commands alone.
 
+`ctrl+k` and the name of a setting, such as `API keys`, opens it in every layout, and `/settings` lists
+them. What the Settings page only shows (environment, cost, packages) is there in full screen.
+
 What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
 
 ## Approvals and questions

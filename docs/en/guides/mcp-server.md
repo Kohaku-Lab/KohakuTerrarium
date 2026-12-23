@@ -17,6 +17,17 @@ The MCP server lets an external MCP client use KT capabilities in workspaces reg
 
 First-time users start at [First-time setup](#first-time-setup). If you are already connected, go straight to [Registering and managing workspaces](#registering-and-managing-workspaces), [Calling tools and managing jobs](#calling-tools-and-managing-jobs), [Custom direct tools and plugins](#custom-direct-tools-and-plugins), or [Delegating to a local Creature or subagent](#delegating-to-a-local-creature-or-subagent). If you are upgrading from the earlier "one endpoint per workspace" design, see [Migrating from legacy per-workspace endpoints](#migrating-from-legacy-per-workspace-endpoints). For connection or runtime problems, see [Troubleshooting](#troubleshooting).
 
+## Where to set it
+
+The other direction, a creature that calls tools of an MCP server, is on [MCP](mcp.md).
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Set it up, change the way in | | | `kt mcp-serve setup` |
+| Start, stop, see its state | | | `kt mcp-serve start`, `stop`, `restart`, `status` |
+| Get the connection URL, replace its secret | | | `kt mcp-serve url`, `rotate` |
+| Add or remove a workspace | | | `kt mcp-serve workspace` |
+
 ## First-time setup
 
 ### Prerequisites and ingress modes

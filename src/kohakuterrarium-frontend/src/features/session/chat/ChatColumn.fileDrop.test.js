@@ -1,3 +1,4 @@
+import { createPinia, setActivePinia } from "pinia"
 import { shallowMount } from "@vue/test-utils"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { nextTick, reactive, ref, shallowRef } from "vue"
@@ -26,6 +27,7 @@ function shellDrop(detail) {
   window.dispatchEvent(new CustomEvent(FILE_DROP_EVENT, { detail: { x: 20, y: 20, ...detail } }))
 }
 beforeEach(() => {
+  setActivePinia(createPinia())
   Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 1 })
   box = { selectionStart: 4, selectionEnd: 7, focus: vi.fn(), setSelectionRange: vi.fn() }
   state.composer = {

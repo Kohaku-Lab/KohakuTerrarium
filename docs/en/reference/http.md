@@ -331,20 +331,21 @@ question of that creature; `count` is how many it has.
 
 Delete a session. Accepts stem or full filename. With `?artifacts=true` its
 pictures, videos and other files are deleted too, unless another saved session
-may show them; by default they stay. The copy on the machine that ran the session
-is deleted as well, with its files under the same rule: at once, or when that
-machine is back.
+may show them; by default they stay. The copies on every machine that ran the
+session are deleted as well, with their files under the same rule: at once, or when
+the machine is back.
 
 Response: `{"status": "deleted", "name", "files", "artifacts", "node",
 "node_waits"}`. `artifacts` is `none` (there were none), `kept` or `deleted`;
-`node` names the machine with a copy (empty without one), and `node_waits` says
-that it still has to delete it.
+`node` names the machines with a copy, separated by commas (empty without one).
+With `node_waits` it names those that still have to delete theirs.
 
 ### `GET /api/sessions/{session_name}/deletion`
 
 What deleting a session concerns, for the question before it: `files` and `bytes`
 (its pictures, videos and other files), `shown_elsewhere` (another saved session
-may show them, so they stay), `pearls`, `node` and `node_away`.
+may show them, so they stay), `pearls`, `node` (the machines with a copy) and
+`node_away` (then `node` names only those that are away).
 
 ### `POST /api/sessions/{session_name}/resume`
 
@@ -534,9 +535,10 @@ Every change is a version, kept in the session. `{base}` stands for
 | `GET {base}/{pearl_id}/versions/{version_id}` | One version. A page carries `html`, `data`, `allowed_hosts` and `state`, a document or code `text`. |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | The content file. It never changes, so it may be cached. |
 | `GET /api/sessions/{session_id}/pearls` | The lists of all creatures of the session at once: `{"creatures": {"<creature_id>": <as GET {base}>}}`. A creature that cannot be read within a few seconds is left out. |
+| `GET /api/pearls` | The newest version of every pearl of all saved sessions, changed last first: `{"pearls", "sessions", "total", "unread"}`. Query `search`, `kind`, `limit` (default 60, at most 1000), `offset`, and `refresh`, which looks for new session files first. `unread` counts the sessions that did not fit into the time of this answer; asking again goes on with them. |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | Append that version as the newest one; returns the updated list. `409` when it already is the newest. |
 | `POST {base}/{pearl_id}/versions` | Append the user's own version. Body `{"based_on": "<version_id>", "content"?, "title"?}`; returns the updated list. `409`, and nothing is saved, when `based_on` is not the newest version. |
-| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. A picture that a pearl already holds returns that pearl. |
+| `POST {base}` | Make a pearl. Body `{"kind", "title", "content"}`, or for an image `{"kind": "image", "artifact"}` with the path of a picture in the session's artifacts; returns the updated list with the new `pearl_id`. What a pearl of that kind already holds returns that pearl. |
 
 A version has `version_id`, `number`, `title`, `artifact`, `media_type`, `size`, `made_by`
 (`creature` or `user`), `made_at` and `change` (`kind`: `made`, `edited`,
@@ -1269,7 +1271,8 @@ Outbound:
 - `{"type": "line", "ts", "level", "module", "text"}`: streamed.
 - `{"type": "error", "text"}`.
 
-The server first replays the last ~200 lines, then streams new ones.
+The server first replays the last ~200 lines, then streams new ones. The file is made
+with the first line; until then only `meta` is sent.
 
 ### `WS /ws/daemon/logs`
 
@@ -1449,6 +1452,12 @@ At least one of `message` or `content` must be provided.
 |---|---|---|
 | `type` | `"file"` | yes |
 | `file` | FilePayload | yes |
+
+A file with the `mime` `application/vnd.kt.pointing+json` is a place the user
+points at on the canvas. Its `content` is the JSON object
+`{"pearl_id", "title", "kind", "version", "place": {"element", "text", "lines": [from, to], "box": [left, top, right, bottom], "of"}}`;
+every field of `place` is optional, and `box` holds shares of the width and height
+from 0 to 1 of what `of` names (`page`, `canvas`, `img` or `video`).
 
 ### `ScratchpadPatch`
 

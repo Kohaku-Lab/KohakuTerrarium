@@ -15,6 +15,18 @@ Three commands: `kt web` (foreground web server), `kt app` (desktop window via p
 
 Concept primer: [agent as a Python object](../concepts/python-native/agent-as-python-object.md). The serving layer is just another consumer of the core runtime.
 
+## Where to set it
+
+| To do | Web page, desktop app | Command line |
+|---|---|---|
+| Start, stop, see the server | | `kt serve start`, `stop`, `restart`, `status` |
+| Choose address and port | | `--host`, `--port` of `kt serve start` and `kt web` |
+| Read its log | A session's **Debug** page | `kt serve logs` |
+| Start it with the machine (Linux) | | `kt service install` |
+| Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
+| [Run creatures in a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process separate` |
+| With their own process: restart the creatures, not the page | Settings → **Creature runtime** → **Restart the creatures** | |
+
 ## Which one do I want?
 
 | Surface | Lifecycle | When |

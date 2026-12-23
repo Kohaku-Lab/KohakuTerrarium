@@ -395,6 +395,23 @@ async def test_stop_settles_the_request_behind_the_running_one(tmp_path):
         await agent.stop()
 
 
+async def test_a_loop_that_ends_takes_the_agent_with_it_in_mid_turn(tmp_path):
+    llm = _GatedLLM(script=["one", "two"])
+    agent = await _build(tmp_path, llm)
+    consumer = agent._consumer_task
+    try:
+        runs = [asyncio.create_task(agent.run(text)) for text in ("ONE", "TWO")]
+        await llm.entered.wait()
+        consumer.cancel()
+        done, _ = await asyncio.wait({consumer}, timeout=5)
+        assert done, "it took its own end for a stop of the turn and waits again"
+        statuses = [run.status for run in await asyncio.gather(*runs)]
+        assert statuses == ["interrupted", "rejected"]
+        assert len(llm.requests) == 1, "no turn begins after its end"
+    finally:
+        await agent.stop()
+
+
 class _GatedOutput(BaseOutputModule):
     def __init__(self, phase):
         super().__init__()

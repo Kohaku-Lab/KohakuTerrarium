@@ -310,6 +310,7 @@ class Executor(ExecutorContextMixin):
 
             await commit_records(getattr(self._agent, "session_store", None))
             context = self._build_tool_context()
+            context.job_id = job_id
             context.report_output_file = partial(self._set_output_file, job_id)
 
             # Call-site wrapping keeps shared tool instances free of agent-specific

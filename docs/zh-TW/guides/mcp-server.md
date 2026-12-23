@@ -11,26 +11,60 @@ tags:
 
 MCP 伺服器讓外部 MCP 用戶端使用本機上已註冊工作區中的 KT 能力。用戶端可以直接呼叫檔案與命令工具，也可以視需要把任務委派給本機生物或一次性子代理。只使用直接工具時，不會建立生物，也不會啟動本機模型。
 
-`kt mcp-serve` 在每個 KT 設定環境中管理一個**統一端點**：一個背景程序、一個具備驗證機制的 Streamable HTTP 端點，以及選用的 ngrok 通道。你在這個端點上註冊一個或多個工作區，用戶端透過 `workspace_id` 選擇要操作的目錄。本指南介紹的是「讓外部用戶端呼叫 KT」；若要讓生物呼叫其他 MCP 伺服器，請閱讀 [MCP 用戶端設定](mcp.md)。
+`kt mcp-serve` 在每個 KT 設定環境中管理一個**統一端點**：一個背景程序、一個具備驗證機制的 Streamable HTTP 端點，以及選用的託管 ngrok 或 Cloudflare 通道。你在這個端點上註冊一個或多個工作區，用戶端透過 `workspace_id` 選擇要操作的目錄。本指南介紹的是「讓外部用戶端呼叫 KT」；若要讓生物呼叫其他 MCP 伺服器，請閱讀 [MCP 用戶端設定](mcp.md)。
 
 > **開放前請確認權限範圍。** 預設工具包含檔案寫入與命令執行；工作區是預設執行目錄，**不是沙箱**。完整連線 URL 含存取密鑰，持有它即可存取該端點上**所有已註冊的工作區**，應當視為憑證保管。詳細說明見 [存取與隔離邊界](#存取與隔離邊界)。
 
 首次使用請從 [首次連線設定](#首次連線設定) 開始。已經連通時，可直接查看 [註冊與管理工作區](#註冊與管理工作區)、[呼叫工具與管理任務](#呼叫工具與管理任務)、[自訂直接工具與外掛](#自訂直接工具與外掛) 或 [委派給本機生物或子代理](#委派給本機生物或子代理)。從舊版「每個工作區一個端點」升級時，見 [從舊版依工作區端點遷移](#從舊版依工作區端點遷移)；連線或執行異常請見 [疑難排解](#疑難排解)。
 
+## 在哪裡設定
+
+反過來，讓生物呼叫 MCP 伺服器的工具，見 [MCP](mcp.md)。
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 首次設定、更換入口 | | | `kt mcp-serve setup` |
+| 啟動、停止、查看狀態 | | | `kt mcp-serve start`、`stop`、`restart`、`status` |
+| 取得連線 URL、更換其中的密鑰 | | | `kt mcp-serve url`、`rotate` |
+| 加入或移除工作區 | | | `kt mcp-serve workspace` |
+
 ## 首次連線設定
 
 ### 準備條件與連線模式
 
-安裝包含 `kt mcp-serve` 的 KT 版本，並準備一個穩定的公開 HTTPS 入口。兩種連線模式擇一使用：
+安裝包含 `kt mcp-serve` 的 KT 版本，並準備一個穩定的公開 HTTPS 入口。三種連線模式擇一使用：
 
 | 模式 | 你需要準備 | KT 負責的部分 |
 | --- | --- | --- |
 | `ngrok` | 已安裝並完成驗證設定的 ngrok、帳號與固定 HTTPS 網域 | 啟動、監督與回收 ngrok 通道程序 |
+| `cloudflare` | 已安裝的 cloudflared、一個本機管理的通道（locally managed tunnel）、它的 UUID 與憑證檔，以及指向該通道的固定主機名稱 | 產生專用的本機 ingress 設定，並監督 cloudflared |
 | `external` | 自行維護的穩定 HTTPS 入口，並將請求轉送至本機回送連接埠 | 只管理本機 MCP 服務，不啟動或停止外部通道 |
 
 本機連接埠預設為 8765。使用 `external` 時，將入口轉送至 `http://127.0.0.1:8765`；選擇其他連接埠時相應調整。即使主機本身可公開存取，也需要 HTTPS 反向代理：KT 只監聽回送位址，不自行終止 TLS。入口部署可參考 [反向代理部署](deployment-reverse-proxy.md)。
 
 精靈中的**公開 HTTPS origin** 是入口的協定、網域及選用連接埠，例如 `https://your-domain.example`，不含 MCP 路徑。它不是稍後要填入用戶端的完整連線 URL。
+
+### 透過本機代理檢查公開就緒
+
+公開就緒檢查預設直接連線，並忽略代理環境變數。主機無法可靠地直接連到公開 origin 時，可以指定一個受信任的本機 HTTP 代理來做檢查：
+
+```powershell
+kt mcp-serve setup --non-interactive --probe-proxy http://127.0.0.1:7897
+kt mcp-serve restart
+```
+
+只接受回送位址 `127.0.0.1` 或 `[::1]` 上的 `http` 代理，連接埠不能為零，也不能帶憑證。代理會收到對公開主機名稱的 CONNECT 請求，TLS 仍然啟用；MCP 路徑含有密鑰，所以只使用受信任的代理與受信任的 TLS 根憑證。這只影響就緒檢查，不影響用戶端流量或通道連線。`--clear-probe-proxy` 恢復直接檢查。重新啟動後變更才生效。檢查通過只證明從所設定的檢查路徑可以連到，不代表每個用戶端網路都可以。較舊的 KT 版本讀不了已儲存的代理設定：降版之前先清除它，並用這個版本重新啟動。
+
+### Cloudflare 本機管理的通道
+
+安裝 `cloudflared`，依 [Cloudflare 的說明](https://developers.cloudflare.com/tunnel/features/locally-managed-tunnels/create-local-tunnel/) 登入並建立本機管理的通道。為固定主機名稱建立 DNS 路由，並記下通道 UUID 與產生的憑證檔。KT 不會建立通道或 DNS 紀錄，也不管理遠端設定的通道或 Quick Tunnel。
+
+```powershell
+kt mcp-serve setup --non-interactive --mode cloudflare --origin https://mcp.example.com --port 9876 --cloudflare-tunnel-id 01234567-89ab-cdef-0123-456789abcdef --cloudflare-credentials C:/path/to/credentials.json
+kt mcp-serve start
+```
+
+執行檔不在 PATH 上時使用 `--cloudflared-bin`。KT 為所設定的主機名稱與 `http://127.0.0.1:<port>` 寫入自己的 ingress 設定，不會修改你既有的 cloudflared YAML。更改 KT 的連接埠後，執行 `kt mcp-serve restart` 為新實例重新產生路由。通道憑證檔與 MCP URL 都要當作密鑰保護。存取策略或防火牆必須同時允許 MCP 用戶端與 KT 的公開就緒檢查。請為這個端點使用專用的通道：KT 的連接器對其他主機名稱回傳 404，與其他服務或設定不同的連接器共用通道，會干擾送往它們的流量。同一通道有多個連接器時，它們通往這個端點的路由必須一致。較舊的 KT 版本讀不了已儲存的 Cloudflare 模式端點；降版之前先切換回它支援的模式。
 
 ### 設定、註冊工作區並啟動
 
@@ -43,9 +77,9 @@ kt mcp-serve start
 kt mcp-serve url
 ```
 
-`setup` 開啟互動式設定精靈，依序選擇連線模式、公開 origin、本機連接埠、選用的 MCP 工具設定檔，以及託管模式下的 ngrok 執行檔與設定檔。首次只使用預設工具時，可以不指定工具設定檔。儲存前會顯示變更摘要並要求確認；在精靈中取消或輸入結束（EOF）不會改動原設定。
+`setup` 開啟互動式設定精靈，依序選擇連線模式、公開 origin、本機連接埠、選用的 MCP 工具設定檔，以及所選通道的執行檔與它的設定檔或憑證。首次只使用預設工具時，可以不指定工具設定檔。儲存前會顯示變更摘要並要求確認；在精靈中取消或輸入結束（EOF）不會改動原設定。
 
-**`setup` 只儲存端點設定。** 它不會註冊工作區、啟動服務、安裝 ngrok、註冊帳號、分配網域或測試公開連通性。儲存前會檢查本機相依項目；各項檢查的時機見 [命令參數與非互動使用](#命令參數與非互動使用)。
+**`setup` 只儲存端點設定。** 它不會註冊工作區、啟動服務、安裝通道軟體、註冊帳號、建立通道或 DNS 路由、分配網域或測試公開連通性。儲存前會檢查本機相依項目；各項檢查的時機見 [命令參數與非互動使用](#命令參數與非互動使用)。
 
 `workspace add` 以 `myproject` 為名稱註冊一個已存在的目錄，用戶端之後用這個名稱作為 `workspace_id`。可以註冊多個工作區；詳細規則見 [註冊與管理工作區](#註冊與管理工作區)。`start` 會自動註冊執行時所在的目錄，所以在專案目錄裡可以省略這條命令。沒有註冊任何工作區時，端點也能啟動，但用戶端除了 `workspaces` 以外沒有可操作的目錄。
 
@@ -75,10 +109,13 @@ kt mcp-serve url
 kt mcp-serve start
 kt mcp-serve status
 kt mcp-serve url
+kt mcp-serve restart
 kt mcp-serve stop
 ```
 
-重複或同時執行 `start` 會重用現有實例，不會重複啟動，也不會自動套用[待生效設定](#目前設定與待生效設定)。`stop` 會取消所有工作區中的所屬任務、關閉本機監聽並回收所管理的 ngrok 程序，保留端點設定與工作區註冊，不刪除雲端資源。再次啟動會重用這些設定，但會建立新的執行實例；任務與工作階段的生命週期見 [呼叫工具與管理任務](#呼叫工具與管理任務)。
+重複或同時執行 `start` 會重用現有實例，不會重複啟動，也不會自動套用[待生效設定](#目前設定與待生效設定)。`stop` 會取消所有工作區中的所屬任務、關閉本機監聽並回收所管理的通道程序，保留端點設定與工作區註冊，不刪除雲端資源。再次啟動會重用這些設定，但會建立新的執行實例；任務與工作階段的生命週期見 [呼叫工具與管理任務](#呼叫工具與管理任務)。
+
+`restart` 先檢查已儲存的本機設定，再在同一把生命週期鎖下停止並啟動。它會取消執行中的任務與工作階段、造成停機，啟動失敗時也不會回復。端點已經停止時，它會直接啟動。`--wait`、就緒與結束碼的行為與 `start` 相同；它以執行該命令的 Python 環境啟動，不會更新已安裝的軟體，也不會重新啟動外部通道。
 
 監督程序不是開機服務。當機或重新啟動電腦後，需要重新執行 `start`。
 
@@ -111,7 +148,7 @@ kt mcp-serve status --json
 | --- | --- |
 | `state` | `starting` 啟動中；`ready` 本機已監聽，且最近一次公開檢查通過；`offline` 本機已執行，但公開檢查未通過或通道未執行；`degraded` 服務在執行，但本機管理通道異常，見 `management`；`failed` 啟動或執行出錯，原因見 `error`；`stopped` 未執行；`unresponsive` 程序仍持有實例鎖，但執行狀態超過 30 秒未更新或無法讀取 |
 | `local_ready` / `public_ready` | 本機監聽是否就緒 / 最近一次公開檢查是否通過 |
-| `tunnel_state` | `ngrok` 模式下為 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定為 `external` |
+| `tunnel_state` | 託管的 `ngrok` 或 `cloudflare` 模式下為 `starting`、`connecting`、`online`、`reconnecting` 或 `stopped`；`external` 模式下固定為 `external` |
 | `public_checked_at` | 最近一次公開檢查的 Unix 時間戳記（秒）。檢查通過後約每 10 秒複查一次，未通過時約每 2 秒重試 |
 | `management` | 本機管理通道的狀態，用於執行中的 `workspace` 命令；`state` 為 `ready`、`busy`、`degraded`、`failed`、`stopping` 或 `stopped` |
 | `error` | 最近一次錯誤訊息，不含密鑰 |
@@ -182,6 +219,8 @@ kt mcp-serve workspace remove myproject
 | `job_promote` | 將前景呼叫釋放至背景，保留原 job ID，不重複執行 |
 
 任務不會僅因經過一段時間就自動轉背景。等待逾時、等待請求中斷連線或被取消，都不會取消所屬任務；需要停止執行時，應明確使用 `job_cancel`。
+
+對直接工具的任務，`job_cancel` 回傳 `cancelled: true` 表示已收到取消請求，不代表執行或清理已經完成。工具或它的取消清理仍在執行時，`job_status` 回報 `state: running`；用 `job_wait` 觀察它何時結束。壓下取消的工具會保留它實際的成功或錯誤結果。委派的取消依下文自己的範圍與等待規則。
 
 **背景完成不會自動喚醒 ChatGPT 對話。** 用戶端需要主動查詢或等待結果。本機委派也使用這些任務工具，但委派提交本身已經非同步，無須再呼叫 `job_promote`。
 
@@ -387,7 +426,7 @@ kt mcp-serve stop
 kt mcp-serve start
 ```
 
-修改 origin 不會輪替密鑰（輪替密鑰使用 `rotate`，見 [密鑰外洩或端點紀錄損毀](#密鑰外洩或端點紀錄損毀)），但重新啟動後需要更新用戶端中的連線 URL。切換至 `external` 模式會清除已儲存的 ngrok 專用設定；該模式下傳入 ngrok 參數會被拒絕。
+修改 origin 不會輪替密鑰（輪替密鑰使用 `rotate`，見 [密鑰外洩或端點紀錄損毀](#密鑰外洩或端點紀錄損毀)），但重新啟動後需要更新用戶端中的連線 URL。切換模式會清除前一個模式的通道專用設定；傳入另一個模式的設定會被拒絕。
 
 ### 目前設定與待生效設定
 
@@ -395,7 +434,7 @@ kt mcp-serve start
 
 啟動時，端點設定與工具設定的內容會一起寫入綁定執行識別碼的私密 `active.json` 快照。目前實例及其所有通道重試、以及之後才載入的工作區執行環境，都使用這份快照，不會在執行途中採用待生效設定。修改工具設定檔後，`tools_revision` 的差異會出現在 `pending_changes` 中；重新啟動後才生效。
 
-**快照不包含委派目標定義與 ngrok 設定檔的內容。** 委派目標定義在委派實例建立時讀取，修改後影響新建立的實例；ngrok 設定檔可能影響下一次通道重新啟動。狀態比較不偵測這些檔案的內容。
+**快照不包含委派目標定義、ngrok 設定檔與 Cloudflare 憑證檔的內容。** 委派目標定義在委派實例建立時讀取，修改後影響新建立的實例；通道的設定檔或憑證檔變更後，可能影響下一次通道重試。狀態比較不偵測這些檔案的內容。
 
 ### 並行修改
 
@@ -490,8 +529,8 @@ kt mcp-serve url
 
 | 命令 | 主要參數 |
 | --- | --- |
-| `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
-| `start` | `--wait`，僅控制啟動等待，不接受上述設定參數 |
+| `setup` | `--mode`、`--origin`、`--port`、`--config`、`--ngrok-bin`、`--ngrok-config`、`--cloudflared-bin`、`--cloudflare-tunnel-id`、`--cloudflare-credentials`、`--probe-proxy`、`--clear-probe-proxy`、`--clear-config`、`--clear-ngrok-config`、`--non-interactive` |
+| `start` / `restart` | `--wait`，僅控制啟動等待，不接受上述設定參數 |
 | `url` | `--configured`，取得下一次啟動使用的 URL |
 | `rotate` | 無專用參數；僅在服務停止時替換密鑰，保留其他設定 |
 | `workspace add NAME PATH` / `workspace list` / `workspace remove NAME` | `remove` 支援 `--force` |
@@ -512,21 +551,21 @@ kt mcp-serve setup --non-interactive --mode external --origin https://your-domai
 
 | 結束碼 | 情況 |
 | --- | --- |
-| 0 | 命令成功；對 `start` 而言，表示狀態為 `ready` 且已通過公開就緒檢查。互動式 `setup` 在確認環節選擇不儲存時也回傳 0 |
-| 1 | `start` 結束時尚未 `ready`（本機服務可能已在執行）；設定、相依項目、鎖或程序出錯，例如沒有已儲存設定、另一條生命週期命令仍在執行、`stop` 在 20 秒內未能停止實例、對執行中的端點執行 `rotate`、`workspace` 命令被拒絕或結果未確認；互動式 `setup` 被 Ctrl+C 或 EOF 中斷 |
+| 0 | 命令成功；對 `start` 與 `restart` 而言，表示狀態為 `ready` 且已通過公開就緒檢查。互動式 `setup` 在確認環節選擇不儲存時也回傳 0 |
+| 1 | `start` 或 `restart` 結束時尚未 `ready`（本機服務可能已在執行）；設定、相依項目、鎖或程序出錯，例如沒有已儲存設定、另一條生命週期命令仍在執行、`stop` 在 20 秒內未能停止實例、對執行中的端點執行 `rotate`、`workspace` 命令被拒絕或結果未確認；互動式 `setup` 被 Ctrl+C 或 EOF 中斷 |
 | 2 | 命令列參數不合法 |
 
 使用 `--json` 時，出錯的命令會輸出 `{"error": "..."}`。
 
-儲存前會檢查 origin 與本機相依項目：解析工具設定、在託管模式下確認能找到 ngrok，以及確認明確指定的 ngrok 設定檔可讀取。ngrok 設定檔的內容由 ngrok 在啟動時驗證，本機連接埠是否被占用也在啟動時檢查。
+儲存前會檢查 origin 與本機相依項目：解析工具設定、確認能找到所選的託管通道執行檔、確認明確指定的 ngrok 設定檔可讀取，以及確認 Cloudflare 憑證與通道 UUID 相符。ngrok 設定檔的內容由 ngrok 在啟動時驗證，本機連接埠是否被占用也在啟動時檢查。
 
 ### 程序與通道復原機制
 
 背景監督程序為每個設定環境持有作業系統檔案鎖，單憑舊 PID 不會認定程序歸屬。停止請求與 `workspace` 管理命令都透過私密本機檔案攜帶目前執行識別碼，不透過遠端管理介面傳送；舊的請求不能作用於新一輪實例。管理命令的結果會在本機確認，未確認的命令不會被自動重放。
 
-公開連線故障不會觸發隨機網域回退，也不會建立新的工具實例。託管 ngrok 結束後會以 1–30 秒的有界退避重試；仍在執行的 ngrok 自行處理網路重連。監督程序會定期檢查公開端點的實例身分，不下載任務內容。
+公開連線故障不會觸發隨機網域回退，也不會建立新的工具實例。託管通道結束後會以 1–30 秒的有界退避重試；仍在執行的通道自行處理網路重連。監督程序會定期檢查公開端點的實例身分，不下載任務內容。
 
-僅託管模式會清除 ngrok 子程序繼承的 HTTP 代理環境變數，保留 ngrok 自己的設定，不更改系統代理。歸屬管線讓通道守護程序能在監督程序意外結束時回收自己的 ngrok 子程序。
+ngrok 子程序不繼承 HTTP 代理環境變數；cloudflared 保留它們，但不繼承會衝突的通道 token 或憑證環境變數。系統代理不會更改。歸屬管線讓通道守護程序能在監督程序意外結束時回收自己的子程序。
 
 Windows 上短暫占用檔案的讀取者可能延遲狀態檔案的原子更新。這類診斷寫入失敗不會停止工具執行；執行狀態超過 30 秒未更新時會顯示為 `unresponsive`，而仍被持有的歸屬鎖會阻止重複啟動。
 

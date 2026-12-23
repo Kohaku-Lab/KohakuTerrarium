@@ -53,6 +53,7 @@ from kohakuterrarium.core.jobs.job import JobResult, JobStatus, JobStore
 from kohakuterrarium.core.conversation.pinned import PinnedContext
 from kohakuterrarium.core.conversation.sanitize import _is_empty_content
 from kohakuterrarium.core.conversation.slips import slips_metadata
+from kohakuterrarium.core.pointing import is_pointing, pointing_text
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
@@ -708,6 +709,8 @@ class Controller:
 
     async def _resolve_file_part(self, part: FilePart) -> list[ContentPart]:
         """Resolve a custom file part using the internal read tool."""
+        if is_pointing(part):
+            return [TextPart(text=pointing_text(part.content))]
         temp_path: str | None = None
         path = part.path
         if (part.is_inline or part.data_base64 is not None) and not path:

@@ -226,7 +226,7 @@ kt setup --check [--json]
 - `--start`: `ready` begins with the creatures of kt-biome, `own` creates a
   plain creature of yours.
 - `--approvals`: `ask` or `free`: whether creatures ask before they change something;
-  see [Asking before changes](../guides/configuration.md#asking-before-changes).
+  see [Asking before changes](../guides/asking-before-changes.md).
 - `--tutorial`: five short lessons in a practice folder (`practice` in the config
   folder): a creature, a question before a change, a channel, background work, and a
   session that is closed and resumed. Without a model it is a demo whose answers were
@@ -1115,6 +1115,7 @@ All of them take `--home-dir <path>` (another config folder), and all except
 | `KT_SESSION_DIR` | Override the session directory for CLI, Studio, and the web API (default `<KT_CONFIG_DIR>/sessions`). Generated artifacts follow their session into sibling `*.artifacts/` directories. |
 | `KT_SWITCH_INTERVAL_MS` | Server processes (`kt web`, `kt serve`, `kt app`, lab workers): how long a busy Python thread keeps the interpreter before others get a turn. Default `0.1`; `python` keeps Python's own 5 ms. A higher value makes requests slower while a long session is being read. |
 | `KT_GC_THRESHOLDS` | Server processes: garbage-collection thresholds as `gen0,gen1,gen2`. Default `50000,20,10`; `python` keeps Python's own. A full collection stops every thread, about 0.1 s per million objects. Higher values collect less often, and objects that refer to each other in a cycle stay in memory longer. |
+| `KT_STARTUP_TRACE`, `KT_STARTUP_ORIGIN_NS` | Write the milestones of a start to a file; see [Measuring startup](../dev/testing.md#measuring-startup). |
 
 ## Exit codes
 

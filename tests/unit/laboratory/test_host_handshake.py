@@ -158,7 +158,7 @@ class TestHandshakeEdgeCases:
     async def test_blocked_client_id_is_rejected_on_handshake(self):
         host = await _start_host(port=7)
         try:
-            host.block_client_id("blocked-worker")
+            await host.block_client("blocked-worker")
             transport = InProcTransport()
             conn = await transport.connect("hs:7")
             hello = HelloPayload(
@@ -175,7 +175,7 @@ class TestHandshakeEdgeCases:
             await asyncio.sleep(0.1)
             assert "blocked-worker" not in host.alive_clients()
 
-            host.unblock_client_id("blocked-worker")
+            host.unblock_client("blocked-worker")
             retry_conn = await transport.connect("hs:7")
             await retry_conn.send_frame(build_hello(hello).encode())
             retry_raw = await retry_conn.recv_frame()

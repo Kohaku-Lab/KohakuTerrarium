@@ -22,6 +22,7 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     acquire_writer_lock,
     release_writer_lock,
 )
+from kohakuterrarium.studio.persistence import delete_family
 from kohakuterrarium.studio.persistence import store as store_mod
 from kohakuterrarium.studio.persistence.delete_family import detach_file_family
 from kohakuterrarium.terrarium.drive.store import migration
@@ -573,6 +574,7 @@ class TestDeleteEnrollmentCleanup:
 
     def test_canceled_worker_holds_through_rollback(self, tmp_path, monkeypatch):
         path = _plain_session(tmp_path, "cancel-roll")
+        monkeypatch.setattr(delete_family, "_RENAME_PAUSE_S", 0)
         wal = path.with_name(path.name + "-wal")
         wal.write_bytes(b"wal")
         monkeypatch.setattr(store_mod, "_SESSION_DIR", tmp_path)

@@ -15,6 +15,7 @@ import kohakuterrarium.terrarium.graph.topology as _topo
 from kohakuterrarium.core.channel import is_message
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.session.store.records.channels import message_window
+from kohakuterrarium.terrarium.channels.pictures import with_files
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.session.precopy import topology_change
@@ -201,7 +202,8 @@ class LocalChanges:
         self, graph_id: str, name: str, limit: int, *, before: str, around: str
     ) -> dict[str, Any]:
         """``messages`` of a channel, whether there are ``older`` and ``newer`` ones,
-        and what is ``missing``. Raises ``KeyError`` for an unknown message id."""
+        and what is ``missing``. Recorded pictures come as the paths of their files.
+        Raises ``KeyError`` for an unknown message id."""
         store = readable_store(self._engine, graph_id)
         if store is None:
             channel = self._engine._environments[graph_id].shared_channels.get(name)
@@ -210,6 +212,7 @@ class LocalChanges:
         rows, older, newer = await store.run(
             store.read_channel_messages, name, limit, before=before, around=around
         )
+        rows = await store.run(lambda: [with_files(row, store) for row in rows])
         return {"messages": rows, "older": older, "newer": newer, "missing": []}
 
     def output_wires(self, creature_id: str) -> list[dict[str, Any]]:

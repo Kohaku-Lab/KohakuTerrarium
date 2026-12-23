@@ -324,6 +324,8 @@ class TerrariumOutputWireAdapter:
                 "peer": self._node_id(),
                 "message_id": body.get("message_id", ""),
             }
+            # Asked before, since a resume may end while the answer is on its way.
+            starting = self._is_starting(target_creature_id)
             try:
                 request = self._request(peer, _MSG_INJECT, relayed)
                 result = await while_heard(self._messenger, peer, request)
@@ -333,9 +335,8 @@ class TerrariumOutputWireAdapter:
                 return _AWAY
             if result.get("delivered", False):
                 return {"delivered": True}
-            return (
-                _AWAY if self._is_starting(target_creature_id) else {"delivered": False}
-            )
+            starting = starting or self._is_starting(target_creature_id)
+            return _AWAY if starting else {"delivered": False}
 
         if sender_node != "_host":
             return {"delivered": False, "error": "invalid relay peer"}

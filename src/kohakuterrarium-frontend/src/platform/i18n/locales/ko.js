@@ -316,7 +316,6 @@ export default {
   "settings.backends.name": "제공자 이름",
   "settings.backends.backendType": "백엔드 종류",
   "settings.backends.baseUrl": "기본 URL",
-  "settings.backends.deleteConfirm": "이 제공자를 삭제할까요?",
   "settings.backends.providerName": "제공자 식별 이름",
   "settings.backends.providerNameHint":
     "제공자 고유 도구가 대조하는 호환 키입니다. 기본값은 제공자 이름입니다. 'codex'로 설정하면 직접 운영하는 엔드포인트에서 Codex 호환 도구를 쓸 수 있습니다.",
@@ -1341,8 +1340,11 @@ export default {
   "cluster.settings.disconnected": "{node} 연결을 끊었습니다",
   "cluster.settings.block": "차단",
   "cluster.settings.blockConfirm":
-    "{node}을(를) 차단할까요? 차단을 풀기 전에는 다시 참여할 수 없습니다.",
+    "{node}을(를) 차단할까요? 차단을 풀기 전에는 이 머신이 다른 이름으로도 참여할 수 없습니다.",
   "cluster.settings.blocked": "{node}을(를) 차단했습니다",
+  "cluster.settings.isBlocked": "차단됨",
+  "cluster.settings.unblock": "차단 해제",
+  "cluster.settings.unblocked": "{node}의 차단을 해제했습니다",
   "cluster.settings.spawnClient": "클라이언트 시작…",
   "cluster.settings.rotateToken": "페어링 토큰 교체",
   "cluster.settings.rotateConfirm":
@@ -1514,6 +1516,7 @@ export default {
   "shell.tab.closeRight": "오른쪽 탭 닫기",
   "shell.tab.moveToWindow": "새 창으로 옮기기",
   "shell.tab.dashboardLocked": "대시보드 탭은 닫을 수 없습니다",
+  "shell.tab.suffix.talk": "대화",
   "shell.tab.suffix.watch": "관찰",
   "shell.tab.suffix.creature": "크리처",
   "shell.tab.suffix.module": "모듈",

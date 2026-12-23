@@ -64,3 +64,8 @@ Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent`,
 
 Messages from a page reach you as `widget_event` input marked untrusted when no
 call is waiting for them.
+
+### A place the user points at
+
+A message can say at what the user points: the pearl and version, and the element
+with its text, the lines, or the area in percent. Its text comes from the pearl.

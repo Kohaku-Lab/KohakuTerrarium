@@ -1,17 +1,18 @@
 <template>
-  <MessageRow :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :tab-id="tabId" />
+  <RoomMessage v-if="message.role === 'channel'" :message="message" :prev-message="prevMessage" :site="homeNode" />
+  <MessageRow v-else :message="message" :prev-message="prevMessage" :is-first="isFirst" :message-idx="messageIdx" :is-last-assistant="isLastAssistant" :tab-id="tabId" />
 </template>
 
 <script setup>
-import { h, inject } from "vue"
+import { computed, inject } from "vue"
 
 import { MessageRow, provideMessageActions } from "@kohakuterrarium/chat-ui"
-import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useChatStore } from "@/features/chat/store/chat"
+import RoomMessage from "@/features/room/message/RoomMessage.vue"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 
-defineProps({
+const props = defineProps({
   message: { type: Object, required: true },
   prevMessage: { type: Object, default: null },
   isFirst: { type: Boolean, default: false },
@@ -21,20 +22,19 @@ defineProps({
 })
 
 // Dashboard provider wrapper: installs the Dashboard-owned seams the shared
-// production MessageRow consumes. The Studio cluster store + SiteChip stay here
-// (never imported into the VS Code webview); the shared leaf only sees node ids.
+// production MessageRow consumes. The rows of a channel are the room's own.
 const instances = useInstancesStore()
 const chat = inject("chatStore", null) || useChatStore()
 provideMessageActions({
   markdownOrigin: window.location.origin,
   saverFor: (tab) => attachmentSaver(chat, tab),
-  renderSiteChip: (nodeId) => h(SiteChip, { nodeId }),
-  resolveHomeNode: (message) => {
-    if (message.role !== "channel") return ""
-    const inst = instances.current
-    if (!inst) return ""
-    const c = (inst.creatures || []).find((c) => c.name === message.sender)
-    return c?.home_node || inst.home_node || "_host"
-  },
+})
+
+// The machine of a creature that wrote to a channel.
+const homeNode = computed(() => {
+  const inst = instances.current
+  if (props.message.role !== "channel" || !props.message.senderId || !inst) return ""
+  const c = (inst.creatures || []).find((c) => c.name === props.message.sender)
+  return c?.home_node || inst.home_node || "_host"
 })
 </script>

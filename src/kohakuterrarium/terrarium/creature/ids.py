@@ -21,6 +21,11 @@ def next_free(name: str, taken: Container[str]) -> str:
     return candidate
 
 
+def name_with_machine(name: str, node: str) -> str:
+    """``name`` followed by the machine ``node``: ``ann_worker-1``."""
+    return f"{name}_{_clean_creature_name(node).strip('_')}"
+
+
 def _clean_creature_name(name: str) -> str:
     """The id-safe form of a config name (alnum / ``-`` / ``_`` preserved)."""
     return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in name)

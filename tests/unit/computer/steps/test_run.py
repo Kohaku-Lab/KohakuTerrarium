@@ -1,0 +1,195 @@
+"""Doing a list: where it ends, what it reports, and what it releases."""
+
+import asyncio
+
+import pytest
+
+from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
+from kohakuterrarium.computer.places.protocol import Words
+from kohakuterrarium.computer.steps import conditions, run
+from kohakuterrarium.computer.steps.check import checked_steps
+from kohakuterrarium.computer.steps.run import GO, STOP, StepRun, StepStopped
+from tests.helpers.fake_computer import SIZE, FakeDesktop, FakeScreen
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(run, "SETTLE_STILL_MS", 1.0)
+    monkeypatch.setattr(run, "WINDOW_MOMENT_S", 0)
+    monkeypatch.setattr(conditions, "ASK_EVERY_S", 0.01)
+
+
+@pytest.fixture
+def desktop():
+    return FakeDesktop()
+
+
+async def go(desktop, *steps, on_new_window=STOP, gate=lambda: None):
+    runner = StepRun(FakeScreen(desktop), on_new_window=on_new_window, gate=gate)
+    return await runner.go(checked_steps(list(steps), SIZE))
+
+
+CLICK = {"do": "click", "x": 5, "y": 5}
+KEY = {"do": "key", "keys": "a"}
+
+
+async def test_all_steps_are_done_in_order(desktop):
+    report = await go(desktop, CLICK, KEY, {"do": "wait", "ms": 1})
+    assert desktop.kinds() == ["click", "key"]
+    assert (report.done, report.stopped, report.stopped_at) == (3, "", "")
+    assert desktop.let_go == 0
+
+
+async def test_a_step_that_fails_ends_the_list_and_lets_everything_go(desktop):
+    def broken(*_):
+        raise ScreenError("there is no key 'a'")
+
+    desktop.on["key"] = broken
+    report = await go(desktop, CLICK, KEY, CLICK)
+    assert desktop.kinds() == ["click", "key"]
+    assert (report.done, report.stopped_at) == (1, "2")
+    assert report.stopped == "there is no key 'a'"
+    assert desktop.let_go == 1
+
+
+async def test_a_lost_screen_is_no_ordinary_stop(desktop):
+    desktop.on["click"] = lambda desk, step: setattr(desk, "lost", True)
+    with pytest.raises(ScreenLostError):
+        await go(desktop, CLICK, KEY)
+
+
+async def test_an_unexpected_window_ends_the_list(desktop):
+    desktop.on["click"] = lambda desk, step: desk.open_window("Save changes?")
+    report = await go(desktop, CLICK, KEY)
+    assert desktop.kinds() == ["click"]
+    assert "a new window opened: Save changes?" in report.stopped
+    assert report.opened == ["Save changes?"]
+
+
+async def test_a_window_the_next_step_asks_for_is_expected(desktop):
+    desktop.on["click"] = lambda desk, step: desk.open_window("Save changes?")
+    until = {"do": "wait", "until": {"window": "save"}}
+    report = await go(desktop, CLICK, until, KEY)
+    assert (report.stopped, desktop.kinds()) == ("", ["click", "key"])
+
+
+async def test_go_passes_new_windows_and_reports_them(desktop):
+    desktop.open_window("Old")
+    old = desktop.windows[0]
+
+    def swap(desk, step):
+        desk.windows.remove(old)
+        desk.open_window("New")
+
+    desktop.on["click"] = swap
+    report = await go(desktop, CLICK, KEY, on_new_window=GO)
+    assert (report.stopped, report.done) == ("", 2)
+    assert (report.opened, report.closed) == (["New"], ["Old"])
+
+
+async def test_a_check_that_does_not_hold_says_what_it_saw(desktop):
+    desktop.words = [Words("Not saved", 1, 1, 50, 10)]
+    check = {"do": "check", "that": {"text": "all done"}, "timeout": 0.02}
+    report = await go(desktop, CLICK, check, KEY)
+    assert desktop.kinds() == ["click"]
+    assert report.stopped_at == "2" and "Not saved" in report.stopped
+
+
+async def test_changed_compares_with_the_screen_before_the_last_step(desktop):
+    desktop.on["click"] = lambda desk, step: desk.paint((0, 0, 99, 99), "black")
+    changed = {"do": "check", "that": {"changed": True}, "timeout": 0.02}
+    assert (await go(desktop, CLICK, changed)).stopped == ""
+    # painting the same again changes nothing
+    report = await go(desktop, CLICK, changed)
+    assert "0.00% of the picture differs" in report.stopped
+    elsewhere = {"changed": True, "region": [200, 200, 50, 50]}
+    desktop.paint((0, 0, 99, 99), "white")
+    report = await go(
+        desktop, CLICK, {"do": "check", "that": elsewhere, "timeout": 0.02}
+    )
+    assert report.stopped
+
+
+async def test_keys_are_held_around_the_inner_steps_only(desktop):
+    hold = {"do": "hold", "keys": "shift", "steps": [CLICK, CLICK]}
+    report = await go(desktop, hold, KEY)
+    assert desktop.kinds() == ["keys_down", "click", "click", "keys_up", "key"]
+    assert report.done == 3
+
+
+async def test_repeat_ends_once_its_condition_holds(desktop):
+    def press(desk, step):
+        if desk.kinds().count("key") == 3:
+            desk.files.add("/work/out")
+
+    desktop.on["key"] = press
+    report = await go(
+        desktop, {"do": "repeat", "steps": [KEY], "until": {"file": "/work/out"}}
+    )
+    assert desktop.kinds() == ["key"] * 3
+    assert report.notes == ["1 repeat: held after round 3"]
+
+
+async def test_repeat_in_vain_is_a_stop(desktop):
+    report = await go(
+        desktop,
+        {"do": "repeat", "steps": [KEY], "times": 2, "until": {"file": "/none"}},
+        CLICK,
+    )
+    assert desktop.kinds() == ["key", "key"]
+    assert report.stopped_at == "1" and "after 2 rounds" in report.stopped
+
+
+@pytest.mark.parametrize(
+    ("answer", "says"),
+    [
+        ({"exit": 3, "text": "no such file", "cut": False}, "ended with code 3"),
+        ({"exit": None, "text": "", "cut": False}, "ran out of time"),
+    ],
+)
+async def test_a_failed_script_ends_the_list(desktop, answer, says):
+    desktop.on["run"] = lambda desk, step: answer
+    report = await go(desktop, {"do": "run", "code": "x"}, KEY)
+    assert says in report.stopped and answer["text"] in report.stopped
+    assert desktop.kinds() == ["run"]
+
+
+async def test_the_gate_ends_a_running_wait(desktop):
+    asked = 0
+
+    def gate():
+        nonlocal asked
+        asked += 1
+        if asked > 4:
+            raise StepStopped("the user took over the screen")
+
+    report = await asyncio.wait_for(
+        go(desktop, {"do": "wait", "until": {"file": "/none"}}, KEY, gate=gate), 5
+    )
+    assert report.stopped == "the user took over the screen"
+    assert desktop.kinds() == []
+
+
+async def test_a_cancelled_list_releases_what_it_holds(desktop):
+    held = asyncio.Event()
+
+    async def wait_for_ever(desk, step):
+        held.set()
+        await asyncio.Event().wait()
+
+    desktop.on["click"] = wait_for_ever
+    task = asyncio.create_task(
+        go(desktop, {"do": "hold", "keys": "ctrl", "steps": [CLICK]})
+    )
+    await asyncio.wait_for(held.wait(), 5)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert desktop.let_go == 1
+
+
+async def test_pictures_in_between_keep_their_step(desktop):
+    region = [0, 0, 50, 50]
+    report = await go(desktop, CLICK, {"do": "picture", "region": region}, KEY)
+    ((where, png, shown),) = report.pictures
+    assert (where, shown) == ("2", tuple(region)) and png.startswith(b"\x89PNG")

@@ -15,6 +15,19 @@ running on remote **worker** machines. This guide is the practical
 how-to. For the design rationale see
 [Concepts → Laboratory](../concepts/laboratory.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Let other machines join | | | `kt serve start --mode lab-host` on the first machine |
+| Join a machine | Settings → **Sites** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
+| Start a creature on it | **New session** → **Run on** | | |
+| Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
+| Disconnect or block it | Settings → **Sites** → the machine's menu | | |
+| Let a blocked machine join again | Settings → **Sites** → its row → **Unblock** | | |
+
+**Sites**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+
 ## When to use it
 
 Use lab-host mode when:
@@ -321,11 +334,14 @@ from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
     node.laboratory,     # the node from step 1
-    node_id="worker-gpu-1",
-    src=Path("/home/user/creatures/researcher"),
+    "worker-gpu-1",
+    Path("/home/user/creatures/researcher"),
 )
 info = await service.add_creature(target_path, on_node="worker-gpu-1")
 ```
+
+Send the folder again after a change: the files then go into a folder of their
+own, so creatures that run keep theirs. Always use the path you get back.
 
 For inline `AgentConfig` (no folder on disk anywhere), pass the
 config object directly; it crosses the wire as a packed dict:

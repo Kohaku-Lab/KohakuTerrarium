@@ -32,6 +32,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
     messages_of,
     primary_agent,
+    prompt_text,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import pick_canonical_per_session
@@ -85,7 +86,7 @@ def _snapshot_user_preview(snapshot) -> str | None:
         return None
     for message in reversed(messages):
         if is_user_prompt(message):
-            preview = flatten_text(message.get("content")).strip()
+            preview = prompt_text(message.get("content"))
             if preview:
                 return preview
     return ""

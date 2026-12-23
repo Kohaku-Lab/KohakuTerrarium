@@ -16,6 +16,15 @@ tags:
 这和[外部生物](external-creatures.md)不同：外部生物由 KT 启动并驱动另一个 harness；共生者则由你或别人
 启动，不归 KT 管。
 
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行 |
+|---|---|---|---|
+| 邀请代理进入一个会话 | 代理列表的 **+** → **外面的 Agent**，或关系图 → **添加** → **邀请 Agent** | `/invite`，或在 Graph 页按 `i` | `kt link invite` |
+| 请代理来管理整个 KT | 设置 [Gem](gems.md) 的第一步 → **请外面的 Agent 来管理 KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| 看邀请了谁 | 邀请窗口 → **已邀请** | `/invite` | `kt link list` |
+| 请它离开 | 邀请窗口 → **请它离开** | `/invite`，在它上面按 `enter` | `kt link remove <name>` |
+
 ## 邀请
 
 KT 必须以服务器运行（`kt serve` 或桌面 app）。
@@ -51,7 +60,7 @@ Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process` 时，Codex 会挡下来。
+这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process`，或文字里有弯引号、长破折号（`’`、`“`、`—`）时，Codex 会挡下来。
 
 另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
 Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
@@ -94,11 +103,12 @@ Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 |---|---|
 | `kt-link who` | 谁在这里、有哪些频道 |
 | `kt-link send NAME "text"` | 写给一只生物；也可以写 `'#channel'` 和 `user` |
+| `kt-link send '#channel' "text" --reply '#1a2b3c'` | 回复频道里的某一条消息，会带上引用；编号就在发送者后面 |
 | `kt-link ask NAME "text"` | 同上，并等它回答 |
 | `kt-link wait` | 有人写给它时结束，并打印消息 |
 | `kt-link read --last 20`、`--after 14:30` | 读说过的话，不在时的也读得到 |
 | `kt-link listen '#name'`、`mute '#name'` | 听或不听某个频道 |
-| `kt-link tools`、`call TOOL NAME=VALUE` | 它能用的群组工具 |
+| `kt-link tools`、`call TOOL "NAME=VALUE"` | 它能用的群组工具 |
 | `kt-link spawn CONFIG "task"` | 加入一只自己的生物 |
 | `kt-link leave` | 离开 |
 

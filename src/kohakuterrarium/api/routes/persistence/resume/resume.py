@@ -560,7 +560,7 @@ async def _resume_with_workers(
     )
     try:
         mirror_snapshot = await asyncio.to_thread(
-            _persist_remote_workspace_meta, path, meta, on_node
+            _persist_remote_workspace_meta, path, meta, on_node, ends=known
         )
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(

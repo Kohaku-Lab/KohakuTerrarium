@@ -261,40 +261,27 @@ class TestMultinodeJourney:
                     response="bravo received the cross-node ping",
                     match="cross-node greeting",
                 ),
-                # B2 — bravo attempts an unauthorized send on ch1.
-                # After /connect alpha→bravo via ch1 (step 29b), bravo
-                # is wired LISTEN-only on ch1 (NOT send).  Driving bravo
-                # with "bravo send unauthorized" makes its LLM emit
-                # send_channel(ch1, …); the standalone gate in
-                # tools_group_send.py:186-204 must fire because
-                # send_edges[bravo] does not contain ch1.
+                # bravo is wired LISTEN-only on ch1 after /connect (step 29b)
+                # and sends there as a privileged creature.
                 ScriptEntry(
                     response=(
                         "[/send_channel]\n"
                         "@@channel=ch1\n"
-                        "@@message=b2-should-be-blocked\n"
+                        "@@message=bravo speaks unwired\n"
                         "[send_channel/]"
                     ),
-                    match="bravo send unauthorized",
+                    match="bravo send unwired",
                 ),
-                # B2 hypothesis 3 — alpha attempts the legacy
-                # ``send_message`` path on ch1 between step 27 (alpha
-                # SEND wire deleted) and step 29b (alpha re-wired as
-                # sender via /connect).  In that window
-                # send_edges[alpha] does NOT contain ch1, so the
-                # ``_enforce_send_edge_in_engine_context`` gate
-                # (builtins/tools/send_message.py:23-67) must return a
-                # deny string.  Bracket form for ``send_message`` uses
-                # ``@@channel=`` + bare ``message`` body
-                # (parsing/patterns.py:22).
+                # alpha sends with ``send_message`` on ch1 between step 27 (its
+                # SEND wire is deleted) and step 29b (wired again).
                 ScriptEntry(
                     response=(
                         "[/send_message]\n"
                         "@@channel=ch1\n"
-                        "@@message=b2-legacy-should-be-blocked\n"
+                        "@@message=alpha speaks unwired\n"
                         "[send_message/]"
                     ),
-                    match="alpha legacy send unauthorized",
+                    match="alpha legacy send unwired",
                 ),
                 # LLM-driven privileged tool: alpha spawns charlie via
                 # group_add_node when asked to.  Exercises tools_group_lifecycle
@@ -404,13 +391,8 @@ class TestMultinodeJourney:
         )
         monkeypatch.setenv("KT_CONFIG_DIR", str(host_cfg))
 
-        # B2 hypothesis 3 — alpha registers the *legacy* ``send_message``
-        # builtin so the journey can probe whether its alternative gate
-        # path (``_enforce_send_edge_in_engine_context``) also enforces
-        # the send-edge requirement when the caller is NOT wired as
-        # sender on the target channel.  Without this opt-in tool the
-        # creature only has ``send_channel`` (the new path), which is
-        # already gated.
+        # alpha registers ``send_message`` as well, which reaches the channels
+        # of the graph by the same rule as ``send_channel``.
         cfg_alpha = _write_creature_config(
             tmp_path,
             "alpha",
@@ -2208,25 +2190,16 @@ async def _drive_journey(
             f"{dd.status_code} {dd.text[:400]}",
         )
 
-    # === 27b. B2 hypothesis 3 — legacy send_message gate fires ====
-    # User-reported bug: "multi node channel didn't block the
-    # creature to send message when the creature have NOT BEEN
-    # MOUNTED AS SENDER".  Step 27 just deleted alpha's SEND wire on
-    # ch1, so send_edges[alpha] no longer contains ch1.  alpha was
-    # configured with the legacy ``send_message`` tool (see
-    # ``cfg_alpha`` setup).  Drive alpha to emit
-    # ``send_message(channel=ch1, ...)`` and assert that
-    # ``_enforce_send_edge_in_engine_context`` (the legacy gate at
-    # builtins/tools/send_message.py:23-67) deny-returns the
-    # canonical "not wired as sender" message, AND the broadcast
-    # does NOT land on ch1's history.
-    async with bugs.step("27b' B2 legacy send_message gate on unwired sender"):
+    # === 27b. A privileged creature sends without a send wire =====
+    # Step 27 deleted alpha's SEND wire on ch1.  The user added alpha, so it
+    # is privileged and its ``send_message`` still goes out on ch1.
+    async with bugs.step("27b' send_message of a privileged creature without a wire"):
         try:
             async with host.api_ws(
                 f"/ws/sessions/{graph_a}/creatures/{a_id}/chat"
             ) as ws_a:
                 text_a, frames_a = await asyncio.wait_for(
-                    _drain_chat(ws_a, "alpha legacy send unauthorized"),
+                    _drain_chat(ws_a, "alpha legacy send unwired"),
                     timeout=OP_TIMEOUT * 3,
                 )
         except asyncio.TimeoutError:
@@ -2246,7 +2219,7 @@ async def _drive_journey(
             msgs_a = hbody_a.get("messages") or hbody_a.get("events") or []
             history_joined_a = json.dumps(msgs_a)
         frames_joined_a = json.dumps(frames_a)
-        gate_visible_a = (
+        refused_a = (
             "not wired as sender" in history_joined_a.lower()
             or "not wired as sender" in frames_joined_a.lower()
             or "not wired as sender" in text_a.lower()
@@ -2260,8 +2233,8 @@ async def _drive_journey(
             f"frames: {[f.get('type') for f in frames_a]}; text={text_a!r}",
         )
         bugs.check(
-            "27b' B2: alpha send_message(ch1) blocked by send-edge gate",
-            gate_visible_a,
+            "27b': alpha send_message(ch1) is not refused",
+            not refused_a,
             f"history={history_joined_a[:600]!r}; "
             f"text={text_a!r}; "
             f"frame_types={[f.get('type') for f in frames_a]}",
@@ -2274,14 +2247,14 @@ async def _drive_journey(
         if rch_a.status_code == 200:
             body_a = rch_a.json()
             ch_history_a = body_a.get("history") or body_a.get("messages") or []
-        leaked_a = any(
-            "b2-legacy-should-be-blocked" in str(m.get("content", ""))
+        arrived_a = any(
+            "alpha speaks unwired" in str(m.get("content", ""))
             for m in ch_history_a
             if isinstance(m, dict)
         )
         bugs.check(
-            "27b' B2: unauthorized alpha legacy send_message did NOT broadcast on ch1",
-            not leaked_a,
+            "27b': alpha send_message without a wire reached ch1",
+            arrived_a,
             f"ch1 history: {ch_history_a!r}",
         )
 
@@ -2370,35 +2343,26 @@ async def _drive_journey(
                 f"cluster_entries={cluster_entries}; listings={ll!r}",
             )
 
-    # === 29b' B2 send-gate on unwired receiver after /connect ====
-    # User-reported bug: "multi node channel didn't block the
-    # creature to send message when the creature have NOT BEEN
-    # MOUNTED AS SENDER".  After step 29b the unified /connect
-    # wired alpha=SEND on ch1 and bravo=LISTEN on ch1.  Bravo has
-    # NO send-edge on ch1.  The standalone gate in
-    # tools_group_send.py:186-204 must fire when bravo's controller
-    # emits send_channel(ch1, …): the tool result must contain
-    # "not wired as sender" AND the broadcast must NOT reach ch1's
-    # history (no message containing b2-should-be-blocked).
-    async with bugs.step("29b' B2 send-gate fires when bravo unwired as sender"):
+    # === 29b'. The listener after /connect sends too ==============
+    # /connect wired alpha=SEND and bravo=LISTEN on ch1.  bravo has no send
+    # wire but is privileged, so its ``send_channel`` reaches ch1 on alpha's
+    # machine.
+    async with bugs.step("29b' send_channel of a privileged creature without a wire"):
         try:
             async with host.api_ws(
                 f"/ws/sessions/{graph_b}/creatures/{b_id}/chat"
             ) as ws_b:
                 text_b, frames_b = await asyncio.wait_for(
-                    _drain_chat(ws_b, "bravo send unauthorized"),
+                    _drain_chat(ws_b, "bravo send unwired"),
                     timeout=OP_TIMEOUT * 3,
                 )
         except asyncio.TimeoutError:
             bugs.record(
-                "29b' bravo chat hung while emitting unauthorized send_channel",
+                "29b' bravo chat hung while emitting send_channel",
                 "w2 inproc",
             )
             text_b, frames_b = "", []
         await asyncio.sleep(0.5)
-        # Behavior assert: bravo's conversation must carry the
-        # canonical gate error string ("not wired as sender") as
-        # tool result.  Pull bravo's history via the HTTP route.
         rh = await asyncio.wait_for(
             host.http.get(f"/api/sessions/{graph_b}/creatures/{b_id}/history"),
             timeout=OP_TIMEOUT,
@@ -2410,31 +2374,25 @@ async def _drive_journey(
             history_joined = json.dumps(msgs)
         # Frames may also carry the tool result; merge for the assert.
         frames_joined = json.dumps(frames_b)
-        gate_visible = (
+        refused = (
             "not wired as sender" in history_joined
             or "not wired as sender" in frames_joined
             or "not wired as sender" in text_b
         )
         # Sanity: bravo's LLM must have actually emitted the tool call.
-        # If no tool_* frame fired, the gate assert below would PASS
-        # trivially because nothing was attempted — that would mask the
-        # bug we're trying to surface.
         tool_emitted = any(str(f.get("type", "")).startswith("tool") for f in frames_b)
         bugs.check(
-            "B2 precondition: bravo emitted a send_channel tool call",
+            "29b' precondition: bravo emitted a send_channel tool call",
             tool_emitted,
             f"frames: {[f.get('type') for f in frames_b]}; text={text_b!r}",
         )
         bugs.check(
-            "B2: bravo send_channel(ch1) blocked by send-edge gate",
-            gate_visible,
+            "29b': bravo send_channel(ch1) is not refused",
+            not refused,
             f"history={history_joined[:600]!r}; "
             f"text={text_b!r}; "
             f"frame_types={[f.get('type') for f in frames_b]}",
         )
-        # Behavior assert: the broadcast must NOT have reached
-        # ch1's history.  If bravo's send slipped past the gate,
-        # the message body "b2-should-be-blocked" would appear.
         rch = await asyncio.wait_for(
             host.http.get(f"/api/sessions/topology/{graph_a}/channels/ch1"),
             timeout=OP_TIMEOUT,
@@ -2443,14 +2401,14 @@ async def _drive_journey(
         if rch.status_code == 200:
             body = rch.json()
             ch_history = body.get("history") or body.get("messages") or []
-        leaked = any(
-            "b2-should-be-blocked" in str(m.get("content", ""))
+        arrived = any(
+            "bravo speaks unwired" in str(m.get("content", ""))
             for m in ch_history
             if isinstance(m, dict)
         )
         bugs.check(
-            "B2: unauthorized bravo send did NOT broadcast on ch1",
-            not leaked,
+            "29b': bravo send_channel without a wire reached ch1 on w1",
+            arrived,
             f"ch1 history: {ch_history!r}",
         )
 

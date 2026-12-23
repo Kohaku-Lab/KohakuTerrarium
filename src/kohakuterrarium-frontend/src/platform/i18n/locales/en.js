@@ -411,7 +411,6 @@ export default {
   "settings.backends.name": "Provider name",
   "settings.backends.backendType": "Backend type",
   "settings.backends.baseUrl": "Base URL",
-  "settings.backends.deleteConfirm": "Delete this provider?",
   "settings.backends.providerName": "Provider identity",
   "settings.backends.providerNameHint":
     "The compatibility key that provider-native tools match against. Defaults to the provider name. Set to 'codex' to expose Codex-compatible tools on your own endpoint.",
@@ -1323,6 +1322,7 @@ export default {
   "shell.tab.closeLeft": "Close tabs to the left",
   "shell.tab.closeRight": "Close tabs to the right",
   "shell.tab.dashboardLocked": "The Dashboard tab cannot be closed",
+  "shell.tab.suffix.talk": "chat",
   "shell.tab.suffix.watch": "watch",
   "shell.tab.suffix.creature": "creature",
   "shell.tab.suffix.module": "module",
@@ -1393,8 +1393,11 @@ export default {
   "cluster.settings.disconnected": ({ node }) => `Disconnected ${node}`,
   "cluster.settings.block": "Block",
   "cluster.settings.blockConfirm": ({ node }) =>
-    `Block ${node}? It will not be able to rejoin until you unblock it.`,
+    `Block ${node}? Its machine cannot join again under any name until you unblock it.`,
   "cluster.settings.blocked": ({ node }) => `Blocked ${node}`,
+  "cluster.settings.isBlocked": "Blocked",
+  "cluster.settings.unblock": "Unblock",
+  "cluster.settings.unblocked": ({ node }) => `Unblocked ${node}`,
   "cluster.settings.spawnClient": "Spawn client…",
   "cluster.settings.rotateToken": "Rotate pairing token",
   "cluster.settings.rotateConfirm":

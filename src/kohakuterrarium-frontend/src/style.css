@@ -487,6 +487,14 @@ body {
     width: calc(100% - 32px) !important;
     max-width: 100vw !important;
   }
+  .el-message-box__btns .el-button {
+    min-height: 44px;
+  }
+}
+
+/* The page itself never scrolls, so a dialog takes no scrollbar's width off it. */
+body[class*="-parent--hidden"] {
+  width: 100% !important;
 }
 
 code,

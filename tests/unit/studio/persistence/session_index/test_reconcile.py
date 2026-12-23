@@ -541,6 +541,23 @@ class TestReconcile:
         assert report.total == 2
         assert idx.list().total == 2
 
+    def test_a_session_begun_in_a_channel_is_listed_by_what_was_said(
+        self, idx, session_dir
+    ):
+        heading = "[Channel 'design' from human, id ae2b5f]: "
+        path = _make_session(session_dir, "map", preview_text="")
+        with closing(SessionStore(path)) as store:
+            store.meta["summary"] = {"text": heading + "Morning", "source": "heuristic"}
+            store.save_conversation(
+                "alice", [{"role": "user", "content": f"{heading}Morning all."}]
+            )
+        reconcile(idx, session_dir, full=True)
+        (row,) = idx.list().rows
+        assert row["summary"] == "Morning"
+        assert row["preview"] == row["last_user"] == "Morning all."
+        assert idx.list(search="morning").total == 1
+        assert idx.list(search="ae2b5f").total == 0
+
     def test_incremental_skips_unchanged_files(self, idx, session_dir):
         _make_session(session_dir, "alice")
         reconcile(idx, session_dir, full=True)

@@ -38,19 +38,10 @@ def _parse_line(raw: str) -> dict[str, str]:
 async def _tail_file(path: Path, websocket: WebSocket) -> None:
     """Send recent context and then follow new log lines until disconnection.
 
-    A newly configured logger may not have created the file yet, so attachment waits
-    for up to ten seconds before reporting it missing.
+    The file is made at the first line of the process; until then nothing is sent.
     """
-    # Logger initialization may race the websocket attachment.
-    for _ in range(20):
-        if path.exists():
-            break
+    while not path.exists():
         await asyncio.sleep(0.5)
-    if not path.exists():
-        await websocket.send_json(
-            {"type": "error", "text": f"log file not found: {path}"}
-        )
-        return
 
     fh = open(path, "r", encoding="utf-8", errors="replace")
     try:

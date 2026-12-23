@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.turn.inbound import (
 )
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
+from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.controller.context import declare_message_origin
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
 from kohakuterrarium.core.event_inbox import (
@@ -315,6 +316,9 @@ class AgentEventLoopMixin:
                 self._turn_completion = None
             if not completion.done():
                 completion.set_result(None)
+        # A turn ends the same way for a stop and for the end of its consumer.
+        if cancellation_requested(asyncio.current_task()):
+            raise asyncio.CancelledError
         self._resolve_run(
             run,
             status="interrupted" if interrupted else "ok",

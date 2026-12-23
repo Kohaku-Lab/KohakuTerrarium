@@ -308,6 +308,22 @@ describe("useAttentionEffects", () => {
       wrapper.unmount()
     })
 
+    it("speaks the user's language for a tool approval", async () => {
+      const { toast, wrapper } = await mountWithShell({ enabled: true })
+
+      edgeState.listener({ ...gate, tool: "bash", subagent: "" })
+      await Promise.resolve()
+
+      const [title, , actions] = toast.mock.calls[0]
+      expect(title).toBe(i18n.t("chat.widget.allowTool", { tool: "bash", name: "" }))
+      expect(title).not.toBe(gate.prompt)
+      expect(actions).toEqual([
+        { id: "allow_once", label: i18n.t("touch.ask.allow", { tool: "bash" }) },
+        { id: "deny", label: i18n.t("touch.ask.deny", { tool: "bash" }) },
+      ])
+      wrapper.unmount()
+    })
+
     it("opens the prompt when the notification body is clicked or the reply cannot be sent", async () => {
       const { toast, wrapper } = await mountWithShell({ enabled: true })
 

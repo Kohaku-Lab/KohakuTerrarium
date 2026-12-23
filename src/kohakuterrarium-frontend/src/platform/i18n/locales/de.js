@@ -332,7 +332,6 @@ export default {
   "settings.backends.name": "Anbietername",
   "settings.backends.backendType": "Backend-Typ",
   "settings.backends.baseUrl": "Basis-URL",
-  "settings.backends.deleteConfirm": "Diesen Anbieter löschen?",
   "settings.backends.providerName": "Anbieterkennung",
   "settings.backends.providerNameHint":
     "Der Kompatibilitätsschlüssel, mit dem anbietereigene Werkzeuge abgeglichen werden. Standard ist der Anbietername. Mit „codex“ stehen Codex-kompatible Werkzeuge an deinem eigenen Endpunkt bereit.",
@@ -904,8 +903,11 @@ export default {
   "cluster.settings.disconnected": "{node} getrennt",
   "cluster.settings.block": "Sperren",
   "cluster.settings.blockConfirm":
-    "{node} sperren? Bis du die Sperre aufhebst, kann er nicht wieder beitreten.",
+    "{node} sperren? Bis du die Sperre aufhebst, kann der Rechner unter keinem Namen wieder beitreten.",
   "cluster.settings.blocked": "{node} gesperrt",
+  "cluster.settings.isBlocked": "Gesperrt",
+  "cluster.settings.unblock": "Entsperren",
+  "cluster.settings.unblocked": "{node} entsperrt",
   "cluster.settings.spawnClient": "Client starten…",
   "cluster.settings.rotateToken": "Kopplungs-Token erneuern",
   "cluster.settings.rotateConfirm":
@@ -1223,6 +1225,7 @@ export default {
   "shell.tab.closeRight": "Tabs rechts davon schließen",
   "shell.tab.moveToWindow": "In neues Fenster verschieben",
   "shell.tab.dashboardLocked": "Der Dashboard-Tab lässt sich nicht schließen",
+  "shell.tab.suffix.talk": "Chat",
   "shell.tab.suffix.watch": "Beobachten",
   "shell.tab.suffix.creature": "Kreatur",
   "shell.tab.suffix.module": "Modul",

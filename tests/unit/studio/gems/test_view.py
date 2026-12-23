@@ -2,12 +2,12 @@
 
 import pytest
 
-from kohakuterrarium.studio.gems.host.gem import ASKED
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
 from kohakuterrarium.studio.manage.record.work import WorkItem
 from kohakuterrarium.studio.gems.rhythm.plan import causes
-from kohakuterrarium.studio.gems.view import why
+from kohakuterrarium.studio.gems.talk.reasons import ASKED, CUT, trouble, why
+from kohakuterrarium.studio.gems.view import diary_entry
 
 DAY = 86400.0
 
@@ -32,3 +32,10 @@ def test_every_reason_of_the_plan_has_a_kind(chosen):
 def test_a_reason_nobody_knows_keeps_its_words():
     assert why(ASKED) == {"kind": "asked", "text": ""}
     assert why("something else") == {"kind": "other", "text": "something else"}
+
+
+def test_what_stopped_a_wake_is_told_as_its_kind():
+    entry = diary_entry({"reasons": [ASKED], "error": CUT})
+    assert entry["trouble"] == {"kind": "cut", "text": ""}
+    assert trouble("no model") == {"kind": "other", "text": "no model"}
+    assert trouble("") is None

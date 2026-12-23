@@ -95,10 +95,10 @@ remain independent of this selector.
 
 Shows the pages, documents, code and images a creature made, and what you put there with
 **Open in canvas**. See
-[What the canvas shows](chat-widgets.md#what-the-canvas-shows).
+[Canvas](canvas.md).
 
-Closing an entry with × is remembered in this browser for the session. When the creature publishes it
-again, it comes back.
+What you take off the list under **Also on the canvas** stays away in this browser for the session. When
+the creature publishes it again, it comes back. Pearls stay on the list.
 
 ## See also
 

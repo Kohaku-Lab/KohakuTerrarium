@@ -5,7 +5,7 @@
       <span class="text-xs font-medium text-amber">{{ t("chat.widget.confirm") }}</span>
       <span v-if="isResolved" class="text-[10px] text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="spec.prompt" class="text-sm py-2 px-1 font-medium">{{ spec.prompt }}</div>
+    <div v-if="words.prompt" class="text-sm py-2 px-1 font-medium" data-test="confirm-prompt">{{ words.prompt }}</div>
     <div v-if="spec.detail" class="mb-2">
       <pre ref="detailEl" class="ui-event-detail" tabindex="0" data-test="confirm-detail" @scroll.passive="measure">{{ spec.detail }}</pre>
       <div v-if="moreBelow" class="mt-1 px-1 flex items-center gap-1 text-[11px] text-amber-shadow dark:text-amber-light" data-test="confirm-detail-more"><span class="i-carbon-arrow-down" />{{ t("interaction.scrollAll") }}</div>
@@ -13,9 +13,9 @@
     <div v-if="spec.truncated" class="mb-2 px-1 text-xs text-coral" data-test="confirm-cut">{{ t("interaction.cut") }}</div>
     <div v-if="spec.cwd && !isResolved" class="mb-2 px-1 text-xs text-warm-500 break-words" data-test="confirm-cwd">{{ t("interaction.runsIn", { path: spec.cwd }) }}</div>
     <div v-if="!isResolved" class="flex gap-2 flex-wrap">
-      <el-button v-for="opt in spec.options || []" :key="opt.id" :type="confirmButtonType(opt.style)" :plain="opt.id !== (spec.default || '')" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
+      <el-button v-for="opt in words.options" :key="opt.id" :type="confirmButtonType(opt.style)" :plain="opt.id !== (spec.default || '')" @click="host.send(opt.id, {})">{{ opt.label || opt.id }}</el-button>
     </div>
-    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ optionLabel(spec.options, repliedActionId) }}</div>
+    <div v-else-if="repliedActionId" class="text-sm text-warm-500 italic px-1" data-test="ui-event-answer">→ {{ optionLabel(words.options, repliedActionId) }}</div>
   </div>
 </template>
 
@@ -24,6 +24,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { ElButton } from "element-plus"
 
 import { confirmButtonType, optionLabel, useResolution } from "./legacyShared.js"
+import { confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -34,6 +35,7 @@ const props = defineProps({
 const spec = computed(() => props.widget.spec || {})
 const { isResolved, resolvedLabel, repliedActionId } = useResolution(props)
 const { t } = useI18n()
+const words = computed(() => confirmWords(spec.value, t))
 
 // Whether part of the detail lies below the visible box.
 const detailEl = ref(null)

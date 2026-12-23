@@ -1,6 +1,6 @@
 ---
 title: Desktop app
-summary: The installed app (Windows and macOS) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
+summary: The installed app (Windows, macOS and Linux) and `kt app`: what each contains, how the local server is protected, the terminal command, and first-run approval.
 tags:
   - guides
   - desktop
@@ -15,11 +15,23 @@ between them.
 
 | | Installed app | `kt app` |
 |---|---|---|
-| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS) from the release page | `pip install kohakuterrarium` |
+| Get it | `.msi` / `.exe` (Windows), `.dmg` (macOS), `.AppImage` / `.deb` / `.rpm` (Linux) from the release page | `pip install kohakuterrarium` |
 | Window | Tauri (system webview) | pywebview |
 | Python | bundled with the app | your interpreter |
 | Updates | new releases install through the launcher's update flow, without reinstalling ([App update](app-update.md)) | `pip install -U` |
-| Platforms | Windows, macOS | Windows, macOS, Linux (best effort) |
+| Platforms | Windows, macOS on Apple silicon, Linux (x64, arm64) | Windows, macOS, Linux (best effort) |
+
+## Where to set it
+
+What only the desktop app has is set in its window, under Settings → **Desktop**:
+
+| To do | Settings → **Desktop** |
+|---|---|
+| Keep it running when the window is closed, start it at login | **Keep running in the tray**, **Start at login**, **Start in the tray** |
+| Bring it to the front with a key | **Summon shortcut** |
+| Use `kt` in a terminal | **Terminal command** |
+| Store API keys in the system keychain | **Keep API keys in the system keychain** |
+| Update the window, look at the backend | **App updates**, **Backend process**, **Diagnostics** |
 
 ## What the installed app contains
 

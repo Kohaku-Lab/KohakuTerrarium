@@ -360,7 +360,9 @@ export default defineComponent({
             "strong",
             message.triggerName === RESTARTED
               ? t("chat.row.serverRestarted")
-              : t("chat.row.triggeredBy", { name: message.content || "event" }),
+              : message.content
+                ? t("chat.row.triggeredBy", { name: message.content })
+                : t("chat.row.triggered"),
           ),
           renderer
             ? h(renderer.component, { event: message })
