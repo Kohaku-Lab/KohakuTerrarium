@@ -17,6 +17,7 @@ from kohakuterrarium.api.auth.models import (
     api_token_from_row,
     user_from_row,
 )
+from kohakuterrarium.api.auth.sessions import iso_last_use_due
 
 
 def _iso_now() -> str:
@@ -73,8 +74,9 @@ def get_token_user(conn: sqlite3.Connection, plaintext: str) -> User | None:
     # Usage telemetry must not invalidate an otherwise valid credential lookup.
     try:
         conn.execute(
-            "UPDATE api_tokens SET last_used_at = ? WHERE id = ?",
-            (_iso_now(), int(row["token_id"])),
+            "UPDATE api_tokens SET last_used_at = ? WHERE id = ? "
+            "AND (last_used_at IS NULL OR last_used_at < ?)",
+            (_iso_now(), int(row["token_id"]), iso_last_use_due()),
         )
         conn.commit()
     except sqlite3.Error:

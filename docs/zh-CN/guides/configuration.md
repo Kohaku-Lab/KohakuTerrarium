@@ -72,6 +72,7 @@ tools:
   - name: my_tool
     type: custom
     module: ./tools/my_tool.py
+    class: MyTool
 ```
 
 纯量会覆盖；`controller`/`input`/`output` 是浅层合并；列表会延伸、并依 `name` 去重。如果要取代整个列表而不是延伸：

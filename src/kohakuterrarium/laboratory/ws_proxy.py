@@ -57,6 +57,11 @@ class WSFrameSink:
     def stream_id(self) -> str:
         return self._stream_id
 
+    @property
+    def consumer(self) -> str:
+        """The node that opened the stream."""
+        return self._consumer
+
     def start(self) -> None:
         if self._pump is None:
             self._pump = asyncio.create_task(self._drain_outbox())
@@ -246,6 +251,9 @@ class WSProxyAdapter:
         sink = self._sinks.get(stream_id)
         if sink is None:
             raise KeyError(f"stream {stream_id!r} not active")
+        # A stream carries the rights of the node that opened it.
+        if msg.sender_node != sink.consumer:
+            raise ValueError(f"stream {stream_id!r} belongs to another node")
         await sink.inject_input(msg.body["frame"])
         return {"accepted": True}
 

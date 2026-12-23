@@ -89,7 +89,14 @@ class TestGetTokenUser:
             row = conn.execute(
                 "SELECT last_used_at FROM api_tokens WHERE id = ?", (token.id,)
             ).fetchone()
-        assert row["last_used_at"] is not None
+            assert row["last_used_at"] is not None
+            writes = conn.total_changes
+            get_token_user(conn, plaintext)
+            assert conn.total_changes == writes
+            conn.execute("UPDATE api_tokens SET last_used_at = '2020-01-01'")
+            get_token_user(conn, plaintext)
+            [token] = list_user_tokens(conn, alice.id)
+        assert token.last_used_at > "2020-01-02"
 
 
 class TestListUserTokens:

@@ -12,6 +12,8 @@
       <button type="button" class="shrink-0 w-4 h-4 project-more flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('lab.rail.projects.more')" data-test="project-more" @click.stop="openMenu(buttonMenuAnchor($event))"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
 
+    <WaitingLine v-if="!expanded" :asks="asks" class="max-w-full pl-8 pr-3 pb-1 text-[10px]" @pick="waiting.show" />
+
     <div v-if="expanded" class="ml-5 flex flex-col border-l border-warm-300 dark:border-warm-700 pb-1" data-test="project-sessions">
       <div v-if="entry?.error" class="pl-3 pr-3 py-1 text-[11px] text-coral" data-test="project-sessions-error">
         {{ t("lab.rail.projects.loadFailed") }}
@@ -46,9 +48,11 @@ import { ElMessageBox } from "element-plus"
 
 import InlineName from "@/components/common/InlineName.vue"
 import RailItem from "@/components/shell/RailItem.vue"
+import WaitingLine from "@/components/shell/WaitingLine.vue"
 import RailProjectSession from "@/components/shell/rail/RailProjectSession.vue"
 import { newHereBlocker, projectMenuItems } from "@/components/shell/rail/projectMenu"
 import { projectRowsFromCache, sessionDropAnchor, sessionSavedName } from "@/components/shell/rail/projectSessions"
+import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor, useFloatingMenu } from "@/composables/useFloatingMenu"
 import { useConversationsStore } from "@/stores/conversations"
 import { isRemoteProject, useProjectsStore } from "@/stores/projects"
@@ -88,6 +92,11 @@ useFloatingMenu({ backdropEl, menuEl, anchor: () => menuAt.value, onClose: () =>
 const expanded = computed(() => projects.isExpanded(props.project.id))
 const entry = computed(() => projects.sessions[props.project.id] || null)
 const sessionRows = computed(() => (expanded.value ? projectRowsFromCache(props.project.id, projects.sessions, conversations.rows) : []))
+const waiting = useWaiting()
+const asks = computed(() => {
+  const ids = new Set(conversations.liveRows.filter((row) => row.project?.id === props.project.id).map((row) => row.runtime_id))
+  return waiting.items.value.filter((item) => ids.has(item.sessionId))
+})
 const lineTarget = computed(() => {
   if (props.dropTarget?.zone !== "block") return props.dropTarget
   if (!expanded.value || !entry.value?.loaded || !props.blockSource) return { placement: "after" }

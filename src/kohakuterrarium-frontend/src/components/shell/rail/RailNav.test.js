@@ -33,6 +33,7 @@ describe("RailNav", () => {
     const w = mount(RailNav)
     expect(w.find('[data-test="new-dialog"]').exists()).toBe(false)
     await w.find('[data-test="rail-new-session"]').trigger("click")
+    await vi.dynamicImportSettled()
     expect(w.find('[data-test="new-dialog"]').exists()).toBe(true)
     await w.find('[data-test="new-dialog"]').trigger("click")
     expect(w.find('[data-test="new-dialog"]').exists()).toBe(false)

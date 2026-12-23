@@ -2,7 +2,7 @@ import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@/utils/wsUrl", () => ({ wsUrl: (path) => `ws://test${path}` }))
+vi.mock("@/utils/wsUrl", () => ({ openSocket: (path) => new WebSocket(`ws://test${path}`) }))
 
 import { useHostsStore } from "@/stores/hosts"
 
@@ -279,15 +279,16 @@ describe("a poller without the change feed", () => {
     expect(FakeSocket.all).toHaveLength(2)
   })
 
-  it("keeps the plain beat for a login the socket cannot speak for", async () => {
+  it("watches for a login on another host too", async () => {
     const hosts = useHostsStore()
     hosts.hosts = [{ id: "far", url: "https://far.test", userToken: "token" }]
     hosts.activeHostId = "far"
     const ask = vi.fn(async () => true)
     start("projects", ask)
-    await pass(BEAT * 20)
-    expect(ask).toHaveBeenCalledTimes(21)
-    expect(FakeSocket.all).toHaveLength(0)
+    await pass(0)
+    last().accept()
+    await pass(BEAT * 5)
+    expect(ask).toHaveBeenCalledTimes(2)
   })
 })
 

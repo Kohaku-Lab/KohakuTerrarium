@@ -57,7 +57,7 @@ import {
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 function encodeTarget(target) {
   return encodeURIComponent(target)
@@ -1081,13 +1081,9 @@ export const sessionAPI = {
     if (opts.model) params.set("model", opts.model)
     if (opts.dimensions) params.set("dimensions", String(opts.dimensions))
     if (opts.force) params.set("force", "true")
-    // Route via wsUrl so the active host's authority + token gets
-    // applied (was hardcoded to window.location.host before the
-    // host-picker work).
-    const url = wsUrl(
+    const ws = openSocket(
       `/ws/sessions/${encodeURIComponent(sessionName)}/memory/build?${params.toString()}`,
     )
-    const ws = new WebSocket(url)
     ws.onmessage = (e) => {
       try {
         opts.onFrame(JSON.parse(e.data))

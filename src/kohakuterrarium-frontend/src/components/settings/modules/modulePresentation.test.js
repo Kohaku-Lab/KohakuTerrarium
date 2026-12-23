@@ -87,7 +87,7 @@ describe("module settings translations", () => {
     ).toBe("拦截使用相同参数反复以相同方式失败的工具调用。")
     expect(
       moduleDescription({ type: "plugin", name: "ui.view", description: "English" }, tFor("zh-CN")),
-    ).toBe("允许代理提议视图更改，由用户决定是否应用。")
+    ).toBe("允许智能体提议视图更改，由用户决定是否应用。")
     expect(layout.fields.backend).toMatchObject({
       label: "Author's label",
       doc: "Author's help",

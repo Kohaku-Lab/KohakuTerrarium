@@ -38,6 +38,7 @@ import {
   mergeLocalCommandResults,
   registerLocalCommandResultContext,
   releaseLocalCommandResultContext,
+  runsAsCommand,
 } from "@/stores/chatCommandResults"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
@@ -58,7 +59,7 @@ import { ensureBuiltinWidgetRenderers } from "@/components/chat/widgets/builtin"
 import { legacyKindOf, widgetFromMessage } from "@/components/chat/widgets/widgetModel"
 import { helloRenderers, watchHelloRenderers } from "@/ext/widgets"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/utils/uiPrefs"
-import { wsUrl } from "@/utils/wsUrl"
+import { openSocket } from "@/utils/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
 // How often a held follow-up re-reads history to see whether its turn is still coming.
@@ -552,6 +553,13 @@ function _mergeMessageInPlace(oldMsg, freshMsg) {
   Object.assign(oldMsg, freshMsg)
 }
 
+/** The last row of the conversation itself; the answer to a command splits no reply. */
+function _lastTurnRow(rows) {
+  let at = rows.length - 1
+  while (at >= 0 && rows[at].role === "command_result") at -= 1
+  return rows[at]
+}
+
 /** Activities a history read replays into transcript rows. */
 const LOGGED_ACTIVITIES = new Set([
   "tool_start",
@@ -1036,6 +1044,12 @@ export function _prepareReplayEvents(events, branchView = null) {
 
 export function _replayEvents(messages, events, branchView = null, tab = "") {
   return _replayPreparedEvents(messages, _prepareReplayEvents(events, branchView), tab)
+}
+
+/** What an error row keeps of a turn that a plugin stopped. */
+function _stopFields(event) {
+  if (!event.stopped) return {}
+  return { stopped: true, ...(event.stop_parts ? { stopParts: event.stop_parts } : {}) }
 }
 
 function _errorOwnsResponse(rows, end, turnIndex, branchId) {
@@ -1658,7 +1672,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
             id: stableId("err_"),
             role: "error",
             errorType: evt.error_type || "Error",
-            ...(evt.stopped ? { stopped: true } : {}),
+            ..._stopFields(evt),
             content: evt.error || evt.detail || "Unknown error",
             timestamp: "",
             ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
@@ -1974,7 +1988,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           id: stableId("err_"),
           role: "error",
           errorType: evt.error_type || "Error",
-          ...(evt.stopped ? { stopped: true } : {}),
+          ..._stopFields(evt),
           content: evt.error || "",
           timestamp: "",
           ...(typeof evt.turn_index === "number" ? { turnIndex: evt.turn_index } : {}),
@@ -3255,20 +3269,12 @@ const _chatStoreOptions = {
       if (marked && marked.name.toLowerCase() === parsed.command) return marked
       const inventory = await this.loadCommandInventory(tab)
       const commands = inventory.commands || []
-      const command = commands.find(
-        (entry) =>
-          entry.name.toLowerCase() === "goal" &&
-          (entry.name.toLowerCase() === parsed.command ||
-            entry.aliases?.some((alias) => alias.toLowerCase() === parsed.command)),
+      const isCommand = commands.some((entry) =>
+        [entry.name, ...(entry.aliases || [])].some(
+          (name) => name.toLowerCase() === parsed.command,
+        ),
       )
-      if (command) return { type: "command", name: command.name }
-      const commandNamespace = new Set(
-        commands.flatMap((entry) => [
-          entry.name.toLowerCase(),
-          ...(entry.aliases || []).map((alias) => alias.toLowerCase()),
-        ]),
-      )
-      if (commandNamespace.has(parsed.command)) return null
+      if (isCommand) return { type: "command", name: parsed.command }
       const skill = inventory.skills?.find(
         (entry) =>
           entry.enabled && !entry.invocation_blocked && entry.name.toLowerCase() === parsed.command,
@@ -3286,11 +3292,7 @@ const _chatStoreOptions = {
         const tabInfo = this.tabs[tab]
         const target = this._slashTargetByTab[tab]
         delete this._slashTargetByTab[tab]
-        const isGoal =
-          slashCommand.command === "goal" &&
-          (!target ||
-            (target.type === "command" && target.name.toLowerCase() === slashCommand.command))
-        if (isGoal || slashCommand.command === "btw") {
+        if (runsAsCommand(slashCommand, target)) {
           const result = await terrariumAPI.executeCreatureCommand(
             this._instanceGraphId || this._instanceId,
             tabInfo?.creature || tab,
@@ -3428,7 +3430,7 @@ const _chatStoreOptions = {
       const target = this.tabs[0] || "root"
       this._openWs({
         generation,
-        url: wsUrl(`/ws/sessions/${terrariumId}/creatures/${target}/chat`),
+        path: `/ws/sessions/${terrariumId}/creatures/${target}/chat`,
         onOpen: () => {
           const socket = this._ws
           // Load history for the *active* tab first, then the WS-bound tab
@@ -3461,7 +3463,7 @@ const _chatStoreOptions = {
 
     /** Shared WS bootstrap: wires onmessage/onclose, handles generation
      *  checks, and schedules exponential-backoff reconnects. */
-    _openWs({ generation, url, onOpen, reconnect, autoReconnect = this._autoReconnect }) {
+    _openWs({ generation, path, onOpen, reconnect, autoReconnect = this._autoReconnect }) {
       // Always replace the buffer so history events are re-accumulated
       // on reconnect — the backend re-replays state on open.
       this._historyLoaded = false
@@ -3476,7 +3478,7 @@ const _chatStoreOptions = {
       }
 
       const previousWs = this._ws
-      const ws = markRaw(new WebSocket(url))
+      const ws = markRaw(openSocket(path))
       this._ws = ws
       if (previousWs && previousWs !== ws) previousWs.close()
       this.wsStatus = "reconnecting"
@@ -4709,6 +4711,11 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "command_result" || at === "command_error") {
+        this._showTypedCommandAnswer(source, data)
+        return
+      }
+
       if (at === "context_cleared") {
         msgs.push({
           id: "clear_" + Date.now(),
@@ -4726,7 +4733,7 @@ const _chatStoreOptions = {
           id: "err_" + Date.now(),
           role: "error",
           errorType,
-          ...(data.stopped ? { stopped: true } : {}),
+          ..._stopFields(data),
           content: errorMsg,
           isResponse: _errorOwnsResponse(msgs, msgs.length, data.turn_index, data.branch_id),
           timestamp: new Date().toISOString(),
@@ -6685,7 +6692,7 @@ const _chatStoreOptions = {
       // into one bubble.
       const msgs = this.messagesByTab[source]
       if (!msgs || !msgs.length) return
-      const last = msgs[msgs.length - 1]
+      const last = _lastTurnRow(msgs)
       if (!last || last.role !== "assistant") return
       last._streaming = false
       if (Array.isArray(last.parts)) {
@@ -6760,7 +6767,7 @@ const _chatStoreOptions = {
     },
 
     _ensureAssistantMsg(msgs) {
-      let last = msgs[msgs.length - 1]
+      let last = _lastTurnRow(msgs)
       if (!last || last.role !== "assistant" || !last._streaming) {
         last = {
           id: "m_" + Date.now(),
@@ -6844,7 +6851,7 @@ const _chatStoreOptions = {
       if (source) delete this._pendingBranchPathByTab[source]
       const msgs = this.messagesByTab[source]
       if (msgs) {
-        const last = msgs[msgs.length - 1]
+        const last = _lastTurnRow(msgs)
         if (last?._streaming) {
           last._streaming = false
           for (const p of last.parts || []) {
@@ -6977,6 +6984,23 @@ const _chatStoreOptions = {
       } else {
         delete this._pendingCommandResultContextsByTab[tabKey]
       }
+    },
+
+    /** Show the answer to a command that went over the chat, in place of the line sent. */
+    _showTypedCommandAnswer(tabKey, data) {
+      const command = data.command || ""
+      for (const rows of [this.queuedMessagesByTab[tabKey], this.messagesByTab[tabKey]]) {
+        const at = (rows || []).findIndex((row) => row.eventId && row.content === command)
+        if (at < 0) continue
+        rows.splice(at, 1)
+        break
+      }
+      const text = data.detail || ""
+      const response =
+        data.activity_type === "command_error"
+          ? { error: text }
+          : { output: text, data: data.data || null }
+      this.addCommandResult(tabKey, command, response, this.registerCommandResultContext(tabKey))
     },
 
     addCommandResult(tabKey, commandText, response, context = null) {

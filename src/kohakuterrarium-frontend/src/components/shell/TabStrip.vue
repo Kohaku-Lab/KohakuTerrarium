@@ -3,7 +3,7 @@
     <div class="flex items-center overflow-x-auto h-8 flex-1" @dragover.prevent="onStripDragOver" @drop.prevent="onStripDrop">
       <TabItem v-for="t in stripTabs" :key="t.id" :tab="t" :active="t.id === activeId" :group-id="groupId" @activate="tabs.activateTab(t.id)" @close="tabs.closeTab(t.id)" @drop="onDrop(t.id, $event)" />
     </div>
-    <button class="w-8 h-8 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/50 dark:hover:bg-warm-800/50 shrink-0" :title="'New tab menu'" @click="openMenu">
+    <button class="w-8 h-8 flex items-center justify-center text-warm-600 dark:text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 hover:bg-warm-200/50 dark:hover:bg-warm-800/50 shrink-0" :title="i18n.t('newTab.menu')" @click="openMenu">
       <span class="i-carbon-add text-sm" />
     </button>
     <NewTabMenu v-if="menuOpen" :group-id="groupId" @close="menuOpen = false" />
@@ -17,6 +17,7 @@ import TabItem from "@/components/shell/TabItem.vue"
 import NewTabMenu from "@/components/shell/NewTabMenu.vue"
 import { useTabsStore } from "@/stores/tabs"
 import { useSplitDrag } from "@/composables/useSplitDrag"
+import { useI18n } from "@/utils/i18n"
 
 // Optional ``groupId``: when set, the strip shows only that group's
 // tabs and reorders within it. When omitted, it operates on the global
@@ -25,6 +26,7 @@ const props = defineProps({
   groupId: { type: String, default: null },
 })
 
+const i18n = useI18n()
 const tabs = useTabsStore()
 const menuOpen = ref(false)
 const drag = useSplitDrag()

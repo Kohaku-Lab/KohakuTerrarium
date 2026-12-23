@@ -3,7 +3,7 @@
     <template #header>
       <div class="flex items-center gap-2">
         <div class="i-carbon-search text-warm-400" />
-        <input ref="inputEl" v-model="query" class="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-warm-700 dark:text-warm-300" placeholder="Type a command…  (> @ # /)" data-test="palette-input" @keydown="onKey" />
+        <input ref="inputEl" v-model="query" class="flex-1 min-w-0 bg-transparent border-none outline-none text-sm text-warm-700 dark:text-warm-300" :placeholder="t('palette.placeholder')" data-test="palette-input" @keydown="onKey" />
         <span class="text-[10px] text-warm-400 uppercase tracking-wider font-mono">
           {{ palette.parsed.prefix }}
         </span>
@@ -22,7 +22,7 @@
         </div>
         <span v-if="r.shortcut" class="text-[9px] font-mono text-warm-400 shrink-0">{{ r.shortcut }}</span>
       </button>
-      <div v-if="results.length === 0" class="text-warm-400 text-center py-6 italic">No matches</div>
+      <div v-if="results.length === 0" class="text-warm-400 text-center py-6 italic">{{ t("palette.noMatch") }}</div>
     </div>
   </el-dialog>
 </template>
