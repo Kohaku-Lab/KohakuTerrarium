@@ -127,6 +127,9 @@ class TestNodeProcessIntegration:
             url = f"/api/sessions/active/terrariums/{sid}/rename"
             assert client.post(url, json={"name": "Walk"}).status_code == 200
             assert get("/api/sessions/active")[0]["name"] == "Walk"
+            # The list of saved sessions does not take it for one that was cut off.
+            (saved_row,) = get("/api/sessions")["sessions"]
+            assert saved_row["stop_reason"] is None
 
             # A Gem lives there too.
             made = client.post("/api/gems", json={"name": "Ruby"})

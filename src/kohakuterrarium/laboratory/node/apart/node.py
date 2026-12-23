@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory._internal.transport.loopback import (
     LoopbackTransport,
 )
 from kohakuterrarium.laboratory.node.apart.keeper import (
+    STOPPED,
     AtWork,
     NodeKeeper,
     NodeStatus,
@@ -21,7 +22,7 @@ from kohakuterrarium.laboratory.node.apart.keeper import (
 from kohakuterrarium.laboratory.node.apart.order import FRESH, NodeOrder, Rights
 from kohakuterrarium.laboratory.node.directory import DirectoryEar
 from kohakuterrarium.laboratory.node.host import HostNode, OnJoin
-from kohakuterrarium.session.run_state import new_node_boot
+from kohakuterrarium.session.run_state import end_node_boot, new_node_boot
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
@@ -66,6 +67,7 @@ class ApartNode(HostNode):
         self._wanted: tuple[bool, Limits | None] | None = None
         self._telling: asyncio.Task | None = None
         self._token = ""
+        self._boot = ""
         self._door = NodeDoor(LoopbackTransport(), self._host_of)
         self.keeper = NodeKeeper(self.laboratory, self._order, at_work=at_work)
         self.keeper.on_change.append(self._state_changed)
@@ -80,13 +82,15 @@ class ApartNode(HostNode):
     def _order(self, why: str, left_out: tuple[str, ...]) -> NodeOrder:
         # A token of its own keeps a process of before from coming back.
         self._token = secrets.token_urlsafe(32)
+        end_node_boot(self._boot)
+        self._boot = new_node_boot()
         return replace(
             self._base,
             port=self._door.server.port,
             token=self._token,
             rights=self._rights,
             why=why,
-            boot_id=new_node_boot(),
+            boot_id=self._boot,
             brings_back=self._base.brings_back or why != FRESH,
             left_out=left_out,
             has_peers=self.has_workers(),
@@ -153,6 +157,8 @@ class ApartNode(HostNode):
         logger.info("node process", state=status.state, pid=status.pid)
         if status.exit_code is not None and status.pid is None:
             self.record.own_node_ended(self.service)
+        if status.state == STOPPED:
+            end_node_boot(self._boot)
 
     def _sessions_changed(self, _graph_ids: set[str]) -> None:
         """Hear the channels of teams again whose sessions here came back."""
