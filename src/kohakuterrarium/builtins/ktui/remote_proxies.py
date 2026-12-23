@@ -12,7 +12,9 @@ from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
+from uuid import uuid4
 
+from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
 from kohakuterrarium.builtins.ktui.remote_parts import (
@@ -189,13 +191,27 @@ class RemoteAgent:
         frame = {"type": "input", "content": content, "target": self.config.name}
         if pending_id:
             frame["event_id"] = pending_id
-        self.session.send_frame(frame)
+        away = absence_of(self.session.creatures.get(self.creature_id))
+        if away is None:
+            self.session.send_frame(frame)
+            return
+        # the socket reaches only who is there; the server keeps this one
+        body = {"content": content, "event_id": pending_id or uuid4().hex}
+        self.session.spawn(self._send_later(body, away.machine))
+
+    async def _send_later(self, body: dict[str, Any], machine: str) -> None:
+        if (await self.session.post(self._path("input"), body)).get("waiting"):
+            self.session.input_waits(machine)
 
     def interrupt(self, *, send_now: bool = False) -> None:
         body = {"send_now": True} if send_now else None
         self.session.spawn(self.session.post(self._path("interrupt"), body))
 
     def cancel_pending(self, pending_id: str) -> bool:
+        if absence_of(self.session.creatures.get(self.creature_id)) is not None:
+            path = self._path(f"input/{pending_id}")
+            self.session.spawn(self.session.delete(path))
+            return True
         self.session.send_frame({"type": "input_cancel", "event_id": pending_id})
         return True
 
@@ -403,6 +419,8 @@ class RemoteCreature:
         self.parent_creature_id = info.get("parent_creature_id")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
+        # set while its machine is away
+        self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
 

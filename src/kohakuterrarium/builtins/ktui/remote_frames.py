@@ -50,17 +50,19 @@ class FrameDispatch:
                 return creature
         return None
 
+    def input_waits(self, machine: str) -> None:
+        self.on_state(
+            "warning",
+            f"not on {machine} yet: the message arrives there once it is back",
+        )
+
     async def dispatch(self, frame: dict) -> None:
         kind = str(frame.get("type", ""))
         if kind == "channel_message":
             self._channel_message(frame)
             return
         if kind == "input_waits":
-            where = frame.get("machine", "")
-            self.on_state(
-                "warning",
-                f"not on {where} yet: the message arrives there once it is back",
-            )
+            self.input_waits(frame.get("machine", ""))
             return
         if kind == "error" and not frame.get("source"):
             self.on_state("error", str(frame.get("content", "")))
