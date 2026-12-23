@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from concurrent.futures import Future
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -127,24 +128,36 @@ class Life:
         return self.host.get("ruby")
 
     async def settled(self) -> None:
-        """Wait until nobody thinks and every Gem waits for a time."""
+        """Wait until nobody thinks, all is written and every Gem waits for a time."""
         begun = quiet_since = time.perf_counter()
         while time.perf_counter() < begun + 30:
+            written = self._written()
             await asyncio.sleep(0.005)
-            states = [
-                (c.turn_status() or {}).get("state")
+            states = {
+                c.creature_id: (c.turn_status() or {}).get("state")
                 for c in self.engine.list_creatures()
-            ]
-            busy = any(
-                g._wake_task is not None and "waiting" not in states
-                for g in self.host.living()
+            }
+            busy = "running" in states.values() or any(
+                gem._wake_task is not None and not self._asks(gem, states)
+                for gem in self.host.living()
             )
             calm = self.clock.waiters >= len(self.host.living())
-            if not calm or busy or "running" in states:
+            if not calm or busy or not all(future.done() for future in written):
                 quiet_since = time.perf_counter()
             elif time.perf_counter() >= quiet_since + QUIET_S:
                 return
         raise AssertionError(f"it does not settle: {states}")
+
+    def _written(self) -> list[Future]:
+        """One for every session file; done when all queued before it is written."""
+        stores = list(self.engine._session_stores.values())
+        return [s.submit(lambda: None) for s in stores if not s._closed]
+
+    @staticmethod
+    def _asks(gem: Any, states: dict[str, str]) -> bool:
+        """Whether the wake of that Gem waits for an answer."""
+        creature = gem.session.creature
+        return creature is not None and states.get(creature.creature_id) == "waiting"
 
     async def pass_time(self, seconds: float) -> None:
         await self.clock.advance(seconds, self.settled)
