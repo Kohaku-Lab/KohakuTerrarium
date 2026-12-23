@@ -28,7 +28,7 @@ from kohakuterrarium.llm.catalog_endpoints import (
 )
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.dialect import validate_api_dialect
-from kohakuterrarium.llm.profiles.api_keys import KT_DIR, PROVIDER_KEY_MAP
+from kohakuterrarium.llm.profiles.api_keys import PROVIDER_KEY_MAP
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     package_backend,
@@ -43,7 +43,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 # Preserve the display constant while live I/O resolves the current config root.
-PROFILES_PATH = KT_DIR / "llm_profiles.yaml"
 _SCHEMA_VERSION = 3
 _REPLACE_ATTEMPTS = 6
 _snapshot: ContextVar[tuple[dict[str, Any], bool] | None] = ContextVar(

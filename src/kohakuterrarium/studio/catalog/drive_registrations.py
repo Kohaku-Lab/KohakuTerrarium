@@ -2,8 +2,8 @@
 
 Aggregates built-in and package-declared Drive registrations into read-only
 catalog payloads. Discovery remains import-free so merely listing available
-registrations cannot execute package code; explicit validation or instantiation
-crosses the import boundary.
+registrations cannot execute package code; instantiation crosses the import
+boundary.
 
 Collision invariants:
 
@@ -53,7 +53,7 @@ def installed_descriptors() -> list[DriveRegistrationDescriptor]:
 
     Duplicate names are ambiguous and therefore fail the catalog. Malformed
     individual entries are logged and skipped so one package cannot hide every
-    valid registration; explicit validation reports implementation load errors.
+    valid registration; the status list reports implementation load errors.
     """
     out: list[DriveRegistrationDescriptor] = []
     seen: dict[str, str] = {}
@@ -120,44 +120,11 @@ def list_drive_registrations() -> list[dict]:
     return entries
 
 
-def get_drive_registration(name: str) -> dict | None:
-    """The catalog DTO for one registration by ``name``, or ``None``."""
-    for entry in list_drive_registrations():
-        if entry["name"] == name:
-            return entry
-    return None
-
-
-def validate_drive_registration(name: str) -> dict | None:
-    """Explicitly import one registration and report whether it loads.
-
-    Catalog discovery stays import-free; this validation call is the deliberate
-    boundary where package implementation code may execute. Unknown names return
-    ``None``.
-    """
-    for d in builtin_descriptors():
-        if d.name == name:
-            dto = _to_dto(d, conflict=False, conflict_reason=None)
-            dto.update(loaded=True, error=None)
-            return dto
-    for d in installed_descriptors():
-        if d.name == name:
-            dto = _to_dto(d, conflict=False, conflict_reason=None)
-            try:
-                registration = _resolve_installed(d)
-            except DriveError as exc:
-                dto.update(loaded=False, error=str(exc))
-                return dto
-            dto.update(loaded=True, error=None, kind=registration.kind)
-            return dto
-    return None
-
-
 def _resolve_installed(descriptor: DriveRegistrationDescriptor) -> DriveRegistration:
     """Make the owning package importable before resolving its implementation.
 
     Installed package roots need not already be on ``sys.path`` because discovery
-    is import-free. Validation and enablement must establish that path before the
+    is import-free. Enablement must establish that path before the
     descriptor's module can be imported.
     """
     if descriptor.source_package:
@@ -243,10 +210,8 @@ def _to_dto(
 
 __all__ = [
     "builtin_descriptors",
-    "get_drive_registration",
     "installed_descriptors",
     "instantiate_registration",
     "list_drive_registrations",
     "list_drive_registrations_status",
-    "validate_drive_registration",
 ]
