@@ -93,11 +93,14 @@ class FullScreen:
         await Pilot(self._app).press(*keys)
 
     async def click(self, label: str) -> None:
-        """Click the tab or button of the screen in front that carries ``label``."""
+        """Click the tab or button of the screen in front that carries ``label``.
+
+        A control that has no place on the screen yet cannot be clicked.
+        """
 
         def found() -> list[Tab | Button]:
             controls = self._app.screen.query("Tab, Button")
-            return [one for one in controls if label in str(one.label)]
+            return [one for one in controls if label in str(one.label) and one.region]
 
         try:
             [control, *_] = await wait_until(found, timeout=WAIT, what=label)
