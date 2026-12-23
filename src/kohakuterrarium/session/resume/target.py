@@ -50,6 +50,17 @@ def current_file(path: str | Path) -> Path:
     return max(readable or candidates)[2]
 
 
+def was_deleted(path: Path) -> bool:
+    """Whether nothing is left of the session at ``path``, in a folder that is there."""
+    return path.parent.is_dir() and not archive_family(path)
+
+
+def _continued_at(marker: Any, folder: Path) -> list[Path]:
+    """The files that ``marker``, of a session in ``folder``, says continue it."""
+    targets = marker.get("targets") if isinstance(marker, Mapping) else None
+    return [folder / target["path"] for target in targets or () if target.get("path")]
+
+
 def _highest_file(path: Path) -> Path:
     """The file of the newest format this version reads, by the names alone."""
     known = [
@@ -65,14 +76,16 @@ def resolve_resume_path(
 ) -> Path:
     """Follow explicit merge successors without changing historical lookups.
 
-    A missing, unfinished, or ambiguous successor never falls back to the
-    retired file. API callers supply their authorized session directory.
+    An unreadable, unfinished, or ambiguous successor never falls back to the
+    retired file; when the successor was deleted, the last file before it is a
+    session of its own again. API callers supply their authorized session directory.
     """
     current = Path(path).expanduser()
     root = Path(session_dir).expanduser().resolve() if session_dir is not None else None
     seen: set[Path] = set()
     expected_identity: str | None = None
     required_agents: set[str] = set()
+    last: Path | None = None
     for _ in range(64):
         if root is not None and not current.resolve().is_relative_to(root):
             raise SessionNotResumableError(
@@ -91,8 +104,10 @@ def resolve_resume_path(
             raise SessionNotResumableError("Resume successor chain contains a cycle")
         seen.add(current)
         if not current.is_file():
-            if len(seen) == 1:
+            if last is None:
                 raise FileNotFoundError(f"Session is missing: {current}")
+            if was_deleted(current):
+                return last
             raise SessionNotResumableError(f"Resume successor is missing: {current}")
         with SessionReadView(current) as view:
             meta = {
@@ -160,13 +175,23 @@ def resolve_resume_path(
         required_agents.update(names)
         expected_identity = identity
         next_path = Path(target["path"])
+        last = current
         current = next_path if next_path.is_absolute() else current.parent / next_path
     raise SessionNotResumableError("Resume successor chain is too long")
 
 
 def reject_retired_writer(store: Any) -> None:
-    """Revalidate retirement after acquiring a live resume's writer lock."""
-    if store.meta.get(SUCCESSOR_KEY) is not None:
+    """Revalidate retirement after acquiring a live resume's writer lock.
+
+    A store whose successor was deleted is a session of its own from here on.
+    """
+    marker = store.meta.get(SUCCESSOR_KEY)
+    if marker is None:
+        return
+    following = _continued_at(marker, Path(store.path).parent)
+    if following and all(was_deleted(path) for path in following):
+        store.meta.pop(SUCCESSOR_KEY, None)
+    else:
         raise SessionNotResumableError(
             "Session was superseded during resume; retry using its current successor"
         )
