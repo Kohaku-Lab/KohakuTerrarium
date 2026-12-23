@@ -69,7 +69,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
-| `memory` | dict | `{}` | no | `memory.embedding.{provider,model}`. See [Memory](#memory). |
+| `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
 | `spawn` | dict | `{}` | no | How far the creatures this one spawns may grow: `generations`, `total`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
@@ -423,7 +423,7 @@ channels (e.g. a Discord webhook).
 | `module` | str | (none) | For `custom`/`package` output modules. |
 | `class` | str | (none) | Class to instantiate. YAML key is `class`; the loader stores it on the `class_name` dataclass attribute. |
 | `options` | dict | `{}` | Module-specific options. |
-| `controller_direct` | bool | `true` | Route controller text through the default output. |
+| `controller_direct` | bool | — | No effect. An older config with `false` loads with a warning; the text goes to the default output. |
 | `named_outputs` | dict[str, OutputConfigItem] | `{}` | Named side outputs. Each item has the same shape as the default. |
 
 ### Tools
@@ -477,6 +477,7 @@ tools:
 | `can_modify` | bool | `false` | Whether the sub-agent can perform mutating operations. |
 | `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
 | `output_to`, `output_module` | str | — | No effect. An older config that sets them loads with a warning; the result goes to the parent. |
+| `return_as_context` | bool | `false` | No effect. An older config with `true` loads with a warning; the result always goes to the parent. |
 | Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. Put them directly on the entry, not under a nested YAML `options:` block. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
@@ -666,10 +667,10 @@ Shorthand: a bare string is treated as a package-resolved plugin name.
 Plugins may also add controller commands and termination voters at runtime;
 those are Python-level extension points, not YAML fields on the creature.
 
-### Memory
+### History search
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # or sentence-transformer, api
     model: "@best"            # preset alias or HuggingFace path
@@ -680,6 +681,10 @@ Provider options:
 - `model2vec` (default, no torch dependency).
 - `sentence-transformer` (torch-based, higher quality).
 
+`embedding` under `memory:` is the former place of this block and is read the
+same way; `history:` wins where one config gives both, and a creature's own
+config wins over its base in either place.
+
 Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
 `@multilingual`, `@multilingual-best`, `@science`, `@nomic`, `@gemma`.
 
@@ -689,7 +694,7 @@ Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
 unified rule set for every field:
 
 - **Scalars**: child overrides.
-- **Dicts** (`controller`, `input`, `output`, `memory`, `compact`, …):
+- **Dicts** (`controller`, `input`, `output`, `history`, `compact`, …):
   shallow merge; child keys override at the top level.
 - **Identity-keyed lists** (`tools`, `subagents`, `plugins`,
   `mcp_servers`, `triggers`): union by `name`. On name collision

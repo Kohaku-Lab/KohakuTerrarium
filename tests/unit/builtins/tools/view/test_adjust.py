@@ -12,7 +12,7 @@ import pytest
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.modules.output.widgets import service as widgets_mod
 from kohakuterrarium.modules.tool.base import ToolContext
-from kohakuterrarium.studio.attach.widget_frames import handle_widget_msg
+from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
 from kohakuterrarium.builtins.tools.view.adjust import (
     DEFAULT_TIMEOUT_S,
     LIST_WAIT_S,

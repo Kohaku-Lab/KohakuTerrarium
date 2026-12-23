@@ -21,10 +21,11 @@ from kohakuterrarium.llm.message import (
     normalize_content_parts,
 )
 from kohakuterrarium.core.conversation.locator import is_user_turn_message
-from kohakuterrarium.core.conversation.model_notes import (
-    MODEL_NOTES_KEY,
-    notes_after_drop,
-    render_model_notes,
+from kohakuterrarium.core.conversation.slips import (
+    SLIPS_KEY,
+    loaded_metadata,
+    render_slips,
+    slips_after_drop,
 )
 from kohakuterrarium.core.conversation.sanitize import (  # noqa: F401
     _is_empty_content,
@@ -233,7 +234,7 @@ class Conversation:
         *,
         preserve_pending_tail: bool = False,
         include_metadata: bool = False,
-        model_notes: bool = False,
+        slips: bool = False,
     ) -> list[dict[str, Any]]:
         """Return provider message dictionaries with valid native tool pairs.
 
@@ -241,14 +242,14 @@ class Conversation:
         persistence; provider generation rejects unanswered trailing calls.
         ``include_metadata`` is for session snapshots only; provider calls leave
         it disabled so internal message identity never reaches the wire.
-        ``model_notes`` is for provider calls only; it puts the notes a message
+        ``slips`` is for provider calls only; it puts the slips a message
         carries into its text.
         """
         messages = normalize_tool_names(messages_to_dicts(self._messages))
-        if model_notes:
+        if slips:
             for msg, serialized in zip(self._messages, messages):
-                serialized["content"] = render_model_notes(
-                    serialized["content"], msg.metadata.get(MODEL_NOTES_KEY)
+                serialized["content"] = render_slips(
+                    serialized["content"], msg.metadata.get(SLIPS_KEY)
                 )
         if include_metadata:
             for msg, serialized in zip(self._messages, messages):
@@ -455,11 +456,11 @@ class Conversation:
 
     def _serialize_metadata(self, msg: Message) -> dict[str, Any]:
         """Message metadata that fits the parts ``_serialize_content`` keeps."""
-        notes = msg.metadata.get(MODEL_NOTES_KEY)
-        if not notes or not isinstance(msg.content, list):
+        slips = msg.metadata.get(SLIPS_KEY)
+        if not slips or not isinstance(msg.content, list):
             return msg.metadata
         kept = [isinstance(part, (TextPart, ImagePart)) for part in msg.content]
-        return {**msg.metadata, MODEL_NOTES_KEY: notes_after_drop(notes, kept)}
+        return {**msg.metadata, SLIPS_KEY: slips_after_drop(slips, kept)}
 
     def _deserialize_content(self, content: Any) -> MessageContent:
         """Deserialize message content from JSON.
@@ -546,7 +547,7 @@ class Conversation:
                 tool_calls=msg_data.get("tool_calls"),
                 extra_fields=extras,
             )
-            msg.metadata = msg_data.get("metadata", {})
+            msg.metadata = loaded_metadata(msg_data.get("metadata"))
             conv._messages.append(msg)
 
         if "metadata" in data:

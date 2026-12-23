@@ -16,6 +16,7 @@ from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
+from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
 from kohakuterrarium.terrarium.multi_node.routing import bind_home
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -389,9 +390,11 @@ async def resume_cluster(
                 service,
                 new_sid,
                 {
-                    "name": new_meta.get("terrarium_name")
-                    or new_meta.get("session_id")
-                    or new_sid,
+                    "name": name_in_meta(
+                        new_meta,
+                        original_sid,
+                        creatures=worker_creatures_by_member.get(original_sid, []),
+                    ),
                     "config_path": new_meta.get("config_path", ""),
                     "pwd": new_meta.get("pwd", ""),
                     "on_node": node,
@@ -452,7 +455,11 @@ async def resume_cluster(
         ) from exc
 
     primary_new_sid, primary_meta, _ = resumed[primary_member.sid]
-    name = primary_meta.get("terrarium_name") or session_name
+    name = name_in_meta(
+        primary_meta,
+        session_name,
+        creatures=worker_creatures_by_member.get(primary_member.sid, []),
+    )
     creatures_payload: list[dict] = [
         {**creature, "home_node": primary_member.on_node}
         for creature in worker_creatures_by_member.get(primary_member.sid, [])

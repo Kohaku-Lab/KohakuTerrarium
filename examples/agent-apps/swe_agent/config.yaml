@@ -12,4 +12,3 @@ input:
 
 output:
   type: tui
-  controller_direct: true

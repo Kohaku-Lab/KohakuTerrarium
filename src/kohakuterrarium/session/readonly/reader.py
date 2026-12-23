@@ -7,13 +7,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.core.conversation.model_notes import without_model_notes
+from kohakuterrarium.core.conversation.slips import without_slips
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     select_live_event_ids,
 )
-from kohakuterrarium.session.memory.index import SearchResult, SessionMemory
-from kohakuterrarium.session.memory.source_events import sourced_events
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.results import SearchResult
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
@@ -83,7 +83,7 @@ class SessionReader:
     def conversation(self, agent: str | None = None) -> list[dict[str, Any]]:
         """The final conversation snapshot (OpenAI message dicts)."""
         name = agent or (self.agents[0] if self.agents else "")
-        return without_model_notes(self._store.load_conversation(name) or [])
+        return without_slips(self._store.load_conversation(name) or [])
 
     def channel_messages(self, channel: str) -> list[dict[str, Any]]:
         """Message history of one terrarium channel."""
@@ -140,22 +140,23 @@ class SessionReader:
     ) -> list[SearchResult]:
         """Full-text (or vector, if indexed) search over the session.
 
-        Sessions without an existing memory index return no hits; call
-        :meth:`index` first for ad-hoc keyword search.
+        Sessions without an existing index return no hits; call :meth:`index`
+        first for ad-hoc keyword search. An index of an earlier layout is
+        built again first.
         """
-        memory = SessionMemory(str(self._path), store=self._store)
+        history = HistoryIndex(str(self._path), store=self._store)
         try:
-            return memory.search(query, mode=mode, k=k, agent=agent)
+            if history.outdated:
+                for name in self.agents:
+                    history.update(name)
+            return history.search(query, mode=mode, k=k, agent=agent)
         finally:
-            memory.close()
+            history.close()
 
     def index(self) -> int:
         """Index this session's events for :meth:`search` (FTS only)."""
-        memory = SessionMemory(str(self._path), store=self._store)
+        history = HistoryIndex(str(self._path), store=self._store)
         try:
-            total = 0
-            for name in self.agents:
-                total += memory.index_events(name, sourced_events(self._store, name))
-            return total
+            return sum(history.update(name) for name in self.agents)
         finally:
-            memory.close()
+            history.close()

@@ -25,7 +25,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
 )
 from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.studio.setup.approvals import gate_defaults
-from kohakuterrarium.studio.sessions.find import (
+from kohakuterrarium.studio.node.find import (
     find_creature,  # noqa: F401 — re-export for external callers
 )
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
@@ -67,11 +67,6 @@ logger = get_logger(__name__)
 
 # Session metadata and stores are scoped to the runtime anchor so independent
 # engines or services in one process cannot share bookkeeping.
-
-# Preserve private aliases used by compatibility callers and tests.
-_cluster_groups = cluster_fold.cluster_groups
-_sid_to_primary = cluster_fold.sid_to_primary
-_fold_session_listings = cluster_fold.fold_session_listings
 
 
 def _fold_session_creatures(service, primary_sid, *, live_creatures=None):
@@ -773,13 +768,6 @@ def rename_session(service: "TerrariumService", session_id: str, name: str) -> S
         raise KeyError(f"session {session_id!r} not found")
     meta["name"] = name
     return get_session(service, session_id)
-
-
-def _persist_cluster_members_to_mirror(service, session_id):
-    """Thin delegator — see ``cluster_fold.persist_cluster_members_to_mirror``."""
-    cluster_fold.persist_cluster_members_to_mirror(
-        service, session_id, Path(_session_dir()) / "mirror"
-    )
 
 
 async def stop_session(service: "TerrariumService", session_id: str) -> None:

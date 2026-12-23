@@ -59,7 +59,7 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
-| `memory` | dict | `{}` | 否 | `memory.embedding.{provider,model}`。见 [记忆](#记忆)。 |
+| `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding.{provider,model}`。见 [历史搜索](#历史搜索)。 |
 | `spawn` | dict | `{}` | 否 | 这只 Creature 生成的 Creature 可以长多大：`generations`、`total`。见 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每只Creature的回合输出自动路由。见 [输出接线](#输出接线)。 |
 
@@ -183,7 +183,7 @@ Dict 字段：`{type, module?, class?, options?, ...型别专属 key}`。
 | `module` | str | （无） | `custom`/`package` 输出模块用。 |
 | `class` | str | （无） | 要 instantiate 的类别。YAML key 是 `class`；loader 会把它存在 dataclass 的 `class_name` 属性上。 |
 | `options` | dict | `{}` | 模组专属选项。 |
-| `controller_direct` | bool | `true` | 把控制器文本通过默认输出送出。 |
+| `controller_direct` | bool | — | 没有作用。旧配置中写 `false` 仍可加载，会记录一条警告；文本送到默认输出。 |
 | `named_outputs` | dict[str, OutputConfigItem] | `{}` | Named 侧输出。每个 item 结构跟默认相同。 |
 
 ### 工具
@@ -227,6 +227,7 @@ tools:
 | `can_modify` | bool | `false` | 子代理能不能做会改东西的操作。 |
 | `interactive` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告，子代理按普通子代理运行。 |
 | `output_to`、`output_module` | str | — | 没有作用。设置了它们的旧配置仍可加载，会记录一条警告；结果交给父 Creature。 |
+| `return_as_context` | bool | `false` | 没有作用。旧配置中写 `true` 仍可加载，会记录一条警告；结果总是交给父 Creature。 |
 | `options` | dict | `{}` | 子代理专属选项。 |
 
 简写：裸字符串会被视为内置子代理名称：
@@ -366,10 +367,10 @@ output_wiring:
 
 简写：裸字符串会被解析为套件中的插件名。
 
-### 记忆
+### 历史搜索
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # 或 sentence-transformer、api
     model: "@best"            # preset 别名或 HuggingFace 路径
@@ -380,6 +381,8 @@ Provider 选项：
 - `model2vec` (默认，不用 torch)。
 - `sentence-transformer` (torch，质量较高)。
 
+写在 `memory:` 下的 `embedding` 是这个区块的旧位置，读法相同；同一个配置两处都写时以 `history:` 为准；无论写在哪一处，creature 自己的配置都优先于它继承的配置。
+
 Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`、`@nomic`、`@gemma`。
 
 ### 继承规则
@@ -387,7 +390,7 @@ Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`
 `base_config` 走前面路径解析规则。合并用一套规则套在所有字段上：
 
 - **标量**：子层覆盖。
-- **Dict** (`controller`、`input`、`output`、`memory`、`compact`…)：浅层合并；子层 key 在顶层覆盖父层。
+- **Dict** (`controller`、`input`、`output`、`history`、`compact`…)：浅层合并；子层 key 在顶层覆盖父层。
 - **以 identity 为 key 的 list ** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 联集。撞名时 ** 子层胜出** 并原地替换 base 条目 (保留 base 顺序)。没 `name` 的项目会串接。
 - **其他 list**：子层替换父层。
 - **Prompt 档**：`system_prompt_file` 沿继承链串接；行内 `system_prompt` 最后附上。

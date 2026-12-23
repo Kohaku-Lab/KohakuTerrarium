@@ -19,8 +19,9 @@ const dotClass = computed(() => {
     case "running":
     case "processing":
       return "bg-aquamarine"
-    case "idle":
     case "done":
+      return "bg-sage"
+    case "idle":
       return "bg-amber"
     case "error":
       return "bg-coral"

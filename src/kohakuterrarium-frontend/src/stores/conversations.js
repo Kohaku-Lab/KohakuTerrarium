@@ -19,6 +19,8 @@ export const useConversationsStore = defineStore("conversations", {
   state: () => ({
     rows: [],
     loading: false,
+    // Whether this server has been asked once, with or without an answer.
+    asked: false,
     _pollInterval: null,
     _subscribers: 0,
     _inflightFetch: null,
@@ -96,6 +98,7 @@ export const useConversationsStore = defineStore("conversations", {
         } finally {
           if (this._inflightFetch === task) {
             this._inflightFetch = null
+            this.asked = true
             if (!this._queuedFetch) this.loading = false
           }
         }
@@ -152,6 +155,7 @@ export const useConversationsStore = defineStore("conversations", {
         this._hostScope = hostScope
       } else if (this._hostScope !== hostScope) {
         this._invalidateFetches({ clearRows: true })
+        this.asked = false
         this._hostScope = hostScope
       }
       return hostScope

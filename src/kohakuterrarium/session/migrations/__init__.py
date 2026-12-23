@@ -45,17 +45,6 @@ def _strip_version_suffix(path: Path) -> Path:
     return path.with_name(path.name[: match.start()])
 
 
-def _version_from_suffix(path: Path) -> int | None:
-    """Parse an integer version from a ``.vN`` suffix, or return ``None``."""
-    match = _VERSION_SUFFIX_RE.search(path.name)
-    if match is None:
-        return None
-    try:
-        return int(match.group(1))
-    except ValueError:
-        return None
-
-
 def path_for_version(base_path: str | Path, version: int) -> Path:
     """Return the on-disk path for a specific format version.
 

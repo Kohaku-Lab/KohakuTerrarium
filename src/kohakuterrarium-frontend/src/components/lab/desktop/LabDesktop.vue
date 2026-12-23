@@ -20,6 +20,7 @@
         <span v-else-if="!loading">{{ t("lab.nothingRunning") }}</span>
       </div>
       <span class="flex-1" />
+      <button v-if="sessions.length && view !== 'graph'" type="button" class="h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="previews ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="previews" :title="t('lab.previews.hint')" data-test="lab-previews" @click="togglePreviews"><span class="i-carbon-thumbnail-preview" />{{ t("lab.previews") }}</button>
       <button type="button" class="h-8 px-2.5 rounded-lg border text-xs flex items-center gap-1.5" :class="view === 'graph' ? 'border-iolite/50 bg-iolite/10 text-iolite dark:text-iolite-light' : 'kt-v2-edge kt-v2-panel text-warm-700 dark:text-warm-200 hover:border-iolite/50'" :aria-pressed="view === 'graph'" :title="t('lab.graphAll.hint')" data-test="lab-graph-all" @click="toggleGraph"><span class="i-carbon-network-3" />{{ t("lab.graphAll") }}</button>
       <button type="button" class="h-8 px-3 rounded-lg text-xs font-medium bg-iolite text-white hover:bg-iolite-shadow flex items-center gap-1.5" data-test="lab-new" @click="$emit('new', null)"><span class="i-carbon-add-large" />{{ t("lab.new.title") }}</button>
     </header>
@@ -33,7 +34,7 @@
           </h2>
           <div ref="benchEl" class="flex-1 min-h-0 overflow-y-auto" data-test="lab-bench">
             <div class="grid content-start items-start" :style="{ gap: `${TILE.gap}px`, gridTemplateColumns: `repeat(auto-fill, minmax(${TILE.minWidth}px, 1fr))` }">
-              <LabSessionTile v-for="s in sessions" :key="s.id" :session="s" :active="active.has(s.id)" :digest="digests[s.id] || null" :level="level" @focus="focusedId = $event" @open="actions.openChat" @menu="menu = $event" />
+              <LabSessionTile v-for="(s, i) in sessions" :key="s.id" :session="s" :active="active.has(s.id)" :digest="digests[s.id] || null" :graph-height="previews ? heights[i] : 0" :scroller="benchEl" @focus="focusedId = $event" @open="actions.openChat" @menu="menu = $event" />
             </div>
           </div>
         </template>
@@ -64,15 +65,17 @@ import LabRestoreBanner from "@/components/lab/LabRestoreBanner.vue"
 import LabFocus from "@/components/lab/desktop/LabFocus.vue"
 import LabRecentPanel from "@/components/lab/desktop/LabRecentPanel.vue"
 import LabSessionTile from "@/components/lab/desktop/LabSessionTile.vue"
-import { TILE, tileLevel } from "@/components/lab/model/labSessions"
+import { TILE, graphHeights, tileColumns } from "@/components/lab/model/labSessions"
 import LabEmptyHero from "@/components/lab/shared/LabEmptyHero.vue"
 import { useI18n } from "@/utils/i18n"
+import { readLocalPref, writeLocalPref } from "@/utils/uiPrefs"
 
 /**
  * The lab on a desktop, one screen with no page scroll: counts, Graph of
- * everything and New session on top; running sessions as tiles, at the
- * richest level that fits the region, beside the Recent panel. A tile opens
- * its session's live graph in place; Esc or ← comes back.
+ * everything and New session on top; running sessions as tiles, in a region
+ * that scrolls, beside the Recent panel. The Previews button turns the tiles'
+ * graphs on or off, whatever the number of sessions. A tile opens its
+ * session's live graph in place; Esc or ← comes back.
  */
 const props = defineProps({
   bench: { type: Object, required: true },
@@ -82,6 +85,9 @@ const props = defineProps({
 defineEmits(["new"])
 
 const VIEW_KEY = "kt.lab.view"
+const PREVIEWS_KEY = "kt.lab.previews"
+/** Windows lower than this start without previews. */
+const LOW_WINDOW = 560
 const { t } = useI18n()
 const live = props.bench.live
 const sessions = computed(() => props.bench.sessions.value)
@@ -91,13 +97,14 @@ const totals = computed(() => props.bench.totals.value)
 const loading = computed(() => props.bench.loading.value)
 
 const benchEl = ref(null)
-const benchSize = ref({ w: 0, h: 0 })
+const benchWidth = ref(0)
 const focusedId = ref(null)
 const menu = ref(null)
 const view = ref(readView())
+const previews = ref(readPreviews())
 let observer = null
 
-const level = computed(() => tileLevel(sessions.value.length, benchSize.value.w, benchSize.value.h))
+const heights = computed(() => graphHeights(sessions.value, tileColumns(benchWidth.value)))
 const focused = computed(() => sessions.value.find((s) => s.id === focusedId.value) || null)
 const menuSession = computed(() => (menu.value ? sessions.value.find((s) => s.id === menu.value.id) || null : null))
 const menuItems = computed(() => [
@@ -114,6 +121,16 @@ function readView() {
   } catch {
     return "bench"
   }
+}
+
+function readPreviews() {
+  const saved = readLocalPref(PREVIEWS_KEY)
+  return saved ? saved === "on" : window.innerHeight >= LOW_WINDOW
+}
+
+function togglePreviews() {
+  previews.value = !previews.value
+  writeLocalPref(PREVIEWS_KEY, previews.value ? "on" : "off")
 }
 
 function toggleGraph() {
@@ -145,7 +162,7 @@ function observe(el) {
   observer?.disconnect()
   if (!el || typeof ResizeObserver === "undefined") return
   observer = new ResizeObserver(([entry]) => {
-    benchSize.value = { w: entry.contentRect.width, h: entry.contentRect.height }
+    benchWidth.value = entry.contentRect.width
   })
   observer.observe(el)
 }

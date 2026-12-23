@@ -11,6 +11,7 @@ import time
 
 import pytest
 
+import kohakuterrarium.session.resume.async_flow as async_flow_mod
 import kohakuterrarium.session.resume.resume as resume_mod
 import kohakuterrarium.session.resume.branch as resume_branch_mod
 from kohakuterrarium.bootstrap import agent_init as _agent_init
@@ -26,7 +27,7 @@ from kohakuterrarium.core.conversation.conversation import Conversation
 from kohakuterrarium.core.events import create_tool_complete_event
 from kohakuterrarium.core.conversation.continuation import persist_branch_view
 from kohakuterrarium.core.conversation.elide import ELISION_MARKER, TOOL_FEEDBACK_KIND
-from kohakuterrarium.core.conversation.model_notes import WORKING_NOTE
+from kohakuterrarium.core.conversation.slips import WORKING_SLIP
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.session.resume.branch import (
     snapshot_mismatches_branch,
@@ -3197,9 +3198,7 @@ class TestResumeAgent:
         finally:
             store.close()
 
-        import kohakuterrarium.session.resume.resume as resume_mod
-
-        real_open = resume_mod._open_store_with_migration
+        real_open = async_flow_mod._open_store_with_migration
         writer_calls = []
 
         def tracking_open(session_path, *, writer_lock=False):
@@ -3207,7 +3206,7 @@ class TestResumeAgent:
                 writer_calls.append(str(session_path))
             return real_open(session_path, writer_lock=writer_lock)
 
-        monkeypatch.setattr(resume_mod, "_open_store_with_migration", tracking_open)
+        monkeypatch.setattr(async_flow_mod, "_open_store_with_migration", tracking_open)
         with pytest.raises(
             SessionNotResumableError, match="Choose a replacement directory"
         ):
@@ -3310,8 +3309,6 @@ class TestResumeAgent:
         # with no config_path/snapshot) must close it, releasing the
         # writer lock — otherwise the .kohakutr can never be re-opened by
         # a fresh writer (and on Windows the file itself can't be removed).
-        import kohakuterrarium.session.resume.resume as resume_mod
-
         path = tmp_path / "sess.kohakutr.v2"
         s = SessionStore(str(path))
         try:
@@ -3323,14 +3320,14 @@ class TestResumeAgent:
         # GC-collected before the assertion (that would release the OS
         # lock and mask the bug).
         opened = {}
-        real_open = resume_mod._open_store_with_migration
+        real_open = async_flow_mod._open_store_with_migration
 
         def _capture_open(p, **kw):
             store = real_open(p, **kw)
             opened["store"] = store
             return store
 
-        monkeypatch.setattr(resume_mod, "_open_store_with_migration", _capture_open)
+        monkeypatch.setattr(async_flow_mod, "_open_store_with_migration", _capture_open)
         with pytest.raises(ValueError, match="no config_path"):
             resume_agent(path)
         # The store was closed → its writer lock released.
@@ -3603,10 +3600,22 @@ class TestDetectSessionTypeDefensive:
             store.close()
 
 
-class TestResumedMessageNotes:
+def _with_key(value, old, new):
+    """``value`` with every dictionary key ``old`` renamed to ``new``."""
+    if isinstance(value, dict):
+        return {
+            new if key == old else key: _with_key(item, old, new)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_with_key(item, old, new) for item in value]
+    return value
+
+
+class TestResumedMessageSlips:
     """What a resumed agent shows the model for messages folded while working."""
 
-    WORKING_VIEW = WORKING_NOTE + "\n\nTASK B\n\nTASK C"
+    WORKING_VIEW = WORKING_SLIP + "\n\nTASK B\n\nTASK C"
 
     async def _record(self, tmp_path):
         """Fold two messages into a turn, close the session, return the last request."""
@@ -3655,13 +3664,43 @@ class TestResumedMessageNotes:
         folded = next(
             content
             for content in user_contents(before)
-            if isinstance(content, str) and content.startswith(WORKING_NOTE)
+            if isinstance(content, str) and content.startswith(WORKING_SLIP)
         )
         assert folded.startswith(self.WORKING_VIEW)
-        assert folded.count(WORKING_NOTE) == 1
+        assert folded.count(WORKING_SLIP) == 1
         assert "[User message" not in folded
         assert after[1 : len(before)] == before[1:]
         assert user_contents(after)[-1] == "NEXT"
+
+    def _save_with_the_old_key(self, path):
+        records = "queued:branch_snapshots"
+        store = SessionStore(path)
+        try:
+            latest, saved = store.conversation["queued"], store.state[records]
+            assert "'slips'" in repr(latest) and "'slips'" in repr(saved)
+            assert "'model_notes'" not in repr([latest, saved])
+            store.conversation["queued"] = _with_key(latest, "slips", "model_notes")
+            store.state[records] = _with_key(saved, "slips", "model_notes")
+        finally:
+            store.close()
+
+    async def test_a_session_saved_with_the_old_key_reads_the_same(self, tmp_path):
+        path, before = await self._record(tmp_path)
+        self._save_with_the_old_key(path)
+        after = await self._next_request(path)
+        assert after[1 : len(before)] == before[1:]
+
+        self._save_with_the_old_key(path)
+        llm = ScriptedLLM(["again"])
+        agent, store = resume_agent(path, llm=llm)
+        try:
+            await agent.start()
+            view = {1: 1, 2: 1}
+            await agent.regenerate_last_response(turn_index=2, branch_view=view)
+            assert llm.call_log[0] == after
+        finally:
+            await agent.stop()
+            store.close()
 
     async def test_event_replay_restores_what_the_user_typed(self, tmp_path):
         path, _ = await self._record(tmp_path)
@@ -3677,5 +3716,5 @@ class TestResumedMessageNotes:
             "TASK A",
             "TASK B\n\nTASK C",
         ]
-        assert WORKING_NOTE not in repr(after)
+        assert WORKING_SLIP not in repr(after)
         assert "[User message" not in repr(after)

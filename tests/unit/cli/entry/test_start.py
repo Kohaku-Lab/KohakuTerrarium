@@ -39,6 +39,7 @@ def test_kt_alone_opens_the_terminal_ui(opened, monkeypatch, capsys):
 @pytest.mark.parametrize("main", [cli.main, _main.main])
 def test_a_script_or_a_pipe_gets_the_help(opened, monkeypatch, capsys, piped, main):
     monkeypatch.setattr(start, "in_terminal", command.in_terminal)
+    monkeypatch.setenv("NO_COLOR", "1")
     for name in ("stdin", "stdout"):
         tty = name != piped
         monkeypatch.setattr(f"sys.{name}.isatty", lambda tty=tty: tty, raising=False)

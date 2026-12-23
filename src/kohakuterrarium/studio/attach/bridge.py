@@ -1,0 +1,91 @@
+"""Join a client's websocket with a stream that runs on a node."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from fastapi import WebSocket
+
+from kohakuterrarium.studio.node import operations
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
+from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+operations.load()
+
+# Close code of a connection whose node went away; clients connect again.
+NODE_LOST_CLOSE_CODE = 1012
+
+
+# Turns a frame of the node into the one the client gets, or drops it.
+ShowFrame = Callable[[dict[str, Any]], Awaitable[dict[str, Any] | None]]
+
+
+async def refuse_client(websocket: WebSocket, **reason: Any) -> None:
+    """Send an ``error`` frame with ``reason`` and close; the client may have left."""
+    try:
+        await websocket.send_json({"type": "error", **reason})
+        await websocket.close()
+    except Exception as exc:
+        logger.debug("the client left before the refusal", error=str(exc))
+
+
+async def bridge_stream(
+    websocket: WebSocket, stream: NodeStream, *, show: ShowFrame | None = None
+) -> None:
+    """Pass frames both ways until the client leaves or the stream ends.
+
+    A stream that ends closes the websocket; with the node lost, the close code
+    says so.
+    """
+    outgoing = asyncio.create_task(_send_frames(websocket, stream, show))
+    incoming = asyncio.create_task(_receive_frames(websocket, stream))
+    try:
+        await asyncio.wait({outgoing, incoming}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        outgoing.cancel()
+        incoming.cancel()
+        try:
+            await asyncio.wait({outgoing, incoming})
+        finally:
+            await stream.aclose()
+    if not incoming.cancelled() and (left := incoming.exception()) is not None:
+        if isinstance(left, NodeLostError):
+            await websocket.close(NODE_LOST_CLOSE_CODE, "node lost")
+            return
+        raise left
+    failure = None if outgoing.cancelled() else outgoing.exception()
+    if isinstance(failure, NodeLostError):
+        await websocket.close(NODE_LOST_CLOSE_CODE, "node lost")
+    elif failure is not None:
+        raise failure
+    else:
+        await websocket.close()
+
+
+async def _receive_frames(websocket: WebSocket, stream: NodeStream) -> None:
+    while True:
+        await stream.send(await websocket.receive_json())
+
+
+async def _send_frames(
+    websocket: WebSocket, stream: NodeStream, show: ShowFrame | None
+) -> None:
+    async for frame in stream:
+        if show is not None and (frame := await show(frame)) is None:
+            continue
+        try:
+            await websocket.send_json(frame)
+        except (TypeError, ValueError) as exc:
+            # A frame that is not JSON must not end the connection.
+            logger.warning(
+                "frame not sent to the client",
+                frame_type=frame.get("type"),
+                error=str(exc),
+                exc_info=True,
+            )
+
+
+__all__ = ["NODE_LOST_CLOSE_CODE", "bridge_stream", "refuse_client"]

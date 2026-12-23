@@ -39,9 +39,8 @@ sink 可以不只一个。Creature可以同时输出到 stdout、串流到 TTS�
 持有一组这类模块（一个预设输出，以及任意数量的 `named_outputs`），
 并把事件扇出出去。
 
-`controller_direct: true`（预设值）表示控制器的文字串流会直接流向预设输出。
-`controller_direct: false` 则允许你在中间插入处理器（rewriter、安全过滤器、
-摘要器）。
+控制器的文字串流会流向预设输出。若要在途中改写文字（rewriter、安全过滤器、
+摘要器），请把自订模块设为预设输出。
 
 ## 我们怎么实现它
 
@@ -64,7 +63,7 @@ sink 可以不只一个。Creature可以同时输出到 stdout、串流到 TTS�
 
 - **依用途分流 sink**。 把给用户看的回答送到 stdout，把除错笔记送到
   写档的 `logs` named output，把最终产物送到 Discord webhook。
-- **后处理文字**。 配置 `controller_direct: false`，再加上一个自订输出，
+- **后处理文字**。 把自订模块设为预设输出，
   在控制器文字抵达用户之前先清理、翻译或加上浮水印。
 - **与传输层无关的代码**。 同一个 Creature可以跑在 CLI、web 或桌面环境，
   因为输出层已把传输抽象化了。

@@ -8,7 +8,7 @@ defineProps({ state: { type: String, required: true } })
 
 const MARKS = {
   running: "i-carbon-circle-dash animate-spin text-aquamarine",
-  done: "i-carbon-checkmark text-warm-500",
+  done: "i-carbon-checkmark text-sage",
   error: "i-carbon-warning-alt text-coral",
   stopped: "i-carbon-stop-outline text-warm-500",
 }

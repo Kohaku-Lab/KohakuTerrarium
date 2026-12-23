@@ -16,6 +16,7 @@ vi.mock("@/utils/pageVersion/unsavedWork", () => ({
   reloadAnyway: vi.fn(),
 }))
 
+import LoadingPart from "./LoadingPart.vue"
 import MissingPart from "./MissingPart.vue"
 import UpdateBar from "./UpdateBar.vue"
 import { dismissUpdate } from "@/utils/pageVersion/pageVersion"
@@ -97,5 +98,16 @@ describe("a part that could not load", () => {
     expect(w.text()).toContain("changed files")
     await press(w, "missing-part-reload")
     expect(reloadAnyway).toHaveBeenCalledTimes(1)
+  })
+
+  it("needs no store, as a chart outside the app has none", async () => {
+    setActivePinia(undefined)
+    w = mount(LoadingPart)
+    expect(w.attributes("aria-label")).toMatch(/^Loading/)
+    w.unmount()
+    unsavedKinds.mockReturnValue(["files"])
+    w = mount(MissingPart)
+    await press(w, "missing-part-reload")
+    expect(w.text()).toContain("changed files")
   })
 })

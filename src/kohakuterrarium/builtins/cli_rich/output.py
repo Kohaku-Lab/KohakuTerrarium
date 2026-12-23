@@ -20,14 +20,6 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-def _make_label(job_id: str, name: str) -> str:
-    """Build display name for a tool/sub-agent block."""
-    if not job_id:
-        return name
-    short = job_id.rsplit("_", 1)[-1][:6] if "_" in job_id else job_id[:6]
-    return f"{name}[{short}]"
-
-
 class RichCLIOutput(BaseOutputModule):
     """Output module that routes agent events into RichCLIApp."""
 

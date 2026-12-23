@@ -431,9 +431,10 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 
 - Response：`{"session_name", "target", "meta", "messages", "events"}`。
 
-### `GET /api/sessions/{session_name}/memory/search`
+### `GET /api/sessions/{session_name}/search`
 
 在已存会话上跑 FTS5 / semantic / hybrid 搜索。
+旧路径 `/api/sessions/{session_name}/memory/search` 仍可使用。
 
 Query 参数：
 
@@ -443,6 +444,8 @@ Query 参数：
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | 搜索模式。 |
 | `k` | int | `10` | 最多回几笔。 |
 | `agent` | str | （无） | 依代理过滤。 |
+| `type` | str，可重复 | （无） | 只要这些类型的事件：`user`、`text`、`tool_call`、`tool_result`、`trigger`、`channel`、`subagent`。其他值返回 `400`。 |
+| `tool` | str | （无） | 只要这个工具的调用与结果。 |
 
 Response：`{"session_name", "query", "mode", "k", "count", "results"}`。每笔 result：`{content, round, block, agent, block_type, score, ts, tool_name, channel}`。
 

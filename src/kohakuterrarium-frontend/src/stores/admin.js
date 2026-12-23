@@ -104,7 +104,7 @@ export const useAdminStore = defineStore("admin", {
     async rotateHostToken() {
       const res = await authApi.rotateHostToken()
       const hosts = useHostsStore()
-      if (hosts.activeHostId) hosts.updateHost(hosts.activeHostId, { token: res.token })
+      hosts.updateHost(hosts.activeHostId, { token: res.token })
       await this.fetchTokenStatus()
       return res
     },
@@ -112,7 +112,7 @@ export const useAdminStore = defineStore("admin", {
     async rotateAdminToken() {
       const res = await authApi.rotateAdminToken()
       const hosts = useHostsStore()
-      if (hosts.activeHostId) hosts.updateHost(hosts.activeHostId, { adminToken: res.token })
+      hosts.updateHost(hosts.activeHostId, { adminToken: res.token })
       await this.fetchTokenStatus()
       return res
     },

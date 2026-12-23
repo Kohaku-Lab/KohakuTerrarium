@@ -38,7 +38,7 @@ Send each proposal as a structured message:
 
 ## Learning from Feedback
 
-- Use `search_memory` to recall patterns across experiments
+- Use `search_history` to recall patterns across experiments
 - When an experiment fails, understand WHY before proposing alternatives
 - Never propose the same change twice
 - If a direction has failed 2-3 times, try a fundamentally different approach

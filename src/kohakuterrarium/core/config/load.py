@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.errors import ConfigError, ConfigNotFoundError
+from kohakuterrarium.core.config.history import move_former_embedding
 from kohakuterrarium.core.config.merge import (
     merge_configs as _merge_configs,
     _merge_identity_list as _merge_identity_list,
@@ -158,6 +159,7 @@ def _load_base_config_data(base_path: Path) -> dict[str, Any] | None:
 
     raw = _load_config_file(config_file)
     data = _interpolate_env_vars(raw)
+    move_former_embedding(data)
 
     if "base_config" in data and data["base_config"]:
         grandparent_path = _resolve_base_config_path(data["base_config"], base_path)
@@ -254,7 +256,7 @@ def _parse_output_config(data: dict[str, Any] | None) -> OutputConfig:
         type=data.get("type", "stdout"),
         module=data.get("module"),
         class_name=data.get("class"),
-        controller_direct=data.get("controller_direct", True),
+        controller_direct=data.get("controller_direct"),
         options={k: v for k, v in data.items() if k not in reserved},
         named_outputs=named_outputs,
     )
@@ -513,6 +515,7 @@ def _construct_agent_config(
         mcp_servers=list(config_data.get("mcp_servers") or []),
         plugins=list(config_data.get("plugins") or []),
         memory=dict(config_data.get("memory") or {}),
+        history=dict(config_data.get("history") or {}),
         output_wiring=parse_wiring_list(config_data.get("output_wiring")),
         skills=list(config_data.get("skills") or []),
         disable_provider_tools=list(config_data.get("disable_provider_tools") or []),
@@ -643,6 +646,7 @@ def build_agent_config(
         config_data.setdefault("name", "agent")
         agent_path = Path.cwd()
     config_data = _interpolate_env_vars(config_data)
+    move_former_embedding(config_data)
     config_data = _resolve_inheritance(config_data, agent_path)
     config_data = _merge_global_mcp_servers(config_data)
     package_config_refs = _package_config_refs(config_data, agent_path)

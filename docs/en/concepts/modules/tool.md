@@ -136,7 +136,7 @@ Built-in tools include shell (`bash`), Python (`python`), file ops
 (`read`, `write`, `edit`, `multi_edit`), search (`glob`, `grep`,
 `tree`), web (`web_fetch`, `web_search`), communication
 (`send_message`), memory (`scratchpad`,
-`search_memory`), introspection (`info`, `stop_task`), provider-native
+`search_history`), introspection (`info`, `stop_task`), provider-native
 media (`image_gen` with a Codex login), and graph management
 (`group_add_node`, `group_channel`, `group_wire`, …; registered on every
 creature of a terrarium).

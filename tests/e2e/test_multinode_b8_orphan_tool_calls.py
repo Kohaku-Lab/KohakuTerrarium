@@ -227,7 +227,7 @@ class TestMultinodeB8OrphanToolCalls:
 
                     # --- Half 1b: WS stream carried both lifecycle frames
                     # Typed-mirror frames have ``type`` == activity_type
-                    # (see ``studio/attach/_event_stream.py:_emit_typed_mirror``).
+                    # (see ``studio/node/attach/event_stream.py:_emit_typed_mirror``).
                     tool_start_frames = [
                         f for f in frames if f.get("type") == "tool_start"
                     ]

@@ -152,7 +152,7 @@ kt embedding ~/.kohakuterrarium/sessions/<name>.kohakutr
 kt search <name> "auth bug"
 ```
 
-完整教学请见[记忆指南](memory.md)。
+完整教学请见[历史搜索指南](history-search.md)。
 
 ## 8. 开启 Web UI 或桌面应用程式
 
