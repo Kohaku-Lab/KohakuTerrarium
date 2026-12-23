@@ -228,12 +228,23 @@ test('the front page and the menu lead to the build page', async () => {
 test('the website lists every page of the docs, and the settings of the docs alone hold nothing of the website', () => {
   const listed = (items) => items.flatMap((item) => (item.items ? listed(item.items) : [item.file || item]))
   for (const code of LANGUAGES) {
-    const here = new Set(listed(config.locales[code].sidebar))
+    const moved = config.redirects.map(([from]) => from.replace(`/${code}/docs/`, '') + '.md')
+    const here = new Set([...listed(config.locales[code].sidebar), ...moved])
     assert.deepEqual(listed(docs.locales[code].sidebar).filter((file) => !here.has(file)), [], code)
     assert.equal(docs.locales[code].site.nav, undefined)
   }
   assert.equal(docs.pages, undefined)
   assert.equal(docs.redirects, undefined)
+})
+
+test('every page of the docs says which version it describes, and leads to the docs of the release', async () => {
+  for (const code of LANGUAGES) {
+    for (const name of [`${code}/docs.html`, `${code}/docs/guides/getting-started.html`]) {
+      const line = pick(await read(name), /class="site-notice"[^>]*>([\s\S]*?)<\/p>/)
+      assert.match(line, /3\.0/, name)
+      assert.ok(line.includes(`href="https://github.com/Kohaku-Lab/KohakuTerrarium/tree/v${release.version}/docs/${code}"`), name)
+    }
+  }
 })
 
 test('a shared link brings a picture in the language of the page', async () => {

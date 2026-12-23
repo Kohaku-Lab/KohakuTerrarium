@@ -1,6 +1,8 @@
 /** Finds the place for what a creature says. */
 const GAP = 12
 const EDGE = 6
+/** What it costs to stand elsewhere than above the speaker: less than covering a name, more than covering a line. */
+const ASIDE = 18
 
 /** What a bubble must not cover: `[left, top, right, bottom, weight]`. */
 function taken(world, speaker) {
@@ -53,7 +55,7 @@ export function bestSpot(world, id, w, h) {
       const [x, y] = [n.tx + dx, n.ty + dy]
       const out = Math.max(0, EDGE - x) + Math.max(0, x + w + EDGE - world.w) + Math.max(0, -world.headroom - y) + Math.max(0, y + h - world.h)
       const covered = boxes.reduce((sum, [l, t, right, b, weight]) => (x < right && x + w > l && y < b && y + h > t ? sum + weight : sum), 0)
-      const cost = out * 10 + covered + rank * 0.5 + Math.abs(k - 0.5)
+      const cost = out * 10 + covered + rank * ASIDE + Math.abs(k - 0.5)
       if (!best || cost < best.cost) best = { cost, side, dx, dy, tail: size * k }
     }
   }

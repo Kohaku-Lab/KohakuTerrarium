@@ -11,7 +11,7 @@ const narrow = (host) => host.clientWidth < 900
 /** The living graph: plays the story, and lets the visitor take over. */
 export function hero(stage, bar, hands, legend) {
   let tall = narrow(stage)
-  const radius = () => (tall ? Math.min(40, Math.max(29, stage.clientWidth / 18)) : Math.min(50, stage.clientHeight / 9.2, stage.clientWidth / 24))
+  const radius = () => (tall ? Math.min(40, Math.max(29, stage.clientWidth / 18)) : Math.min(54, stage.clientHeight / 5.9, stage.clientWidth / 25))
   const level = () => (tall ? LEVEL.tall : LEVEL.wide)
   let turn = null
   const world = new World(stage, { r: radius(), level: level(), words: STATES, groupName: jarName, onTap: (id) => turn.tap(id) })

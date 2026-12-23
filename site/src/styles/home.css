@@ -43,9 +43,14 @@
 
 .hero .stage {
   max-width: 88rem;
-  height: clamp(390px, calc(100svh - 490px), 480px);
+  height: clamp(300px, calc(100svh - 570px), 350px);
   margin-inline: auto;
   overflow: visible;
+}
+
+/* The visitor's own jars need room below the first row. */
+.hero .stage.own {
+  height: 480px;
 }
 
 /* Two products, for one system at a time. */
@@ -384,7 +389,7 @@
 }
 
 .shelf .stage {
-  height: 600px;
+  height: 420px;
   border-radius: inherit;
 }
 
@@ -807,8 +812,13 @@
 }
 
 @media (max-width: 899px) {
-  .hero .stage {
-    height: 690px;
+  .hero .stage,
+  .hero .stage.own {
+    height: 640px;
+  }
+
+  .shelf .stage {
+    height: 540px;
   }
 
   .teams.live {
@@ -872,10 +882,6 @@
   .shelf .show {
     margin-inline: calc(-1 * var(--gap));
     border-radius: 0;
-  }
-
-  .shelf .stage {
-    height: 540px;
   }
 
   .birth .stage > .playing {

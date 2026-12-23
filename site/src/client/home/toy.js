@@ -38,9 +38,15 @@ export function toy(world, player, hands, story, legend) {
     player.free = on
   }
 
+  const room = () => {
+    world.host.classList.toggle('own', on)
+    world.size()
+  }
+
   function enter() {
     on = true
     player.pause()
+    room()
     world.reset()
     count = 0
     show()
@@ -55,6 +61,7 @@ export function toy(world, player, hands, story, legend) {
     if (!on) return
     on = false
     pick(null)
+    room()
     show()
   }
 

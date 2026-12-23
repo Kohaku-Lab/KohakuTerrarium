@@ -4,6 +4,7 @@
 
 import { existsSync } from "node:fs"
 import docs from "../docs/docs.config.js"
+import release from "./src/data/release.json" with { type: "json" }
 
 // ---------------------------------------------------------------------------
 // Sidebar: one tree for every locale. A group is [label key, ...entries]; a
@@ -66,6 +67,8 @@ const pages = [
       "guides/mcp.md",
       "guides/mcp-server.md",
       "guides/external-creatures.md",
+      "guides/symbionts.md",
+      "guides/gems.md",
       "guides/packages.md",
     ],
     [
@@ -229,6 +232,18 @@ const menus = {
   "zh-CN": ["可以养什么", "自己盖", "下载", "文档"],
 }
 
+/** The line above every page of the docs, until the version they describe is released. */
+const notices = {
+  en: ["These docs describe the coming KohakuTerrarium 3.0.", `Docs of ${release.version}`],
+  "zh-TW": ["這份文件說明即將推出的 KohakuTerrarium 3.0。", `${release.version} 的文件`],
+  "zh-CN": ["这份文档说明即将推出的 KohakuTerrarium 3.0。", `${release.version} 的文档`],
+}
+
+function notice(locale) {
+  const [text, link] = notices[locale]
+  return { text, link: { text: link, href: `https://github.com/Kohaku-Lab/KohakuTerrarium/tree/v${release.version}/docs/${locale}` } }
+}
+
 function around(locale, settings) {
   return {
     ...settings,
@@ -237,6 +252,7 @@ function around(locale, settings) {
       ...brand,
       image: `./src/assets/cards/home-${locale}.png`,
       nav: nav(menus[locale]),
+      notice: notice(locale),
     },
     sidebar: sidebar(locale),
   }
