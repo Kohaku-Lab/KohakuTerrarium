@@ -69,8 +69,8 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
-| `memory` | dict | `{}` | no | `memory.embedding.{provider,model}`. See [Memory](#memory). |
-| `spawn` | dict | `{}` | no | How far the creatures this one spawns may grow: `generations`, `total`. See [Spawn limits](#spawn-limits). |
+| `history` | dict | `{}` | no | Search of the session history: `history.embedding.{provider,model}`. See [History search](#history-search). |
+| `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
@@ -667,10 +667,10 @@ Shorthand: a bare string is treated as a package-resolved plugin name.
 Plugins may also add controller commands and termination voters at runtime;
 those are Python-level extension points, not YAML fields on the creature.
 
-### Memory
+### History search
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # or sentence-transformer, api
     model: "@best"            # preset alias or HuggingFace path
@@ -681,6 +681,10 @@ Provider options:
 - `model2vec` (default, no torch dependency).
 - `sentence-transformer` (torch-based, higher quality).
 
+`embedding` under `memory:` is the former place of this block and is read the
+same way; `history:` wins where one config gives both, and a creature's own
+config wins over its base in either place.
+
 Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
 `@multilingual`, `@multilingual-best`, `@science`, `@nomic`, `@gemma`.
 
@@ -690,7 +694,7 @@ Preset aliases: `@tiny`, `@base`, `@retrieval`, `@best`,
 unified rule set for every field:
 
 - **Scalars**: child overrides.
-- **Dicts** (`controller`, `input`, `output`, `memory`, `compact`, …):
+- **Dicts** (`controller`, `input`, `output`, `history`, `compact`, …):
   shallow merge; child keys override at the top level.
 - **Identity-keyed lists** (`tools`, `subagents`, `plugins`,
   `mcp_servers`, `triggers`): union by `name`. On name collision
@@ -754,18 +758,31 @@ must be declared in `config.yaml`.
 
 ```yaml
 spawn:
-  generations: 2       # default; a number from 0, or unlimited
-  total: 20            # default; a number from 0, or unlimited
+  first: 16            # a number from 0, or unlimited
+  ratio: 0.5           # from 0 to 1
+  limit: 4             # a number from 0, or unlimited
 ```
 
-- `generations`: how many generations may grow below a creature. For a
-  privileged creature it is what each of its children starts with; every
-  further child gets one less. At 0 a creature has no `group_add_node`.
-- `total`: how many creatures may live at the same time below this one. The
-  value of the topmost creature of a line always counts; one further down adds
-  its own limit when its config sets it.
+A creature of generation n may have `floor(first * ratio^(n-1))` living
+creatures below it, their children included. The ones a privileged creature
+spawns are generation 1. At 0 a creature has no `group_add_node`.
 
-A spawned creature's config can only lower what its creator gives it. See
+- `first`, `ratio`: the rule for the whole line below this creature. They count
+  on the topmost creature of a line, the one that no other creature spawned.
+  One that is not set takes the value of the whole KT.
+- `limit`: the number for this creature alone, in place of the rule. A
+  privileged creature has no limit and ignores it.
+
+The values of the whole KT are in Settings (web: Agent runtime; `kt ui`: Spawned
+creatures) and in [`kt config spawn`](cli.md#kt-config-spawn), stored in
+`~/.kohakuterrarium/spawn.json`:
+
+```json
+{ "first": 16, "ratio": 0.5 }
+```
+
+Of a spawned creature's config only `limit` counts, and it can only lower what
+the rule gives. See
 [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
 
 ---

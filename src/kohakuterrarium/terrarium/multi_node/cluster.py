@@ -9,6 +9,7 @@ arguments — it is purely a transformation from
 ``(engine_graphs, cluster_links)`` to a list of cluster-graph dicts.
 """
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -36,9 +37,11 @@ def cluster_groups(service: "TerrariumService") -> dict[str, set[str]]:
     ``sessions.cluster_fold`` module re-exports it for the session-
     lifecycle callers that have always read it from there.
     """
-    links = getattr(service, "_cluster_links", None)
-    if not links:
-        return {}
+    return groups_of(getattr(service, "_cluster_links", None) or ())
+
+
+def groups_of(links: Iterable[frozenset[tuple[str, str]]]) -> dict[str, set[str]]:
+    """The graphs that ``links`` join, keyed by the smallest id of each group."""
     parent: dict[str, str] = {}
 
     def find(x: str) -> str:

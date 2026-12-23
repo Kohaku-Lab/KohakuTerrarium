@@ -9,7 +9,7 @@
 
       <ModuleSlotList :tools="config.tools || []" :subagents="config.subagents || []" :triggers="config.triggers || []" :plugins="config.plugins || []" :effective="effective" @remove="(kind, name) => $emit('remove', kind, name)" @override="(kind, name) => $emit('override', kind, name)" @patch-entry="(kind, name, key, value) => $emit('patchEntry', kind, name, key, value)" />
 
-      <MemoryPanel :memory="config.memory || {}" @patch="(subPath, value) => patchUnder('memory', subPath, value)" />
+      <HistorySearchPanel :history="config.history || {}" @patch="(subPath, value) => patchUnder('history', subPath, value)" />
       <McpPanel :servers="config.mcp_servers || []" @update="(servers) => $emit('patch', 'mcp_servers', servers)" />
       <!-- Plugins are now wired via ModuleSlotList (same accordion as
            tools / sub-agents), so there's no standalone PluginsPanel
@@ -29,7 +29,7 @@ import MainPanel from "@/components/studio/frame/MainPanel.vue"
 import CompactionPanel from "./CompactionPanel.vue"
 import IdentitySection from "./IdentitySection.vue"
 import McpPanel from "./McpPanel.vue"
-import MemoryPanel from "./MemoryPanel.vue"
+import HistorySearchPanel from "./HistorySearchPanel.vue"
 import ModuleSlotList from "./ModuleSlotList.vue"
 import SystemPromptSection from "./SystemPromptSection.vue"
 import ValidationBanner from "./ValidationBanner.vue"
@@ -60,8 +60,8 @@ const promptMode = computed(() => props.config.prompt_mode || "concat")
 
 /** Prefix a sub-path emitted by a nested panel.
  *
- *   patchUnder("memory", "embedding.provider", "auto")
- *   → emits ["patch", "memory.embedding.provider", "auto"]
+ *   patchUnder("history", "embedding.provider", "auto")
+ *   → emits ["patch", "history.embedding.provider", "auto"]
  *
  * Empty sub-path means "patch the prefix key itself" — so panels can
  * clear or replace their whole section with a single call.

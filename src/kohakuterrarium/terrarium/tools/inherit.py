@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.core.agent.history.selection import persist_plugin_selection
+from kohakuterrarium.utils.limits import limits_of
 
 
 def _enabled_plugins(agent: Any) -> list[Any]:
@@ -34,6 +35,9 @@ def child_workspace_refusal(parent_agent: Any, pwd: str) -> str | None:
         return None
     if "$" in pwd:
         return "a working directory may not contain '$'"
+    limits = limits_of(parent_agent)
+    if limits is not None and limits.refusal(pwd, "write"):
+        return "this folder is not open to your account"
     for plugin in _enabled_plugins(parent_agent):
         reason = plugin.refuses_child_workspace(pwd)
         if reason:

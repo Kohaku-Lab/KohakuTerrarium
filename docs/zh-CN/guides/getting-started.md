@@ -37,7 +37,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 ### 用 pip 安装（要在自己的 Python 程序里使用 KT）
 
-要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（推荐 Python 3.12 或更新；CI 验证 3.12+，3.10 和 3.11 仅尽力支持）：
+要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（只有 Python 3.12 以上经过测试）：
 
 ```bash
 pip install kohakuterrarium
@@ -150,7 +150,7 @@ kt embedding ~/.kohakuterrarium/sessions/<name>.kohakutr
 kt search <name> "auth bug"
 ```
 
-完整教学请见[记忆指南](memory.md)。
+完整教学请见[历史搜索指南](history-search.md)。
 
 ## 8. 开启 Web UI 或桌面应用程式
 

@@ -59,13 +59,13 @@ user-facing UI (web / CLI / TUI / desktop)
         │       ▼                                          │
         │  HostEngine (Lab L1–L4)                          │
         └───────┬───────────────────────────────┬──────────┘
-                │ wss://host:8100               │
+                │ ws://host:8100                │
                 │                               │
         ┌───────▼─────── WORKER 1 ──────┐   ┌───▼────── WORKER N ──────┐
         │  ClientConnector              │   │  ClientConnector         │
         │     ├ TerrariumRuntimeAdapter │   │     ├ …adapters…         │
         │     ├ TerrariumEventsAdapter  │   │     │                    │
-        │     ├ TerrariumAttachAdapter  │   │     ▼                    │
+        │     ├ TerrariumNodeAdapter    │   │     ▼                    │
         │     ├ TerrariumFilesAdapter   │   │  Terrarium               │
         │     ├ TerrariumSessionAdapter │   │     │                    │
         │     ├ StudioDeployAdapter     │   │     ▼                    │
@@ -298,9 +298,9 @@ Studio 的读 API（history、viewer、search、fork）都从镜像读，
 1. **实时读取。** Studio 的历史 viewer 一收到事件就能展示；
    没有 polling、没有秒级的最终一致性意外。
 2. **断线生还。** 如果工作节点在对话中途掉线，主机仍然拥有
-   到断线为止的每一个事件（Studio 继续响应历史查询），而
-   当工作节点重连时，镜像已经是最新的；tee 从下一个事件继续
-   推送，无需 resync RPC。
+   到断线为止的每一个事件（Studio 继续响应历史查询）。工作
+   节点重连时，tee 先询问镜像已有什么，从工作节点的文件补上
+   缺少的部分，再从下一个事件继续推送。
 
 代价是一份 session 同时存在于两个地方。我们始终把工作节点的
 文件视为权威；镜像存在是为了读取方便，以及作为 resume 时推回
@@ -363,7 +363,7 @@ host: terrarium.files.write_stream → worker (config://resume/<sid>.kohakutr)
 host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
-        → resume_agent (reads meta, rebuilds Agent, injects saved
+        → resume_agent_async (reads meta, rebuilds Agent, injects saved
           conversation + scratchpad + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
@@ -451,7 +451,7 @@ Resume 时，`_resume_terrarium_into_engine` 先重建 recipe 描述
 | 3+ 工作节点的集群 | ⚠ 未测试（机制相同，只是成员更多） |
 | 每个工作节点带多个生物的集群 | ⚠ 未测试但应该可以工作：每个工作节点的 resume 各自独立地重建自己的图 |
 | recipe 文件内的每生物 `on_node` | ❌ 不支持：recipe schema 没有 node 字段。请通过逐个 `add_creature(on_node=…)` + `service.connect` 手动组合 |
-| 目标工作节点离线时 resume | ❌ 返回 404 并带上缺失的工作节点名，运维需要先重连 |
+| 目标工作节点离线时 resume | ❌ 返回 404 并带上缺失的工作节点名，重连它或指定另一个工作节点 |
 
 ## Identity：本地优先
 
@@ -523,9 +523,10 @@ host 从不直接编辑 worker 的文件，也从不假装 host 安装的注册�
   文件夹，计算每文件 SHA，通过 `terrarium.files` 推送，原子
   rename 到 `recipe://<name>/...`。重复推送通过哈希检查保持
   幂等，所以已经有该 recipe 的工作节点不会再下载一次。
-- **`terrarium.pty`**：把工作节点的 shell session 代理到主
-  机侧的 WebSocket。前端的 terminal 面板针对远端生物的工作目
-  录的运作方式毫无变化。
+- **`terrarium.node`**：节点操作。Studio 按名称调用，在生物所在
+  的节点上执行，本机引擎与工作节点使用同一套代码：聊天、终端、
+  文件监视，以及插件、工具和触发器的页面。节点断开时，其生物的
+  WebSocket 以代码 1012 关闭，它为主机运行的 shell 也随之结束。
 - 路径形式的 `add_creature("./my-creature/")` 如果工作节点的
   文件系统看不到该路径就会被拒绝。请先用 `studio.deploy` 推
   bundle，然后用工作节点侧的 `recipe://` 路径生成。

@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.core.scratchpad import Scratchpad
     from kohakuterrarium.modules.subagent.manager import SubAgentManager
     from kohakuterrarium.modules.tool.base import BaseTool
-    from kohakuterrarium.session.memory.index import SessionMemory
+    from kohakuterrarium.session.search.index import HistoryIndex
     from kohakuterrarium.session.store import SessionStore
 
 
@@ -133,12 +133,17 @@ class PluginContext:
         return getattr(agent, "session_store", None)
 
     @property
-    def session_memory(self) -> "SessionMemory | None":
-        """Return indexed session memory when the host enabled it."""
+    def history_index(self) -> "HistoryIndex | None":
+        """The search index of the session's history, when the host provides one."""
         agent = self._host_agent
         if agent is None:
             return None
-        return getattr(agent, "session_memory", None)
+        return getattr(agent, "history_index", None)
+
+    @property
+    def session_memory(self) -> "HistoryIndex | None":
+        """Former name of :attr:`history_index`."""
+        return self.history_index
 
     @property
     def registry(self) -> "Registry | None":
@@ -321,6 +326,8 @@ class BasePlugin(UIOwnerMixin):
     name: str = "unnamed"
     priority: int = 50
     inherit_fork_policy: bool = False
+    # Whether it starts programs or runs code; None is unknown outside KohakuTerrarium.
+    runs_code: bool | None = None
     # Whether a parent's default plugins give each sub-agent an instance of its own.
     copied_to_subagents: bool = True
 

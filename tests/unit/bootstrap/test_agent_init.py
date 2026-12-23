@@ -743,7 +743,6 @@ class TestInitController:
             config=AgentConfig(name="ctrl-agent", tool_format="bracket"),
             subagent_manager=SimpleNamespace(get_subagents_prompt=section),
             plugins=plugins,
-            _apply_plugin_hooks=lambda: None,
         )
         AgentInitMixin._init_controller(agent)
         assert "SUBAGENTS:critic" in agent._controller_config.system_prompt
@@ -779,15 +778,9 @@ class TestInitController:
         plugin.name = "p1"
         manager.register(plugin)
 
-        applied = []
         agent = self._agent(plugins=manager)
-        # _apply_plugin_hooks lives on another mixin — stub it on the instance.
-        agent._apply_plugin_hooks = lambda: applied.append(True)
         AgentInitMixin._init_controller(agent)
-        # When the agent has plugins, they're attached to the controller and
-        # the hook-application step runs.
         assert agent.controller.plugins is agent.plugins
-        assert applied == [True]
 
     def test_skill_registry_wires_skill_command_into_controller(self):
         from kohakuterrarium.skills import SkillRegistry

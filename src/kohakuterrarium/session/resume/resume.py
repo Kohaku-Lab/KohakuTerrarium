@@ -1,5 +1,6 @@
 """Rebuild agents from session files and restore their persisted runtime state."""
 
+import importlib
 import os
 from functools import cached_property, partial
 from pathlib import Path
@@ -28,10 +29,10 @@ from kohakuterrarium.session.history.replay import (
     resolve_selected_branches,
 )
 from kohakuterrarium.session.resume.open import (
-    # Re-exported for callers that still import it from this module.
+    # Re-exported for callers that import them from this module.
     detect_session_type as detect_session_type,  # noqa: F401
-    open_store_with_migration as _open_store_with_migration,
-    preflight_legacy_workspace,
+    open_store_with_migration as _open_store_with_migration,  # noqa: F401
+    preflight_legacy_workspace as preflight_legacy_workspace,  # noqa: F401
 )
 from kohakuterrarium.session.resume.branch import (
     backfill_turn_metadata,
@@ -62,6 +63,14 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 IO_MODES = ("cli", "plain", "tui")
+
+
+def __getattr__(name: str) -> Any:
+    """Serve ``resume_agent``, which lives above this module in ``async_flow``."""
+    if name != "resume_agent":
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    flow = importlib.import_module("kohakuterrarium.session.resume.async_flow")
+    return flow.resume_agent
 
 
 def _mark_conversation_open(store: SessionStore) -> None:
@@ -639,46 +648,6 @@ def _rebuild_agent(
     return Agent(cfg, llm=llm, pwd=pwd, strict=False, **io_kwargs)
 
 
-def resume_agent(
-    session_path: str | Path,
-    pwd_override: str | None = None,
-    io_mode: str | None = None,
-    llm: Any = None,
-    *,
-    input_module: InputModule | None = None,
-    output_module: OutputModule | None = None,
-    mark_conversation_open: bool = True,
-) -> tuple[Agent, SessionStore]:
-    """Resume a standalone agent and return it with its writable store.
-
-    Explicit input or output modules override ``io_mode``. The caller owns the
-    resumed agent loop and must close the returned store.
-    """
-    pwd_override = preflight_legacy_workspace(session_path, pwd_override)
-    store = _open_store_with_migration(session_path, writer_lock=True)
-    try:
-        return _resume_agent_from_open_store(
-            store,
-            session_path,
-            pwd_override=pwd_override,
-            io_mode=io_mode,
-            llm=llm,
-            input_module=input_module,
-            output_module=output_module,
-            mark_conversation_open=mark_conversation_open,
-        )
-    except BaseException:
-        # Any post-open failure must release the writer lock before propagating.
-        try:
-            store.close(update_status=False)
-        except Exception:
-            logger.warning(
-                "resume_agent: closing store after failed resume failed",
-                exc_info=True,
-            )
-        raise
-
-
 def _rebuild_resumed_agent(
     store: SessionStore,
     session_path: str | Path,
@@ -764,35 +733,3 @@ def _attach_resumed_agent(
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))
     return agent, store
-
-
-def _resume_agent_from_open_store(
-    store: SessionStore,
-    session_path: str | Path,
-    *,
-    pwd_override: str | None,
-    io_mode: str | None,
-    llm: Any,
-    input_module: InputModule | None,
-    output_module: OutputModule | None,
-    mark_conversation_open: bool,
-) -> tuple[Agent, SessionStore]:
-    """Rebuild and rehydrate an agent from an already-open session store."""
-    agent, agent_name = _rebuild_resumed_agent(
-        store,
-        session_path,
-        pwd_override=pwd_override,
-        io_mode=io_mode,
-        llm=llm,
-        input_module=input_module,
-        output_module=output_module,
-    )
-    inject_saved_state(agent, store, agent_name)
-
-    return _attach_resumed_agent(
-        agent,
-        store,
-        session_path,
-        agent_name,
-        mark_conversation_open=mark_conversation_open,
-    )

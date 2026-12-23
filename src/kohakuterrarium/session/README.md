@@ -17,9 +17,10 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens)                        |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
-| `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths` |
-| `resume/`           | `resume` (`resume_agent` / `detect_session_type`), `async_flow`, `branch`, `build`, `open`, `target` (retired-file resolution) |
-| `memory/`           | `index` (`SessionMemory`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
+| `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
+| `resume/`           | `resume` (rebuild and restore stages), `async_flow` (`resume_agent_async` and its blocking form `resume_agent`), `branch`, `build`, `open`, `target` (retired-file resolution) |
+| `search/`           | `index` (`HistoryIndex`: FTS5 + vector search), `embedding`, `async_search`, `blocks`, `resources`, `legacy`                  |
+| `memory/`           | Former import paths of `search/`                                                                                             |
 | `output/`           | `output` (`SessionOutput`), `activity`, `assistant`, `widgets`, `text_buffer`                                                 |
 | `attach/`           | `agent` (methods bound onto `Agent`), `service` (host-scoped attach/detach), `compat` (legacy re-exports)                      |
 | `session.py`        | Async wrapper around a running agent + `SessionStore`                                                                        |

@@ -51,6 +51,7 @@ from kohakuterrarium.modules.tool.media_policy import resolve_media_policy
 from kohakuterrarium.parsing import ParserConfig, StreamParser, TextEvent, ToolCallEvent
 from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT, ToolCallFormat
 from kohakuterrarium.prompt.aggregator import aggregate_system_prompt
+from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import within
 
@@ -106,6 +107,7 @@ class SubAgent:
         # A shared budget coordinates parent and child iteration limits when configured.
         self.iteration_budget: IterationBudget | None = None
 
+        self.limits = current_limits()
         self.registry = self._create_limited_registry()
 
         self.executor = Executor()
@@ -136,7 +138,7 @@ class SubAgent:
         parser_tool_format = self._resolve_parser_format(tool_format)
 
         self._parser_config = ParserConfig(
-            known_tools=set(self.registry.list_tools()),
+            known_tools=self.registry.callable_names(),
             tool_format=parser_tool_format,
         )
         self._parser = StreamParser(self._parser_config)
@@ -188,7 +190,7 @@ class SubAgent:
                 limited.register_tool(
                     tool, origin=self.parent_registry.get_origin(tool_name)
                 )
-            else:
+            elif tool_name not in self.parent_registry.left_out:
                 self._missing_tools.append(tool_name)
                 logger.warning(
                     "Tool not found in parent registry",
@@ -209,6 +211,10 @@ class SubAgent:
 
     def _build_system_prompt(self) -> str:
         """Build complete system prompt through the shared aggregator."""
+        with under(self.limits):
+            return self._compose_prompt()
+
+    def _compose_prompt(self) -> str:
         base_prompt = self.config.load_prompt(self.agent_path)
         plugin_ctx = PluginContext(
             agent_name=self.config.name,
@@ -476,13 +482,10 @@ class SubAgent:
                         "function": {"name": tc.name, "arguments": tc.arguments},
                     }
                 )
-                tool_calls.append(
-                    ToolCallEvent(
-                        name=tc.name,
-                        args={**tc.parsed_arguments(), "_tool_call_id": tc.id},
-                        raw=tc.arguments,
-                    )
+                name, args = self.registry.current_call(
+                    tc.name, {**tc.parsed_arguments(), "_tool_call_id": tc.id}
                 )
+                tool_calls.append(ToolCallEvent(name=name, args=args, raw=tc.arguments))
                 logger.info(
                     "Sub-agent native tool call",
                     subagent_name=self.config.name,

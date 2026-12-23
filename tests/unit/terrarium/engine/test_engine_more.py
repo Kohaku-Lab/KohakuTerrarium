@@ -231,6 +231,72 @@ class TestConstructionClassmethods:
             await t.shutdown()
 
 
+# ── add_creature: few prompt builds, nothing left behind ───────
+
+
+def _solo(folder):
+    (folder / "config.yaml").write_text(
+        "name: solo\nsystem_prompt: You help.\ntool_format: bracket\n"
+        "input: {type: none}\noutput: {type: none}\n",
+        encoding="utf-8",
+    )
+    return str(folder)
+
+
+@pytest.mark.parametrize("privileged", [False, True])
+async def test_adding_a_creature_refreshes_its_prompt_once(
+    tmp_path, monkeypatch, privileged
+):
+    builds = []
+    real = Agent._build_aggregated_prompt
+    monkeypatch.setattr(
+        Agent,
+        "_build_aggregated_prompt",
+        lambda self: builds.append(self) or real(self),
+    )
+    announced = []
+    real_emit = Terrarium._emit
+
+    def emit(self, event):
+        if event.kind is EventKind.CREATURE_ADDED:
+            announced.append(
+                self.get_creature(event.creature_id).agent.get_system_prompt()
+            )
+        real_emit(self, event)
+
+    monkeypatch.setattr(Terrarium, "_emit", emit)
+    async with Terrarium(pwd=str(tmp_path)) as engine:
+        creature = await engine.add_creature(
+            _solo(tmp_path),
+            llm=ScriptedLLM(["x"]),
+            is_privileged=privileged,
+            start=False,
+        )
+        # One for the agent itself, one for all the tools the engine gives it.
+        assert builds == [creature.agent] * 2
+        prompt = creature.agent.get_system_prompt()
+        assert announced == [prompt]
+        assert "send_channel" in prompt and "drive_create" in prompt
+        assert (creature.agent.registry.get_tool("group_drive") is not None) is (
+            privileged
+        )
+        creature.agent.refresh_system_prompt()
+        assert creature.agent.get_system_prompt() == prompt
+
+
+async def test_a_creature_whose_tools_fail_to_attach_is_removed(tmp_path, monkeypatch):
+    async with Terrarium(pwd=str(tmp_path)) as engine:
+
+        def fail(*_args, **_kwargs):
+            raise RuntimeError("cannot finish")
+
+        monkeypatch.setattr(engine._drive_runtime, "attach_creature", fail)
+        with pytest.raises(RuntimeError, match="cannot finish"):
+            await engine.add_creature(_solo(tmp_path), llm=ScriptedLLM(["x"]))
+        assert engine.list_creatures() == []
+        assert engine.list_graphs() == []
+
+
 # ── add_creature additive flags + build path ───────────────────
 
 
@@ -304,7 +370,7 @@ class TestAddCreatureBranches:
                 False,
                 False,
             ]
-            assert spawned.generations == 2 and member.generations == 2
+            assert [c.generation for c in (spawned, member)] == [1, 1]
 
     async def test_joining_a_watched_graph_makes_a_creature_watched(self):
         """A worker added while its team's page is closed still has somebody to ask."""

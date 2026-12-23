@@ -10,9 +10,12 @@
       <SiteChip v-if="data.showHost" :node-id="c.hostId" always-show class="shrink-0" />
       <button class="nodrag kt-graph-more" :title="t('graph.menu.more')" @click.stop="openMenu($event, id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
     </div>
-    <div class="text-[11px] truncate -mt-1">
-      <span :class="status.text">{{ t(`graph.status.${c.status}`) }}</span
-      ><span class="text-warm-400"> · {{ c.model || c.configName }}</span>
+    <div class="flex items-center gap-1.5 text-[11px] -mt-1">
+      <span class="min-w-0 truncate"
+        ><span :class="status.text">{{ t(`graph.status.${c.status}`) }}</span
+        ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span
+      >
+      <FullBadge :creature="c" class="ml-auto" />
     </div>
     <div v-for="row in rows" :key="row.key" class="flex items-center gap-1 min-w-0 text-[10px]">
       <span class="w-14 shrink-0 text-warm-400 uppercase tracking-wide">{{ row.label }}</span>
@@ -30,6 +33,7 @@ import { Handle, Position } from "@vue-flow/core"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { statusStyle } from "@/components/graph/graphTheme"
 import { channelNodeId } from "@/utils/graph/data/model"
+import FullBadge from "@/components/graph/team/FullBadge.vue"
 import { useI18n } from "@/utils/i18n"
 
 const props = defineProps({

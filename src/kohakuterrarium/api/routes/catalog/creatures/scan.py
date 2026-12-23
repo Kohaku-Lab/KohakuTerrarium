@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.studio.catalog.packages.scan import (
     dedupe_dirs,
@@ -26,7 +27,9 @@ def set_creatures_dirs(creatures: list[str]) -> None:
 
 @router.get("")
 async def list_creature_configs(
-    on_node: str = "_host", service: Any = Depends(get_service)
+    on_node: str = "_host",
+    service: Any = Depends(get_service),
+    paths: HostPaths = Depends(get_host_paths),
 ):
     """Discover configurations on the selected execution node."""
     if on_node and on_node != "_host":
@@ -59,4 +62,7 @@ async def list_creature_configs(
                 502, f"Cannot load creature configs from {on_node}: {message}"
             )
         return response["creatures"]
-    return await run_in_io_executor(scan_creatures_in_dirs, _creatures_dirs)
+    dirs = _creatures_dirs
+    if paths.limited:
+        dirs = [*dirs, paths.own_project() / "creatures"]
+    return await run_in_io_executor(scan_creatures_in_dirs, dirs)

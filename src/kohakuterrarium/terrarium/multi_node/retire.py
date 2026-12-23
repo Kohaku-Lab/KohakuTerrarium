@@ -1,0 +1,83 @@
+"""Stop the copy of a session on a worker that was away while it was resumed."""
+
+import asyncio
+from typing import TYPE_CHECKING
+
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.service import (
+        MultiNodeTerrariumService,
+    )
+
+logger = get_logger(__name__)
+
+_STOP_SECONDS = 60.0
+# How long a copy that could not be stopped is left alone before the next try.
+_AGAIN_SECONDS = 60.0
+
+
+def retire_copy(
+    service: "MultiNodeTerrariumService", node_id: str, graph_id: str
+) -> None:
+    """Have ``node_id`` stop its copy of a graph another worker goes on with.
+
+    What the copy recorded alone becomes a saved session of its own.
+    """
+    key = (node_id, graph_id)
+    if service._host is None or key in service._retiring:
+        return
+    task = asyncio.get_running_loop().create_task(_retire(service, node_id, graph_id))
+    service._retiring[key] = task
+    task.add_done_callback(lambda _: service._retiring.pop(key, None))
+
+
+async def _retire(
+    service: "MultiNodeTerrariumService", node_id: str, graph_id: str
+) -> None:
+    resumed = service._record.resumed[graph_id]
+    body = {
+        "graph_id": graph_id,
+        "known": None if resumed.known is None else dict(resumed.known),
+        "label": node_id,
+        "resumed_on": resumed.node,
+    }
+    try:
+        answer = await _ask(service, node_id, "set_aside", body)
+        if (answer.get("error") or {}).get("kind") == "unknown_type":
+            # An older worker stops it, and what it recorded stays in its file.
+            answer = await _ask(service, node_id, "unload", {"graph_id": graph_id})
+    except Exception as exc:
+        answer = {"error": str(exc)}
+    if "error" in answer:
+        logger.warning(
+            "a session runs on two workers; the older copy was not stopped",
+            session_id=graph_id,
+            older=node_id,
+            resumed_on=resumed.node,
+            reason=str(answer["error"]),
+        )
+        await asyncio.sleep(_AGAIN_SECONDS)
+        return
+    logger.info(
+        "stopped the older copy of a resumed session",
+        session_id=graph_id,
+        older=node_id,
+        resumed_on=resumed.node,
+        saved_as=answer.get("saved_as") or "",
+    )
+
+
+async def _ask(
+    service: "MultiNodeTerrariumService", node_id: str, kind: str, body: dict
+) -> dict:
+    return await service._host.request(
+        to_node=node_id,
+        namespace="terrarium.session",
+        type=kind,
+        body=body,
+        timeout=_STOP_SECONDS,
+    )
+
+
+__all__ = ["retire_copy"]

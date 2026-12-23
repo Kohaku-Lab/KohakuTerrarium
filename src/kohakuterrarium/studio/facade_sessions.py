@@ -6,6 +6,7 @@ surface discoverable and aligned with the HTTP adapters without duplicating
 session logic.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, AsyncIterator
 
@@ -26,7 +27,7 @@ from kohakuterrarium.studio.sessions.creature import model as _session_model
 from kohakuterrarium.studio.sessions.creature import plugins as _session_plugins
 from kohakuterrarium.studio.sessions.creature import state as _session_state
 from kohakuterrarium.studio.sessions.drives import drives as _session_drives
-from kohakuterrarium.studio.sessions.memory import search as _session_memory
+from kohakuterrarium.studio.sessions.search import search as _session_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
 
 if TYPE_CHECKING:
@@ -123,7 +124,9 @@ class _SessionsNS:
             self._studio._service, session_id, creature_id, subtree=subtree
         )
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None:
         await self._studio._service.set_spawn_budget(creature_id, **limits)
 
     async def update_channel(
@@ -208,7 +211,7 @@ class _SessionsNS:
             self._studio._service, creature_id, sink_id
         )
 
-    async def search_memory(
+    async def search_history(
         self,
         name: str | Path,
         q: str,
@@ -216,6 +219,8 @@ class _SessionsNS:
         mode: str = "auto",
         k: int = 10,
         agent: str | None = None,
+        types: Sequence[str] | None = None,
+        tool: str | None = None,
     ) -> dict[str, Any]:
         """Search a saved session by name or direct ``.kohakutr`` path.
 
@@ -231,9 +236,19 @@ class _SessionsNS:
                 raise SessionNotFoundError(f"Session not found: {name}")
             path = resolved
         engine = host_engine_or_none(self._studio._service)
-        return await _session_memory.search_session_memory(
-            path, q=q, mode=mode, k=k, agent=agent, engine=engine
+        return await _session_search.search_session_history(
+            path,
+            q=q,
+            mode=mode,
+            k=k,
+            agent=agent,
+            types=types,
+            tool=tool,
+            engine=engine,
         )
+
+    # Former name.
+    search_memory = search_history
 
 
 class _SessionsChat:

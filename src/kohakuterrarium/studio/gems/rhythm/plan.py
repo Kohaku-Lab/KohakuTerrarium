@@ -1,0 +1,127 @@
+"""The next wake-up of a Gem, computed from what is stored.
+
+There is one in every state: a time on the day after the last wake always counts,
+so nothing that is missing, failed or far away can leave a Gem without a next time.
+"""
+
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+from itertools import islice
+
+from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.studio.gems.record.work import WorkItem
+from kohakuterrarium.studio.gems.rhythm.times import (
+    days_from,
+    local,
+    next_by_rule,
+    next_clock_time,
+    on_day,
+    zone_of,
+)
+
+SLOTS = {
+    "day": ("09:00", "21:00"),
+    "patrol": ("09:00", "13:00", "17:00", "21:00"),
+    "steady": ("09:00", "21:00"),
+}
+MORNING = "morning: plan your day"
+EVENING = "evening: close your day"
+WEEK = "end of the week: look back at it"
+LOOK = "time to look around"
+FLOOR = "a new day"
+FIRST = "your first wake-up"
+RETRY = "again, because the last wake did not finish"
+STEADY = "your list has open entries"
+SHORTEST_PAUSE_S = 60
+
+
+@dataclass(frozen=True)
+class Cause:
+    """One thing that wakes a Gem at a time."""
+
+    at: float
+    reason: str
+    item: str = ""
+
+
+def slot_times(settings: GemSettings) -> tuple[str, ...]:
+    """The times of day of the rhythm, in order; never empty."""
+    return tuple(sorted(set(settings.slots))) or SLOTS[settings.rhythm]
+
+
+def causes(gem: Gem, items: Iterable[WorkItem], now: float) -> Iterator[Cause]:
+    """Everything that is going to wake ``gem``, in no order; never nothing."""
+    state, settings = gem.state, gem.settings
+    zone = zone_of(settings.timezone)
+    if state.last_wake is None:
+        yield Cause(min(state.created or now, now), FIRST)
+        return
+    # A clock that once showed a later time must not put the next wake-up there.
+    last_wake = min(state.last_wake, now)
+    last_end = min(max(state.last_end or last_wake, last_wake), now)
+    latest = now + settings.merge_minutes * 60
+    used = min(state.used_until, latest)
+
+    tomorrow = next(islice(days_from(last_wake, zone), 1, None))
+    yield Cause(on_day(tomorrow, slot_times(settings)[-1], zone), FLOOR)
+    yield from _slots(settings, used)
+    if 0 < state.failures <= len(settings.retry_minutes):
+        pause = settings.retry_minutes[state.failures - 1] * 60
+        yield Cause(last_end + pause, RETRY)
+    if state.chosen_at is not None:
+        at = max(state.chosen_at, last_wake + SHORTEST_PAUSE_S)
+        yield Cause(at, f"you chose this time: {state.chosen_for or 'no reason noted'}")
+    steady = settings.rhythm == "steady"
+    for item in items:
+        if not item.is_open:
+            continue
+        if steady and item.state != "waiting" and not item.wake:
+            steady = False
+            yield Cause(last_end + settings.steady_minutes * 60, STEADY)
+        if not item.wake:
+            continue
+        at = next_by_rule(item.wake, min(item.woken_until, latest), zone)
+        if at is not None:
+            yield Cause(at, f"{item.id} is due: {item.what}", item.id)
+
+
+def next_wake(gem: Gem, items: Iterable[WorkItem], now: float) -> Cause:
+    """The next cause; while the Gem rests, not before the end of the rest."""
+    first = min(causes(gem, items, now), key=lambda cause: cause.at)
+    rest = gem.state.rest_until
+    if rest is not None and first.at < rest:
+        return Cause(rest, first.reason, first.item)
+    return first
+
+
+def next_morning(settings: GemSettings, now: float) -> float:
+    """When the next day of a Gem begins: the end of a rest."""
+    return next_clock_time(slot_times(settings)[0], now, zone_of(settings.timezone))
+
+
+def due(gem: Gem, items: Iterable[WorkItem], now: float) -> list[Cause]:
+    """What one wake at ``now`` takes care of, with what would follow it closely."""
+    until = now + gem.settings.merge_minutes * 60
+    found = [cause for cause in causes(gem, items, now) if cause.at <= until]
+    if len(found) > 1:
+        found = [c for c in found if c.reason != FLOOR] or found
+    return sorted(found, key=lambda cause: cause.at)
+
+
+def _slots(settings: GemSettings, used: float) -> Iterator[Cause]:
+    """The next slot of each time of day."""
+    zone = zone_of(settings.timezone)
+    times = slot_times(settings)
+    for clock_time in times:
+        rule = {"kind": "daily", "at": clock_time}
+        at = next_by_rule(rule, used, zone)
+        reason = LOOK
+        if clock_time == times[0]:
+            reason = MORNING
+        elif clock_time == times[-1]:
+            reason = WEEK if local(at, zone).weekday() == 6 else EVENING
+        yield Cause(at, reason)
+
+
+__all__ = ["Cause", "SLOTS", "causes", "due", "next_morning", "next_wake", "slot_times"]

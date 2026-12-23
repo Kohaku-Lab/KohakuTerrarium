@@ -59,13 +59,13 @@ user-facing UI (web / CLI / TUI / desktop)
         │       ▼                                          │
         │  HostEngine (Lab L1–L4)                          │
         └───────┬───────────────────────────────┬──────────┘
-                │ wss://host:8100               │
+                │ ws://host:8100                │
                 │                               │
         ┌───────▼─────── WORKER 1 ──────┐   ┌───▼────── WORKER N ──────┐
         │  ClientConnector              │   │  ClientConnector         │
         │     ├ TerrariumRuntimeAdapter │   │     ├ …adapters…         │
         │     ├ TerrariumEventsAdapter  │   │     │                    │
-        │     ├ TerrariumAttachAdapter  │   │     ▼                    │
+        │     ├ TerrariumNodeAdapter    │   │     ▼                    │
         │     ├ TerrariumFilesAdapter   │   │  Terrarium               │
         │     ├ TerrariumSessionAdapter │   │     │                    │
         │     ├ StudioDeployAdapter     │   │     ▼                    │
@@ -296,8 +296,8 @@ Studio 的讀取 API（history、viewer、search、fork）都從鏡像讀，
    顯示；不需要 polling、也不會有秒等級的最終一致性意外。
 2. **斷線存活。** 如果一個 worker 在對話進行到一半時掉線，
    主機仍然擁有截至斷線為止的每一個事件，Studio 持續回應
-   歷史查詢；而當 worker 重新連線時，鏡像已經是最新狀態；
-   Tee 從下一個事件接著上，不需要做 resync RPC。
+   歷史查詢。worker 重新連線時，Tee 先詢問鏡像已有什麼，從
+   worker 的檔案補上缺少的部分，再從下一個事件接著送。
 
 取捨是一個 session 同時存在於兩個地方。我們永遠把 worker 的
 檔案當成權威；鏡像存在是為了讀取方便，並作為我們在 resume
@@ -358,7 +358,7 @@ host: terrarium.files.write_stream → worker (config://resume/<sid>.kohakutr)
 host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
-        → resume_agent (reads meta, rebuilds Agent, injects saved
+        → resume_agent_async (reads meta, rebuilds Agent, injects saved
           conversation + scratchpad + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
@@ -445,7 +445,7 @@ Resume 時，`_resume_terrarium_into_engine` 先重建 recipe 描
 | 3+ worker 的 cluster | ⚠ 未測試（機制相同，只是 member 多） |
 | 每個 worker 有多隻生物的 cluster | ⚠ 未測試但應該可動：每個 worker 的 resume 各自獨立重建自己的圖 |
 | Recipe 檔案內每隻生物標 `on_node` | ❌ 不支援：recipe schema 沒有 node 欄位。請透過個別的 `add_creature(on_node=…)` + `service.connect` 手動組裝 |
-| 目標 worker 離線時 resume | ❌ 回 404 並附上缺席 worker 的名稱，操作員必須先重連 |
+| 目標 worker 離線時 resume | ❌ 回 404 並附上缺席 worker 的名稱，重連它或指定另一個 worker |
 
 ## Identity：local-first
 
@@ -518,9 +518,10 @@ host 從不直接編輯 worker 的檔案，也從不假裝 host 安裝的註冊�
   資料夾、計算每個檔案的 SHA、透過 `terrarium.files` 推送、
   atomic rename 到 `recipe://<name>/...`。重新推送透過 hash 檢查
   做冪等，所以已經有 recipe 的 worker 不會重新下載。
-- **`terrarium.pty`**：把 worker 的 shell session 代理到主機側
-  的 WebSocket。前端的 terminal 面板對著遠端生物的工作目錄可以
-  完全不變地運作。
+- **`terrarium.node`**：節點操作。Studio 以名稱呼叫，在生物所在
+  的節點上執行，本機引擎與 worker 使用同一套程式碼：聊天、終端機、
+  檔案監看，以及外掛、工具和觸發器的頁面。節點斷線時，其生物的
+  WebSocket 以代碼 1012 關閉，它為主機執行的 shell 也隨之結束。
 - 路徑形式的 `add_creature("./my-creature/")` 在 worker 檔案系統
   看不到該路徑時會被拒絕。請先用 `studio.deploy` 推送 bundle，
   然後用 worker 側的 `recipe://` 路徑生成。

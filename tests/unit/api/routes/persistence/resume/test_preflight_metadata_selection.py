@@ -26,7 +26,7 @@ from kohakuterrarium.session.readonly.candidate import (
     MetadataReadError,
     read_metadata_candidate,
 )
-from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.occupancy.gate import GATE, ResourceReleaseError, try_fast
 from kohakuterrarium.session.store import SessionStore
@@ -190,7 +190,7 @@ def test_default_reader_falls_back_for_live_resources_then_returns_to_fast(
 ):
     app, client, path, counts, _ = setup
     with closing(
-        SessionStore(path) if owner_kind == "store" else SessionMemory(str(path))
+        SessionStore(path) if owner_kind == "store" else HistoryIndex(str(path))
     ):
         assert counts == {"strict": 1}
         counts.clear()

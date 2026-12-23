@@ -59,8 +59,8 @@ Config 中引用其他文件或套件的字段时，解析顺序如下：
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#creature-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | Lifecycle 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成 **替换** 而非合并的 key。例如 `[tools, subagents]`。 |
-| `memory` | dict | `{}` | 否 | `memory.embedding.{provider,model}`。见 [记忆](#记忆)。 |
-| `spawn` | dict | `{}` | 否 | 这只 Creature 生成的 Creature 可以长多大：`generations`、`total`。见 [生成上限](#生成上限)。 |
+| `history` | dict | `{}` | 否 | 会话历史的搜索：`history.embedding.{provider,model}`。见 [历史搜索](#历史搜索)。 |
+| `spawn` | dict | `{}` | 否 | Creature 下面可以活着多少 Creature：`first`、`ratio`、`limit`。见 [生成上限](#生成上限)。 |
 | `output_wiring` | list | `[]` | 否 | 每只Creature的回合输出自动路由。见 [输出接线](#输出接线)。 |
 
 ### Controller 区块
@@ -367,10 +367,10 @@ output_wiring:
 
 简写：裸字符串会被解析为套件中的插件名。
 
-### 记忆
+### 历史搜索
 
 ```yaml
-memory:
+history:
   embedding:
     provider: model2vec       # 或 sentence-transformer、api
     model: "@best"            # preset 别名或 HuggingFace 路径
@@ -381,6 +381,8 @@ Provider 选项：
 - `model2vec` (默认，不用 torch)。
 - `sentence-transformer` (torch，质量较高)。
 
+写在 `memory:` 下的 `embedding` 是这个区块的旧位置，读法相同；同一个配置两处都写时以 `history:` 为准；无论写在哪一处，creature 自己的配置都优先于它继承的配置。
+
 Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`@multilingual-best`、`@science`、`@nomic`、`@gemma`。
 
 ### 继承规则
@@ -388,7 +390,7 @@ Preset 别名：`@tiny`、`@base`、`@retrieval`、`@best`、`@multilingual`、`
 `base_config` 走前面路径解析规则。合并用一套规则套在所有字段上：
 
 - **标量**：子层覆盖。
-- **Dict** (`controller`、`input`、`output`、`memory`、`compact`…)：浅层合并；子层 key 在顶层覆盖父层。
+- **Dict** (`controller`、`input`、`output`、`history`、`compact`…)：浅层合并；子层 key 在顶层覆盖父层。
 - **以 identity 为 key 的 list ** (`tools`、`subagents`、`plugins`、`mcp_servers`、`triggers`)：依 `name` 联集。撞名时 ** 子层胜出** 并原地替换 base 条目 (保留 base 顺序)。没 `name` 的项目会串接。
 - **其他 list**：子层替换父层。
 - **Prompt 档**：`system_prompt_file` 沿继承链串接；行内 `system_prompt` 最后附上。
@@ -444,16 +446,26 @@ creatures/<name>/
 
 ```yaml
 spawn:
-  generations: 2       # 默认；从 0 起的整数，或 unlimited
-  total: 20            # 默认；从 0 起的整数，或 unlimited
+  first: 16            # 从 0 起的整数，或 unlimited
+  ratio: 0.5           # 0 到 1
+  limit: 4             # 从 0 起的整数，或 unlimited
 ```
 
-- `generations`：这只 Creature 下面可以再长几代。对特权 Creature 来说，它是每个孩子的
-  起始值；再往下每一代少一。到 0 时该 Creature 没有 `group_add_node`。
-- `total`：这只 Creature 下面同时可以有多少只活着的 Creature。一条线最上面那只的值
-  一定生效；下面的 Creature 若在自己的配置中写了，再加上它自己的上限。
+第 n 代的 Creature 下面可以有 `floor(first * ratio^(n-1))` 只活着的 Creature，孩子的孩子
+也算。特权 Creature 生成的是第 1 代。到 0 时该 Creature 没有 `group_add_node`。
 
-被生成的 Creature，自己的配置只能降低创建者给它的额度。见
+- `first`、`ratio`：这只 Creature 下面整条线的规则。只看一条线最上面那只，也就是不由
+  其他 Creature 生成的那只。没写的就用整个 KT 的值。
+- `limit`：只给这只 Creature 的数字，取代规则。特权 Creature 没有上限，会忽略它。
+
+整个 KT 的值在设置里 (网页的「智能体运行」、`kt ui` 的 Spawned creatures)，也可以用
+[`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
+
+```json
+{ "first": 16, "ratio": 0.5 }
+```
+
+被生成的 Creature，自己的配置只看 `limit`，而且只能降低规则给它的数字。见
 [特权节点](../concepts/multi-agent/privileged-node.md#团队可以长多大)。
 
 ---

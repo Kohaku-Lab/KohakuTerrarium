@@ -1,6 +1,7 @@
 """Atomic restoration of manifest-backed Terrarium graph sessions."""
 
 import os
+from collections.abc import Collection
 from copy import deepcopy
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
@@ -24,8 +25,6 @@ from kohakuterrarium.terrarium.creature.host import (
     apply_creature_name,
 )
 from kohakuterrarium.terrarium.creature.naming import record_key, show_name
-from kohakuterrarium.terrarium.spawn.budget import restore_generations
-from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -59,6 +58,7 @@ async def resume_manifest_into_engine(
     *,
     replacements: dict[str, str] | None = None,
     allow_valid_targets: bool = False,
+    closed_members: Collection[str] = (),
     llm: Any = None,
     io: str = "none",
     missing_images: MissingImagesPolicy = "warn",
@@ -101,6 +101,7 @@ async def resume_manifest_into_engine(
                 locked_manifest,
                 replacements,
                 allow_valid_targets=allow_valid_targets,
+                closed_members=closed_members,
             )
         except BaseException:
             store.close(update_status=False)
@@ -155,6 +156,7 @@ async def _resume_reserved_manifest(
         manifest = replace(manifest, graph_id=_topology.new_graph_id())
     engine._create_restore_graph(manifest.graph_id)
     engine._restoring_stores[manifest.graph_id] = store
+    generations = _manifest.saved_generations(manifest.creatures)
     try:
         for item in manifest.creatures:
             creature = await engine.add_creature(
@@ -171,6 +173,7 @@ async def _resume_reserved_manifest(
                 is_privileged=item.is_privileged,
                 parent_creature_id=item.parent_creature_id,
                 _identity_reserved=True,
+                _generation=generations[item.creature_id],
             )
             creature.agent._llm_spec = None
             creature.config_name = item.config_name
@@ -183,12 +186,6 @@ async def _resume_reserved_manifest(
         graph = engine._topology.graphs[manifest.graph_id]
         environment = engine._environments[manifest.graph_id]
         graph.max_creatures = manifest.max_creatures
-        restore_generations(
-            {creature.creature_id: creature for creature in created},
-            {item.creature_id: item.generations for item in manifest.creatures},
-        )
-        for creature in created:
-            sync_group_tools(creature)
         for channel in manifest.channels:
             info = _topology.add_channel(
                 engine._topology,

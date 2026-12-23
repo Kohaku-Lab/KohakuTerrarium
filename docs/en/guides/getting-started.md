@@ -37,7 +37,7 @@ Builds exist for Linux x64 / arm64 (glibc 2.28 or newer: Debian 10, Ubuntu 20.04
 
 ### With pip (to use KT from your own Python code)
 
-Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (Python 3.12 or newer recommended; CI validates 3.12+, 3.10 and 3.11 are best-effort):
+Using KohakuTerrarium as a Python library, or already managing your own environment? Install it with pip (only Python 3.12 and newer is tested):
 
 ```bash
 pip install kohakuterrarium
@@ -152,7 +152,7 @@ kt embedding ~/.kohakuterrarium/sessions/<name>.kohakutr
 kt search <name> "auth bug"
 ```
 
-Full walk-through: [Memory](memory.md).
+Full walk-through: [History search](history-search.md).
 
 ## 8. Open the web UI or desktop app
 

@@ -1,0 +1,73 @@
+"""The home network: the entrance answers at this computer's own address."""
+
+import asyncio
+from collections.abc import Callable
+from contextlib import suppress
+from pathlib import Path
+
+from kohakuterrarium.api.remote_access.entrance.listener import Listener
+from kohakuterrarium.api.remote_access.ways.base import Line, WayError
+from kohakuterrarium.mcp_server.records import read_json, write_json
+from kohakuterrarium.utils.lan_address import lan_address
+
+FIRST_PORT = 8031
+LOOK_SECONDS = 30
+PLACE = "home"
+
+
+class _HomeLine(Line):
+    def __init__(self, origin: str, watching: Callable[[], bool]) -> None:
+        super().__init__(origin, PLACE)
+        self._watcher = asyncio.create_task(self._watch(watching))
+
+    async def _watch(self, still_there: Callable[[], bool]) -> None:
+        while still_there():
+            await asyncio.sleep(LOOK_SECONDS)
+        self.end("network_changed")
+
+    async def close(self) -> None:
+        self._watcher.cancel()
+        with suppress(asyncio.CancelledError):
+            await self._watcher
+
+
+class HomeWay:
+    """Reach KT from devices on the same network, without any tunnel."""
+
+    id = "home"
+    experimental = False
+    temporary = False
+    reopens = False
+    download = None
+    setup = None
+
+    def __init__(
+        self, folder: Path, find_address: Callable[[], str | None] = lan_address
+    ) -> None:
+        self._port_file = folder / "home.json"
+        self._find_address = find_address
+
+    def missing(self) -> str | None:
+        return None if self._find_address() else "no_network"
+
+    def listen_at(self) -> tuple[str, int]:
+        address = self._find_address()
+        if address is None:
+            raise WayError("no_network")
+        try:
+            port = int(read_json(self._port_file)["port"])
+        except (OSError, ValueError, KeyError, TypeError):
+            port = FIRST_PORT
+        return address, port
+
+    async def connect(self, listener: Listener) -> Line:
+        # The same port next time keeps the address, and with it the paired devices.
+        await asyncio.to_thread(write_json, self._port_file, {"port": listener.port})
+        host = f"[{listener.host}]" if ":" in listener.host else listener.host
+        return _HomeLine(
+            f"http://{host}:{listener.port}",
+            lambda: self._find_address() == listener.host,
+        )
+
+
+__all__ = ["HomeWay"]

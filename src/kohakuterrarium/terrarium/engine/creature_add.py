@@ -11,6 +11,7 @@ import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
 import kohakuterrarium.terrarium.graph.identity_engine as _identity
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
+from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
@@ -23,8 +24,9 @@ from kohakuterrarium.terrarium.creature.host import (
 from kohakuterrarium.terrarium.creature.naming import claim_record_key
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.terrarium.spawn.budget import (
-    birth_generations,
+    birth,
     privileged_by_default,
+    restore,
 )
 
 if TYPE_CHECKING:
@@ -44,7 +46,8 @@ async def add_creature(
     start: bool = True,
     is_privileged: bool | None = None,
     parent_creature_id: str | None = None,
-    generations: int | None = None,
+    spawn_limit: int | None = None,
+    generation: int | None = None,
     io: str | None = None,
     strict: bool = True,
     session: bool | str | Path | SessionStore | None = None,
@@ -120,9 +123,11 @@ async def add_creature(
         _topo.link_parent(
             engine._topology, creature.creature_id, creature.parent_creature_id
         )
-    creature.generations = birth_generations(
-        creature, engine._creatures.get(creature.parent_creature_id or ""), generations
-    )
+    if generation is not None:
+        restore(creature, generation)
+    else:
+        creator = engine._creatures.get(creature.parent_creature_id or "")
+        birth(creature, creator, spawn_limit)
     # Restore order is free, so children added before this parent link now.
     for other in engine._creatures.values():
         if getattr(other, "parent_creature_id", None) == creature.creature_id:
@@ -136,20 +141,20 @@ async def add_creature(
     _share_attendance(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
 
-    if sync_tools is not None:
-        sync_tools(creature)
-    if engine._drive_runtime is not None:
-        await engine._drive_runtime.attach_creature(creature, graph_env)
-
-    engine._emit(
-        EngineEvent(
-            kind=EventKind.CREATURE_ADDED,
-            creature_id=creature.creature_id,
-            graph_id=gid,
-        )
-    )
     minted = None
     try:
+        with one_prompt_refresh(creature.agent):
+            if sync_tools is not None:
+                sync_tools(creature)
+            if engine._drive_runtime is not None:
+                await engine._drive_runtime.attach_creature(creature, graph_env)
+        engine._emit(
+            EngineEvent(
+                kind=EventKind.CREATURE_ADDED,
+                creature_id=creature.creature_id,
+                graph_id=gid,
+            )
+        )
         minted = await _autosession.mint_for_new_creature(
             engine, creature, config=config, session=session
         )

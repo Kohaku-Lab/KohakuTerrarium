@@ -11,6 +11,7 @@ from pathlib import Path
 import yaml
 
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.utils.limits import require_open
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -67,31 +68,6 @@ class TerrariumConfig:
     root: RootConfig | None = None
     # Cap on runtime-spawned members; 0 means unbounded.
     max_creatures: int = 0
-
-
-def _format_channel_block(
-    ch_name: str,
-    ch_by_name: dict[str, "ChannelConfig"],
-    listen_set: set[str],
-    send_set: set[str],
-) -> str:
-    """Format a single channel's prompt line for the topology section.
-
-    Returns an empty string if the channel is not found in ch_by_name.
-    """
-    ch_cfg = ch_by_name.get(ch_name)
-    if ch_cfg is None:
-        return ""
-
-    desc = f" -- {ch_cfg.description}" if ch_cfg.description else ""
-    roles: list[str] = []
-    if ch_name in listen_set:
-        roles.append("listen")
-    if ch_name in send_set:
-        roles.append("send")
-    role_str = f" ({', '.join(roles)})" if roles else ""
-
-    return f"- `{ch_name}` [{ch_cfg.channel_type}]{role_str}{desc}"
 
 
 def _find_terrarium_config(path: Path) -> Path:
@@ -200,6 +176,7 @@ def load_terrarium_config(path: str | Path) -> TerrariumConfig:
 
     logger.debug("Loading terrarium config", path=str(config_file))
 
+    require_open(config_file)
     with open(config_file, encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
 

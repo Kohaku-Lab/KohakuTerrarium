@@ -78,7 +78,7 @@ class BrowserScreenshotTool(BrowserTool):
         ref = text_arg(args, "ref")
         full_page = bool_arg(args, "full_page") and ref is None
         raw = text_arg(args, PATH_ARG)
-        path = guarded_path(raw, context, PATH_ARG) if raw else None
+        path = guarded_path(raw, context, PATH_ARG, "write") if raw else None
         return {
             "ref": ref,
             "full_page": full_page,

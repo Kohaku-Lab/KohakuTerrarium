@@ -7,6 +7,7 @@ shared migration announcement for CLI and HTTP callers.
 
 import asyncio
 import os
+from collections.abc import Collection
 from pathlib import Path
 
 from kohakuterrarium.errors import SessionNotFoundError
@@ -30,6 +31,7 @@ from kohakuterrarium.studio.sessions.lifecycle import (
     _build_session_handle,
     now_iso as _now_iso,
 )
+from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.terrarium import TerrariumService
@@ -73,12 +75,14 @@ async def resume_session(
     restore_runs: bool = True,
     missing_images: MissingImagesPolicy = "warn",
     image_repair_confirmation: str | None = None,
+    closed_members: Collection[str] = (),
 ) -> Session:
     """Adopt a saved session and register it with Studio lifecycle state.
 
     The returned handle is indistinguishable from a freshly started session to
     Studio listing and lookup APIs. With ``restore_runs``, creatures whose run
-    record says ``stopped`` are stopped again after adoption.
+    record says ``stopped`` are stopped again after adoption. ``closed_members`` are
+    creatures that may not resume in their saved folder.
     """
     engine = as_engine(service)
     path = Path(path)
@@ -97,6 +101,7 @@ async def resume_session(
         llm=llm,
         missing_images=missing_images,
         image_repair_confirmation=image_repair_confirmation,
+        **({"closed_members": closed_members} if closed_members else {}),
     )
     _drop_replay_history(engine, sid)
 
@@ -107,10 +112,7 @@ async def resume_session(
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
         "kind": kind,
-        "name": meta.get("name")
-        or meta.get("terrarium_name")
-        or _first_agent_name(meta)
-        or sid,
+        "name": name_in_meta(meta, sid),
         "config_path": meta.get("config_path", ""),
         "pwd": meta.get("pwd", os.getcwd()),
         "created_at": _now_iso(),
@@ -177,13 +179,6 @@ def _graph_has_recipe_root(engine, sid: str) -> bool:
         if creature.name == "root" and getattr(creature, "is_privileged", False):
             return True
     return False
-
-
-def _first_agent_name(meta: dict) -> str | None:
-    agents = meta.get("agents")
-    if agents and isinstance(agents, list):
-        return agents[0]
-    return None
 
 
 def _resolve_session_kind(meta: dict) -> str:

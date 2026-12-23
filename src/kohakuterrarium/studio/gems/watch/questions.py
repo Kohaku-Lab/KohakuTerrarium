@@ -1,0 +1,63 @@
+"""Questions that nobody answers end after a while, so their creatures go on."""
+
+from typing import Any
+
+from kohakuterrarium.studio.gems.record.model import Gem
+from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.terrarium.service.direct import (
+    Question,
+    close_question,
+    question_of,
+)
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class Questions:
+    """The waiting questions of a Gem's own session and of those it started."""
+
+    def __init__(self, engine: Any, gem: Gem) -> None:
+        self._engine = engine
+        self._gem = gem
+        self._since: dict[str, tuple[float, Question]] = {}
+
+    def look(self, session_id: str | None, now: float) -> None:
+        """Note when the questions of that session were first seen."""
+        if session_id is None or not self._cares_about(session_id):
+            return
+        for creature in self._engine.list_creatures():
+            if creature.graph_id != session_id:
+                continue
+            question = question_of(creature)
+            if question is not None and question.id not in self._since:
+                self._since[question.id] = (now, question)
+
+    def next_due(self) -> float | None:
+        minutes = self._gem.settings.unanswered_minutes
+        if not minutes or not self._since:
+            return None
+        return min(since for since, _ in self._since.values()) + minutes * 60
+
+    async def close_old(self, now: float) -> None:
+        """Close what has waited too long; a creature may ask the next one then."""
+        limit = self._gem.settings.unanswered_minutes * 60
+        for question_id, (since, question) in list(self._since.items()):
+            if not limit or since + limit > now:
+                continue
+            del self._since[question_id]
+            try:
+                await close_question(question, user=self._gem.name)
+            except Exception as exc:  # noqa: BLE001 - its creature may be gone
+                logger.warning("Question not closed", error=str(exc))
+            self.look(question.creature.graph_id, now)
+
+    def _cares_about(self, session_id: str) -> bool:
+        store = self._engine._session_stores.get(session_id)
+        if store is None:
+            return False
+        own = str(store.path) == self._gem.state.session_path
+        return own or started_by(store).get("id") == self._gem.id
+
+
+__all__ = ["Questions"]

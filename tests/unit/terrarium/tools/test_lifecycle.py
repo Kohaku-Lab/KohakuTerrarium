@@ -22,19 +22,24 @@ def _names(engine):
     return {c.creature_id for c in engine.list_creatures()}
 
 
-LIFECYCLE = [
-    lifecycle.GroupRemoveNodeTool,
-    lifecycle.GroupStartNodeTool,
-    lifecycle.GroupStopNodeTool,
-    lifecycle.GroupPauseNodeTool,
-    lifecycle.GroupResumeNodeTool,
-    lifecycle.GroupKillNodeTool,
+LIFECYCLE = [(lifecycle.GroupRemoveNodeTool, {})] + [
+    (lifecycle.GroupControlNodeTool, {"action": action}) for action in lifecycle.ACTIONS
 ]
 
 
-@pytest.mark.parametrize("tool", LIFECYCLE)
-async def test_every_tool_refuses_strangers_privileged_ones_and_the_unknown(
-    engine, tool
+async def _control(engine, caller, action, cid):
+    return await call(
+        engine,
+        caller,
+        lifecycle.GroupControlNodeTool,
+        creature_id=cid,
+        action=action,
+    )
+
+
+@pytest.mark.parametrize("tool, args", LIFECYCLE)
+async def test_every_change_of_strangers_privileged_ones_and_the_unknown_is_refused(
+    engine, tool, args
 ):
     before = {c.creature_id: c.status for c in engine.list_creatures()}
     for caller, target, reason in (
@@ -44,54 +49,47 @@ async def test_every_tool_refuses_strangers_privileged_ones_and_the_unknown(
         ("lead", "lead", "yourself"),
         ("root", "ghost", "not a creature in caller"),
     ):
-        _, error = await call(engine, caller, tool, creature_id=target)
+        _, error = await call(engine, caller, tool, creature_id=target, **args)
         assert reason in error, (caller, target)
     assert {c.creature_id: c.status for c in engine.list_creatures()} == before
 
 
 async def test_a_creator_runs_its_child_through_every_state(engine):
     kid = engine.get_creature("kid")
-    args = {"creature_id": "kid"}
 
-    assert (
-        "already running"
-        in (await call(engine, "lead", lifecycle.GroupStartNodeTool, **args))[1]
-    )
-    assert (
-        "is not paused"
-        in (await call(engine, "lead", lifecycle.GroupResumeNodeTool, **args))[1]
-    )
-    body, _ = await call(engine, "lead", lifecycle.GroupPauseNodeTool, **args)
-    assert body == {"paused": "kid"} and kid.paused
-    assert (
-        "already paused"
-        in (await call(engine, "lead", lifecycle.GroupPauseNodeTool, **args))[1]
-    )
-    body, _ = await call(engine, "lead", lifecycle.GroupResumeNodeTool, **args)
-    assert body == {"resumed": "kid"} and not kid.paused
+    async def does(action, answer):
+        body, error = await _control(engine, "lead", action, "kid")
+        assert (body if error is None else error) == answer
 
-    body, _ = await call(engine, "lead", lifecycle.GroupStopNodeTool, **args)
-    assert body == {"stopped": "kid"} and not kid.is_running
-    for tool in (
-        lifecycle.GroupStopNodeTool,
-        lifecycle.GroupPauseNodeTool,
-        lifecycle.GroupKillNodeTool,
-    ):
-        assert "is not running" in (await call(engine, "lead", tool, **args))[1]
-    body, _ = await call(engine, "lead", lifecycle.GroupStartNodeTool, **args)
-    assert body == {"started": "kid"} and kid.is_running
-
-    body, _ = await call(engine, "lead", lifecycle.GroupKillNodeTool, **args)
-    assert body == {"killed": "kid", "hard_kill_supported": False}
+    await does("start", "creature 'kid' is already running")
+    await does("resume", "creature 'kid' is not paused")
+    await does("pause", {"paused": "kid"})
+    assert kid.paused
+    await does("pause", "creature 'kid' is already paused")
+    await does(" Resume ", {"resumed": "kid"})
+    assert not kid.paused
+    await does("stop", {"stopped": "kid"})
+    assert not kid.is_running
+    for action in ("stop", "pause", "kill"):
+        await does(action, "creature 'kid' is not running")
+    await does("start", {"started": "kid"})
+    assert kid.is_running and not kid.killed
+    await does("kill", {"killed": "kid", "hard_kill_supported": False})
     assert kid.killed and not kid.is_running
 
 
+@pytest.mark.parametrize("action", [None, "remove"])
+async def test_an_unknown_action_is_answered_with_the_known_ones(engine, action):
+    body, error = await _control(engine, "lead", action, "kid")
+    assert body is None and all(known in error for known in lifecycle.ACTIONS)
+    assert engine.get_creature("kid").is_running
+
+
 async def test_a_cluster_member_says_where_an_unknown_creature_may_be(engine):
-    args = {"creature_id": "bravo"}
-    _, alone = await call(engine, "root", lifecycle.GroupStopNodeTool, **args)
+    _, alone = await _control(engine, "root", "stop", "bravo")
     assert "'bravo' is not a creature in caller 'root'" in alone
     engine._broadcast_adapter = object()
-    _, member = await call(engine, "root", lifecycle.GroupStopNodeTool, **args)
+    _, member = await _control(engine, "root", "stop", "bravo")
     assert member.startswith(alone)
     assert "another worker" in member and "another worker" not in alone
 
@@ -101,9 +99,7 @@ async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):
         raise RuntimeError("nope")
 
     monkeypatch.setattr(engine, "stop", broken)
-    _, error = await call(
-        engine, "lead", lifecycle.GroupStopNodeTool, creature_id="kid"
-    )
+    _, error = await _control(engine, "lead", "stop", "kid")
     assert error == "stop failed: nope"
 
 
@@ -115,7 +111,7 @@ async def test_children_and_channels_go_to_the_creator_of_a_removed_one(engine):
     assert error is None
     assert body == {"removed": "lead", "handed_over": ["kid"], "to": "root"}
     kid = engine.get_creature("kid")
-    assert kid.parent_creature_id == "root" and kid.generations == 1
+    assert kid.parent_creature_id == "root" and kid.generation == 2
     graph = graph_of(engine, "kid")
     assert graph.parent_links["kid"] == "root"
     assert graph.channels["team"].creator == "root"
@@ -158,11 +154,3 @@ async def test_only_a_privileged_one_may_cut_the_group_by_a_removal(engine):
     _, error = await call(engine, "root", lifecycle.GroupRemoveNodeTool, **args)
     assert error is None
     assert len(engine.list_graphs()) == 2
-
-
-@pytest.mark.parametrize("tool", LIFECYCLE)
-def test_metadata(tool):
-    instance = tool()
-    assert instance.tool_name.startswith("group_")
-    assert instance.execution_mode.name == "DIRECT"
-    assert "creature_id" in instance.get_parameters_schema()["properties"]

@@ -1,12 +1,13 @@
 """Client connector — connects out to a Laboratory host, runs envelope loops.
 
 Manage a client's handshake, framed I/O, heartbeats, APP requests, and
-reconnection. Permanent handshake rejections stop the connector; transient
-transport failures trigger exponential-backoff reconnects.
+reconnection. A refusal of the first handshake stops the connector; after that
+every failure is followed by another attempt, with exponential backoff.
 """
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.laboratory.config import (
@@ -100,6 +101,18 @@ class RequestRefusedError(RequestEndedError):
     """The host does not pass this request on to another node."""
 
 
+class LinkLostError(ConnectionError):
+    """The connection a message was meant for is gone."""
+
+
+@dataclass(frozen=True)
+class _OverLink:
+    """An outbound envelope that is dropped once its connection is gone."""
+
+    env: Envelope
+    link: int
+
+
 def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any:
     """Return ``reply``, or raise when it says that the request was not served."""
     match error_kind(reply):
@@ -144,6 +157,8 @@ class ClientConnector:
         # Tells the host that a later connection comes from the same process.
         self._instance = new_request_id()
         self._connection: Connection | None = None
+        # Number of the connection, counted over the life of this connector.
+        self._link = 0
         self._send_buffer = BoundedSendBuffer(maxsize=config.backpressure_buffer_size)
         self._inbound_handlers: list[InboundHandler] = []
         self._stopped = False
@@ -174,6 +189,17 @@ class ClientConnector:
     def is_connected(self) -> bool:
         return self._connected_event.is_set()
 
+    @property
+    def link(self) -> int:
+        """Number of the present connection, 0 while there is none."""
+        return self._link if self._connected_event.is_set() else 0
+
+    async def linked(self) -> int:
+        """Wait for a connection and return its number."""
+        while not self.link:
+            await self._connected_event.wait()
+        return self.link
+
     def on_envelope(self, handler: InboundHandler) -> None:
         """Register a handler called for every inbound envelope."""
         self._inbound_handlers.append(handler)
@@ -181,7 +207,7 @@ class ClientConnector:
     async def start(self) -> None:
         """Start the connector. Returns after the first successful handshake.
 
-        On a permanent rejection (auth, protocol mismatch, name conflict),
+        When the host refuses it (auth, protocol mismatch, name),
         the matching :class:`ClientError` subclass is raised and the
         connector stops.
         """
@@ -278,6 +304,32 @@ class ClientConnector:
             )
         )
 
+    async def notify_over(
+        self,
+        link: int,
+        *,
+        to_node: str,
+        namespace: str,
+        type: str,
+        body: Any = None,
+    ) -> None:
+        """Send a message over connection ``link`` or not at all.
+
+        Raises :class:`LinkLostError` when that connection is gone. One that goes
+        later can still take the message with it, which its number then tells.
+        """
+        if link == self.link != 0:
+            env = build_app_envelope(
+                from_node=self._client_id or "",
+                to_node=to_node,
+                namespace=namespace,
+                type=type,
+                body=body,
+            )
+            await self._send_buffer.put(_OverLink(env, link))
+        if not link or link != self.link:
+            raise LinkLostError(f"connection {link} to the host is gone")
+
     async def request(
         self,
         *,
@@ -353,6 +405,7 @@ class ClientConnector:
         backoff = self._config.reconnect_initial_delay_seconds
         first_attempt = True
         reconnect_attempt = 0
+        refusal = ""
         try:
             while not self._stopped:
                 # Teardown tasks may set this event after cleanup; clear it for
@@ -367,6 +420,7 @@ class ClientConnector:
                             attempts=reconnect_attempt,
                         )
                         reconnect_attempt = 0
+                    refusal = ""
                     backoff = self._config.reconnect_initial_delay_seconds
                     if first_attempt:
                         first_attempt = False
@@ -379,32 +433,23 @@ class ClientConnector:
                 except (
                     AuthFailedError,
                     InvalidNameError,
+                    NameConflictError,
                     ProtocolMismatchError,
                 ) as exc:
-                    _log.error(
-                        "lab client permanent rejection",
-                        client_name=self._config.client_name,
-                        reason=type(exc).__name__,
-                        detail=str(exc),
-                    )
-                    if first_attempt:
-                        self._first_connect_error = exc
-                        self._first_connect_done.set()
-                    return
-                except NameConflictError as exc:
-                    # An initial conflict is permanent, but during reconnect it
-                    # can be a race with host cleanup of the previous session.
-                    if first_attempt:
+                    # Later the host may take this worker again, with what it runs.
+                    if first_attempt or refusal != str(exc):
                         _log.error(
-                            "lab client rejected: name conflict",
+                            "the host refuses this worker",
                             client_name=self._config.client_name,
+                            reason=type(exc).__name__,
+                            detail=str(exc),
+                            trying_on=not first_attempt,
                         )
+                    refusal = str(exc)
+                    if first_attempt:
                         self._first_connect_error = exc
                         self._first_connect_done.set()
                         return
-                    _log.debug(
-                        "name_conflict on reconnect (likely cleanup race); retrying"
-                    )
                 except (ConnectionRefused, OSError, ConnectionClosed) as exc:
                     _log.debug("transient connect error: %s", exc)
                 except Exception:
@@ -466,6 +511,7 @@ class ClientConnector:
                 except ProtocolError as exc:
                     raise ClientError(f"invalid welcome: {exc}") from exc
                 self._client_id = welcome.assigned_client_id
+                self._link += 1
                 self._connected_event.set()
                 _log.info(
                     "lab client registered",
@@ -586,6 +632,10 @@ class ClientConnector:
         try:
             while not self._stopped:
                 env = await self._send_buffer.get()
+                if isinstance(env, _OverLink):
+                    if env.link != self._link:
+                        continue
+                    env = env.env
                 try:
                     await conn.send_frame(env.encode())
                 except ConnectionClosed:
@@ -714,6 +764,7 @@ __all__ = [
     "RequestEndedError",
     "RequestFailedError",
     "RequestRefusedError",
+    "LinkLostError",
     "RequestTimeoutError",
     "ServiceNotAvailableError",
     "checked_reply",

@@ -1,0 +1,119 @@
+"""The caller's end of a node stream that runs behind a link."""
+
+import uuid
+from collections import deque
+from typing import Any
+
+from kohakuterrarium.laboratory.protocols import LabNode
+from kohakuterrarium.laboratory.streams import StreamDemux
+from kohakuterrarium.terrarium.service.limited import addressed
+from kohakuterrarium.terrarium.service.node.link import (
+    NAMESPACE,
+    NodeLostError,
+    unpack_error,
+)
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
+from kohakuterrarium.terrarium.service.node.stream import NodeStream
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+def checked(reply: Any) -> dict[str, Any]:
+    """The body of an answer, or the error it carries, raised."""
+    if isinstance(reply, dict) and isinstance(reply.get("failure"), dict):
+        raise unpack_error(reply["failure"])
+    if not isinstance(reply, dict):
+        raise NodeLostError("the node gave no answer")
+    if isinstance(reply.get("error"), dict):
+        message = reply["error"].get("message") or "the request was not understood"
+        raise NodeOperationError(f"the node cannot do this: {message}")
+    return reply
+
+
+class RemoteNodeStream(NodeStream):
+    """Frames arrive in groups under one stream id; input goes back one by one."""
+
+    def __init__(self, node: LabNode, demux: StreamDemux, target: str) -> None:
+        self.setup = {}
+        self._node = node
+        self._demux = demux
+        self._target = target
+        self._stream_id = uuid.uuid4().hex
+        self._queue = demux.register(self._stream_id, target_node=target)
+        self._frames: deque[dict[str, Any]] = deque()
+        self._ended = False
+        self._failure: Exception | None = None
+
+    @classmethod
+    async def open(
+        cls,
+        node: LabNode,
+        demux: StreamDemux,
+        target: str,
+        body: dict[str, Any],
+        *,
+        timeout: float,
+    ) -> "RemoteNodeStream":
+        stream = cls(node, demux, target)
+        kind, body = addressed(target, "stream_start", body)
+        try:
+            reply = await node.request(
+                to_node=target,
+                namespace=NAMESPACE,
+                type=kind,
+                body={**body, "stream_id": stream._stream_id},
+                timeout=timeout,
+            )
+            stream.setup = checked(reply)["setup"]
+        except BaseException:
+            await stream.aclose()
+            raise
+        return stream
+
+    async def __anext__(self) -> dict[str, Any]:
+        while not self._frames:
+            if self._ended:
+                failure, self._failure = self._failure, None
+                raise failure or StopAsyncIteration
+            group = await self._queue.get()
+            self._frames.extend(group.get("frames") or ())
+            if group.get("eof"):
+                self._ended = True
+                self._demux.unregister(self._stream_id)
+                if group.get("disconnected"):
+                    self._failure = NodeLostError(
+                        f"the connection to {self._target} was lost"
+                    )
+                elif group.get("failure"):
+                    self._failure = unpack_error(group["failure"])
+        return self._frames.popleft()
+
+    async def send(self, frame: dict[str, Any]) -> None:
+        try:
+            await self._node.notify(
+                to_node=self._target,
+                namespace=NAMESPACE,
+                type="stream_input",
+                body={"stream_id": self._stream_id, "frame": frame},
+            )
+        except KeyError:
+            raise NodeLostError(f"{self._target} is not connected") from None
+
+    async def aclose(self) -> None:
+        self._demux.unregister(self._stream_id)
+        if self._ended:
+            return
+        self._ended = True
+        try:
+            await self._node.notify(
+                to_node=self._target,
+                namespace=NAMESPACE,
+                type="stream_stop",
+                body={"stream_id": self._stream_id},
+            )
+        except Exception as exc:  # noqa: BLE001 - a lost node has ended the stream
+            logger.debug("stream stop not sent", node=self._target, error=str(exc))
+
+
+__all__ = ["RemoteNodeStream", "checked"]

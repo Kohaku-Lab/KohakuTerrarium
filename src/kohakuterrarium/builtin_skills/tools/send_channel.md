@@ -22,3 +22,7 @@ Publishes onto a named group channel.
 
 - Broadcast: every listener receives it, and it is not echoed back to you.
 - The channels you may send on are listed in your group section.
+- `held_for` in the result names machines that are away. The message
+  is delivered when they are back, so do not send it again; you are
+  told if it is given up.
+- `not_delivered_to` names machines where nobody listens any more.

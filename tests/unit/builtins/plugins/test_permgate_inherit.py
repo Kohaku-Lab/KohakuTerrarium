@@ -66,3 +66,29 @@ def test_the_shorter_wait_counts(ours, theirs, expected):
 def test_the_child_may_choose_where_it_asks():
     assert child_options({"surface": "modal"}, {"surface": "chat"})["surface"] == "chat"
     assert child_options({"surface": "chat"}, {})["surface"] == "chat"
+
+
+@pytest.mark.parametrize("called", ["search_history", "search_memory"])
+@pytest.mark.parametrize("written", ["search_history", "search_memory"])
+def test_a_renamed_tool_is_gated_under_either_name(called, written):
+    assert PermGatePlugin(gated_tools=[written])._gates_tool(called)
+    assert not PermGatePlugin(allowlist=[written])._gates_tool(called)
+    # Allowed by the parent under one name, by the child under the other.
+    options = child_options({"allowlist": [written]}, {"allowlist": [called]})
+    assert not PermGatePlugin(**options)._gates_tool(called)
+    options = child_options({"gated_tools": [written]}, {"gated_tools": ["read"]})
+    assert PermGatePlugin(**options)._gates_tool(called)
+
+
+def test_allowing_one_action_of_a_merged_tool_does_not_allow_the_others():
+    gate = PermGatePlugin(allowlist=["group_stop_node"])
+    assert gate._gates_tool("group_control_node")
+    assert PermGatePlugin(
+        gated_tools=["group_kill_node"], allowlist=["group_stop_node"]
+    )._gates_tool("group_control_node")
+    allowed = {"allowlist": ["group_stop_node"]}
+    child = PermGatePlugin(**child_options(allowed, allowed))
+    assert child._gates_tool("group_control_node")
+    assert not PermGatePlugin(allowlist=["group_control_node"])._gates_tool(
+        "group_stop_node"
+    )

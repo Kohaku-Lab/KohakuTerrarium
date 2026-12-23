@@ -12,6 +12,8 @@ from kohakuterrarium.builtins.ktui.pages.graph.facts import (
     session,
 )
 from kohakuterrarium.builtins.ktui.pages.graph.team import Spot, read
+from kohakuterrarium.core.config.types import SpawnConfig
+from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 
 
@@ -51,14 +53,43 @@ def test_a_cell_is_told_as_its_channel_and_its_creature(here):
     team = read(here)
     told = about(here, team, Spot("channel:review", "coder"))
     assert [title for title, _ in told] == ["# review", "coder", "Scratchpad"]
-    assert told[0][1] == [("sends", "coder"), ("listens", "kid")]
+    assert told[0][1] == [
+        ("sends", "coder"),
+        ("listens", "kid"),
+        ("created by", "you or the recipe"),
+    ]
     facts = dict(told[1][1])
     assert (facts["sends"], facts["listens"]) == ("#review", "nobody")
     assert [t for t, _ in about(here, team, Spot("channel:review"))] == ["# review"]
     assert [t for t, _ in about(here, team, Spot("direct:lead"))] == ["lead"]
     assert brief(here, team, Spot("channel:review")) == [
-        "#review  sends: coder  ·  listens: kid"
+        "#review  sends: coder  ·  listens: kid  ·  created by: you or the recipe"
     ]
+
+
+def test_who_created_it_and_how_far_its_team_may_grow(here):
+    channels = here.engine.graph.channels
+    channels["review"] = ChannelInfo("review", creator="coder", closed=True)
+    here.entries["kid"].creature.spawn = SpawnConfig(limit=0)
+    team = read(here)
+
+    def told(spot):
+        return dict(about(here, team, spot)[0][1])
+
+    review = told(Spot("channel:review"))
+    assert review["created by"] == "coder" and "privileged" in review["closed"]
+    assert "closed" not in told(Spot("channel:tasks"))
+    assert told(Spot(None, "coder"))["created by"] == "you or the recipe"
+    assert told(Spot(None, "coder"))["below it"] == "1 alive, at most 16"
+    here.entries["coder"].creature.spawn = SpawnConfig(limit=1)
+    assert told(Spot(None, "coder"))["below it"] == "1 alive, at most 1: full"
+    assert told(Spot(None, "kid"))["created by"] == "coder"
+    assert told(Spot(None, "kid"))["below it"] == "0 alive, at most 0"
+    lead = told(Spot(None, "lead"))
+    assert lead["below it"] == "0 alive, no limit"
+    assert lead["new ones"] == "at most 16 below each"
+    assert "new ones" not in told(Spot(None, "coder"))
+    assert "created by: coder" in brief(here, team, Spot(None, "kid"))[-1]
 
 
 def test_the_newest_messages_of_all_channels_are_below(here):

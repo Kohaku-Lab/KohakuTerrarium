@@ -52,6 +52,7 @@ loopback_bypass = true            # 127.0.0.1 跳过 L2
 session_expire_hours = 168        # 7 天
 session_idle_minutes = 0          # 0 = 不按空闲过期
 bcrypt_rounds = 12                # 密码哈希成本因子
+refuse_public_without_login = true  # 见“来自互联网的请求”
 ```
 
 环境变量覆盖（最高优先级）：
@@ -65,10 +66,35 @@ bcrypt_rounds = 12                # 密码哈希成本因子
 | ``KT_AUTH_MULTI_USER`` | ``off`` / ``optional`` / ``required`` |
 | ``KT_AUTH_REGISTRATION`` | ``open`` / ``invite_only`` / ``admin_only`` |
 | ``KT_AUTH_LOOPBACK_BYPASS`` | ``0`` / ``1`` |
+| ``KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN`` | ``0`` / ``1`` |
 
 ``*_FILE`` 变体的存在是为了让密钥通过 Docker ``secrets:`` 挂载或
 systemd ``LoadCredential=`` 指令传递，因此它们永远不会出现在
 ``/proc/<pid>/environ`` 中。
+
+## 来自互联网的请求
+
+没有设置登录时，KT 会响应所有能连到它的人。同一台机器上的隧道程序会让互联网上的所有人
+都能连到。因此，带有隧道或公开代理特征（例如公开的主机名）的请求会被 KT 拒绝（403），
+除非设置了以下其中一项：
+
+- 主机令牌
+- 用户账户，且 ``multi_user = "required"``
+
+家庭网络、VPN 地址，以及 ``my-pc``、``my-pc.local`` 这类名称不受影响。要用手机连到 KT，
+请使用[在外面使用](use-from-outside.md)，不要自己架设隧道。
+
+如果有其他机制检查访客，例如 Cloudflare Access、反向代理上的登录或 IP 允许列表，请在
+电脑上的 **设置 → 在外面使用** 按 **我自己有保护**，或运行 `kt serve tunnel allow-public`。
+两者都会写入这项设置：
+
+```toml
+[auth]
+refuse_public_without_login = false
+```
+
+``loopback_bypass`` 也不适用于来自互联网的请求：经由同一台机器上的隧道时，一律需要主机
+令牌。
 
 ## 发现主机启用了什么
 
@@ -235,7 +261,48 @@ LLM 密钥、配置文件和 MCP 服务器是**共享的**（管理员只需要�
 ``<config_dir>``、会话文件夹或账户数据库中的路径：在其中读取、写入、列出、监视、移动
 或启动 creature 都会被拒绝（403 ``host_path_refused``）。允许的是用户自己的
 ``users/<user_id>/``、本地项目、默认工作文件夹，以及读取已安装的软件包。主机文件系统的
-其余部分仍对每位用户开放。
+其余部分对受信任的账户开放。
+
+**信任账户和受限账户。** 账户可以做什么由管理员在创建账户时或在邀请中决定，之后可以在
+账户列表中更改：
+
+| | 信任（默认） | 受限 |
+|---|---|---|
+| 文件夹 | 全部 | 自己的工作文件夹、自己的 Studio 项目，以及你指定的文件夹 |
+| 命令、终端、自己的代码 | 可以 | 不可以 |
+| 服务器日志、环境变量 | 可以 | 不可以 |
+
+信任账户实际上能读取主机上的所有内容，因为它的 creature 以服务器的系统账户运行命令。
+在有这个选项之前就存在的账户都是信任账户，通过开放注册创建的账户也是。管理员什么都能做。
+**管理 → 安全** 列出谁能接触到什么。
+
+文件夹每行一个，或用 ``--folder`` 指定。``laptop: /home/me/code`` 表示已连接机器
+``laptop`` 上的文件夹。
+
+```bash
+kt admin users add guest --limited --folder /srv/team
+kt admin users limit guest --folder /srv/team --folder "laptop: /home/me/code"
+kt admin users trust guest
+kt admin invitations create --limited
+```
+
+受限账户的 creature 没有：
+
+- ``bash`` 和 ``python`` 工具、以程序形式启动的 MCP 服务器，以及本身作为程序运行的模型；
+- 来自 creature 自己文件夹的工具、插件、触发器和命令；
+- 已安装软件包中的同类部分，除非其类声明 ``runs_code = False``；
+- 自己文件夹中的配置里的环境变量、``api_key_env`` 和 ``base_url``。它们使用服务器上
+  设置好的模型。
+
+creature 的其他部分照常工作，文件工具只在开放的文件夹中使用。其他对未开放文件夹的请求返回
+403 ``folder_not_open``；终端、日志和环境变量返回 403 ``limited_account``。
+
+更改文件夹立即生效。账户变为受限时，正在运行的 creature 会停止，会话仍会保留。变为信任时，
+所有文件夹立即开放，命令在此之后打开的会话中可以使用。在账户列表中做的更改还会结束该账户
+已打开的连接，包括终端；页面会以新的权限重新连接。
+
+在 lab 主机上，各账户共用会话，因此受限账户可以使用信任账户启动的 creature，而该 creature
+能运行命令。在这样的主机上，只把受限账户给可以这样做的人。
 
 ## 引导配方
 
@@ -302,7 +369,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 - 拥有 ``<config_dir>/`` shell 访问权限的用户：他们能读取 ``auth.db``
   （bcrypt 哈希；离线破解是标准成本）以及每位用户的会话文件。身份
   验证是 API 边界，不是操作系统边界。
-- 其 creature 拥有未沙箱化的 shell 或文件工具的用户，或打开 creature 终端的用户：它们以
+- 其 creature 拥有未沙箱化的 shell 或文件工具的受信任用户，或打开 creature 终端的用户：它们以
   服务器的系统账户运行，能读取同样的文件，包括其他用户的文件夹。
 - 侧信道攻击（时序、流量分析），不在范围内。
 

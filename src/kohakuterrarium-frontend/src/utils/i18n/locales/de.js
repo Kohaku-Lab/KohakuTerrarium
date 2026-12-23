@@ -134,24 +134,24 @@ export default {
     "Diese Session hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
   "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
 
-  "memoryBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
-  "memoryBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
-  "memoryBuild.embedderLabel": "Embedding-Modell",
-  "memoryBuild.embedderAuto": "auto (verwendet model2vec)",
-  "memoryBuild.embedderModel2vec": "model2vec (integriert, schnell)",
-  "memoryBuild.embedderSentenceTransformer": "sentence-transformer (bessere Qualität, ~80 MB)",
-  "memoryBuild.modelPlaceholder": "modell (optional)",
-  "memoryBuild.dimensionsPlaceholder": "dimensionen (optional)",
-  "memoryBuild.rebuildWarning":
+  "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
+  "indexBuild.titleRebuild": ({ name }) => `Embeddings neu erstellen — ${name}`,
+  "indexBuild.embedderLabel": "Embedding-Modell",
+  "indexBuild.embedderAuto": "auto (verwendet model2vec)",
+  "indexBuild.embedderModel2vec": "model2vec (integriert, schnell)",
+  "indexBuild.embedderSentenceTransformer": "sentence-transformer (bessere Qualität, ~80 MB)",
+  "indexBuild.modelPlaceholder": "modell (optional)",
+  "indexBuild.dimensionsPlaceholder": "dimensionen (optional)",
+  "indexBuild.rebuildWarning":
     "Neuerstellung löscht den bestehenden Vektor-Index und indexiert jedes Event neu.",
-  "memoryBuild.build": "Erstellen",
-  "memoryBuild.rebuild": "Neu erstellen",
-  "memoryBuild.cancelRunning": "Erstellung abbrechen",
-  "memoryBuild.events": "Ereignisse",
-  "memoryBuild.workingOn": "Arbeitet an",
-  "memoryBuild.successMsg": ({ blocks }) => `Index erstellt — ${blocks} Vektor-Blöcke geschrieben.`,
-  "memoryBuild.cancelled": "Erstellung abgebrochen.",
-  "memoryBuild.disconnected": "Verbindung wurde getrennt, bevor die Erstellung abgeschlossen war.",
+  "indexBuild.build": "Erstellen",
+  "indexBuild.rebuild": "Neu erstellen",
+  "indexBuild.cancelRunning": "Erstellung abbrechen",
+  "indexBuild.events": "Ereignisse",
+  "indexBuild.workingOn": "Arbeitet an",
+  "indexBuild.successMsg": ({ blocks }) => `Index erstellt — ${blocks} Vektor-Blöcke geschrieben.`,
+  "indexBuild.cancelled": "Erstellung abgebrochen.",
+  "indexBuild.disconnected": "Verbindung wurde getrennt, bevor die Erstellung abgeschlossen war.",
 
   "registry.infoTitle": ({ name }) => `Paket: ${name}`,
   "registry.infoKind": "Typ",
@@ -624,21 +624,21 @@ export default {
   "studio.newModule.manifestSyncAlready": ({ name }) =>
     `${name} ist bereits in kohaku.yaml eingetragen`,
 
-  // ─── Memory / embedding ─────────────────────────────────────
-  "studio.memory.provider": "Anbieter",
-  "studio.memory.providerHint":
+  // ─── History search / embedding ─────────────────────────────────────
+  "studio.historySearch.provider": "Anbieter",
+  "studio.historySearch.providerHint":
     "„(übernommen)“ nutzt den Standard der Laufzeit – `auto` wählt das leichteste verfügbare Backend.",
-  "studio.memory.providerInherit": "(Standard übernehmen)",
-  "studio.memory.model": "Modell",
-  "studio.memory.modelHintPreset": "Kurzform @preset oder vollständiger HuggingFace-Pfad.",
-  "studio.memory.modelHintApi":
+  "studio.historySearch.providerInherit": "(Standard übernehmen)",
+  "studio.historySearch.model": "Modell",
+  "studio.historySearch.modelHintPreset": "Kurzform @preset oder vollständiger HuggingFace-Pfad.",
+  "studio.historySearch.modelHintApi":
     "Kennung des entfernten Embedding-Endpunkts (z. B. text-embedding-3-small).",
-  "studio.memory.modelPlaceholder": "@multilingual-best",
-  "studio.memory.device": "Gerät",
-  "studio.memory.dimensions": "Dimensionen",
-  "studio.memory.dimensionsHint":
+  "studio.historySearch.modelPlaceholder": "@multilingual-best",
+  "studio.historySearch.device": "Gerät",
+  "studio.historySearch.dimensions": "Dimensionen",
+  "studio.historySearch.dimensionsHint":
     "Matrjoschka-Kürzung – wirkt nur bei Modellen, die das unterstützen.",
-  "studio.memory.dimensionsPlaceholder": "auto",
+  "studio.historySearch.dimensionsPlaceholder": "auto",
 
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
@@ -761,7 +761,7 @@ export default {
   "studio.schema.optional": "optional",
   "studio.schema.noOptions": "(dieses Modul hat keine einstellbaren Optionen)",
 
-  "studio.creature.advanced.memory": "Gedächtnis / Embedding",
+  "studio.creature.advanced.historySearch": "Verlaufssuche / Embedding",
   "studio.creature.advanced.mcp": "MCP-Server",
   "studio.creature.advanced.compact": "Verdichtung",
 
@@ -1004,7 +1004,7 @@ export default {
   "cluster.wizard.title": "Labor-Client starten",
   "cluster.wizard.description":
     "Führe den Befehl unten auf dem Rechner des Workers aus. Der Assistent führt selbst nichts aus der Ferne aus – du fügst den Befehl dort ins Terminal ein.",
-  "cluster.wizard.hostUrl": "Host-URL (wss://…)",
+  "cluster.wizard.hostUrl": "Host-URL (ws://…)",
   "cluster.wizard.token": "Kopplungs-Token",
   "cluster.wizard.tokenPlaceholder": "Das frisch erneuerte Token einfügen",
   "cluster.wizard.tokenHint":
@@ -1531,14 +1531,15 @@ export default {
   "graph.status.error": "Fehler",
   "graph.node.privileged": "Privilegierter Knoten",
   "graph.node.tools": "Registrierte Werkzeuge",
-  "graph.node.toolCount": "{count} Werkzeuge",
-  "graph.node.subagentCount": "{count} Sub-Agenten",
+  "graph.node.toolCount": ({ count }) => (count === 1 ? "1 Werkzeug" : `${count} Werkzeuge`),
+  "graph.node.subagentCount": ({ count }) => (count === 1 ? "1 Sub-Agent" : `${count} Sub-Agenten`),
   "graph.channel.members": "{senders} rein · {listeners} raus",
   "graph.channel.summary": "{senders} senden · {listeners} hören zu · {messages} Nachrichten",
   "graph.channel.latest": "Zuletzt von {sender}",
   "graph.channel.postPlaceholder": "Selbst in diesen Kanal schreiben…",
   "graph.channel.noMembers": "Mit diesem Kanal ist keine Kreatur verbunden.",
-  "graph.group.counts": "{n} Kreaturen · {busy} arbeiten",
+  "graph.group.counts": ({ n, busy }) =>
+    `${n === 1 ? "1 Kreatur" : `${n} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"}`,
   "graph.group.collapse": "Gruppe einklappen",
   "graph.group.expand": "Gruppe ausklappen",
   "graph.empty.title": "Nichts anzuzeigen",
@@ -1584,8 +1585,6 @@ export default {
   "graph.layer.privilegedListen": "Privilegierte hören",
   "graph.layer.privilegedSend": "Privilegierte senden",
   "graph.layer.direct": "Direkte Verbindungen",
-  "graph.toolbar.links": "Verbindungen",
-  "graph.toolbar.linksHint": "Welche Arten von Verbindungen gezeichnet werden",
   "graph.tiers.user": "Nutzer",
   "graph.tiers.privileged": "privilegiert",
   "graph.tiers.listens": "hört",
@@ -1642,11 +1641,11 @@ export default {
   "graph.confirm.privileged":
     "Das ist ein privilegierter Knoten; die von ihm geführten Kreaturen verlieren ihre Leitung.",
   "graph.confirm.removeChannel": "Kanal {name} entfernen?",
-  "graph.confirm.removeChannelBody":
-    "{n} Kreaturen werden von {name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.",
+  "graph.confirm.removeChannelBody": ({ n, name }) =>
+    `${n === 1 ? "1 Kreatur wird" : `${n} Kreaturen werden`} von ${name} getrennt. Der Verlauf bleibt in der Sitzungsdatei.`,
   "graph.confirm.stopSession": "Sitzung {name} stoppen?",
-  "graph.confirm.stopSessionBody":
-    "Alle {n} Kreaturen stoppen. Du kannst die Sitzung später fortsetzen.",
+  "graph.confirm.stopSessionBody": ({ n }) =>
+    `${n === 1 ? "Ihre Kreatur stoppt" : `Alle ${n} Kreaturen stoppen`}. Du kannst die Sitzung später fortsetzen.`,
   "graph.action.remove": "Entfernen",
   "graph.action.stopSession": "Sitzung stoppen",
   "graph.action.cancel": "Abbrechen",
@@ -1676,10 +1675,11 @@ export default {
   "graph.section.wires": "Ausgabeverbindungen",
   "graph.section.lineage": "Abstammung",
   "graph.section.members": "Mitglieder",
-  "graph.summary.counts":
-    "{creatures} Kreaturen · {busy} arbeiten · {channels} Kanäle · {wires} Verbindungen",
-  "graph.summary.allSessions": "{n} laufende Sitzungen",
-  "graph.summary.hosts": "{n} Hosts",
+  "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
+    `${creatures === 1 ? "1 Kreatur" : `${creatures} Kreaturen`} · ${busy} ${busy === 1 ? "arbeitet" : "arbeiten"} · ${channels === 1 ? "1 Kanal" : `${channels} Kanäle`} · ${wires === 1 ? "1 Verbindung" : `${wires} Verbindungen`}`,
+  "graph.summary.allSessions": ({ n }) =>
+    n === 1 ? "1 laufende Sitzung" : `${n} laufende Sitzungen`,
+  "graph.summary.hosts": ({ n }) => (n === 1 ? "1 Host" : `${n} Hosts`),
   "graph.summary.sample": "Beispieldaten",
   "graph.summary.sampleData": "Beispiel",
   "graph.summary.keys":
@@ -1731,9 +1731,8 @@ export default {
   "graph.toolbar.sample": "Beispiel: {name}",
   "graph.toolbar.relayout": "Neu anordnen (verwirft verschobene Positionen)",
   "graph.toolbar.fit": "Einpassen",
-  "graph.toolbar.minimap": "Übersichtskarte ein- oder ausblenden",
   "graph.toolbar.hideMinimap":
-    "Übersichtskarte ausblenden (der Kartenknopf in der Leiste holt sie zurück)",
+    "Übersichtskarte ausblenden (»Anzeige« in der Leiste holt sie zurück)",
   "graph.toolbar.add": "Hinzufügen",
   "graph.groupBy.auto": "Gruppe: automatisch",
   "graph.groupBy.none": "Gruppe: keine",

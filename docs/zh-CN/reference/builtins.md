@@ -160,11 +160,12 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
 - 参数：`action`（`get` | `set` | `delete` | `list`）、`key`、`value`。
 
- **`search_memory`**：对 session 已索引事件进行 FTS／semantic／auto 搜索。可依 agent 过滤。
+ **`search_history`**：搜索本会话之前说过、做过的事。每个命中都附带前后的事件；工具事件各占一行。`search_memory` 是它的旧名，在配置和调用中仍然有效。
 
-- 参数：`query`（或 `anchor`）、`anchor`、`before`、`after`、`offset`、
+- 参数：`query` 或 `anchor`；过滤条件 `types`、`tool`、`rounds`、`agent`；
+  `before` / `after`（默认 1，使用 anchor 时为 3）、`full`、`offset`、
   `scope`（`selected` 或 `raw`）、
-  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（默认 5）、`agent`。
+  `mode`（`auto`、`fts`、`semantic` 或 `hybrid`）、`k`（默认 5）。
 
 ### 通信
 
@@ -222,22 +223,22 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 - **`group_send`**：绕过频道，直接送消息给一只 Creature：呼叫者的创建者、自己的团队
   或特权节点。
   参数：`to`（必填）、`message`（必填）。
-- **`group_status`**：成员（状态、由谁生成、剩余代数）、频道（监听者、发送者、由谁
+- **`group_status`**：成员（状态、由谁生成、下面可以有多少）、频道（监听者、发送者、由谁
   建立、是否关闭）、输出接线、还能生成多少，以及可生成的 Creature。
   参数：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：生成一只 Creature 作为呼叫者的孩子，可附上第一件任务。呼叫者
-  没有剩余代数时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
+  下面不能有 Creature 时没有这个工具。配置文件中的 `group_spawn_child` 是同一个工具。
   参数：`config_path`（必填；路径或 `@pkg/creatures/<name>`）、`name`、`task`、
-  `channels`、`generations`、`llm`、`pwd`。
+  `channels`、`spawn_limit`、`llm`、`pwd`。
 - **`group_remove_node`**：移除一只 Creature。它的孩子与频道交给它的创建者，除非
   `subtree` 为 true。会把图切成两半的变更留给特权节点，此时图会
   [自动分裂](../concepts/glossary.md#auto-split--auto-merge--自动分裂--自动合并)。
   参数：`creature_id`（必填）、`subtree`。
-- **`group_start_node`** / **`group_stop_node`**：在不移除的前提下启动或停止 Creature。
-  参数：`creature_id`（必填）。
-- **`group_pause_node`** / **`group_resume_node`**：暂停与继续一只运行中的 Creature。
-  参数：`creature_id`（必填）。
-- **`group_kill_node`**：立刻停止 Creature，不等它的回合结束。参数：`creature_id`（必填）。
+- **`group_control_node`**：在不移除的前提下，改变一只 Creature 是否工作。
+  `pause` 让它做完这个回合、不再开始新的，`resume` 让它继续；`stop` 取消它的工作，
+  `start` 让它回来；`kill` 停止卡住的 Creature，并标示为已终止。
+  参数：`creature_id`（必填）、`action`（必填：`pause`、`resume`、`stop`、
+  `start` 或 `kill`）。
 - **`group_channel`**：建立、变更或删除频道，加入或离开频道。
   参数：`action`（必填：`create`、`update`、`delete`、`wire` 或 `unwire`）、
   `channel`（必填）、`description`、`closed`、`creature_id`、`creature_ids`、

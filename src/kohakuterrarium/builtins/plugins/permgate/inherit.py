@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Any
 
+from kohakuterrarium.utils.tool_names import current_tool_names, whole_tool_names
+
 
 @dataclass(frozen=True)
 class _Gate:
@@ -15,8 +17,8 @@ class _Gate:
 
     @classmethod
     def of(cls, options: dict[str, Any]) -> "_Gate":
-        gated = frozenset(options.get("gated_tools") or [])
-        allowed = frozenset(options.get("allowlist") or [])
+        gated = frozenset(current_tool_names(options.get("gated_tools") or []))
+        allowed = frozenset(whole_tool_names(options.get("allowlist") or []))
         return cls(
             named=gated - allowed - {"*"},
             allowed=allowed,
@@ -47,7 +49,9 @@ def child_options(
     everything = [gate for gate in (ours, theirs) if gate.everything]
     match everything:
         case []:
-            gated = sorted({*parent["gated_tools"], *configured["gated_tools"]})
+            gated = sorted(
+                current_tool_names([*parent["gated_tools"], *configured["gated_tools"]])
+            )
             allowed = set(gated) - named
         case [one]:
             gated, allowed = ["*", *sorted(named)], one.allowed - named

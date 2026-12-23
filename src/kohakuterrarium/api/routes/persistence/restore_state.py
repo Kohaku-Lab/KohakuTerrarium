@@ -5,12 +5,18 @@ last outcome; ``POST .../retry`` resumes one failed row now;
 ``POST .../dismiss`` drops a row so it is not restored again.
 """
 
+from functools import partial
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.session import run_state
-from kohakuterrarium.api.boot_restore import auto_resume_enabled, service_resolver
+from kohakuterrarium.api.boot_restore import (
+    auto_resume_enabled,
+    folder_refusal,
+    service_resolver,
+)
 from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     detachable,
     resume_coordinator,
@@ -76,7 +82,9 @@ async def _retry_restore(target: RestoreTarget, request: Request) -> dict:
         raise HTTPException(
             status_code=409, detail="this server does not host that session"
         )
-    outcome = await restore_row(service, row)
+    outcome = await restore_row(
+        service, row, refusal_for=partial(folder_refusal, request.app)
+    )
     outcomes = [
         o
         for o in getattr(request.app.state, "restore_outcomes", []) or []

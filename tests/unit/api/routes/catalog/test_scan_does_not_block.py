@@ -10,7 +10,9 @@ import asyncio
 from kohakuterrarium.api.routes.catalog.creatures import scan as creatures_mod
 from kohakuterrarium.api.routes.catalog import models as models_mod
 from kohakuterrarium.api.routes.catalog import terrariums_scan as terrariums_mod
+
 from tests.helpers.loop_witness import LoopWitness
+from tests.helpers.work_folders import ALL_PATHS
 
 
 class TestScanOffloadedToExecutor:
@@ -22,7 +24,7 @@ class TestScanOffloadedToExecutor:
             return []
 
         monkeypatch.setattr(creatures_mod, "scan_creatures_in_dirs", _scan)
-        await creatures_mod.list_creature_configs()
+        await creatures_mod.list_creature_configs(paths=ALL_PATHS)
         assert witness.never_blocked, "creatures scan ran on the event loop"
 
     async def test_terrariums_scan_does_not_block_event_loop(self, monkeypatch):
@@ -33,7 +35,7 @@ class TestScanOffloadedToExecutor:
             return []
 
         monkeypatch.setattr(terrariums_mod, "scan_terrariums_in_dirs", _scan)
-        await terrariums_mod.list_terrarium_configs()
+        await terrariums_mod.list_terrarium_configs(paths=ALL_PATHS)
         assert witness.never_blocked, "terrariums scan ran on the event loop"
 
     async def test_models_list_does_not_block_event_loop(self, monkeypatch):

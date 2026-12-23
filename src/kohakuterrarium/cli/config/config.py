@@ -25,6 +25,8 @@ from kohakuterrarium.cli.identity.drive import show_cli as _drive_show_cli
 from kohakuterrarium.cli.identity.settings import edit_cli as _settings_edit_cli
 from kohakuterrarium.cli.identity.settings import path_cli as _settings_path_cli
 from kohakuterrarium.cli.identity.settings import show_cli as _settings_show_cli
+from kohakuterrarium.cli.identity.spawn import set_cli as _spawn_set_cli
+from kohakuterrarium.cli.identity.spawn import show_cli as _spawn_show_cli
 
 
 def add_config_subparser(subparsers):
@@ -108,6 +110,15 @@ def add_config_subparser(subparsers):
     drive_sub.add_parser(
         "apply", help="Validate saved settings (reports restart_required)"
     )
+
+    spawn_parser = sub.add_parser(
+        "spawn", help="How many creatures may live below a spawned one"
+    )
+    spawn_sub = spawn_parser.add_subparsers(dest="config_spawn_command")
+    spawn_sub.add_parser("show", help="Show the limits, generation by generation")
+    s_set = spawn_sub.add_parser("set", help="Set the first generation or the ratio")
+    s_set.add_argument("field", choices=["first", "ratio"])
+    s_set.add_argument("value", help="a number, 'unlimited' (first) or 'default'")
 
     mcp_parser = sub.add_parser("mcp", help="Manage MCP servers")
     mcp_sub = mcp_parser.add_subparsers(dest="config_mcp_command")
@@ -234,5 +245,9 @@ def config_cli(args):
             return _dispatch_mcp(args)
         case "drive":
             return _dispatch_drive(args)
+        case "spawn" if getattr(args, "config_spawn_command", None) == "set":
+            return _spawn_set_cli(args.field, args.value)
+        case "spawn":
+            return _spawn_show_cli()
     print("Usage: kt config")
     return 1

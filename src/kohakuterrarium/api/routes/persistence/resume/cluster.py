@@ -13,10 +13,20 @@ from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
     rollback_cluster_resume,
     snapshot_controller_state,
 )
+from kohakuterrarium.api.routes.persistence.resume.limits import (
+    ResumeFolders,
+    limit_resume,
+)
+from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.readonly.models import saved_models
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
+from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
+from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.routing import bind_home
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -164,6 +174,7 @@ async def resume_cluster(
     member_workspace_overrides: dict[str, dict[str, str]] | None = None,
     member_pwd_overrides: dict[str, str] | None = None,
     member_image_repair_confirmations: dict[str, str] | None = None,
+    work: WorkFolders,
     resolve_session_path: Callable[[str, Path], Path | None],
     worker_workspace_preflight: Callable[..., Awaitable[dict[str, Any]]],
     push_and_resume_member: Callable[..., Awaitable[tuple]],
@@ -243,13 +254,23 @@ async def resume_cluster(
         member_pwd = (member_pwd_overrides or {}).get(member.sid)
         member_pwds[member.sid] = member_pwd if member_pwd is not None else pwd_override
 
+    folders: dict[str, ResumeFolders] = {}
     for member in ordered:
+        chosen = folders[member.sid] = await limit_resume(
+            work,
+            paths[member.sid],
+            service=service,
+            node=member.on_node,
+            pwd=member_pwds[member.sid],
+            overrides=member_overrides[member.sid],
+        )
         await worker_workspace_preflight(
             host,
             paths[member.sid],
             member.on_node,
-            replacements=member_overrides[member.sid],
-            pwd_override=member_pwds[member.sid],
+            replacements=chosen.overrides,
+            pwd_override=chosen.pwd,
+            closed_members=chosen.closed,
         )
 
     resumed: dict[str, tuple[str, dict, str]] = {}
@@ -260,9 +281,14 @@ async def resume_cluster(
     mirror_snapshots: list[Any] = []
     controller_snapshots = []
     resumed_ids: set[str] = set()
+    known: dict[str, dict[str, int] | None] = {}
     try:
         for member in ordered:
             choose = await asyncio.to_thread(choose_for_saved, paths[member.sid])
+            models = await asyncio.to_thread(saved_models, paths[member.sid])
+            known[member.sid] = await asyncio.to_thread(
+                saved_event_ends, paths[member.sid]
+            )
             (
                 new_sid,
                 new_meta,
@@ -274,13 +300,20 @@ async def resume_cluster(
                 request=request,
                 path=paths[member.sid],
                 on_node=member.on_node,
-                pwd_override=member_pwds[member.sid],
-                workspace_overrides=member_overrides[member.sid],
+                pwd_override=folders[member.sid].pwd,
+                workspace_overrides=folders[member.sid].overrides,
+                closed_members=folders[member.sid].closed,
                 image_repair_confirmation=(member_image_repair_confirmations or {}).get(
                     member.sid
                 ),
                 member_id=member.sid,
-                taken_ids=resumed_ids | await claim.take(member.on_node, choose),
+                taken_ids=resumed_ids
+                | await claim.take(
+                    member.on_node,
+                    choose,
+                    resumes=normalize_session_stem(paths[member.sid]),
+                ),
+                models=models,
             )
             resumed_ids.update(
                 str(item["creature_id"])
@@ -347,6 +380,8 @@ async def resume_cluster(
         )
         for member in ordered
     )
+    for original_sid, (new_sid, _meta, node) in resumed.items():
+        resumed_on(service, new_sid, node, known[original_sid])
     list_creatures = getattr(service, "list_creatures", None)
     roster: tuple = ()
     if callable(list_creatures):
@@ -389,9 +424,11 @@ async def resume_cluster(
                 service,
                 new_sid,
                 {
-                    "name": new_meta.get("terrarium_name")
-                    or new_meta.get("session_id")
-                    or new_sid,
+                    "name": name_in_meta(
+                        new_meta,
+                        original_sid,
+                        creatures=worker_creatures_by_member.get(original_sid, []),
+                    ),
                     "config_path": new_meta.get("config_path", ""),
                     "pwd": new_meta.get("pwd", ""),
                     "on_node": node,
@@ -452,7 +489,11 @@ async def resume_cluster(
         ) from exc
 
     primary_new_sid, primary_meta, _ = resumed[primary_member.sid]
-    name = primary_meta.get("terrarium_name") or session_name
+    name = name_in_meta(
+        primary_meta,
+        session_name,
+        creatures=worker_creatures_by_member.get(primary_member.sid, []),
+    )
     creatures_payload: list[dict] = [
         {**creature, "home_node": primary_member.on_node}
         for creature in worker_creatures_by_member.get(primary_member.sid, [])

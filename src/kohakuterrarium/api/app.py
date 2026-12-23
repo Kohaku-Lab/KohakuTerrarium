@@ -15,23 +15,36 @@ from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
+from kohakuterrarium.api.gems.keeper import GemKeeper
 from kohakuterrarium.api.boot_restore import auto_resume_enabled, restore_on_boot
 from kohakuterrarium.api.auth.db import ensure_migrated as ensure_auth_migrated
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
-from kohakuterrarium.api.auth.engine_pool import EnginePool, user_is_admin
-from kohakuterrarium.api.auth.host_paths import HostPathMiddleware
+from kohakuterrarium.api.auth.engine_pool import (
+    EnginePool,
+    user_is_admin,
+    user_is_limited,
+)
+from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_limits
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.public_requests import (
+    PublicRequestMiddleware,
+    PublicRequests,
+)
 from kohakuterrarium.api.auth.socket_ticket import (
     SocketTicketMiddleware,
     SocketTickets,
 )
+from kohakuterrarium.api.caller_limits import CallerLimitsMiddleware
 from kohakuterrarium.api.compression import JsonCompressionMiddleware
 from kohakuterrarium.api.deps import _session_dir, get_engine, set_service
 from kohakuterrarium.api.ext import owner_routes as ext_owner_routes
 from kohakuterrarium.api.ext import routes as ext_ui_routes
 from kohakuterrarium.api.ext.dispatcher import ExtensionDispatcher
+from kohakuterrarium.api.remote_access.control import ControlMiddleware
+from kohakuterrarium.api.remote_access.manager import RemoteAccess
+from kohakuterrarium.api.remote_access.routes import router as remote_access_router
 from kohakuterrarium.api.static_assets import HashedAssets
 from kohakuterrarium.errors import (
     ConflictError,
@@ -70,6 +83,7 @@ from kohakuterrarium.api.routes import app_open as app_open_route
 from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
+from kohakuterrarium.api.routes import gems as gems_route
 from kohakuterrarium.api.routes import health as health_route
 from kohakuterrarium.api.routes import lab_clients as lab_clients_route
 from kohakuterrarium.api.routes import lab_status as lab_status_route
@@ -108,6 +122,7 @@ from kohakuterrarium.api.routes.identity import (
     session_summary as identity_session_summary,
 )
 from kohakuterrarium.api.routes.identity import settings as identity_settings
+from kohakuterrarium.api.routes.identity import spawn as identity_spawn
 from kohakuterrarium.api.routes.identity import (
     module_defaults as identity_module_defaults,
 )
@@ -116,7 +131,7 @@ from kohakuterrarium.api.routes.persistence import artifacts as persistence_arti
 from kohakuterrarium.api.routes.persistence import fork as persistence_fork
 from kohakuterrarium.api.routes.persistence import history as persistence_history
 from kohakuterrarium.api.routes.persistence import (
-    memory_index as persistence_memory_index,
+    search_index as persistence_search_index,
 )
 from kohakuterrarium.api.routes.persistence import open_sessions as persistence_open
 from kohakuterrarium.api.routes.persistence import projects as persistence_projects
@@ -136,7 +151,7 @@ from kohakuterrarium.api.routes import runtime_graph as runtime_graph_route
 from kohakuterrarium.api.routes.sessions_v2 import (
     active as sessions_active,
     drives as sessions_drives,
-    memory as sessions_memory,
+    search as sessions_search,
     topology as sessions_topology,
     wiring as sessions_wiring,
 )
@@ -168,13 +183,14 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
     subagents as sessions_creatures_subagents,
 )
 from kohakuterrarium.api.studio import build_studio_router
+from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
 from kohakuterrarium.api.ws import io as ws_io
 from kohakuterrarium.api.ws import logs as ws_logs
-from kohakuterrarium.api.ws import memory_build as ws_memory_build
+from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
@@ -203,6 +219,8 @@ async def lifespan(app: FastAPI):
         raise
 
     engine_pool: EnginePool | None = getattr(app.state, "engine_pool", None)
+    if engine_pool is not None:
+        engine_pool.loop = asyncio.get_running_loop()
 
     lab_mode = getattr(app.state, "lab_mode", "standalone")
     host_engine = None
@@ -235,7 +253,6 @@ async def lifespan(app: FastAPI):
         from kohakuterrarium.studio.sessions.registry import get_session_meta
         from kohakuterrarium.terrarium import MultiNodeTerrariumService, Terrarium
         from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-        from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 
         # Initialize shared mutable state before request tasks begin, avoiding
         # concurrent first-write handling in the lab-clients route.
@@ -281,18 +298,17 @@ async def lifespan(app: FastAPI):
             coordination_engine, host_engine
         )
         output_wire_adapter.set_name_cache(multi_node_service._creature_name_cache)
+        record = multi_node_service._record
         output_wire_adapter.set_cluster_members(
-            lambda graph_id: {
-                member_graph_id
-                for _node_id, member_graph_id in cluster_members_for(
-                    multi_node_service, graph_id
-                )
-            }
+            lambda graph_id: record.team_of(multi_node_service, graph_id)
         )
+        output_wire_adapter.set_is_away(record.is_away)
         # Mirror worker events under the host session directory so Studio reads
         # do not require a remote round trip.
         mirror_dir = Path(_session_dir()) / "mirror"
         mirror_writer = SessionMirrorWriter(host_engine, mirror_dir)
+        record.saved_owner = mirror_writer.owner_of
+        app.state.lab_record = record
         # Membership events are the source of truth for the service's remote registry.
         membership_task = asyncio.create_task(
             _watch_membership(host_engine, multi_node_service)
@@ -314,12 +330,24 @@ async def lifespan(app: FastAPI):
     if multi_node_service is None and auto_resume_enabled():
         restore_task = asyncio.create_task(restore_on_boot(app))
     app.state.restore_task = restore_task
+    await app.state.remote_access.reopen()
+    app.state.gem_keeper = None
+    if multi_node_service is None:
+        app.state.gem_keeper = GemKeeper(app)
+        app.state.gem_keeper.start(after=restore_task)
     try:
         yield
     finally:
+        await app.state.remote_access.shut_down()
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
             await asyncio.gather(restore_task, return_exceptions=True)
+        # Gems use the engines, so they stop first.
+        if app.state.gem_keeper is not None:
+            try:
+                await app.state.gem_keeper.stop()
+            except Exception:  # pragma: no cover - defensive
+                logger.exception("gem_keeper.stop failed")
         # Loop-bound listeners must detach before a later lifespan uses another loop.
         if multi_node_service is None:
             try:
@@ -597,6 +625,8 @@ def create_app(
 
     app.add_middleware(JsonCompressionMiddleware)
 
+    app.add_middleware(CallerLimitsMiddleware)
+
     # Refuses paths of the host's own data (no-op without accounts). Inside, so
     # the login gate decides first whether the caller may ask at all.
     app.add_middleware(HostPathMiddleware)
@@ -608,6 +638,8 @@ def create_app(
         max_active=10,
         drive_resolver=_drive_settings.resolve_drive_kwargs,
         admin_resolver=user_is_admin,
+        limited_resolver=user_is_limited,
+        limits_resolver=partial(creature_limits, app),
     )
 
     # L4 — login gate (no-op unless accounts are ``required``). Both gates sit inside
@@ -633,12 +665,25 @@ def create_app(
         user_scope_key=USER_SCOPE_KEY,
     )
 
-    # Desktop shells set a per-launch token; outermost so nothing runs before it.
+    # Requests from the internet, while neither L2 nor L4 protects the server.
+    public_requests = PublicRequests(app.state)
+    app.add_middleware(PublicRequestMiddleware, requests=public_requests)
+
+    # Desktop shells set a per-launch token, checked before everything above.
     launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
         app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
 
+    # Use from other devices: closed until somebody opens it.
+    app.state.remote_access = RemoteAccess(app, public=public_requests)
+    app.add_middleware(ControlMiddleware, remote_access=app.state.remote_access)
+
     # Configure config discovery directories on the new catalog scan routers.
+    app.state.config_roots = [
+        *(creatures_dirs or []),
+        *(terrariums_dirs or []),
+        OWN_KIND,
+    ]
     if creatures_dirs or terrariums_dirs:
         catalog_creatures_scan.set_creatures_dirs(creatures_dirs or [])
         catalog_terrariums_scan.set_terrariums_dirs(terrariums_dirs or [])
@@ -646,6 +691,9 @@ def create_app(
     # Authentication endpoints share one namespace for capabilities, identity,
     # sessions, invitations, and API tokens.
     app.include_router(auth_router, prefix="/api/auth", tags=["auth"])
+    app.include_router(
+        remote_access_router, prefix="/api/remote-access", tags=["remote-access"]
+    )
 
     app.include_router(setup_route.router, prefix="/api/setup", tags=["setup"])
 
@@ -685,12 +733,12 @@ def create_app(
         persistence_subagents.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
-        sessions_memory.router, prefix="/api/sessions", tags=["sessions"]
+        sessions_search.router, prefix="/api/sessions", tags=["sessions"]
     )
-    # Memory-index build + status (kt embedding equivalent). Mounted
+    # Search-index build + status (kt embedding equivalent). Mounted
     # under /api/sessions to match the search route's URL shape.
     app.include_router(
-        persistence_memory_index.router, prefix="/api/sessions", tags=["sessions"]
+        persistence_search_index.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
         persistence_projects.router, prefix="/api/projects", tags=["projects"]
@@ -733,6 +781,8 @@ def create_app(
     app.include_router(
         catalog_commands.router, prefix="/api/configs/commands", tags=["configs"]
     )
+
+    app.include_router(gems_route.router, prefix="/api/gems", tags=["gems"])
 
     # The non-empty Studio prefix permits composite routers to expose empty-path
     # index routes under FastAPI's prefix/path validation rules.
@@ -792,7 +842,7 @@ def create_app(
     app.include_router(ws_files.router, tags=["ws"])
     app.include_router(ws_io.router, tags=["ws"])
     app.include_router(ws_logs.router, tags=["ws"])
-    app.include_router(ws_memory_build.router, tags=["ws"])
+    app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
@@ -897,6 +947,7 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
     app.include_router(
         identity_session_summary.router, prefix="/api/settings", tags=["identity"]
     )
+    app.include_router(identity_spawn.router, prefix="/api/settings", tags=["identity"])
     app.include_router(
         identity_settings.router, prefix="/api/settings", tags=["identity"]
     )
@@ -949,7 +1000,10 @@ def _mount_phase0_stubs(app: FastAPI) -> None:
         sessions_drives.router, prefix="/api/sessions", tags=["sessions"]
     )
     app.include_router(
-        sessions_memory.router, prefix="/api/sessions/memory", tags=["sessions"]
+        sessions_search.router,
+        prefix="/api/sessions/memory",
+        tags=["sessions"],
+        include_in_schema=False,
     )
 
     # Persistence — file-backed saved sessions

@@ -8,7 +8,6 @@ Loopback bypass affects only this host-token layer; admin and user checks still 
 import hashlib
 import hmac
 import secrets
-from typing import Any, Awaitable, Callable
 from urllib.parse import unquote
 
 from starlette.requests import HTTPConnection
@@ -16,6 +15,8 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from kohakuterrarium.api.auth.asset_token import scope_has_valid_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
+from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.public_requests import came_from_public
 from kohakuterrarium.api.auth.socket_ticket import ticket_of
 from kohakuterrarium.utils.logging import get_logger
 
@@ -79,9 +80,19 @@ class HostTokenMiddleware:
             await self._app(scope, receive, send)
             return
 
+        # The entrance for paired devices has checked this request already.
+        if device_of(scope) is not None:
+            await self._app(scope, receive, send)
+            return
+
         # Trust only the ASGI peer address for loopback; forwarded headers are spoofable
-        # unless a reverse proxy and its trust boundary are configured separately.
-        if cfg.loopback_bypass and _is_loopback_client(scope):
+        # unless a reverse proxy and its trust boundary are configured separately. A
+        # tunnel on this machine has a loopback peer too, and is no local caller.
+        if (
+            cfg.loopback_bypass
+            and _is_loopback_client(scope)
+            and not came_from_public(scope)
+        ):
             await self._app(scope, receive, send)
             return
 
@@ -286,15 +297,6 @@ async def _reject(scope: Scope, send: Send) -> None:
         await send(
             {"type": "websocket.close", "code": 4401, "reason": "host token required"}
         )
-
-
-# Keep ASGI typing aliases local to the auth adapter surface.
-_ASGIApp = ASGIApp
-_Receive = Receive
-_Send = Send
-_Awaitable = Awaitable
-_Callable = Callable
-_Any = Any
 
 
 __all__ = ["HostTokenMiddleware", "host_cookie", "sends_host_token"]

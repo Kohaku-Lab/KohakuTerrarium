@@ -12,6 +12,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolResult,
     resolve_tool_path,
 )
+from kohakuterrarium.utils.file.guard import PathBoundaryGuard
 from kohakuterrarium.utils.file.walk import iter_matching_files_stat
 from kohakuterrarium.utils.logging import get_logger
 
@@ -68,7 +69,12 @@ class GlobTool(BaseTool):
 
         try:
             result = await asyncio.to_thread(
-                self._find_files, base, pattern, limit, follow_gitignore
+                self._find_files,
+                base,
+                pattern,
+                limit,
+                follow_gitignore,
+                context.path_guard if context else None,
             )
             return result
 
@@ -82,6 +88,7 @@ class GlobTool(BaseTool):
         pattern: str,
         limit: int,
         follow_gitignore: bool,
+        guard: PathBoundaryGuard | None = None,
     ) -> ToolResult:
         """Collect and order matching files without blocking the event loop."""
         # Collection exceeds the display limit to preserve useful recency sorting,
@@ -97,6 +104,9 @@ class GlobTool(BaseTool):
             )
         )
         hit_cap = len(entries) >= cap
+        if guard is not None:
+            shown = set(guard.finds(path for path, _stat in entries))
+            entries = [entry for entry in entries if entry[0] in shown]
 
         # Stats were carried out of the walk itself (free on Windows);
         # a file that vanished mid-walk sorts oldest instead of failing

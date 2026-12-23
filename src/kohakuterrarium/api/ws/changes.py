@@ -109,6 +109,11 @@ async def _projects(caller: Caller, _: str) -> Any:
     )
 
 
+async def _remote_access(caller: Caller, _: str) -> Any:
+    """Counts what the switch for other devices shows."""
+    return caller.websocket.app.state.remote_access.version
+
+
 @dataclass(frozen=True)
 class Kind:
     """How to read one kind of list, every how many beats, and whether it names a session."""
@@ -126,6 +131,7 @@ KINDS: dict[str, Kind] = {
     "drives": Kind(_drives, beats=2, of_session=True),
     "metrics": Kind(_metrics, beats=2),
     "projects": Kind(_projects, beats=7),
+    "remote_access": Kind(_remote_access),
 }
 
 

@@ -84,9 +84,10 @@ kt lab-client \
 
 Flags:
 
-- `--host`: `ws://` for plaintext or `wss://` for TLS. If you're
-  using Cloudflare or an nginx proxy, this is the public endpoint;
-  the Lab protocol traverses WebSocket-aware proxies unchanged.
+- `--host`: `ws://<host>:<lab port>` to reach the host directly; that
+  port itself has no TLS. Behind Cloudflare or an nginx proxy that
+  adds TLS, use the public `wss://` endpoint; the Lab protocol
+  traverses WebSocket-aware proxies unchanged.
 - `--token`: must match the host's `--lab-token`.
 - `--name`: the node id the host knows this worker by. Must be
   unique among connected workers.
@@ -99,6 +100,11 @@ Flags:
 
 When the worker connects, the host logs a CONTROL `register_creature`
 trace and the dashboard's site picker gains a new entry.
+
+A worker refused on its first attempt stops with the reason. One that
+has been connected keeps trying after every loss, also while the host
+refuses it: after a changed token it logs the refusal, and joins again
+as soon as its token is accepted. To give it another token, restart it.
 
 ## Per-worker provider credentials
 
@@ -120,7 +126,7 @@ its OpenAI key in:
    namespace), only if (1) and (2) miss.
 
 The host lends a login only while it starts a creature, applies a
-recipe or switches a model on that worker, and only the login that
+recipe, resumes a session or switches a model on that worker, and only the login that
 model uses. If the creature's config lies on the worker, the host
 cannot read which one that is and lends at most two.
 
@@ -398,7 +404,7 @@ time so cluster topology survives a complete restart.
 
 > Resume requires every named worker to be connected. If one is
 > offline you get `404 not a connected lab node`; reconnect the
-> worker and retry.
+> worker and retry, or name another worker.
 
 What actually happens on the wire (see the [concept doc](../concepts/laboratory.md)
 for the full mechanism): the host opens each member's mirror file,
@@ -407,6 +413,41 @@ worker's `config://resume/` scope, then calls the worker's
 `terrarium.session.resume` adapter; the worker rebuilds the engine
 graph and reattaches the session store. Subsequent events flow
 back to the host mirror as normal.
+
+## When a worker is away
+
+A worker that loses its connection keeps running its creatures and joins
+again by itself. Until then the host remembers what it runs:
+
+- Its creatures, their ids and its sessions stay its own. Another worker
+  that names one of them is ignored, and new creatures get other ids.
+- A team that spans it is a team again as soon as it is back.
+- What was recorded meanwhile is sent to the host's mirror.
+- Channel messages and wired outputs for its creatures wait on the sender's
+  machine and arrive in order, each once, when it is back. After an hour they
+  are given up, and the sender of a channel message is told. They do not
+  outlive the sender's process. When you send one yourself, a note names the
+  machines that did not confirm it.
+- The list of saved sessions marks what ran there as `machine away`. Once the
+  worker is back they are running again, or, if its process was killed, `cut
+  off`.
+
+A worker can also hang, or its network can go silent without closing the
+connection. After about one and a half heartbeats without a sign of life
+(7.5 seconds), reading its creatures ends with "machine 'worker-1' does not
+answer". Anything the worker sends counts as a sign of life, so a large answer
+over a slow line is waited for.
+
+You need not wait for it: resume its session on another connected worker.
+The session belongs to that worker from then on. When the first one comes
+back, it stops its copy and says so in its log. If that copy did anything after the host's mirror
+ends, all of it is kept as a separate saved session, named after the worker
+(`alpha (worker-1)`), which you can open and resume like any other. The two
+are never merged.
+
+The host remembers this until it is restarted. After a restart the saved
+session still says which worker it belongs to, so of two running copies the
+other one stops, and is always kept as a separate session.
 
 ## Common workflows
 
@@ -418,7 +459,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # A bigger remote box runs the actual agent.
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
@@ -447,7 +488,7 @@ worker hosts the creature; the mirror is on the host.)
 
 ### Distributed debugging
 
-Each worker has its own filesystem, terminal (`TerrariumPtyAdapter`),
+Each worker has its own filesystem, terminal,
 and process group. A creature on `worker-test` can run `pytest`
 without touching the dev box. The host's PTY panel transparently
 proxies stdin/stdout/stderr.

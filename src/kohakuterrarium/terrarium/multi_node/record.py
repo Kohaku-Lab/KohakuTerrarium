@@ -1,0 +1,231 @@
+"""What the host remembers of its workers beyond their connections.
+
+A worker that is away keeps its creatures, graphs and team links until it comes
+back. A graph the user resumed on another worker belongs there from then on, also
+against the worker that ran it before.
+"""
+
+import time
+from collections.abc import Callable, Collection, Iterable, Mapping
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.terrarium.multi_node.cluster import groups_of
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.service import (
+        MultiNodeTerrariumService,
+    )
+
+# Two worker graphs that are one team, and a channel one worker hears of another.
+Link = frozenset[tuple[str, str]]
+Subscription = tuple[str, str, str, str]
+
+
+@dataclass(frozen=True)
+class Resumed:
+    """The worker the user resumed a graph on, and what its copy held then.
+
+    ``known`` counts the events of each namespace; None when that is not known.
+    """
+
+    node: str
+    known: Mapping[str, int] | None
+
+
+@dataclass
+class HostRecord:
+    """The memory of one ``MultiNodeTerrariumService``."""
+
+    # Creature or graph id -> (worker that is away, its graph).
+    away: dict[str, tuple[str, str]] = field(default_factory=dict)
+    # Worker that is away -> when it left, in seconds since the epoch.
+    left: dict[str, float] = field(default_factory=dict)
+    # What the absent workers' creatures are called: name -> (graph, worker, creature).
+    names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
+    # Connected workers that said what they run since they joined.
+    listed: set[str] = field(default_factory=set)
+    resumed: dict[str, Resumed] = field(default_factory=dict)
+    links: dict[Link, int] = field(default_factory=dict)
+    subscriptions: dict[Subscription, int] = field(default_factory=dict)
+    # The worker a saved session names, empty when none; asked in a dispute.
+    saved_owner: Callable[[str], str] = lambda _graph_id: ""
+
+    def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
+        """Keep what the service knows of a worker that goes away."""
+        self.left[node_id] = time.time()
+        self.listed.discard(node_id)
+        for name, entries in service._creature_name_cache.items():
+            here = {entry for entry in entries if entry[1] == node_id}
+            before = {e for e in self.names.pop(name, ()) if e[1] != node_id}
+            if here or before:
+                self.names[name] = here | before
+            for graph_id, node, creature_id in here:
+                self.away[creature_id] = self.away[graph_id] = (node, graph_id)
+        refs = getattr(service, "_cluster_link_refs", {})
+        for link in service._cluster_links:
+            if any(node == node_id for node, _graph in link):
+                self.links[link] = refs.get(link, 1)
+        for key, count in service._cross_subs.items():
+            if node_id in key[:2]:
+                self.subscriptions[key] = count
+
+    def reported(
+        self,
+        service: "MultiNodeTerrariumService",
+        reports: Mapping[str, Collection[str]],
+    ) -> dict[str, str]:
+        """Take in the creature and graph ids that workers say they run.
+
+        Joins their teams again, and returns the worker of each graph that is back.
+        """
+        back = {}
+        self.listed |= set(reports)
+        for node in reports:
+            self.left.pop(node, None)
+        for one, (node, graph) in list(self.away.items()):
+            if node not in reports:
+                continue
+            del self.away[one]
+            if one in reports[node] and one == graph:
+                back[graph] = node
+            elif one in reports[node]:
+                service._home.setdefault(one, node)
+        for link, refs in list(self.links.items()):
+            if any(
+                graph not in reports.get(node, (graph,))
+                or self.is_elsewhere(graph, node)
+                for node, graph in link
+            ):
+                del self.links[link]
+            elif all(node in reports for node, _graph in link):
+                del self.links[link]
+                service._cluster_links.add(link)
+                service._cluster_link_refs[link] = refs
+        for key, count in list(self.subscriptions.items()):
+            hearer, sender, graph, _channel = key
+            if graph not in reports.get(sender, (graph,)):
+                del self.subscriptions[key]
+            elif hearer in reports and sender in reports:
+                service._cross_subs[key] = self.subscriptions.pop(key)
+        return back
+
+    def holder(self, one: str) -> str | None:
+        """The worker that is away with a creature or graph."""
+        return self.away.get(one, (None,))[0]
+
+    def absent_workers(self) -> list[dict[str, Any]]:
+        """The workers that are away: when each was last seen, and its sessions."""
+        return [
+            {
+                "node_id": node,
+                "last_seen": at,
+                "sessions": sorted({g for n, g in self.away.values() if n == node}),
+            }
+            for node, at in sorted(self.left.items())
+        ]
+
+    def is_away(self, name: str, graph_ids: Collection[str]) -> bool:
+        """Whether an absent worker runs a creature called ``name`` in those graphs."""
+        return any(
+            graph in graph_ids and self.away.get(creature) == (node, graph)
+            for graph, node, creature in self.names.get(name, ())
+        )
+
+    def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
+        """The graphs of one team, those of absent workers included."""
+        links = {*service._cluster_links, *self.links}
+        for members in groups_of(links).values():
+            if graph_id in members:
+                return members
+        return {graph_id}
+
+    def is_elsewhere(self, graph_id: str, node_id: str) -> bool:
+        """Whether the user resumed the graph on another worker than ``node_id``."""
+        resumed = self.resumed.get(graph_id)
+        return resumed is not None and resumed.node != node_id
+
+    def ids_away(self, *, without: Collection[str] = ()) -> set[str]:
+        """The creatures of absent workers, but for those of ``without`` graphs."""
+        return {
+            one
+            for one, (_node, graph) in self.away.items()
+            if one != graph and graph not in without
+        }
+
+    def forget(self, graph_ids: Iterable[str]) -> None:
+        """Drop graphs that are gone for good."""
+        gone = set(graph_ids)
+        self.away = {one: at for one, at in self.away.items() if at[1] not in gone}
+        self.links = {
+            link: refs
+            for link, refs in self.links.items()
+            if not any(graph in gone for _node, graph in link)
+        }
+        self.subscriptions = {
+            key: count
+            for key, count in self.subscriptions.items()
+            if key[2] not in gone
+        }
+
+
+def record_of(service: object) -> HostRecord:
+    """The record of a service; an empty one for a service that has no workers."""
+    return getattr(service, "_record", None) or HostRecord()
+
+
+@dataclass(frozen=True)
+class GraphHeld:
+    """Where one graph was, to put it back when a resume fails."""
+
+    graph_id: str
+    away: dict[str, tuple[str, str]]
+    resumed: Resumed | None
+
+
+def held_before(service: object, graph_id: str) -> GraphHeld:
+    """What the record says of a graph now."""
+    record = record_of(service)
+    away = {one: held for one, held in record.away.items() if held[1] == graph_id}
+    return GraphHeld(graph_id, away, record.resumed.get(graph_id))
+
+
+def put_back(service: object, held: GraphHeld) -> None:
+    """Undo :func:`resumed_on`."""
+    record = record_of(service)
+    record.away |= held.away
+    if held.resumed is None:
+        record.resumed.pop(held.graph_id, None)
+    else:
+        record.resumed[held.graph_id] = held.resumed
+
+
+def resumed_on(
+    service: Any, graph_id: str, node_id: str, known: Mapping[str, int] | None = None
+) -> None:
+    """Record that the user resumed a graph on ``node_id``; no other worker has it now."""
+    record = getattr(service, "_record", None)
+    if record is None:
+        return
+    record.resumed[graph_id] = Resumed(node_id, known)
+    record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}
+    for key, entries in list(service._creature_name_cache.items()):
+        moved = {one for one in entries if one[0] == graph_id and one[1] != node_id}
+        for _graph, node, creature_id in moved:
+            if service._home.get(creature_id) == node:
+                del service._home[creature_id]
+        if moved == entries:
+            del service._creature_name_cache[key]
+        elif moved:
+            service._creature_name_cache[key] = entries - moved
+
+
+__all__ = [
+    "GraphHeld",
+    "HostRecord",
+    "Resumed",
+    "held_before",
+    "put_back",
+    "record_of",
+    "resumed_on",
+]

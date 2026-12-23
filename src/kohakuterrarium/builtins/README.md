@@ -25,15 +25,13 @@ Core general-purpose tools:
 | `info`                                         | Load full documentation for a tool or sub-agent on demand                                 |
 | `stop_task`                                    | Cancel a running background tool, sub-agent, or trigger by id                             |
 | `add_timer` / `watch_channel` / `add_schedule` | Setup-able trigger tools (opt-in via `type: trigger`): see `modules/trigger/callable.py` |
-| `search_memory`                                | FTS5 + semantic search over the current session's event log                               |
+| `search_history`                                | FTS5 + semantic search over the current session's event log                               |
 | `web_fetch`                                    | Fetch and clean a web page (crawl4ai → trafilatura → jina → naive fallback)               |
 | `web_search`                                   | DuckDuckGo web search (optional dep)                                                      |
 
 Graph management tools live in `terrarium/tools/`, not here:
 `send_channel`, `group_send`, `group_status`, `group_add_node`,
-`group_remove_node`, `group_start_node`, `group_stop_node`,
-`group_pause_node`, `group_resume_node`, `group_kill_node`, `group_channel`,
-`group_wire`. Every creature has them; what a call may do depends on whose
+`group_remove_node`, `group_control_node`, `group_channel`, `group_wire`. Every creature has them; what a call may do depends on whose
 creature or channel it touches.
 
 MCP meta-tools (registered from `mcp/tools.py`): `mcp_list`, `mcp_call`,

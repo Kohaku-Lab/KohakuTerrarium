@@ -1,5 +1,6 @@
 """The text report ``group_status`` returns."""
 
+from kohakuterrarium.terrarium.spawn.budget import Room
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
 
 
@@ -27,7 +28,7 @@ def _snapshot(**over):
         "creatures": [_member("root", is_privileged=True)],
         "channels": [],
         "output_edges": [],
-        "team": (0, 20),
+        "team": Room(0, None, None),
         "max_creatures": 0,
     }
     return {**base, **over}
@@ -35,7 +36,7 @@ def _snapshot(**over):
 
 def test_a_lone_member_reports_only_what_is_set():
     assert render_group_status(_snapshot()) == (
-        "Group g1. You are root (privileged). Spawned in your line: 0 of 20.\n\n"
+        "Group g1. You are root (privileged). Creatures below you: 0.\n\n"
         "## Members (1)\n"
         "- root (you): idle, privileged\n"
         "    listens: (none) | sends: (none)\n\n"
@@ -72,7 +73,7 @@ def test_an_unprivileged_caller_is_not_called_privileged():
     text = render_group_status(
         _snapshot(self={"creature_id": "root", "name": "root", "is_privileged": False})
     )
-    assert text.startswith("Group g1. You are root. Spawned")
+    assert text.startswith("Group g1. You are root. Creatures below you: 0.")
 
 
 def test_channels_name_their_members_and_description():
@@ -163,13 +164,13 @@ def test_spawnable_is_listed_by_the_ref_a_spawn_takes():
     assert "## Spawnable" not in render_group_status(_snapshot())
 
 
-def test_room_generations_and_channel_owner_are_told():
+def test_room_limits_and_channel_owner_are_told():
     text = render_group_status(
         _snapshot(
             creatures=[
                 _member("root", is_privileged=True),
-                _member("a", generations_left=1),
-                _member("b", generations_left=0),
+                _member("a", spawn_limit=1),
+                _member("b", spawn_limit=0),
                 _member("far", in_my_graph=False, graph_id="g2"),
             ],
             channels=[
@@ -181,11 +182,20 @@ def test_room_generations_and_channel_owner_are_told():
                     "closed": True,
                 }
             ],
-            team=(3, None),
+            team=Room(3, 8, 2),
             max_creatures=5,
         )
     )
-    assert "Spawned in your line: 3. Group: 3 of 5." in text
-    assert "- a: idle, may grow 1 more generation\n" in text
+    assert (
+        "below you: 3 of 8. Those above you leave room for 2 more. Group: 3 of 5."
+        in text
+    )
+    assert "- a: idle, at most 1 below it\n" in text
     assert "- b: idle, cannot spawn\n" in text
     assert "- inbox (closed, made by a): (none) → a" in text
+
+
+def test_names_outside_the_group_only_when_there_are_any():
+    assert "Outside" not in render_group_status(_snapshot(outside=[]))
+    text = render_group_status(_snapshot(outside=["Ruby", "Opal"]))
+    assert text.endswith("## Outside the group, group_send reaches\n- Ruby\n- Opal")

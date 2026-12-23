@@ -6,8 +6,6 @@ lists it, and one that changes something fails unless it is refused to users wit
 the admin role or ``FOR_USERS`` says why they may call it.
 """
 
-import re
-
 import fastapi.routing
 import pytest
 from fastapi import Depends, FastAPI, HTTPException
@@ -30,6 +28,7 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import get_service, set_service
 
 from tests.helpers.one_loop_client import one_loop_client
+from tests.helpers.served_routes import served_routes
 
 ROUNDS = 4
 # The answer of a request that got past every check in front of its handler.
@@ -68,7 +67,9 @@ FOR_USERS = {
     "/api/projects/": "session",
     "/ws/files/": "session",
     "/ws/sessions/": "session",
-    # The caller's own account, preferences and package state.
+    # The caller's own account, preferences, package state and Gems.
+    "/api/gems": "own Gems",
+    "/api/gems/": "own Gems",
     "/api/auth/login": "own account",
     "/api/auth/logout": "own account",
     "/api/auth/register": "own account",
@@ -76,6 +77,7 @@ FOR_USERS = {
     "/api/auth/socket-ticket": "own account",
     "/api/auth/tokens": "own account",
     "/api/auth/tokens/": "own account",
+    "/api/remote-access/self/leave": "own device",
     "/api/settings/ui-prefs": "own preferences",
     "/api/extensions/owner/": "own package state",
     "/api/extensions/ui/asset-token": "own package state",
@@ -166,27 +168,6 @@ def _behind_the_gate(app, client=TestClient):
     return client(app)
 
 
-def _served(app) -> list[tuple[str, str]]:
-    """Every ``(method, path)`` the app serves; ``WS`` for sockets and mounts too."""
-    found: set[tuple[str, str]] = set()
-
-    def walk(routes, prefix):
-        for route in routes:
-            inner = getattr(route, "original_router", None)
-            if inner is not None:
-                walk(inner.routes, prefix + (route.include_context.prefix or ""))
-                continue
-            path = prefix + route.path
-            methods = getattr(route, "methods", None)
-            if hasattr(route, "app") and hasattr(route, "routes"):
-                path, methods = path + "/package/anything", {"GET", "POST", "WS"}
-            for method in methods or {"WS"}:
-                found.add((method, re.sub(r"\{[^}]+\}", "x", path)))
-
-    walk(app.routes, "")
-    return sorted(found)
-
-
 def _ask(client, method, path, headers=None):
     """The status, body and login challenge a request or handshake is answered with."""
     if method == "WS":
@@ -204,7 +185,7 @@ def _ask(client, method, path, headers=None):
 class TestEveryRoute:
     def test_anonymous_callers_are_refused(self, accounts, lab_mode):
         app = _app(lab_mode)
-        served = _served(app)
+        served = served_routes(app)
         # The walk itself must see REST, sockets and mounted package apps.
         assert {
             ("GET", "/api/sessions/active"),
@@ -222,7 +203,7 @@ class TestEveryRoute:
 
     def test_a_signed_in_user_passes_everywhere(self, accounts, lab_mode):
         app = _app(lab_mode)
-        served = _served(app)
+        served = served_routes(app)
         user = _bearer()
         with _behind_the_gate(app, one_loop_client) as client:
             assert [r for r in served if _ask(client, *r, user)[0] != 299] == []
@@ -230,7 +211,7 @@ class TestEveryRoute:
     @pytest.mark.parametrize("mode", ["optional", "off"])
     def test_other_modes_refuse_nobody(self, accounts, lab_mode, mode):
         app = _app(lab_mode, mode)
-        served = _served(app)
+        served = served_routes(app)
         with _behind_the_gate(app, one_loop_client) as client:
             assert [r for r in served if _ask(client, *r)[0] != 299] == []
 
@@ -247,7 +228,7 @@ def _changing(app) -> list[tuple[str, str]]:
     """Every route that may change something; package apps check on their own."""
     return [
         (method, path)
-        for method, path in _served(app)
+        for method, path in served_routes(app)
         if method not in ("GET", "HEAD", "OPTIONS") and "/package/" not in path
     ]
 
@@ -280,6 +261,16 @@ def _refusal(client, method, path, headers) -> tuple[int, str] | None:
     return None
 
 
+def _at_the_computer(app):
+    """A client on the server's own machine: some routes answer nobody else."""
+    return one_loop_client(
+        app,
+        raise_server_exceptions=False,
+        base_url="http://127.0.0.1",
+        client=("127.0.0.1", 5000),
+    )
+
+
 @pytest.mark.usefixtures("stop_before_handlers")
 class TestHostWideRoutes:
     """Only operators change the host when accounts are on."""
@@ -290,7 +281,7 @@ class TestHostWideRoutes:
     def test_a_changing_route_is_refused_to_users_or_declared(self, accounts, mode):
         app = _app("lab-host", mode)
         routes = _changing(app)
-        with one_loop_client(app, raise_server_exceptions=False) as client:
+        with _at_the_computer(app) as client:
             user, admin = _bearer(), _named_bearer("boss", "admin")
             refused = {r for r in routes if _refusal(client, *r, user) is not None}
             # The walk must see the lab, deploy, update and settings routes.
@@ -322,7 +313,7 @@ class TestHostWideRoutes:
     def test_an_admin_token_stands_in_for_the_role(self, accounts):
         app = _app("lab-host", admin_token="secret")
         routes = _changing(app)
-        with one_loop_client(app, raise_server_exceptions=False) as client:
+        with _at_the_computer(app) as client:
             user = _bearer()
             refused = {r for r in routes if _refusal(client, *r, user) is not None}
             assert {_refusal(client, *r, user) for r in refused} == {
@@ -347,7 +338,7 @@ class TestHostWideRoutes:
     def test_without_accounts_only_the_token_routes_ask(self, accounts, admin_token):
         app = _app("lab-host", "off", admin_token=admin_token)
         routes = _changing(app)
-        with one_loop_client(app, raise_server_exceptions=False) as client:
+        with _at_the_computer(app) as client:
             asked = {
                 r for r in routes if _refusal(client, *r, {}) == (401, "admin_required")
             }

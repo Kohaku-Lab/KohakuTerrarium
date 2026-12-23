@@ -24,6 +24,7 @@ from kohakuterrarium.session.history.replay import (
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
+from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store.events.counters import (
     EXACT_EVENT_ID_KEY,
     MAX_EVENT_ID_KEY,
@@ -40,6 +41,12 @@ from kohakuterrarium.session.vault.io import (
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Its forks, what a resume made of it, which manager of the whole KT started it, and
+# whether it runs.
+_PARENT_ONLY_META = frozenset(
+    {"forked_children", "resume_successor", "started_by", LIFECYCLE_KEY}
+)
 
 
 # Fork stability pairs each call event with its corresponding result event.
@@ -249,7 +256,7 @@ def _collect_copy_range(
     return in_range, fork_point
 
 
-def _child_session_id(parent_session_id: str) -> str:
+def new_child_id(parent_session_id: str) -> str:
     """Build a child session identifier from its parent and a short UUID."""
     short = uuid.uuid4().hex[:8]
     return f"{parent_session_id}-fork-{short}"
@@ -396,19 +403,19 @@ def perform_fork(
         for key, value in read_prefix(source.meta, what="parent meta key")
     }
     parent_session_id = str(parent_meta.get("session_id") or Path(source.path).stem)
-    child_session_id = _child_session_id(parent_session_id)
+    child_session_id = new_child_id(parent_session_id)
     child_name = name or child_session_id
 
     dest = type(source)(str(target))
     try:
         # Child identity and lineage replace parent-local metadata after copying;
-        # child discovery records belong only to the parent.
+        # some records belong only to the parent.
         write_rows(
             dest.meta,
             [
                 (key, value)
                 for key, value in parent_meta.items()
-                if key not in ("forked_children", "resume_successor")
+                if key not in _PARENT_ONLY_META
             ],
             what="child meta key",
         )

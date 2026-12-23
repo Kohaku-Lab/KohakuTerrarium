@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.plugin_catalog import (
     lookup_plugin,
     resolve_plugin_specs,
 )
-from kohakuterrarium.core.loader import ModuleLoader
+from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.packages.resolve import ensure_package_importable
@@ -197,6 +197,9 @@ def _load_one(
 
     except ConfigError:
         raise
+    except CodeLeftOutError as e:
+        logger.info("Plugin left out", plugin_name=name, reason=str(e))
+        return None
     except Exception as e:
         if strict:
             raise ConfigError(

@@ -14,6 +14,7 @@ import kohakuterrarium.terrarium.channels.channels as _channels
 import kohakuterrarium.terrarium.drive.injection as _drive_injection
 import kohakuterrarium.terrarium.graph.topology as _topo
 import kohakuterrarium.terrarium.wiring.wiring as _wiring
+from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.events import RootAssignment
 from kohakuterrarium.terrarium.tools.group import sync_group_tools
@@ -101,11 +102,12 @@ async def assign_root_to(
     # 5. privilege, and the tools that come with it.
     root.is_privileged = True
     _wiring.install_output_wiring_resolver(engine)
-    sync_group_tools(root)
-    if engine._drive_runtime is not None:
-        await _drive_injection.install_drive_runtime(
-            root.agent, engine._drive_runtime, privileged=True
-        )
+    with one_prompt_refresh(root.agent):
+        sync_group_tools(root)
+        if engine._drive_runtime is not None:
+            await _drive_injection.install_drive_runtime(
+                root.agent, engine._drive_runtime, privileged=True
+            )
 
     return RootAssignment(
         graph_id=gid,

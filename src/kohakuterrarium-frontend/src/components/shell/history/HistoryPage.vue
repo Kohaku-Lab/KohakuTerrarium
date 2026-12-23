@@ -139,7 +139,7 @@ import { useI18n } from "@/utils/i18n"
  * history or resume it (on the machine it last ran on unless another is
  * picked), or open it when it runs already. Each row shows the name, status, one-line summary and shape; its
  * chevron quotes the latest exchanges. Also renames, edits or regenerates the
- * summary, builds memory embeddings and deletes. A project filter and a
+ * summary, builds search indexes and deletes. A project filter and a
  * grouping by project live on the tab, so the sidebar's "Show all" lands
  * filtered and a reload keeps both.
  */
@@ -150,6 +150,7 @@ const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
+  away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 const SORTS = [
   { value: "last_active", label: "lab.history.recent" },

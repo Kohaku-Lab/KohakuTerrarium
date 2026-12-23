@@ -6,7 +6,7 @@ per-method check. The seam is the LLM only: a ``ScriptedLLM`` is
 injected via both bootstrap entry points; everything else (the real
 ``SessionStore`` writing real ``.kohakutr`` files, a real ``Agent``
 attached to it via ``attach_session_store``, the real ``resume_agent``
-path, ``SessionMemory`` over a deterministic embedder, copy-on-fork,
+path, ``HistoryIndex`` over a deterministic embedder, copy-on-fork,
 v1→v2 migration) is the production collaborator.
 
 The workflows mirror how the codebase actually drives session:
@@ -14,7 +14,7 @@ The workflows mirror how the codebase actually drives session:
 ``init_meta``, then ``agent.attach_session_store(store)``; the agent's
 ``SessionOutput`` sink records every turn; ``session/resume/resume.py`` rebuilds
 the agent from the ``config_path`` in meta and re-injects state;
-``studio/sessions/memory/search.py`` indexes events and searches.
+``studio/sessions/search/search.py`` indexes events and searches.
 """
 
 import asyncio
@@ -93,10 +93,11 @@ from kohakuterrarium.session.history.replay import (
     normalize_resumable_events,
     replay_conversation,
 )
-from kohakuterrarium.session.memory.async_search import live_memory_for_store
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
-from kohakuterrarium.session.memory.index import SessionMemory
-from kohakuterrarium.session.memory.rebuild import rebuild_session_memory
+from kohakuterrarium.session.search.async_search import live_history_for_store
+from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.index import HistoryIndex
+from kohakuterrarium.session.search.rebuild import rebuild_history_index
+from kohakuterrarium.session.search.results import HistoryFilter
 from kohakuterrarium.session.occupancy.gate import try_fast
 from kohakuterrarium.session.output.output import SessionOutput
 from kohakuterrarium.session.readonly.candidate import read_metadata_candidate
@@ -105,8 +106,8 @@ from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.resume.async_flow import resume_agent_async
 from kohakuterrarium.session.resume.resume import detect_session_type, resume_agent
 from kohakuterrarium.session.store.events import branch_index as _branch_index_mod
-from kohakuterrarium.studio.attach._event_stream import StreamOutput
-from kohakuterrarium.studio.attach.widget_frames import handle_widget_frame
+from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
+from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_frame
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.session.store.lifecycle.version import (
     FORMAT_VERSION,
@@ -1892,8 +1893,8 @@ class TestSessionIntegration:
     ):
         """Run an agent, then index + search its session memory.
 
-        Mirrors ``studio/sessions/memory/search.py``: open the store,
-        build a ``SessionMemory`` over an embedder, ``index_events`` per
+        Mirrors ``studio/sessions/search/search.py``: open the store,
+        build a ``HistoryIndex`` over an embedder, ``index_events`` per
         agent, then ``search``. Asserts the EXACT recorded user turn is
         the top hit for both FTS and semantic modes.
         """
@@ -1927,7 +1928,7 @@ class TestSessionIntegration:
         events = store.get_events("seeker")
 
         # FTS keyword search (always available).
-        fts_memory = SessionMemory(str(session_path), embedder=None)
+        fts_memory = HistoryIndex(str(session_path), embedder=None)
         indexed = fts_memory.index_events("seeker", events)
         assert indexed > 0
         fts_hits = fts_memory.search("authentication", mode="fts", k=5)
@@ -1945,7 +1946,7 @@ class TestSessionIntegration:
 
         # Semantic search over the deterministic embedder. The exact
         # phrase embeds to the exact stored vector → top hit is itself.
-        sem_memory = SessionMemory(str(session_path), embedder=_HashEmbedder())
+        sem_memory = HistoryIndex(str(session_path), embedder=_HashEmbedder())
         sem_memory.index_events("seeker", events)
         assert sem_memory.has_vectors
         sem_hits = sem_memory.search(
@@ -1983,7 +1984,7 @@ class TestSessionIntegration:
         vector_count = sem_memory.get_stats()["vec_blocks"]
         sem_memory.close()
         fts_memory.close()
-        reopened_mem = SessionMemory(str(session_path))
+        reopened_mem = HistoryIndex(str(session_path))
         try:
             assert reopened_mem.has_vectors
             assert reopened_mem.get_stats()["vec_blocks"] == vector_count > 0
@@ -2016,7 +2017,7 @@ class TestSessionIntegration:
         try:
             assert selected_branch_view(agent2)[2] == 1
             assert (await agent2.run("RESUMED_BRANCH_REQUEST")).status == "ok"
-            live = await store.run(live_memory_for_store, store)
+            live = await store.run(live_history_for_store, store)
 
             async def search(query, mode="fts", k=5):
                 hits, warning = await live.search(
@@ -2054,6 +2055,16 @@ class TestSessionIntegration:
                 await search("FOLLOWUP_SYNCHRONOUS_TOKEN"), "FOLLOWUP_SYNCHRONOUS_TOKEN"
             )
             call = next(h for h in hits if h.content.startswith("[tool:echo]"))
+            (around,) = await live.surroundings([call], before=1, after=1)
+            assert "echoed: FOLLOWUP_SYNCHRONOUS_TOKEN" in around.events[-1].summary
+            results, _ = await live.search(
+                "FOLLOWUP_SYNCHRONOUS_TOKEN",
+                names=["seeker"],
+                config={},
+                create_embedder=lambda _: _HashEmbedder(),
+                wanted=HistoryFilter.of(types=["tool_result"], tool="echo"),
+            )
+            assert {h.block_type for h in results} == {"tool_result"}
             window = await live.read_context(call.anchor, before=0, after=3)
             assert any(
                 e.kind == "tool_result"
@@ -2086,11 +2097,11 @@ class TestSessionIntegration:
             return ReplacementEmbedder()
 
         monkeypatch.setattr(
-            "kohakuterrarium.session.memory.rebuild.create_embedder",
+            "kohakuterrarium.session.search.rebuild.create_embedder",
             configured_embedder,
         )
         rebuilt = await asyncio.to_thread(
-            rebuild_session_memory,
+            rebuild_history_index,
             session_path,
             vectors="rebuild",
             **replacement_config,
@@ -2106,7 +2117,7 @@ class TestSessionIntegration:
         try:
             # Verify the persisted index before any live refresh can repair it.
             saved_config = store.state["embedding_config"]
-            index = SessionMemory(
+            index = HistoryIndex(
                 str(session_path), configured_embedder(saved_config), store=store
             )
             try:
@@ -2120,7 +2131,7 @@ class TestSessionIntegration:
                 }
             finally:
                 index.close()
-            live = await store.run(live_memory_for_store, store)
+            live = await store.run(live_history_for_store, store)
             hits, warning = await live.search(
                 "RESUMED_BRANCH_REPLY",
                 names=["seeker"],

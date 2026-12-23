@@ -125,7 +125,7 @@ certbot 會自動寫入續期 cron / systemd-timer。
 
 ### 限制 Studio 僅 VPN 存取
 
-Studio 本身沒有內建驗證：任何能存取連接埠 `8001` 的人都能看到 UI。推薦做法：將 `/` 與 `/api/*` 限制為只能透過 WireGuard / Tailscale 存取(或固定 IP 的 `allow … deny all;`),但 `/lab` 對外開放以便 worker 接入。兩者可共用一個 `server { }` 區塊,只需切分 `location` 規則：
+沒有設定[登入](authentication.md)時，任何能存取連接埠 `8001` 的人都能看到 UI，而且 KT 會拒絕以公開主機名稱送來的請求。如果由代理的規則負責把關，請執行 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。推薦做法：將 `/` 與 `/api/*` 限制為只能透過 WireGuard / Tailscale 存取(或固定 IP 的 `allow … deny all;`),但 `/lab` 對外開放以便 worker 接入。兩者可共用一個 `server { }` 區塊,只需切分 `location` 規則：
 
 ```nginx
 location / {

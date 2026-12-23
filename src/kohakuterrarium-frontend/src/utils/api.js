@@ -59,6 +59,7 @@ import {
 import { hostHeaders } from "@/utils/hostHeaders"
 import { withBranchPaths } from "@/utils/historyPagePaths"
 import { noteSaved } from "@/utils/pageVersion/unsavedWork"
+import { readRefusal } from "@/utils/remote/refusals"
 import { clearResumeProgress, setResumeProgress } from "@/utils/resumeProgress"
 import { invalidateProviderModels } from "@/utils/providerModels"
 import { openSocket } from "@/utils/wsUrl"
@@ -133,6 +134,23 @@ export const detached = {
   delete: (url, config = {}) => followOperation({ ...config, method: "delete", url }),
 }
 
+/**
+ * A history-search request at ``paths[0]``, or at its former path ``paths[1]``
+ * when the server is too old to know the first: it then answers 404, 405, or
+ * with the page itself.
+ */
+async function historySearchRequest(sessionName, paths, config = {}) {
+  const send = (path) => api.request({ ...config, url: `/sessions/${sessionName}${path}` })
+  try {
+    const { data } = await send(paths[0])
+    if (typeof data !== "string") return data
+  } catch (err) {
+    const { status, data } = err?.response || {}
+    if (status !== 405 && !(status === 404 && data?.detail === "Not Found")) throw err
+  }
+  return (await send(paths[1])).data
+}
+
 /** Start a resume and follow it, showing its progress on the resuming row. */
 async function followResume(sessionName, body, onProgress) {
   try {
@@ -201,7 +219,10 @@ const RETRY_FLAG = "__kt_auth_retry"
 
 api.interceptors.response.use(noteSaved, async (error) => {
   const kind = _authRequiredKind(error)
-  if (!kind) return Promise.reject(error)
+  if (!kind) {
+    readRefusal(error)
+    return Promise.reject(error)
+  }
   const config = error.config || {}
   if (config[RETRY_FLAG]) return Promise.reject(error)
   let auth
@@ -986,7 +1007,7 @@ export const sessionAPI = {
     return data
   },
 
-  /** Change how far a creature's team may grow: `generations`, `total`, a number or "unlimited". */
+  /** Change how many creatures may live below one: `limit` for it, `first` and `ratio` for its line. */
   async setSpawnBudget(id, creatureId, limits) {
     const { data } = await api.put(
       `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}/spawn`,
@@ -1075,18 +1096,19 @@ export const sessionAPI = {
   },
 
   /**
-   * Search a saved session's memory (Phase 1 read-only endpoint).
+   * Search what a session has said and done.
    * @param {string} sessionName
-   * @param {{q: string, mode?: string, k?: number, agent?: string}} opts
+   * @param {{q: string, mode?: string, k?: number, agent?: string,
+   *          types?: string[]}} opts  ``types``: only these types of event
    */
-  async searchMemory(sessionName, { q, mode = "auto", k = 10, agent = null } = {}) {
-    const params = { q, mode, k }
-    if (agent) params.agent = agent
-    const { data } = await api.get(`/sessions/${sessionName}/memory/search`, {
+  async searchHistory(sessionName, { q, mode = "auto", k = 10, agent = null, types = [] } = {}) {
+    const params = new URLSearchParams({ q, mode, k })
+    if (agent) params.set("agent", agent)
+    for (const type of types) params.append("type", type)
+    return historySearchRequest(sessionName, ["/search", "/memory/search"], {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
-    return data
   },
 
   /**
@@ -1096,47 +1118,46 @@ export const sessionAPI = {
    *                    dimensions: number|null, fts_blocks: number, vec_blocks: number,
    *                    agents: string[]}>}
    */
-  async getMemoryStatus(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/memory/status`)
-    return data
+  async getIndexStatus(sessionName) {
+    return historySearchRequest(sessionName, ["/search/status", "/memory/status"])
   },
 
   /**
    * Acknowledge a build request and return the WS URL for progress.
-   * The actual work runs on the WS stream returned by ``openMemoryBuildStream``.
+   * The actual work runs on the WS stream returned by ``openIndexBuildStream``.
    * @param {string} sessionName
    * @param {{embedder?: string, model?: string|null, dimensions?: number|null, force?: boolean}} body
    */
-  async buildMemory(sessionName, body = {}) {
+  async buildIndex(sessionName, body = {}) {
     const payload = {
       embedder: body.embedder || "auto",
       model: body.model || null,
       dimensions: body.dimensions || null,
       force: !!body.force,
     }
-    const { data } = await api.post(`/sessions/${sessionName}/memory/build`, payload)
-    return data
+    return historySearchRequest(sessionName, ["/search/build", "/memory/build"], {
+      method: "post",
+      data: payload,
+    })
   },
 
   /**
-   * Open the WS that streams memory-build progress. Caller is
+   * Open the WS that streams index-build progress. Caller is
    * responsible for closing the socket; the server closes after the
    * terminal ``{status: ok|failed|cancelled}`` frame.
-   * @param {string} sessionName
+   * @param {string} path  the ``websocket`` of the answer to ``buildIndex``
    * @param {{embedder?: string, model?: string|null, dimensions?: number|null,
    *          force?: boolean, onFrame: (frame: object) => void,
    *          onClose?: () => void, onError?: (e: Event) => void}} opts
    * @returns {WebSocket}
    */
-  openMemoryBuildStream(sessionName, opts) {
+  openIndexBuildStream(path, opts) {
     const params = new URLSearchParams()
     if (opts.embedder) params.set("embedder", opts.embedder)
     if (opts.model) params.set("model", opts.model)
     if (opts.dimensions) params.set("dimensions", String(opts.dimensions))
     if (opts.force) params.set("force", "true")
-    const ws = openSocket(
-      `/ws/sessions/${encodeURIComponent(sessionName)}/memory/build?${params.toString()}`,
-    )
+    const ws = openSocket(`${path}?${params.toString()}`)
     ws.onmessage = (e) => {
       try {
         opts.onFrame(JSON.parse(e.data))
@@ -1369,6 +1390,15 @@ export const settingsAPI = {
   },
   async saveSessionSummary(values) {
     const { data } = await api.put("/settings/session-summary", values)
+    return data
+  },
+  /** Spawn limits of the whole KT: `{first, ratio}`; `first` may be "unlimited". */
+  async getSpawn() {
+    const { data } = await api.get("/settings/spawn")
+    return data
+  },
+  async saveSpawn(values) {
+    const { data } = await api.put("/settings/spawn", values)
     return data
   },
   async getKeys(node = "_host") {
@@ -1820,6 +1850,15 @@ const NODE_STATUS_CALLS = 3
  * planned-frontend-modification.md §0.
  */
 export const nodesAPI = {
+  /**
+   * GET /api/lab/status
+   * @returns {Promise<{mode: string, lab_bind: string|null, clients: Array<object>}>}
+   */
+  async labStatus() {
+    const { data } = await api.get("/lab/status")
+    return data
+  },
+
   /**
    * GET /api/nodes
    * @returns {Promise<{nodes: Array<{node_id: string, is_host: boolean, status: string, creatures: number|null}>}>}

@@ -51,7 +51,7 @@ tags:
 - agent 名稱；
 - job store（讓 `wait` / `read_job` 框架命令能找到這個工具的作業）。
 
-內建工具包含 shell（`bash`）、Python（`python`）、檔案操作（`read`、`write`、`edit`、`multi_edit`）、搜尋（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通訊（`send_message`）、記憶（`scratchpad`、`search_memory`）、內省（`info`、`stop_task`），以及圖管理（`group_add_node`、`group_channel`、`group_wire`、…；註冊在 terrarium 的每隻生物上）。
+內建工具包含 shell（`bash`）、Python（`python`）、檔案操作（`read`、`write`、`edit`、`multi_edit`）、搜尋（`glob`、`grep`、`tree`）、Web（`web_fetch`、`web_search`）、通訊（`send_message`）、記憶（`scratchpad`、`search_history`）、內省（`info`、`stop_task`），以及圖管理（`group_add_node`、`group_channel`、`group_wire`、…；註冊在 terrarium 的每隻生物上）。
 
 ## 因此你可以做什麼
 

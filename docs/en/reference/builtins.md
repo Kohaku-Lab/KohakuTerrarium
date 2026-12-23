@@ -220,12 +220,14 @@ session.
 
 - Args: `action` (`get` | `set` | `delete` | `list`), `key`, `value`.
 
-**`search_memory`**: FTS / semantic / auto search over the session's
-indexed events. Per-agent filter.
+**`search_history`**: Search what the session said and did before. Each hit
+comes with the events around it; tool events are one line each.
+`search_memory` is its former name and still works in configs and calls.
 
-- Args: `query` (or `anchor`), `anchor`, `before`, `after`, `offset`,
-  `scope` (`selected` or `raw`),
-  `mode` (`auto`, `fts`, `semantic` or `hybrid`), `k` (default 5), `agent`.
+- Args: `query` or `anchor`; filters `types`, `tool`, `rounds`, `agent`;
+  `before` / `after` (default 1, with an anchor 3), `full`, `offset`,
+  `scope` (`selected` or `raw`), `mode` (`auto`, `fts`, `semantic` or
+  `hybrid`), `k` (default 5).
 
 ### Communication
 
@@ -292,26 +294,26 @@ whole graph, except on other privileged nodes. The full rules are in
 - **`group_send`**: Message one creature directly, bypassing channels: the
   caller's creator, its own team or a privileged node.
   Args: `to` (required), `message` (required).
-- **`group_status`**: The members (status, who spawned them, generations
-  left), channels (listeners, senders, who made them, closed), output wires,
+- **`group_status`**: The members (status, who spawned them, how many
+  may live below), channels (listeners, senders, who made them, closed), output wires,
   room left to spawn, and the creatures that can be spawned.
   Args: `include_history`, `history_limit`, `include_spawnable`.
 - **`group_add_node`**: Spawn a creature as the caller's child, with an
-  optional first task. Absent when the caller has no generation left.
+  optional first task. Absent when the caller may have nobody below it.
   `group_spawn_child` in a config names the same tool.
   Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
-  `task`, `channels`, `generations`, `llm`, `pwd`.
+  `task`, `channels`, `spawn_limit`, `llm`, `pwd`.
 - **`group_remove_node`**: Remove a creature. Its children and channels go to
   its creator unless `subtree` is true. A change that cuts the graph in two is
   left to privileged nodes; it then
   [splits](../concepts/glossary.md#auto-split--auto-merge).
   Args: `creature_id` (required), `subtree`.
-- **`group_start_node`** / **`group_stop_node`**: Start or stop a creature
-  without removing it. Args: `creature_id` (required).
-- **`group_pause_node`** / **`group_resume_node`**: Hold and release a running
-  creature. Args: `creature_id` (required).
-- **`group_kill_node`**: Stop a creature at once, without waiting for its
-  turn. Args: `creature_id` (required).
+- **`group_control_node`**: Change whether a creature works, without removing
+  it. `pause` lets its turn finish and holds the next ones, `resume` releases
+  it; `stop` cancels its work, `start` brings it back; `kill` stops one that
+  hangs and shows it as killed.
+  Args: `creature_id` (required), `action` (required: `pause`, `resume`,
+  `stop`, `start` or `kill`).
 - **`group_channel`**: Create, change or delete channels, join or leave them.
   Args: `action` (required: `create`, `update`, `delete`, `wire` or `unwire`),
   `channel` (required), `description`, `closed`, `creature_id`,

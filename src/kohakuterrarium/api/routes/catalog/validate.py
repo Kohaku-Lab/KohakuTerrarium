@@ -3,14 +3,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
-from kohakuterrarium.api.routes.catalog._deps import get_workspace
+from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
 from kohakuterrarium.builtins.subagent_catalog import list_builtin_subagents
-from kohakuterrarium.builtins.tool_catalog import (
-    canonical_tool_name,
-    list_builtin_tools,
-)
+from kohakuterrarium.builtins.tool_catalog import list_builtin_tools
 from kohakuterrarium.studio.editors.validators import AgentConfigIn
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
+from kohakuterrarium.utils.tool_names import current_tool_name
 
 router = APIRouter()
 
@@ -26,7 +24,7 @@ class ValidateModuleBody(BaseModel):
 
 @router.post("/creature")
 async def validate_creature(
-    body: ValidateCreatureBody, ws: Workspace = Depends(get_workspace)
+    body: ValidateCreatureBody, ws: Workspace = Depends(get_workspace_to_read)
 ) -> dict:
     """Run pydantic + reference validation over a creature config."""
     errors: list[dict] = []
@@ -49,7 +47,7 @@ async def validate_creature(
     builtin_subagents = set(list_builtin_subagents())
 
     for i, t in enumerate(cfg.tools):
-        if t.type == "builtin" and canonical_tool_name(t.name) not in builtin_tools:
+        if t.type == "builtin" and current_tool_name(t.name) not in builtin_tools:
             errors.append(
                 {
                     "code": "unknown_builtin_tool",

@@ -40,6 +40,7 @@ import {
   releaseLocalCommandResultContext,
   runsAsCommand,
 } from "@/stores/chatCommandResults"
+import { noteDelivery } from "@/stores/channelDelivery"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
@@ -620,7 +621,7 @@ function resultWithError(output, data) {
 function toolResultPayload(result, data = {}) {
   // Backend flattens whitelisted metadata fields onto the top level
   // of the WS frame (see ``_STREAM_METADATA_KEYS`` in
-  // studio/attach/_event_stream.py) — including ``canvas_preview``.
+  // studio/node/attach/event_stream.py) — including ``canvas_preview``.
   // History events do the same shape: canvas_preview lives at the
   // top level of the persisted ``tool_result`` event row. The FE's
   // ``resultMeta`` is the unified bag we expose to renderers, so
@@ -2602,7 +2603,7 @@ const _chatStoreOptions = {
      * ``processing_end``. Two consumers:
      *
      * 1. WS frame routing — text / tool_* / subagent_* frames carry a
-     *    ``branch_id`` (backend-tagged in studio/attach/_event_stream.py).
+     *    ``branch_id`` (backend-tagged in studio/node/attach/event_stream.py).
      *    Frames whose ``branch_id`` doesn't match the user's currently-
      *    viewed branch for the streaming turn are dropped from the live
      *    mutation path — they would otherwise corrupt the sibling
@@ -3313,7 +3314,14 @@ const _chatStoreOptions = {
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
-        await terrariumAPI.sendToChannel(this._instanceGraphId, tab.slice(3), contentParts, "human")
+        noteDelivery(
+          await terrariumAPI.sendToChannel(
+            this._instanceGraphId,
+            tab.slice(3),
+            contentParts,
+            "human",
+          ),
+        )
         return
       }
       const normalized = normalizeMessageContent(contentParts)
@@ -3393,7 +3401,8 @@ const _chatStoreOptions = {
       const generation = this._instanceGeneration
       const held = markRaw([])
       this._heldFramesByTab[tab] = held
-      if (page?.loadFailed) this.historyPageByTab[tab] = { ...page, loadFailed: false }
+      if (page?.loadFailed)
+        this.historyPageByTab[tab] = { ...page, loadFailed: false, loadError: "" }
       try {
         for (let attempt = 0; attempt < 3; attempt += 1) {
           const mutation = this._historyMutationSeqByTab[tab] || 0
@@ -3406,7 +3415,11 @@ const _chatStoreOptions = {
       } catch (err) {
         console.error("Visible tab history load failed:", err)
         if (generation === this._instanceGeneration)
-          this.historyPageByTab[tab] = { ...this.historyPageByTab[tab], loadFailed: true }
+          this.historyPageByTab[tab] = {
+            ...this.historyPageByTab[tab],
+            loadFailed: true,
+            loadError: apiErrorDetail(err),
+          }
         return false
       } finally {
         if (this._heldFramesByTab[tab] === held) {

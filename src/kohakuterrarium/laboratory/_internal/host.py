@@ -29,6 +29,7 @@ from kohakuterrarium.laboratory._internal.app.app import (
     new_request_id,
     parse_app_envelope,
 )
+from kohakuterrarium.laboratory._internal.app.expected import Expected
 from kohakuterrarium.laboratory._internal.app.rights import (
     Ask,
     OpenRequest,
@@ -85,6 +86,9 @@ _log = get_logger(__name__)
 
 LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1", "[::1]")
 
+# Heartbeats a node may be late before reads do not wait for it any more.
+_SILENT_AFTER_HEARTBEATS = 1.5
+
 # How many open requests to other clients are remembered for each client.
 MAX_FORWARDED_REQUESTS = 1024
 
@@ -128,6 +132,8 @@ class HostEngine:
         self._clients: dict[str, ConnectedClient] = {}
         # Names in a handshake that is not finished.
         self._joining: set[str] = set()
+        # Connections their process replaced, on their way to be closed.
+        self._closing: set[asyncio.Task] = set()
         self.rights = WorkerRights()
         self._server: Server | None = None
         self._accept_task: asyncio.Task | None = None
@@ -140,6 +146,8 @@ class HostEngine:
         self._pending_requests: dict[str, asyncio.Future] = {}
         self._pending_request_targets: dict[str, str] = {}
         self._pending_asks: dict[str, OpenRequest] = {}
+        # What clients still work on after they answered, by handle key.
+        self._expected: dict[str, Expected] = {}
         # Disconnect callbacks unblock consumers waiting on departed producers.
         self._disconnect_callbacks: list[Callable[[str], None]] = []
 
@@ -188,6 +196,8 @@ class HostEngine:
             await self._accept_task
         for client in list(self._clients.values()):
             await self._disconnect_client(client, reason="host stopped")
+        for closing in self._closing:
+            closing.cancel()
         # Fail requests whose targets disappeared before client teardown began.
         for request_id, future in list(self._pending_requests.items()):
             if not future.done():
@@ -223,11 +233,26 @@ class HostEngine:
             self._pending_asks[request_id]
             for request_id, target in self._pending_request_targets.items()
             if target == node_id
-        ]
+        ] + [one.request for one in self._expected.values() if one.node_id == node_id]
+
+    def expect(
+        self, node_id: str, namespace: str, type: str, body: Any, *, within: float
+    ) -> Expected:
+        """Count a request as open although ``node_id`` answered it, as a job does.
+
+        Ends with ``close()``, with the connection of the node, or after ``within``
+        seconds.
+        """
+        if node_id not in self._clients:
+            raise KeyError(f"unknown client {node_id!r}")
+        request = OpenRequest(new_request_id(), namespace, type, body)
+        expected = Expected(node_id, request, self._expected)
+        expected.end_after(within)
+        return expected
 
     def is_open(self, request_id: str) -> bool:
         """Whether a request of the host still waits for its answer."""
-        return request_id in self._pending_asks
+        return request_id in self._pending_asks or request_id in self._expected
 
     def client_instance(self, node_id: str) -> str | None:
         """The key of the process behind a connected client; None when unknown."""
@@ -358,6 +383,19 @@ class HostEngine:
             self._pending_request_targets.pop(request_id, None)
             self._pending_asks.pop(request_id, None)
 
+    def patience_with(self, node_id: str) -> float:
+        """Seconds until a node counts as silent when nothing more comes from it.
+
+        That is one and a half heartbeats after it was heard last.
+        """
+        limit = self._config.heartbeat_interval_seconds * _SILENT_AFTER_HEARTBEATS
+        client = self._clients.get(node_id)
+        info = self._membership.info(node_id)
+        if client is None or info is None:
+            return limit
+        heard = max(info.last_heartbeat, client.connection.heard_at)
+        return heard + limit - time.monotonic()
+
     async def _accept_loop(self) -> None:
         assert self._server is not None
         try:
@@ -473,6 +511,16 @@ class HostEngine:
                 detail=f"client name {client_id!r} is blocked by operator policy",
             )
             return None
+        # The process that has the name connects again: its old connection is dead.
+        while (
+            hello.instance
+            and (old := self._clients.get(client_id)) is not None
+            and old.instance == hello.instance
+        ):
+            await self._evict_client(old, reason="its process connected again")
+            closing = asyncio.create_task(self._close_client(old))
+            self._closing.add(closing)
+            closing.add_done_callback(self._closing.discard)
         if client_id in self._clients or client_id in self._joining:
             _log.warning("rejecting client: name conflict", client_name=client_id)
             await self._send_reject(
@@ -595,8 +643,13 @@ class HostEngine:
         *,
         reason: str,
     ) -> None:
+        if await self._evict_client(client, reason=reason):
+            await self._close_client(client)
+
+    async def _evict_client(self, client: ConnectedClient, *, reason: str) -> bool:
+        """Free the name of a client and end its requests; False when that was done."""
         if client.is_disconnecting:
-            return
+            return False
         client.is_disconnecting = True
         # Evict registries first so immediate reconnects can reuse the client ID.
         self._addressing.evict_node(client.client_id)
@@ -611,6 +664,9 @@ class HostEngine:
                     "disconnect callback raised for client %s",
                     client.client_id,
                 )
+        for expected in list(self._expected.values()):
+            if expected.node_id == client.client_id:
+                expected.close()
         # Iterate a snapshot because each resumed request removes its own entries.
         aborted = 0
         for request_id, target in list(self._pending_request_targets.items()):
@@ -637,6 +693,10 @@ class HostEngine:
             aborted_requests=aborted,
             remaining_clients=len(self._clients),
         )
+        return True
+
+    async def _close_client(self, client: ConnectedClient) -> None:
+        """Close the connection of an evicted client, which a dead one takes long for."""
         if client.write_task is not None:
             client.write_task.cancel()
         try:

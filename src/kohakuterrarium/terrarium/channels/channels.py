@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.graph.identity_engine import (
     resolve_and_guard_connect,
 )
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.terrarium.session.merge_keys import KeyChanges
 from kohakuterrarium.terrarium.session.precopy import topology_change
 from kohakuterrarium.utils.logging import get_logger
@@ -64,6 +65,19 @@ DRIVE_SERVICE_KEY = "drive_service"
 def register_drive_service(env: "Environment", service: Any) -> None:
     """Register the Drive runtime handle on a graph environment (enabled only)."""
     env.register(DRIVE_SERVICE_KEY, service)
+
+
+async def send_and_confirm(channel: Any, message: Any) -> SentToChannel:
+    """Send a message, and wait until each machine with listeners has it or is away."""
+    await channel.send(message)
+    forwarding = getattr(message, "_forwarding", None)
+    outcomes = {} if forwarding is None else await asyncio.shield(forwarding)
+    fared = {node: outcome.value for node, outcome in outcomes.items()}
+    return SentToChannel(
+        message.message_id,
+        held_for=tuple(node for node, how in fared.items() if how == "held"),
+        not_delivered_to=tuple(node for node, how in fared.items() if how == "lost"),
+    )
 
 
 def register_channel_in_environment(
@@ -151,7 +165,7 @@ def _ensure_channel_persistence(
             if broadcast is not None and broadcast.peers_for(gid, channel_name):
                 try:
                     loop = asyncio.get_running_loop()
-                    loop.create_task(
+                    message._forwarding = loop.create_task(
                         broadcast.forward_send(gid, channel_name, wire_payload)
                     )
                 except RuntimeError:

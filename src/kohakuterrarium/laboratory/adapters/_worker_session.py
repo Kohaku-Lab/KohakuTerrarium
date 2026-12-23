@@ -6,11 +6,13 @@ then until the controller has everything; stores remain available for resume.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from functools import partial
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
+import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -19,6 +21,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.sync import (
     SessionEventTee,
+    announce_copy,
     complete_mirror,
     mirror_ends,
     withdraw_session,
@@ -81,6 +84,13 @@ class WorkerSessionAttacher:
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
         self._wrap_engine_session_stores()
+        # Events on their way when the connection ends are lost with it.
+        if (on_disconnect := getattr(lab_node, "on_node_disconnect", None)) is not None:
+            on_disconnect(self._recheck_mirrors)
+
+    def _recheck_mirrors(self, _node_id: str) -> None:
+        for tee in self._graph_tees.values():
+            tee.recheck()
 
     def _wrap_engine_session_stores(self) -> None:
         """Observe store registration without wrapping an existing observer twice."""
@@ -124,7 +134,12 @@ class WorkerSessionAttacher:
 
     def _end(self, graph_id: str) -> None:
         """Send the rest of a session that no longer runs, then forget it."""
-        pump = self._graph_tees.pop(graph_id).finish()
+        tee = self._graph_tees.pop(graph_id)
+        if not tee._store._closed:
+            run_state.set_lifecycle(
+                tee._store, live=False, stop_reason=run_state.STOP_USER
+            )
+        pump = tee.finish()
 
         async def finish() -> None:
             await pump
@@ -170,13 +185,36 @@ class WorkerSessionAttacher:
         return next((sid for sid, at in known if Path(at).resolve() == wanted), None)
 
     def _new_tee(self, graph_id: str, store: SessionStore, **held) -> None:
-        """Mirror the graph's store from now on."""
+        """Record that the graph's session runs here, and mirror its store from now on."""
+        before = run_state.read_lifecycle(store)
+        run_state.thaw(store)
+        run_state.set_lifecycle(store, live=True)
         tee = SessionEventTee(
             graph_id, store, self._node, session_at=self._session_at, **held
         )
+        tee.lifecycle_before = before
         tee.attach()
         self._graph_tees[graph_id] = tee
         self._listed.add(graph_id, store.path)
+
+    async def send_copy(
+        self, path: str | Path, session_id: str, changes: Mapping[str, Any]
+    ) -> None:
+        """Give the controller a session file as a saved session of its own.
+
+        Returns when the copy exists there; its events follow, after a restart if
+        need be.
+        """
+        await announce_copy(self._node, path, session_id=session_id, changes=changes)
+        if await mirror_ends(self._node, session_id) is None:
+            raise RuntimeError(f"the controller did not take {session_id!r}")
+        self._listed.add(session_id, path)
+
+        async def complete() -> None:
+            await complete_mirror(self._node, session_id, path)
+            self._listed.remove(session_id)
+
+        self._keep_until_done(session_id, complete)
 
     def catch_up(self) -> None:
         """Start completing the mirrors of sessions that ran before a restart."""
@@ -205,6 +243,9 @@ class WorkerSessionAttacher:
 
         What is left is sent by :meth:`catch_up` at the next start.
         """
+
+        for tee in self._graph_tees.values():
+            run_state.mark_shutdown(tee._store)
 
         async def arrive() -> None:
             sending = [tee.finish() for tee in self._graph_tees.values()]
@@ -377,6 +418,24 @@ class WorkerSessionAttacher:
         if (task := self._ending.pop(graph_id, None)) is not None:
             task.cancel()
         self._listed.remove(graph_id)
+
+    async def undo_graph(self, graph_id: str) -> None:
+        """Stop mirroring a graph whose resume is undone.
+
+        The controller's copy says again why the session does not run.
+        """
+        tee = self._graph_tees.get(graph_id)
+        self.discard_graph(graph_id)
+        if tee is None:
+            return
+        try:
+            await tee.undo()
+        except Exception:
+            logger.warning(
+                "auto-session-attach: the undone resume of %r is not in its saved copy",
+                graph_id,
+                exc_info=True,
+            )
 
     async def withdraw(self, graph_id: str, names: Collection[str]) -> None:
         """Have the mirror of a deleted session deleted; only ``names`` recorded in it."""

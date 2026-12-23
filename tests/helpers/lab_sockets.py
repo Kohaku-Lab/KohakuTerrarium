@@ -16,18 +16,36 @@ def address_of(host: HostEngine) -> str:
     return f"ws://127.0.0.1:{host._server.local_addr[1]}/"
 
 
-async def join(host: HostEngine, name: str, token: str = TOKEN) -> ClientConnector:
-    """Connect a worker called ``name``; raises when the host refuses it."""
-    config = ClientConfig(client_name=name, host_url=address_of(host), token=token)
+async def join(
+    host: HostEngine, name: str, token: str = TOKEN, *, over: "Wire | None" = None
+) -> ClientConnector:
+    """Connect a worker called ``name``, which beats as often as the host expects.
+
+    Raises when the host refuses it.
+    """
+    config = ClientConfig(
+        client_name=name,
+        host_url=over.address if over is not None else address_of(host),
+        token=token,
+        heartbeat_interval_seconds=host._config.heartbeat_interval_seconds,
+        reconnect_initial_delay_seconds=0.1,
+    )
     client = ClientConnector(config, WebSocketTransport())
     await client.start()
     return client
 
 
 @asynccontextmanager
-async def laboratory(*names: str, bind_host: str = "127.0.0.1", token: str = TOKEN):
+async def laboratory(
+    *names: str, bind_host: str = "127.0.0.1", token: str = TOKEN, beat: float = 5.0
+):
     """A running host, then one connected worker per name."""
-    config = HostConfig(bind_host=bind_host, bind_port=0, token=token)
+    config = HostConfig(
+        bind_host=bind_host,
+        bind_port=0,
+        token=token,
+        heartbeat_interval_seconds=beat,
+    )
     host = HostEngine(config, WebSocketTransport())
     await host.start()
     workers = []
@@ -38,6 +56,61 @@ async def laboratory(*names: str, bind_host: str = "127.0.0.1", token: str = TOK
     finally:
         await asyncio.gather(*(one.stop() for one in workers))
         await host.stop()
+
+
+class Wire:
+    """A line between one worker and the host that can go dead."""
+
+    def __init__(self, host: HostEngine) -> None:
+        self._port = host._server.local_addr[1]
+        self._through = asyncio.Event()
+        self._through.set()
+        # Bytes that pass at once, and the seconds between.
+        self.pace = (65536, 0.0)
+        self._lines: list[tuple] = []
+        self._tasks: list[asyncio.Task] = []
+
+    async def __aenter__(self) -> "Wire":
+        self._server = await asyncio.start_server(self._accept, "127.0.0.1", 0)
+        self.address = f"ws://127.0.0.1:{self._server.sockets[0].getsockname()[1]}/"
+        return self
+
+    async def __aexit__(self, *_exc) -> None:
+        self._server.close()
+        for task in self._tasks:
+            task.cancel()
+        for near, far in self._lines:
+            near.close()
+            far.close()
+
+    async def _accept(self, reader, writer) -> None:
+        await self._through.wait()
+        host_reader, host_writer = await asyncio.open_connection(
+            "127.0.0.1", self._port
+        )
+        line = (writer, host_writer)
+        self._lines.append(line)
+        for source, target in ((reader, host_writer), (host_reader, writer)):
+            self._tasks.append(asyncio.create_task(self._carry(line, source, target)))
+
+    async def _carry(self, line, source, target) -> None:
+        while data := await source.read(self.pace[0]):
+            await asyncio.sleep(self.pace[1])
+            if self._through.is_set() and line in self._lines[-1:]:
+                target.write(data)
+
+    def go_dead(self) -> None:
+        """Swallow what is sent, without either end noticing."""
+        self._through.clear()
+
+    def cut_at_worker(self) -> None:
+        """End the connection for the worker; the host still takes it for alive."""
+        self._through.clear()
+        self._lines[-1][0].close()
+
+    def repair(self) -> None:
+        """Let new connections through; what was swallowed stays lost."""
+        self._through.set()
 
 
 class Heard:

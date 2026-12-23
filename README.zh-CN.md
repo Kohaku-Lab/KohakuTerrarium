@@ -5,7 +5,7 @@
   <strong>一台“造 Agent 的机器”，让你不必每造一个新 Agent，就把机器本身重造一遍。</strong>
 </p>
 <p align="center">
-  <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
+  <img src="https://img.shields.io/badge/python-3.12%2B-blue" alt="Python 3.12+">
   <img src="https://img.shields.io/badge/license-KohakuTerrarium--1.0-green" alt="License">
   <img src="https://img.shields.io/badge/version-2.0.0-orange" alt="Version">
 </p>
@@ -95,7 +95,7 @@ KohakuTerrarium 把这套底层收拢到一处。于是下一种 Agent 形态的
 - **以 Agent 为单位的抽象。**六模块的生物模型是一等概念。做一种新的 Agent 形态等于“写份配置、也许加几个自定义模块”，而不是“重建运行时”。
 - **货真价实的 Python API。**`Agent.build`、带类型的 `TurnResult` 轮次、真正能取消的超时、带类型的流式事件、用 `@kt.tool` 把任意函数变成 Agent 工具、直接注入 LLM 实例、默认严格报错而非静默回退。
 - **内置会话持久化与恢复。**引擎负责创建并持有会话文件（`session=` / `Terrarium(session_dir=)`）；几小时后用 `kt resume` 或 `Terrarium.resume` 接着干。`SessionReader` 可以离线重放任何已完成的运行。
-- **可搜索的会话历史。**每个事件都会被索引。`kt search` 和 `search_memory` 工具让你（和 Agent 自己）查找过去的工作。
+- **可搜索的会话历史。**每个事件都会被索引。`kt search` 和 `search_history` 工具让你（和 Agent 自己）查找过去的工作。
 - **非阻塞的上下文压缩。**长时间运行的 Agent 在后台压缩上下文的同时继续干活。
 - **完备的内置工具与子代理。**文件、Shell、网页、JSON、Notebook、搜索、编辑、规划、评审、研究，外加特权节点上的 `group_*` 图编辑工具。
 - **MCP 支持。**按 Agent 或全局连接 stdio / streamable-HTTP MCP 服务器；四个元工具保证不管接多少服务器，提示词都不会膨胀。
@@ -127,7 +127,7 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 芯片的 macOS、Windows x64。其他平台请用 pip。
 
-要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（推荐 Python 3.12 或更新；CI 验证 3.12+，3.10 和 3.11 仅尽力支持）：
+要把 KohakuTerrarium 当 Python 库用，或者已经有自己管理的环境？用 pip 安装（只有 Python 3.12 以上经过测试）：
 
 ```bash
 pip install kohakuterrarium
@@ -465,7 +465,7 @@ kt embedding <session>                       # 构建 FTS + 向量索引
 kt search <session> "auth bug fix"           # 混合/语义/FTS 搜索
 ```
 
-Agent 可以通过 `search_memory` 工具搜索自己的历史，Python 可以重放任何一次运行：
+Agent 可以通过 `search_history` 工具搜索自己的历史，Python 可以重放任何一次运行：
 
 ```python
 from kohakuterrarium import SessionReader
@@ -477,7 +477,7 @@ with SessionReader("runs/student-42.kohakutr") as r:
 
 `.kohakutr` 文件保存对话、工具调用、事件、便笺、子代理状态、频道消息、任务、可恢复触发器和配置元数据。
 
-见[会话](docs/zh-CN/guides/sessions.md)、[记忆](docs/zh-CN/guides/memory.md)。
+见[会话](docs/zh-CN/guides/sessions.md)、[历史搜索](docs/zh-CN/guides/history-search.md)。
 
 ## 包、默认资源与示例
 
@@ -525,7 +525,7 @@ src/kohakuterrarium/
   terrarium/         # Runtime engine: creature graph, topology, channels, output wiring, hot-plug
   builtins/          # Built-in tools, sub-agents, I/O modules, TUI, user commands, CLI UI
   builtin_skills/    # Markdown skill manifests for on-demand docs
-  session/           # Session persistence, SessionReader, memory search, embeddings
+  session/           # Session persistence, SessionReader, history search, embeddings
   serving/           # Launch/transport helpers
   api/               # FastAPI HTTP + WebSocket adapters over Studio and Terrarium
   compose/           # Composition algebra primitives
@@ -553,7 +553,7 @@ docs/                           # Tutorials, guides, concepts, reference, dev
 [第一个生物](docs/zh-CN/tutorials/first-creature.md) · [第一个 Terrarium](docs/zh-CN/tutorials/first-terrarium.md) · [第一次 Python 嵌入](docs/zh-CN/tutorials/first-python-embedding.md) · [第一个自定义工具](docs/zh-CN/tutorials/first-custom-tool.md) · [第一个插件](docs/zh-CN/tutorials/first-plugin.md)
 
 ### 指南
-[快速上手](docs/zh-CN/guides/getting-started.md) · [生物](docs/zh-CN/guides/creatures.md) · [Terrarium](docs/zh-CN/guides/terrariums.md) · [会话](docs/zh-CN/guides/sessions.md) · [记忆](docs/zh-CN/guides/memory.md) · [配置](docs/zh-CN/guides/configuration.md) · [编程式用法](docs/zh-CN/guides/programmatic-usage.md) · [组合](docs/zh-CN/guides/composition.md) · [自定义模块](docs/zh-CN/guides/custom-modules.md) · [插件](docs/zh-CN/guides/plugins.md) · [MCP](docs/zh-CN/guides/mcp.md) · [包](docs/zh-CN/guides/packages.md) · [服务](docs/zh-CN/guides/serving.md) · [Laboratory](docs/zh-CN/guides/laboratory.md) · [Docker 部署](docs/zh-CN/guides/deployment-docker.md) · [systemd 部署](docs/zh-CN/guides/deployment-systemd.md) · [反向代理部署](docs/zh-CN/guides/deployment-reverse-proxy.md) · [示例](docs/zh-CN/guides/examples.md)
+[快速上手](docs/zh-CN/guides/getting-started.md) · [生物](docs/zh-CN/guides/creatures.md) · [Terrarium](docs/zh-CN/guides/terrariums.md) · [会话](docs/zh-CN/guides/sessions.md) · [历史搜索](docs/zh-CN/guides/history-search.md) · [配置](docs/zh-CN/guides/configuration.md) · [编程式用法](docs/zh-CN/guides/programmatic-usage.md) · [组合](docs/zh-CN/guides/composition.md) · [自定义模块](docs/zh-CN/guides/custom-modules.md) · [插件](docs/zh-CN/guides/plugins.md) · [MCP](docs/zh-CN/guides/mcp.md) · [包](docs/zh-CN/guides/packages.md) · [服务](docs/zh-CN/guides/serving.md) · [Laboratory](docs/zh-CN/guides/laboratory.md) · [Docker 部署](docs/zh-CN/guides/deployment-docker.md) · [systemd 部署](docs/zh-CN/guides/deployment-systemd.md) · [反向代理部署](docs/zh-CN/guides/deployment-reverse-proxy.md) · [示例](docs/zh-CN/guides/examples.md)
 
 ### 概念
 [术语表](docs/zh-CN/concepts/glossary.md) · [为什么是 KohakuTerrarium](docs/zh-CN/concepts/foundations/why-kohakuterrarium.md) · [什么是 Agent](docs/zh-CN/concepts/foundations/what-is-an-agent.md) · [组装一个 Agent](docs/zh-CN/concepts/foundations/composing-an-agent.md) · [模块](docs/zh-CN/concepts/modules/README.md) · [Agent 作为 Python 对象](docs/zh-CN/concepts/python-native/agent-as-python-object.md) · [组合代数](docs/zh-CN/concepts/python-native/composition-algebra.md) · [多 Agent](docs/zh-CN/concepts/multi-agent/README.md) · [模式](docs/zh-CN/concepts/patterns.md) · [边界](docs/zh-CN/concepts/boundaries.md)
@@ -600,7 +600,7 @@ Copyright 2024-2026 Shih-Ying Yeh (KohakuBlueLeaf) and contributors.
 ### 安装与设置
 
 **需要什么 Python 版本？**
-用一行命令安装时不需要，安装程序自带 Python。用 `pip install kohakuterrarium` 安装时需要 3.10 或更高，**推荐 3.12+**（CI 验证的就是这些版本）。
+用一行命令安装时不需要，安装程序自带 Python。用 `pip install kohakuterrarium` 安装时，只有 Python 3.12 以上经过测试。
 
 **支持哪些 LLM 提供商？**
 Codex OAuth、OpenAI/OpenRouter 风格的提供商、Anthropic 原生、Google Gemini、Kimi Code、GLM Coding Plan、本地 OpenAI 兼容服务器（Ollama、vLLM），以及其他 OpenAI 兼容的云提供商。用 `kt login`、`kt config llm add` 或提供商 API key 配置。`kt doctor` 可以验证配置。

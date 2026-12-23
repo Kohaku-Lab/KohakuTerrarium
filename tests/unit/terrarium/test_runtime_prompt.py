@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 
+from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.terrarium import runtime_prompt as rp
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
@@ -207,14 +208,15 @@ class TestBuildRuntimeGraphSection:
 
             root = section("root")
             assert "## Your team" in root and "You are privileged" in root
-            assert "for 2 more generations." in root
+            assert "Each child of yours may have up to 16 below it." in root
+            assert "may live below you" not in root
             lead = section("lead")
             assert "Other creatures are not yours to change." in lead
-            assert "for 1 more generation." in lead
+            assert "Up to 16 creatures may live below you" in lead
             assert "created you" not in lead
-            assert "Your children cannot spawn" in section("kid")
+            assert "may have up to 4 below it." in section("kid")
 
-            t.get_creature("kid").generations = 0
+            t.get_creature("kid").spawn = SpawnConfig(limit=0)
             kid = section("kid")
             assert kid.count("`lead` created you. Ask it when") == 1
             assert "Spawn a creature" not in kid and "are your team" not in kid

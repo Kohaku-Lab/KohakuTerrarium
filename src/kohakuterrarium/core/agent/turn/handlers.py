@@ -1,7 +1,6 @@
 """Agent event handling, tool dispatch, and result collection."""
 
 import asyncio
-import importlib
 
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
@@ -89,8 +88,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 continue
 
             try:
-                mod = importlib.import_module(module_path)
-                cls = getattr(mod, type_name)
+                cls = self._loader.load_class(module_path, type_name, "package")
                 trigger = cls.from_resume_dict(data)
 
                 # Wire registry/session for ChannelTrigger
@@ -145,7 +143,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         Returns ``True`` when the event started (or was the primary of) a
         turn, ``False`` when it folded into a running turn or was queued
         while warm-paused. The WS attach path
-        (``studio/attach/io.py:_process_input``) uses ``False`` to suppress
+        (``studio/node/attach/input_ops.py:_process_input``) uses ``False`` to suppress
         the ``idle`` frame — the running turn owns the terminal frames.
 
         ``capture`` receives the text of the turn this event opens or folds

@@ -81,9 +81,10 @@ kt lab-client \
 
 旗標：
 
-- `--host`：純文字用 `ws://`、TLS 用 `wss://`。如果你用
-  Cloudflare 或 nginx 代理，這裡填公開端點；Lab 協定可以
-  不變樣地穿越懂 WebSocket 的代理。
+- `--host`：直接連主機時用 `ws://<主機>:<lab 埠>`；該埠本身
+  沒有 TLS。如果前面有加上 TLS 的 Cloudflare 或 nginx 代理，
+  就填公開的 `wss://` 端點；Lab 協定可以不變樣地穿越懂
+  WebSocket 的代理。
 - `--token`：必須與主機的 `--lab-token` 相符。
 - `--name`：主機認識這個 worker 用的 node id。在連線的
   workers 中必須唯一。
@@ -95,6 +96,11 @@ kt lab-client \
 
 worker 連上時，主機會記錄一條 CONTROL `register_creature`
 trace，dashboard 的 site 選單會出現新項目。
+
+第一次連線就被拒絕的 worker 會帶著原因停止。連上過的 worker
+在每次斷線後都會一直重試，主機拒絕它時也一樣：token 改變後它
+會記錄拒絕原因，等自己的 token 再次被接受就立刻重新加入。要換
+token，請重新啟動它。
 
 ## 每個 worker 的 provider 憑證
 
@@ -115,8 +121,8 @@ OpenAI key：
 3. 主機的 identity 儲存（透過 Lab APP `studio.identity`
    namespace），只有在 (1) 和 (2) 都 miss 的情況下。
 
-主機只在為該 worker 啟動生物、套用 recipe 或切換模型期間借出登入資
-訊，而且只借出該模型使用的那一個。如果生物的設定放在 worker 上，主機
+主機只在為該 worker 啟動生物、套用 recipe、resume session 或切換模型
+期間借出登入資訊，而且只借出該模型使用的那一個。如果生物的設定放在 worker 上，主機
 無從得知是哪一個，此時最多借出兩個。
 
 Codex 登入以 access token 的形式借出，不含 refresh token；過期後
@@ -365,7 +371,8 @@ POST /api/sessions/{primary_sid}/resume
 `stop_session` 時被存下，所以 cluster 拓樸可以撐過完整的重啟。
 
 > Resume 要求每一個指定的 worker 都已連線。如果有一個離線，
-> 你會拿到 `404 not a connected lab node`；重連 worker 後再試。
+> 你會拿到 `404 not a connected lab node`；重連 worker 後再試，
+> 或指定另一個 worker。
 
 線路上實際發生什麼（完整機制見[概念文件](../concepts/laboratory.md)）：
 主機打開每個 member 的鏡像檔案、checkpoint 記憶體裡的寫入、
@@ -373,6 +380,37 @@ POST /api/sessions/{primary_sid}/resume
 呼叫 worker 的 `terrarium.session.resume` adapter；worker 重建
 引擎圖並重新附上 session store。後續事件像平常一樣流回主機
 鏡像。
+
+## worker 離線時
+
+斷線的 worker 會繼續執行它的生物，並自己重新加入。在那之前，主機
+記得它在執行什麼：
+
+- 它的生物、生物的 id 和 session 仍然屬於它。其他 worker 報出同樣的
+  名字會被忽略，新的生物會拿到別的 id。
+- 橫跨到它的團隊，在它回來後立刻又是一個團隊。
+- 期間記錄的內容會補送到主機的鏡像。
+- 傳給它的生物的頻道訊息和接線輸出會在傳送方的機器上等待，等它回來後
+  依序送達，每則只送一次。一小時後放棄，並告訴頻道訊息的傳送者。傳送
+  方的程序結束時，還在等待的訊息會遺失。你自己傳送時，會有一則提示列出
+  沒有確認收到的機器。
+- 已儲存的 session 列表把在那裡執行的標為 `機器不在線`。worker 回來後會
+  恢復為執行中；如果它的程序是被強制結束的，則顯示為中斷。
+
+worker 也可能卡住，或者網路沒有斷開卻沒有任何回應。大約一個半心跳
+（7.5 秒）沒有動靜之後，讀取它的生物會以 "machine 'worker-1' does not
+answer" 結束。worker 傳來的任何內容都算動靜，所以慢速線路上的大量回應會
+繼續等待。
+
+你不必等它：把它的 session 在另一個已連線的 worker 上 resume 即可。
+從那時起，這個 session 就屬於那個 worker。原來的 worker 回來後會停下
+自己的那一份，並寫進自己的記錄檔；如果那一份在主機鏡像的結尾之後還做了事，就會完整地存成
+另一個獨立的 session，以 worker 命名（`alpha (worker-1)`），可以像其他
+session 一樣打開和 resume。兩份不會合併。
+
+主機重新啟動後就不再記得這些。但儲存的 session 仍然寫著它屬於哪個
+worker，所以有兩份同時在執行時，另一份會停下，並且一定會存成獨立的
+session。
 
 ## 常見工作流
 
@@ -384,7 +422,7 @@ kt serve start --mode lab-host --foreground \
                --lab-bind 0.0.0.0:8100 --lab-token T
 
 # 比較大的遠端機器執行真正的 agent。
-ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
+ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
@@ -412,7 +450,7 @@ ssh gpu-box "kt lab-client --host wss://laptop.tailnet:8100 \
 
 ### 分散式除錯
 
-每個 worker 各有自己的檔案系統、terminal（`TerrariumPtyAdapter`）
+每個 worker 各有自己的檔案系統、terminal
 與 process group。`worker-test` 上的生物可以跑 `pytest` 而不
 碰到開發機。主機的 PTY 面板會透明地代理 stdin/stdout/stderr。
 

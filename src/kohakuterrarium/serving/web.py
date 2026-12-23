@@ -24,6 +24,7 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.private import restrict_to_owner
+from kohakuterrarium.utils.lan_address import lan_address as _lan_address
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
     enable_stderr_logging,
@@ -238,18 +239,6 @@ class _ListeningServer(uvicorn.Server):
             self._listening()
 
 
-def _lan_address() -> str | None:
-    """Return the address other machines on this network reach this one at."""
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        try:
-            # Connecting a datagram socket picks the outgoing interface; nothing is sent.
-            sock.connect(("192.0.2.1", 9))
-            address = sock.getsockname()[0]
-        except OSError:
-            return None
-    return None if address.startswith(("127.", "0.")) else address
-
-
 def _address_lines(host: str, port: int, protected: bool) -> list[str]:
     """Return the URL of a server bound to ``host``, then notes on who can reach it."""
     lines = [_probe_url(host, port)]
@@ -449,9 +438,9 @@ def _probe_url(host: str, port: int) -> str:
 def _exit_when_idle(
     server: "uvicorn.Server", activity: _Activity, url: str, idle: float
 ) -> None:
-    """Asks ``server`` to stop once, for ``idle`` seconds, it has run no session and nobody
-    has used it (no request, no open socket). A listing it cannot read (refused, needs a
-    token it lacks) counts as busy: then it does not stop by itself."""
+    """Asks ``server`` to stop once, for ``idle`` seconds, it has run no session, no Gem
+    lives in it and nobody has used it (no request, no open socket). A listing it cannot
+    read (refused, needs a token it lacks) counts as busy: then it does not stop."""
     token = os.environ.get("KT_HOST_TOKEN")
     headers = {PROBE_HEADER: "1", **({"X-KT-Host-Token": token} if token else {})}
     quiet_since = time.monotonic()
@@ -476,7 +465,13 @@ def _exit_when_idle(
                 warned = True
             sessions = True
         now = time.monotonic()
-        if sessions or activity.open:
+        # Paired devices arrive at a port of their own, which ``activity`` does not see.
+        state = activity.app.state
+        outside = state.remote_access.is_open
+        # Set once the app has started, which may be after the first look.
+        keeper = getattr(state, "gem_keeper", None)
+        gems = keeper is not None and keeper.has_gems()
+        if sessions or activity.open or outside or gems:
             quiet_since = now
             continue
         quiet = now - max(quiet_since, activity.last)

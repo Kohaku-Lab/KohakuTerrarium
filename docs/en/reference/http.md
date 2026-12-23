@@ -117,7 +117,9 @@ Inject a message into a channel.
 
 - Body: `ChannelSend` (`content` as `str` or `list[ContentPartPayload]`,
   `sender` default `"human"`).
-- Response: `{"message_id": str, "status": "sent"}`.
+- Response: `{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`.
+  `held_for` names the machines the message waits for, `not_delivered_to` those
+  it did not reach; each is left out when there are none.
 - Side effects: message written to history; listeners fire their
   `on_send` callbacks.
 
@@ -487,9 +489,10 @@ creature name, or `"ch:<channel_name>"`.
   `history_page.branch_paths` (see the Sessions guide).
 - Response: `{"session_name", "target", "meta", "messages", "events"}`.
 
-### `GET /api/sessions/{session_name}/memory/search`
+### `GET /api/sessions/{session_name}/search`
 
 FTS5 / semantic / hybrid search over a saved session.
+`/api/sessions/{session_name}/memory/search` is the former path and still works.
 
 Query params:
 
@@ -499,6 +502,8 @@ Query params:
 | `mode` | `auto\|fts\|semantic\|hybrid` | `auto` | Search mode. |
 | `k` | int | `10` | Max results. |
 | `agent` | str | (none) | Filter by agent. |
+| `type` | str, repeatable | (none) | Only these types of event: `user`, `text`, `tool_call`, `tool_result`, `trigger`, `channel`, `subagent`. Another value is a `400`. |
+| `tool` | str | (none) | Only calls and results of this tool. |
 
 Response: `{"session_name", "query", "mode", "k", "count", "results"}`.
 Each result: `{content, round, block, agent, block_type, score, ts, tool_name, channel}`.
@@ -570,14 +575,15 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 #### Who made what, and spawn limits
 
-Creatures carry `parent_creature_id`, `generations_left` (`null`: unlimited)
-and `spawn` (`{"child_generations", "total"}`, what a new child starts with and
-how many may live below); channels carry `creator` and `closed`.
+Creatures carry `parent_creature_id` and `spawn`; channels carry `creator` and
+`closed`. In `spawn`, `limit` is how many creatures may live below it and
+`child_limit` below a new child of it, `generation` its place in the line (0:
+privileged), `first` and `ratio` the rule of the line. `null` is unlimited.
 
 | Method + path | Purpose |
 |---|---|
 | `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
-| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `generations` and/or `total`, a number from 0 or `"unlimited"`. Returns `{"generations_left", "spawn"}`. |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `limit` (this creature; 400 for a privileged one), `first` and/or `ratio` (its whole line). Counts are a number from 0 or `"unlimited"`, `ratio` is from 0 to 1, and `"default"` clears one. Returns `{"spawn"}`. |
 | `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
 
 ### Live creature jobs
@@ -671,6 +677,28 @@ has sessions comes back as a found project.
 
 All project routes follow the request's user under multi-user auth (no admin
 token needed).
+
+---
+
+## Gems
+
+The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
+logged in gets 401; a laboratory host answers 409.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results. |
+| `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `color`, `settings`. It wakes at once. |
+| `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
+| `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
+| `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
+| `POST /api/gems/{gem_id}/wake` | Wake it now. |
+| `POST /api/gems/{gem_id}/rest` | Rest until the next morning, until `until`, or stop resting with `end: true`. |
+| `GET /api/gems/{gem_id}/diary` | Its wakes, newest first. Query: `limit`, `before`. |
+| `GET \| POST /api/gems/{gem_id}/work` | Its list, or a new entry: `what`, `state`, `note`, `wake`. |
+| `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
+| `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
+| `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
 
 ---
 
@@ -963,6 +991,13 @@ Response: `{"status": "deleted", "name"}`.
 Same as `GET /api/configs/models`.
 
 ### Tool and plugin defaults
+
+#### `GET /api/settings/spawn`, `PUT /api/settings/spawn`
+
+The [spawn limits](configuration.md#spawn-limits) of the whole KT:
+`{"first": 16, "ratio": 0.5}`. The body holds the values to change; `null` brings
+a default back. A change counts at once for running creatures. `PUT` needs the
+admin token when one is set.
 
 #### `GET /api/settings/module-defaults`
 

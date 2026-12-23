@@ -688,7 +688,7 @@ export default {
 
   "state.tab.drives": "Drives",
   "state.tab.scratchpad": "Scratchpad",
-  "state.tab.memory": "Memory",
+  "state.tab.history": "History",
   "state.tab.compact": "Compaction",
   "state.noDrives": "No drives for this creature yet.",
   "state.noDrivesInGraph": "No drives in this graph yet.",
@@ -700,12 +700,11 @@ export default {
   "state.loading": "Loading...",
   "state.scratchpadEmpty": "Scratchpad is empty",
   "state.scratchpadUnavailable": "Scratchpad is only available for root and creature tabs.",
-  "state.searchMemory": "Search session memory...",
+  "state.searchHistory": "Search this session...",
   "state.searching": "Searching...",
-  "state.noMemoryResults": 'No results for "{query}"',
-  "state.memoryPrompt": "Type a query and press Enter to search.",
-  "state.memoryHint":
-    "Memory search works on indexed sessions. Running sessions may not have indexed events yet.",
+  "state.noHistoryResults": 'No results for "{query}"',
+  "state.historyPrompt": "Type a query and press Enter to search.",
+  "state.historyHint": "Search everything the session has said and done.",
   "state.noSessionId": "No session id available",
   "state.noCompactions": "No compactions in this session yet.",
   "state.roundMessages": ({ round, count }) => `round ${round} | ${count} messages`,
@@ -779,7 +778,7 @@ export default {
   "layout.panelDesc.jobs": "Model, context usage, and running jobs.",
   "layout.panelDesc.settings": "Per-instance settings.",
   "layout.panelDesc.creatureState":
-    "Drives, scratchpad, memory search, and compaction for the focused creature.",
+    "Drives, scratchpad, history search, and compaction for the focused creature.",
   "layout.panelDesc.creatures": "Graph members and channels for a multi-creature session.",
   "layout.panelDesc.canvas": "Pages and images the creature made.",
   "layout.panelDesc.debug": "Runtime logs and diagnostics.",
@@ -867,21 +866,21 @@ export default {
   "studio.newModule.manifestSyncAdded": ({ name }) => `Added ${name} to kohaku.yaml`,
   "studio.newModule.manifestSyncAlready": ({ name }) => `${name} is already listed in kohaku.yaml`,
 
-  // ─── Memory / embedding ─────────────────────────────────────
-  "studio.memory.provider": "Provider",
-  "studio.memory.providerHint":
+  // ─── History search / embedding ─────────────────────────────────────
+  "studio.historySearch.provider": "Provider",
+  "studio.historySearch.providerHint":
     "Leave on (inherit) to use the runtime default — `auto` picks the lightest available backend.",
-  "studio.memory.providerInherit": "(inherit default)",
-  "studio.memory.model": "Model",
-  "studio.memory.modelHintPreset": "Use a @preset shorthand or a full HuggingFace path.",
-  "studio.memory.modelHintApi":
+  "studio.historySearch.providerInherit": "(inherit default)",
+  "studio.historySearch.model": "Model",
+  "studio.historySearch.modelHintPreset": "Use a @preset shorthand or a full HuggingFace path.",
+  "studio.historySearch.modelHintApi":
     "Remote embedding endpoint identifier (e.g. text-embedding-3-small).",
-  "studio.memory.modelPlaceholder": "@multilingual-best",
-  "studio.memory.device": "Device",
-  "studio.memory.dimensions": "Dimensions",
-  "studio.memory.dimensionsHint":
+  "studio.historySearch.modelPlaceholder": "@multilingual-best",
+  "studio.historySearch.device": "Device",
+  "studio.historySearch.dimensions": "Dimensions",
+  "studio.historySearch.dimensionsHint":
     "Matryoshka truncation — only effective on models that support it.",
-  "studio.memory.dimensionsPlaceholder": "auto",
+  "studio.historySearch.dimensionsPlaceholder": "auto",
 
   // ─── MCP servers ────────────────────────────────────────────
   "studio.mcp.name": "Name",
@@ -1001,7 +1000,7 @@ export default {
   "studio.schema.optional": "optional",
   "studio.schema.noOptions": "(this module has no configurable options)",
 
-  "studio.creature.advanced.memory": "Memory / embedding",
+  "studio.creature.advanced.historySearch": "History search / embedding",
   "studio.creature.advanced.mcp": "MCP servers",
   "studio.creature.advanced.compact": "Compaction",
 
@@ -1307,25 +1306,25 @@ export default {
     "This session has no vector index. Build one to enable Semantic / Hybrid search.",
   "sessionViewer.find.buildEmbeddings": "Build embeddings",
 
-  "memoryBuild.titleBuild": ({ name }) => `Build embeddings — ${name}`,
-  "memoryBuild.titleRebuild": ({ name }) => `Rebuild embeddings — ${name}`,
-  "memoryBuild.embedderLabel": "Embedder",
-  "memoryBuild.embedderAuto": "auto (uses model2vec)",
-  "memoryBuild.embedderModel2vec": "model2vec (built-in, fast)",
-  "memoryBuild.embedderSentenceTransformer": "sentence-transformer (higher quality, ~80 MB)",
-  "memoryBuild.modelPlaceholder": "model (optional)",
-  "memoryBuild.dimensionsPlaceholder": "dimensions (optional)",
-  "memoryBuild.rebuildWarning":
+  "indexBuild.titleBuild": ({ name }) => `Build embeddings — ${name}`,
+  "indexBuild.titleRebuild": ({ name }) => `Rebuild embeddings — ${name}`,
+  "indexBuild.embedderLabel": "Embedder",
+  "indexBuild.embedderAuto": "auto (uses model2vec)",
+  "indexBuild.embedderModel2vec": "model2vec (built-in, fast)",
+  "indexBuild.embedderSentenceTransformer": "sentence-transformer (higher quality, ~80 MB)",
+  "indexBuild.modelPlaceholder": "model (optional)",
+  "indexBuild.dimensionsPlaceholder": "dimensions (optional)",
+  "indexBuild.rebuildWarning":
     "Rebuild clears the existing vector index before re-indexing every event.",
-  "memoryBuild.build": "Build",
-  "memoryBuild.rebuild": "Rebuild",
-  "memoryBuild.cancelRunning": "Cancel build",
-  "memoryBuild.events": "events",
-  "memoryBuild.workingOn": "Working on",
-  "memoryBuild.successMsg": ({ blocks }) =>
+  "indexBuild.build": "Build",
+  "indexBuild.rebuild": "Rebuild",
+  "indexBuild.cancelRunning": "Cancel build",
+  "indexBuild.events": "events",
+  "indexBuild.workingOn": "Working on",
+  "indexBuild.successMsg": ({ blocks }) =>
     `Index built — ${blocks} vector block${blocks === 1 ? "" : "s"} written.`,
-  "memoryBuild.cancelled": "Build cancelled.",
-  "memoryBuild.disconnected": "Connection lost before the build finished.",
+  "indexBuild.cancelled": "Build cancelled.",
+  "indexBuild.disconnected": "Connection lost before the build finished.",
 
   "sessionViewer.diff.pickOther": "Compare with",
   "sessionViewer.diff.agent": "Agent",
@@ -1534,7 +1533,7 @@ export default {
   "cluster.wizard.title": "Spawn a lab client",
   "cluster.wizard.description":
     "Run the command below on the worker host. The wizard never executes anything remotely — you paste the command into the worker's own terminal.",
-  "cluster.wizard.hostUrl": "Host URL (wss://…)",
+  "cluster.wizard.hostUrl": "Host URL (ws://…)",
   "cluster.wizard.token": "Pairing token",
   "cluster.wizard.tokenPlaceholder": "Paste the freshly-rotated token",
   "cluster.wizard.tokenHint":
@@ -1677,15 +1676,15 @@ export default {
   "graph.status.error": "error",
   "graph.node.privileged": "Privileged node",
   "graph.node.tools": "Registered tools",
-  "graph.node.toolCount": "{count} tools",
-  "graph.node.subagentCount": "{count} sub-agents",
+  "graph.node.toolCount": ({ count }) => `${count} tool${count === 1 ? "" : "s"}`,
+  "graph.node.subagentCount": ({ count }) => `${count} sub-agent${count === 1 ? "" : "s"}`,
   "graph.channel.members": ({ senders, listeners }) => `${senders} in · ${listeners} out`,
   "graph.channel.summary": ({ senders, listeners, messages }) =>
     `${senders} sending · ${listeners} listening · ${messages} messages`,
   "graph.channel.latest": ({ sender }) => `Latest from ${sender}`,
   "graph.channel.postPlaceholder": "Post to this channel as you…",
   "graph.channel.noMembers": "No creature is wired to this channel.",
-  "graph.group.counts": ({ n, busy }) => `${n} creatures · ${busy} working`,
+  "graph.group.counts": ({ n, busy }) => `${n} creature${n === 1 ? "" : "s"} · ${busy} working`,
   "graph.group.collapse": "Collapse group",
   "graph.group.expand": "Expand group",
   "graph.empty.title": "Nothing to show",
@@ -1730,8 +1729,6 @@ export default {
   "graph.layer.privilegedListen": "Privileged listens",
   "graph.layer.privilegedSend": "Privileged sends",
   "graph.layer.direct": "Direct links",
-  "graph.toolbar.links": "Links",
-  "graph.toolbar.linksHint": "Choose which kinds of links are drawn",
   "graph.tiers.user": "User",
   "graph.tiers.privileged": "privileged",
   "graph.tiers.listens": "listens",
@@ -1787,10 +1784,10 @@ export default {
     "This is a privileged node; the creatures it manages lose their manager.",
   "graph.confirm.removeChannel": ({ name }) => `Remove channel ${name}?`,
   "graph.confirm.removeChannelBody": ({ name, n }) =>
-    `${n} creatures are unwired from ${name}. Its history stays in the session file.`,
+    `${n === 1 ? "1 creature is" : `${n} creatures are`} unwired from ${name}. Its history stays in the session file.`,
   "graph.confirm.stopSession": ({ name }) => `Stop session ${name}?`,
   "graph.confirm.stopSessionBody": ({ n }) =>
-    `All ${n} creatures stop. You can resume the session later.`,
+    `${n === 1 ? "Its creature stops" : `All ${n} creatures stop`}. You can resume the session later.`,
   "graph.action.remove": "Remove",
   "graph.action.stopSession": "Stop session",
   "graph.action.cancel": "Cancel",
@@ -1821,9 +1818,9 @@ export default {
   "graph.section.lineage": "Lineage",
   "graph.section.members": "Members",
   "graph.summary.counts": ({ creatures, busy, channels, wires }) =>
-    `${creatures} creatures · ${busy} working · ${channels} channels · ${wires} wires`,
-  "graph.summary.allSessions": ({ n }) => `${n} running sessions`,
-  "graph.summary.hosts": ({ n }) => `${n} hosts`,
+    `${creatures} creature${creatures === 1 ? "" : "s"} · ${busy} working · ${channels} channel${channels === 1 ? "" : "s"} · ${wires} wire${wires === 1 ? "" : "s"}`,
+  "graph.summary.allSessions": ({ n }) => `${n} running session${n === 1 ? "" : "s"}`,
+  "graph.summary.hosts": ({ n }) => `${n} host${n === 1 ? "" : "s"}`,
   "graph.summary.sample": "sample data",
   "graph.summary.sampleData": "sample",
   "graph.summary.keys": "drag a port to connect · Del remove · Enter chat · F fit · / search",
@@ -1871,8 +1868,7 @@ export default {
   "graph.toolbar.sample": ({ name }) => `Sample: ${name}`,
   "graph.toolbar.relayout": "Re-run layout (drops dragged positions)",
   "graph.toolbar.fit": "Fit to view",
-  "graph.toolbar.minimap": "Toggle minimap",
-  "graph.toolbar.hideMinimap": "Hide minimap (the map button in the toolbar brings it back)",
+  "graph.toolbar.hideMinimap": "Hide minimap (Display in the toolbar brings it back)",
   "graph.toolbar.add": "Add",
   "graph.groupBy.auto": "Group: auto",
   "graph.groupBy.none": "Group: none",

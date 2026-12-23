@@ -6,7 +6,7 @@
     <template v-else>
       <div class="kt-v2-line shrink-0 flex flex-col gap-2 px-3 py-2 border-b">
         <nav class="flex gap-1 overflow-x-auto scrollbar-none" role="tablist">
-          <button v-for="v in VIEWS" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-9 px-3 shrink-0 rounded-lg text-sm flex items-center gap-1.5" :class="view === v.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
+          <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-9 px-3 shrink-0 rounded-lg text-sm flex items-center gap-1.5" :class="view === v.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : 'text-warm-600 dark:text-warm-300 active:bg-warm-200/60 dark:active:bg-warm-800'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
         </nav>
         <div class="flex items-center gap-1">
           <template v-if="view !== 'prompt'">
@@ -39,7 +39,7 @@
   <div v-else class="kt-v2-canvas h-full flex flex-col min-h-0" data-test="v2-debug-tab">
     <div class="kt-v2-line h-11 shrink-0 flex items-center gap-2 px-4 border-b">
       <nav class="flex items-center rounded-lg bg-warm-200/60 dark:bg-warm-800/70 p-0.5" role="tablist">
-        <button v-for="v in VIEWS" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-7 px-3 rounded-md text-xs flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
+        <button v-for="v in views" :key="v.id" role="tab" :aria-selected="view === v.id" class="h-7 px-3 rounded-md text-xs flex items-center gap-1.5" :class="view === v.id ? 'bg-white dark:bg-warm-950 text-warm-800 dark:text-warm-100 shadow-sm' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :data-test="`v2-debug-view-${v.id}`" @click="setView(v.id)"><span :class="v.icon" />{{ t(`debug.${v.id}`) }}</button>
       </nav>
       <template v-if="view !== 'prompt'">
         <el-input v-model="query" size="small" class="!w-64" clearable :placeholder="t('debug.filter')" data-test="v2-debug-filter" />
@@ -86,6 +86,7 @@ import { focusedCreature } from "@/components/session-v2/model/widgets/widgetDat
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useLogStream } from "@/composables/useLogStream"
+import { useAccessStore } from "@/stores/access"
 import { terrariumAPI } from "@/utils/api"
 
 /**
@@ -108,7 +109,9 @@ const chat = ctx.chat
 const { isCompact } = useDensity()
 const logs = useLogStream({ autoConnect: false })
 
-const view = ctx.debugView
+const access = useAccessStore()
+const views = computed(() => VIEWS.filter((v) => access.isOpen(v.id)))
+const view = computed(() => (access.isOpen(ctx.debugView.value) ? ctx.debugView.value : "events"))
 const query = ref("")
 const kind = ref("")
 const selectedKey = ref(null)
@@ -137,7 +140,7 @@ const kinds = computed(() => rowKinds(sourceRows.value))
 const selectedRow = computed(() => (selectedKey.value ? sourceRows.value.find((r) => r.key === selectedKey.value) || null : null))
 
 function setView(id) {
-  view.value = id
+  ctx.debugView.value = id
 }
 watch(
   view,

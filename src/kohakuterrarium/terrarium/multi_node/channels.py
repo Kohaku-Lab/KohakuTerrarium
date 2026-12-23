@@ -7,15 +7,16 @@ Free functions keep cluster fan-out and merge logic separate from the
   ``(node_id, member_sid)`` pairs via the shared ``cluster_fold``
   algorithm; returns ``[]`` for non-cluster graphs.
 - :func:`list_channels` — union channels across every cluster member's
-  worker; falls back to "first hit wins" for non-cluster graphs.
+  worker; asks the home worker of a non-cluster graph.
 - :func:`channel_history` — union message history across every cluster
   member, dedup by ``message_id``, sort by ``timestamp``, slice to
   ``limit``; falls back to a direct read for non-cluster graphs.
 """
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from kohakuterrarium.laboratory._internal.client import ServiceNotAvailableError
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from kohakuterrarium.utils.logging import get_logger
@@ -35,8 +36,7 @@ def cluster_members_for(service, graph_id: str) -> list[tuple[str, str]]:
     session store.
 
     Returns ``[]`` when ``graph_id`` is not part of any cluster
-    (single-worker / not-yet-known) — the caller falls back to the
-    first-hit scan path that handled that case before.
+    (single-worker / not-yet-known).
     """
     groups = cluster_groups(service)
     if not groups:
@@ -55,6 +55,20 @@ def cluster_members_for(service, graph_id: str) -> list[tuple[str, str]]:
     return []
 
 
+async def _ask_members(
+    service,
+    members: list[tuple[str, str]],
+    ask: Callable[[Any, str], Awaitable[Any]],
+) -> list[tuple[tuple[str, str], Any]]:
+    """Ask the connected workers of a cluster at once, each for its own graph."""
+    connected = set(service.connected_nodes())
+    return await ask_each(
+        ((node_id, sid), ask(service.service_for(node_id), sid))
+        for node_id, sid in members
+        if node_id in connected
+    )
+
+
 async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     """Cluster channels are replicated on every member worker's
     engine.  Returning the first hit only would lose channels that exist
@@ -68,17 +82,11 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
     if members:
         seen: set[str] = set()
         out: list[ChannelInfo] = []
-        for node_id, member_sid in members:
-            try:
-                svc = service.service_for(node_id)
-            except KeyError:
-                continue
-            try:
-                chans = await svc.list_channels(member_sid)
-            except Exception:
-                logger.exception(
-                    "list_channels failed on %s for %s", node_id, member_sid
-                )
+        for member, chans in await _ask_members(
+            service, members, lambda svc, sid: svc.list_channels(sid)
+        ):
+            if isinstance(chans, BaseException):
+                logger.warning("list_channels failed on %s", member, exc_info=chans)
                 continue
             for ch in chans:
                 if ch.name in seen:
@@ -86,17 +94,11 @@ async def list_channels(service, graph_id: str) -> tuple[ChannelInfo, ...]:
                 seen.add(ch.name)
                 out.append(ch)
         return tuple(out)
-    # No cluster grouping known yet — fall back to the "ask each worker,
-    # first hit wins" behaviour.  Keeps an unknown graph_id (no engine
-    # hosts it) returning ``()`` rather than raising.
-    for svc in list(service._remotes.values()):
-        try:
-            r = await svc.list_channels(graph_id)
-        except ServiceNotAvailableError:
-            continue
-        if r:
-            return r
-    return ()
+    try:
+        node_id = await service._resolve_graph_home(graph_id)
+    except KeyError:
+        return ()
+    return await service.service_for(node_id).list_channels(graph_id)
 
 
 async def channel_history(
@@ -122,21 +124,14 @@ async def channel_history(
         )
     merged: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
-    for node_id, member_sid in members:
-        try:
-            svc = service.service_for(node_id)
-        except KeyError:
+    for member, hist in await _ask_members(
+        service, members, lambda svc, sid: svc.channel_history(sid, name, limit=limit)
+    ):
+        if isinstance(hist, KeyError):
             continue
-        try:
-            hist = await svc.channel_history(member_sid, name, limit=limit)
-        except KeyError:
-            continue
-        except Exception:
-            logger.exception(
-                "channel_history failed on %s for %s/%s",
-                node_id,
-                member_sid,
-                name,
+        if isinstance(hist, BaseException):
+            logger.warning(
+                "channel_history of %s failed on %s", name, member, exc_info=hist
             )
             continue
         for msg in hist:

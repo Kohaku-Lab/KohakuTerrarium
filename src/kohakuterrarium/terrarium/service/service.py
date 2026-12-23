@@ -41,6 +41,10 @@ from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.drive.service.service import DriveServiceMixin
 from kohakuterrarium.terrarium.drive.service.protocol import DriveServiceProtocol
 from kohakuterrarium.terrarium.service.local_command import LocalCommandServiceMixin
+from kohakuterrarium.terrarium.service.node.calls import (
+    LocalNodeCallsMixin,
+    NodeCallsProtocol,
+)
 from kohakuterrarium.terrarium.service.subagent import (
     LocalSubagentServiceMixin,
     SubagentServiceProtocol,
@@ -48,10 +52,12 @@ from kohakuterrarium.terrarium.service.subagent import (
 from kohakuterrarium.terrarium.service.dto import (
     BranchMutationResult,
     CreatureInfo,
+    SentToChannel,
     _channel_message_to_dict,
     completed_branch_result as _completed_branch_result,
     creature_to_info,
 )
+from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
     agent_workspace_diff,
@@ -86,6 +92,7 @@ from kohakuterrarium.terrarium.service.history import (
     HistoryServiceProtocol,
     LocalHistoryServiceMixin,
 )
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.pearls import (
     LocalPearlServiceMixin,
     PearlServiceProtocol,
@@ -114,6 +121,7 @@ class TerrariumService(
     PearlServiceProtocol,
     DriveServiceProtocol,
     SubagentServiceProtocol,
+    NodeCallsProtocol,
     Protocol,
 ):
     """Operations Studio needs from a terrarium runtime.
@@ -192,7 +200,9 @@ class TerrariumService(
         self, creature_id: str, *, subtree: bool = False
     ) -> None: ...
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None: ...
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None: ...
 
     async def start_creature(self, creature_id: str) -> None: ...
 
@@ -247,8 +257,8 @@ class TerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
-    ) -> str:
-        """Send a message into a channel and return the new ``message_id``.
+    ) -> SentToChannel:
+        """Send a message into a channel; the answer names the machines without it.
 
         Routes to the graph's home node so lab-host mode can deliver to
         a worker-hosted channel.  Raises ``KeyError`` when the graph is
@@ -470,6 +480,7 @@ class TerrariumService(
         *,
         principal: str = "user:local",
         is_operator: bool = False,
+        folders: OpenFolders | None = None,
     ) -> dict[str, Any]: ...
 
     async def wire_creature(
@@ -537,6 +548,7 @@ class TerrariumService(
 
 
 class LocalTerrariumService(
+    LocalNodeCallsMixin,
     LocalHistoryServiceMixin,
     LocalPearlServiceMixin,
     LocalCommandServiceMixin,
@@ -655,7 +667,9 @@ class LocalTerrariumService(
     async def remove_creature(self, creature_id: str, *, subtree: bool = False) -> None:
         await self._engine.remove_creature(creature_id, subtree=subtree)
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None:
         await self._engine.set_spawn_budget(creature_id, **limits)
 
     async def start_creature(self, creature_id: str) -> None:
@@ -720,7 +734,7 @@ class LocalTerrariumService(
         content: str | list[dict[str, Any]],
         *,
         sender: str = "human",
-    ) -> str:
+    ) -> SentToChannel:
         # Local-mode imports kept module-level (ChannelMessage); avoid
         # in-function imports per CLAUDE.md.
         env = self._engine._environments.get(graph_id)
@@ -731,8 +745,7 @@ class LocalTerrariumService(
             available = env.shared_channels.list_channels()
             raise ValueError(f"Channel {name!r} not found. Available: {available}")
         msg = _ChannelMessage(sender=sender, content=content)
-        await ch.send(msg)
-        return msg.message_id
+        return await send_and_confirm(ch, msg)
 
     async def connect(
         self,

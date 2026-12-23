@@ -55,6 +55,7 @@ async def run_typed_command(
         creature_id=creature_id,
         principal=authority.principal,
         is_operator=authority.is_operator,
+        folders=authority.open_here,
     )
     failed = result["error"]
     return {
