@@ -16,7 +16,7 @@
           <div class="min-w-0 flex-1">
             <div class="text-xs font-mono text-warm-800 dark:text-warm-200 truncate">
               {{ hook.name }}
-              <span class="text-[10px] text-warm-500">{{ hook.args_signature }}</span>
+              <span class="text-[10px] text-warm-500">{{ hook.args_signature.replace(/^,\s*/, "") }}</span>
             </div>
             <div v-if="hook.description" class="text-[11px] text-warm-500 truncate">
               {{ hook.description }}

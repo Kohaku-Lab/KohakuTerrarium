@@ -38,8 +38,8 @@
         <div v-else class="flex flex-col gap-2 pointer-events-none opacity-90">
           <SchemaFormField v-for="p in schemaParams" :key="p.name" :param="p" :model-value="undefined" @change="noop" />
         </div>
-        <div v-for="w in schemaWarnings" :key="w.code" class="text-[11px] text-warm-500 italic flex items-center gap-1">
-          <div class="i-carbon-information text-xs" />
+        <div v-for="w in schemaWarnings" :key="w.code" class="text-[11px] text-warm-500 italic flex items-start gap-1">
+          <div class="i-carbon-information text-xs shrink-0 mt-0.5" />
           {{ w.message }}
         </div>
       </section>
@@ -108,7 +108,8 @@ async function refreshSchema() {
       class_name: null,
     })
     schemaParams.value = res?.params || []
-    schemaWarnings.value = res?.warnings || []
+    // A sub-agent is a config, not a class.
+    schemaWarnings.value = (res?.warnings || []).filter((w) => props.kind !== "subagents" || w.code !== "class_not_found")
   } catch (e) {
     schemaError.value = e?.message || String(e)
     schemaParams.value = []
