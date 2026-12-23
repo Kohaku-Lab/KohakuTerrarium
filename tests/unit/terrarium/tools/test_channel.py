@@ -1,0 +1,189 @@
+"""``group_channel`` on a live engine: whose channel it is and who joins it."""
+
+import asyncio
+
+import pytest
+
+from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
+from tests.unit.terrarium.tools.team import call, family, graph_of
+
+
+@pytest.fixture
+async def engine():
+    engine = await family(start=True)
+    yield engine
+    await engine.shutdown()
+
+
+async def _channel(engine, caller, action, channel, **args):
+    return await call(
+        engine, caller, GroupChannelTool, action=action, channel=channel, **args
+    )
+
+
+async def _received(engine, name):
+    await asyncio.sleep(0.02)
+    events = engine.get_creature(name).agent.processed_events
+    return [event.prompt_override for event in events]
+
+
+async def test_the_creator_is_recorded_and_can_close_its_channel(engine):
+    await _channel(engine, "lead", "create", "team", description="Work.", closed=True)
+    info = graph_of(engine, "lead").channels["team"]
+    assert (info.creator, info.closed, info.description) == ("lead", True, "Work.")
+
+    _, error = await _channel(engine, "stranger", "wire", "team", direction="listen")
+    assert "Channel `team` is closed. Ask `lead`" in error
+    for owner, member in (("lead", "kid"), ("root", "stranger")):
+        _, error = await _channel(
+            engine, owner, "wire", "team", creature_id=member, direction="listen"
+        )
+        assert error is None
+
+    body, _ = await _channel(
+        engine, "lead", "update", "team", description="Open now.", closed=False
+    )
+    assert body == {"updated": "team", "description": "Open now.", "closed": False}
+    _, error = await _channel(engine, "aide", "wire", "team", direction="both")
+    assert error is None
+    assert engine.get_creature("aide").listen_channels == ["team"]
+
+
+async def test_any_creature_joins_an_open_channel_with_its_team(engine):
+    body, error = await _channel(
+        engine,
+        "lead",
+        "wire",
+        "shared",
+        creature_ids=["lead", "kid"],
+        direction="both",
+    )
+    assert error is None and len(body["edges"]) == 4
+    assert graph_of(engine, "kid").listen_edges["kid"] == {"shared"}
+
+
+async def test_an_outsider_is_never_pulled_in(engine):
+    await _channel(engine, "lead", "create", "team")
+    _, error = await _channel(
+        engine,
+        "lead",
+        "wire",
+        "team",
+        creature_ids=["kid", "stranger"],
+        direction="listen",
+    )
+    assert "`stranger` is not in your team; it has to join `team` itself" in error
+    assert engine.get_creature("kid").listen_channels == []
+
+
+async def test_a_channel_of_others_is_not_changed_or_deleted(engine):
+    await _channel(engine, "lead", "wire", "shared", direction="listen")
+    for action, args in (
+        ("update", {"closed": True}),
+        ("delete", {}),
+        ("unwire", {"creature_id": "stranger", "direction": "listen"}),
+    ):
+        _, error = await _channel(engine, "lead", action, "shared", **args)
+        assert "your team did not make" in error, action
+    info = graph_of(engine, "root").channels["shared"]
+    assert info.closed is False
+    assert "stranger" in {
+        cid for cid, names in graph_of(engine, "root").listen_edges.items() if names
+    }
+
+
+async def test_a_channel_only_the_own_team_uses_is_the_teams(engine):
+    graph_id = graph_of(engine, "root").graph_id
+    await engine.add_channel(graph_id, "old")
+    _, error = await _channel(engine, "lead", "delete", "old")
+    assert "your team did not make it." in error
+    await _channel(engine, "lead", "wire", "old", creature_id="kid", direction="both")
+    body, error = await _channel(engine, "lead", "delete", "old")
+    assert error is None and body["deleted"] == "old"
+    assert engine.get_creature("kid").listen_channels == []
+
+
+async def test_outsiders_on_an_own_channel_are_told_when_they_lose_it(engine):
+    await _channel(engine, "lead", "create", "team")
+    for name in ("stranger", "aide", "kid"):
+        await _channel(engine, name, "wire", "team", direction="listen")
+
+    _, error = await _channel(
+        engine, "lead", "unwire", "team", creature_id="stranger", direction="listen"
+    )
+    assert error is None
+    assert engine.get_creature("stranger").listen_channels == ["shared"]
+    told = await _received(engine, "stranger")
+    assert len(told) == 1
+    assert told[0].startswith(
+        "[direct from lead] You no longer listen to channel `team`"
+    )
+
+    body, _ = await _channel(engine, "lead", "delete", "team")
+    assert body["told"] == ["aide"]
+    assert await _received(engine, "aide") == [
+        "[direct from lead] I deleted channel `team`."
+    ]
+    # Its own creature and the one that had left already hear nothing.
+    assert await _received(engine, "kid") == []
+    assert len(await _received(engine, "stranger")) == 1
+
+
+async def test_only_a_privileged_one_may_cut_the_group(engine):
+    """``stranger`` hangs on ``root`` by the channel ``shared`` alone."""
+    _, error = await _channel(
+        engine, "stranger", "unwire", "shared", direction="listen"
+    )
+    assert "Leaving `shared` would cut the group in two" in error
+    assert len(engine.list_graphs()) == 1
+    body, error = await _channel(
+        engine, "root", "unwire", "shared", creature_id="stranger", direction="listen"
+    )
+    assert error is None and body["delta_kind"] == "split"
+
+
+async def test_leaving_a_channel_does_not_give_it_up(engine):
+    await _channel(engine, "lead", "create", "team")
+    for action in ("wire", "unwire"):
+        _, error = await _channel(engine, "lead", action, "team", direction="both")
+        assert error is None
+    assert graph_of(engine, "lead").channels["team"].creator == "lead"
+
+
+async def test_bad_calls_name_what_is_wrong(engine):
+    for args, reason in (
+        ({"action": "", "channel": "x"}, "action and channel are required"),
+        ({"action": "burn", "channel": "x"}, "unknown action 'burn'"),
+        ({"action": "create", "channel": "shared"}, "already exists"),
+        ({"action": "delete", "channel": "nope"}, "not in your graph"),
+        ({"action": "update", "channel": "nope", "closed": True}, "not in your graph"),
+        ({"action": "update", "channel": "shared"}, "needs description or closed"),
+        ({"action": "wire", "channel": "shared"}, "direction must be"),
+        (
+            {"action": "unwire", "channel": "nope", "direction": "listen"},
+            "does not exist",
+        ),
+        (
+            {
+                "action": "wire",
+                "channel": "shared",
+                "creature_id": "ghost",
+                "direction": "send",
+            },
+            "not a creature in caller",
+        ),
+    ):
+        _, error = await call(engine, "root", GroupChannelTool, **args)
+        assert reason in error, args
+
+
+async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):
+    async def broken(*_args, **_kw):
+        raise RuntimeError("nope")
+
+    monkeypatch.setattr(engine, "add_channel", broken)
+    monkeypatch.setattr(engine, "remove_channel", broken)
+    _, error = await _channel(engine, "root", "create", "x")
+    assert error == "add_channel failed: nope"
+    _, error = await _channel(engine, "root", "delete", "shared")
+    assert error == "remove_channel failed: nope"

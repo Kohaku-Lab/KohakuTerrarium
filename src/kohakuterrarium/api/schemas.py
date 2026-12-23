@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
 
 class TerrariumCreate(BaseModel):
@@ -118,6 +118,20 @@ class ChannelAdd(BaseModel):
     name: str
     channel_type: str = "queue"
     description: str = ""
+
+
+class ChannelUpdate(BaseModel):
+    """Request body for changing a channel; a field left out stays as it is."""
+
+    description: str | None = None
+    closed: bool | None = None
+
+
+class SpawnBudget(BaseModel):
+    """Request body for changing how far a creature's team may grow."""
+
+    generations: NonNegativeInt | Literal["unlimited"] | None = None
+    total: NonNegativeInt | Literal["unlimited"] | None = None
 
 
 class WireChannel(BaseModel):

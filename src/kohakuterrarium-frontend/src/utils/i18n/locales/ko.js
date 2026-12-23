@@ -797,7 +797,7 @@ export default {
   "graph.confirm.splits": "세션이 {n}개로 나뉩니다:",
   "graph.confirm.removeCreature": "{name}을(를) 제거할까요?",
   "graph.confirm.removeCreatureBody":
-    "{name}이(가) 중지되고 세션을 떠납니다. 채널과 연결도 함께 제거됩니다.",
+    "{name}이(가) 중지되고 세션을 떠납니다. 연결도 함께 제거되지만 채널은 남습니다.",
   "graph.confirm.interruptsTurn": "현재 턴이 중단됩니다.",
   "graph.confirm.privileged": "특권 노드입니다. 관리받던 크리처들은 관리자를 잃습니다.",
   "graph.confirm.removeChannel": "{name} 채널을 제거할까요?",

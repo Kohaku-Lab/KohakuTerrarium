@@ -368,6 +368,15 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Change a channel's `description`, or whether it is `closed`. */
+  async updateChannel(id, name, changes) {
+    const { data } = await api.patch(
+      `/sessions/topology/${encodeTarget(id)}/channels/${encodeURIComponent(name)}`,
+      changes,
+    )
+    return data
+  },
+
   /** Remove a channel; every member is unwired and the graph may split. */
   async removeChannel(id, name) {
     const { data } = await api.delete(
@@ -970,10 +979,23 @@ export const sessionAPI = {
     return data
   },
 
-  /** Remove one creature from a running session; the graph may split. */
-  async removeCreature(id, creatureId) {
+  /**
+   * Remove one creature from a running session; the graph may split. The
+   * creatures it spawned go to its own creator, with `subtree` they go too.
+   */
+  async removeCreature(id, creatureId, { subtree = false } = {}) {
     const { data } = await detached.delete(
       `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}`,
+      subtree ? { params: { subtree: true } } : undefined,
+    )
+    return data
+  },
+
+  /** Change how far a creature's team may grow: `generations`, `total`, a number or "unlimited". */
+  async setSpawnBudget(id, creatureId, limits) {
+    const { data } = await api.put(
+      `/sessions/active/${encodeTarget(id)}/creatures/${encodeTarget(creatureId)}/spawn`,
+      limits,
     )
     return data
   },

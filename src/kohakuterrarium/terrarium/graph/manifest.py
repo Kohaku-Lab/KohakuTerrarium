@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config, unpack_agent_config
+from kohakuterrarium.core.config.types import UNLIMITED
 from kohakuterrarium.errors import (
     GraphManifestError,
     GraphManifestPersistenceError,
@@ -43,6 +44,8 @@ class ManifestCreature:
     display_name: str | None = None
     # Ids of earlier runs, which still address the creature in its session.
     former_ids: tuple[str, ...] = ()
+    # Generations that may grow below it; None when the session has no record.
+    generations: int | str | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -56,6 +59,8 @@ class ManifestChannel:
     name: str
     description: str = ""
     direct: bool = False
+    creator: str | None = None
+    closed: bool = False
 
 
 @dataclass(frozen=True)
@@ -68,6 +73,7 @@ class GraphManifest:
     listen: tuple[tuple[str, str], ...]
     send: tuple[tuple[str, str], ...]
     revision: int = 0
+    max_creatures: int = 0
     kind: str = MANIFEST_KIND
     version: int = MANIFEST_VERSION
 
@@ -105,6 +111,19 @@ def _optional_string(value: object, field: str) -> str | None:
     if value is None:
         return None
     return _string(value, field)
+
+
+def _optional_bool(data: Mapping[str, Any], key: str, prefix: str) -> bool | None:
+    value = data.get(key)
+    if value is not None and type(value) is not bool:
+        raise _error("expected a boolean", f"{prefix}.{key}")
+    return value
+
+
+def _optional_limit(value: object, field: str) -> int | str | None:
+    if value is None or value == UNLIMITED or (type(value) is int and value >= 0):
+        return value
+    raise _error(f"expected a non-negative integer or {UNLIMITED!r}", field)
 
 
 def _parse_creature(value: object, index: int) -> ManifestCreature:
@@ -150,6 +169,7 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         former_ids=tuple(
             _string(value, f"{prefix}.former_ids") for value in former_ids
         ),
+        generations=_optional_limit(data.get("generations"), f"{prefix}.generations"),
     )
 
 
@@ -168,13 +188,24 @@ def _parse_channel(
             raise _error("expected a boolean", f"{prefix}.direct")
     else:
         direct = is_legacy_direct_channel(name, description, creature_names)
-    return ManifestChannel(name=name, description=description, direct=direct)
+    closed = _optional_bool(data, "closed", prefix)
+    return ManifestChannel(
+        name=name,
+        description=description,
+        direct=direct,
+        creator=_optional_string(data.get("creator"), f"{prefix}.creator"),
+        closed=direct if closed is None else closed,
+    )
 
 
 def _channel_dict(channel: Any) -> dict[str, Any]:
     out: dict[str, Any] = {"name": channel.name, "description": channel.description}
     if channel.direct:
         out["direct"] = True
+    if channel.creator is not None:
+        out["creator"] = channel.creator
+    if channel.closed != channel.direct:
+        out["closed"] = channel.closed
     return out
 
 
@@ -196,6 +227,8 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["display_name"] = creature.display_name
     if creature.former_ids:
         out["former_ids"] = list(creature.former_ids)
+    if creature.generations is not None:
+        out["generations"] = creature.generations
     return out
 
 
@@ -286,6 +319,9 @@ def parse_manifest(raw: object) -> GraphManifest:
     creatures = tuple(
         _parse_creature(value, index) for index, value in enumerate(creature_values)
     )
+    max_creatures = data.get("max_creatures", 0)
+    if type(max_creatures) is not int or max_creatures < 0:
+        raise _error("expected a non-negative integer", "max_creatures")
     creature_names = {creature.name for creature in creatures}
     channels = tuple(
         sorted(
@@ -315,6 +351,9 @@ def parse_manifest(raw: object) -> GraphManifest:
     channel_names = [channel.name for channel in channels]
     _ensure_unique(channel_names, "channels.name")
     _validate_parents(creatures)
+    for channel in channels:
+        if channel.creator is not None and channel.creator not in creature_ids:
+            raise _error(f"unknown creature {channel.creator!r}", "channels.creator")
     _validate_edges(listen, "listen", set(creature_ids), set(channel_names))
     _validate_edges(send, "send", set(creature_ids), set(channel_names))
 
@@ -322,6 +361,7 @@ def parse_manifest(raw: object) -> GraphManifest:
         kind=MANIFEST_KIND,
         version=MANIFEST_VERSION,
         revision=revision,
+        max_creatures=max_creatures,
         graph_id=_string(_required(data, "graph_id"), "graph_id"),
         creatures=creatures,
         channels=channels,
@@ -337,6 +377,7 @@ def manifest_to_dict(manifest: GraphManifest) -> dict[str, Any]:
             "kind": manifest.kind,
             "version": manifest.version,
             "revision": manifest.revision,
+            "max_creatures": manifest.max_creatures,
             "graph_id": manifest.graph_id,
             "creatures": [_creature_dict(creature) for creature in manifest.creatures],
             "channels": [_channel_dict(channel) for channel in manifest.channels],
@@ -353,6 +394,11 @@ def manifest_to_dict(manifest: GraphManifest) -> dict[str, Any]:
         "channels": [_channel_dict(channel) for channel in canonical.channels],
         "listen": [list(edge) for edge in canonical.listen],
         "send": [list(edge) for edge in canonical.send],
+        **(
+            {"max_creatures": canonical.max_creatures}
+            if canonical.max_creatures
+            else {}
+        ),
     }
 
 
@@ -382,6 +428,13 @@ def _capture_config(creature: Any) -> dict[str, Any]:
             f"AgentConfig reconstruction provenance: {exc}"
         ) from exc
     return dict(snapshot)
+
+
+def _saved_generations(creature: Any) -> int | str | None:
+    """A creature's generations as recorded; a privileged one has none."""
+    if creature.is_privileged:
+        return None
+    return UNLIMITED if creature.generations is None else creature.generations
 
 
 def capture_manifest(
@@ -425,6 +478,7 @@ def capture_manifest(
                 "parent_creature_id": parent_id,
                 "member_group": graph.member_groups.get(creature_id),
                 "former_ids": list(getattr(creature, "former_ids", ())),
+                "generations": _saved_generations(creature),
             }
         )
 
@@ -432,6 +486,7 @@ def capture_manifest(
         "kind": MANIFEST_KIND,
         "version": MANIFEST_VERSION,
         "revision": revision,
+        "max_creatures": graph.max_creatures,
         "graph_id": graph_id,
         "creatures": creatures,
         "channels": [_channel_dict(channel) for channel in graph.channels.values()],
@@ -514,6 +569,9 @@ def with_creature_ids(manifest: GraphManifest, ids: Mapping[str, str]) -> GraphM
                 ),
             )
             for item in manifest.creatures
+        ),
+        channels=tuple(
+            replace(item, creator=ids.get(item.creator)) for item in manifest.channels
         ),
         listen=tuple((ids[cid], channel) for cid, channel in manifest.listen),
         send=tuple((ids[cid], channel) for cid, channel in manifest.send),

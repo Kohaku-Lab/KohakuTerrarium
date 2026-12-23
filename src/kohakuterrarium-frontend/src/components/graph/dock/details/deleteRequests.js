@@ -1,9 +1,17 @@
 /**
  * Build the confirmation shown before a destructive graph action, with the
  * consequences computed from the current topology. Edges need no confirm.
+ *
+ * A request is `{ title, lines, confirmLabel, run }`. One with `choices`, each
+ * `{ id, label, lines, run }`, has no `run` of its own; the first is preselected.
  */
 
-import { predictChannelRemoval, predictRemoval } from "@/utils/graph/data/model"
+import {
+  childrenOf,
+  descendantsOf,
+  predictChannelRemoval,
+  predictRemoval,
+} from "@/utils/graph/data/model"
 
 function splitLines(t, components) {
   if (components.length <= 1) return []
@@ -16,17 +24,46 @@ function splitLines(t, components) {
   ]
 }
 
+/** What may happen to the creatures below one that is removed; empty when there are none. */
+export function removalChoices(model, actions, t, creature) {
+  const children = childrenOf(model, creature.id)
+  if (!children.length) return []
+  const below = descendantsOf(model, creature.id)
+  const heir = model.creatures.find((c) => c.id === creature.parentId)
+  return [
+    {
+      id: "keep",
+      label: heir
+        ? t("graph.team.keepFor", { n: children.length, name: heir.name })
+        : t("graph.team.keep", { n: children.length }),
+      lines: splitLines(t, predictRemoval(model, creature.id)),
+      run: () => actions.removeCreature(creature),
+    },
+    {
+      id: "subtree",
+      label: t("graph.team.removeAll", { n: below.length }),
+      lines: [
+        `· ${below.map((c) => c.name).join(", ")}`,
+        ...splitLines(t, predictRemoval(model, creature.id, { subtree: true })),
+      ],
+      run: () => actions.removeCreature(creature, { subtree: true }),
+    },
+  ]
+}
+
 export function creatureDeleteRequest(view, actions, t, creature) {
   const lines = [t("graph.confirm.removeCreatureBody", { name: creature.name })]
   if (creature.status === "busy") lines.push(t("graph.confirm.interruptsTurn"))
   if (creature.privileged) lines.push(t("graph.confirm.privileged"))
-  lines.push(...splitLines(t, predictRemoval(view.model, creature.id)))
-  return {
+  const request = {
     title: t("graph.confirm.removeCreature", { name: creature.name }),
     lines,
     confirmLabel: t("graph.action.remove"),
-    run: () => actions.removeCreature(creature),
   }
+  const choices = removalChoices(view.model, actions, t, creature)
+  if (choices.length) return { ...request, choices }
+  lines.push(...splitLines(t, predictRemoval(view.model, creature.id)))
+  return { ...request, run: () => actions.removeCreature(creature) }
 }
 
 export function channelDeleteRequest(view, actions, t, channel) {

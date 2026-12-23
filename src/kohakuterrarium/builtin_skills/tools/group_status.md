@@ -1,6 +1,6 @@
 ---
 name: group_status
-description: 'Snapshot your group: members, channels, wires and health. Use it before dispatching work and to check progress. Not for changing it - use the other group tools.'
+description: 'List your group: members, whose they are, channels, wires, room to grow. Use it before you dispatch work or change the group.'
 category: builtin
 tags: [group]
 ---
@@ -13,19 +13,18 @@ Reports the current graph as the engine sees it.
 
 | Arg | Type | Req | Description |
 | --- | --- | --- | --- |
-| include_history | boolean | no | Include recent channel traffic |
-| history_limit | integer | no | Recent messages per channel with that history, default 10 |
+| include_history | boolean | no | Recent messages of the channels you are on |
+| history_limit | integer | no | Messages per channel, default 10 |
 | include_spawnable | boolean | no | List the creatures `group_add_node` can spawn, default true |
 
 ## Behavior
 
-- Read this before a structural change; removing a bridge member splits the
-  graph.
-- Returns a text report in sections: Members, Channels, Output wiring,
-  Recent messages, Spawnable. Unset flags are left out, and a section that
-  does not apply is absent.
-- A member line reads `name: status, flags`; `child of <name>` names the
-  creature that spawned it, so members sharing a parent read as one team.
-- A channel line reads `senders → listeners`. An output wire ends with the
-  `[edge_id]` that `group_wire` takes to remove it.
-- Cheap to call, but it is a snapshot, not a subscription. Do not poll it.
+- Text in sections: Members, Channels, Output wiring, Recent messages,
+  Spawnable. A section that does not apply is absent.
+- `idle` waits for work, `busy` is in a turn, `stopped` and `not_started` do
+  not run, `error` failed.
+- `child of <name>` names the creature that spawned a member.
+- A channel line reads `senders → listeners`, with who made it and whether it
+  is closed. An output wire ends with the `[edge_id]` that `group_wire` takes
+  to remove it.
+- A snapshot, not a subscription. Do not poll it.
