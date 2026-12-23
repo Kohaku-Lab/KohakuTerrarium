@@ -4,7 +4,8 @@ Uses :meth:`Terrarium.resume` to rebuild creatures from a saved
 ``.kohakutr`` store, then runs a user-facing surface focused on the
 privileged creature in the resumed graph.  ``io_mode`` selects the
 surface: ``cli`` / ``plain`` mount the rich inline CLI, everything else
-mounts the full-screen TUI.
+mounts the full-screen TUI. Without a terminal, no mode and ``plain`` read the
+lines of standard input instead (see ``piped_input``).
 """
 
 import asyncio
@@ -12,6 +13,7 @@ import os
 import sys
 from typing import TYPE_CHECKING, Literal
 
+from kohakuterrarium.cli.piped_input import PipedRun, stdin_is_piped
 from kohakuterrarium.cli.session_file import resolve_session, session_dir
 from kohakuterrarium.studio.hooks import register_group_hooks
 from kohakuterrarium.utils.deferred import deferred, deferred_module
@@ -76,6 +78,10 @@ async def run_engine_with_ktui(engine, focus, store):
     await run(engine, focus, store)
 
 
+def _reads_lines(io_mode: str | None) -> bool:
+    return io_mode in (None, "plain") and stdin_is_piped()
+
+
 def resume_cli(
     query: str | None,
     pwd_override: str | None,
@@ -90,8 +96,9 @@ def resume_cli(
 
     ``io_mode`` selects the resumed surface: ``"cli"`` / ``"plain"``
     mount the rich inline CLI, everything else mounts the full-screen
-    TUI. ``log_stderr="auto"`` skips stderr mirroring because both
-    surfaces own the terminal.
+    TUI; without a terminal, ``"plain"`` and no mode read the lines of
+    standard input. ``log_stderr="auto"`` skips stderr mirroring because
+    both surfaces own the terminal.
     """
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
@@ -134,7 +141,8 @@ def resume_cli(
     if result is None:
         return 0
     if result == 0 and path.exists():
-        print(f"\n{resume_note(io_mode, path, session_dir(), _title(path))}")
+        note = resume_note(io_mode, path, session_dir(), _title(path))
+        print(f"\n{note}", file=sys.stderr if _reads_lines(io_mode) else sys.stdout)
     # ktui's /resume picked another session: resume it now, in the same surface
     following = take_next_session()
     if following:
@@ -247,6 +255,10 @@ async def _run(
         # it, so neither launcher's stdin-swap fires; both drive input
         # via ``inject_input``. ``plain`` has no distinct engine surface
         # — alias it to the rich inline CLI.
+        if _reads_lines(io_mode):
+            piped_run = PipedRun(engine, engine.get_creature(focus))
+            await piped_run.hand_over()
+            return await piped_run.wait()
         if io_mode == "ktui":
             await run_engine_with_ktui(engine, focus, store)
         elif io_mode in ("cli", "plain"):

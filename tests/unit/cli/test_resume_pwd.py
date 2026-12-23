@@ -118,8 +118,12 @@ class TestResolveMissingPwd:
 
         monkeypatch.setattr(resume_mod, "_run", successful_run)
 
-        assert resume_mod.resume_cli("saved", None, "INFO") == 0
-        assert "Session saved" in capsys.readouterr().out
+        for piped in (False, True):
+            monkeypatch.setattr(resume_mod, "stdin_is_piped", lambda p=piped: p)
+            assert resume_mod.resume_cli("saved", None, "INFO") == 0
+            out = capsys.readouterr()
+            assert "Session saved" in (out.err if piped else out.out)
+            assert not (piped and out.out)
 
     async def test_declining_missing_image_confirmation_leaves_history_unchanged(
         self, tmp_path, monkeypatch, capsys

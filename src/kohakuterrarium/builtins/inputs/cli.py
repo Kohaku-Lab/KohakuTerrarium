@@ -33,8 +33,23 @@ class CLIInput(BaseInputModule):
         self.exit_commands = exit_commands or ["/exit", "/quit", "exit", "quit"]
         self._exit_requested = False
         self._input_closed = False
+        # Why reading ended before the end of the input.
+        self.read_error = ""
         self._command_answer: asyncio.Future[str] | None = None
         self._stopped = asyncio.Event()
+
+    def _is_filler(self, line: str | None) -> bool:
+        """Whether it is a blank line between piped requests, not an answer."""
+        if line is None or line.strip() or not self.serial_turns:
+            return False
+        return self._command_answer is None or self._command_answer.done()
+
+    def _write_prompt(self, prompt: str) -> None:
+        """Show ``prompt`` to a person; the output of a script stays free of it."""
+        if self.serial_turns:
+            return
+        sys.stdout.write(prompt)
+        sys.stdout.flush()
 
     @property
     def serial_turns(self) -> bool:
@@ -65,9 +80,10 @@ class CLIInput(BaseInputModule):
             return None
 
         try:
-            sys.stdout.write(self.prompt)
-            sys.stdout.flush()
+            self._write_prompt(self.prompt)
             line = await next_line(self._read_line, self._stopped)
+            while self._is_filler(line):
+                line = await next_line(self._read_line, self._stopped)
             if line is None and self._stopped.is_set():
                 return None
 
@@ -113,6 +129,7 @@ class CLIInput(BaseInputModule):
             return None
         except Exception as e:
             self._input_closed = True
+            self.read_error = str(e) or type(e).__name__
             logger.error("Error reading input", error=str(e))
             return None
         finally:
@@ -152,8 +169,7 @@ class CLIInput(BaseInputModule):
             raise RuntimeError("A terminal command prompt is already open")
         answer = asyncio.get_running_loop().create_future()
         self._command_answer = answer
-        sys.stdout.write(prompt)
-        sys.stdout.flush()
+        self._write_prompt(prompt)
         try:
             return await answer
         finally:

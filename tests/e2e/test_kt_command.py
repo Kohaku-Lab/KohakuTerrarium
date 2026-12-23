@@ -2,7 +2,7 @@
 
 A person checks the install, finds a package in a marketplace, installs it,
 gives its creature a task, reads the session it left, goes on with that
-session in a background server, and removes the package. The marketplace and
+session from a script and in a background server, and removes the package. The marketplace and
 the package's git repository are local; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``).
 """
@@ -62,8 +62,8 @@ def test_a_person_works_with_the_kt_command(tmp_path, market):
     kt = Kt(tmp_path / "home", SCRIPT)
     kt.env["KT_MARKETPLACE_SOURCES"] = market
 
-    def said(*args, ends=0):
-        done = kt.run(*args)
+    def said(*args, ends=0, lines=""):
+        done = kt.run(*args, lines=lines)
         assert done.returncode == ends, f"kt {args}:\n{done.stdout}\n{done.stderr}"
         return done.stdout
 
@@ -80,6 +80,15 @@ def test_a_person_works_with_the_kt_command(tmp_path, market):
     # The run left one session, and what was said is found in it.
     [saved] = (kt.home / "sessions").glob("*.kohakutr")
     assert "moved to Friday" in said("history", "search", saved.stem, "meeting")
+
+    # A script talks to the creature: lines in, answers out, and the end of the
+    # lines ends the command.
+    helper = "@helpers/creatures/helper"
+    asked = "What is new?\nWhich day?\n"
+    answers = "The meeting moved to Friday.\nFriday, as I said.\n"
+    assert said("run", helper, "--no-session", lines=asked) == answers
+    assert said("run", helper, "--no-session") == ""
+    assert said("resume", saved.stem, lines="Which day?\n") == "Friday, as I said.\n"
 
     # A server in the background goes on with it.
     port = free_port()
