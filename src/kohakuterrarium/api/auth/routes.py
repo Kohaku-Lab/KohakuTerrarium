@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 import dataclasses
 import secrets
+from datetime import datetime
 
 import kohakuterrarium.api.auth.invitations as invitations_db
 import kohakuterrarium.api.auth.sessions as sessions_db
@@ -155,6 +156,7 @@ def _set_session_cookie(
         httponly=True,
         samesite="lax",
         path="/",
+        expires=datetime.fromisoformat(expires_at),
     )
     # Explicit expiry metadata lets clients warn before the browser drops the cookie.
     response.headers["X-Session-Expires"] = expires_at
@@ -345,7 +347,17 @@ def logout(
 
 
 @router.get("/me")
-def me(user: User = Depends(get_current_user)) -> dict[str, object]:
+def me(
+    response: Response,
+    user: User = Depends(get_current_user),
+    session_id: str | None = Cookie(default=None, alias=SESSION_COOKIE_NAME),
+) -> dict[str, object]:
+    """The signed-in user; a browser's cookie then lasts as long as its session."""
+    if session_id:
+        with connection() as conn:
+            expires_at = sessions_db.session_expiry(conn, session_id, user.id)
+        if expires_at:
+            _set_session_cookie(response, session_id, expires_at)
     return _user_public(user)
 
 

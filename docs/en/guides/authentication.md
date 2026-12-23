@@ -56,7 +56,7 @@ admin_token = ""                  # off if empty
 multi_user = "off"                # off | optional | required
 registration = "admin_only"       # open | invite_only | admin_only
 loopback_bypass = true            # 127.0.0.1 skips L2 only
-session_expire_hours = 168        # 7 days
+session_expire_hours = 2160       # a login unused for 90 days ends
 session_idle_minutes = 0          # 0 = no idle expiry
 bcrypt_rounds = 12                # password hash cost factor
 ```

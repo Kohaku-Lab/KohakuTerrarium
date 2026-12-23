@@ -36,7 +36,7 @@ class TestDefaults:
         assert cfg.multi_user == "off"
         assert cfg.registration == "admin_only"
         assert cfg.loopback_bypass is True
-        assert cfg.session_expire_hours == 168
+        assert cfg.session_expire_hours == 24 * 90
         assert cfg.session_idle_minutes == 0
         assert cfg.bcrypt_rounds == 12
         # Layer flags
@@ -251,7 +251,7 @@ class TestIntCoercion:
     def test_session_expire_hours_garbage_falls_back(self, monkeypatch):
         monkeypatch.setenv("KT_AUTH_SESSION_EXPIRE_HOURS", "many")
         cfg = load_auth_config()
-        assert cfg.session_expire_hours == 168
+        assert cfg.session_expire_hours == 24 * 90
 
     def test_bcrypt_rounds_from_env(self, monkeypatch):
         monkeypatch.setenv("KT_AUTH_BCRYPT_ROUNDS", "10")

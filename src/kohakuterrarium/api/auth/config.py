@@ -54,8 +54,8 @@ class AuthConfig:
     processes must not gain configuration or user-data privileges implicitly.
     """
 
-    session_expire_hours: int = 168
-    """L4 cookie / DB session lifetime.  Default 7 days."""
+    session_expire_hours: int = 24 * 90
+    """How long an unused L4 login lasts; every use starts it again."""
 
     session_idle_minutes: int = 0
     """L4 idle expiry (last_seen).  ``0`` = no idle expiry."""

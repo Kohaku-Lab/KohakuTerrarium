@@ -98,7 +98,7 @@ def get_optional_user(
     session_id = conn_info.cookies.get(SESSION_COOKIE_NAME, "")
 
     with connection() as conn:
-        # Session validation enforces both absolute and configured idle expiry.
+        # Session validation enforces both the expiry and the configured idle time.
         if session_id:
             user = get_session_user(
                 conn,
@@ -106,7 +106,7 @@ def get_optional_user(
                 idle_minutes=cfg.session_idle_minutes,
             )
             if user is not None:
-                touch_last_seen(conn, session_id)
+                touch_last_seen(conn, session_id, expire_hours=cfg.session_expire_hours)
                 return user
         # Bearer tokens are the fallback when no valid browser session exists.
         bearer = _bearer_token_from_header(authorization)

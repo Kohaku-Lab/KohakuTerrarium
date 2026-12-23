@@ -49,7 +49,7 @@ admin_token = ""                  # 空字符串 = 关闭
 multi_user = "off"                # off | optional | required
 registration = "admin_only"       # open | invite_only | admin_only
 loopback_bypass = true            # 127.0.0.1 跳过 L2
-session_expire_hours = 168        # 7 天
+session_expire_hours = 2160       # 登录 90 天没使用才失效
 session_idle_minutes = 0          # 0 = 不按空闲过期
 bcrypt_rounds = 12                # 密码哈希成本因子
 ```

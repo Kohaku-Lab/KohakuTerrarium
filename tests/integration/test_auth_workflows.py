@@ -414,6 +414,8 @@ class TestAuthIntegration:
             r = client.get("/api/auth/me", headers=host_bearer)
             assert r.status_code == 200
             assert r.json()["username"] == "operator"
+            renewed = r.headers["set-cookie"]
+            assert operator_cookie in renewed and "expires=" in renewed.lower()
 
             # ── 7b. The admin's engine may use host-wide resources ───
             client.get("/api/nodes", headers=host_bearer)
