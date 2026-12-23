@@ -18,6 +18,7 @@ from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
 from kohakuterrarium.studio.sessions import index_hooks
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
 from tests.helpers.node_link import node_under_test
 
@@ -128,6 +129,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.get", session_id=sid)
     await ask("sessions.list")
     await ask("sessions.live_facts")
+    await ask("sessions.records_sent", session_id=sid)
     assert await ask("sessions.bridges") == []
     await ask("sessions.path", name=sid)
     await ask("sessions.conversation_id", name=sid)
@@ -303,6 +305,21 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert made == {"created": "plan"}
     await ask("group.change", change="delete_channel", args=plan)
     assert "plan" not in engine.get_graph(part["graph_id"]).channels
+    # A creator on another machine, then again none.
+    await ask(
+        "group.change",
+        change="adopt",
+        args={"creature_id": member, "parent_id": "lead-elsewhere"},
+    )
+    assert engine.get_creature(member).parent_creature_id == "lead-elsewhere"
+    near = {"machines": ["w2"], "creator": "lead", "has_team": False}
+    await ask("group.kin", kin={member: near})
+    assert kin_elsewhere(engine, member) == near
+    await ask("group.kin", kin={})
+    assert kin_elsewhere(engine, member) == {}
+    await ask(
+        "group.change", change="adopt", args={"creature_id": member, "parent_id": None}
+    )
     await ask("group.change", change="shutdown", args={})
     listed = await ask(
         "group.drives",

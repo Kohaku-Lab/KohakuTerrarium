@@ -29,7 +29,6 @@ import { useColumns } from "@/components/shell/touch/useColumns"
 import WaitingSheet from "@/components/shell/touch/waiting/WaitingSheet.vue"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { tabTitle } from "@/components/shell/tabs/tabTitle"
-import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { useShellKind } from "@/composables/useShellKind"
 import { useSoftKeyboard } from "@/composables/useSoftKeyboard"
@@ -49,7 +48,6 @@ const LIST_WIDTH = "calc(320px + env(safe-area-inset-left, 0px))"
 
 const tabs = useTabsStore()
 const { t } = useI18n()
-const { isV2 } = useUiVersion()
 const keyboard = useSoftKeyboard()
 const { width } = useShellKind()
 const waiting = useWaiting()
@@ -71,10 +69,7 @@ const title = computed(() => {
   if (!SESSION_KINDS.includes(tab.kind)) return tabTitle(tab, t)
   return sessionTitle.label.value || tabTitle({ ...tab, config_name: sessionTitle.name.value }, t)
 })
-const hasOwnHeader = computed(() => {
-  const kind = tabs.activeTab?.kind
-  return kind === "dashboard" || (kind === "attach" && isV2.value)
-})
+const hasOwnHeader = computed(() => ["dashboard", "attach"].includes(tabs.activeTab?.kind))
 // A phone on its side has about 170 px left above the keyboard: all of it goes to the page.
 const cramped = computed(() => keyboard.isOpen.value && width.value > UPRIGHT_MAX)
 

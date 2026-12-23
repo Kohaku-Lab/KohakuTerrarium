@@ -146,11 +146,10 @@ async def test_a_server_nobody_can_manage_offers_only_the_session():
 
 
 async def test_one_that_manages_kt_is_taken_out_of_kt():
-    shell = _Shell("guest:m1", True)
+    shell = _Shell("guest:m1")
     row = {"guest_id": "m1", "name": "claude", "here": False, "whole_kt": True}
     shell.engine.guests_.append(row)
     await shell.guests.open()
-    assert shell.asked[1].question == "Remove claude from KT?"
     assert ("remove from KT", "m1") in shell.engine.calls
     assert not [c for c in shell.engine.calls if c[0] == "remove"]
 
@@ -184,16 +183,16 @@ async def test_the_card_closes_when_the_agent_has_joined():
     assert shell.said == []
 
 
-@pytest.mark.parametrize("sure, calls", [(True, ["g1"]), (False, []), (None, [])])
-async def test_taking_one_out_asks_first(sure, calls):
-    shell = _Shell("guest:g1", sure)
+async def test_one_is_taken_out_at_once():
+    shell = _Shell("guest:g1")
     await shell.guests.open()
-    assert shell.asked[1].question == "Remove claude from the session?"
-    assert [c[1] for c in shell.engine.calls if c[0] == "remove"] == calls
+    assert len(shell.asked) == 1
+    assert ("remove", "g1") in shell.engine.calls
+    assert shell.said == [("removed claude", "success")]
 
 
 async def test_an_unused_invitation_is_taken_back():
-    shell = _Shell("invitation:i1", True)
+    shell = _Shell("invitation:i1")
     await shell.guests.open()
     assert ("remove", "i1") in shell.engine.calls
     assert shell.said == [("the invitation is taken back", "success")]

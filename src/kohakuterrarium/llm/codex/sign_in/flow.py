@@ -8,7 +8,7 @@ from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.sign_in.browser import browser_login
 from kohakuterrarium.llm.codex.sign_in.code import code_login
 from kohakuterrarium.llm.sign_in.browser import has_browser, open_page
-from kohakuterrarium.llm.sign_in.callback import NoCallbackPort
+from kohakuterrarium.llm.sign_in.failure import NoCallbackPort
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)

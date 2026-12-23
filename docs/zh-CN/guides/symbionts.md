@@ -51,7 +51,10 @@ Codex 需要两样东西。它的沙盒不能联网，所以在 `~/.codex/rules/
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-另外，只有带 `codex queue` 的版本叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
+这条规则只对单纯的 `kt-link` 命令有效。在 Windows 上，命令里有管道、`$` 或 `Start-Process` 时，Codex 会挡下来。
+
+另外，只有带 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本没有时，`kt-link wait --wake codex` 会直接说。
+Codex 的会话要一直开着：`codex exec` 答完就结束，叫不醒。
 
 ## 普通与特权
 
@@ -81,7 +84,7 @@ prefix_rule(pattern = ["kt-link"], decision = "allow")
   都不会叫醒它；它去看的时候才会知道。
 
 它在的时候，侧边栏有它的一行。打开后是一条时间线：你们说的话、它做的事和它收到的消息，下面可以写给它。30
-分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**邀请 Agent**里打开，直到你删除记录。
+分钟没有动静，这一行就会消失，它的下一个命令会让它回来。按**请它离开**就结束；它做过的事仍可从**邀请 Agent**里打开，直到你删除记录；删除后几秒内可以撤销。
 
 只有你愿意让它直接操作那台电脑的 Agent，才这样邀请：它可以通过会话运行任何命令。在 [laboratory](laboratory.md) 的 host 上，它管理的是 host 上的会话，不是各 worker 上的。
 

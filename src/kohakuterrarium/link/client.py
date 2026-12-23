@@ -50,8 +50,9 @@ person watches it in KT and can write to you there.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
   It ends when a message arrives; read it, act, and start the next one. In a tool
   that cannot wake you, look now and then with `kt-link wait --for 0`.
-- In Codex start `kt-link wait --wake codex` once in the background; it stays and
-  sends you a prompt when there is something to read.
+- In Codex run `kt-link wait --wake codex` once, as a plain command. It keeps running
+  after your turn ends and sends you a prompt when there is something to read. Write
+  each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process.
 - Nothing is kept for you while you are away. Use `kt-link read --after TIME`.
 - Long text: leave the text out and pass it on standard input.
 - `kt-link tools` lists what you may do to the group, `kt-link call TOOL JSON` does
@@ -65,8 +66,8 @@ If you were invited to the whole KT, you sit in no session and manage all of the
     kt-link read SESSION --last 3     what was said in a session, running or saved
     kt-link send SESSION/CREATURE "text"    or SESSION, 'SESSION/#channel', user, the
                                       id of a question, or somebody `who` names
-    kt-link spawn CONFIG "task"       start a session; --name is its title, --project
-                                      its folder
+    kt-link spawn CONFIG "task"       start a session with a creature: its folder or
+                                      name; --name is the title, --project where it works
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
 
@@ -538,15 +539,19 @@ def _run_tool(args: argparse.Namespace, tool: str, values: dict) -> None:
 
 
 def call_cmd(args: argparse.Namespace) -> None:
+    text = _text(args).strip() or "{}"
     try:
-        values = json.loads(_text(args))
+        values = json.loads(text)
     except ValueError as exc:
-        raise LinkError(f"The arguments are not JSON: {exc}") from exc
+        lost = "" if '"' in text else ' Your shell removed the quotes: write \\" for ".'
+        raise LinkError(f"The arguments are not JSON: {exc}.{lost}") from exc
     _run_tool(args, args.tool, values)
 
 
 def spawn_cmd(args: argparse.Namespace) -> None:
     task = _text(args)
+    if not task.strip():
+        raise LinkError('The task is missing: kt-link spawn CONFIG "task"')
     if my_place(args.as_name).load().get("whole_kt"):
         title = args.name or " ".join(task.split())[:60]
         values = {"with": args.config, "task": task, "title": title}

@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 from contextlib import asynccontextmanager, nullcontext
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -50,15 +51,17 @@ from kohakuterrarium.api.routes.persistence.resume import resume as persistence_
 from kohakuterrarium.api.routes.sessions_v2 import active
 from kohakuterrarium.api.routes.sessions_v2.creatures import chat, waiting
 from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.occupancy.gate import GATE, try_fast
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.sync import SessionMirrorWriter
+from kohakuterrarium.session.sync import SessionEventTee, SessionMirrorWriter
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.studio.sessions.remote_meta import (
     refresh_all_remote_creature_meta,
 )
@@ -652,7 +655,9 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         client = await _start_client(name, port=3)
         folder = str(tmp_path / name)
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
-        attacher = WorkerSessionAttacher(engine, client, session_dir=folder)
+        attacher = WorkerSessionAttacher(
+            engine, client, session_dir=folder, worker_name=name
+        )
         TerrariumRuntimeAdapter(engine, client, session_attacher=attacher)
         TerrariumNodeAdapter(engine, client)
         sessions_of[name] = TerrariumSessionAdapter(
@@ -668,6 +673,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         )
         for sender in adapters[name]:
             sender.keep_on(attacher.shelf)
+        attacher.catch_up()
         await wait_until(lambda: name in cluster.service.connected_nodes())
         workers[name] = (client, engine, attacher)
 
@@ -690,6 +696,10 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         for name in list(workers):
             await stop_worker(name)
         await stop_host()
+
+
+async def _never_sent(self, wire_type, body):
+    await asyncio.Event().wait()
 
 
 def _users(events):
@@ -1108,11 +1118,37 @@ class TestWorkerSessionResume:
         for gid, engine in graphs.items():
             assert "first" not in engine.get_graph(gid).channels
         assert cluster_groups(service) == {} and not service._cross_subs
-        with pytest.raises(KeyError):
+        with pytest.raises(KeyError) as refused:
             await service.remove_channel(graph_id, "first")
+        said = error_text(refused.value)
+        assert "channel 'first'" in said and not set(said) & {'"', "\\"}
+
+        # A machine that was away drops the channel when it is back; it goes for good
+        # with the team, and stays when the others have made one of that name again.
+        async def while_away(*steps):
+            service.drop_remote("w1")
+            for step in steps:
+                await step()
+            assert "aside" in workers["w1"][1].get_graph(graph_id).channels
+            service.add_remote("w1")
+            await learn_sessions(service, "w1")
+            return "aside" in workers["w1"][1].get_graph(graph_id).channels
+
+        delete = partial(service.remove_channel, stays.session_id, "aside")
+        await service.connect(alpha, bravo, channel="aside")
+        assert not await while_away(delete)
+        assert workers["w1"][1].get_creature(alpha).send_channels == []
+        assert cluster_groups(service) == {} and not service._cross_subs
+        assert not service._record.links and not service._record.subscriptions
 
         await service.connect(alpha, bravo, channel="team")
         team = cluster_groups(service)
+        await service.connect(alpha, bravo, channel="aside")
+        make = partial(service.add_channel, stays.session_id, "aside")
+        assert await while_away(delete, make)
+        assert not await while_away(delete)
+        assert cluster_groups(service) == team
+        assert {key[3] for key in service._cross_subs} == {"team"}
 
         def told(store):
             return _users(store.get_events("alpha"))
@@ -1392,7 +1428,11 @@ class TestWorkerSessionResume:
             sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
             assert json.loads(sent)["held_for"] == ["w3"]
         assert (await creature.run("finish a turn", timeout=5)).ok
-        await agent_change_memory(creature.agent, "alone", "A", where="team")
+        # Its process ends before the host has the last thing it recorded.
+        with monkeypatch.context() as unsent:
+            unsent.setattr(SessionEventTee, "_send_item", _never_sent)
+            await agent_change_memory(creature.agent, "alone", "A", where="team")
+            await asyncio.sleep(0.05)
         seen = await use(GroupStatusTool(), include_spawnable=False)
         waits = f"2 for {bravo} on w3, 2 for channel team on w3."
         assert f"Your messages that wait for a machine: {waits}" in seen

@@ -2,7 +2,7 @@
  * Bridges UI contributions into the dashboard's own registries.
  *
  * Each declared contribution gets a host component registered at once
- * (tab kind, layout panel, rail group, settings section, or in-chat
+ * (tab kind, dock panel, rail group, settings section, or in-chat
  * renderer), so its launcher exists before any package code loads. The
  * host renders the real component once the entry has called ``kt.register*``.
  */
@@ -46,7 +46,6 @@ import {
   findPackage,
   parseContributionKey,
 } from "@/ext/state"
-import { useLayoutStore } from "@/stores/layout"
 import {
   registerSettingsSection,
   unregisterSettingsSection,
@@ -209,12 +208,6 @@ export function registerContribution(pkg, contribution, record = null) {
       })
       break
     case "panel":
-      useLayoutStore().registerPanel({
-        id: key,
-        label: contribution.label,
-        description: contribution.description || "",
-        component: host,
-      })
       registerDockPanel({
         key,
         label: contribution.label,
@@ -348,11 +341,9 @@ export function registerPackageContributions(record) {
 
 /** Remove every contribution registered through this module. */
 export function unregisterAllContributions() {
-  const layout = useLayoutStore()
   const removed = _registered.splice(0)
   for (const { kind, key } of removed) {
     if (kind === "tab") tabKinds.delete(key)
-    else if (kind === "panel") layout.unregisterPanel(key)
     else if (kind === "rail") railGroups.delete(key)
     else if (kind === "settings") unregisterSettingsSection(key)
   }

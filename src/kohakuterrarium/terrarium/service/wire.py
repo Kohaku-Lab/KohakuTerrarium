@@ -109,6 +109,7 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "context_tokens": c.context_tokens,
         "turn": c.turn,
         "capabilities": dict(c.capabilities),
+        "place": c.place,
         **({"guest": dict(c.guest)} if c.guest else {}),
     }
 
@@ -144,6 +145,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         # UI keeps edit affordances visible rather than hiding them.
         capabilities=normalize_capabilities(d.get("capabilities")),
         guest=dict(d["guest"]) if d.get("guest") else None,
+        place=d.get("place"),
     )
 
 

@@ -15,6 +15,10 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime_drive import (
     handle_drive_request,
     is_drive_verb,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.spawned import (
+    Prepare,
+    spawn_creature,
+)
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.dialect import validate_api_dialect
 from kohakuterrarium.llm.profiles.backends import set_remote_backend
@@ -59,7 +63,11 @@ from kohakuterrarium.terrarium.service.wire import (
 )
 from kohakuterrarium.terrarium.service.limited import received, without_caller
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    HistoryMutationConflictError,
+    error_text,
+)
 
 logger = get_logger(__name__)
 
@@ -125,9 +133,9 @@ class TerrariumRuntimeAdapter:
                 return await self._handle(replace(msg, type=type_))
         except _NotHostedHere as e:
             # Catch the routing sentinel before its KeyError base class.
-            return {"error": {"kind": "creature_not_hosted", "message": str(e)}}
+            return {"error": {"kind": "creature_not_hosted", "message": error_text(e)}}
         except (KeyError, FileNotFoundError) as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ConflictError as e:
             # Coded conflicts carry their structured detail (code + data)
             # so the caller can rebuild HistoryMutationConflictError.
@@ -140,7 +148,7 @@ class TerrariumRuntimeAdapter:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.runtime handler failed: %s", msg.type)
-            return {"error": {"kind": "engine", "message": str(e)}}
+            return {"error": {"kind": "engine", "message": error_text(e)}}
 
     async def _send_channel_message(
         self, service: LocalTerrariumService, body: dict[str, Any]
@@ -167,13 +175,20 @@ class TerrariumRuntimeAdapter:
         except KeyError:
             raise _NotHostedHere(creature_id) from None
 
-    async def _attach_then_start(self, creature: Creature, start: bool) -> None:
-        """Give an added creature its session, then start it; undo the add on failure."""
+    async def _attach_then_start(
+        self, creature: Creature, start: bool, prepare: Prepare | None = None
+    ) -> None:
+        """Give an added creature its session, then start it; undo the add on failure.
+
+        ``prepare`` runs between the two.
+        """
         try:
             await self._session_attacher.attach(creature.creature_id)
             store = self._engine._session_stores.get(creature.graph_id)
             if store is not None:
                 await self._engine.attach_session(creature.graph_id, store)
+            if prepare is not None:
+                await prepare(creature)
             if start:
                 await self._engine.start(creature.creature_id)
         except BaseException:
@@ -190,6 +205,18 @@ class TerrariumRuntimeAdapter:
                 names,
             ):
                 await self._session_attacher.withdraw(creature.graph_id, names)
+            raise
+
+    async def _start_spawned(self, creature: Creature, prepare: Prepare) -> None:
+        """Prepare and start a creature, with a session where this worker keeps them."""
+        if self._session_attacher is not None:
+            await self._attach_then_start(creature, True, prepare)
+            return
+        try:
+            await prepare(creature)
+            await self._engine.start(creature.creature_id)
+        except BaseException:
+            await self._engine.remove_creature(creature.creature_id, split=False)
             raise
 
     async def _prewarm_identity(self, config: Any) -> None:
@@ -419,6 +446,16 @@ class TerrariumRuntimeAdapter:
                     await self._attach_then_start(creature, start)
                 if msg.body.get("enroll"):
                     await self._engine.enroll_members(creature.graph_id)
+                return {"creature_info": pack_creature_info(creature_to_info(creature))}
+
+            case "spawn_creature":
+                creature = await spawn_creature(
+                    self._engine,
+                    msg.body,
+                    prepare_model=self.prepare_model,
+                    prewarm=self._prewarm_identity,
+                    start=self._start_spawned,
+                )
                 return {"creature_info": pack_creature_info(creature_to_info(creature))}
 
             case "remove_creature":

@@ -23,7 +23,7 @@ export default {
   "settings.modules.originKind.custom": "A tool file of this creature.",
   "settings.modules.originKind.plugin": "Added by a plugin.",
   "settings.modules.originKind.mcp": "Provided by an MCP server.",
-  "settings.modules.originKind.runtime": "Added while the agent was running.",
+  "settings.modules.originKind.runtime": "Added while the creature was running.",
   "settings.modules.originKind.unknown": "The source of this tool is not known.",
   "settings.search.backend": "Search service",
   "settings.search.model": "Search model",
@@ -69,13 +69,14 @@ export default {
   "settings.moduleInfo.plugin.sandbox": "Control file, network and subprocess access.",
   "settings.moduleInfo.plugin.budget": "Limit turns, elapsed time and tool calls.",
   "settings.moduleInfo.plugin.compact.auto":
-    "Start background compaction at high token usage. When disabled, main agents still check at turn boundaries; sub-agents no longer auto-trigger.",
+    "Start background compaction at high token usage. When disabled, creatures still check at turn boundaries; sub-agents no longer auto-trigger.",
   "settings.moduleInfo.plugin.goal":
     "Provide the optional /goal command and goal guidance over Drive.",
-  "settings.moduleInfo.plugin.ui.apps": "Let the agent display interactive HTML apps.",
+  "settings.moduleInfo.plugin.ui.apps": "Let the creature display interactive HTML apps.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Display tables, charts, diagrams and controls in replies.",
-  "settings.moduleInfo.plugin.ui.view": "Let the agent propose view changes for the user to apply.",
+  "settings.moduleInfo.plugin.ui.view":
+    "Let the creature propose view changes for the user to apply.",
   "settings.moduleInfo.plugin.repeat_guard":
     "Stop a tool call that keeps failing the same way with the same arguments.",
   "settings.moduleInfo.plugin.drive_runtime":
@@ -105,7 +106,7 @@ export default {
   "settings.moduleField.enabled.doc": "Enable sandbox checks and the subprocess service.",
   "settings.moduleField.profile.label": "Permission profile",
   "settings.moduleField.profile.doc":
-    "Agent sandbox profile. The default WORKSPACE profile allows network access.",
+    "Creature sandbox profile. The default WORKSPACE profile allows network access.",
   "settings.moduleField.fs_read.label": "File reading",
   "settings.moduleField.fs_read.doc": "Override file-reading permissions.",
   "settings.moduleField.fs_write.label": "File writing",

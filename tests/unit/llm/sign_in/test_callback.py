@@ -6,8 +6,8 @@ import time
 
 import pytest
 
-from kohakuterrarium.llm.sign_in.callback import Callback, NoCallbackPort
-from kohakuterrarium.llm.sign_in.failure import SignInFailed
+from kohakuterrarium.llm.sign_in.callback import Callback
+from kohakuterrarium.llm.sign_in.failure import NoCallbackPort, SignInFailed
 from tests.helpers.fake_codex_issuer import free_port, visit
 
 

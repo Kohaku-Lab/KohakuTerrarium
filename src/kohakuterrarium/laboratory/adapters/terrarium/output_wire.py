@@ -11,6 +11,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -78,6 +79,7 @@ class TerrariumOutputWireAdapter:
         self._is_away = is_away or (lambda _name, _graph_ids: False)
         self._has_peers: Callable[[], bool] = lambda: True
         self._may_return: Callable[[str], bool] = lambda _graph_id: False
+        self._is_starting: Callable[[str], bool] = lambda _creature_id: False
         self._held = HeldMessages(
             self._deliver, self._give_up, pack=_packed, unpack=_unpacked
         )
@@ -121,6 +123,10 @@ class TerrariumOutputWireAdapter:
     def set_may_return(self, may_return: Callable[[str], bool]) -> None:
         """``may_return(graph_id)``: whether creatures of its team may still come back."""
         self._may_return = may_return
+
+    def set_is_starting(self, is_starting: Callable[[str], bool]) -> None:
+        """``is_starting(creature_id)``: whether its session is being resumed."""
+        self._is_starting = is_starting
 
     def set_names(self, names: Names) -> None:
         self._names = names
@@ -236,7 +242,7 @@ class TerrariumOutputWireAdapter:
             return await self._op_inject(body)
         except Exception as exc:
             logger.warning("output-wire op failed", error=str(exc))
-            return {"delivered": False, "error": str(exc)}
+            return {"delivered": False, "error": error_text(exc)}
 
     async def _op_inject(self, body: dict[str, Any]) -> dict[str, Any]:
         target_name = body.get("target_name")
@@ -311,7 +317,11 @@ class TerrariumOutputWireAdapter:
                 raise
             except Exception:
                 return _AWAY
-            return {"delivered": bool(result.get("delivered", False))}
+            if result.get("delivered", False):
+                return {"delivered": True}
+            return (
+                _AWAY if self._is_starting(target_creature_id) else {"delivered": False}
+            )
 
         if sender_node != "_host":
             return {"delivered": False, "error": "invalid relay peer"}

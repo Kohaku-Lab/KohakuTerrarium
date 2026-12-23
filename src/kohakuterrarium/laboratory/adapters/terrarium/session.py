@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.protocols import LabRegistrar
@@ -45,6 +46,7 @@ from kohakuterrarium.terrarium.resume.workspace import (
 from kohakuterrarium.terrarium.service.limited import received
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperation
+from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -54,14 +56,14 @@ _MAX_RESUME_TOKENS = 256
 
 
 def _path_key(path: str | Path) -> str:
-    return os.path.normcase(str(Path(path).expanduser().resolve(strict=False)))
+    return os.path.normcase(str(real_path(Path(path).expanduser())))
 
 
 def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
     """Resolve a controller-uploaded session path within config/resume."""
     if not isinstance(raw_path, str) or not raw_path:
         raise ValueError("session_path is required")
-    path = Path(raw_path).expanduser().resolve(strict=False)
+    path = real_path(Path(raw_path).expanduser())
     transfer_root = resolve_in_scope("config://", STAGING_FOLDER, engine)
     try:
         path.relative_to(transfer_root)
@@ -142,12 +144,12 @@ class TerrariumSessionAdapter:
         try:
             return await work
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.session handler failed: %s", what)
-            return {"error": {"kind": "session", "message": str(e)}}
+            return {"error": {"kind": "session", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:

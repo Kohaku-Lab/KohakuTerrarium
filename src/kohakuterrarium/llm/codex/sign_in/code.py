@@ -4,8 +4,6 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 
-import httpx
-
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.sign_in.exchange import (
@@ -15,7 +13,10 @@ from kohakuterrarium.llm.codex.sign_in.exchange import (
     refused,
 )
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -45,7 +46,7 @@ async def code_login(show: Show) -> CodexTokens:
     return await exchange_code(grant, verifier, back)
 
 
-def _fields(answer: httpx.Response, *names: str) -> list[str]:
+def _fields(answer: "httpx.Response", *names: str) -> list[str]:
     try:
         return [answer.json()[name] for name in names]
     except (ValueError, KeyError, TypeError) as error:

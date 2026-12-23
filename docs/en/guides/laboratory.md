@@ -165,7 +165,8 @@ again. To keep a worker independent of the host, log Codex in on the
 worker.
 
 A worker can ask the host only for what running a creature takes, and
-other workers only for channel messages.
+other workers only for channel messages. A creature of a worker can have the
+host start a child on another worker, but not on the host itself.
 
 ## Spawn a creature on a worker
 

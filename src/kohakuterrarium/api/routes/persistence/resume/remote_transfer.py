@@ -9,6 +9,7 @@ from uuid import uuid4
 from fastapi import HTTPException
 
 from kohakuterrarium.api.routes.persistence.resume.artifacts import send_artifacts
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory.file_transfer import (
     FileTransferSourceError,
     stream_write_path,
@@ -247,13 +248,13 @@ async def push_and_resume_member(
         if isinstance(exc, asyncio.CancelledError):
             raise
         if isinstance(exc, FileTransferSourceError):
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail=error_text(exc)) from exc
         if isinstance(exc, HTTPException):
             raise
         if not isinstance(exc, Exception):
             raise
         raise HTTPException(
-            status_code=502, detail=f"lab transport error: {exc}"
+            status_code=502, detail=f"lab transport error: {error_text(exc)}"
         ) from exc
 
     worker_pwd_exists = worker_response.get("pwd_exists")

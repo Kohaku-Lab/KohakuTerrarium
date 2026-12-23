@@ -66,6 +66,7 @@ from kohakuterrarium.api.routes.persistence.resume.request import (
     partial_dirty as _partial_dirty,
     resume_intent as _resume_intent,
 )
+from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.routes.persistence.resume.running import (
     Running,
     answer_running,
@@ -78,6 +79,7 @@ from kohakuterrarium.api.routes.persistence.resume.response import (
 )
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
@@ -423,14 +425,16 @@ async def _resume_alone_here(
     chosen: ResumeFolders,
     work: WorkFolders,
 ) -> dict[str, Any]:
-    session = await resume_here(
-        service,
-        request,
-        path,
-        chosen,
-        work=work,
-        image_repair_confirmation=req.image_repair_confirmation,
-    )
+    with claim_ids(service) as claim:
+        claim.resumes.add(normalize_session_stem(path))
+        session = await resume_here(
+            service,
+            request,
+            path,
+            chosen,
+            work=work,
+            image_repair_confirmation=req.image_repair_confirmation,
+        )
     return {
         "instance_id": session.session_id,
         "type": "terrarium" if len(session.creatures) > 1 else "agent",
@@ -497,6 +501,7 @@ async def _resume_with_workers(
             running=running,
         )
 
+    await wait_for_the_rest(service, path)
     chosen = await limit_resume(
         work,
         path,
@@ -553,7 +558,7 @@ async def _resume_with_workers(
             raise _partial_dirty(exc, rollback_errors) from exc
         if isinstance(exc, asyncio.CancelledError):
             raise
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 
     resumed_creatures: list[dict] = [
         {**creature, "home_node": on_node} for creature in worker_creatures
@@ -633,7 +638,7 @@ async def _resume_with_workers(
             raise _partial_dirty(exc, rollback_errors) from exc
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail=error_text(exc)) from exc
 
 
 async def _resume_cluster(*args, **kwargs) -> dict:

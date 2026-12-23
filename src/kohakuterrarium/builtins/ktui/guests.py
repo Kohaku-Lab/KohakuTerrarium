@@ -7,7 +7,7 @@ import time
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from kohakutui.ui import Card, Confirm, Picker
+from kohakutui.ui import Card, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
@@ -94,12 +94,6 @@ class Guests:
 
     async def _take_out(self, row: dict[str, Any]) -> None:
         shell, name, manages = self.shell, row.get("name"), row.get("whole_kt")
-        question = "Take back this invitation?"
-        if name:
-            place = "KT" if manages else "the session"
-            question = f"Remove {name} from {place}?"
-        if not await shell.panel(Confirm(question=question)):
-            return
         engine = shell.engine
         await (engine.remove_manager if manages else engine.remove_guest)(
             row["guest_id"]

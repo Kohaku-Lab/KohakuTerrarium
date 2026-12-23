@@ -16,7 +16,7 @@ import asyncio
 import json
 from typing import Any
 
-from kohakuterrarium.cli.run import _resolve_session
+from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.studio.sessions.drives import drives as _drives
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.terrarium.drive.errors import (
@@ -54,7 +54,7 @@ def drive_cli(args: argparse.Namespace) -> int:
 
 async def _run(args: argparse.Namespace, sub: str) -> int:
     """Resume the target session and execute one Drive operation."""
-    path = _resolve_session(args.session)
+    path = resolve_session(args.session)
     if path is None:
         print(f"Session not found: {args.session}")
         return EXIT_NOT_FOUND

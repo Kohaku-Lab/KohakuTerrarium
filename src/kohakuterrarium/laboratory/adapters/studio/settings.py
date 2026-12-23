@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabRegistrar
@@ -74,7 +75,7 @@ class StudioSettingsAdapter:
             return {"error": {"kind": "invalid", "message": str(exc)}}
         except Exception as exc:  # pragma: no cover - defensive
             logger.exception("studio.settings handler failed: %s", msg.type)
-            return {"error": {"kind": "settings", "message": str(exc)}}
+            return {"error": {"kind": "settings", "message": error_text(exc)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         body = msg.body or {}

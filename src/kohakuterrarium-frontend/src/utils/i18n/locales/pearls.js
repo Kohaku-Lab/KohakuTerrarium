@@ -88,9 +88,9 @@ export default {
   },
   "zh-CN": {
     "pearl.name": "珍珠",
-    "pearl.what": "珍珠是智能体做出来的东西。",
+    "pearl.what": "珍珠是生物做出来的东西。",
     "pearl.empty": "还没有珍珠",
-    "pearl.emptyHint": "智能体做的网页和图片会出现在这里，每一版都留着。",
+    "pearl.emptyHint": "生物做的网页和图片会出现在这里，每一版都留着。",
     "pearl.kind.page": "网页",
     "pearl.kind.image": "图片",
     "pearl.version": "第 {n} 版",

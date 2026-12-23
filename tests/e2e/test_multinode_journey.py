@@ -932,7 +932,9 @@ async def _drive_journey(
     )
     bugs.check(
         "9 disconnected graph cannot resolve a foreign channel name",
-        foreign_wire.status_code == 400 and "not in session" in foreign_wire.text,
+        foreign_wire.status_code == 400
+        and foreign_wire.json()["detail"]
+        == f"channel 'ch1' not in session {graph_b!r}",
         f"{foreign_wire.status_code} {foreign_wire.text}",
     )
     # Connect exact endpoints before wiring inside the resulting logical graph.
@@ -2897,6 +2899,56 @@ async def _drive_journey(
             w2.engine.get_creature(b_id).is_running,
             b_id,
         )
+
+    # === 29c3c. A creature starts another one on the other worker ===
+    async with bugs.step("29c3c group_add_node on w2, removed by the user"):
+        lead = w1.engine.get_creature(a_id)
+        made = await asyncio.wait_for(
+            lead.agent.registry.get_tool("group_add_node").execute(
+                {
+                    "config_path": str(cfg_alpha),
+                    "name": "delta",
+                    "machine": "w2",
+                    "task": "look around on w2",
+                },
+                context=lead.agent.executor._build_tool_context(),
+            ),
+            timeout=OP_TIMEOUT * 3,
+        )
+        bugs.check("group_add_node starts delta on w2", not made.error, made.error)
+        if not made.error:
+            delta_id = json.loads(made.output)["creature_id"]
+            delta = w2.engine.get_creature(delta_id)
+            snap = await host.http.get("/api/runtime/graph")
+            teams = [
+                {c["creature_id"]: c for c in graph["creatures"]}
+                for graph in snap.json()["graphs"]
+            ]
+            drawn = next((team for team in teams if delta_id in team), {})
+            bugs.check(
+                "delta is drawn below alpha in one graph",
+                a_id in drawn and drawn[delta_id]["parent_creature_id"] == a_id,
+                repr(teams)[:600],
+            )
+            for _ in range(50):
+                read = str(delta.agent.controller.conversation.to_messages())
+                if "look around on w2" in read:
+                    break
+                await asyncio.sleep(0.1)
+            bugs.check(
+                "delta got its first task", "look around on w2" in read, read[-600:]
+            )
+            gone = await asyncio.wait_for(
+                host.http.delete(
+                    f"/api/sessions/active/{lead.graph_id}/creatures/{delta_id}"
+                ),
+                timeout=OP_TIMEOUT * 2,
+            )
+            bugs.check(
+                "the user removes delta from the session of alpha",
+                gone.status_code == 200 and delta_id not in w2.engine,
+                f"{gone.status_code} {gone.text[:300]}",
+            )
 
     # === 29c4. /command framework command (compact / status) ====
     # The /command endpoint runs framework commands like /compact,

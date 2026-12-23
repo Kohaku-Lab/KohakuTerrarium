@@ -2,12 +2,13 @@
 
 import time
 
-import httpx
-
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -47,7 +48,7 @@ async def exchange_code(code: str, verifier: str, redirect_uri: str) -> CodexTok
     return tokens
 
 
-async def post(path: str, **request: object) -> httpx.Response:
+async def post(path: str, **request: object) -> "httpx.Response":
     """POST to the login server; raises ``SignInFailed`` when it is out of reach."""
     try:
         async with httpx.AsyncClient(timeout=30) as client:
@@ -57,7 +58,7 @@ async def post(path: str, **request: object) -> httpx.Response:
         raise SignInFailed("unreachable", said, service=SERVICE) from error
 
 
-def refused(answer: httpx.Response) -> SignInFailed:
+def refused(answer: "httpx.Response") -> SignInFailed:
     """The failure behind an answer that is not a success."""
     said = f"HTTP {answer.status_code}"
     try:

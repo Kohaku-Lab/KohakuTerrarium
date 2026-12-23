@@ -252,8 +252,15 @@ name), so the frontend sees one connected component even though
 each worker keeps its own engine graph.
 
 Hot-plug works the same way: the service sends the new creature to the
-node it names. A creature spawned with `group_add_node` always runs on
-the node of the creature that spawned it.
+node it names. A creature spawned with `group_add_node` runs on the node of
+the creature that spawned it, or on the connected worker its `machine` names.
+
+For a child elsewhere the host checks the rules and the limits of the whole
+graph, holds a place for it, and has the other node start it. The creature's
+folder, its model choice and the plugin policies of its creator go along; a
+package must be installed there. The child gets an engine graph of its own,
+which the host links to its creator's, so both are one team without a channel.
+A limited account can name only workers where a folder is open to it.
 
 The other group tools and the Drive tools cover the whole graph. A node knows
 only its own part, so it asks the host (`terrarium.group`). The host gathers the
@@ -263,6 +270,9 @@ A graph on one node never asks the host.
 
 - While a node that a change needs is away, nothing changes and the answer says
   since when. It is not carried out later either. A `group_send` message waits.
+- A channel that you delete yourself is deleted on the nodes that are there. One
+  that is away deletes it when it is back, unless the graph has a new channel of
+  that name by then. A host that is restarted meanwhile no longer knows of it.
 - Without the host a creature still changes the part of its team on its own node.
 - When a node's part of a graph falls apart but creatures elsewhere still connect
   the pieces, they stay one graph.

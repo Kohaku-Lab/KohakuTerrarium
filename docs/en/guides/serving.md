@@ -139,7 +139,7 @@ Records contain file names, line numbers, function names, thread names and durat
 
 ## See also
 
-- [Frontend Layout](frontend-layout.md): what panels and presets are available in the UI.
+- [Frontend Layout](frontend-layout.md): the pages of a session and what opens beside the chat.
 - [Reference / HTTP API](../reference/http.md): REST + WebSocket endpoints.
 - [Reference / CLI](../reference/cli.md): `kt web`, `kt app`, `kt serve` flags.
 - [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md): planned daemon-backed workflows.

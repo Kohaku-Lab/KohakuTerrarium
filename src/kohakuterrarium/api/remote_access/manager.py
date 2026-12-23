@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine, Iterable
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -13,7 +14,11 @@ from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.public_requests import PublicRequests
 from kohakuterrarium.api.remote_access.check.outside import Outcome, try_to_get_in
 from kohakuterrarium.api.remote_access.entrance.address import Address
-from kohakuterrarium.api.remote_access.entrance.connections import Connections
+from kohakuterrarium.api.remote_access.entrance.connections import (
+    ADDRESS_CLOSED,
+    ENTRANCE_CLOSED,
+    Connections,
+)
 from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.pages.pages import ForeignPages, website_of
@@ -45,6 +50,7 @@ class Timing:
     longest_retry: float = 30
     again: float = 15
     longest_again: float = 300
+    goodbye: float = 0.3
 
 
 # What may be over soon: the network comes back, or another server lets go.
@@ -118,9 +124,9 @@ class RemoteAccess:
 
     async def _switch_to(self, way: Way) -> None:
         async with self._lock:
-            await self._stop()
             if self._remembered.get() != way.id:
                 self._remembered.forget()
+            await self._stop()
             self._start(way, asked=True)
 
     async def reopen(self) -> None:
@@ -349,10 +355,23 @@ class RemoteAccess:
         except Exception:
             logger.exception("Use from outside failed", way=way.id)
         finally:
-            gate.pairing_open = False
-            await self._shut(way, listener, line)
-            self._origin = None
+            gate.pairing_open, gate.closing = False, True
+            try:
+                await self._say_goodbye(way)
+            finally:
+                await self._shut(way, listener, line)
+                self._origin = None
         return reason, self._opened > before
+
+    async def _say_goodbye(self, way: Way) -> None:
+        """Tell the open pages, while the tunnel still leads to them, whether to wait."""
+        back = way.reopens and self._remembered.get() == way.id
+        code = ENTRANCE_CLOSED if back else ADDRESS_CLOSED
+        # A device that takes nothing more does not hold up the closing.
+        with suppress(asyncio.TimeoutError):
+            pause = self._timing.goodbye
+            if await asyncio.wait_for(self.connections.end_all(code), pause * 2):
+                await asyncio.sleep(pause)
 
     async def _shut(
         self, way: Way, listener: Listener | None, line: Line | None

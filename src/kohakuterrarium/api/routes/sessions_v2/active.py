@@ -33,7 +33,7 @@ from kohakuterrarium.api.schemas import (
 )
 from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle, remote_meta
 from kohakuterrarium.studio.sessions.owner import record_owner
@@ -124,7 +124,7 @@ async def create_creature_session(
         await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 @router.post("/terrarium")
@@ -153,7 +153,7 @@ async def create_terrarium_session(
         await record_owner(service, session, owner)
         return {**session.to_dict(), "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 # Compatibility routes preserve historical response identifiers while using the
@@ -191,7 +191,7 @@ async def create_agent_compat(
             "status": "running",
         }
     except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 @router.post("/terrariums")
@@ -218,7 +218,7 @@ async def create_terrarium_compat(
         await record_owner(service, session, owner)
         return {"terrarium_id": session.session_id, "status": "running"}
     except (ValueError, KeyError, FileNotFoundError) as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
 
 
 @router.post("/agents/{creature_id}/rename")
@@ -299,7 +299,7 @@ async def stop_creature_by_id(
             verb="stop",
         )
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
     return {"status": "stopped"}
 
 
@@ -318,7 +318,7 @@ async def stop_terrarium_session(
             verb="stop",
         )
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
     return {"status": "stopped"}
 
 
@@ -414,7 +414,7 @@ async def get_active_session(
     try:
         return await active_session_row(service, session_id)
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
 
 
 @router.post("/{session_id}/end")
@@ -434,7 +434,7 @@ async def end_active_session(
         )
         return {"status": "ended"}
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
 
 
 @router.delete("/{session_id}")
@@ -453,7 +453,7 @@ async def stop_active_session(
         )
         return {"status": "stopped"}
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
 
 
 @router.get("/{session_id}/creatures")
@@ -465,7 +465,7 @@ async def list_session_creatures(
         await lifecycle.refresh_remote_creature_meta(service, session_id)
         return await asyncio.to_thread(lifecycle.list_creatures, service, session_id)
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
 
 
 @router.post("/{session_id}/creatures")
@@ -518,7 +518,7 @@ async def add_session_creature(
         raise HTTPException(404, str(e))
     except (ValueError, KeyError, FileNotFoundError, TypeError, AttributeError) as e:
         # TypeError / AttributeError: a mistyped field in user-written config.
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, error_text(e))
     return {"creature_id": cid, "status": "running"}
 
 
@@ -567,7 +567,7 @@ async def remove_session_creature(
             service, session_id, cid, subtree=subtree
         )
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
     if not removed:
         raise HTTPException(404, f"creature {creature_id!r} not found in session")
     return {"status": "removed"}
@@ -588,7 +588,7 @@ async def set_creature_spawn_budget(
     try:
         await service.set_spawn_budget(cid, **limits)
     except KeyError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, error_text(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return {"spawn": (await service.creature_status(cid) or {}).get("spawn")}

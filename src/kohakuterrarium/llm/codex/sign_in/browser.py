@@ -9,7 +9,9 @@ from urllib.parse import urlencode
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.auth import CodexTokens
 from kohakuterrarium.llm.codex.sign_in.exchange import SERVICE, exchange_code
-from kohakuterrarium.llm.sign_in.callback import Callback
+from kohakuterrarium.utils.deferred import deferred
+
+Callback = deferred("kohakuterrarium.llm.sign_in.callback:Callback")
 
 # The two ports that the login server accepts for this client.
 PORTS = (1455, 1457)

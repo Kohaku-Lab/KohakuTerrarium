@@ -25,10 +25,10 @@ import {
 import { refreshAssetTokens } from "@/ext/loader"
 import { registeredContributionKeys } from "@/ext/registry"
 import { toolRenderers } from "@/ext/renderers"
+import { dockPanels } from "@/ext/dockPanels"
 import { contributionComponents, extState, findPackage } from "@/ext/state"
 import { useHostsStore } from "@/stores/hosts"
 import { useAuthStore } from "@/stores/auth"
-import { useLayoutStore } from "@/stores/layout"
 import { settingsSections } from "@/stores/settingsSectionRegistry"
 import { tabKinds } from "@/stores/tabKindRegistry"
 import api, { settingsAPI } from "@/utils/api"
@@ -250,7 +250,7 @@ describe("ui extension loader", () => {
       },
     })
     await reloadUiExtensions()
-    expect(useLayoutStore().getPanel("ext:@builtin/budget")).not.toBeNull()
+    expect(dockPanels.has("ext:@builtin/budget")).toBe(true)
     await ensurePackageLoaded("@builtin")
     expect(load).toHaveBeenCalledOnce()
     expect(api.post).not.toHaveBeenCalled()

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.attach.bridge import bridge_stream, refuse_client
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -52,4 +53,4 @@ async def session_pty_ws(
         pass
     except Exception as e:
         logger.error("pty WS error", error=str(e), exc_info=True)
-        await refuse_client(websocket, data=str(e))
+        await refuse_client(websocket, data=error_text(e))

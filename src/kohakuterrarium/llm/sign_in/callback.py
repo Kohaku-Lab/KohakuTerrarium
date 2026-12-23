@@ -6,17 +6,13 @@ from typing import Any, TypeVar
 from urllib.parse import parse_qsl, urlsplit
 
 from kohakuterrarium.llm.sign_in import page
-from kohakuterrarium.llm.sign_in.failure import SignInFailed
+from kohakuterrarium.llm.sign_in.failure import NoCallbackPort, SignInFailed
 
 Login = TypeVar("Login")
 
 READ_SECONDS = 5.0
 # how long the browser may take to receive the page once the sign-in has ended
 PAGE_SECONDS = 3.0
-
-
-class NoCallbackPort(OSError):
-    """None of the ports a sign-in may come back to is free."""
 
 
 class Callback:
@@ -173,4 +169,4 @@ def _response(status: str, body: str) -> bytes:
     return "\r\n".join(lines).encode("latin-1") + content
 
 
-__all__ = ["Callback", "NoCallbackPort"]
+__all__ = ["Callback"]

@@ -10,6 +10,7 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.modules.tool.base import ToolContext
+from kohakuterrarium.terrarium.multi_node.claims import claim_ids
 from kohakuterrarium.terrarium.tools.lifecycle import GroupControlNodeTool
 from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
@@ -224,6 +225,34 @@ async def test_a_message_waits_until_a_machine_started_again_has_its_session(
         # The session is deleted: nothing can come back.
         forget_graphs(service, {a.graph_id})
         await wait_until(lambda: "was not delivered" in read_by(b), timeout=10)
+
+
+async def test_what_is_sent_during_a_resume_waits_until_the_creature_runs(monkeypatch):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
+    async with two_workers() as (service, engines, _w1, _w2):
+        a, b = await team_of_two(service, engines)
+        await service.list_creatures()
+
+        async def finish_turn(text):
+            return await engines["w2"]._output_wire_adapter.forward_event(
+                target_name="a",
+                event={"content": text, "context": {"source": b.creature_id}},
+                source_creature_id=b.creature_id,
+                source_graph_id=b.graph_id,
+            )
+
+        await a.stop()
+        with claim_ids(service) as claim:
+            claim.resumes.add(a.graph_id)
+            answer = json.loads((await send(b, "a", "sent early")).output)
+            assert answer["held_for"] == "w1"
+            assert not await finish_turn("done early")
+            await asyncio.sleep(0.3)
+            assert "not delivered" not in read_by(b)
+            assert "did not reach" not in read_by(b)
+            await a.start()
+        await wait_until(lambda: "sent early" in read_by(a), timeout=10)
+        await wait_until(lambda: "done early" in read_by(a), timeout=10)
 
 
 async def test_a_machine_asks_only_for_its_own_creatures():

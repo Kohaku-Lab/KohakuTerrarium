@@ -10,6 +10,7 @@ import httpx
 
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.serving.tunnel.running import Reader, Tunnel, TunnelError
 
 _NAME_SERVICE = "https://1.1.1.1/dns-query"
@@ -105,7 +106,7 @@ class TunneledWay:
         except BaseException as exc:
             await tunnel.stop()
             if isinstance(exc, TunnelError):
-                raise WayError(exc.reason, str(exc), exc.shown) from exc
+                raise WayError(exc.reason, error_text(exc), exc.shown) from exc
             raise
         line = _TunnelLine(origin, tunnel)
         return line

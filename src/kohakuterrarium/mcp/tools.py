@@ -7,8 +7,6 @@ injecting MCP tools directly into the agent's tool list.
 import json
 from typing import Any
 
-from pydantic import ValidationError
-
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.agent.mcp import inject_mcp_tools_into_prompt
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
@@ -24,7 +22,10 @@ from kohakuterrarium.mcp.listing import (
     server_instructions,
 )
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.logging import get_logger
+
+pydantic = deferred_module("pydantic")
 
 logger = get_logger(__name__)
 
@@ -109,7 +110,7 @@ def _resource_line(resource: dict[str, Any]) -> str:
 
 def _resource_error(action: str, exc: Exception, **fields: Any) -> ToolResult:
     """Return a refused request's message as is; log and label other failures."""
-    if isinstance(exc, ValueError) and not isinstance(exc, ValidationError):
+    if isinstance(exc, ValueError) and not isinstance(exc, pydantic.ValidationError):
         return ToolResult(error=str(exc))
     logger.error(f"MCP resource {action} failed", error=str(exc), **fields)
     return ToolResult(error=f"MCP resource {action} failed: {exc}")

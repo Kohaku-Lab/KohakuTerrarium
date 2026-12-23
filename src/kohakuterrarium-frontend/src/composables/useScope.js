@@ -1,11 +1,9 @@
 /**
- * Per-attach scope plumbing for the v2 macro shell.
+ * Per-attach scope plumbing for the macro shell.
  *
- * **Why this exists.** The v1 frontend assumed *one* running creature
- * per browser tab and shared a single Pinia store across the whole
- * page. v2's macro shell can host multiple ``attach:<creature_id>``
+ * **Why this exists.** The macro shell can host multiple ``attach:<creature_id>``
  * tabs simultaneously, so any store carrying per-instance state
- * (chat WS + messages, editor open files, layout preset, status
+ * (chat WS + messages, editor open files, status
  * tokens, channel messages) must be **scoped per attach target**
  * rather than shared as a singleton.
  *
@@ -28,11 +26,8 @@
  * history re-fetch (the original "older session keeps reconnecting and
  * flickering" symptom).
  *
- * **v1 back-compat.** Outside an ``AttachTab`` (the v1 page-routed
- * flow at ``/instances/:id`` + the no-instance helper composables)
- * there is no scope provided. ``injectScope()`` returns ``null`` and
- * each store factory falls back to a "default" store — the legacy
- * singleton — so v1 callers see no behavioural change.
+ * **Without a scope.** Outside an ``AttachTab`` ``injectScope()``
+ * returns ``null`` and each store factory falls back to a "default" store.
  */
 
 import { getCurrentInstance, inject, provide } from "vue"
@@ -73,8 +68,7 @@ export function provideScope(scope) {
 
 /**
  * Read the active scope from the surrounding component tree. Returns
- * ``null`` when called outside a setup or when nothing has provided —
- * the latter is the v1 back-compat path.
+ * ``null`` when called outside a setup or when nothing has provided.
  */
 export function injectScope() {
   if (!getCurrentInstance()) return null
@@ -139,7 +133,7 @@ export function disposeScopeStore(store, pinia) {
  * Recover the scope id from a Pinia store's ``$id``.
  *
  * Each scoped store is registered under ``"<store>:<scope>"`` (or
- * ``"<store>:default"`` for the v1 singleton path), so the action
+ * ``"<store>:default"`` without a scope), so the action
  * can introspect ``this.$id`` to learn its own scope and propagate
  * it to peer stores it needs to call into. Required because actions
  * run detached from any Vue setup context — ``injectScope()``

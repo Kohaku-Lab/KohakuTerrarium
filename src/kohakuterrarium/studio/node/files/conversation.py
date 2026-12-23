@@ -19,7 +19,8 @@ from kohakuterrarium.studio.attach.workspace.files import (
     detect_language,
     upload_file,
 )
-from kohakuterrarium.studio.attach.workspace.source import media_type_of
+from kohakuterrarium.utils.file.path import real_path
+from kohakuterrarium.utils.media_types import media_type
 
 # Raises when the caller may not use a resolved path of the working directory.
 PathCheck = Callable[[Path], None]
@@ -48,8 +49,8 @@ def resolve_in_root(root: Path, raw: str) -> Path:
         raise WorkspaceFileError("invalid", f"{text} is not a file path.")
     try:
         path = Path(text).expanduser() if text[:2] in ("~/", "~\\") else Path(text)
-        resolved = (root / path).resolve()
-        resolved.relative_to(root.resolve())
+        resolved = real_path(root / path)
+        resolved.relative_to(real_path(root))
     except ValueError:
         raise outside from None
     except (OSError, RuntimeError):
@@ -131,7 +132,7 @@ def find(
         raise WorkspaceFileError("denied", f"{raw} cannot be read.") from None
     if limit is not None and size > limit:
         raise _too_large(raw, limit)
-    mime = media_type_of(path)
+    mime = media_type(path)
     return path, "text/plain" if mime in _ACTIVE_TYPES else mime
 
 

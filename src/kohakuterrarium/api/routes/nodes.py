@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
 from kohakuterrarium.terrarium import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -56,7 +57,7 @@ async def _node_entry(multi: Any, node_id: str) -> dict[str, Any]:
     except Exception as exc:
         entry["creatures"] = None
         entry["status"] = "unreachable"
-        entry["error"] = str(exc) or type(exc).__name__
+        entry["error"] = error_text(exc) or type(exc).__name__
     return entry
 
 

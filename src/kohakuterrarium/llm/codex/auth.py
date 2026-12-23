@@ -14,15 +14,16 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import httpx
-
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.codex import cli_login
 from kohakuterrarium.llm.codex.claims import end_of_token
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.private import restrict_to_owner, write_private_text
 from kohakuterrarium.utils.logging import get_logger
+
+httpx = deferred_module("httpx")
 
 logger = get_logger(__name__)
 
@@ -251,7 +252,7 @@ async def _refresh_own(tokens: CodexTokens) -> CodexTokens:
     return new_tokens
 
 
-def _is_refusal(error: httpx.HTTPStatusError) -> bool:
+def _is_refusal(error: "httpx.HTTPStatusError") -> bool:
     """Whether the server refused the refresh token itself."""
     return error.response.status_code in (400, 401, 403)
 

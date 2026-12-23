@@ -42,7 +42,6 @@ const VIEW_LISTS = [
   "/src/components/shell/touch/lazyParts.js",
   "/src/components/shell/newSession/lazyDialog.js",
   "/src/components/graph/lazyGraphSurface.js",
-  "/src/stores/layoutPanels.js",
 ]
 
 /** Libraries whose styles touch only their own markup, loaded with their code. */

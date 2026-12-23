@@ -11,6 +11,7 @@ from kohakuterrarium.llm.grok.auth import GrokToken, GrokTokens
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
 from kohakuterrarium.llm.profiles.login_consent import unread_hint
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -71,11 +72,11 @@ class GrokSubscriptionProvider(OpenAIProvider):
             self._activate(token)
             emitted = False
             try:
-                async for chunk in super()._stream_chat(
-                    messages, tools=tools, **kwargs
-                ):
-                    emitted = True
-                    yield chunk
+                answer = super()._stream_chat(messages, tools=tools, **kwargs)
+                async with closed_after(answer):
+                    async for chunk in answer:
+                        emitted = True
+                        yield chunk
                 return
             except Exception as exc:
                 last_error = exc

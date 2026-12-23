@@ -7,11 +7,12 @@ import secrets
 from collections.abc import Awaitable, Callable
 from urllib.parse import urlencode
 
-import httpx
-
-from kohakuterrarium.llm.sign_in.callback import Callback
 from kohakuterrarium.llm.sign_in.failure import SignInFailed
 from kohakuterrarium.studio.setup.problems import problem
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+httpx = deferred_module("httpx")
+Callback = deferred("kohakuterrarium.llm.sign_in.callback:Callback")
 
 AUTH_URL = "https://openrouter.ai/auth"
 EXCHANGE_URL = "https://openrouter.ai/api/v1/auth/keys"

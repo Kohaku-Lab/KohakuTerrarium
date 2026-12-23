@@ -38,7 +38,7 @@ export default {
     "kinds.example": "/srv/team\nlaptop: /home/me/project",
     "kinds.ownFolder": "自己的工作文件夹",
     "kinds.edit": "更改 {username} 可以做什么",
-    "kinds.stops": "保存后，这个账号正在运行的智能体会停止。会话仍会保留。",
+    "kinds.stops": "保存后，这个账号正在运行的生物会停止。会话仍会保留。",
     "kinds.opens": "所有文件夹立即开放。命令在此之后打开的会话里可以使用。",
     "kinds.saved": "已保存。",
     "kinds.audit": "谁能接触到什么",

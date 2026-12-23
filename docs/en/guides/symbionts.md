@@ -54,7 +54,12 @@ Codex needs two things. Its sandbox has no network, so let the command out with 
 prefix_rule(pattern = ["kt-link"], decision = "allow")
 ```
 
-And only a version with `codex queue` can be woken; `kt-link wait --wake codex` says when yours has none.
+The rule holds for plain `kt-link` commands. On Windows, Codex blocks one with a pipe, a `$` or
+`Start-Process` around it.
+
+And only a version with `codex queue` (0.149.0 or newer) can be woken; `kt-link wait --wake codex`
+says when yours has none. The Codex session has to stay open: `codex exec` ends with its answer, so
+nothing can wake it.
 
 ## Normal and privileged
 
@@ -90,7 +95,7 @@ no session. It has the place of a [Gem](gems.md) and manages KT from outside:
 It has a row in the sidebar while it is here. Its page shows in one timeline what
 you said to each other, what it did and what it heard, with a line to write to it. After 30
 minutes without contact the row goes away and comes back with its next command. **Remove** ends
-its stay; what it did stays readable under **Invite an agent** until you delete the record.
+its stay; what it did stays readable under **Invite an agent** until you delete the record, which can be undone for a few seconds.
 
 Invite an agent this way only if you would let it work on that computer yourself: it can have any
 command run through a session. On a

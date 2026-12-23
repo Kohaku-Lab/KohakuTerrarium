@@ -88,7 +88,7 @@ def _patch_resume(monkeypatch, service, engine):
         return fake_studio
 
     monkeypatch.setattr(
-        drive_cli_mod, "_resolve_session", lambda q: Path("session.kohakutr")
+        drive_cli_mod, "resolve_session", lambda q: Path("session.kohakutr")
     )
     monkeypatch.setattr(
         "kohakuterrarium.studio.studio.Studio.resume", staticmethod(fake_resume)

@@ -6,6 +6,10 @@ from kohakuterrarium.llm.sign_in.words import text
 DETAIL_LIMIT = 300
 
 
+class NoCallbackPort(OSError):
+    """None of the ports a sign-in may come back to is free."""
+
+
 class SignInFailed(KTError, RuntimeError):
     """A sign-in with ``service`` that ended without a login.
 
@@ -19,4 +23,4 @@ class SignInFailed(KTError, RuntimeError):
         super().__init__(f"{cause} ({self.detail})" if self.detail else cause)
 
 
-__all__ = ["SignInFailed"]
+__all__ = ["NoCallbackPort", "SignInFailed"]

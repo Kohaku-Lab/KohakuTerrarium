@@ -15,6 +15,8 @@ import ast
 import importlib.util
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "dep_graph.py"
 
@@ -65,9 +67,15 @@ def test_dep_graph_passes_all_gates(monkeypatch):
     assert browser_tier == [], browser_tier
 
 
-def test_a_deferred_function_is_an_edge_of_the_graph():
+@pytest.mark.parametrize(
+    "source",
+    [
+        'run = deferred(\n    "kohakuterrarium.studio.studio:Studio.open"\n)\n',
+        'studio = deferred_module("kohakuterrarium.studio.studio")\n',
+    ],
+)
+def test_a_deferred_import_is_an_edge_of_the_graph(source):
     dep_graph = _load_dep_graph()
-    source = 'run = deferred(\n    "kohakuterrarium.studio.studio:Studio.open"\n)\n'
     facts = dep_graph.extract_imports(
         ast.parse(source), "kohakuterrarium.core.events", Path("events.py")
     )

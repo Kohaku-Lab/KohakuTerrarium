@@ -23,6 +23,7 @@ from kohakuterrarium.errors import (
     HistoryMutationConflictError,
     NotFoundError,
     WorkspaceMoveError,
+    error_text,
 )
 from kohakuterrarium.session.history.paging import (
     HistoryPagingError,
@@ -179,7 +180,7 @@ async def regenerate_creature(
             )
         return await service.regenerate(cid, **kwargs)
     except (NotFoundError, KeyError) as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
     except WorkspaceMoveError:
         raise
     except (ConflictError, ValueError) as exc:
@@ -238,7 +239,7 @@ async def edit_creature_message(
         edited = await service.edit_message(cid, msg_idx, content, **kwargs)
         return edited
     except (NotFoundError, KeyError) as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
     except WorkspaceMoveError:
         raise
     except (ConflictError, ValueError) as exc:
@@ -264,7 +265,7 @@ async def rewind_creature(
         await service.rewind(cid, msg_idx)
         return {"status": "rewound"}
     except (NotFoundError, KeyError) as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
     except WorkspaceMoveError:
         raise
     except (ConflictError, ValueError) as exc:
@@ -350,7 +351,7 @@ async def _paged_history(
                 history_id=history_id,
             )
         except KeyError as exc:
-            raise HTTPException(404, str(exc)) from exc
+            raise HTTPException(404, error_text(exc)) from exc
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
     if stream not in ("events", "snapshot"):
@@ -399,7 +400,7 @@ async def creature_history_detail(
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (NotFoundError, KeyError) as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     return await json_response(detail)
@@ -425,7 +426,7 @@ async def creature_event(
             creature=cid,
         )
     except KeyError as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise HTTPException(404, error_text(exc)) from exc
     return await json_response(event)
 
 

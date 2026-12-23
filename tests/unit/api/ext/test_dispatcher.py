@@ -11,6 +11,7 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.packages.slots.ui import invalidate_ui_cache
 from kohakuterrarium.studio.identity import ui_extensions
+from tests.helpers.type_registry import written_types  # noqa: F401
 
 
 def _token(client: TestClient, package: str) -> str:
@@ -38,6 +39,17 @@ def test_serves_assets_inside_ui_root_only(ui_package, reset_service):
             client.get("/api/ext/nope/ui/x/index.js").json()["error"]
             == "extension_not_found"
         )
+
+
+def test_a_picture_of_a_package_keeps_its_type(
+    ui_package, packages_dir, reset_service, written_types  # noqa: F811
+):
+    ui_package("alpha")
+    (packages_dir / "alpha" / "ui" / "face.png").write_bytes(b"\x89PNG")
+    with TestClient(create_app()) as client:
+        token = _token(client, "alpha")
+        resp = client.get(f"/api/ext/alpha/ui/{token}/face.png")
+        assert resp.headers["content-type"] == "image/png"
 
 
 def test_asset_tokens_are_scoped_to_one_package(ui_package, reset_service):

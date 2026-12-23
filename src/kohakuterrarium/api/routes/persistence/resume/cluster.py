@@ -26,7 +26,9 @@ from kohakuterrarium.api.routes.persistence.resume.limits import (
     ResumeFolders,
     limit_resume,
 )
+from kohakuterrarium.api.routes.persistence.resume.rest import wait_for_the_rest
 from kohakuterrarium.api.work_folders import WorkFolders
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
@@ -150,7 +152,7 @@ def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
         meta = read_session_meta(path)
     except Exception as exc:
         raise _corrupt_cluster_members(
-            f"Unable to read persisted cluster membership: {exc}"
+            f"Unable to read persisted cluster membership: {error_text(exc)}"
         ) from exc
     if not isinstance(meta, dict):
         raise _corrupt_cluster_members("Persisted session metadata is not an object")
@@ -323,6 +325,7 @@ async def resume_cluster(
     for member in ordered:
         if member.sid in running:
             continue
+        await wait_for_the_rest(service, paths[member.sid])
         chosen = folders[member.sid] = await limit_resume(
             work,
             paths[member.sid],
@@ -478,7 +481,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster member resume failed: {exc}"
+            status_code=502, detail=f"cluster member resume failed: {error_text(exc)}"
         ) from exc
 
     new_creature_ids_by_member: dict[str, list[str]] = {
@@ -585,7 +588,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster registration failed: {exc}"
+            status_code=502, detail=f"cluster registration failed: {error_text(exc)}"
         ) from exc
 
     primary_creature_ids = new_creature_ids_by_member.get(primary_member.sid, [])
@@ -621,7 +624,7 @@ async def resume_cluster(
         if isinstance(exc, (HTTPException, asyncio.CancelledError)):
             raise
         raise HTTPException(
-            status_code=502, detail=f"cluster relink failed: {exc}"
+            status_code=502, detail=f"cluster relink failed: {error_text(exc)}"
         ) from exc
 
     primary_new_sid, primary_meta, _ = resumed[primary_member.sid]

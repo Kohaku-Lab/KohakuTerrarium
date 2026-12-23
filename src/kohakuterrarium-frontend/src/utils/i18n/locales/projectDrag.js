@@ -29,7 +29,7 @@ export default {
     "projectDrag.remote_node_unsupported": "远程节点上的会话无法移动。",
     "projectDrag.mixed_node_unsupported": "跨多个节点的会话无法移动。",
     "projectDrag.mixed_workspace_unsupported":
-      "会话中的智能体在不同文件夹工作，不能整体移动到其他项目",
+      "会话中的生物在不同文件夹工作，不能整体移动到其他项目",
     "projectDrag.target_missing": "目标项目目录已不存在。",
     "projectDrag.cross_node_move": "目标项目位于其他节点。",
     "projectDrag.sandbox_pinned": "沙箱已锁定此会话的工作目录。",
