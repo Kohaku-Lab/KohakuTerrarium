@@ -7,6 +7,9 @@
  * over the page: `covered` is then its height in CSS pixels, also set as the
  * `--kt-keyboard` property for the shell and the sheets to stay above it.
  * The Android app reports open and closed through `window.KohakuBridge`.
+ *
+ * A keyboard put away leaves its field focused, and Android shows it again at
+ * a tap on anything that keeps that focus: such a tap ends the focus first.
  */
 
 import { ref } from "vue"
@@ -22,6 +25,8 @@ const covered = ref(0)
 let initialized = false
 let tallest = { width: 0, height: 0 }
 let bridged = false
+// The field that kept the focus when its keyboard was put away.
+let putAway = null
 let undo = []
 
 const isTouch = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches)
@@ -29,6 +34,17 @@ const isTouch = () => Boolean(window.matchMedia?.("(pointer: coarse)").matches)
 function isTyping() {
   const el = document.activeElement
   return Boolean(el?.matches?.(TYPED)) && !UNTYPED.includes(el.type)
+}
+
+function setOpen(open) {
+  if (open || !isTyping()) putAway = null
+  else if (isOpen.value) putAway = document.activeElement
+  isOpen.value = open
+}
+
+function onPress(event) {
+  if (!putAway || putAway !== document.activeElement || putAway.contains(event.target)) return
+  putAway.blur()
 }
 
 function measure() {
@@ -42,7 +58,7 @@ function measure() {
   document.documentElement.style.setProperty("--kt-keyboard", `${covered.value}px`)
   // Safari scrolls the page to the field; the shell has already made room for it.
   if (covered.value && (view.offsetTop || window.scrollY)) window.scrollTo(0, 0)
-  if (!bridged) isOpen.value = isTouch() && isTyping() && tallest.height - visible > KEYBOARD_MIN
+  if (!bridged) setOpen(isTouch() && isTyping() && tallest.height - visible > KEYBOARD_MIN)
 }
 
 function on(target, type) {
@@ -56,7 +72,7 @@ function initialize() {
   const bridge = window.KohakuBridge
   if (typeof bridge?.addKeyboardListener === "function") {
     try {
-      const stop = bridge.addKeyboardListener((open) => (isOpen.value = Boolean(open)))
+      const stop = bridge.addKeyboardListener((open) => setOpen(Boolean(open)))
       if (typeof stop === "function") undo.push(stop)
       bridged = true
     } catch {
@@ -66,6 +82,8 @@ function initialize() {
   on(window, "resize")
   on(document, "focusin")
   on(document, "focusout")
+  document.addEventListener("pointerdown", onPress, true)
+  undo.push(() => document.removeEventListener("pointerdown", onPress, true))
   if (window.visualViewport) {
     on(window.visualViewport, "resize")
     on(window.visualViewport, "scroll")
@@ -83,5 +101,6 @@ export function _resetSoftKeyboardForTests() {
   undo = []
   initialized = bridged = isOpen.value = false
   covered.value = 0
+  putAway = null
   tallest = { width: 0, height: 0 }
 }

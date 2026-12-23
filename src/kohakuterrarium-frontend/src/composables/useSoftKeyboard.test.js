@@ -39,6 +39,28 @@ describe("useSoftKeyboard", () => {
     expect(isOpen.value).toBe(false)
   })
 
+  it("ends the focus of a field at a tap beside it once its keyboard was put away, and not before", () => {
+    useSoftKeyboard()
+    const tap = (el) => el.dispatchEvent(new Event("pointerdown", { bubbles: true }))
+    field.focus()
+    tap(document.body)
+    screen(500)
+    tap(document.body)
+    expect(document.activeElement).toBe(field)
+    screen(800)
+    tap(field)
+    expect(document.activeElement).toBe(field)
+    tap(document.body)
+    expect(document.activeElement).not.toBe(field)
+
+    field.focus()
+    screen(500)
+    screen(800)
+    screen(500)
+    tap(document.body)
+    expect(document.activeElement).toBe(field)
+  })
+
   it("makes room for a keyboard laid over the page (Safari)", () => {
     const { isOpen } = useSoftKeyboard()
     field.focus()
