@@ -66,7 +66,7 @@ tools:
 Rules (one unified model across all fields):
 
 - **Scalars**: child wins.
-- **Dicts** (`controller`, `input`, `output`, `memory`, `compact`, …): shallow merge.
+- **Dicts** (`controller`, `input`, `output`, `history`, `compact`, …): shallow merge.
 - **Identity-keyed lists** (`tools`, `subagents`, `plugins`, `mcp_servers`, `triggers`): union by `name`. On name collision the **child wins** and replaces the base entry in place. Items without a `name` concatenate.
 - **Prompt files**: `system_prompt_file` concatenates along the chain; inline `system_prompt` is appended last.
 - `base_config` resolves `@pkg/...`, `creatures/<name>` (walks up the project root), or a relative path.
@@ -407,7 +407,7 @@ compact:
   compact_model: gpt-4o-mini  # override for the summarizer pass
 ```
 
-Compaction runs in the background and does not block the controller. See [Sessions](sessions.md) and [concepts/modules/memory-and-compaction](../concepts/modules/memory-and-compaction.md).
+Compaction runs in the background and does not block the controller. See [Sessions](sessions.md) and [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md).
 
 ## Plugins
 

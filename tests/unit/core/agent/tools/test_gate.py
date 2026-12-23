@@ -7,8 +7,11 @@ depends on comes or goes, at once when idle and at the next LLM request
 while a turn is running.
 """
 
+import pytest
+
 import kohakuterrarium as kt
 from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
@@ -97,13 +100,13 @@ async def _agent(tmp_path, responses=("ok",), plugins=()):
 
 def _count_refreshes(agent):
     calls = []
-    original = agent.refresh_system_prompt
+    original = agent._rebuild_system_prompt
 
     def counting():
         calls.append(1)
         original()
 
-    agent.refresh_system_prompt = counting
+    agent._rebuild_system_prompt = counting
     return calls
 
 
@@ -216,3 +219,77 @@ class TestRendererChanges:
         agent.watch_renderers()
         assert "show_app" not in agent.get_system_prompt()
         assert agent.apply_pending_prompt_refresh() is False
+
+
+@kt.tool
+def first(x: str) -> str:
+    """First tool."""
+    return x
+
+
+@kt.tool
+def second(x: str) -> str:
+    """Second tool."""
+    return x
+
+
+class TestOnePromptRefresh:
+    async def test_changes_share_one_refresh_with_the_same_prompt(self, tmp_path):
+        apart, _ = await _agent(tmp_path)
+        together, _ = await _agent(tmp_path)
+        calls = _count_refreshes(together)
+        with one_prompt_refresh(together):
+            together.add_tool(first)
+            with one_prompt_refresh(together):
+                together.set_system_prompt_section("team", "TEAM-SECTION")
+            together.add_tool(second)
+            assert calls == []
+        apart.add_tool(first)
+        apart.set_system_prompt_section("team", "TEAM-SECTION")
+        apart.add_tool(second)
+        assert calls == [1]
+        assert "TEAM-SECTION" in together.get_system_prompt()
+        assert together.get_system_prompt() == apart.get_system_prompt()
+
+    async def test_no_change_no_refresh(self, tmp_path):
+        agent, _ = await _agent(tmp_path)
+        calls = _count_refreshes(agent)
+        with one_prompt_refresh(agent):
+            pass
+        assert calls == []
+
+    async def test_a_model_request_inside_sees_the_changes_so_far(self, tmp_path):
+        agent, _ = await _agent(tmp_path, responses=("hello",))
+        await agent.start()
+        try:
+            with one_prompt_refresh(agent):
+                agent.add_tool(first)
+                await agent.run("hi")
+                calls = _count_refreshes(agent)
+            assert "First tool." in agent.llm.call_log[-1][0]["content"]
+            assert calls == []
+        finally:
+            await agent.stop()
+
+    async def test_a_renderer_change_inside_drops_nothing(self, tmp_path):
+        agent, feed = await _agent(tmp_path)
+        with one_prompt_refresh(agent):
+            agent.set_system_prompt_section("team", "TEAM-SECTION")
+            feed.set({"kt.ui": 1})
+        assert "TEAM-SECTION" in agent.get_system_prompt()
+
+    async def test_a_failed_block_leaves_the_prompt_current(self, tmp_path):
+        agent, _ = await _agent(tmp_path)
+        with pytest.raises(RuntimeError, match="stop"):
+            with one_prompt_refresh(agent):
+                agent.add_tool(first)
+                raise RuntimeError("stop")
+        assert "First tool." in agent.get_system_prompt()
+        agent.add_tool(second)
+        assert "Second tool." in agent.get_system_prompt()
+
+    def test_a_host_without_prompt_refresh_runs_the_block(self):
+        ran = []
+        with one_prompt_refresh(object()):
+            ran.append(1)
+        assert ran == [1]

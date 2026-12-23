@@ -538,6 +538,8 @@ src/kohakuterrarium/
 │   ├── desktop/              # `kt app` pywebview shell: desktop (window + server child), server
 │   │                         #   (child entry), links (external links), webview_probe (Linux
 │   │                         #   backend check), chrome / titlebar / attention (native chrome)
+│   ├── tunnel/               # Tunnel programs for api/remote_access: owner process, cloudflared
+│   │                         #   (release fingerprints, download, both addresses), ngrok
 │   ├── events.py             # Legacy serving event dataclasses
 │   └── process_metrics.py    # Process-wide metrics aggregator (canonical subscriber)
 │
@@ -598,6 +600,8 @@ src/kohakuterrarium/
 │   ├── routes/               # REST endpoints grouped by Studio namespace (catalog/,
 │   │                         #   identity/, sessions_v2/, persistence/, attach/, plus
 │   │                         #   app_update, health, metrics, runtime_graph, lab_*)
+│   ├── remote_access/        # Use from other devices: guarded entrance port, QR pairing,
+│   │                         #   self-check, ways in (see remote_access/README.md)
 │   ├── ws/                   # WebSocket handlers (io, files, logs, daemon_logs,
 │   │                         #   observer, pty, runtime_graph, trace, memory_build)
 │   └── auth/                 # Four-layer auth: capabilities, L2 host token

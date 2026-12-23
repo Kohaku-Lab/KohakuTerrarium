@@ -6,6 +6,8 @@ import path from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import docs from '../../docs/docs.config.js'
+import config from '../docs.config.js'
 import family from '../src/data/family.mjs'
 import printed from '../src/data/printed.json' with { type: 'json' }
 import release from '../src/data/release.json' with { type: 'json' }
@@ -21,7 +23,7 @@ const pick = (html, pattern) => html.match(pattern)?.[1]
 before(async () => {
   out = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'kt-site-')), 'dist')
   const cli = path.join(site, 'node_modules/kohaku-docs/scripts/cli.mjs')
-  await promisify(execFile)(process.execPath, [cli, 'build', path.join(site, '../docs'), '--config', path.join(site, '../docs/docs.config.js'), '--out-dir', out, '--strict'])
+  await promisify(execFile)(process.execPath, [cli, 'build', path.join(site, '../docs'), '--config', path.join(site, 'docs.config.js'), '--out-dir', out, '--strict'])
   files = new Set((await fs.readdir(out, { recursive: true })).map((name) => name.replaceAll('\\', '/')))
 })
 after(() => fs.rm(path.dirname(out), { recursive: true, force: true }))
@@ -144,6 +146,17 @@ test('the front page and the menu lead to the build page', async () => {
     assert.ok(pick(page, /<nav class="top-nav"[^>]*>(.*?)<\/nav>/s).includes(`href="/${code}/build"`))
     assert.ok(page.slice(page.indexOf('class="site front"')).includes(`href="/${code}/build"`))
   }
+})
+
+test('the website lists every page of the docs, and the settings of the docs alone hold nothing of the website', () => {
+  const listed = (items) => items.flatMap((item) => (item.items ? listed(item.items) : [item.file || item]))
+  for (const code of LANGUAGES) {
+    const here = new Set(listed(config.locales[code].sidebar))
+    assert.deepEqual(listed(docs.locales[code].sidebar).filter((file) => !here.has(file)), [], code)
+    assert.equal(docs.locales[code].site.nav, undefined)
+  }
+  assert.equal(docs.pages, undefined)
+  assert.equal(docs.redirects, undefined)
 })
 
 test('every page of the site links its own styles', async () => {

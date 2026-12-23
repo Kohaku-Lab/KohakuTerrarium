@@ -2,14 +2,13 @@
 
 import argparse
 import os
-import subprocess
 import sys
-import threading
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.records import write_json
+from kohakuterrarium.utils.owned_child import run_owned
 
 
 def ngrok_command(record) -> list[str]:
@@ -61,38 +60,6 @@ def cloudflare_command(record, config_path: Path) -> list[str]:
         "run",
         record.cloudflare_tunnel_id,
     ]
-
-
-def run_owned(command: list[str], parent_input, *, env=None) -> int:
-    """EOF means the supervisor exited (including crashes); reap only our child."""
-    stopped = threading.Event()
-
-    def watch_parent():
-        try:
-            parent_input.read()
-        finally:
-            stopped.set()
-
-    threading.Thread(target=watch_parent, daemon=True).start()
-    child = subprocess.Popen(
-        command,
-        stdin=subprocess.DEVNULL,
-        env=env,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        close_fds=True,
-    )
-    try:
-        while child.poll() is None and not stopped.wait(0.2):
-            pass
-        return child.returncode if child.returncode is not None else 0
-    finally:
-        if child.poll() is None:
-            child.terminate()
-            try:
-                child.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                child.kill()
-                child.wait()
 
 
 def main() -> int:

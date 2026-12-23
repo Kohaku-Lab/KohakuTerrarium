@@ -385,7 +385,7 @@ host: terrarium.files.write_stream → worker (config://resume/<sid>.kohakutr)
 host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
-        → resume_agent (reads meta, rebuilds Agent, injects saved
+        → resume_agent_async (reads meta, rebuilds Agent, injects saved
           conversation + scratchpad + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
@@ -478,7 +478,7 @@ Tested by `tests/integration/test_runtime_topology_resume.py`.
 | Cluster of 3+ workers | ⚠ untested (same mechanism, just more members) |
 | Cluster with multiple creatures per worker | ⚠ untested but should work; each worker's resume rebuilds its own graph independently |
 | Per-creature `on_node` inside a recipe file | ❌ not supported: recipe schema has no node field. Compose manually via individual `add_creature(on_node=…)` + `service.connect` |
-| Resume while a target worker is offline | ❌ returns 404 with the missing worker's name; operator must reconnect first |
+| Resume while a target worker is offline | ❌ returns 404 with the missing worker's name; reconnect it or name another worker |
 
 ## Identity: local-first
 

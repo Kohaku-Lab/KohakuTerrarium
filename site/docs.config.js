@@ -1,0 +1,254 @@
+// The website and the docs as one build. The docs' own settings are
+// ../docs/docs.config.js; this file adds the pages around them, the menu, the
+// name and a sidebar in groups.
+
+import { existsSync } from "node:fs"
+import docs from "../docs/docs.config.js"
+
+// ---------------------------------------------------------------------------
+// Sidebar: one tree for every locale. A group is [label key, ...entries]; a
+// page is its path; a page with its own label is { file, label }.
+// ---------------------------------------------------------------------------
+
+const labels = {
+  overview: ["Overview", "總覽", "总览"],
+  tutorials: ["Tutorials", "教學", "教程"],
+  guides: ["Guides", "使用指南", "使用指南"],
+  start: ["First steps", "起步", "起步"],
+  creatures: ["Build a creature", "做一隻生物", "做一个智能体"],
+  teams: ["Teams and long tasks", "團隊與長期任務", "团队与长期任务"],
+  python: ["From Python", "用 Python", "用 Python"],
+  screens: ["Terminal, web and app", "終端機、網頁與桌面", "终端、网页与桌面"],
+  serve: ["Run it on a server", "放在伺服器上", "放在服务器上"],
+  concepts: ["Concepts", "核心概念", "核心概念"],
+  foundations: ["Foundations", "基礎", "基础"],
+  modules: ["Modules", "模組", "模块"],
+  multiAgent: ["Multi-agent", "多代理系統", "多智能体系统"],
+  pythonNative: ["Python-native", "Python 原生整合", "Python 原生整合"],
+  implNotes: ["Implementation notes", "實作筆記", "实现笔记"],
+  reference: ["Reference", "參考", "参考"],
+  development: ["Development", "開發", "开发"],
+}
+
+const overview = (file) => ({ file, label: "overview" })
+
+const pages = [
+  ["overview", "README.md"],
+  [
+    "tutorials",
+    overview("tutorials/README.md"),
+    "tutorials/first-creature.md",
+    "tutorials/first-custom-tool.md",
+    "tutorials/first-plugin.md",
+    "tutorials/first-terrarium.md",
+    "tutorials/first-python-embedding.md",
+    "tutorials/locking-down-your-host.md",
+  ],
+  [
+    "guides",
+    overview("guides/README.md"),
+    [
+      "start",
+      "guides/getting-started.md",
+      "guides/configuration.md",
+      "guides/sessions.md",
+      "guides/cli-and-ui-equivalents.md",
+      "guides/examples.md",
+    ],
+    [
+      "creatures",
+      "guides/creatures.md",
+      "guides/custom-modules.md",
+      "guides/plugins.md",
+      "guides/sub-agents.md",
+      "guides/history-search.md",
+      "guides/browser.md",
+      "guides/mcp.md",
+      "guides/mcp-server.md",
+      "guides/external-creatures.md",
+      "guides/packages.md",
+    ],
+    [
+      "teams",
+      "guides/terrariums.md",
+      "guides/goal.md",
+      "guides/programmatic-drive.md",
+      "guides/drive-identity-recovery.md",
+    ],
+    [
+      "python",
+      "guides/programmatic-usage.md",
+      "guides/composition.md",
+      "guides/studio.md",
+    ],
+    [
+      "screens",
+      "guides/terminal-commands.md",
+      "guides/cli-multi-creature.md",
+      "guides/frontend-layout.md",
+      "guides/split-tabs.md",
+      "guides/multi-chat.md",
+      "guides/web-chat-slash-commands.md",
+      "guides/chat-widgets.md",
+      "guides/ui-extensions.md",
+      "guides/desktop-app.md",
+      "guides/app-update.md",
+    ],
+    [
+      "serve",
+      "guides/serving.md",
+      "guides/use-from-outside.md",
+      "guides/authentication.md",
+      "guides/laboratory.md",
+      "guides/deployment-docker.md",
+      "guides/deployment-systemd.md",
+      "guides/deployment-reverse-proxy.md",
+    ],
+  ],
+  [
+    "concepts",
+    overview("concepts/README.md"),
+    [
+      "foundations",
+      overview("concepts/foundations/README.md"),
+      "concepts/foundations/why-kohakuterrarium.md",
+      "concepts/foundations/what-is-an-agent.md",
+      "concepts/foundations/composing-an-agent.md",
+    ],
+    [
+      "modules",
+      overview("concepts/modules/README.md"),
+      "concepts/modules/controller.md",
+      "concepts/modules/input.md",
+      "concepts/modules/trigger.md",
+      "concepts/modules/tool.md",
+      "concepts/modules/sub-agent.md",
+      "concepts/modules/output.md",
+      "concepts/modules/channel.md",
+      "concepts/modules/session-and-environment.md",
+      "concepts/modules/history-and-compaction.md",
+      "concepts/modules/plugin.md",
+    ],
+    [
+      "multiAgent",
+      overview("concepts/multi-agent/README.md"),
+      "concepts/multi-agent/terrarium.md",
+      "concepts/multi-agent/privileged-node.md",
+      "concepts/multi-agent/dynamic-graph.md",
+      "concepts/multi-agent/drive.md",
+      "concepts/studio.md",
+      "concepts/laboratory.md",
+    ],
+    [
+      "pythonNative",
+      overview("concepts/python-native/README.md"),
+      "concepts/python-native/agent-as-python-object.md",
+      "concepts/python-native/composition-algebra.md",
+    ],
+    "concepts/patterns.md",
+    "concepts/boundaries.md",
+    "concepts/glossary.md",
+    [
+      "implNotes",
+      overview("concepts/impl-notes/README.md"),
+      "concepts/impl-notes/prompt-aggregation.md",
+      "concepts/impl-notes/stream-parser.md",
+      "concepts/impl-notes/non-blocking-compaction.md",
+      "concepts/impl-notes/session-persistence.md",
+      "concepts/impl-notes/graph-and-sessions.md",
+      "concepts/impl-notes/bounded-shutdown.md",
+    ],
+  ],
+  [
+    "reference",
+    overview("reference/README.md"),
+    "reference/cli.md",
+    "reference/configuration.md",
+    "reference/builtins.md",
+    "reference/builtin-plugins.md",
+    "reference/python.md",
+    "reference/plugin-hooks.md",
+    "reference/http.md",
+    "reference/module-layout-2.2.md",
+    "reference/release-notes-1.3.0.md",
+  ],
+  [
+    "development",
+    overview("dev/README.md"),
+    "dev/internals.md",
+    "dev/dependency-graph.md",
+    "dev/frontend.md",
+    "dev/testing.md",
+  ],
+]
+
+/** The tree in one language, without the pages that have no file in it. */
+function sidebar(locale) {
+  const at = ["en", "zh-TW", "zh-CN"].indexOf(locale)
+  const text = (key) => labels[key][at]
+  const read = (entry) => {
+    if (Array.isArray(entry)) {
+      const [key, ...children] = entry
+      return { text: text(key), items: children.map(read).filter(Boolean) }
+    }
+    const file = entry.file || entry
+    if (locale !== "en" && !existsSync(new URL(`../docs/${locale}/${file}`, import.meta.url))) return null
+    return entry.label ? { file, text: text(entry.label) } : file
+  }
+  return pages.map(read)
+}
+
+/** The links beside the name, the same as on the website. */
+function nav([shelf, build, download, docs]) {
+  return [
+    { text: shelf, href: "/{locale}#shelf" },
+    { text: build, href: "/{locale}/build" },
+    { text: download, href: "/{locale}/download" },
+    { text: docs, to: "/docs", current: true },
+    { text: "GitHub", href: "https://github.com/Kohaku-Lab/KohakuTerrarium" },
+  ]
+}
+
+/** The release that always holds the current terminal installers. */
+const installers = "https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable"
+
+const brand = {
+  title: "KohakuTerrarium",
+  wordmark: [
+    { text: "Kohaku", tone: "amber" },
+    { text: "Terrarium", tone: "iolite" },
+  ],
+  homeUrl: "/{locale}",
+  favicon: "../docs/docs-assets/favicon.png",
+  logo: "./src/assets/logo.webp",
+}
+
+const menus = {
+  en: ["What you can build", "Build on it", "Download", "Docs"],
+  "zh-TW": ["可以養什麼", "自己蓋", "下載", "文件"],
+  "zh-CN": ["可以养什么", "自己盖", "下载", "文档"],
+}
+
+function around(locale, settings) {
+  return {
+    ...settings,
+    site: { ...settings.site, ...brand, nav: nav(menus[locale]) },
+    sidebar: sidebar(locale),
+  }
+}
+
+export default {
+  ...docs,
+  docsDir: "../docs",
+  projectRoot: "../docs",
+  pages: "./src/pages.mjs",
+  redirects: [
+    ["/install.sh", `${installers}/install.sh`],
+    ["/install.ps1", `${installers}/install.ps1`],
+    ["/download", "/en/download"],
+  ],
+  url: "https://terrarium.kohaku-lab.org",
+  locales: Object.fromEntries(
+    Object.entries(docs.locales).map(([locale, settings]) => [locale, around(locale, settings)]),
+  ),
+}

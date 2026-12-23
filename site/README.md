@@ -1,8 +1,13 @@
 # Website
 
 The pages around the docs on terrarium.kohaku-lab.org. The docs and these pages are one
-build of [kohaku-docs](https://github.com/Kohaku-Lab/Kohaku-Docs), set up in
-`docs/docs.config.js` (`pages`, `redirects`, `site.nav`).
+build of [kohaku-docs](https://github.com/Kohaku-Lab/Kohaku-Docs) 0.4, set up in
+`docs.config.js` here: it takes the settings of the docs from `../docs/docs.config.js` and
+adds the pages, the redirects, the menu and the sidebar in groups.
+
+Cloudflare Pages publishes the public address from every push of `main`, and a preview of
+other pushed branches. `../docs/docs.config.js` alone builds the docs without these pages;
+a page added to its sidebar also goes into the one here, which `npm test` checks.
 
 | Path | What |
 |---|---|

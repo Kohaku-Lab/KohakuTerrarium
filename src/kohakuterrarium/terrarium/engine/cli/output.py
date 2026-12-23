@@ -1,7 +1,6 @@
 """CLI output module for headless terrarium mode."""
 
 import sys
-from datetime import datetime
 
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.session.history.replay import (
@@ -134,20 +133,3 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
         turns.append(current)
 
     return turns
-
-
-def _format_ts(ts: float | None) -> str:
-    """Format a persisted epoch timestamp for channel replay."""
-    if ts is None:
-        return "--:--:--"
-
-    try:
-        return datetime.fromtimestamp(ts).strftime("%H:%M:%S")
-    except (TypeError, ValueError, OSError):
-        return "--:--:--"
-
-
-def _print_channel_message(channel: str, sender: str, content: str, ts: str) -> None:
-    """Print channel traffic in a stable CLI-friendly format."""
-    content_preview = str(content)[:100].replace("\n", "\\n")
-    print(f"  [{ts}] [{channel}] {sender}: {content_preview}")

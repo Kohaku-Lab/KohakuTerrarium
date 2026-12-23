@@ -57,6 +57,8 @@ os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
 _SESSION_HOME = Path(tempfile.mkdtemp(prefix="kt-test-session-home-"))
 for _name in ("HOME", "USERPROFILE"):
     os.environ[_name] = str(_SESSION_HOME)
+# Colours are compared exactly, so the emulated terminal has all of them everywhere.
+os.environ["COLORTERM"] = "truecolor"
 # LiteLLM reads its bundled cost map instead of retrying a blocked download.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 

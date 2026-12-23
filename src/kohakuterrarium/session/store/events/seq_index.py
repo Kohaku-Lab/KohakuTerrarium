@@ -82,6 +82,12 @@ class EventSeqIndex:
         with self._lock:
             return len(seqs)
 
+    def keys_at(self, table: Any, agent: str, start: int, stop: int) -> list[str]:
+        """``agent``'s event keys at positions ``start`` to ``stop`` of the log."""
+        _, keys = self._built(table, agent)
+        with self._lock:
+            return keys[start:stop]
+
     def count_below(self, table: Any, agent: str, seq: int) -> int:
         """How many of ``agent``'s event keys have a sequence below ``seq``."""
         seqs, _ = self._built(table, agent)

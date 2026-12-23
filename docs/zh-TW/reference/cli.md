@@ -501,9 +501,11 @@ kt model show <name>
 
 ---
 
-## 記憶與搜尋
+## 歷史搜尋：`kt history`
 
-### `kt embedding`
+`kt search` 與 `kt embedding` 是 `kt history search` 與 `kt history index` 的簡寫。
+
+### `kt history index`、`kt embedding`
 
 為已存的工作階段建 FTS 與向量索引。`<session>` 接受名字前綴、完整檔名或路徑；除了 `.kohakutr` 也認舊的 `.kt` 副檔名。
 
@@ -517,21 +519,21 @@ kt embedding <session> [--provider ...] [--model ...] [--dimensions N]
 | `--model` | str | 視 provider 而定 | 該 provider 對應的 model，含別名如 `@tiny`、`@best`、`@multilingual-best`。 |
 | `--dimensions` | int |（無）| Matryoshka 截斷 (較短的向量)。 |
 
-### `kt memory rebuild`
+### `kt history rebuild`、`kt memory rebuild`
 
-離線重建整個工作階段的衍生記憶索引。
+離線重建整個工作階段的搜尋索引，並壓縮檔案。舊名 `kt memory rebuild` 仍可使用。
 
 ```bash
-kt memory rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
+kt history rebuild <session> [--dry-run] [--vectors auto|drop|rebuild]
                           [--provider auto|model2vec|sentence-transformer|api]
                           [--model ...] [--dimensions N]
 ```
 
-已有舊向量時，必須明確指定策略或在互動詢問中確認。Provider、model 與 dimensions 用於重建向量。更新開始後若維護失敗，請讓工作階段保持停止，直到重建成功或還原備份。備份、相容性與復原說明見[記憶指南](../guides/memory.md)。
+已有舊向量時，必須明確指定策略或在互動詢問中確認。Provider、model 與 dimensions 用於重建向量。更新開始後若維護失敗，請讓工作階段保持停止，直到重建成功或還原備份。備份、相容性與復原說明見[歷史搜尋指南](../guides/history-search.md)。
 
-### `kt search`
+### `kt history search`、`kt search`
 
-搜尋工作階段的記憶。`<session>` 接受的形式跟 `kt embedding` 相同 (舊的 `.kt` 也認)。
+搜尋工作階段的歷史。`<session>` 接受的形式跟 `kt embedding` 相同 (舊的 `.kt` 也認)。會先索引新事件，工作階段執行中也一樣。
 
 ```
 kt search <session> <query> [flags]
@@ -541,6 +543,8 @@ kt search <session> <query> [flags]
 |---|---|---|---|
 | `--mode` | `fts\|semantic\|hybrid\|auto` | `auto` | 搜尋模式。Auto 在有向量時使用 hybrid，否則使用 FTS。 |
 | `--agent` | str |（無）| 只看某隻代理的事件。 |
+| `--type` | `user\|text\|tool_call\|tool_result\|trigger\|channel\|subagent` |（全部）| 只看這種類型的事件。可重複。 |
+| `--tool` | str |（無）| 只看這個工具或子代理的呼叫與結果。 |
 | `-k` | int | `10` | 最多回傳幾筆。 |
 
 ---
@@ -662,6 +666,23 @@ kt serve logs [--follow] [--lines 80]
 |---|---|---|---|
 | `--follow` | flag |（無）| Tail log。 |
 | `--lines` | int | `80` | 一開始印的行數。 |
+
+#### `kt serve tunnel`
+
+用手機使用執行中的伺服器，見[在外面使用](../guides/use-from-outside.md)。不加動作時會開啟網址、印出 QR code，並詢問是否允許裝置。
+
+```
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+```
+
+| 參數 | 說明 |
+|---|---|
+| `status` | 網址與已配對的裝置。 |
+| `close` | 關閉網址。在家中網路配對的裝置會留在清單中，臨時網址的裝置會移除。 |
+| `remove <id>` | 移除已配對的裝置並中斷它的連線。 |
+| `forget <way>` | 忘記 `cloudflare-fixed` 或 `ngrok` 的設定與它的裝置。已經建立的東西會留在你在該公司的帳號裡。 |
+| `--way` | 裝置如何連到這台電腦。`home`：家中網路。`cloudflare-quick`：透過 Cloudflare 的臨時網址（實驗功能），下載 `cloudflared` 前會先詢問。`cloudflare-fixed`：Cloudflare 上你自己網域的名稱。`ngrok`：你的 ngrok 帳號的網址。後兩種第一次使用時會詢問設定。 |
+| `--home-dir` | 伺服器以 `--home-dir` 啟動時，它的設定資料夾。 |
 
 ---
 

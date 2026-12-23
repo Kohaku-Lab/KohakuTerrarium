@@ -6,7 +6,12 @@ from pathlib import Path
 
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
-from kohakuterrarium.terrarium.multi_node.routing import cached_ids, ids_elsewhere
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import (
+    cached_ids,
+    graph_members,
+    ids_elsewhere,
+)
 from kohakuterrarium.terrarium.recipe.identity import recipe_ids, resumed_ids
 
 # From the ids that are taken, the ids a worker will give out.
@@ -23,15 +28,28 @@ class IdClaim:
         self._service = service
         self._running = running
 
-    async def take(self, node_id: str, choose: ChooseIds) -> set[str]:
-        """Claim the ids for ``node_id``; return those its worker must avoid."""
+    async def take(
+        self, node_id: str, choose: ChooseIds, *, resumes: str = ""
+    ) -> set[str]:
+        """Claim the ids for ``node_id``; return those its worker must avoid.
+
+        A session that is resumed gets its ids back, whichever worker had them.
+        """
         taken = await ids_elsewhere(self._service, node_id)
+        taken -= graph_members(self._service, resumes)
+        taken |= record_of(self._service).ids_away(without=(resumes,))
         taken |= self.ended
         for claim in self._running:
             if claim is not self:
                 taken |= claim.ids
         own = self.ids
-        self.ids = own | set(choose(taken | own | cached_ids(self._service)))
+        self.ids = own | set(
+            choose(
+                taken
+                | own
+                | cached_ids(self._service) - graph_members(self._service, resumes)
+            )
+        )
         return taken | own
 
 

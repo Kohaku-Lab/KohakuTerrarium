@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>KohakuTerrarium</title>
+<style>
+:root{color-scheme:light dark;--canvas:light-dark(#fbfaf8,#221f1d);--text:light-dark(#24211d,#f3efe9);--muted:light-dark(#655e57,#a8a29a);--amber:light-dark(#7c5300,#f0cf8c);--coral:light-dark(#a94646,#eba9a9);--kohaku:light-dark(#c78503,#e0a42a);--terrarium:light-dark(#5a4fcf,#a9a0f2)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:auto 1fr;background:var(--canvas);color:var(--text);font:1rem/1.6 "Inter","PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;padding:max(1.25rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) max(1.25rem,env(safe-area-inset-bottom)) max(1.25rem,env(safe-area-inset-left))}
+header{font-weight:600}
+.k{color:var(--kohaku)}.t{color:var(--terrarium)}
+main{align-self:center;justify-self:center;width:100%;max-width:22rem;padding-bottom:4rem;text-align:center}
+h1{font-size:1.25rem;line-height:1.4;font-weight:600;margin:0}
+.wrong h1{color:var(--coral)}
+#number{font:600 3.25rem/1.2 "JetBrains Mono","Cascadia Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:var(--amber);margin:.75rem 0}
+#hint{margin:.75rem 0 0;color:var(--muted)}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<header><span class="k">Kohaku</span><span class="t">Terrarium</span></header>
+<main id="box" aria-live="polite">
+<h1 id="title">Scan the code on the computer</h1>
+<p id="number" hidden></p>
+<p id="hint">On the computer: Settings, Use from outside.</p>
+</main>
+<script>
+"use strict"
+const TEXTS = {
+  en: {
+    scan: ["Scan the code on the computer", "On the computer, open Settings, then Use from outside."],
+    connecting: ["Connecting", ""],
+    waiting: ["Waiting for the computer", "Check that the computer shows the same number, then choose Allow there."],
+    allowed: ["Allowed", ""],
+    refused: ["The computer did not allow this device", "To try again, scan a new code."],
+    invalid: ["This code no longer works", "It is valid for 5 minutes and for one device. Show a new one on the computer."],
+    gone: ["The time to allow this device is over", "Show a new code on the computer and scan it."],
+    offline: ["No connection to the computer", "Trying again."],
+  },
+  "zh-TW": {
+    scan: ["掃描電腦上的 QR code", "在電腦上打開「設定」，再選「在外面使用」。"],
+    connecting: ["連線中", ""],
+    waiting: ["等電腦允許", "確認電腦上是同一個號碼，再按「允許」。"],
+    allowed: ["已允許", ""],
+    refused: ["電腦沒有允許這台裝置", "要再試一次，請掃新的 QR code。"],
+    invalid: ["這個 QR code 已經失效", "它 5 分鐘內有效，只能給一台裝置用。請在電腦上顯示新的。"],
+    gone: ["等待允許的時間已過", "請在電腦上顯示新的 QR code，再掃一次。"],
+    offline: ["連不到電腦", "正在重試。"],
+  },
+  "zh-CN": {
+    scan: ["扫描电脑上的二维码", "在电脑上打开“设置”，再选“在外面使用”。"],
+    connecting: ["连接中", ""],
+    waiting: ["等待电脑允许", "确认电脑上是同一个号码，再点“允许”。"],
+    allowed: ["已允许", ""],
+    refused: ["电脑没有允许这台设备", "要再试一次，请扫描新的二维码。"],
+    invalid: ["这个二维码已经失效", "它 5 分钟内有效，只能给一台设备使用。请在电脑上显示新的。"],
+    gone: ["等待允许的时间已过", "请在电脑上显示新的二维码，再扫一次。"],
+    offline: ["连不上电脑", "正在重试。"],
+  },
+  ja: {
+    scan: ["パソコンの QR コードを読み取ってください", "パソコンで「設定」の「外から使う」を開きます。"],
+    connecting: ["接続中", ""],
+    waiting: ["パソコンでの許可を待っています", "パソコンに同じ番号が出ていることを確かめて、「許可」を押してください。"],
+    allowed: ["許可されました", ""],
+    refused: ["このデバイスは許可されませんでした", "もう一度試すには、新しい QR コードを読み取ってください。"],
+    invalid: ["この QR コードはもう使えません", "有効なのは 5 分間、1 台だけです。パソコンで新しいコードを表示してください。"],
+    gone: ["許可を待つ時間が過ぎました", "パソコンで新しい QR コードを表示して、読み取ってください。"],
+    offline: ["パソコンに接続できません", "再試行しています。"],
+  },
+  ko: {
+    scan: ["컴퓨터에 표시된 QR 코드를 스캔하세요", "컴퓨터에서 설정의 '밖에서 사용'을 여세요."],
+    connecting: ["연결 중", ""],
+    waiting: ["컴퓨터의 허용을 기다리는 중", "컴퓨터에 같은 번호가 보이는지 확인하고 '허용'을 누르세요."],
+    allowed: ["허용됨", ""],
+    refused: ["컴퓨터에서 이 기기를 허용하지 않았습니다", "다시 시도하려면 새 QR 코드를 스캔하세요."],
+    invalid: ["이 QR 코드는 더 이상 쓸 수 없습니다", "5분 동안 기기 한 대에만 유효합니다. 컴퓨터에서 새 코드를 표시하세요."],
+    gone: ["허용을 기다리는 시간이 지났습니다", "컴퓨터에서 새 QR 코드를 표시하고 스캔하세요."],
+    offline: ["컴퓨터에 연결할 수 없습니다", "다시 시도하는 중입니다."],
+  },
+  de: {
+    scan: ["Den Code am Computer scannen", "Am Computer unter Einstellungen „Von unterwegs nutzen“ öffnen."],
+    connecting: ["Verbinden", ""],
+    waiting: ["Warten auf den Computer", "Prüfen, ob der Computer dieselbe Nummer zeigt, und dort „Erlauben“ wählen."],
+    allowed: ["Erlaubt", ""],
+    refused: ["Der Computer hat dieses Gerät nicht erlaubt", "Für einen neuen Versuch einen neuen Code scannen."],
+    invalid: ["Dieser Code gilt nicht mehr", "Er gilt 5 Minuten und für ein Gerät. Am Computer einen neuen anzeigen."],
+    gone: ["Die Zeit zum Erlauben ist abgelaufen", "Am Computer einen neuen Code anzeigen und scannen."],
+    offline: ["Keine Verbindung zum Computer", "Neuer Versuch läuft."],
+  },
+}
+const POLL_MS = 1500
+const WRONG = new Set(["refused", "invalid", "gone", "offline"])
+
+function pickLanguage(wanted) {
+  for (const tag of wanted) {
+    if (/^zh\b/i.test(tag)) return /hant|tw|hk|mo/i.test(tag) ? "zh-TW" : "zh-CN"
+    const base = tag.toLowerCase().split("-")[0]
+    if (TEXTS[base]) return base
+  }
+  return "en"
+}
+
+const language = pickLanguage(navigator.languages || [navigator.language || "en"])
+const element = (id) => document.getElementById(id)
+document.documentElement.lang = language
+
+function show(state, number) {
+  const [title, hint] = TEXTS[language][state]
+  element("title").textContent = title
+  element("hint").textContent = hint
+  element("box").className = WRONG.has(state) ? "wrong" : ""
+  element("number").hidden = !number
+  element("number").textContent = number || ""
+}
+
+async function ask(path, body) {
+  const answer = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  })
+  if (answer.status >= 500) throw new Error(String(answer.status))
+  return answer.json()
+}
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, POLL_MS))
+
+let attempt = 0
+
+/** Ask until there is an answer; none once a newer code was scanned. */
+async function keepAsking(mine, path, body, number) {
+  while (mine === attempt) {
+    try {
+      const answer = await ask(path, body)
+      if (mine === attempt) return answer
+    } catch {
+      if (mine === attempt) show("offline", number)
+      await pause()
+    }
+  }
+  return null
+}
+
+async function pair(code) {
+  const mine = ++attempt
+  show("connecting")
+  const started = await keepAsking(mine, "/pair/start", { code })
+  if (!started) return
+  if (!started.ticket) return show("invalid")
+  for (;;) {
+    show("waiting", started.number)
+    const answer = await keepAsking(mine, "/pair/wait", { ticket: started.ticket }, started.number)
+    if (!answer) return
+    const { state } = answer
+    if (state === "allowed") {
+      show("allowed")
+      return location.replace("/")
+    }
+    if (state !== "waiting") return show(state === "refused" ? "refused" : "gone")
+    await pause()
+  }
+}
+
+function start() {
+  const code = new URLSearchParams(location.hash.slice(1)).get("pair")
+  history.replaceState(null, "", location.pathname)
+  if (code) pair(code)
+  else if (!attempt) show("scan")
+}
+
+addEventListener("hashchange", start)
+start()
+</script>
+</body>
+</html>

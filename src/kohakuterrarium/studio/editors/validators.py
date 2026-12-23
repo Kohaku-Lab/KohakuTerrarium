@@ -121,6 +121,7 @@ class AgentConfigIn(BaseModel):
     mcp_servers: list[dict[str, Any]] = Field(default_factory=list)
     plugins: list[dict[str, Any]] = Field(default_factory=list)
     memory: dict[str, Any] = Field(default_factory=dict)
+    history: dict[str, Any] = Field(default_factory=dict)
     output_wiring: list[dict[str, Any]] = Field(default_factory=list)
 
 

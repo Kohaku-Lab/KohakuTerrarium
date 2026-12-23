@@ -363,7 +363,7 @@ host: terrarium.files.write_stream → worker (config://resume/<sid>.kohakutr)
 host: terrarium.session.resume(path) → worker
 worker: engine.adopt_session(path)
         → resume_into_engine → _resume_agent_into_engine
-        → resume_agent (reads meta, rebuilds Agent, injects saved
+        → resume_agent_async (reads meta, rebuilds Agent, injects saved
           conversation + scratchpad + triggers, attaches store)
         → add_creature(rebuilt_creature)
         → attach_session(graph_id, store)
@@ -451,7 +451,7 @@ Resume 时，`_resume_terrarium_into_engine` 先重建 recipe 描述
 | 3+ 工作节点的集群 | ⚠ 未测试（机制相同，只是成员更多） |
 | 每个工作节点带多个生物的集群 | ⚠ 未测试但应该可以工作：每个工作节点的 resume 各自独立地重建自己的图 |
 | recipe 文件内的每生物 `on_node` | ❌ 不支持：recipe schema 没有 node 字段。请通过逐个 `add_creature(on_node=…)` + `service.connect` 手动组合 |
-| 目标工作节点离线时 resume | ❌ 返回 404 并带上缺失的工作节点名，运维需要先重连 |
+| 目标工作节点离线时 resume | ❌ 返回 404 并带上缺失的工作节点名，重连它或指定另一个工作节点 |
 
 ## Identity：本地优先
 

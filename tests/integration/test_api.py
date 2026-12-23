@@ -64,12 +64,12 @@ from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
-from kohakuterrarium.session.memory.embedding import NullEmbedder
+from kohakuterrarium.session.search.embedding import NullEmbedder
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.studio.catalog.packages import packages as _catalog_packages_ops
 from kohakuterrarium.studio.sessions import lifecycle
-from kohakuterrarium.studio.sessions.memory import build as _memory_build
-from kohakuterrarium.studio.sessions.memory import search as _memory_search
+from kohakuterrarium.studio.sessions.search import build as _search_build
+from kohakuterrarium.studio.sessions.search import search as _memory_search
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.terrarium.creature.host import apply_creature_name
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
@@ -2009,7 +2009,7 @@ class TestApiIntegration:
         )
         for mode in ("fts", "auto"):
             resp = client.get(
-                f"/api/sessions/{session_id}/memory/search",
+                f"/api/sessions/{session_id}/search",
                 params={"q": "persist", "mode": mode},
             )
             assert resp.status_code == 200, resp.text
@@ -2393,9 +2393,9 @@ class TestApiIntegration:
         # Rebuild through the real worker/WebSocket before searching the saved
         # session. Only the external embedding model is replaced.
         monkeypatch.setattr(
-            _memory_build, "create_embedder", lambda cfg: NullEmbedder()
+            _search_build, "create_embedder", lambda cfg: NullEmbedder()
         )
-        ack = client.post(f"/api/sessions/{saved_name}/memory/build", json={})
+        ack = client.post(f"/api/sessions/{saved_name}/search/build", json={})
         assert ack.status_code == 200
         build_frames = []
         with client.websocket_connect(ack.json()["websocket"]) as socket:
@@ -2411,7 +2411,7 @@ class TestApiIntegration:
         # Memory search over the saved session — FTS finds the turn we
         # wrote ("persist this turn"); ``count`` matches the result list.
         resp = client.get(
-            f"/api/sessions/{saved_name}/memory/search",
+            f"/api/sessions/{saved_name}/search",
             params={"q": "persist", "mode": "fts"},
         )
         assert resp.status_code == 200
@@ -2421,7 +2421,7 @@ class TestApiIntegration:
         # graceful contract: 200 with FTS-fallback hits, never a 500.
         # The frontend's Find tab / StatePanel offer "semantic" before
         # any index exists (regression caught by the old-vs-new probe:
-        # the strict post-E4 ``SessionMemory.search`` raised ValueError
+        # the strict post-E4 ``HistoryIndex.search`` raised ValueError
         # and the route surfaced it as a 500).  ``create_embedder`` is
         # pinned to the NullEmbedder so the assertion doesn't depend on
         # whether this machine can build a real model.
@@ -2429,7 +2429,7 @@ class TestApiIntegration:
             _memory_search, "create_embedder", lambda cfg: NullEmbedder()
         )
         resp = client.get(
-            f"/api/sessions/{saved_name}/memory/search",
+            f"/api/sessions/{saved_name}/search",
             params={"q": "persist", "mode": "semantic"},
         )
         assert resp.status_code == 200
@@ -2438,14 +2438,12 @@ class TestApiIntegration:
         assert semantic_payload["count"] == len(semantic_payload["results"]) >= 1
         # Unknown mode: same legacy contract — FTS answer, not an error.
         resp = client.get(
-            f"/api/sessions/{saved_name}/memory/search",
+            f"/api/sessions/{saved_name}/search",
             params={"q": "persist", "mode": "bogus-mode"},
         )
         assert resp.status_code == 200
         assert resp.json()["count"] >= 1
-        resp = client.get(
-            "/api/sessions/no-such-session/memory/search", params={"q": "x"}
-        )
+        resp = client.get("/api/sessions/no-such-session/search", params={"q": "x"})
         assert resp.status_code == 404
 
         # Fork the saved session at event 1 into a new .kohakutr.
@@ -2543,7 +2541,7 @@ class TestApiIntegration:
         assert repeated.status_code == 200
         assert repeated.json()["instance_id"] == resumed_id
         resp = client.get(
-            f"/api/sessions/{resumed_id}/memory/search",
+            f"/api/sessions/{resumed_id}/search",
             params={"q": "persist", "mode": "fts"},
         )
         assert resp.status_code == 200, resp.text
@@ -2842,7 +2840,7 @@ terrarium:
             said.append(f"after cold resume {round_no}")
             say(sid, "ranger", said[-1])
         found = client.get(
-            f"/api/sessions/{sid}/memory/search", params={"q": "rename", "mode": "fts"}
+            f"/api/sessions/{sid}/search", params={"q": "rename", "mode": "fts"}
         )
         assert any(said[0] in hit["content"] for hit in found.json()["results"])
         # Back to the first name: still one history.
@@ -3272,6 +3270,7 @@ terrarium:
         # Change WS: a page watching its lists hears that a rename touched
         # them, then finds the new name on the normal routes.
         monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
+        monkeypatch.setattr(ws_changes, "SETTLE_SECONDS", 30.0)
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
