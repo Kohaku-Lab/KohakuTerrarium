@@ -4,6 +4,7 @@ A page has no chat websocket while the machine is away, so what the user types g
 through these routes. A creature that can be reached gets it at once.
 """
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,15 +15,21 @@ from kohakuterrarium.api.schemas import ContentPartPayload
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.studio.attach.held_inputs import (
     ChatPlace,
+    addressee,
     confirmed_as,
-    hand_over,
+    input_message,
+    inputs_of_session,
+    saved_addressee,
     take_back,
     waiting_inputs,
 )
 from kohakuterrarium.studio.attach.session_creature import find_session_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
-from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.service import (
+    HOST_NODE,
+    MultiNodeTerrariumService,
+)
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -51,9 +58,15 @@ async def _find(
         home = service.home_of(info.creature_id) if several else None
         return info.creature_id, home or ""
     one = unheard_creature(service, called, session_id) if several else None
-    if one is None:
+    if one is not None:
+        return one.creature_id, one.node
+    # A server that was started again learns of a session when its machine is back.
+    found = addressee(service, session_id, called)
+    if found is None and several:
+        found = await asyncio.to_thread(saved_addressee, service, session_id, called)
+    if found is None:
         raise HTTPException(404, f"creature {called!r} not found")
-    return one.creature_id, one.node
+    return found
 
 
 @router.post("/{session_id}/creatures/{creature_id}/input")
@@ -68,13 +81,13 @@ async def send_input(
     found, node = await _find(service, session_id, creature_id)
     place = ChatPlace(session_id, found, creature_id)
     frame = confirmed_as(body.to_frame(creature_id), body.event_id)
-    if getattr(service, "messages", None) is None:
+    if node in ("", HOST_NODE):
         args = {**place.to_args(authority), "frame": frame}
         await service.node_call("attach.input", args, creature=found)
         return {"waiting": None}
     if _entry(service, found, body.event_id) is None:
-        message, sending = hand_over(service, authority, place, node, frame)
-        if await sending is Delivery.LOST:
+        message = input_message(authority, place, node, frame)
+        if await service.messages.put(message) is Delivery.LOST:
             missing = isinstance(message.failure, KeyError)
             raise HTTPException(404 if missing else 409, str(message.failure))
     return {"waiting": _entry(service, found, body.event_id)}
@@ -94,6 +107,14 @@ async def list_waiting_input(
     """The inputs that wait until the creature's machine is back, oldest first."""
     found, _node = await _find(service, session_id, creature_id)
     return {"inputs": waiting_inputs(service, found)}
+
+
+@router.get("/{session_id}/input")
+async def list_waiting_inputs(
+    session_id: str, service: TerrariumService = Depends(get_service)
+) -> dict:
+    """As the list of one creature, for every creature of a session."""
+    return {"inputs": inputs_of_session(service, session_id)}
 
 
 @router.delete("/{session_id}/creatures/{creature_id}/input/{event_id}")

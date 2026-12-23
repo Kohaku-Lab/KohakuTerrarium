@@ -92,20 +92,12 @@ def current_service(
 def current_engine(
     service: TerrariumService = Depends(get_service),
 ) -> Any:
-    """The local engine behind :func:`current_service`.
+    """The engine of this computer behind :func:`current_service`.
 
-    On a multi-node host this is the coordination engine, which holds no
-    creatures; use :func:`current_service` for creature state there.
+    It does not know the creatures of connected machines; :func:`current_service`
+    reaches those too.
     """
-    if isinstance(service, LocalTerrariumService):
-        return service.engine
-    engine = getattr(service, "coordination_engine", None)
-    if engine is None:
-        raise HTTPException(
-            status_code=503,
-            detail={"error": "engine_unavailable", "message": "no local engine"},
-        )
-    return engine
+    return service.engine
 
 
 def studio(service: TerrariumService = Depends(get_service)) -> Studio:
@@ -126,4 +118,5 @@ __all__ = [
     "require_admin",
     "require_user",
     "studio",
+    "LocalTerrariumService",
 ]

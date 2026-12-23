@@ -35,7 +35,6 @@ class TestListPwdExists:
             {"name": "nopwd", "pwd": "", "node_id": ""},
             {"name": "remote", "pwd": "/worker/only", "node_id": "w1"},
         ]
-        monkeypatch.setattr(saved_mod, "_session_dir", lambda: tmp_path)
         monkeypatch.setattr(
             saved_mod, "get_session_index_default", lambda d: _Index(rows)
         )
@@ -50,6 +49,7 @@ class TestListPwdExists:
             offset=0,
             refresh=False,
             full_rescan=False,
+            listed=[(tmp_path, None)],
         )
         by_name = {r["name"]: r for r in out["sessions"]}
         assert by_name["here"]["pwd_exists"] is True
@@ -73,7 +73,6 @@ class _RecordingIndex(_Index):
 class TestListLimitIsBounded:
     def _list(self, monkeypatch, tmp_path, *, limit, offset=0):
         index = _RecordingIndex()
-        monkeypatch.setattr(saved_mod, "_session_dir", lambda: tmp_path)
         monkeypatch.setattr(saved_mod, "get_session_index_default", lambda d: index)
         saved_mod._list_via_index(
             search="",
@@ -86,6 +85,7 @@ class TestListLimitIsBounded:
             offset=offset,
             refresh=False,
             full_rescan=False,
+            listed=[(tmp_path, None)],
         )
         return index.calls[0]
 

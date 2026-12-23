@@ -16,6 +16,7 @@ used at the HTTP boundary to validate creature-save bodies. The contract:
 from pydantic import ValidationError
 import pytest
 
+from kohakuterrarium.core.config.load import build_agent_config
 from kohakuterrarium.studio.editors.validators import (
     AgentConfigIn,
     OutputConfigIn,
@@ -118,6 +119,13 @@ class TestNestedModuleCoercion:
         # Model selector defaults to empty (inherit the parent creature).
         assert sub.model == ""
 
+    def test_a_string_names_a_builtin_subagent(self):
+        cfg = AgentConfigIn(name="alice", subagents=["explore", {"name": "critic"}])
+        assert [(s.name, s.type) for s in cfg.subagents] == [
+            ("explore", "builtin"),
+            ("critic", "builtin"),
+        ]
+
     def test_subagent_model_selector_is_a_first_class_field(self):
         cfg = AgentConfigIn(
             name="alice",
@@ -131,6 +139,48 @@ class TestNestedModuleCoercion:
             output={"type": "stdout", "named_outputs": {"tts": {"type": "tts"}}},
         )
         assert cfg.output.named_outputs["tts"].type == "tts"
+
+
+class TestWhatLoadingAccepts:
+    """Studio refuses no file that a creature can be loaded from, and no more."""
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"subagents": ["explore"]},
+            {"subagents": [{"name": "explore", "tools": None, "can_modify": None}]},
+            {"subagents": [{"name": "explore", "options": None, "model": None}]},
+            {"plugins": ["budget", {"name": "sandbox"}]},
+            {"output_wiring": ["root", {"to": "root"}]},
+            {"memory": False},
+            {"pwd_guard": False},
+            {"plugins": None, "mcp_servers": None, "memory": None, "history": None},
+            {"input": None, "output": None, "output_wiring": None},
+        ],
+        ids=lambda extra: "+".join(extra),
+    )
+    def test_both_accept(self, tmp_path, extra):
+        build_agent_config({"name": "alice", **extra}, tmp_path)
+        assert AgentConfigIn(name="alice", **extra).name == "alice"
+
+    @pytest.mark.parametrize(
+        "extra",
+        [
+            {"tools": ["bash"]},
+            {"tools": None},
+            {"subagents": None},
+            {"subagents": [7]},
+            {"triggers": None},
+            {"pwd_guard": None},
+            {"output_wiring": [7]},
+        ],
+        ids=repr,
+    )
+    def test_both_refuse(self, tmp_path, extra):
+        with pytest.raises(Exception):
+            build_agent_config({"name": "alice", **extra}, tmp_path)
+        with pytest.raises(ValidationError):
+            AgentConfigIn(name="alice", **extra)
 
 
 class TestCanonicalOrder:

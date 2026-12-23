@@ -15,7 +15,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.laboratory.bundle import DeployError, push_bundle
+from kohakuterrarium.laboratory.bundle import DeployError, WireFiles, push_bundle
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.identity import (
     GraphIdentityError,
@@ -29,6 +29,7 @@ from kohakuterrarium.terrarium.multi_node.group.changes import (
     too_old,
 )
 from kohakuterrarium.terrarium.multi_node.group.joined import Member
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.service.dto import CreatureInfo
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.remote import RemoteEngineError
@@ -71,12 +72,17 @@ class HostSpawns:
     def __init__(self, group: "GroupHost") -> None:
         self._group = group
         self._places: dict[str, Reserved] = {}
+        # (sender, receiver, name) of a config folder that was sent -> its path there.
+        self._folders: dict[tuple[str, str, str], str] = {}
 
-    async def machines(self, principal: str | None) -> list[str]:
-        """The connected machines a creature may choose; an account's own only."""
-        names = sorted(self._group.service._remotes)
-        rights = await self._rights(principal)
-        if rights is None or rights.folders is None:
+    async def machines(self) -> list[str]:
+        """The workers a creature may choose; those of its account only.
+
+        The host is no choice: a worker does not decide what runs there.
+        """
+        names = sorted(self._group.service.connected_nodes())
+        rights = await self._rights()
+        if rights.folders is None:
             return names
         return [name for name in names if rights.on(name).open_here.named]
 
@@ -102,6 +108,29 @@ class HostSpawns:
         if place is not None and place.machine == machine:
             del self._places[ticket]
 
+    async def take_files(
+        self,
+        machine: str,
+        *,
+        creature_id: str,
+        to: str,
+        folder: str,
+        files: WireFiles,
+    ) -> dict[str, Any]:
+        """Pass on files of a config folder that a spawn names afterwards."""
+        await self._group._joined(machine, creature_id)
+        try:
+            await self._require_machine(to)
+            root = await push_bundle(self._group.service.host, to, folder, files)
+        except SpawnRefused as exc:
+            return {"refused": str(exc)}
+        except ServiceNotAvailableError:
+            return {"refused": too_old(to)}
+        except (DeployError, RequestTimeoutError) as exc:
+            return {"refused": _failed(to, exc)}
+        self._folders[machine, to, folder] = root
+        return {}
+
     async def spawn(
         self,
         machine: str,
@@ -109,7 +138,6 @@ class HostSpawns:
         creature_id: str,
         to: str,
         order: Mapping[str, Any],
-        principal: str | None = None,
     ) -> dict[str, Any]:
         """Start a child of a creature of ``machine`` on the machine ``to``.
 
@@ -118,7 +146,7 @@ class HostSpawns:
         """
         channels = list(order["channels"])
         try:
-            await self._require_machine(to, principal)
+            await self._require_machine(to)
         except SpawnRefused as exc:
             return {"refused": str(exc)}
         held = await self.reserve(
@@ -127,29 +155,32 @@ class HostSpawns:
         if "refused" in held:
             return held
         try:
-            info = await self._start(machine, creature_id, to, order, principal)
+            info = await self._start(machine, creature_id, to, order)
             return await self._welcome(machine, creature_id, to, info, order)
         except (SpawnRefused, MachineLostError) as exc:
             return {"refused": str(exc)}
         finally:
             self.release(machine, held["ticket"])
 
-    async def _rights(self, principal: str | None) -> CommandAuthority | None:
-        """What an account may do; None for a creature that has no limits."""
-        if principal is None:
-            return None
-        known = await self._group.rights(principal)
-        return known or CommandAuthority(principal, folders={})
+    async def _rights(self) -> CommandAuthority:
+        """What the account of this node may do now; all without accounts."""
+        renew = self._group.service.messages.renew
+        if renew is None:
+            return CommandAuthority()
+        rights = await asyncio.to_thread(renew, CommandAuthority())
+        return rights or CommandAuthority(folders={})
 
-    async def _require_machine(self, to: str, principal: str | None) -> None:
-        open_to_it = await self.machines(principal)
+    async def _require_machine(self, to: str) -> None:
+        open_to_it = await self.machines()
         if to in open_to_it:
             return
-        away = " It is away." if to in self._group.service._record.left else ""
         there = ", ".join(open_to_it) or "none"
-        raise SpawnRefused(
-            f"{to!r} is not a connected machine you can use.{away} Machines: {there}."
-        )
+        if to == HOST_NODE:
+            text = "A creature of another machine cannot start one on the host."
+        else:
+            away = " It is away." if to in self._group.service._record.left else ""
+            text = f"{to!r} is not a connected machine you can use.{away}"
+        raise SpawnRefused(f"{text} Machines: {there}.")
 
     async def _start(
         self,
@@ -157,17 +188,15 @@ class HostSpawns:
         creature_id: str,
         to: str,
         order: Mapping[str, Any],
-        principal: str | None,
     ) -> CreatureInfo:
         """Send the config over and have the machine start the creature."""
         service = self._group.service
         parts, gctx = await self._group._joined(machine, creature_id)
-        rights = await self._rights(principal)
-        limited = rights is not None and rights.folders is not None
+        rights = await self._rights()
         pwd = order.get("pwd") or None
-        if limited and pwd is None:
+        if rights.folders is not None and pwd is None:
             pwd = rights.on(to).open_here.named[0]
-        config, deployed = await self._config_there(to, order["config"])
+        config, deployed = self._config_there(machine, to, order["config"])
         try:
             body = {
                 "config": config,
@@ -183,7 +212,7 @@ class HostSpawns:
                 "creator": Place.of(gctx.caller).to_dict(),
                 "spawn_limit": order["spawn_limit"],
             }
-            with typing_as(rights or CommandAuthority()):
+            with typing_as(rights):
                 info = await service.service_for(to).spawn_creature(body)
         except RemoteEngineError as exc:
             text = too_old(to) if exc.kind == "unknown_type" else _failed(to, exc)
@@ -202,18 +231,15 @@ class HostSpawns:
         service.take_in(info, to)
         return info
 
-    async def _config_there(
-        self, to: str, config: Mapping[str, Any]
+    def _config_there(
+        self, machine: str, to: str, config: Mapping[str, Any]
     ) -> tuple[str, str | None]:
         """How the machine names the config, and the folder that was sent for it."""
         if "ref" in config:
             return config["ref"], None
-        try:
-            root = await push_bundle(
-                self._group.service.host, to, config["folder"], config["files"]
-            )
-        except (DeployError, RequestTimeoutError) as exc:
-            raise SpawnRefused(_failed(to, exc)) from exc
+        root = self._folders.pop((machine, to, config["folder"]), "")
+        if not root:
+            raise SpawnRefused(_failed(to, "its config folder did not arrive"))
         return "/".join(filter(None, (root, config["path"]))), root
 
     async def _welcome(

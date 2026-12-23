@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.memory.ids import new_id
 from kohakuterrarium.core.memory.kept import form
 from kohakuterrarium.core.memory.model import KEPT, OUTSIDE, NoteChange
 from kohakuterrarium.utils.secrets import MASKED
@@ -11,7 +12,7 @@ from kohakuterrarium.utils.secrets import MASKED
 
 def _note(name: str, text: str, **facts) -> NoteChange:
     facts = {"by": "creature:ada", "at": 1_700_000_000.25, **facts}
-    return NoteChange(name=name, text=text, where=KEPT, id=form.new_id(name), **facts)
+    return NoteChange(name=name, text=text, where=KEPT, id=new_id(KEPT, name), **facts)
 
 
 def _read(data: bytes, name: str, label: str = "", at: float = 5.0) -> NoteChange:
@@ -66,10 +67,3 @@ def test_a_copied_file_goes_by_its_new_name():
 def test_a_file_that_is_no_text_is_refused():
     with pytest.raises(ValueError):
         _read(b"\xff\xfe\x00", "a.md")
-
-
-def test_the_deletion_names_what_it_ended():
-    change_id = form.new_id("a:b")
-    mark, name = form.split_id(change_id)
-    assert name == "a:b" and form.split_id("n123") == ("", "")
-    assert form.split_id(form.gone_id(change_id)) == (form.GONE + mark, "a:b")

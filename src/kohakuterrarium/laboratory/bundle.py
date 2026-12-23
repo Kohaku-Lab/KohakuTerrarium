@@ -2,7 +2,7 @@
 
 import base64
 import hashlib
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 
 from kohakuterrarium.laboratory.config import DEFAULT_REQUEST_TIMEOUT_SECONDS
@@ -12,10 +12,11 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Base64 and request metadata expand the payload, so both ceilings lie below what
-# the transport takes: one file, and all of a bundle.
+# Base64 and request metadata expand the payload, so the ceiling for one file lies
+# below what one request takes.
 MAX_BUNDLE_FILE_BYTES = MAX_ONESHOT_BYTES // 2
-MAX_BUNDLE_BYTES = 32 * 1024 * 1024
+# How much base64 one request of a bundle carries; a larger one takes several.
+REQUEST_CHARS = 4 * 1024 * 1024
 
 _SKIP_NAMES = {".git", "__pycache__", ".DS_Store", ".staging"}
 
@@ -37,7 +38,6 @@ def read_folder(root: Path) -> dict[str, bytes]:
     if not root.is_dir():
         raise DeployError(f"creature path is not a directory: {root}")
     files: dict[str, bytes] = {}
-    total = 0
     for entry in root.rglob("*"):
         if any(part in _SKIP_NAMES for part in entry.relative_to(root).parts):
             continue
@@ -49,9 +49,6 @@ def read_folder(root: Path) -> dict[str, bytes]:
                 f"file {entry.relative_to(root)} exceeds {MAX_BUNDLE_FILE_BYTES} bytes; "
                 "chunked upload not yet supported"
             )
-        total += size
-        if total > MAX_BUNDLE_BYTES:
-            raise DeployError(f"the files under {root} exceed {MAX_BUNDLE_BYTES} bytes")
         files[entry.relative_to(root).as_posix()] = entry.read_bytes()
     if not files:
         raise DeployError(f"no files found under {root}")
@@ -64,6 +61,19 @@ def wire_files(files: Mapping[str, bytes]) -> WireFiles:
         rel: [hashlib.sha256(data).hexdigest(), base64.b64encode(data).decode("ascii")]
         for rel, data in files.items()
     }
+
+
+def in_requests(files: WireFiles) -> Iterator[WireFiles]:
+    """The files in groups that one request can carry each."""
+    group: WireFiles = {}
+    chars = 0
+    for rel, (digest, data) in files.items():
+        if group and chars + len(data) > REQUEST_CHARS:
+            yield group
+            group, chars = {}, 0
+        group[rel] = [digest, data]
+        chars += len(data)
+    yield group
 
 
 async def push_bundle(
@@ -79,6 +89,15 @@ async def push_bundle(
     The machine rejects files that differ from what the folder holds already.
     Conflicts, partial commits and errors there surface as :class:`DeployError`.
     """
+    target = ""
+    for group in in_requests(files):
+        target = await _push(sender, target_node, name, group, timeout)
+    return target
+
+
+async def _push(
+    sender: LabSender, target_node: str, name: str, files: WireFiles, timeout: float
+) -> str:
     response = await sender.request(
         to_node=target_node,
         namespace="studio.deploy",
@@ -117,10 +136,10 @@ async def push_bundle(
 
 
 __all__ = [
-    "MAX_BUNDLE_BYTES",
     "MAX_BUNDLE_FILE_BYTES",
     "DeployError",
     "WireFiles",
+    "in_requests",
     "push_bundle",
     "read_folder",
     "wire_files",

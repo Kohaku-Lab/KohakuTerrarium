@@ -11,7 +11,6 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestTimeoutError,
     ServiceNotAvailableError,
 )
-from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.graph.ownership import descendants
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.group.changes import (
@@ -29,6 +28,7 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
     part_of,
 )
 from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
+from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
@@ -74,10 +74,8 @@ class GroupHost:
         self.service = service
         self.kin = KinAcrossMachines(service)
         self.spawns = HostSpawns(self)
-        #: Set by the API server: the rights of an account by its principal, and
-        #: what enters the new session of a machine into the list of sessions.
-        self.rights: Callable[[str], Awaitable[CommandAuthority | None]] = _unknown
-        self.learn: Callable[[str], Awaitable[None]] = _unknown
+        #: Set by the server: enters the new session of a machine into its list.
+        self.learn: Callable[[str], Awaitable[None]] = _not_listed
 
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
@@ -108,7 +106,8 @@ class GroupHost:
         """Bring a ``group_send`` message to a creature on another machine.
 
         ``to`` with an id: it arrived. ``away``: the machine it waits for.
-        ``refused``: why it may not go. ``unknown``: the graph has no such creature.
+        ``refused``: why it may not go. ``unknown``: the graph has no such creature;
+        ``may_return`` says that it may get one again.
         """
         try:
             parts, gctx = await self._joined(machine, creature_id)
@@ -117,7 +116,8 @@ class GroupHost:
         try:
             target = resolve_group_target(gctx, to)
         except GroupToolError as exc:
-            return {"unknown": str(exc)}
+            back = may_return(self.service, gctx.caller.graph_id)
+            return {"unknown": str(exc), "may_return": back}
         refusal = message_refusal(gctx, target)
         if refusal:
             return {"refused": refusal}
@@ -172,7 +172,7 @@ class GroupHost:
         go is on a machine that is away.
         """
         service, home = self.service, self.service.home_of(creature_id)
-        known = service._creature_name_cache.get(creature_id, ())
+        known = service.names.get(creature_id)
         graph_id = next((g for g, node, _id in known if node == home), "")
         if not graph_id or len(service._record.team_of(service, graph_id)) < 2:
             return False
@@ -246,8 +246,8 @@ class GroupHost:
         return parts, gctx
 
 
-async def _unknown(_which: str) -> None:
-    """Stands in for a hook that nobody set."""
+async def _not_listed(_machine: str) -> None:
+    """Stands in for a server that keeps no list of sessions."""
 
 
 __all__ = ["GroupHost", "UnknownAskerError"]

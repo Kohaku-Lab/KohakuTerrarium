@@ -58,7 +58,7 @@ async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
         service._record.saved_owner = mirror.owner_of
         app = FastAPI()
         app.include_router(router, prefix="/saved")
-        app.state.session_mirror = mirror
+        service.mirror = mirror
         app.dependency_overrides[get_service] = lambda: service
         app.dependency_overrides[get_session_folders] = lambda: SessionFolders(tmp_path)
         transport = httpx.ASGITransport(app=app)

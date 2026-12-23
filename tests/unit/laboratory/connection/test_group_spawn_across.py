@@ -9,7 +9,9 @@ import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, SpawnConfig
 from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.laboratory import bundle
 from kohakuterrarium.laboratory.adapters.terrarium.group import NAMESPACE
+from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
@@ -19,6 +21,7 @@ from kohakuterrarium.terrarium.runtime_prompt import build_runtime_graph_section
 from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.spawn.budget import Place, spawn_limit
 from kohakuterrarium.terrarium.tools.context import machine_links
+from kohakuterrarium.terrarium.tools.group import sync_group_tools
 from kohakuterrarium.terrarium.tools.lifecycle import (
     GroupControlNodeTool,
     GroupRemoveNodeTool,
@@ -27,8 +30,6 @@ from kohakuterrarium.terrarium.tools.permission import own_ids
 from kohakuterrarium.terrarium.tools.send import GroupSendTool
 from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 from kohakuterrarium.terrarium.tools.status import GroupStatusTool
-from kohakuterrarium.utils.file.scope import FolderScope
-from kohakuterrarium.utils.limits import Limits
 from tests.helpers.two_workers import read_by, team_of_two, two_workers
 from tests.helpers.waiting import wait_until
 
@@ -61,8 +62,9 @@ async def refusal(creature, tool, **args):
 
 
 @pytest.fixture
-def scout(tmp_path):
-    """A creature's folder that builds on another folder beside it."""
+def scout(tmp_path, monkeypatch):
+    """A creature's folder that builds on another beside it; each file is a request."""
+    monkeypatch.setattr(bundle, "REQUEST_CHARS", 10)
     base = tmp_path / "team" / "creatures" / "general"
     own = tmp_path / "team" / "creatures" / "scout"
     base.mkdir(parents=True)
@@ -87,6 +89,14 @@ async def lead_on_w1(config=None):
             config or AgentConfig(name="lead"), on_node="w1", is_privileged=True
         )
         yield service, engines, engines["w1"].get_creature(info.creature_id)
+
+
+@asynccontextmanager
+async def lead_on_host():
+    """A privileged ``lead`` on the computer that is the host."""
+    async with two_workers() as (service, engines, _w1, _w2):
+        info = await service.add_creature(AgentConfig(name="lead"), is_privileged=True)
+        yield service, engines, service.engine.get_creature(info.creature_id)
 
 
 async def child_of(engines, creature, machine, scout, **args):
@@ -226,6 +236,86 @@ async def test_the_user_removes_a_creator_or_a_whole_line(scout):
         assert lead.creature_id not in engines["w1"]._creatures
 
 
+async def test_a_creature_of_the_host_has_children_on_workers(scout):
+    async with lead_on_host() as (service, engines, lead):
+        assert "can use\nw1, w2" in (await run(lead, GroupStatusTool())).output
+        far = await child_of(engines, lead, "w1", scout, name="far", task="look")
+        near = json.loads(
+            (await run(lead, ADD, config_path=scout, name="near")).output
+        )["creature_id"]
+        assert service.engine.get_creature(near).graph_id == lead.graph_id
+        await wait_until(lambda: "look" in read_by(far), timeout=10)
+        listed = (await run(lead, GroupStatusTool())).output
+        assert "## Members (3)" in listed and "Creatures below you: 2." in listed
+
+        # A worker does not decide what runs on the host.
+        assert "can use\nw1, w2" in (await run(far, GroupStatusTool())).output
+        why = await refusal(far, ADD, config_path=scout, machine="_host")
+        assert "cannot start one on the host" in why
+        assert len(service.engine.list_creatures()) == 2
+
+        last = await child_of(engines, far, "w2", scout, name="last")
+        await use(lead, GroupRemoveNodeTool(), creature_id="far")
+        assert last.parent_creature_id == lead.creature_id
+        await use(lead, GroupControlNodeTool(), creature_id="last", action="stop")
+        assert not last.is_running
+        # The user removes the lead with all below it, wherever it runs.
+        await service.remove_creature(lead.creature_id, subtree=True)
+        for engine in (service.engine, *engines.values()):
+            assert engine.list_creatures() == []
+
+
+async def test_a_team_stays_one_while_a_worker_is_away(scout):
+    async with lead_on_host() as (service, engines, lead):
+        child = await child_of(engines, lead, "w1", scout, name="far")
+        [link] = service._cluster_links
+        counted = service._cluster_link_refs[link]
+        await service.leave()
+        await service.list_creatures()
+        await service.group.kin.settled()
+        away = (await run(lead, GroupStatusTool())).output
+        assert "far" in away and "w1 (away since" in away
+        assert "Creatures below you: 1." in away
+        assert "## Your team" in build_runtime_graph_section(service.engine, lead)
+        why = await refusal(lead, ADD, config_path=scout, machine="w1")
+        assert "'w1' is not a connected machine you can use. It is away." in why
+        await service.come_back()
+        await service.list_creatures()
+        assert service._cluster_links == {link}
+        assert service._cluster_link_refs[link] == counted
+        await use(lead, GroupRemoveNodeTool(), creature_id=child.creature_id)
+        assert not service._cluster_links
+
+
+async def test_a_worker_that_was_started_again_joins_the_team_on_resume(scout):
+    async with lead_on_host() as (service, engines, lead):
+        child = await child_of(engines, lead, "w1", scout, name="far")
+        [link] = service._cluster_links
+        counted, w1 = service._cluster_link_refs[link], engines["w1"]
+        await service.leave()
+        # Its process ended, and nobody resumed the session yet.
+        await w1.remove_creature(child.creature_id)
+        service._record.processes["w1"] = "the one before"
+        await service.come_back()
+        await service.list_creatures()
+        assert link in service._record.links and not service._cluster_links
+
+        w1._create_restore_graph(child.graph_id)
+        await w1.add_creature(
+            AgentConfig(name="far"),
+            graph=child.graph_id,
+            creature_id=child.creature_id,
+            parent_creature_id=lead.creature_id,
+            start=False,
+        )
+        await service.list_creatures()
+        await service.group.kin.settled()
+        assert service._cluster_links == {link}
+        assert service._cluster_link_refs[link] == counted
+        await use(lead, GroupRemoveNodeTool(), creature_id="far")
+        assert not service._cluster_links and w1.list_creatures() == []
+
+
 async def test_a_creator_elsewhere_is_saved_and_comes_back_on_resume(tmp_path):
     lead = Place(is_privileged=False, generation=2, spawn=SpawnConfig(first=40))
     path = tmp_path / "child.kohakutr"
@@ -323,36 +413,42 @@ async def test_what_cannot_start_leaves_nothing(scout, tmp_path):
 
 
 async def test_an_account_starts_creatures_only_where_it_has_a_folder(scout, tmp_path):
-    here, there = tmp_path / "here", tmp_path / "there"
-    here.mkdir()
+    there = tmp_path / "there"
     there.mkdir()
     folders = {"w2": OpenFolders(named=(str(there),))}
-
-    async def rights(principal):
-        return CommandAuthority(principal, folders=folders)
-
-    async with lead_on_w1() as (service, engines, lead):
-        named = [str(here), str(tmp_path / "team")]
-        lead.agent.limits = Limits(lambda: FolderScope(named), "user:7")
-        # An account nobody knows has no machine.
+    async with lead_on_host() as (service, engines, lead):
+        # The account of this node is gone.
+        service.messages.renew = lambda _rights: None
         why = await refusal(lead, ADD, config_path=scout, machine="w2")
         assert "Machines: none." in why
-        service.group.rights = rights
+        service.messages.renew = lambda _rights: CommandAuthority(
+            "user:7", False, folders
+        )
         assert "can use\nw2" in (await run(lead, GroupStatusTool())).output
-        why = await refusal(lead, ADD, config_path=scout, machine="w1x")
+        why = await refusal(lead, ADD, config_path=scout, machine="w1")
         assert "Machines: w2." in why
         why = await refusal(
             lead, ADD, config_path=scout, machine="w2", pwd=str(tmp_path / "team")
         )
         assert "not open to your account" in why
         child = await child_of(engines, lead, "w2", scout)
-        assert child.agent.limits.principal == "user:7"
-        assert child.agent.limits.refusal(str(here), "write")
+        assert child.agent.limits.refusal(str(tmp_path / "here"), "write")
         assert not child.agent.limits.refusal(str(there / "x"), "write")
         assert str(child.agent.executor._working_dir) == str(there)
 
 
-async def test_machines_are_offered_only_where_a_host_connects_them():
-    async with lead_on_w1() as (_service, _engines, lead):
+async def test_the_spawn_tool_names_machines_from_the_first_worker_on(tmp_path):
+    node = HostNode(Terrarium(), tmp_path)
+    try:
+        lead = await node.engine.add_creature(AgentConfig(name="lead"))
         tool = lead.agent.registry.get_tool("group_add_node")
+        assert "machine" not in tool.get_parameters_schema()["properties"]
+        assert "Machines" not in (await run(lead, GroupStatusTool())).output
+        node.service.add_remote("w1")
         assert "machine" in tool.get_parameters_schema()["properties"]
+        # A worker that is away may come back.
+        node.service.drop_remote("w1")
+        sync_group_tools(lead)
+        assert "machine" in tool.get_parameters_schema()["properties"]
+    finally:
+        await node.stop()

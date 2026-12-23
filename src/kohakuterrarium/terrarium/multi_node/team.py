@@ -1,0 +1,116 @@
+"""Keep the team notes of a graph the same on every machine that holds a part of it."""
+
+import asyncio
+from typing import TYPE_CHECKING, Any
+
+from kohakuterrarium.core.memory.team.board import TeamBoard
+from kohakuterrarium.core.memory.team.record import TeamRecord
+from kohakuterrarium.terrarium.multi_node.asking import ask_each
+from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
+from kohakuterrarium.utils.logging import get_logger
+
+if TYPE_CHECKING:
+    from kohakuterrarium.terrarium.multi_node.service import (
+        MultiNodeTerrariumService,
+    )
+
+logger = get_logger(__name__)
+
+ANSWER_SECONDS = 5.0
+
+
+class TeamSync:
+    """Reads the notes of every part, joins them, and gives each part what it lacks.
+
+    A machine that is away is asked again when it is back.
+    """
+
+    def __init__(self, service: "MultiNodeTerrariumService") -> None:
+        self._service = service
+        # Graph that is being read -> whether it changed again meanwhile.
+        self._running: dict[str, bool] = {}
+        self._tasks: set[asyncio.Task] = set()
+
+    def wake(self, graph_id: str) -> None:
+        """Bring the parts of a graph together soon; nothing for one on one machine."""
+        if graph_id in self._running:
+            self._running[graph_id] = True
+            return
+        if not cluster_members_for(self._service, graph_id):
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._running[graph_id] = False
+        task = loop.create_task(self._run(graph_id))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    def wake_node(self, node_id: str) -> None:
+        """Bring together every graph that has a part on ``node_id``."""
+        ends = [end for link in self._service._cluster_links for end in link]
+        for graph_id in {graph for node, graph in ends if node == node_id}:
+            self.wake(graph_id)
+
+    async def close(self) -> None:
+        for task in list(self._tasks):
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        self._running.clear()
+
+    async def _run(self, graph_id: str) -> None:
+        try:
+            again = True
+            while again:
+                self._running[graph_id] = False
+                await self.sync(graph_id)
+                again = self._running[graph_id]
+        finally:
+            self._running.pop(graph_id, None)
+
+    async def sync(self, graph_id: str) -> None:
+        """Read, join and hand out the notes of a graph once."""
+        members = [
+            member
+            for member in cluster_members_for(self._service, graph_id)
+            if member[0] in self._service._remotes
+        ]
+        answers = await self._ask(members, "memory.team_read", {})
+        parts = {m: rows for m, rows in answers.items() if isinstance(rows, list)}
+        board = TeamBoard()
+        for rows in parts.values():
+            board.join(rows)
+        joined = board.rows()
+        whole = _records(joined)
+        behind = [m for m, rows in parts.items() if _records(rows) != whole]
+        await self._ask(behind, "memory.team_join", {"rows": joined})
+
+    async def _ask(
+        self, members: list[tuple[str, str]], name: str, args: dict[str, Any]
+    ) -> dict[tuple[str, str], Any]:
+        """The answers of the parts that gave one."""
+        answers = await ask_each(
+            (
+                (
+                    (node, graph),
+                    self._service.service_for(node).node_call(
+                        name, {**args, "graph_id": graph}
+                    ),
+                )
+                for node, graph in members
+            ),
+            within=ANSWER_SECONDS,
+        )
+        found = {}
+        for member, answer in answers:
+            if isinstance(answer, BaseException):
+                logger.info("team notes not shared", node=member[0], error=str(answer))
+            else:
+                found[member] = answer
+        return found
+
+
+def _records(rows: list[Any]) -> dict[str, TeamRecord]:
+    records = filter(None, map(TeamRecord.from_row, rows))
+    return {record.change.name: record for record in records}

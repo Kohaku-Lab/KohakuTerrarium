@@ -88,7 +88,8 @@ class ConversationRecord:
     tool, the entry or the key of the slip. ``source`` tells where a user's
     message came in (``chat``, ``cli``, ``mcp``, ``programmatic``), and is
     ``unknown`` in sessions that did not record it; of a slip it is the plugin or
-    part of KT that added it, of a memory entry its place, ``session`` or ``kept``.
+    part of KT that added it, of a memory entry its place, ``session``, ``team``
+    or ``kept``.
     ``visible`` tells whether the creature still has the
     event in its context.
     """

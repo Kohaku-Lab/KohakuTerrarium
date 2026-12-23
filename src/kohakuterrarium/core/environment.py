@@ -5,6 +5,7 @@ from typing import Any
 from uuid import uuid4
 
 from kohakuterrarium.core.channel import ChannelRegistry
+from kohakuterrarium.core.memory.team.board import TeamBoard
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.utils.logging import get_logger
 
@@ -13,10 +14,11 @@ logger = get_logger(__name__)
 
 @dataclass
 class Environment:
-    """Hold shared channels, extension state, and per-creature sessions."""
+    """Hold shared channels, team notes, extension state, and per-creature sessions."""
 
     env_id: str = field(default_factory=lambda: f"env_{uuid4().hex[:8]}")
     shared_channels: ChannelRegistry = field(default_factory=ChannelRegistry)
+    team_notes: TeamBoard = field(default_factory=TeamBoard)
     _sessions: dict[str, Session] = field(default_factory=dict)
     _context: dict[str, Any] = field(default_factory=dict)
 

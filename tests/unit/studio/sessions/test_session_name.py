@@ -44,14 +44,14 @@ async def test_names_persist_on_create_and_rename_and_drive_resume(
         assert stores[team.session_id].meta.get("name") == "Pair run"
         assert stores[recipe_named.session_id].meta.get("name") is None
 
-        lifecycle.rename_session(service, team.session_id, "Pair night run")
+        await lifecycle.rename_session(service, team.session_id, "Pair night run")
         assert stores[team.session_id].meta.get("name") == "Pair night run"
-        lifecycle.rename_creature(
+        await lifecycle.rename_creature(
             service, unnamed.creatures[0]["creature_id"], "renamed-probe"
         )
         assert stores[unnamed.session_id].meta.get("name") == "renamed-probe"
         member = team.creatures[0]["creature_id"]
-        lifecycle.rename_creature(service, member, "gamma-2")
+        await lifecycle.rename_creature(service, member, "gamma-2")
         assert stores[team.session_id].meta.get("name") == "Pair night run"
         team_path = stores[team.session_id].path
     finally:
@@ -82,7 +82,7 @@ async def test_a_renamed_creature_resumes_with_its_whole_history(
     key = engine.get_creature(cid).name
     path = engine._session_stores[session.session_id].path
     await engine.get_creature(cid).agent.run("before the rename")
-    lifecycle.rename_creature(service, cid, "gamma")
+    await lifecycle.rename_creature(service, cid, "gamma")
     await engine.get_creature(cid).agent.run("after the rename")
     await engine.shutdown()
 
@@ -108,7 +108,7 @@ async def test_sessions_recorded_under_one_name_merge_without_mixing(
         ids.append(session.creatures[0]["creature_id"])
         await engine.get_creature(ids[-1]).agent.run(text)
     first, second = ids
-    lifecycle.rename_creature(service, first, "renamed")
+    await lifecycle.rename_creature(service, first, "renamed")
     await engine.connect(first, second, channel="link")
     for cid in ids:
         await engine.get_creature(cid).agent.run(f"merged {cid}")
@@ -155,7 +155,7 @@ async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(
         started = await lifecycle.start_creature(
             service, config_path=str(creature_dir), name="scout"
         )
-        lifecycle.rename_session(service, started.session_id, "Night run")
+        await lifecycle.rename_session(service, started.session_id, "Night run")
         path = engine._session_stores[started.session_id].path
     finally:
         await engine.shutdown()

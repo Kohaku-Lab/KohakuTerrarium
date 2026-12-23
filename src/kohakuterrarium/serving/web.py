@@ -467,9 +467,7 @@ def _exit_when_idle(
         # Paired devices arrive at a port of their own, which ``activity`` does not see.
         state = activity.app.state
         outside = state.remote_access.is_open
-        # Set once the app has started, which may be after the first look.
-        keeper = getattr(state, "gem_keeper", None)
-        gems = keeper is not None and keeper.has_gems()
+        gems = state.gem_keeper.has_gems()
         if sessions or activity.open or outside or gems:
             quiet_since = now
             continue

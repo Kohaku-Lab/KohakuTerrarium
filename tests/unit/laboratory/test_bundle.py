@@ -6,7 +6,12 @@ import hashlib
 import pytest
 
 import kohakuterrarium.laboratory.bundle as bundle_mod
-from kohakuterrarium.laboratory.bundle import DeployError, read_folder, wire_files
+from kohakuterrarium.laboratory.bundle import (
+    DeployError,
+    push_bundle,
+    read_folder,
+    wire_files,
+)
 
 
 class TestReadFolder:
@@ -39,15 +44,26 @@ class TestReadFolder:
             "prompts/system.md": b"prompt",
         }
 
-    def test_a_file_or_a_whole_that_is_too_large(self, tmp_path, monkeypatch):
+    def test_a_file_that_is_too_large(self, tmp_path, monkeypatch):
         (tmp_path / "a.txt").write_text("a" * 60)
-        (tmp_path / "b.txt").write_text("b" * 60)
-        monkeypatch.setattr(bundle_mod, "MAX_BUNDLE_BYTES", 100)
-        with pytest.raises(DeployError, match="exceed 100 bytes"):
-            read_folder(tmp_path)
         monkeypatch.setattr(bundle_mod, "MAX_BUNDLE_FILE_BYTES", 50)
         with pytest.raises(DeployError, match=r"file a\.txt exceeds 50 bytes"):
             read_folder(tmp_path)
+
+
+async def test_a_large_folder_takes_several_requests(monkeypatch):
+    monkeypatch.setattr(bundle_mod, "REQUEST_CHARS", 10)
+    sent = []
+
+    class Sender:
+        async def request(self, *, body, **_rest):
+            sent.append(body)
+            return {"target_path": "/there"}
+
+    files = {"a": ["1", "x" * 6], "b": ["2", "x" * 4], "c": ["3", "x" * 30]}
+    assert await push_bundle(Sender(), "w1", "scout", files) == "/there"
+    assert [list(body["files"]) for body in sent] == [["a", "b"], ["c"]]
+    assert {body["name"] for body in sent} == {"scout"}
 
 
 def test_files_travel_with_their_hash():

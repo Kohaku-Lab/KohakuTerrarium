@@ -367,6 +367,20 @@ function normalizeMessageContent(content) {
   }
 }
 
+/** A message of the user as a row; `at` is when it was typed, in milliseconds. */
+function inputRow(content, eventId, at) {
+  const normalized = normalizeMessageContent(content)
+  return {
+    id: "u_" + at,
+    role: "user",
+    content: normalized.content,
+    contentParts: normalized.contentParts,
+    rawContent: normalized.rawContent,
+    eventId,
+    timestamp: new Date(at).toISOString(),
+  }
+}
+
 function _insertReasoningSegments(message, rawSegments, idPrefix = "reasoning_") {
   if (!message || !Array.isArray(rawSegments) || !rawSegments.length) return
   const segments = mergeReasoningSegments(rawSegments)
@@ -3190,8 +3204,11 @@ const _chatStoreOptions = {
       this.ensureVisibleHistory(tab)
     },
 
-    /** Interrupt the active tab's agent. Also stops its streaming flag. */
-    async interrupt(tab) {
+    /**
+     * Interrupt the active tab's agent. Also stops its streaming flag.
+     * `sendNow` is for a waiting message: the agent is told what it cut off.
+     */
+    async interrupt(tab, { sendNow = false } = {}) {
       if (!this._instanceId) return
       const target = tab || this.activeTab
       if (!target || target.startsWith("ch:")) return
@@ -3206,7 +3223,7 @@ const _chatStoreOptions = {
           // Unified routing: every session has a session_id (graph_id)
           // and creatures keyed by name. ``interruptCreature`` works
           // for both solo (1-creature graph) and multi-creature.
-          await terrariumAPI.interruptCreature(this._instanceGraphId, target)
+          await terrariumAPI.interruptCreature(this._instanceGraphId, target, { sendNow })
           if (generation === this._instanceGeneration) {
             await this._resyncHistory(target, { generation })
             // The frames of this interrupt can outdate the read above.
@@ -3366,21 +3383,11 @@ const _chatStoreOptions = {
         )
         return
       }
-      const normalized = normalizeMessageContent(contentParts)
       // Client-minted stable id so a message that gets buffered mid-turn
       // can be edited / cancelled by id (UXI-08a). The backend echoes it
       // as the pending id; the ``input_queued`` ack confirms the slot.
       const eventId = `c_${now}_${Math.random().toString(36).slice(2, 8)}`
-      const msg = {
-        id: "u_" + now,
-        role: "user",
-        content: normalized.content,
-        contentParts: normalized.contentParts,
-        rawContent: normalized.rawContent,
-        eventId,
-        _inputEchoPending: true,
-        timestamp: new Date(now).toISOString(),
-      }
+      const msg = { ...inputRow(contentParts, eventId, now), _inputEchoPending: true }
       const target = tab
       const payload = { type: "input", target, content: contentParts, event_id: eventId }
       const branchView = this.branchViewByTab[tab]
@@ -3408,6 +3415,12 @@ const _chatStoreOptions = {
       // indicator and interrupt button appear immediately on the
       // correct tab even before the first chunk arrives.
       this.processingByTab[target] = true
+    },
+
+    /** The queue row of a message that waits and that this page did not send. */
+    _waitingRow(tab, waiting) {
+      const row = inputRow(waiting.content, waiting.event_id, waiting.typed_at * 1000)
+      return { ...row, id: "u_" + waiting.event_id, queued: true, queuedTab: tab }
     },
 
     _removeUnacceptedInput(tab, eventId) {

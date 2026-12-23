@@ -11,7 +11,7 @@ import kohakuterrarium.terrarium.tools.status as _status_mod  # noqa: F401
 import kohakuterrarium.terrarium.tools.wire as _wire_mod  # noqa: F401
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.terrarium.spawn.budget import may_spawn
-from kohakuterrarium.terrarium.tools.context import engine_of
+from kohakuterrarium.terrarium.tools.context import engine_is_in_cluster, engine_of
 
 SPAWN_TOOL_NAME = "group_add_node"
 
@@ -56,7 +56,8 @@ def _offer_machines(agent: Any) -> bool:
         return False
     environment = getattr(agent, "environment", None)
     engine = engine_of(environment) if environment is not None else None
-    offered = getattr(engine, "_group_link", None) is not None
+    linked = getattr(engine, "_group_link", None) is not None
+    offered = linked and engine_is_in_cluster(engine)
     changed = tool.names_machines != offered
     tool.names_machines = offered
     return changed

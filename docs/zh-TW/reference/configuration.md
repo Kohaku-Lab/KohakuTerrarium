@@ -671,8 +671,7 @@ registrations:
 設定作用範圍是 **按執行節點 / config home** 的，不是按 recipe，也不是按
 生物。在一個 Laboratory 部署裡每個 worker 在它自己的 `KT_CONFIG_DIR`
 下有自己的 `drive-settings.yaml`，一次設定操作攜帶一個目標節點，好讓它
-路由到將執行這些 Drive 的 worker——絕不路由到 host 那個無 agent 的協調
-引擎。可用性是節點特定的，因為套件安裝是節點特定的。在 L4 多使用者模式裡
+路由到將執行這些 Drive 的機器；host 也是其中之一。可用性是節點特定的，因為套件安裝是節點特定的。在 L4 多使用者模式裡
 operator 策略預設共享；每個按使用者的引擎收到它的一份全新不可變解析，而它的
 Drive 記錄保持按使用者隔離。
 

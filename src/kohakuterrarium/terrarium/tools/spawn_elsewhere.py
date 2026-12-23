@@ -19,6 +19,7 @@ from kohakuterrarium.terrarium.child_model import (
     resolve_spawn_model,
     spawn_llm_args,
 )
+from kohakuterrarium.terrarium.tools.across import HOST_SILENT
 from kohakuterrarium.terrarium.tools.common import err, ok
 from kohakuterrarium.terrarium.tools.context import GroupContext
 from kohakuterrarium.terrarium.tools.inherit import (
@@ -27,8 +28,6 @@ from kohakuterrarium.terrarium.tools.inherit import (
     runs_plugin,
 )
 from kohakuterrarium.utils.limits import require_open
-
-HOST_SILENT = "The host cannot be asked now, so no creature was started."
 
 
 @dataclass(frozen=True)
@@ -76,6 +75,12 @@ async def spawn_elsewhere(
         **spawn_llm_args(choice, model),
         "plugins": _plugins_for(gctx.caller.agent, loaded, asked.pwd),
     }
+    if files := config.pop("files", None):
+        failed = await link.send_folder(
+            gctx.caller, asked.machine, config["folder"], files
+        )
+        if failed:
+            return err(failed)
     done = await link.spawn(gctx.caller, asked.machine, order)
     if done is None:
         return err(HOST_SILENT)
@@ -138,4 +143,4 @@ def _plugins_for(agent: Any, config: AgentConfig, pwd: str) -> dict[str, Any]:
     return dict(options)
 
 
-__all__ = ["HOST_SILENT", "SpawnAsked", "packed_config", "spawn_elsewhere"]
+__all__ = ["SpawnAsked", "packed_config", "spawn_elsewhere"]

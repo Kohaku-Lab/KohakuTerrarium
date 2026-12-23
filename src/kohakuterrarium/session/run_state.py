@@ -166,7 +166,8 @@ def saved_stop_reason(row: Mapping[str, Any]) -> str | None:
     """
     lifecycle = row.get("lifecycle") or {}
     reason = stop_reason(lifecycle)
-    if reason != STOP_CRASH or not lifecycle.get("live") or not row.get("node_id"):
+    of_worker = row.get("node_id") not in (None, "", "_host")
+    if reason != STOP_CRASH or not lifecycle.get("live") or not of_worker:
         return reason
     return STOP_USER if row.get("status") == "completed" else STOP_AWAY
 

@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Any
 
 from kohakuterrarium.api.auth.db import open_connection
-from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.open_sockets import open_sockets
 from kohakuterrarium.api.auth.users import list_users
@@ -61,9 +61,9 @@ class AccountChanges:
             self._known.pop(user_id, None)
         else:
             self._known[user_id] = _rights(user)
-            pool: EnginePool | None = getattr(self._app.state, "engine_pool", None)
-            if pool is not None and pool.peek(user_id) is not None:
-                pool.get_or_create(
+            scopes: Scopes | None = getattr(self._app.state, "scopes", None)
+            if scopes is not None and scopes.peek(user_id) is not None:
+                scopes.get_or_create(
                     user_id, is_admin=user.role == "admin", limited=user.limited
                 )
         open_sockets(self._app).end(user_id)

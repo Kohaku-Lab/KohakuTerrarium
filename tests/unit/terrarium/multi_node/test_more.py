@@ -3,8 +3,7 @@
 
 Reuses :class:`_FakeService` from the sibling ``test_multi_node_service``
 module by constructing the service via ``__new__`` and substituting
-fake *worker* services for ``_remotes``.  The lab-host runs no agents —
-there is no host-local service.
+fake *worker* services for ``_remotes``.
 """
 
 import asyncio
@@ -25,6 +24,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 # Re-import fakes from the sibling test module.
 from tests.unit.terrarium.multi_node.test_service import (
     _FakeService,
+    _give_adapter,
     _info,
     _make_service,
 )
@@ -340,8 +340,7 @@ class TestRoutingDelegates:
         assert delta.kind == "nothing"
 
     async def test_shutdown_leaves_the_workers_alone(self):
-        # The host runs no agent engine — shutdown() only stops sending and
-        # never reaches into workers (separate-process lifecycles).
+        # Workers end with the process they run in.
         svc = _make_service(remote_specs={"w1": []})
         await svc.shutdown()
         assert ("shutdown",) not in svc._remotes["w1"].calls
@@ -612,16 +611,16 @@ class TestCrossSubBookkeeping:
 
 
 class TestLocalBroadcastAdapter:
-    async def test_no_coordination_engine_returns_none(self):
-        # No coordination engine wired → no broadcast adapter.
+    async def test_without_an_engine_there_is_none(self):
+
         svc = _make_service()
-        assert svc._coordination_engine is None
+        assert svc.local is None
         out = await local_broadcast_adapter(svc)
         assert out is None
 
-    async def test_returns_adapter_from_coordination_engine(self):
+    async def test_returns_the_adapter_of_the_engine_here(self):
         svc = _make_service()
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter="adapter")
+        _give_adapter(svc, "adapter")
         out = await local_broadcast_adapter(svc)
         assert out == "adapter"
 
@@ -668,7 +667,7 @@ class TestCrossNodeChannelReplication:
             async def proxy_subscribe(self, **kw):
                 proxy_calls.append(kw)
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "listen")
 
@@ -710,7 +709,7 @@ class TestCrossNodeChannelReplication:
             async def proxy_subscribe(self, **kw):
                 proxy_calls.append(kw)
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "listen")
 
@@ -735,7 +734,7 @@ class TestCrossNodeChannelReplication:
         svc = _make_service()
         svc._remotes = {"w2": w2}
         svc._home = {"b": "w2"}
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=object())
+        _give_adapter(svc, object())
 
         await svc.wire_creature("g_b", "b", "ghost", "listen")
 
@@ -773,7 +772,7 @@ class TestCrossNodeChannelReplication:
             async def proxy_subscribe(self, **kw):
                 proxy_calls.append(kw)
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "send")
 
@@ -964,10 +963,8 @@ class TestClusterGraphSnapshot:
         svc = _make_service()
         svc._remotes = {"w1": w1, "w2": w2}
         svc._home = {"a": "w1", "b": "w2"}
-        svc._coordination_engine = SimpleNamespace(
-            _broadcast_adapter=SimpleNamespace(
-                proxy_subscribe=AsyncMock(return_value=None)
-            )
+        _give_adapter(
+            svc, SimpleNamespace(proxy_subscribe=AsyncMock(return_value=None))
         )
 
         # Frontend passes the cluster's primary graph_id ("g_a") —
@@ -1004,7 +1001,7 @@ class TestClusterGraphSnapshot:
             async def proxy_subscribe(self, **kw):
                 return None
 
-        svc._coordination_engine = SimpleNamespace(_broadcast_adapter=_FakeBcast())
+        _give_adapter(svc, _FakeBcast())
 
         await svc.wire_creature("g_b", "b", "my_channel", "listen")
 

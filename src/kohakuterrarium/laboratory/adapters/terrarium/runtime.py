@@ -548,7 +548,8 @@ class TerrariumRuntimeAdapter:
             case "interrupt":
                 cid = msg.body["creature_id"]
                 self._require_hosted(cid)
-                await service.interrupt(cid)
+                send_now = bool(msg.body.get("send_now"))
+                await service.interrupt(cid, send_now=send_now)
                 return {}
 
             case "list_jobs":

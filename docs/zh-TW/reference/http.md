@@ -173,9 +173,9 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 移除一隻生物。Response：`{"status": "removed"}`。
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-打斷生物當前的 `agent.process()`，但不終止生物本身。Response：`{"status": "interrupted", "creature": <name>}`。
+打斷生物目前的回合，但不終止生物本身。可選 body：`{"send_now": true}` 表示這個回合為使用者的訊息讓路，模型會得知哪些請求被打斷；不帶它時只是停止回合。Response：`{"status": "interrupted"}`。
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -516,9 +516,9 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 #### `GET` / `PUT /api/sessions/{session_id}/creatures/{creature_id}/memory`
 
-生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；保留的筆記還可能是 `creature:<name>`，檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記：`{"kind": "project" | "creature" | "folder", "name"}`，不能保留時為 `null`。
+生物記憶裡的筆記，新的在前：`{"notes": [{"name", "text", "where", "by", "at", "change_id", "secret", "after_web"}]}`。`by` 是 `creature`、`user`，或舊工作階段留下的 `earlier`；團隊與保留的筆記還可能是 `creature:<name>`，保留的檔案被手動編輯過則是 `outside`；`secret` 是 `masked`（金鑰已被遮住）或 `maybe`（文字裡可能有密碼），`after_web` 表示寫下它之前讀過網路內容。`where` 是 `session`、`team` 或 `kept`。筆記之外，`kept` 說明誰共用保留的筆記、放在哪個資料夾：`{"kind": "project" | "creature" | "folder", "name", "path"}`，不能保留時為 `null`；`team` 為 true 表示 graph 裡有其他生物會看到團隊筆記。
 
-`PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
+`PUT` 接受 `{"name", "text", "base", "where"}` 並回傳筆記；工作階段的筆記以 `"where": "team"` 或 `"kept"` 儲存就會移過去；`text: null` 刪除該筆記。帶上 `base`（你編輯的那一版的 `change_id`，新筆記用 `""`）時，若筆記在那之後改過就不動它，並放在 `conflict` 回傳；不帶則一律儲存。不能用的名字回 400。`GET` / `PATCH .../scratchpad` 仍以 `{key: value}` 的形式可用。
 
 #### 由誰建立，以及生成上限
 
@@ -623,7 +623,7 @@ job 不存在時回傳 404。
 
 ## Gem
 
-呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401；laboratory host 回答 409。
+呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401。
 
 | Method + path | 用途 |
 |---|---|

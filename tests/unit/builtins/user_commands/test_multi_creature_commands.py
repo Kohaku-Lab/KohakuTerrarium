@@ -23,6 +23,7 @@ from kohakuterrarium.core.memory.kept.notes import KeptHost, KeptNotes
 from kohakuterrarium.core.memory.model import CREATURE, USER
 from kohakuterrarium.core.session import Session
 from kohakuterrarium.modules.user_command.base import UserCommandContext
+from tests.helpers.team import join_team
 
 
 class _FakeCreature:
@@ -295,6 +296,27 @@ class TestMemory:
         await run("delete plan")
         assert (await run("delete plan")).output == "Deleted kept note 'plan'"
         assert (await run("")).output == "The memory is empty"
+
+    @pytest.mark.asyncio
+    async def test_the_user_shares_a_note_with_the_team(self):
+        c = _FakeCreature(creature_id="c1", name="alice")
+        agent, command = c.agent, MemoryCommand()
+        agent.session = Session(key="memory")
+        agent.scratchpad = agent.session.scratchpad
+        agent.config = SimpleNamespace(name="alice")
+
+        async def run(text):
+            return await command.execute(text, _ctx(agent=agent))
+
+        agent.scratchpad.notes.write("plan", "one", CREATURE)
+        assert "memory of this creature is off" in (await run("share plan")).error
+        assert agent.scratchpad.notes.get("plan").text == "one"
+        team = join_team(agent, agent.scratchpad.notes)
+        assert "every creature of the graph has it" in (await run("share plan")).output
+        assert (await run("")).output == "## plan (team, you)\none"
+        assert (await run("clear")).output == "Deleted 0 notes; 1 team notes stay"
+        assert (await run("delete plan")).output == "Deleted team note 'plan'"
+        assert team.current() == {}
 
     def test_the_former_names_still_reach_it(self):
         for name in ("memory", "scratchpad", "pad"):

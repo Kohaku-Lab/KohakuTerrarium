@@ -22,12 +22,11 @@ class Limits:
     """The limits of one account's creatures, shared by all of them.
 
     :meth:`follow` and :meth:`forget` change the folders for the creatures that run
-    already. ``principal`` names the account to the host that knows it.
+    already.
     """
 
-    def __init__(self, folders: Callable[[], FolderScope], principal: str = "") -> None:
+    def __init__(self, folders: Callable[[], FolderScope]) -> None:
         self._folders = folders
-        self.principal = principal
         self._scope: FolderScope | None = None
 
     @property

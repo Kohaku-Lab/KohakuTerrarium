@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.tools.common import serialize_channel_history
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     engine_is_in_cluster,
+    waiting_messages,
 )
 from kohakuterrarium.terrarium.tools.permission import readable_channels
 from kohakuterrarium.terrarium.tools.status_text import render_group_status
@@ -90,6 +91,7 @@ class GroupStatusTool(GroupTool):
             "team": _room_of_whole(gctx, group.parts),
             "max_creatures": graph.max_creatures,
             "outside": group_hooks.outside_names(engine),
+            "waiting": waiting_messages(engine, gctx.caller.creature_id),
         }
 
         if include_spawnable:

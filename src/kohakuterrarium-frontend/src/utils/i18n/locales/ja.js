@@ -1276,6 +1276,7 @@ export default {
   "studio.creature.detail.remove": "削除",
   "studio.creature.detail.wired": "組み込み済み",
 
+  "studio.creature.validation.warnings": ({ count }) => `効果のない設定が ${count} 件あります`,
   "studio.creature.validation.title": ({ count }) =>
     `${count} 件の検証エラー — 保存前に修正してください`,
 

@@ -101,7 +101,7 @@ def received(type_: str, body: Mapping[str, Any]) -> Iterator[str]:
     # What the host put there for this request: a recipe, or a creature's folder.
     sent = [Path(body["recipe_path"]).parent] if body.get("recipe_path") else []
     sent += [Path(body["deployed"])] if body.get("deployed") else []
-    limits = Limits(lambda: folders.scope(readable=sent), caller.principal)
+    limits = Limits(lambda: folders.scope(readable=sent))
     with acting_as(lambda: caller, limits):
         yield unlimited_type(type_)
 

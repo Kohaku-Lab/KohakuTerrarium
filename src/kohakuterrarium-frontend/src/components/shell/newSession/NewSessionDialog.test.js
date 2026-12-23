@@ -4,7 +4,6 @@ import { createPinia, setActivePinia } from "pinia"
 
 const createSession = vi.hoisted(() => vi.fn())
 const openTab = vi.hoisted(() => vi.fn())
-const cluster = vi.hoisted(() => ({ isCluster: false }))
 
 vi.mock("@/utils/api", () => ({
   configAPI: {
@@ -16,7 +15,6 @@ vi.mock("@/utils/api", () => ({
   settingsAPI: { getUIPrefs: vi.fn(), updateUIPrefs: vi.fn().mockResolvedValue({ values: {} }) },
 }))
 vi.mock("@/stores/tabs", () => ({ useTabsStore: () => ({ createSession, openTab }) }))
-vi.mock("@/stores/cluster", () => ({ useClusterStore: () => cluster }))
 vi.mock("@/utils/i18n", () => ({ useI18n: () => ({ t: (k) => k }) }))
 vi.mock("@/utils/randomName", () => ({ randomNameFor: (kind) => `random-${kind}` }))
 vi.mock("@/components/common/DirectoryPickerDialog.vue", () => ({
@@ -60,7 +58,6 @@ beforeEach(() => {
   localStorage.clear()
   _resetUIPrefsForTests()
   setActivePinia(createPinia())
-  cluster.isCluster = false
   configAPI.getServerInfo.mockReset().mockResolvedValue({ cwd: "/host" })
   configAPI.listCreatures.mockReset().mockResolvedValue([row("general")])
   configAPI.listTerrariums.mockReset().mockResolvedValue([row("swe_team", "terrariums")])
@@ -421,17 +418,12 @@ describe("NewSessionDialog: last working directory", () => {
 })
 
 describe("NewSessionDialog: terrarium", () => {
-  it("starts a recipe, and in a cluster only on a worker", async () => {
-    cluster.isCluster = true
+  it("starts a recipe on this server or on a worker", async () => {
     const w = mount(NewSessionDialog, { props: { mode: "terrarium" }, attachTo: document.body })
     await flushPromises()
     expect(configAPI.listTerrariums).toHaveBeenCalled()
     await w.find('[data-test="add-config-swe_team"]').trigger("click")
-    expect(submit(w).element.disabled).toBe(true)
-    await w.find('[data-testid="site"]').setValue("_host")
-    await flushPromises()
-    await w.find('[data-test="add-config-swe_team"]').trigger("click")
-    expect(submit(w).element.disabled).toBe(true)
+    expect(submit(w).element.disabled).toBe(false)
     await w.find('[data-testid="site"]').setValue("worker-1")
     await flushPromises()
     await w.find('[data-test="add-config-swe_team"]').trigger("click")

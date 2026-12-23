@@ -54,23 +54,6 @@ class TestNowIso:
         assert delta < 5
 
 
-# ── _session_dir ───────────────────────────────────────────────
-
-
-class TestSessionDir:
-    def test_default(self, monkeypatch):
-        # Verify the HOME-derived fallback: clear BOTH env vars (the
-        # autouse fixture sets ``KT_CONFIG_DIR`` to a tmp).
-        monkeypatch.delenv("KT_SESSION_DIR", raising=False)
-        monkeypatch.delenv("KT_CONFIG_DIR", raising=False)
-        expected = str(Path.home() / ".kohakuterrarium" / "sessions")
-        assert lifecycle._session_dir() == expected
-
-    def test_env_override(self, monkeypatch):
-        monkeypatch.setenv("KT_SESSION_DIR", "/custom")
-        assert lifecycle._session_dir() == "/custom"
-
-
 # get_session_meta / get_session_store / list_session_stores moved to
 # ``studio/sessions/registry.py`` — covered by test_session_registry.py.
 

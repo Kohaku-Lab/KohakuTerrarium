@@ -18,7 +18,7 @@ def test_sessions_of_one_project_share_and_other_projects_do_not(tmp_path):
     place = place_of(_agent(), one)
     assert place.path.parent == config_dir() / "memory" / "projects"
     assert (place.to_dict(), place.about) == (
-        {"kind": "project", "name": "one"},
+        {"kind": "project", "name": "one", "path": str(place.path)},
         str(one),
     )
     assert place_of(_agent("project", name="bob"), one).path == place.path
@@ -34,7 +34,11 @@ def test_every_account_has_its_own(tmp_path):
 def test_a_creature_shares_with_itself_in_every_project(tmp_path):
     agent = _agent("creature", name="Ada / 龍", agent_path=tmp_path / "ada")
     place = place_of(agent, tmp_path / "one")
-    assert place.to_dict() == {"kind": "creature", "name": "Ada / 龍"}
+    assert place.to_dict() == {
+        "kind": "creature",
+        "name": "Ada / 龍",
+        "path": str(place.path),
+    }
     assert place_of(agent, tmp_path / "two") == place
     other = _agent("creature", name="Ada / 龍", agent_path=tmp_path / "copy")
     assert place_of(other, tmp_path / "one").path != place.path
@@ -46,7 +50,11 @@ def test_a_path_starts_at_the_creature_and_a_closed_one_is_not_used(
     agent = _agent("./memory", agent_path=tmp_path / "ada")
     place = place_of(agent, tmp_path)
     assert place.path == tmp_path / "ada" / "memory"
-    assert place.to_dict() == {"kind": "folder", "name": "memory"}
+    assert place.to_dict() == {
+        "kind": "folder",
+        "name": "memory",
+        "path": str(place.path),
+    }
     limits = SimpleNamespace(refusal=lambda path, access: "closed")
     monkeypatch.setattr(module, "limits_of", lambda agent: limits)
     assert place_of(agent, tmp_path).kind == "project"

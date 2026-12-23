@@ -7,17 +7,21 @@ installation without a separate error path.
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 
 from kohakuterrarium import __version__
+from kohakuterrarium.api.routes.lab_clients import workers_service
 from kohakuterrarium.laboratory._internal.protocol import LAB_PROTOCOL_VERSION
+from kohakuterrarium.terrarium.multi_node.record import record_of
 
 router = APIRouter()
 
 
 @router.get("/status")
-async def lab_status(request: Request) -> dict[str, Any]:
-    """Return lab mode, bind address, and the host's tracked client roster.
+async def lab_status(
+    request: Request, service: Any = Depends(workers_service)
+) -> dict[str, Any]:
+    """Return lab mode, bind address, and the workers of the caller or ``account``.
 
     The host and each client come with ``lab_version``, which decides whether they
     fit, and ``kt_version``, which may differ. A client's ``private`` is False when
@@ -29,50 +33,35 @@ async def lab_status(request: Request) -> dict[str, Any]:
     The route performs no worker round trips, so it is safe for frequent
     deployment-dashboard polling.
     """
-    app = request.app
-    lab_mode = getattr(app.state, "lab_mode", "standalone")
+    state = request.app.state
+    lab_mode = getattr(state, "lab_mode", "standalone")
     out: dict[str, Any] = {
         "mode": lab_mode,
-        "lab_bind": (
-            getattr(app.state, "lab_bind", None) if lab_mode != "standalone" else None
-        ),
+        "lab_bind": state.lab_bind if lab_mode != "standalone" else None,
         "lab_version": LAB_PROTOCOL_VERSION,
         "kt_version": __version__,
         "clients": [],
         "away": [],
     }
-    record = getattr(app.state, "lab_record", None)
-    if record is not None:
-        out["away"] = record.absent_workers()
-    host_engine = getattr(app.state, "lab_host_engine", None)
-    if host_engine is None:
+    if lab_mode != "lab-host":
         return out
-
-    # Prefer membership metadata for connection timestamps, but retain the
-    # legacy alive-client surface when that registry is unavailable.
-    membership = getattr(host_engine, "membership", None)
-    roster: dict[str, dict[str, Any]] = {}
-    if membership is not None and hasattr(membership, "roster"):
-        try:
-            for node_id, info in membership.roster().items():
-                roster[node_id] = {
-                    "node_id": node_id,
-                    "connected_at": getattr(info, "connected_at", None),
-                    "last_seen": getattr(info, "last_seen", None),
-                }
-        except Exception:
-            pass
-    else:
-        for node_id in host_engine.alive_clients():
-            roster[node_id] = {"node_id": node_id}
-
-    if hasattr(host_engine, "client_versions"):
-        for node_id, row in roster.items():
-            row["lab_version"], row["kt_version"] = host_engine.client_versions(node_id)
-        readable = host_engine.unencrypted_clients()
-        for node_id, row in roster.items():
-            row["private"] = node_id not in readable
-    out["clients"] = list(roster.values())
-    out["away"] = [one for one in out["away"] if one["node_id"] not in roster]
-    out["client_count"] = len(roster)
+    host = service.host
+    readable = host.unencrypted_clients()
+    for node_id in sorted(host.alive_clients()):
+        lab_version, kt_version = host.client_versions(node_id)
+        out["clients"].append(
+            {
+                "node_id": node_id,
+                "lab_version": lab_version,
+                "kt_version": kt_version,
+                "private": node_id not in readable,
+            }
+        )
+    connected = {row["node_id"] for row in out["clients"]}
+    out["away"] = [
+        one
+        for one in record_of(service).absent_workers()
+        if one["node_id"] not in connected
+    ]
+    out["client_count"] = len(connected)
     return out

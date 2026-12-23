@@ -23,7 +23,7 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.engine_pool import EnginePool
+from kohakuterrarium.api.auth.scopes import Scopes
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import get_service, set_service
 
@@ -32,7 +32,7 @@ _TEST_ROUNDS = 4
 
 @pytest.fixture
 def app(tmp_path, monkeypatch) -> FastAPI:
-    """A tiny app with engine_pool + a fake engine-handing route.
+    """A tiny app with scopes + a fake engine-handing route.
 
     The route just hands back ``service is not None`` — what we're
     testing is whether the dependency runs to completion (200) or
@@ -48,7 +48,7 @@ def app(tmp_path, monkeypatch) -> FastAPI:
     # NOTE: capabilities/login routes mount on the auth router; this
     # test app only exposes a dummy engine-handing route to isolate
     # the dependency-chain behaviour.
-    app.state.engine_pool = EnginePool(max_active=4)
+    app.state.scopes = Scopes(max_active=4)
     app.state.auth_config = AuthConfig(
         multi_user="required", bcrypt_rounds=_TEST_ROUNDS
     )
@@ -130,7 +130,7 @@ class TestRequiredModePerUserEngine:
                 json={"username": "bob", "password": "x"},
             )
             client_b.get("/api/dummy-engine-route")
-        live = set(app.state.engine_pool.live_user_ids())
+        live = set(app.state.scopes.live_user_ids())
         # Both users should have pooled engines; no anonymous slot.
         assert None not in live
         assert len(live) == 2

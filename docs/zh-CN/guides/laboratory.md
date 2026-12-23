@@ -49,15 +49,14 @@ kt serve start --mode lab-host \
 旗标：
 
 - `--mode lab-host`：在普通 web 栈之外，还接受工作节点连
-  接。主机在 lab-host 模式下 **默认不运行任何生物**；每一次
-  生成必须指定工作节点（否则 fallback 到仅 recipe 的
-  coordination engine）。
+  接。生物照常在主机上运行，除非你为它选择一个工作节点。
 - `--lab-bind host:port`：工作节点连过来的 WebSocket
   endpoint。请使用工作节点能访问到的 bind 地址；生产环境请
   放在带 TLS 卸载的 nginx / Cloudflare 后面。
 - `--lab-token`：共享密钥。每个工作节点在 Hello 握手中出示
   这个；token 不匹配会被拒绝。未指定时主机会自己生成一个，保存在
-  `<KT_CONFIG_DIR>/host-token`，并显示工作节点加入所用的命令。
+  `<KT_CONFIG_DIR>/host-token`，并显示工作节点加入所用的命令。启用用户账户时，
+  每个账户有自己的工作节点，见[账户的工作节点](authentication.md#第-4-层用户账户)。
 - `--home-dir`：重新指定 `KT_CONFIG_DIR`。API key、OAuth
   token、LLM profile、MCP server、session 全部存在这里。省略
   时默认为 `~/.kohakuterrarium`。
@@ -152,7 +151,7 @@ Codex 登录以 access token 的形式借出，不含 refresh token；过期后�
 重新借出。若要让工作节点不依赖主机，请在工作节点上登录 Codex。
 
 工作节点只能向主机请求运行生物所需的内容，对其他工作节点只能收发频道
-消息。
+消息。工作节点上的生物可以请主机在另一个工作节点上启动孩子，但不能在主机本身启动。
 
 ## 在工作节点上生成生物
 
@@ -170,8 +169,7 @@ POST /api/sessions/active/creature
 }
 ```
 
-（在 lab-host 模式下，`start_creature` 要求 `on_node`：
-在主机上生成会被拒绝，因为主机不运行 Agent。）
+不带 `on_node` 或写 `_host` 时，生物在主机上运行。
 
 ### 从 HTTP API
 
@@ -213,78 +211,48 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
     return {"creature_id": info.creature_id}
 ```
 
-lab-host 模式下注入的 `service` 是正在运行的
-`MultiNodeTerrariumService`。**你不能在 module load 时就调用
-`get_service()`**：它是一个 dependency provider，结果取决
-于 API 启动路径（`api/app.py` 的 startup hook 仅当传入
-`--mode lab-host` 时才会调用 `set_service(...)`）。
+注入的 `service` 是发出请求的账户的 `MultiNodeTerrariumService`；
+没有账户的服务器只有一个。每种模式下都是同一个类，没有工作节点连接时
+`connected_nodes()` 为空。**你不能在 module load 时就调用
+`get_service()`**：它是一个 dependency provider，需要一个请求。
 
 #### B) 你正在**把 lab-host 嵌入**自己的 Python 程序
 
 如果你写的是一个 daemon / Python 入口点，想直接驱动一个多节
-点集群（不走 FastAPI），就像 `api/app.py` 启动时那样自己把
-host + service 搭起来：
+点集群（不走 FastAPI），就像服务器那样，自己搭起主机的节点和
+工作节点连接的地址：
 
 ```python
 import asyncio
 
-from kohakuterrarium.laboratory._internal.host import HostEngine
+from kohakuterrarium.api.node import make_node
+from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
-from kohakuterrarium.laboratory.config import HostConfig
-from kohakuterrarium.laboratory.adapters import (
-    StudioCatalogAdapter,
-    StudioIdentityAdapter,
-    TerrariumBroadcastAdapter,
-    TerrariumOutputWireAdapter,
-)
-from kohakuterrarium.session.sync import SessionMirrorWriter
-from kohakuterrarium.terrarium import (
-    MultiNodeTerrariumService,
-    Terrarium,
-)
 from kohakuterrarium.utils.config_dir import config_dir
+
+TOKEN = "shared-secret"
 
 
 async def main():
-    # 1. Lab 传输：接受 worker 的 WebSocket 连接。
-    host = HostEngine(
-        HostConfig(
-            bind_host="0.0.0.0",
-            bind_port=8100,
-            token="shared-secret",
-            heartbeat_timeout_seconds=30.0,
-        ),
-        WebSocketTransport(),
-    )
-    await host.start()
+    # 1. 这台电脑的节点：它的引擎、你的 app 使用的 service、工作
+    #    节点向它请求的内容，以及工作节点会话的副本。
+    node = make_node(config_dir() / "sessions")
+    service = node.service
 
-    # 2. 协调引擎：一个裸的 Terrarium，承载跨节点的通道对象，
-    #    以及（可选地）由 recipe 生成的生物。Worker 才是真正做
-    #    Agent 工作的一方；这个引擎永远不会对绑定 worker 的
-    #    spawn 收到 add_creature。
-    coord = Terrarium(session_dir=str(config_dir() / "sessions"))
+    # 2. 工作节点连接的地址。这个函数由 token 给出它所属的主机；
+    #    有账户的服务器每个账户一个节点。
+    async def host_of(token: str):
+        return await node.open() if token == TOKEN else None
 
-    # 3. Studio / 你的 app 消费的 Protocol 面。
-    service = MultiNodeTerrariumService(host=host, coordination_engine=coord)
+    door = Door(WebSocketTransport(), host_of)
+    await door.open("0.0.0.0", 8100)
 
-    # 4. Worker 会查询的主机侧 adapter（identity、catalog、跨节
-    #    点 broadcast / output-wire forwarder、吸纳 worker session
-    #    事件同步的 session mirror writer）。
-    StudioIdentityAdapter(host)
-    StudioCatalogAdapter(host, is_host=True)
-    TerrariumBroadcastAdapter(coord, host)
-    TerrariumOutputWireAdapter(coord, host)
-    SessionMirrorWriter(host, config_dir() / "sessions" / "mirror")
-
-    # 5. 等待至少一个 worker 连上来（worker 在 Hello/Welcome
-    #    握手中会自己注册）。
+    # 3. 等待至少一个工作节点连上来。
     while not list(service.connected_nodes()):
         await asyncio.sleep(0.5)
     print("connected nodes:", list(service.connected_nodes()))
 
-    # 6. 现在 spawn。``on_node`` **必须**指向一个已连接的
-    #    worker；在 lab-host 模式下 start_creature 拒绝在主机
-    #    上 spawn（协调引擎仅供 recipe 使用）。
+    # 4. 在工作节点上 spawn。不带 ``on_node`` 时生物在这里运行。
     info = await service.add_creature(
         "/abs/path/to/creature/on/worker/disk",
         on_node="worker-gpu-1",
@@ -292,11 +260,12 @@ async def main():
     )
     print(info.creature_id, info.graph_id, info.home_node)
 
-    # 7. 通过 Protocol 驱动 chat。
+    # 5. 通过 Protocol 驱动 chat。
     async for token in service.chat(info.creature_id, "hello"):
         print(token, end="", flush=True)
 
-    await host.stop()
+    await door.close()
+    await node.stop()
 
 
 asyncio.run(main())
@@ -313,7 +282,7 @@ from pathlib import Path
 from kohakuterrarium.studio.deploy import deploy_creature_to_node
 
 target_path = await deploy_creature_to_node(
-    host,                # 来自第 1 步的 HostEngine
+    node.laboratory,     # 来自第 1 步的节点
     node_id="worker-gpu-1",
     src=Path("/home/user/creatures/researcher"),
 )
@@ -392,6 +361,11 @@ POST /api/sessions/{primary_sid}/resume
 `cluster_members` meta 自动发现成员；它在 `stop_session`
 时保存，因此集群拓扑能在彻底重启后仍然保留。
 
+已经在运行的 session，不论在主机还是工作节点上，都不会再 resume 一次：响应就是
+正在运行的那个 session，带有 `"already_running": true`，`on_node` 是它所在的机器，
+不论请求指定了哪台机器或哪个文件夹。团队中仍在运行的成员保持原样，其他成员会加入
+它们。
+
 > Resume 要求每个被指名的工作节点都已连接。如果某个掉线了，
 > 你会得到 `404 not a connected lab node`；重新连接工作节点
 > 后重试，或指定另一个工作节点。
@@ -428,14 +402,16 @@ attach session store。之后的事件像往常一样流回主机镜像。
 
 - 它的生物、生物的 id 和 session 仍然属于它。其他工作节点报出同样
   的名字会被忽略，新的生物会拿到别的 id。
-- 跨到它的团队，在它回来后立刻又是一个团队。
+- 跨到它的团队，在它回来后立刻又是一个团队。如果它的进程重新启动过，等你恢复
+  在那里运行的 session 之后，团队就会恢复。
 - 期间记录的内容会补送到主机的镜像。
 - `group_status` 仍然列出它的生物：按最后已知的状态，并附上它离线的时间。其他组工具
   不会做需要它的变更，并会说明原因。
 - 发给它的生物的频道消息、`group_send` 消息和接线输出会在发送方的机器上等待，
-  等它回来后按顺序送达，每条只送一次。一小时后放弃，并告诉发送消息的生物。发
-  送方的进程结束时，还在等待的消息会丢失。你自己发送时，会有一条提示列出
-  没有确认收到的机器。
+  等它回来后按顺序送达，每条只送一次。等待没有时间限制，
+  消息保存在磁盘上，发送方的机器重启也不会丢失；重启之后，直接消息和接线输出在
+  发送方的 session 恢复后继续送出。如果接收方已被移除或不再监听，会告诉发送方。
+  `group_status` 会让生物看到它有几条消息在等待、发给谁。
 - 已保存的 session 列表把在那里运行的标为 `机器不在线`。工作节点回来后
   会恢复为运行中；如果它的进程是被强制结束的，则显示为中断。
 
@@ -448,7 +424,8 @@ answer" 结束。工作节点发来的任何内容都算动静，所以慢速线
 消息正在等待；等工作节点恢复回应或重新加入后，消息会按顺序送达，而且只送一次，
 就算你已经关掉页面也一样。工作节点离线时，聊天页面把它的生物标为 `不在线`，
 你的消息显示在输入框上方，可以取回。如果 session 改在另一个工作节点上继续，
-消息会送到那里。消息在主机上最多等待一小时，主机的进程结束时会丢失。
+消息会送到那里。消息会在主机上一直等待，主机重启也不会丢失，聊天页面会显示从何时开始等待。
+消息发出时使用你的账号当时拥有的权限；删除 session 时，等待中的消息也会一并删除。
 如果工作节点的 KohakuTerrarium 版本较旧，卡住时还没送达的内容会丢失。
 
 你不必等它：把它的 session 在另一个已连接的工作节点上 resume 即可。
@@ -458,7 +435,8 @@ answer" 结束。工作节点发来的任何内容都算动静，所以慢速线
 像其他 session 一样打开和 resume。两份不会合并。
 
 主机重启后就不再记得这些。工作节点重新连接时，主机会向它询问正在运行的
-session，所以它们会带着原来的名称回到列表里。保存的 session 仍然写着它属于哪个工作节
+session，以及它们和其他机器共用的频道，所以它们会带着原来的名称回到列表里，也回到
+原来的团队。主机自己的 session 在 resume 之后会重新加入团队。保存的 session 仍然写着它属于哪个工作节
 点，所以有两份同时在运行时，另一份会停下，并且一定会存成独立的
 session。
 
@@ -530,7 +508,7 @@ WARNING 级别记录在工作节点侧，不会出现在主机的 log 里。
 
 | 现象 | 可能原因 |
 |------|----------|
-| 生成时 `"on_node" is required` | 你处于 lab-host 模式但尝试在主机上生成。请选择已连接的工作节点；所选 recipe 会完整运行在该节点上，不会自动拆分到多个节点。 |
+| 生物运行在主机而不是工作节点上 | 请求没有带 `on_node`。请选择该工作节点；recipe 会完整运行在所选的机器上，不会自动拆分到多台机器。 |
 | 工作节点连上后立刻断开 | Token 不匹配。Hello/Welcome 握手会在 INFO 级别记录拒绝。 |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 镜像文件早于 1.5.x 的 meta-sync 顺序。请重新生成该生物，并从新文件 resume。 |
 | Codex `re-login due to process mismatch` 错误 | 工作节点自己的 Codex 登录已在别处更新。请通过 Settings → Providers（把 Manage on: 设为该工作节点）**在工作节点上** 登录 Codex。 |

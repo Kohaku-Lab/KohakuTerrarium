@@ -228,9 +228,7 @@ async def rename_agent(
     service: TerrariumService = Depends(get_service),
 ):
     try:
-        return await asyncio.to_thread(
-            lifecycle.rename_creature, service, creature_id, req.name
-        )
+        return await lifecycle.rename_creature(service, creature_id, req.name)
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except ValueError as e:
@@ -244,9 +242,7 @@ async def rename_terrarium(
     service: TerrariumService = Depends(get_service),
 ):
     try:
-        sess = await asyncio.to_thread(
-            lifecycle.rename_session, service, session_id, req.name
-        )
+        sess = await lifecycle.rename_session(service, session_id, req.name)
         return {"session_id": sess.session_id, "name": sess.name}
     except KeyError:
         raise HTTPException(404, f"session {session_id!r} not found")
@@ -262,9 +258,7 @@ async def rename_session_creature(
     service: TerrariumService = Depends(get_service),
 ):
     try:
-        return await asyncio.to_thread(
-            lifecycle.rename_creature, service, creature_id, req.name
-        )
+        return await lifecycle.rename_creature(service, creature_id, req.name)
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except ValueError as e:

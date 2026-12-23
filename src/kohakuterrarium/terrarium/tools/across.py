@@ -8,9 +8,10 @@ from kohakuterrarium.terrarium.graph.part import graph_part
 from kohakuterrarium.terrarium.tools.context import GroupContext, machine_links
 
 HOST_MACHINE = "_host"
+HOST_SILENT = "The host cannot be asked now, so no creature was started."
 HELD_NOTE = (
-    "The machine is away or cannot be reached. The message is delivered when it is "
-    "back; you are told if it is given up."
+    "The machine is away or cannot be reached. The message waits until it is back; "
+    "you are told if the receiver is gone by then."
 )
 
 
@@ -58,6 +59,9 @@ class GroupLink(Protocol):
     async def send(self, caller: Any, to: str, message: Any) -> SentDirect:
         """Send ``message`` of ``caller`` to a creature on another machine."""
 
+    def waiting_of(self, creature_id: str) -> list[str]:
+        """Where the messages of a creature wait to go, one entry for each."""
+
     async def act(
         self, caller: Any, tool: str, args: dict[str, Any]
     ) -> ToolResult | None:
@@ -81,6 +85,11 @@ class GroupLink(Protocol):
 
     async def release(self, ticket: str) -> None:
         """Give a place back once the child runs or was not started."""
+
+    async def send_folder(
+        self, caller: Any, to: str, folder: str, files: dict[str, Any]
+    ) -> str:
+        """Bring the config folder of a child to the machine ``to``; why not, or empty."""
 
     async def spawn(
         self, caller: Any, to: str, order: dict[str, Any]
@@ -139,6 +148,7 @@ def _marked(part: dict[str, Any]) -> dict[str, Any]:
 __all__ = [
     "DrivesElsewhere",
     "GroupLink",
+    "HOST_SILENT",
     "SentDirect",
     "WholeGroup",
     "host_link",

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import kohakuterrarium.terrarium.session.autosession as _autosession
 import kohakuterrarium.terrarium.channels.channels as channel_module
 import kohakuterrarium.terrarium.graph.manifest as _manifest
-from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio._runtime import as_engine, host_engine_or_none
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium import TerrariumService
@@ -29,6 +29,13 @@ def session_dir() -> str:
     # Deriving the fallback from config_dir keeps isolated config roots self-contained.
     raw = os.environ.get("KT_SESSION_DIR") or str(config_dir() / "sessions")
     return env_fs_path_text(raw)
+
+
+def mirror_dir(service: "TerrariumService") -> Path:
+    """Where the copies of the sessions that workers of ``service`` run are kept."""
+    engine = host_engine_or_none(service)
+    own = getattr(engine, "_session_dir", None)
+    return Path(own or session_dir()) / "mirror"
 
 
 async def attach_session_store_for_creature(

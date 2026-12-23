@@ -101,12 +101,17 @@ class _FakeHost:
 
 
 class _Svc:
+    mirror = None
+
     def __init__(self, host, nodes=("w1",)):
         self.host = host
         self._nodes = nodes
 
     def connected_nodes(self):
         return tuple(self._nodes)
+
+    async def list_creatures(self):
+        return ()
 
 
 class TestRemoteWritePath:
@@ -913,9 +918,7 @@ class TestClusterResume:
             _ci("cid-alpha", "alpha", "new-a"),
             _ci("cid-bravo", "bravo", "new-b"),
         ]
-        svc._cluster_links = {
-            frozenset({("w1", "new-a"), ("w2", "new-b")}),
-        }
+        svc._cluster_links = set()
 
         disconnect_calls: list[tuple[str, str, str | None]] = []
 

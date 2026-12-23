@@ -50,9 +50,11 @@ class KinAcrossMachines:
 
     def follow(self) -> None:
         """Take in the last lists; machines are told of a change in the background."""
-        listed = self._listed()
-        links, self._now = find_kin(listed)
-        self._follow_links(links, listed)
+        there, away = self._there(), self._away()
+        if len(there) + len(away) < 2 and not self._told:
+            return
+        links, self._now = find_kin(there | away)
+        self._follow_links(links, there)
         if self._untold() and (self._telling is None or self._telling.done()):
             self._telling = asyncio.create_task(self._tell())
 
@@ -61,7 +63,13 @@ class KinAcrossMachines:
         while self._telling is not None and not self._telling.done():
             await asyncio.wait([self._telling])
 
-    def _listed(self) -> dict[str, list["CreatureInfo"]]:
+    async def close(self) -> None:
+        """Stop telling."""
+        if self._telling is not None:
+            self._telling.cancel()
+            await asyncio.gather(self._telling, return_exceptions=True)
+
+    def _there(self) -> dict[str, list["CreatureInfo"]]:
         """The creatures of each connected machine that listed them."""
         service, record = self._service, self._service._record
         return {
@@ -74,16 +82,35 @@ class KinAcrossMachines:
             if node in record.listed
         }
 
+    def _away(self) -> dict[str, list["CreatureInfo"]]:
+        """The creatures of each machine that is away, as it listed them last."""
+        record = self._service._record
+        return {
+            node: [
+                one
+                for one in record.creatures.get(node, ())
+                if record.away.get(one.creature_id) == (node, one.graph_id)
+            ]
+            for node in record.left
+            if node not in self._service._remotes
+        }
+
     def _follow_links(self, links: set[Link], listed: Mapping[str, Any]) -> None:
-        """Record new links; one is dropped only when both machines show it is gone."""
-        service = self._service
+        """Record new links; one is dropped only when both machines show it is gone.
+
+        One in the host's record waits for a machine, or for a session to be resumed.
+        """
+        service, waiting = self._service, self._service._record.links
         for link in links:
-            if link not in self._links or link not in service._cluster_links:
+            connected = all(node in listed for node, _graph in link)
+            new = link not in self._links or link not in service._cluster_links
+            if connected and new and link not in waiting:
                 record_cluster_link(service, link)
+                service.team_sync.wake(next(iter(link))[1])
         gone = {
             link
             for link in self._links - links
-            if all(node in listed for node, _graph in link)
+            if link not in waiting and all(node in listed for node, _graph in link)
         }
         for link in gone & service._cluster_links:
             drop_cluster_link(service, link)

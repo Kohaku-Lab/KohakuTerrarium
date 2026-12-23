@@ -14,6 +14,7 @@ from kohakuterrarium.studio.sessions.registry import (
     register_session_meta,
 )
 from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta
+from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
 from kohakuterrarium.terrarium.multi_node.record import record_of
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -30,7 +31,8 @@ ASK_AGAIN_SECONDS = 5.0
 
 
 async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> None:
-    """Enter the sessions of a worker that joined and that this host does not know.
+    """Enter what a worker that joined runs and this host does not know: its sessions
+    and the teams they form with sessions on other nodes.
 
     A worker that does not answer is asked again for as long as it is connected.
     """
@@ -38,6 +40,7 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
         creatures = await service.list_creatures()
         if node_id not in service.unanswered_nodes():
             await _enter(service, node_id, creatures)
+            await _join_teams(service, node_id)
             return
         await asyncio.sleep(ASK_AGAIN_SECONDS)
 
@@ -69,6 +72,20 @@ async def _enter(
         entry = _entry(node_id, members, facts[graph_id], title)
         register_session_meta(service, graph_id, entry)
         logger.info("Session found on a worker", session_id=graph_id, on_node=node_id)
+
+
+async def _join_teams(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Ask a worker once for its teams: later changes to them pass through this host."""
+    told = record_of(service).told_teams
+    if node_id in told:
+        return
+    try:
+        bridges = await service.node_call("sessions.bridges", node=node_id)
+    except Exception as exc:  # noqa: BLE001 - a worker without the operation
+        logger.info("worker does not tell its teams", error=str(exc))
+        return
+    told.add(node_id)
+    await learn_bridges(service, node_id, bridges)
 
 
 def _entry(

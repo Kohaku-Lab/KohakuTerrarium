@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.core.memory.team.board import keep_from_events
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.client import LinkLostError
 from kohakuterrarium.laboratory.protocols import (
@@ -651,10 +652,12 @@ class SessionMirrorWriter:
         mirror_dir: str | Path,
         *,
         max_open_stores: int = DEFAULT_MIRROR_MAX_OPEN_STORES,
+        is_here: Callable[[str], bool] = lambda _session_id: False,
     ) -> None:
         self._node = lab_node
         self._mirror_dir = Path(mirror_dir)
-        self._mirror_dir.mkdir(parents=True, exist_ok=True)
+        # Whether a session runs on this computer, whose file the mirror leaves alone.
+        self._is_here = is_here
         self._stores: dict[str, SessionStore] = {}
         # Saved files outside ``mirror_dir`` that a worker continues.
         self._saved_paths = PathList(self._mirror_dir / _SAVED_PATHS_FILE)
@@ -702,22 +705,28 @@ class SessionMirrorWriter:
             )
 
     def owner_of(self, session_id: str) -> str:
-        """The worker a session belongs to, empty when no worker has it."""
+        """The node a session belongs to, empty when nobody has it."""
         if not _is_file_name(session_id):
             return ""
         if session_id in self._handed_to:
             return self._handed_to[session_id][0]
-        if session_id not in self._stores and not self.path_of(session_id).exists():
-            return ""
-        return str(self.store_for(session_id).meta.get("on_node") or "")
+        if self._is_here(session_id):
+            return "_host"
+        return self._saved(session_id, "on_node")
 
     def title_of(self, session_id: str) -> str:
         """The name the user gave a session, empty when it has none here."""
-        if not _is_file_name(session_id):
+        return self._saved(session_id, "name") if _is_file_name(session_id) else ""
+
+    def _saved(self, session_id: str, key: str) -> str:
+        """What the file of a session says under ``key``, empty without a file."""
+        if session_id in self._stores:
+            meta = self.store_for(session_id).meta
+        elif (path := self.path_of(session_id)).exists():
+            meta = read_session_meta(path, keys=(key,))
+        else:
             return ""
-        if session_id not in self._stores and not self.path_of(session_id).exists():
-            return ""
-        return str(self.store_for(session_id).meta.get("name") or "")
+        return str(meta.get(key) or "")
 
     def _may_write(self, session_id: str, sender: str) -> bool:
         """Whether ``sender`` has the session, or is the first to send it."""
@@ -747,20 +756,25 @@ class SessionMirrorWriter:
             if handed[1] is not by
         }
 
+    def release(self, session_id: str) -> None:
+        """Close the mirror of a session, with everything written that came for it."""
+        store = self._stores.pop(session_id, None)
+        if store is None:
+            return
+        try:
+            store.close(update_status=False)
+        except Exception:  # pragma: no cover - mirroring must not affect the source
+            logger.exception(
+                "session-sync: failed to close mirror store %r", session_id
+            )
+
     def continue_in(self, session_id: str, path: str | Path) -> None:
         """Mirror ``session_id`` into the saved file at ``path`` from now on.
 
         Everything mirrored so far is flushed, and the file is opened again for
         the next event, so records another writer added meanwhile are kept.
         """
-        store = self._stores.pop(session_id, None)
-        if store is not None:
-            try:
-                store.close(update_status=False)
-            except Exception:  # pragma: no cover - mirroring must not affect the source
-                logger.exception(
-                    "session-sync: failed to close mirror store %r", session_id
-                )
+        self.release(session_id)
         self._saved_paths.add(session_id, path)
 
     def path_of(self, session_id: str) -> Path:
@@ -792,7 +806,9 @@ class SessionMirrorWriter:
                     "session-sync: failed to close evicted mirror store %r",
                     oldest_id,
                 )
-        store = SessionStore(str(self.path_of(session_id)))
+        path = self.path_of(session_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        store = SessionStore(str(path))
         self._stores[session_id] = store
         return store
 
@@ -970,7 +986,9 @@ def _write_waiting(store: SessionStore, waiting: deque) -> None:
     """Write what waits, up to a limit; every waiting event has a call of its own."""
     count = min(len(waiting), _WRITE_BATCH)
     if count:
-        store.append_together([waiting.popleft() for _ in range(count)])
+        events = [waiting.popleft() for _ in range(count)]
+        store.append_together(events)
+        keep_from_events(store, [{**data, "type": kind} for _, kind, data in events])
 
 
 def _is_file_name(session_id: Any) -> bool:

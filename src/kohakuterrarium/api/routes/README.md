@@ -24,7 +24,7 @@ appropriate prefix.
 ## Dependency direction
 
 Imported by `api/app.py` only. Imports: `fastapi`, `pydantic`; `studio/`
-namespaces and the `Terrarium` engine (via `api/deps.get_engine`),
+namespaces and the `TerrariumService` of the caller (via `api/deps.get_service`),
 `session/` (resume, store, memory, embedding), `llm/` (profiles +
 `codex/auth`), `packages/`, `core/config`, `terrarium/config`.
 

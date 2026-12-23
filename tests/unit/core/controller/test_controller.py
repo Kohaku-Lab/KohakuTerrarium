@@ -276,18 +276,17 @@ class TestStaleToolResultElision:
         messages = [
             m for m in env.controller.conversation.get_messages() if m.role == "user"
         ]
-        assert len(messages) == 1
-        message = messages[0]
-        expected = "[Tool job1 completed]\nfirst\n\n[Tool job2 completed]\nsecond"
-        assert message.content == expected + ("\n\nfollow up" if mixed else "")
-        assert message.metadata == (
-            {}
-            if mixed
-            else {
-                "kind": TOOL_FEEDBACK_KIND,
-                "job_ids": ["job1", "job2"],
-                "tool_result_phase": "final",
-            }
+        assert messages[0].content == (
+            "[Tool job1 completed]\nfirst\n\n[Tool job2 completed]\nsecond"
+        )
+        assert messages[0].metadata == {
+            **({"origin_known": False} if mixed else {}),
+            "kind": TOOL_FEEDBACK_KIND,
+            "job_ids": ["job1", "job2"],
+            "tool_result_phase": "final",
+        }
+        assert [(m.content, m.metadata) for m in messages[1:]] == (
+            [("follow up", {})] if mixed else []
         )
 
     async def test_real_user_input_is_never_tagged_or_elided(self):

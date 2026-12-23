@@ -1,9 +1,10 @@
 """Cluster-member validation, persistence lookup, and remote adoption."""
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import asdict
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from fastapi import HTTPException, Request
@@ -11,10 +12,17 @@ from pydantic import BaseModel
 
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
+    SavedBefore,
     rollback_cluster_resume,
     snapshot_controller_state,
+    snapshot_saved,
+)
+from kohakuterrarium.api.routes.persistence.resume.here import (
+    check_here,
+    resume_here,
 )
 from kohakuterrarium.api.routes.persistence.resume.limits import (
+    HOST_NODE,
     ResumeFolders,
     limit_resume,
 )
@@ -23,20 +31,27 @@ from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.readonly.models import saved_models
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.sessions.cluster.members import saved_member
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.lifecycle import now_iso, register_session_meta
 from kohakuterrarium.studio.sessions.naming import name_in_meta
+from kohakuterrarium.studio.sessions.registry import stores_for
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim, choose_for_saved
+from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
-from kohakuterrarium.terrarium.multi_node.routing import bind_home
+from kohakuterrarium.terrarium.multi_node.routing import bind_home, graph_members
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 
 class ClusterMember(BaseModel):
-    """One member of a cluster session."""
+    """One member of a cluster session.
+
+    ``file`` is the name its file is saved under, empty where that is ``sid``.
+    """
 
     sid: str
     on_node: str
+    file: str = ""
 
 
 def validate_cluster_member_selection(
@@ -82,6 +97,46 @@ def validate_cluster_member_selection(
         )
 
 
+def workers_of(service: Any) -> tuple[str, ...]:
+    """The connected workers of a service, none without one."""
+    return getattr(service, "connected_nodes", tuple)()
+
+
+def members_to_resume(
+    requested: list[ClusterMember] | None,
+    saved: list[ClusterMember] | None,
+    *,
+    primary_sid: str,
+    on_node: str | None,
+    connected: Collection[str],
+) -> list[ClusterMember] | None:
+    """The members that resume together; ``None`` when the session resumes alone.
+
+    A session wanted on this computer comes back without its saved team, unless it
+    ran here and the machine of every other member is connected.
+    """
+    if requested or not saved:
+        return requested
+    home = next((m.on_node for m in saved if m.sid == primary_sid), None)
+    if (on_node or home) != HOST_NODE:
+        return saved
+    machines = {member.on_node for member in saved}
+    return saved if home == HOST_NODE and machines <= {HOST_NODE, *connected} else None
+
+
+def with_saved_files(
+    requested: list[ClusterMember] | None, saved: list[ClusterMember] | None
+) -> list[ClusterMember] | None:
+    """The requested members with the file names the saved membership gives them."""
+    names = {one.sid: one.file for one in saved or ()}
+    if requested is None:
+        return None
+    return [
+        member.model_copy(update={"file": names.get(member.sid, member.file)})
+        for member in requested
+    ]
+
+
 def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
     """Read valid persisted cluster membership from a saved store.
 
@@ -118,7 +173,12 @@ def read_saved_cluster_members(path: Path) -> list[ClusterMember] | None:
             raise _corrupt_cluster_members(
                 f"Persisted cluster member at index {index} requires sid and on_node"
             )
-        members.append(ClusterMember(sid=sid, on_node=node))
+        file = entry.get("file")
+        members.append(
+            ClusterMember(
+                sid=sid, on_node=node, file=file if isinstance(file, str) else ""
+            )
+        )
     return _saved_members(path, members)
 
 
@@ -182,8 +242,12 @@ async def resume_cluster(
     persist_remote_workspace_meta: Callable[..., Any],
     partial_dirty: Callable[[BaseException, list], HTTPException],
     remote_mirror_rollback_error: type[BaseException],
+    running: Mapping[str, tuple[str, str]] = MappingProxyType({}),
 ) -> dict:
     """Resume all cluster members on their workers and restore their links.
+
+    A member in ``running`` runs already, as that session on that node: it stays as
+    it is and the others join it.
 
     Store paths and worker connectivity are validated before mutation. The
     refreshed roster supplies authoritative creature IDs for routing and
@@ -211,7 +275,7 @@ async def resume_cluster(
     paths: dict[str, Path] = {}
     for member in members:
         resolved = await asyncio.to_thread(
-            resolve_session_path, member.sid, session_dir
+            resolve_session_path, member.file or member.sid, session_dir
         )
         if resolved is None:
             raise HTTPException(
@@ -257,6 +321,8 @@ async def resume_cluster(
 
     folders: dict[str, ResumeFolders] = {}
     for member in ordered:
+        if member.sid in running:
+            continue
         chosen = folders[member.sid] = await limit_resume(
             work,
             paths[member.sid],
@@ -265,6 +331,9 @@ async def resume_cluster(
             pwd=member_pwds[member.sid],
             overrides=member_overrides[member.sid],
         )
+        if member.on_node == HOST_NODE:
+            await check_here(paths[member.sid], chosen)
+            continue
         await worker_workspace_preflight(
             host,
             paths[member.sid],
@@ -280,17 +349,54 @@ async def resume_cluster(
     registered_session_ids: list[str] = []
     connected_pairs: list[tuple[str, str]] = []
     mirror_snapshots: list[Any] = []
+    saved_before: list[SavedBefore] = []
     controller_snapshots = []
     resumed_ids: set[str] = set()
     known: dict[str, dict[str, int] | None] = {}
+
+    def started() -> dict[str, tuple[str, dict, str]]:
+        """What to stop again on a failure: not what ran before."""
+        return {sid: one for sid, one in resumed.items() if sid not in running}
+
     try:
         for member in ordered:
+            if member.sid in running:
+                graph_id, node = running[member.sid]
+                meta = await asyncio.to_thread(read_session_meta, paths[member.sid])
+                resumed[member.sid] = (graph_id, meta, node)
+                resumed_ids |= graph_members(service, graph_id)
+                continue
+            if member.on_node == HOST_NODE:
+                claim.resumes.add(normalize_session_stem(paths[member.sid]))
+                before = await asyncio.to_thread(
+                    snapshot_saved, paths[member.sid], service
+                )
+                session = await resume_here(
+                    service,
+                    request,
+                    paths[member.sid],
+                    folders[member.sid],
+                    work=work,
+                    image_repair_confirmation=(
+                        member_image_repair_confirmations or {}
+                    ).get(member.sid),
+                    member_id=member.sid,
+                )
+                saved_here = stores_for(service)[session.session_id]
+                resumed[member.sid] = (
+                    session.session_id,
+                    await saved_here.run(saved_here.load_meta),
+                    HOST_NODE,
+                )
+                saved_before.append(before)
+                worker_creatures_by_member[member.sid] = session.creatures
+                resumed_ids.update(c["creature_id"] for c in session.creatures)
+                continue
             choose = await asyncio.to_thread(choose_for_saved, paths[member.sid])
             models = await asyncio.to_thread(saved_models, paths[member.sid])
             known[member.sid] = await asyncio.to_thread(
                 saved_event_ends, paths[member.sid]
             )
-            mirror = getattr(request.app.state, "session_mirror", None)
             (
                 new_sid,
                 new_meta,
@@ -316,8 +422,9 @@ async def resume_cluster(
                     resumes=normalize_session_stem(paths[member.sid]),
                 ),
                 models=models,
+                mirror=service.mirror,
                 bring=bringing_pictures(
-                    service, mirror, work, paths[member.sid], member.on_node
+                    service, service.mirror, work, paths[member.sid], member.on_node
                 ),
             )
             resumed_ids.update(
@@ -333,10 +440,19 @@ async def resume_cluster(
             raise RuntimeError("workers returned duplicate resumed session ids")
         # Membership names the saved sessions, which is what a later resume reads.
         durable_members = [
-            {"sid": item.sid, "on_node": item.on_node} for item in ordered
+            saved_member(item.sid, item.on_node, paths[item.sid]) for item in ordered
         ]
         for member in ordered:
-            _sid, new_meta, node = resumed[member.sid]
+            new_sid, new_meta, node = resumed[member.sid]
+            if member.sid in running and member.sid != primary_member.sid:
+                continue
+            if node == HOST_NODE:
+                if member.sid == primary_member.sid:
+                    saved_here = stores_for(service)[new_sid]
+                    await saved_here.run(
+                        saved_here.meta.update, {"cluster_members": durable_members}
+                    )
+                continue
             snapshot = await asyncio.to_thread(
                 persist_remote_workspace_meta,
                 paths[member.sid],
@@ -350,11 +466,12 @@ async def resume_cluster(
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,
-            resumed,
+            started(),
             registered_session_ids,
             connected_pairs,
             mirror_snapshots,
             controller_snapshots,
+            saved_before,
         )
         if rollback_errors or isinstance(exc, remote_mirror_rollback_error):
             raise partial_dirty(exc, rollback_errors) from exc
@@ -384,8 +501,11 @@ async def resume_cluster(
             new_creature_ids_by_member.get(member.sid, []),
         )
         for member in ordered
+        if member.sid not in running
     )
-    for original_sid, (new_sid, _meta, node) in resumed.items():
+    for original_sid, (new_sid, _meta, node) in started().items():
+        if node == HOST_NODE:
+            continue
         resumed_on(service, new_sid, node, known[original_sid])
     list_creatures = getattr(service, "list_creatures", None)
     roster: tuple = ()
@@ -395,11 +515,12 @@ async def resume_cluster(
         except asyncio.CancelledError as exc:
             rollback_errors = await rollback_cluster_resume(
                 service,
-                resumed,
+                started(),
                 registered_session_ids,
                 connected_pairs,
                 mirror_snapshots,
                 controller_snapshots,
+                saved_before,
             )
             if rollback_errors:
                 raise partial_dirty(exc, rollback_errors) from exc
@@ -416,7 +537,9 @@ async def resume_cluster(
     names = {str(c.creature_id): c.name for c in roster}
 
     try:
-        for original_sid, (new_sid, new_meta, node) in resumed.items():
+        for original_sid, (new_sid, new_meta, node) in started().items():
+            if node == HOST_NODE:
+                continue
             creature_ids = new_creature_ids_by_member.get(original_sid, [])
             creature_id = (
                 creature_ids[0] if creature_ids else (new_meta.get("agents") or [""])[0]
@@ -450,11 +573,12 @@ async def resume_cluster(
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,
-            resumed,
+            started(),
             registered_session_ids,
             connected_pairs,
             mirror_snapshots,
             controller_snapshots,
+            saved_before,
         )
         if rollback_errors:
             raise partial_dirty(exc, rollback_errors) from exc
@@ -476,16 +600,21 @@ async def resume_cluster(
                 raise RuntimeError(
                     f"resumed member {member.sid!r} is missing from the roster"
                 )
+            # Links that came back with the members need no other channel.
+            team = session_scope(service, resumed[primary_member.sid][0])
+            if resumed[member.sid][0] in team:
+                continue
             connected_pairs.append((primary_cid, peer_cid))
             await service.connect(primary_cid, peer_cid, channel="default")
     except BaseException as exc:
         rollback_errors = await rollback_cluster_resume(
             service,
-            resumed,
+            started(),
             registered_session_ids,
             connected_pairs,
             mirror_snapshots,
             controller_snapshots,
+            saved_before,
         )
         if rollback_errors:
             raise partial_dirty(exc, rollback_errors) from exc

@@ -206,10 +206,12 @@ Add a creature at runtime.
 
 Remove a creature. Response: `{"status": "removed"}`.
 
-### `POST /api/terrariums/{terrarium_id}/creatures/{name}/interrupt`
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/interrupt`
 
-Interrupt the creature's current `agent.process()` without terminating
-it. Response: `{"status": "interrupted", "creature": <name>}`.
+Interrupt the creature's current turn without terminating it. Optional body:
+`{"send_now": true}` says that the turn makes way for a message of the user, and
+the model is told which requests were cut off. Without it the turn is only
+stopped. Response: `{"status": "interrupted"}`.
 
 ### `GET /api/terrariums/{terrarium_id}/creatures/{name}/jobs`
 
@@ -618,15 +620,17 @@ Read `{"type", "name", "schema", "options"}`, or apply
 
 The notes in a creature's memory, newest first: `{"notes": [{"name", "text",
 "where", "by", "at", "change_id", "secret", "after_web"}]}`. `by` is
-`creature`, `user`, or `earlier` for a note of an older session; for a kept note
-also `creature:<name>`, and `outside` when its file was edited by hand; `secret` is
+`creature`, `user`, or `earlier` for a note of an older session; for a team or kept
+note also `creature:<name>`, and `outside` when a kept note's file was edited by hand; `secret` is
 `masked` when a key was replaced and `maybe` when the text may hold a password; `after_web` says it was written after
-content from the web was read. `where` is `session` or `kept`. Beside the notes,
-`kept` says who shares the kept ones: `{"kind": "project" | "creature" |
-"folder", "name"}`, or `null` when nothing can be kept.
+content from the web was read. `where` is `session`, `team` or `kept`. Beside the
+notes, `kept` says who shares the kept ones and in which folder they lie:
+`{"kind": "project" | "creature" | "folder", "name", "path"}`, or `null` when
+nothing can be kept; `team` is true while others in the graph would see a team
+note.
 
 `PUT` takes `{"name", "text", "base", "where"}` and returns the notes; a note of
-the session saved with `"where": "kept"` moves there; `text: null`
+the session saved with `"where": "team"` or `"kept"` moves there; `text: null`
 deletes the note. With `base`, the `change_id` you edited (`""` for a new
 note), a note that changed since is left as it is and comes back in `conflict`;
 without it the text is saved in any case. A name that cannot be used is a 400.
@@ -743,7 +747,7 @@ token needed).
 ## Gems
 
 The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
-logged in gets 401; a laboratory host answers 409.
+logged in gets 401.
 
 | Method + path | Purpose |
 |---|---|

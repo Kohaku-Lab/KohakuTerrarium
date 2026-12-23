@@ -52,7 +52,7 @@ def build(monkeypatch):
 
 @pytest.fixture(params=["local", "host"])
 def client(request, tmp_path):
-    """A server with its own engine, or a host that only has workers."""
+    """A server with its own engine, or a host with a worker."""
     for name in ("alice", "bob"):
         store = SessionStore(tmp_path / f"{name}.kohakutr")
         store.init_meta(name, "agent", "", "", [name])

@@ -2,13 +2,13 @@
 
 import hashlib
 import re
-import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from kohakuterrarium.core.memory.ids import split_id
 from kohakuterrarium.core.memory.model import KEPT, OUTSIDE, NoteChange, check_name
 from kohakuterrarium.utils.secrets import MASKED, find_secret
 
@@ -17,7 +17,6 @@ _HEAD_RE = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 _PLAIN_RE = re.compile(r"\w(?:[\w .-]*[\w-])?", re.ASCII)
 _UNSAFE_RE = re.compile(r"[^\w-]+", re.ASCII)
 _PLAIN_LENGTH = 80
-GONE = "gone-"
 # Names Windows gives to devices, with any extension.
 _DEVICE_RE = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", re.IGNORECASE)
 
@@ -25,24 +24,6 @@ _DEVICE_RE = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", re.IGNORECA
 def text_sum(text: str) -> str:
     """What tells one text of a note from another."""
     return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:12]
-
-
-def new_id(name: str) -> str:
-    """The id of a change of the kept note ``name`` made now."""
-    return f"{KEPT}:{uuid.uuid4().hex[:12]}:{name}"
-
-
-def split_id(change_id: str) -> tuple[str, str]:
-    """The mark and the name in the id of a kept note, both empty for another id."""
-    place, _, rest = change_id.partition(":")
-    found, _, name = rest.partition(":")
-    return (found, name) if place == KEPT else ("", "")
-
-
-def gone_id(change_id: str) -> str:
-    """The id of the deletion of the note that ``change_id`` left."""
-    found, name = split_id(change_id)
-    return f"{KEPT}:{GONE}{found}:{name}"
 
 
 def hashed_file(name: str) -> str:
@@ -69,7 +50,7 @@ def to_file(change: NoteChange, path: Path) -> bytes:
         head["after_web"] = True
     if change.secret == MASKED:
         head["masked"] = True
-    head["id"] = split_id(change.id)[0]
+    head["id"] = split_id(change.id)[1]
     # Tells an edit of the text by hand from the text KT wrote.
     head["sum"] = text_sum(text)
     lines = yaml.safe_dump(head, allow_unicode=True, sort_keys=False)

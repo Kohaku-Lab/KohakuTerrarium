@@ -1044,8 +1044,8 @@ compatible registration is restored (see
 Settings scope is **per execution node / config home**, not per recipe
 and not per creature. In a Laboratory deployment each worker has its own
 `drive-settings.yaml` under its own `KT_CONFIG_DIR`, and a settings
-operation carries a target node so it routes to the worker that will run
-the Drives — never to the host's agent-free coordination engine.
+operation carries a target node so it routes to the machine that will run
+the Drives; the host is one of them.
 Availability is node-specific because package installation is
 node-specific. In L4 multi-user mode the operator policy is shared by
 default; each per-user engine receives a fresh immutable resolution of

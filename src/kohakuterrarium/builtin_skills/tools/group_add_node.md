@@ -47,7 +47,7 @@ of a spawned creature and `spawn_limit` only lower it; the user can raise it.
 
 `machine` exists only where KohakuTerrarium connects several. There:
 
-- The creature's folder and the ones it builds on are sent along, at most 32 MiB.
+- The creature's folder and the ones it builds on are sent along.
   A `@pkg/...` config must be installed on that machine. Files outside the folder,
   your working directory included, are not sent.
 - `pwd` is an absolute path on that machine. Without one it works in the machine's

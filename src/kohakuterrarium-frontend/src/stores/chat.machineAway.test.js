@@ -171,7 +171,7 @@ describe("chat of a session whose machine leaves", () => {
 describe("a session while its machine is away", () => {
   const AWAY = { connected: [], away: [{ nodeId: "desk", since: 1, sessions: ["graph_1"] }] }
   const HERE = { connected: ["desk"], away: [], silent: [] }
-  const HOUR = 3600
+  const TYPED = 1_760_000_000
   const flush = () => vi.advanceTimersByTimeAsync(0)
   const queue = () => chat.queuedMessagesByTab.alice || []
   const texts = () => chat.messagesByTab.alice.map((m) => m.content)
@@ -182,7 +182,8 @@ describe("a session while its machine is away", () => {
   beforeEach(() => {
     held = []
     terrariumAPI.sendInput.mockReset().mockImplementation(async (_sid, _name, input) => {
-      const waiting = { event_id: input.event_id, machine: "desk", seconds_left: HOUR }
+      const { event_id, content } = input
+      const waiting = { event_id, content, machine: "desk", typed_at: TYPED + held.length }
       held.push(waiting)
       return { waiting }
     })
@@ -250,7 +251,8 @@ describe("a session while its machine is away", () => {
     const [sid, name, input] = terrariumAPI.sendInput.mock.calls[0]
     expect([sid, name]).toEqual(["graph_1", "alice"])
     expect(input.content).toEqual([{ type: "text", text: "Go on with this" }])
-    expect(queue()).toMatchObject([{ eventId: input.event_id, waitsFor: "desk" }])
+    const waits = { waitsFor: "desk", waitsSince: TYPED * 1000 }
+    expect(queue()).toMatchObject([{ eventId: input.event_id, ...waits }])
     expect(chat.processingByTab.alice).toBeFalsy()
 
     cluster.$patch(HERE)
@@ -301,14 +303,51 @@ describe("a session while its machine is away", () => {
     expect(queue()).toEqual([])
   })
 
-  it("says so when the machine stays away longer than the server keeps a message", async () => {
+  it("waits without a limit, and asks for nothing while the machine is away", async () => {
     await leave()
-    await chat.send("too long", { tab: "alice" })
-    held = []
-    await vi.advanceTimersByTimeAsync((HOUR - 60) * 1000)
+    await chat.send("no hurry", { tab: "alice" })
+    terrariumAPI.waitingInput.mockClear()
+    await vi.advanceTimersByTimeAsync(48 * 3_600_000)
+    expect(queue()).toMatchObject([{ content: "no hurry", waitsFor: "desk" }])
     expect(queue()[0].undelivered).toBeUndefined()
-    await vi.advanceTimersByTimeAsync(120_000)
-    expect(queue()[0].undelivered).toBe(true)
+    expect(terrariumAPI.waitingInput).not.toHaveBeenCalled()
+  })
+
+  it("names a message that the machine refuses after it is back", async () => {
+    await leave()
+    await chat.send("refused", { tab: "alice" })
+    cluster.$patch(HERE)
+    await flush()
+    last().onopen()
+    frame({ type: "idle" })
+    chat._flushWsBuffer(chat._instanceGeneration)
+    await flush()
+    expect(queue()[0].undelivered).toBeUndefined()
+    held = []
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(queue()).toMatchObject([{ content: "refused", undelivered: true }])
+  })
+
+  it("shows what waited before the page was loaded, once", async () => {
+    held = [
+      { event_id: "c_1", content: "typed before", machine: "desk", typed_at: TYPED },
+      {
+        event_id: "c_2",
+        content: [{ type: "text", text: "in parts" }],
+        machine: "desk",
+        typed_at: TYPED + 60,
+      },
+    ]
+    await leave()
+    const since = TYPED * 1000
+    expect(queue()).toMatchObject([
+      { eventId: "c_1", content: "typed before", waitsFor: "desk", waitsSince: since },
+      { eventId: "c_2", content: "in parts", waitsFor: "desk", waitsSince: since + 60_000 },
+    ])
+    await chat._reviewWaiting()
+    expect(queue()).toHaveLength(2)
+    expect(await chat.cancelQueuedMessage("alice", "c_1")).toBe(true)
+    expect(queue()).toMatchObject([{ eventId: "c_2" }])
   })
 
   it("takes a waiting message back unless it is on its way", async () => {
