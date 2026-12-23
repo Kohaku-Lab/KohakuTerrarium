@@ -258,6 +258,9 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         assert back == {"withdrawn": True}
         back = await take_input_back(*here, "e3", far.service)
         assert back == {"withdrawn": False}
+        said = ChannelSend(content="to all")
+        answer = await send_session_channel(here[0], "news", said, far.service)
+        assert answer["held_for"] == ["w1"]
         for session, name in ((here[0], "bob"), ("graph_other", "alice")):
             with pytest.raises(HTTPException) as failure:
                 await list_waiting_input(session, name, far.service)
@@ -268,6 +271,8 @@ async def test_what_is_typed_waits_for_a_machine_that_is_away(monkeypatch):
         await asyncio.sleep(0.5)
         assert far.heard()[0] == "zero"
         assert [_words(text) for text in far.heard()] == ["zero", "one", "two"]
+        await wait_until(lambda: far.news.history, timeout=15)
+        assert [m.content for m in far.news.history] == ["to all"]
         assert await waiting() == []
 
 

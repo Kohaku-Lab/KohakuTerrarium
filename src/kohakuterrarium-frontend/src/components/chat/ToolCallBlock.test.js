@@ -15,6 +15,7 @@ vi.mock("@/utils/hostBridge", async (importOriginal) => ({
 
 import ToolCallBlock from "./ToolCallBlock.vue"
 import { useChatStore } from "@/stores/chat"
+import { useClusterStore } from "@/stores/cluster"
 import { sessionAPI, terrariumAPI } from "@/utils/api"
 
 beforeEach(() => {
@@ -638,4 +639,20 @@ it("takes the waits of a history read, unless the stream has said something newe
     about: "npm run dev",
   })
   expect(["over", "newer", "elsewhere"].map(waitOf)).toEqual([undefined, undefined, "gone_1"])
+})
+
+it("does not claim that a call runs while its machine is away", async () => {
+  const tc = { type: "tool", id: "t1", jobId: "j1", name: "bash", kind: "tool", status: "running" }
+  const wrapper = mountBlock({ ...tc, startedAt: Date.now() - 5000 })
+  const chat = useChatStore()
+  expect(wrapper.text()).toContain("\u2699")
+  chat.sessionInfo = { ...chat.sessionInfo, homeNode: "desk" }
+  const cluster = useClusterStore()
+  cluster.$patch({ mode: "lab-host", away: [{ nodeId: "desk", since: 1, sessions: ["g1"] }] })
+  await flushPromises()
+  expect(wrapper.text()).not.toContain("\u2699")
+  expect(wrapper.text()).not.toMatch(/\d+(\.\d)?s/)
+  expect(wrapper.text()).toContain("away")
+  expect(wrapper.text()).toContain("desk is away. How this went shows once it is back.")
+  expect(wrapper.findAll("button").some((b) => b.text().includes("bg"))).toBe(false)
 })

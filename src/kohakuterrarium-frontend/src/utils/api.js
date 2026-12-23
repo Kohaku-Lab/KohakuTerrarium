@@ -586,6 +586,26 @@ export const terrariumAPI = {
     return data
   },
 
+  /** Give a creature an input without its chat; `waiting` is set while its machine is away. */
+  async sendInput(id, name, input) {
+    const { data } = await api.post(`/sessions/${id}/creatures/${encodeTarget(name)}/input`, input)
+    return data
+  },
+
+  /** The inputs that wait until the creature's machine is back. */
+  async waitingInput(id, name) {
+    const { data } = await api.get(`/sessions/${id}/creatures/${encodeTarget(name)}/input`)
+    return data
+  },
+
+  /** Take back an input that waits; `withdrawn` is false when it is on its way. */
+  async withdrawInput(id, name, eventId) {
+    const { data } = await api.delete(
+      `/sessions/${id}/creatures/${encodeTarget(name)}/input/${encodeTarget(eventId)}`,
+    )
+    return data
+  },
+
   /** Files that differ from the last commit where the creature works; `root` picks another repository. */
   async getChanges(sid, cid, { root = "" } = {}) {
     const { data } = await api.get(

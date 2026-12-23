@@ -524,13 +524,15 @@ class MultiNodeTerrariumService(
         *,
         sender: str = "human",
     ) -> SentToChannel:
-        """Send to a channel; for a worker that is silent the message waits."""
-        node_id = await holder_of_graph(self, graph_id)
-        remote = self.service_for(node_id)
-        if not remote.knows_message_ids:
-            return await remote.send_channel_message(
-                graph_id, name, content, sender=sender
-            )
+        """Send to a channel; for a worker that is silent or away the message waits."""
+        node_id = self._record.holder(graph_id)
+        if node_id is None:
+            node_id = await holder_of_graph(self, graph_id)
+            remote = self.service_for(node_id)
+            if not remote.knows_message_ids:
+                return await remote.send_channel_message(
+                    graph_id, name, content, sender=sender
+                )
         message_id = generate_message_id()
         message, sending = self.messages.put(
             (graph_id, name),

@@ -67,6 +67,7 @@ export default {
   "common.status.done": "완료",
   "common.status.error": "오류",
   "common.status.stopped": "중지됨",
+  "common.status.away": "연결 끊김",
   "common.status": "상태",
   "common.stop": "중지",
   "common.stopTask": "작업 중지",

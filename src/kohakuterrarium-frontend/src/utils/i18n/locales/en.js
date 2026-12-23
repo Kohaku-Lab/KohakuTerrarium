@@ -63,6 +63,7 @@ export default {
   "common.status.done": "Done",
   "common.status.error": "Error",
   "common.status.stopped": "Stopped",
+  "common.status.away": "Away",
 
   "common.channels": "Channels",
   "common.close": "Close",
