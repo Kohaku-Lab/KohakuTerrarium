@@ -10,7 +10,7 @@ import {
 import 'virtual:uno.css'
 import { computed, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
-import { useChatStore } from '@/stores/chat'
+import { useChatStore } from '@/features/chat/store/chat'
 
 import { bootWebview } from './boot.mjs'
 import { BridgeWebSocket } from './bridge.js'

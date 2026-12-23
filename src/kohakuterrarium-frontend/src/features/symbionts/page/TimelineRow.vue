@@ -20,8 +20,8 @@
 import { computed, ref } from "vue"
 
 import { clockTime, shown } from "@/features/symbionts/model/timeline"
-import MarkdownRenderer from "@/public/chat/MarkdownRenderer.vue"
-import { useI18n } from "@/utils/i18n"
+import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** One entry: words between the user and the agent, or one line of what it did or heard. */
 const props = defineProps({ entry: { type: Object, required: true }, titles: { type: Object, required: true } })

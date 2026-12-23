@@ -42,18 +42,18 @@
 <script setup>
 import { computed, nextTick, ref, watch } from "vue"
 
-import GuestMark from "@/components/common/GuestMark.vue"
-import { useDensity } from "@/composables/useDensity"
+import GuestMark from "@/design/GuestMark.vue"
+import { useDensity } from "@/platform/device/useDensity"
 import { symbiontsAPI } from "@/features/symbionts/api"
 import { presenceText } from "@/features/symbionts/model/presence"
 import TimelineRow from "@/features/symbionts/page/TimelineRow.vue"
 import WorkList from "@/features/symbionts/page/WorkList.vue"
 import { useForget } from "@/features/symbionts/store/useForget"
 import { useSymbiont } from "@/features/symbionts/store/useSymbiont"
-import { useConversationsStore } from "@/stores/conversations"
-import { useLocaleStore } from "@/stores/locale"
-import { useTabsStore } from "@/stores/tabs"
-import { useI18n } from "@/utils/i18n"
+import { useConversationsStore } from "@/features/shell/store/conversations"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** An outside agent that manages KT: what was said and done, in one timeline, and a line to write to it. */
 const props = defineProps({ id: { type: String, required: true } })

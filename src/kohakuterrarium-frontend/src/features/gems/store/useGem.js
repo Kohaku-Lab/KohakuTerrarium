@@ -2,10 +2,10 @@
 
 import { computed, ref, watch } from "vue"
 
-import { useVisibilityInterval } from "@/composables/useVisibilityInterval"
+import { useVisibilityInterval } from "@/platform/time/useVisibilityInterval"
 import { gemsAPI } from "@/features/gems/api"
 import { useGemsStore } from "@/features/gems/store/gems"
-import { apiErrorDetail } from "@/utils/apiErrors"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 
 const LOOK_MS = 5000
 const PAGE = 40

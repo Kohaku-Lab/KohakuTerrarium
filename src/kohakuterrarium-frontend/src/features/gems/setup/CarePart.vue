@@ -37,14 +37,14 @@
 <script setup>
 import { computed, ref } from "vue"
 
-import DirectoryPickerDialog from "@/components/common/DirectoryPickerDialog.vue"
-import { FolderSheet } from "@/components/shell/touch/lazyParts"
-import { useDensity } from "@/composables/useDensity"
+import DirectoryPickerDialog from "@/design/folders/DirectoryPickerDialog.vue"
+import { FolderSheet } from "@/features/shell/touch/lazyParts"
+import { useDensity } from "@/platform/device/useDensity"
 import { nameOf } from "@/features/gems/model/diary"
 import { branchOf } from "@/features/gems/model/draft"
 import ChoiceRow from "@/features/gems/setup/ChoiceRow.vue"
 import { HINT, LABEL } from "@/features/gems/setup/words"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the Gem is for: its purpose, folders to pay special attention to, and where its own ideas go. */
 const props = defineProps({ projects: { type: Array, required: true } })

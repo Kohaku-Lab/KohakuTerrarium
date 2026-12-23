@@ -1,7 +1,7 @@
 import { computed, h } from 'vue'
 import { handleSlashKeydown, SlashCommandMenu, useSlashCommandCompletion } from '@kohakuterrarium/chat-ui'
 
-import { useDensity } from '@/composables/useDensity'
+import { useDensity } from '@/platform/device/useDensity'
 
 export function useComposerSlash({ chat, draft, tab }) {
   const slash = useSlashCommandCompletion({ chat, inputText: draft, activeTabKey: tab })

@@ -1,0 +1,71 @@
+/**
+ * Running sessions for the lab: each session with the saved session it
+ * records into, its creatures (privileged first), channels, channel and wire
+ * edges, status counts and the most urgent status; and the measures of their
+ * tiles. Pure.
+ */
+
+import { HOST_SITE, sortHosts } from "@/features/graph/model/data/model"
+
+const STATUS_RANK = { error: 4, busy: 3, paused: 2, idle: 1, stopped: 0 }
+
+/** Tile geometry (px); `graphLow` is the graph area of a creature alone, `graph` of a team. */
+export const TILE = Object.freeze({
+  minWidth: 340,
+  gap: 14,
+  head: 34,
+  summary: 46,
+  graph: 196,
+  graphLow: 96,
+})
+
+/** The status a whole session shows: the most urgent of its creatures. */
+export function sessionStatus(creatures) {
+  let best = "stopped"
+  for (const c of creatures) if ((STATUS_RANK[c.status] ?? 0) > STATUS_RANK[best]) best = c.status
+  return best
+}
+
+/** One entry per session of `model` (buildGraphModel output). */
+export function buildSessions(model) {
+  return model.sessions.map((s) => {
+    const creatures = model.creatures
+      .filter((c) => c.sessionId === s.id)
+      .sort((a, b) => Number(b.privileged) - Number(a.privileged))
+    const counts = {}
+    for (const c of creatures) counts[c.status] = (counts[c.status] || 0) + 1
+    const hosts = sortHosts([...new Set(creatures.map((c) => c.hostId || HOST_SITE))])
+    return {
+      id: s.id,
+      name: s.name,
+      savedName: s.savedName || "",
+      hosts: hosts.length ? hosts : [HOST_SITE],
+      creatures,
+      channels: model.channels.filter((c) => c.sessionId === s.id),
+      edges: model.edges.filter(
+        (e) => e.sessionId === s.id && (e.kind === "channel" || e.kind === "wire"),
+      ),
+      size: creatures.length,
+      counts,
+      status: sessionStatus(creatures),
+      channelIds: [...s.channelIds],
+    }
+  })
+}
+
+/** Columns of tiles in a region `width` wide. */
+export function tileColumns(width) {
+  return Math.max(1, Math.floor((width + TILE.gap) / (TILE.minWidth + TILE.gap)))
+}
+
+/**
+ * Height of each tile's graph area, in the order of `sessions`: low for a
+ * creature alone, unless a team shares its row of `columns` tiles.
+ */
+export function graphHeights(sessions, columns) {
+  const own = sessions.map((s) => (s.size > 1 || s.channels.length ? TILE.graph : TILE.graphLow))
+  return own.map((_, i) => {
+    const start = i - (i % columns)
+    return Math.max(...own.slice(start, start + columns))
+  })
+}

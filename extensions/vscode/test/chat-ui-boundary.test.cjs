@@ -11,15 +11,15 @@ const frontendSource = path.join(frontendRoot, 'src')
 const publicEntry = path.join(frontendSource, 'public', 'chat', 'index.js')
 // Hosts consume the shared chat package through the one public boundary.
 const consumers = [
-  path.join(frontendSource, 'components', 'chat', 'ChatMessage.vue'),
-  path.join(frontendSource, 'components', 'chat', 'ChatPanel.vue'),
+  path.join(frontendSource, 'features', 'chat', 'message', 'ChatMessage.vue'),
+  path.join(frontendSource, 'features', 'chat', 'panel', 'ChatPanel.vue'),
   path.join(root, 'src', 'webview', 'index.js'),
   path.join(root, 'src', 'webview', 'transcriptPaging.mjs'),
 ]
 // Production chat leaves are themselves re-exported by the public entry, so they
 // must keep reaching their siblings RELATIVELY. Importing the package they are a
 // part of would be an import cycle through the very entry that re-exports them.
-const leafProducers = [path.join(frontendSource, 'components', 'chat', 'ToolCallBatch.vue')]
+const leafProducers = [path.join(frontendSource, 'features', 'chat', 'tools', 'ToolCallBatch.vue')]
 const read = (file) => fs.readFileSync(file, 'utf8')
 
 test('Extension independently owns shared Markdown SFC build dependencies', async () => {
@@ -57,11 +57,7 @@ test('Chat UI production consumers use only the public package-style boundary', 
   for (const file of consumers) {
     const source = read(file)
     assert.match(source, /from ['"]@kohakuterrarium\/chat-ui['"]/, file)
-    assert.doesNotMatch(
-      source,
-      /components\/chat\/shared|components\/chat\/CommandResultMessage\.vue|utils\/chatToolGrouping|shared\/.+\.css/,
-      file,
-    )
+    assert.doesNotMatch(source, /chat\/message\/row|chat\/message\/CommandResultMessage\.vue|row\/.+\.css/, file)
   }
 })
 
@@ -77,7 +73,7 @@ test('Chat UI production leaves import their siblings relatively instead of the 
     )
     // The private ban still applies: a production leaf reaches its siblings by
     // relative path, never through a private shared/internal module.
-    assert.doesNotMatch(source, /components\/chat\/shared|utils\/chatToolGrouping|shared\/.+\.css/, file)
+    assert.doesNotMatch(source, /chat\/message\/row|row\/.+\.css/, file)
     assert.match(source, /from ['"]\.\.?\//, `${file} must import its siblings relatively`)
   }
 })
@@ -99,7 +95,7 @@ test('public entry owns the required API and component CSS', () => {
   // Identity: the entry re-exports the one production command-result leaf, so
   // the Dashboard and the VS Code webview render the same component instead of
   // forking a second copy behind a private path.
-  assert.match(entry, /export \{ default as CommandResultMessage \} from "\.\.\/\.\.\/components\/chat\/CommandResultMessage\.vue"/)
+  assert.match(entry, /export \{ default as CommandResultMessage \} from "\.\.\/\.\.\/features\/chat\/message\/CommandResultMessage\.vue"/)
 
   // The shared tool leaves and the nested sub-agent surface are the production
   // components both hosts render; each is re-exported by the one public entry so
@@ -108,8 +104,8 @@ test('public entry owns the required API and component CSS', () => {
     assert.match(entry, new RegExp(`export \\{ default as ${leaf} \\}`), leaf)
   }
 
-  const message = read(path.join(frontendSource, 'components/chat/shared/ConversationMessage.js'))
-  const transcript = read(path.join(frontendSource, 'components/chat/shared/ChatTranscriptSection.js'))
+  const message = read(path.join(frontendSource, 'features/chat/message/row/ConversationMessage.js'))
+  const transcript = read(path.join(frontendSource, 'features/chat/message/row/ChatTranscriptSection.js'))
   assert.match(message, /import ['"]\.\/conversation-message\.css['"]/)
   assert.match(transcript, /import ['"]\.\/chat-transcript-section\.css['"]/)
 })
@@ -117,10 +113,12 @@ test('public entry owns the required API and component CSS', () => {
 const GUARD = 'typeof document === "undefined"'
 
 test('public Markdown graph is recursively host-neutral', () => {
-  const publicRoot = path.join(frontendSource, 'public', 'chat')
-  const pending = [path.join(publicRoot, 'MarkdownRenderer.vue')]
+  const sharedRoots = ['features/chat/markdown', 'features/chat/message', 'platform/clipboard', 'platform/links'].map(
+    (dir) => path.join(frontendSource, dir) + path.sep,
+  )
+  const pending = [path.join(sharedRoots[0], 'MarkdownRenderer.vue')]
   const visited = new Set()
-  const forbidden = /(?:^@\/|element-plus|vue-router|\/stores\/|modelInventory|components\/(?!public\/chat)|\b(?:window|document)\b)/
+  const forbidden = /(?:^@\/|element-plus|vue-router|\/stores?\/|modelInventory|features\/|\b(?:window|document)\b)/
 
   while (pending.length) {
     const file = pending.pop()
@@ -132,7 +130,10 @@ test('public Markdown graph is recursively host-neutral', () => {
       assert.doesNotMatch(specifier, forbidden, `${file}: ${specifier}`)
       if (!specifier.startsWith('.')) continue
       const resolved = path.resolve(path.dirname(file), specifier)
-      assert.ok(resolved.startsWith(publicRoot + path.sep), `${file}: ${specifier}`)
+      assert.ok(
+        sharedRoots.some((dir) => resolved.startsWith(dir)),
+        `${file}: ${specifier}`,
+      )
       pending.push(resolved)
     }
     if (!file.endsWith('MarkdownRenderer.vue')) {
@@ -147,7 +148,7 @@ test('public Markdown graph is recursively host-neutral', () => {
 
 test('the clipboard helper answers in a host without a page', async () => {
   assert.equal(typeof document, 'undefined')
-  const { copyText } = await import(pathToFileURL(path.join(frontendSource, 'public', 'chat', 'clipboard.js')).href)
+  const { copyText } = await import(pathToFileURL(path.join(frontendSource, 'platform', 'clipboard', 'clipboard.js')).href)
   await assert.rejects(copyText('x'), /clipboard is unavailable/)
 })
 
@@ -173,7 +174,7 @@ test('public aliases match only the package root and precede compatibility @', a
     const source = read(path.join(root, 'src', 'webview', name))
     const privateImports = [...source.matchAll(/from ['"](@\/[^'"]+)['"]/g)].map((match) => match[1])
     assert.deepEqual(
-      privateImports.filter((specifier) => specifier !== '@/stores/chat'),
+      privateImports.filter((specifier) => specifier !== '@/features/chat/store/chat'),
       [],
       name,
     )

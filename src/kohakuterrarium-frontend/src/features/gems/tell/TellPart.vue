@@ -45,7 +45,7 @@ import { computed } from "vue"
 import { NO_QUIET, QUIET } from "@/features/gems/model/draft"
 import { HINT, LABEL } from "@/features/gems/setup/words"
 import DeviceNotices from "@/features/gems/tell/DeviceNotices.vue"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Where a result reaches the user and when it may ring. The chat apps of a Gem that lives go into the slot. */
 defineProps({

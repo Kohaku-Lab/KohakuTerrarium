@@ -21,7 +21,7 @@ DIALOG = (
     / "src"
     / "kohakuterrarium-frontend"
     / "src"
-    / "components"
+    / "features"
     / "shell"
     / "newSession"
     / "NewSessionDialog.vue"

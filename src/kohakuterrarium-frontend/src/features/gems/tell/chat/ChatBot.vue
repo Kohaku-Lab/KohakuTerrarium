@@ -30,7 +30,7 @@
 <script setup>
 import { HINT } from "@/features/gems/setup/words"
 import ChatPlace from "@/features/gems/tell/chat/ChatPlace.vue"
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** One bot: whether it is connected and what is missing, what to do next, and the places where it is written to. */
 defineProps({ bot: { type: Object, required: true }, app: { type: String, required: true } })

@@ -16,7 +16,7 @@
 <script setup>
 import { computed } from "vue"
 
-import { useI18n } from "@/utils/i18n"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the agent has taken on, as it wrote it down itself; `bare` without the heading. */
 const props = defineProps({ items: { type: Array, required: true }, bare: { type: Boolean, default: false } })

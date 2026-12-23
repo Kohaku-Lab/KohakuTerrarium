@@ -15,7 +15,7 @@ bookkeeping — everything else runs for real.
 Each ``TestApiCreatureJourney`` method is ONE fat journey: a single
 function that runs an entire user session in sequence, asserting the
 observable state at every milestone. The call sequence mirrors
-``src/kohakuterrarium-frontend/src/utils/api.js``:
+``src/kohakuterrarium-frontend/src/platform/api/api.js``:
 
 * :meth:`test_chat_and_settings_journey` — ``agentAPI.create`` →
   ``sessionAPI.listActive`` / ``getActive`` → the

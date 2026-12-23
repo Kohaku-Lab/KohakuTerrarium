@@ -8,7 +8,7 @@ const { gems, files } = vi.hoisted(() => ({
   files: { readBlob: vi.fn(async () => "x") },
 }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
-vi.mock("@/utils/api", async (original) => {
+vi.mock("@/platform/api/api", async (original) => {
   const real = await original()
   return { ...real, filesAPI: { ...real.filesAPI, ...files } }
 })
@@ -16,7 +16,7 @@ vi.mock("@/utils/api", async (original) => {
 import GemTab from "@/features/gems/page/GemTab.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
-import { useTabsStore } from "@/stores/tabs"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 const HOUR = 3600
 const wake = (seq, ago, more = {}) => ({
