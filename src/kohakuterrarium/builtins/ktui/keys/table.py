@@ -261,6 +261,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "i",
+        "invite an agent outside KT; who was invited",
+        GRAPH,
+        (("i", "graph_invite"),),
+        _can("invite", "invite agent"),
+        page="graph",
+    ),
+    Key(
         "↑ ↓ ← →",
         "over the creatures, the channels and where they cross",
         GRAPH,

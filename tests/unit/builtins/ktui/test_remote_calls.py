@@ -32,7 +32,7 @@ class _Session:
     async def patch(self, path, body=None):
         self.calls.append((path, body))
 
-    put = delete = patch
+    post = put = delete = patch
 
     async def refresh_creatures(self):
         self.calls.append("read again")
@@ -99,6 +99,25 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
         (f"{topology}/channels/a%20b", {"closed": True}),
     ]
     assert set(session.calls[1::2]) == {"read again"}
+
+
+async def test_agents_outside_kt_go_through_the_guest_routes():
+    session = _Session()
+    engine = RemoteEngine(session)
+    await engine.guests()
+    await engine.invite_guest(True)
+    await engine.remove_guest("g1")
+    guests = "/api/sessions/s1/guests"
+    assert session.calls == [
+        (guests, {}),
+        (f"{guests}/invitations", {"privileged": True}),
+        (f"{guests}/g1", None),
+        "read again",
+    ]
+    creature = RemoteCreature(session, {"creature_id": "g1", "guest": {"waiting": 1}})
+    assert creature.guest == {"waiting": 1}
+    creature.update({"creature_id": "g1", "guest": {"waiting": 0}})
+    assert creature.guest == {"waiting": 0}
 
 
 def test_a_creature_in_a_server_says_what_it_may_spawn():
