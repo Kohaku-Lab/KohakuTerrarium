@@ -5,7 +5,9 @@ from typing import Any
 
 import httpx
 
+from kohakuterrarium.builtins.tools.network import policy_of
 from kohakuterrarium.builtins.tools.web.deepseek import (
+    DEEPSEEK_HOST,
     DeepSeekWebClient,
     DeepSeekWebError,
     DeepSeekWebTransientError,
@@ -22,10 +24,12 @@ from kohakuterrarium.builtins.tools.web.search_deepseek_response import (
 )
 from kohakuterrarium.builtins.tools.web.search_duckduckgo import (
     DDGS,
+    DUCKDUCKGO_HOST,
     _parse_ddg_html as _parse_ddg_html,
     _search_ddg,
     _search_httpx_ddg,
     _unwrap_ddg_redirect as _unwrap_ddg_redirect,
+    duckduckgo_refusal,
 )
 from kohakuterrarium.builtins.tools.web.search_types import (
     SearchBackendError,
@@ -34,6 +38,7 @@ from kohakuterrarium.builtins.tools.web.search_types import (
     SearchResponse,
 )
 from kohakuterrarium.llm.profiles.api_keys import get_api_key, has_api_key
+from kohakuterrarium.llm.codex.image.budget import CODEX_HOST
 from kohakuterrarium.llm.codex.web_search import (
     CODEX_SEARCH_MODELS,
     DEFAULT_CODEX_SEARCH_MODEL,
@@ -48,7 +53,13 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 MAX_RESULTS = 10
-DEEPSEEK_RESPONSES_URL = "https://api.deepseek.com/responses"
+DEEPSEEK_RESPONSES_URL = f"https://{DEEPSEEK_HOST}/responses"
+BACKEND_HOSTS = {
+    "duckduckgo": DUCKDUCKGO_HOST,
+    "codex": CODEX_HOST,
+    "deepseek": DEEPSEEK_HOST,
+    "deepseek_api": DEEPSEEK_HOST,
+}
 DEFAULT_DEEPSEEK_MODEL = "deepseek-v4-pro"
 DEEPSEEK_MODELS = ("deepseek-v4-pro", "deepseek-flash")
 DEEPSEEK_MODEL_ALIASES = {"deepseek-v4-flash": "deepseek-flash"}
@@ -188,9 +199,15 @@ class DeepSeekSearchBackend:
 class WebSearchTool(BaseTool):
     """Search using a configured backend without changing the caller's LLM."""
 
+    needs_context = True
     changes_nothing = True
     supports_background = True
-    network_hosts = ("duckduckgo.com",)
+
+    @property
+    def network_hosts(self) -> tuple[str, ...]:
+        """The host of the chosen backend."""
+        host = BACKEND_HOSTS.get(self.backend)
+        return (host,) if host else ()
 
     def __init__(self, config=None):
         super().__init__(config=config)
@@ -292,6 +309,10 @@ class WebSearchTool(BaseTool):
         self.localization = options.get("localization", "")
 
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:
+        with policy_of(kwargs.get("context")):
+            return await self._search(args)
+
+    async def _search(self, args: dict[str, Any]) -> ToolResult:
         query = args.get("query", "")
         if not isinstance(query, str) or not query.strip():
             return ToolResult(error="No query provided. Usage: web_search(query='...')")
@@ -402,6 +423,11 @@ class WebSearchTool(BaseTool):
         fallback_enabled = fallback == "duckduckgo"
         if not fallback_enabled or selected == "duckduckgo":
             return ToolResult(error=str(error))
+        if reason := duckduckgo_refusal():
+            return ToolResult(
+                error=f"{error} (no DuckDuckGo fallback: SandboxViolation[network]: "
+                f"{reason})"
+            )
         logger.warning(
             "Primary web search failed, using DuckDuckGo fallback",
             backend=selected,

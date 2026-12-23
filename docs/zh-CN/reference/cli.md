@@ -451,6 +451,15 @@ kt config key delete <provider>
 - `edit <name>`：互动式编辑。
 - `delete <name>`：移除条目。
 
+### `kt config spawn`
+
+显示或设置整个 KT 的[生成上限](configuration.md#生成上限)：由其他 Creature 生成的
+Creature，下面可以活着多少 Creature。运行中的 KT 从下一次生成起就按新的值。
+
+```
+kt config spawn {show | set first <数字|unlimited|default> | set ratio <0-1|default>}
+```
+
 ### `kt config drive`
 
 经 Studio 设置门面管理 [Drive 运行时设置](configuration.md#drive-设置-drive-settingsyaml)
@@ -582,6 +591,32 @@ kt drive --session <id> [--json] {list | show | create | assign | transition | d
 
 ---
 
+## Gem：`kt gem`
+
+[Gem](../guides/gems.md) 是照看你整个 KT、会自己醒来的 Creature。Gem 住在 KT server
+里：每个命令都向运行中的 server 发出，没有就在后台启动一个。
+
+```
+kt gem [--json] {list | new | show | open | wake | rest | diary | work | set | remove}
+```
+
+- `--json`：打印 server 的回答。`<gem>` 是名称或 id。
+
+| 子命令 | 形式 | 说明 |
+|---|---|---|
+| `list` | `list` | 所有 Gem 与各自下次醒来的时间。默认子命令。 |
+| `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | 设置一个新的，它立刻醒来。`--folder` 可以给多次。 |
+| `show` | `show <gem>` | 状态与所有设置。 |
+| `open` | `open <gem>` | 在终端 UI 里和它说话。 |
+| `wake` | `wake <gem>` | 立刻叫醒，休息中也一样。 |
+| `rest` | `rest <gem> [--end]` | 休息到第二天早上；`--end` 结束休息。 |
+| `diary` | `diary <gem> [-n N]` | 它做了什么，最新的在前（默认 10 条）。 |
+| `work` | `work <gem> [words ...] [--wake WHEN]` | 未完成的清单；带文字则新增一项。 |
+| `set` | `set <gem> <key=value ...>` | 修改设置，见[指南](../guides/gems.md#设置)。 |
+| `remove` | `remove <gem>` | 连同清单与日记一起移除。它的会话留着。 |
+
+---
+
 ## Web 与桌面 UI
 
 ### `kt web`
@@ -674,7 +709,7 @@ kt serve logs [--follow] [--lines 80]
 用手机使用运行中的服务器，见[在外面使用](../guides/use-from-outside.md)。不加动作时会打开网址、打印二维码，并询问是否允许设备。
 
 ```
-kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way> | allow-public | refuse-public]
 ```
 
 | 参数 | 说明 |
@@ -683,6 +718,7 @@ kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | 
 | `close` | 关闭网址。在家庭网络配对的设备会留在列表中，临时网址的设备会移除。 |
 | `remove <id>` | 移除已配对的设备并断开它的连接。 |
 | `forget <way>` | 忘记 `cloudflare-fixed` 或 `ngrok` 的设置与它的设备。已经创建的东西会留在你在该公司的账号里。 |
+| `allow-public`、`refuse-public` | KT 没有登录时放行来自互联网的请求，因为你自己的隧道或代理会检查谁能进来；以及改回拒绝。 |
 | `--way` | 设备如何连到这台电脑。`home`：家庭网络。`cloudflare-quick`：通过 Cloudflare 的临时网址（实验功能），下载 `cloudflared` 前会先询问。`cloudflare-fixed`：Cloudflare 上你自己域名的名称。`ngrok`：你的 ngrok 账号的网址。后两种第一次使用时会询问设置。 |
 | `--home-dir` | 服务器以 `--home-dir` 启动时，它的配置文件夹。 |
 

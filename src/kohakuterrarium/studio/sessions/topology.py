@@ -9,6 +9,7 @@ sub-agent communication.
 from typing import Any
 
 from kohakuterrarium.terrarium import TerrariumService
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -142,8 +143,8 @@ async def send_to_channel(
     channel: str,
     content: str | list[dict],
     sender: str = "human",
-) -> str:
-    """Send a message to a session channel.  Returns ``message_id``."""
+) -> SentToChannel:
+    """Send a message to a session channel; the answer names the machines without it."""
     return await service.send_channel_message(
         session_id, channel, content, sender=sender
     )

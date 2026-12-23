@@ -12,7 +12,8 @@ import httpx
 from kohakuterrarium.builtins.tools.web.search_types import SearchResponse
 from kohakuterrarium.llm.profiles.api_keys import get_api_key
 
-BASE_URL = "https://api.deepseek.com/v1/tools"
+DEEPSEEK_HOST = "api.deepseek.com"
+BASE_URL = f"https://{DEEPSEEK_HOST}/v1/tools"
 REQUEST_TIMEOUT = 30.0
 MAX_ATTEMPTS = 3
 MAX_RESULT_CHARS = 10_000

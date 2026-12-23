@@ -93,7 +93,7 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 往频道塞一则消息。
 
 - Body：`ChannelSend` (`content` 可以是 `str` 或 `list[ContentPartPayload]`、`sender` 默认 `"human"`)。
-- Response：`{"message_id": str, "status": "sent"}`。
+- Response：`{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`。`held_for` 是消息正在等待的机器，`not_delivered_to` 是没有送达的机器；没有时省略。
 - Side effect：消息写入历程、listener 触发 `on_send` callback。
 
 ### `POST /api/terrariums/{terrarium_id}/chat/{target}`
@@ -599,6 +599,27 @@ job 不存在时返回 404。
 - Response：`{"status": "forgotten", "id"}`。没有该 id 的已存项目时返回 `404`。
 
 开启多用户认证时，所有项目路由都跟随请求的用户（不需要 admin token）。
+
+---
+
+## Gem
+
+调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401；laboratory host 回答 409。
+
+| Method + path | 用途 |
+|---|---|
+| `GET /api/gems` | 账号的所有 Gem：状态、下次醒来、未完成项目、新结果。 |
+| `POST /api/gems` | 新增一个：`name`、`purpose`、`looks_after`、`creature`、`model`、`color`、`settings`。它立刻醒来。 |
+| `GET /api/gems/options` | 节奏、可用的时间写法与默认设置。 |
+| `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 读取（含所有设置）、修改给出的字段，或移除。会话留着。 |
+| `POST /api/gems/{gem_id}/open` | 加载它的会话；返回可对话的 `session_id` 与 `creature_id`。 |
+| `POST /api/gems/{gem_id}/wake` | 立刻叫醒。 |
+| `POST /api/gems/{gem_id}/rest` | 休息到第二天早上或 `until`；`end: true` 结束休息。 |
+| `GET /api/gems/{gem_id}/diary` | 每次醒来的记录，最新的在前。Query：`limit`、`before`。 |
+| `GET \| POST /api/gems/{gem_id}/work` | 它的清单，或新增一项：`what`、`state`、`note`、`wake`。 |
+| `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
+| `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
+| `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
 
 ---
 

@@ -17,13 +17,12 @@ from typing import Any
 from starlette.datastructures import Headers
 from starlette.requests import ClientDisconnect, Request
 from starlette.responses import JSONResponse, Response
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth.entrance_mark import ENTRANCE_SCOPE_KEY, PairedDevice
 from kohakuterrarium.api.remote_access.entrance.address import Address
 from kohakuterrarium.api.remote_access.entrance.connections import Connections
-from kohakuterrarium.api.remote_access.entrance.reserved import reserved_subject
 from kohakuterrarium.api.remote_access.pairing.agent import device_name
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
 from kohakuterrarium.api.remote_access.pairing.devices import Device, DeviceStore
@@ -62,13 +61,11 @@ class EntranceGate:
         desk: PairingDesk,
         devices: DeviceStore,
         connections: Connections,
-        used: Callable[[], None],
     ) -> None:
         self._app = app
         self._desk = desk
         self._devices = devices
         self._connections = connections
-        self._used = used
         self._proof_key = secrets.token_bytes(32)
         # Unset until the way is known: then nobody is let in.
         self.address: Address | None = None
@@ -90,7 +87,9 @@ class EntranceGate:
         if refusal is not None:
             await refusal(scope, receive, send)
             return
-        self._note_use(device)
+        if self._devices.needs_touch(device):
+            self._note_use(device)
+            send = self._with_new_cookie(send, device, headers)
         await self._connections.run(
             device.id, self._app, self._scope_for_app(scope, device), receive, send
         )
@@ -182,17 +181,19 @@ class EntranceGate:
                 self._devices.add, request.agent, address.place
             )
             logger.info("Device paired", device_name=device.name)
-            answer.set_cookie(
-                address.cookie_name,
-                cookie,
-                max_age=COOKIE_SECONDS,
-                path="/",
-                secure=address.secure,
-                httponly=True,
-                samesite="lax",
-            )
-            self._used()
+            self._set_cookie(answer, cookie)
         return answer
+
+    def _set_cookie(self, answer: Response, cookie: str) -> None:
+        answer.set_cookie(
+            self.address.cookie_name,
+            cookie,
+            max_age=COOKIE_SECONDS,
+            path="/",
+            secure=self.address.secure,
+            httponly=True,
+            samesite="lax",
+        )
 
     # ── paired devices ────────────────────────────────────────────────
 
@@ -200,28 +201,26 @@ class EntranceGate:
         if not self._is_own_page(headers):
             error = {"error": "foreign_page", "message": "sent by another address"}
             return JSONResponse({"detail": error}, 403)
-        if not scope["path"].isprintable():
-            # A router may read such a path as another one than the table does.
-            error = {"error": "bad_path", "message": "the path is not readable"}
-            return JSONResponse({"detail": error}, 400)
-        method = "WS" if scope["type"] == "websocket" else scope["method"]
-        subject = reserved_subject(method, scope["path"])
-        if subject is None:
-            return None
-        error = {
-            "error": "only_at_computer",
-            "subject": subject,
-            "message": "this can only be changed at the computer",
-        }
-        return JSONResponse({"detail": error}, 403)
+        return None
 
     def _note_use(self, device: Device) -> None:
-        self._used()
-        if self._devices.needs_touch(device):
-            task = asyncio.ensure_future(
-                run_in_io_executor(self._devices.touch, device.id)
-            )
-            task.add_done_callback(_log_failure)
+        task = asyncio.ensure_future(run_in_io_executor(self._devices.touch, device.id))
+        task.add_done_callback(_log_failure)
+
+    def _with_new_cookie(self, send: Send, device: Device, headers: Headers) -> Send:
+        """Start the browser's time for the cookie again: a used device stays paired."""
+        sent = _device_cookies(headers, self.address.cookie_name)
+        cookie = next((c for c in sent if c.startswith(f"{device.id}.")), "")
+        fresh = Response()
+        self._set_cookie(fresh, cookie)
+        added = [pair for pair in fresh.raw_headers if pair[0] == b"set-cookie"]
+
+        async def send_with_cookie(message: Message) -> None:
+            if message["type"] == "http.response.start" and cookie:
+                message = {**message, "headers": [*message["headers"], *added]}
+            await send(message)
+
+        return send_with_cookie
 
     def _scope_for_app(self, scope: Scope, device: Device) -> Scope:
         """The request as KT sees it: from a paired device, never from this computer."""

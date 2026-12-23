@@ -117,7 +117,9 @@ Inject a message into a channel.
 
 - Body: `ChannelSend` (`content` as `str` or `list[ContentPartPayload]`,
   `sender` default `"human"`).
-- Response: `{"message_id": str, "status": "sent"}`.
+- Response: `{"message_id": str, "held_for"?: [str], "not_delivered_to"?: [str], "status": "sent"}`.
+  `held_for` names the machines the message waits for, `not_delivered_to` those
+  it did not reach; each is left out when there are none.
 - Side effects: message written to history; listeners fire their
   `on_send` callbacks.
 
@@ -694,6 +696,28 @@ has sessions comes back as a found project.
 
 All project routes follow the request's user under multi-user auth (no admin
 token needed).
+
+---
+
+## Gems
+
+The [Gems](../guides/gems.md) of the caller's account. With accounts on, a caller who is not
+logged in gets 401; a laboratory host answers 409.
+
+| Method + path | Purpose |
+|---|---|
+| `GET /api/gems` | All Gems of the account: state, next wake, open entries, new results. |
+| `POST /api/gems` | Set one up: `name`, `purpose`, `looks_after`, `creature`, `model`, `color`, `settings`. It wakes at once. |
+| `GET /api/gems/options` | Rhythms, accepted time forms and the default settings. |
+| `GET \| PATCH \| DELETE /api/gems/{gem_id}` | Read with all settings, change what is given, or remove. Sessions stay. |
+| `POST /api/gems/{gem_id}/open` | Load its session; returns `session_id` and `creature_id` to talk to. |
+| `POST /api/gems/{gem_id}/wake` | Wake it now. |
+| `POST /api/gems/{gem_id}/rest` | Rest until the next morning, until `until`, or stop resting with `end: true`. |
+| `GET /api/gems/{gem_id}/diary` | Its wakes, newest first. Query: `limit`, `before`. |
+| `GET \| POST /api/gems/{gem_id}/work` | Its list, or a new entry: `what`, `state`, `note`, `wake`. |
+| `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | Change or remove an entry; an empty `wake` ends its times. |
+| `GET /api/gems/{gem_id}/results` | What it told the user, newest first. |
+| `POST /api/gems/{gem_id}/results/{result_id}/opened` | Mark a result as read. |
 
 ---
 

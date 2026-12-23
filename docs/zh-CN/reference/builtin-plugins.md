@@ -26,6 +26,7 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 互动式使用者批准工具呼叫。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户应用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
+| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gem 开启；在其他 Creature 里不增加任何东西。 |
 
 `pre_*` hook 在低 priority 先跑。上面列的顺序是预设注册顺序。
 
@@ -81,11 +82,25 @@ plugins:
 - **网络闸门**：当 `network=allow` 且设定了 `network_allowlist` 时，
   只有清单上的主机能过；否则在网络允许时全过。当 `network=deny` 时，
   所有网络工具呼叫都会抛 `PluginBlockError`。插件内建一张以工具名称
-  为键的表（`web_fetch`：其 `url` 参数；`web_search`：`duckduckgo.com`），
+  为键的表（`web_fetch`：其 `url` 参数；`web_search`：`duckduckgo.com`，
+  除非工具自己声明主机），
   工具声明的 `url_arguments`、`network_hosts`、`network_access` 会加到
   这张表上（见 [自定义模块](../guides/custom-modules.md#声明网络使用)）。
   使用这些名称的工具即使什么都没声明也会受管制；每个主机或参数在一次
   呼叫中只检查一次。
+- **内建工具需要列入允许清单的主机**（网页本身之外）：
+
+  | 工具 | 主机 |
+  |---|---|
+  | `web_fetch`，`backend: auto` | 无；只有列出 `r.jina.ai` 时才会使用它 |
+  | `web_fetch`，`backend: deepseek` | `api.deepseek.com` |
+  | `web_search` | `duckduckgo.com`；`backend: codex` 为 `chatgpt.com`，DeepSeek 后端为 `api.deepseek.com` |
+  | `image_gen` | `chatgpt.com`，或 Codex 后端自己的 `base_url` 主机 |
+  | `grok_image_gen`、`video_gen` | `api.x.ai`（结果从 xAI 自己的主机下载） |
+
+  `web_fetch` 也会检查每一次重定向；它的浏览器（`crawl4ai`）在过滤代理之后
+  运行，因此脚本与嵌入文件同样遵守政策。DuckDuckGo 搜索只有在其他搜索引擎的
+  主机也列出时才会询问它们。
 - **网络政策服务**：启用时插件也透过 `runtime_services()` 发布
   `network_policy` 服务，供在工具 hook 之外建立连线的组件（例如过滤
   代理）使用。`check(host, port)` 回传 `None` 表示允许，否则回传简短

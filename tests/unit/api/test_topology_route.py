@@ -5,6 +5,7 @@ import json
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from kohakuterrarium.terrarium.service.dto import SentToChannel
 from kohakuterrarium.api.deps import get_engine, get_service
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from kohakuterrarium.api.routes.sessions_v2 import topology as topology_mod
@@ -310,7 +311,7 @@ class TestRemoveChannel:
 class TestSendChannel:
     def test_success(self, monkeypatch):
         async def fake_send(eng, sid, ch, content, sender):
-            return "msg-1"
+            return SentToChannel("msg-1", held_for=("w2",))
 
         monkeypatch.setattr(topology_mod.topology_lib, "send_to_channel", fake_send)
         client = TestClient(_app())
@@ -319,14 +320,18 @@ class TestSendChannel:
             json={"content": "hi", "sender": "alice"},
         )
         assert resp.status_code == 200
-        assert resp.json()["message_id"] == "msg-1"
+        assert resp.json() == {
+            "message_id": "msg-1",
+            "status": "sent",
+            "held_for": ["w2"],
+        }
 
     def test_multipart_content_reaches_channel_as_plain_dicts(self, monkeypatch):
         received = {}
 
         async def fake_send(eng, sid, ch, content, sender):
             received["content"] = content
-            return "msg-2"
+            return SentToChannel("msg-2")
 
         monkeypatch.setattr(topology_mod.topology_lib, "send_to_channel", fake_send)
         client = TestClient(_app())

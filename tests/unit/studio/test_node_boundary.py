@@ -1,4 +1,4 @@
-"""Only ``studio/node`` touches an engine, an agent or an open session store.
+"""Only the node side of Studio touches an engine, an agent or an open session store.
 
 The API and the rest of Studio ask a node by the name of an operation, so that
 the node may run in another process or on another machine.
@@ -14,10 +14,14 @@ ACQUIRE = {"as_engine", "host_engine_or_none", "get_engine"}
 INTERNALS = {"_creatures", "_topology", "_environments", "_session_stores"}
 SERVICES = {"service", "svc", "here", "runtime", "local"}
 
+# Runs beside the engine: the operations of a node, and the Gem that lives in it.
+NODE_SIDE = ("studio/node/", "studio/gems/", "studio/manage/")
+
 # File → what it still does itself.
 EXCEPTIONS = {
     "api/app.py": "builds the engine of a standalone server",
     "api/deps.py": "hands out the engine of a standalone server",
+    "api/gems/keeper.py": "gives each account's engine its Gem",
     "api/ext/__init__.py": "current_engine for packages",
     "studio/_runtime.py": "wraps an engine given in place of a service",
     "studio/facade_sessions.py": "the Python facade works beside its engine",
@@ -69,7 +73,7 @@ def _reaching(area: str) -> dict[str, list[int]]:
     found = {}
     for path in (SOURCE / area).rglob("*.py"):
         name = path.relative_to(SOURCE).as_posix()
-        if name.startswith("studio/node/"):
+        if name.startswith(NODE_SIDE):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         lines = sorted({n.lineno for n in ast.walk(tree) if _reaches(n)})

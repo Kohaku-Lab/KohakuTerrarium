@@ -109,7 +109,8 @@ async with Terrarium(
 一個 paused / waiting / blocked 的 Goal 然後喚醒它；對一個活躍的 manual
 Goal 它就只是喚醒。在仍有其他存活 Goal 時設定新 Goal 會把那些 Goal 報告
 出來；每個生物的活躍 Goal 上限由執行期強制執行，到達上限時命令會提示你
-先暫停或取消一個。
+先暫停或取消一個。特權生物也可以恢復你暫停的 Goal：這時你會在它的聊天裡看到通知，
+它也會被告知要跟你說。
 
 命令只是 UI。它呼叫 Python、HTTP、web 面板和通用 Drive 工具所呼叫的同一批
 `TerrariumService` 方法，所以一個透過 `/goal` 建立的 Goal 和用任何其他

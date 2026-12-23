@@ -54,11 +54,16 @@ def fields(limits: Growth, alive: int) -> list[dict]:
         about = f"how many may be alive below it, theirs included; now {alive}"
         found = _field("limit", "Creatures", (*COUNTS, *more), limits.limit, about)
         return [found]
-    first = "how many may be alive below each creature it spawns"
-    ratio = "what each further generation may have of that; 1 is as many"
+    return line_fields(limits.first, limits.ratio, "creature it spawns")
+
+
+def line_fields(first: int | None, ratio: float, whose: str) -> list[dict]:
+    """What a whole line follows as form fields; ``whose`` the first generation is."""
+    about = f"how many may be alive below each {whose}"
+    further = "what each further generation may have of that; 1 is as many"
     return [
-        _field("first", "First generation", COUNTS, limits.first, first),
-        _field("ratio", "Further ones", RATIOS, limits.ratio, ratio),
+        _field("first", "First generation", COUNTS, first, about),
+        _field("ratio", "Further ones", RATIOS, ratio, further),
     ]
 
 

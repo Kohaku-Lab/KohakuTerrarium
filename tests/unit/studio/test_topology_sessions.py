@@ -176,11 +176,11 @@ class TestSendToChannel:
         sent = []
         channel.on_send(lambda _name, message: sent.append(message))
         try:
-            message_id = await topology_mod.send_to_channel(
+            answer = await topology_mod.send_to_channel(
                 service, graph_id, "ch", "hi", "alice"
             )
             assert [(m.content, m.sender, m.message_id) for m in sent] == [
-                ("hi", "alice", message_id)
+                ("hi", "alice", answer.message_id)
             ]
             with pytest.raises(KeyError, match="ghost"):
                 await topology_mod.send_to_channel(service, "ghost", "ch", "hi")

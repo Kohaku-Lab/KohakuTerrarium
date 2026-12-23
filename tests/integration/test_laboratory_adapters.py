@@ -725,6 +725,13 @@ class TestWorkerSessionResume:
                 assert saved() == {sid: (turns[sid], pair) for sid in pair}
 
             # A member that cannot be resumed leaves both files as they were.
+            await wait_until(
+                lambda: not any(
+                    _saved_meta(sessions, sid)["lifecycle"]["live"] for sid in pair
+                ),
+                timeout=5,
+                what="both ends",
+            )
             before = {sid: dict(_saved_meta(sessions, sid)) for sid in pair}
             peer = workers[nodes[pair[1]]][1]
             with monkeypatch.context() as scoped:

@@ -34,6 +34,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.modules import (
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Choice, Row
 from kohakuterrarium.llm.profiles.resolve import get_default_model
 from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.terrarium.spawn.settings import load_settings
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -48,6 +49,7 @@ PLUGINS = "plugins"
 LOOK = "look"
 KEYS = "keys"
 APPROVALS = "approvals"
+SPAWNING = "spawning"
 DEFAULT_MODEL = "default"
 PACKAGES = "packages"
 LAYOUT = "renderer"
@@ -265,6 +267,12 @@ def _approvals(source: Source, entry: "Entry") -> Reading:
     return Reading("on" if approvals.asks() else "off", [row])
 
 
+def _spawning(source: Source, entry: "Entry") -> Reading:
+    [item] = source.shell.settings.items_of(SPAWNING)
+    row = Row(item["label"], item["detail"], action=item["value"], enter="change")
+    return Reading(str(load_settings().first), [row])
+
+
 def _keys(source: Source, entry: "Entry") -> Reading:
     items = source.shell.settings.items_of(KEYS)
     known = [bool(item.get("known")) for item in items]
@@ -379,6 +387,15 @@ SECTIONS = (
         _approvals,
         listed="approvals",
         seen=lambda source, entry: approvals.asks(),
+    ),
+    Section(
+        SPAWNING,
+        "Spawned creatures",
+        "How many may live below one that a creature made. Privileged ones have no limit.",
+        YOUR_KT,
+        _spawning,
+        listed="spawning",
+        seen=lambda source, entry: load_settings(),
     ),
     Section(
         KEYS,

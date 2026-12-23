@@ -21,15 +21,9 @@ class Entrance:
         self.desk = PairingDesk(lambda: None)
         self.devices = DeviceStore(folder / "devices.json")
         self.connections = Connections(lambda: None)
-        self.uses = 0
-        self.gate = EntranceGate(
-            app, self.desk, self.devices, self.connections, self._used
-        )
+        self.gate = EntranceGate(app, self.desk, self.devices, self.connections)
         self.gate.address = address
         self.gate.pairing_open = True
-
-    def _used(self) -> None:
-        self.uses += 1
 
     def client(self, **options) -> TestClient:
         """A client on this computer, which is where a tunnel program runs too."""
