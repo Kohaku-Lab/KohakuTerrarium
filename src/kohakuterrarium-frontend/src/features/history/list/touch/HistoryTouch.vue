@@ -3,7 +3,7 @@
     <div class="kt-v2-line shrink-0 flex items-center gap-2 px-3 py-2.5 border-b" role="search">
       <label class="kt-v2-edge kt-v2-card !rounded-xl flex-1 min-w-0 h-11 flex items-center gap-2.5 px-3 border focus-within:!border-iolite">
         <span class="i-carbon-search shrink-0 text-lg text-warm-500" />
-        <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder-warm-600 dark:placeholder-warm-400" :placeholder="hint" :aria-label="hint" data-test="history-search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
+        <input v-model="search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full bg-transparent border-none outline-none text-base text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :placeholder="hint" :aria-label="hint" data-test="history-search" @keydown.enter="$event.target.blur()" @keydown.escape="search = ''" />
       </label>
       <button type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center text-[19px]" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('history.filter'), projectName].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="history-filter" @click="filtering = true"><span class="i-carbon-settings-adjust" /></button>
     </div>

@@ -8,6 +8,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from operator import itemgetter
 from typing import Any
 
 from kohakuterrarium.core.channel import generate_message_id, short_id
@@ -144,8 +145,14 @@ class GuestRecord:
         return {name: end for name, end in ends.items() if name in mine}
 
     def _messages(self, rows: list[tuple[str, dict]]) -> list[dict[str, Any]]:
-        messages = [self._message(channel, row) for channel, row in rows]
-        return sorted(messages, key=lambda message: message["ts"])
+        """In order of time; those of one channel stay in the order they came in."""
+        latest: dict[str, float] = {}
+        timed = []
+        for channel, row in rows:
+            message = self._message(channel, row)
+            latest[channel] = max(latest.get(channel, 0.0), message["ts"])
+            timed.append((latest[channel], message))
+        return [message for _, message in sorted(timed, key=itemgetter(0))]
 
     def _message(self, channel: str, row: dict) -> dict[str, Any]:
         direct = channel == self.direct
@@ -180,18 +187,18 @@ def _rows_back(
     """Rows from the end of every channel back to a time or a count."""
     found: list[tuple[str, dict]] = []
     for name, end in ends.items():
-        taken = 0
-        while end > 0 and (last is None or taken < last):
+        mine: list[tuple[str, dict]] = []
+        while end > 0 and (last is None or len(mine) < last):
             start = max(0, end - _CHUNK)
             rows = [row for _, row in store.channel_rows(name, start, end)]
             wanted = [
                 r for r in rows if after is None or float(r.get("ts") or 0) > after
             ]
-            found.extend((name, row) for row in wanted)
-            taken += len(wanted)
+            mine[:0] = [(name, row) for row in wanted]
             if after is not None and len(wanted) < len(rows):
                 break
             end = start
+        found += mine
     return found
 
 

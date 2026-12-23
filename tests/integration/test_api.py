@@ -1529,6 +1529,10 @@ class TestApiIntegration:
         assert resp.status_code == 200
         assert Path(resp.json()["pwd"]) == creature_dir.resolve()
 
+        # The session follows its only creature: who joins later starts there.
+        session = client.get(f"/api/sessions/active/{session_id}").json()
+        assert Path(session["pwd"]) == creature_dir.resolve()
+
         # Files named in chat: read inside the working directory, refused
         # outside it, and never run as a page of this origin.
         (creature_dir / "notes").mkdir()
@@ -3444,7 +3448,7 @@ terrarium:
         # creature route accepts name or id); the session shrinks back.
         resp = client.delete(f"/api/sessions/active/{session_id}/creatures/bob")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "removed"}
+        assert resp.json() == {"status": "removed", "waiting": []}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert resp.status_code == 200
         assert {c["name"] for c in resp.json()} == {"alice"}

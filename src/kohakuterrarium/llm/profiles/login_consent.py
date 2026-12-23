@@ -20,6 +20,7 @@ from typing import Any
 import yaml
 
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.look import once
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.saved_sessions import any_saved_session
 
@@ -74,7 +75,7 @@ def shown_path(source: str) -> str:
 
 def allowed(source: str) -> bool:
     """Whether KT may read the login of ``source``."""
-    return source in _trial.get() or source in _load()
+    return source in _trial.get() or source in once("login consents", _load)
 
 
 def allow(source: str) -> None:

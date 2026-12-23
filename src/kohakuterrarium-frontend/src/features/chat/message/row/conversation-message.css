@@ -1,6 +1,6 @@
 .kt-conversation-host {
   --kt-conversation-text: var(--kt-color-warm-700, #4a4540);
-  --kt-conversation-muted: var(--kt-color-warm-500, #8a8480);
+  --kt-conversation-muted: var(--kg-muted, #655e57);
   --kt-conversation-surface: var(--kt-color-warm-50, #f7f5f2);
   --kt-conversation-surface-raised: #ffffff;
   --kt-conversation-border: var(--kt-color-warm-200, #e0dbd4);

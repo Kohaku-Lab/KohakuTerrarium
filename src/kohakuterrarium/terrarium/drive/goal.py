@@ -15,6 +15,7 @@ from typing import Any
 
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.models import DriveStatus
+from kohakuterrarium.terrarium.drive.registration.options import drive_only
 from kohakuterrarium.terrarium.drive.registration.registration import (
     DriveProjection,
     DriveRegistrationDescriptor,
@@ -192,6 +193,7 @@ class GoalDriveRegistration:
         """Allow paused goals to complete through their terminal verifier."""
         return frozenset({(DriveStatus.PAUSED, DriveStatus.COMPLETED)})
 
+    @drive_only
     def readiness(
         self, drive: Any, dependencies: Any, now: datetime, *, turns_used: int = 0
     ) -> Readiness:

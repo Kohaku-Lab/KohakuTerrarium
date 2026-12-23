@@ -236,7 +236,9 @@ The **agent-facing layer** turns pages into text for a model:
 |---|---|
 | `snapshot`, `hidden`, `observe`, `refs` | ARIA snapshots, hidden-text and password filtering, observations, element refs |
 | `results`, `images` | result wording and the untrusted wrapper; screenshot sizing |
-| `actions` | the `actions` batch of `browser_act`: parsing (including the neutral "not given" values a strict native tool call fills in, which nested action items need) and execution |
+| `actions/kinds`, `actions/parse` | the actions of `browser_act` and their fields; reading them, including the neutral "not given" values a strict native tool call fills in, which nested action items need |
+| `actions/find` | the one control called by a role and a name, or the answer why there is none or more than one |
+| `actions/run`, `actions/report` | doing the list, its repeats and conditions; the status lines |
 | `session/observing`, `navigation`, `acting`, `capture`, `tab_ops` | the `BrowserResult`-returning operations |
 
 `session/assembly` (the `BrowserSession` class), `session/__init__` and the

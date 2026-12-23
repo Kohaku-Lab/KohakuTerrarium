@@ -100,6 +100,17 @@ class TestAllSessionFiles:
         names = {f.name for f in p.all_session_files(tmp_path)}
         assert names == {"a.kohakutr", "worker.kohakutr"}
 
+    def test_the_scan_tells_size_time_and_use_of_each_file(self, tmp_path):
+        (tmp_path / "a.kohakutr").write_bytes(b"xyz")
+        (tmp_path / "b.kohakutr").write_bytes(b"x")
+        (tmp_path / "b.kohakutr-wal").write_bytes(b"x")
+        found = {f.path.name: f for f in p.scan_session_files(tmp_path)}
+        assert found.keys() == {"a.kohakutr", "b.kohakutr"}
+        alone = found["a.kohakutr"]
+        assert (alone.stat.st_size, alone.in_use) == (3, False)
+        assert alone.stat.st_mtime == alone.path.stat().st_mtime
+        assert found["b.kohakutr"].in_use is True
+
     def test_scan_failure_propagates(self, tmp_path, monkeypatch):
         (tmp_path / "a.kohakutr").write_bytes(b"x")
 

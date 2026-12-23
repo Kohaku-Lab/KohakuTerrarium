@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-4">
-    <CodexUsageCard :usage="codex.usage.value" :loading="codex.loading.value" :initial="codex.initial.value" :error="codex.error.value" :stale="codex.stale.value" :stale-at="codex.staleAt.value" :redeeming-id="redeemingId" @refresh="codex.refresh(props.node)" @redeem="redeemResetCredit" />
+    <CodexUsageCard :usage="codex.usage.value" :loading="codex.loading.value" :initial="codex.initial.value" :error="codex.error.value" :stale="codex.stale.value" :stale-at="codex.staleAt.value" :redeeming-id="redeemingId" @login="emit('login')" @refresh="codex.refresh(props.node)" @redeem="redeemResetCredit" />
     <GrokUsageCard :usage="grok.usage.value" :loading="grok.loading.value" :initial="grok.initial.value" :error="grok.error.value" :stale="grok.stale.value" :stale-at="grok.staleAt.value" @refresh="grok.refresh(props.node)" />
   </div>
 </template>
@@ -20,6 +20,8 @@ const props = defineProps({
   node: { type: String, default: "_host" },
   active: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(["login"])
 
 const { t } = useI18n()
 const codex = useProviderUsage((node) => settingsAPI.getCodexUsage(node), {

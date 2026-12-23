@@ -184,9 +184,7 @@ class FrameDispatch:
             usage = out.view.usage
             totals = md.get("token_usage") or {}
             if isinstance(totals, dict) and not (usage.tokens_in or usage.tokens_out):
-                usage.tokens_in = int(totals.get("prompt", 0) or 0)
-                usage.tokens_out = int(totals.get("completion", 0) or 0)
-                usage.cached = int(totals.get("cached", 0) or 0)
+                usage.start_from(totals)
             context = int(md.get("context_tokens", 0) or 0)
             if context:
                 usage.last_prompt = context

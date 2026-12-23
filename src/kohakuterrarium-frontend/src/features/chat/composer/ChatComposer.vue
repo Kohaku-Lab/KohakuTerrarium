@@ -5,7 +5,9 @@
         <slot name="attachment-icon" :attachment="attachment"
           ><span aria-hidden="true">{{ attachment.kind === "image" ? "▧" : "▤" }}</span></slot
         >
-        <span class="kt-chat-composer__name">{{ attachment.name }}</span>
+        <slot name="attachment-name" :attachment="attachment"
+          ><span class="kt-chat-composer__name">{{ attachment.name }}</span></slot
+        >
         <button type="button" :aria-label="label('removeAttachment', { name: attachment.name })" :disabled="disabled" @click="removeAttachment(index)"><slot name="remove-icon">×</slot></button>
       </span>
     </div>

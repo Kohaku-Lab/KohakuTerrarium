@@ -8,7 +8,7 @@ import uuid
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.shell_extras import run_shell
-from kohakuterrarium.studio.node.attach.kept_inputs import KeptInput, run_detached
+from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput, run_detached
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry

@@ -1,0 +1,91 @@
+/** One count of what a session used and cost, in every place that shows it. */
+
+import { flushPromises } from "@vue/test-utils"
+import { createPinia, setActivePinia } from "pinia"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { nextTick } from "vue"
+
+const { getSummary } = vi.hoisted(() => ({ getSummary: vi.fn() }))
+vi.mock("@/platform/api/api", async (original) => {
+  const real = await original()
+  return { ...real, sessionAPI: { ...real.sessionAPI, getSummary } }
+})
+
+import { useChatStore } from "@/features/chat/store/chat"
+import UsageWidget from "@/features/session/dock/widgets/UsageWidget.vue"
+import CostSection from "@/features/session/settings/CostSection.vue"
+import UsageCard from "@/features/session/status/UsageCard.vue"
+import { mountInSession, PHONE_INSTANCE } from "@/features/session/testing/phoneHost"
+import { noCost } from "@/platform/cost/cost"
+
+const used = (prompt, cost_usd) => ({
+  prompt,
+  completion: 0,
+  cached: 0,
+  total: prompt,
+  cost: { ...noCost(), cost_usd },
+})
+const saved = (prompt, cost_usd) => ({
+  totals: { subagents: { tokens: { prompt }, ...noCost(), cost_usd } },
+})
+const instance = { ...PHONE_INSTANCE, session_id: "s1" }
+let chat
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  getSummary.mockReset().mockResolvedValue(saved(900, 1.5))
+  chat = useChatStore()
+  chat.sessionInfo.sessionId = "s1"
+  chat.tokenUsage = { root: used(100, 1) }
+  // What the loaded part of the history shows of the sub-agents.
+  chat.subagentUsageByJob = { "lead:j": used(50, 0.25) }
+})
+afterEach(() => vi.useRealTimers())
+
+const PLACES = [
+  [UsageWidget, "usage-cost"],
+  [UsageCard, "usage-cost"],
+  [CostSection, "cost-total"],
+]
+
+it("says the same amount in every place, with all sub-agents after a reload, for one question", async () => {
+  const shown = PLACES.map(([place, name]) => {
+    const { wrapper } = mountInSession(place, { chat, instance })
+    return () => wrapper.find(`[data-test='${name}']`).text()
+  })
+  for (const text of shown) expect(text()).toContain("$1.2500")
+  await flushPromises()
+  for (const text of shown) expect(text()).toContain("$2.5000")
+  expect(chat.sessionTokenTotals.total).toBe(1000)
+  expect(getSummary.mock.calls).toEqual([["s1"]])
+})
+
+it("asks again once a sub-agent used more, and shows what is seen here meanwhile", async () => {
+  vi.useFakeTimers()
+  const { wrapper } = mountInSession(UsageWidget, { chat, instance })
+  await flushPromises()
+  chat.subagentUsageByJob["lead:k"] = used(2000, 4)
+  await nextTick()
+  expect(wrapper.text()).toContain("$5.2500")
+  getSummary.mockResolvedValue(saved(2900, 5.75))
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(getSummary).toHaveBeenCalledTimes(2)
+  expect(wrapper.text()).toContain("$6.7500")
+})
+
+it("does not give a session the sub-agents of the one shown before", async () => {
+  let answer
+  getSummary.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+  mountInSession(UsageWidget, { chat, instance })
+  chat._instanceGeneration++
+  answer(saved(7000, 9))
+  await flushPromises()
+  expect(chat.sessionTokenTotals.total).toBe(1000)
+})
+
+it("keeps the sub-agents seen here when the server cannot say", async () => {
+  getSummary.mockRejectedValue(new Error("away"))
+  const { wrapper } = mountInSession(UsageWidget, { chat, instance })
+  await flushPromises()
+  expect(wrapper.text()).toContain("$1.2500")
+})

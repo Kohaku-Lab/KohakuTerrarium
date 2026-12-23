@@ -446,7 +446,7 @@ class HostPathMiddleware:
 
     @staticmethod
     def _paths_of(conn: HTTPConnection) -> HostPaths:
-        user = get_optional_user(conn, conn.headers.get("authorization"))
+        user = get_optional_user(conn)
         conn.scope[USER_SCOPE_KEY] = user
         paths = conn.scope[_SCOPE_KEY] = host_paths_for(conn, user)
         return paths

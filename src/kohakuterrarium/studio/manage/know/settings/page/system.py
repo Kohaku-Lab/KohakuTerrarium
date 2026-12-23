@@ -160,7 +160,7 @@ ENTRIES = (
         "account",
         "usage",
         "What is left of a Codex or Grok subscription.",
-        lambda here: "the page asks the provider",
+        lambda here: "kt_look at='usage' asks the provider",
         "cost",
         host=False,
         words=("quota", "limit", "cost"),

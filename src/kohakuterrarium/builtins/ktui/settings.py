@@ -380,11 +380,14 @@ class Settings:
         if selector:
             await self.use_model(entry, selector)
 
-    async def use_model(self, entry: Any, selector: str) -> None:
+    async def use_model(
+        self, entry: Any, selector: str, *, quiet: bool = False
+    ) -> None:
         """Switches ``entry`` to a model by its id. The conversation on screen says so; for
-        another creature, or on a page, a notice does."""
+        another creature, or on a page, a notice does; ``quiet`` tells only a failure.
+        """
         shell, text = self.shell, f"/model {selector}"
-        if entry is shell.focused and shell.chrome.page == "chat":
+        if not quiet and entry is shell.focused and shell.chrome.page == "chat":
             await shell.command(text)
             return
         result = await entry.agent._try_slash_command_text(text)
@@ -392,7 +395,9 @@ class Settings:
         now = model_id(entry.agent)
         entry.view.usage.model = now or entry.view.usage.model
         said = f"model not switched: {error}" if error else f"uses {now}"
-        shell.app.notify(f"{entry.view.name} {said}", "error" if error else "success")
+        if error or not quiet:
+            level = "error" if error else "success"
+            shell.app.notify(f"{entry.view.name} {said}", level)
         shell.refresh()
 
     async def choose_theme(self, name: str) -> None:

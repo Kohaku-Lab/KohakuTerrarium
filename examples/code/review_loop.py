@@ -82,9 +82,6 @@ async def main(task: str) -> None:
                 print("Max rounds reached — accepting last version.")
                 break
 
-            # This constructor call is a no-op; the active iterator already advances.
-            write_and_review.iterate(task)
-
 
 if __name__ == "__main__":
     task = " ".join(sys.argv[1:]) or "Write a haiku about programming"

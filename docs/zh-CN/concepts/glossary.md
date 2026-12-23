@@ -13,11 +13,11 @@ tags:
 
 ## Creature / Creature
 
-一个独立的 Agent。KohakuTerrarium 的第一等抽象。一只生物有控制器、工具、触发器、(通常有的) 子 Agent、输入、输出、会话、以及选用的插件。它可以单独执行，也可以放进生态瓶里。完整说明：[什么是 Agent](foundations/what-is-an-agent.md)。
+一个独立的 Agent。KohakuTerrarium 的第一等抽象。一只生物有控制器、工具、触发器、(通常有的) 子代理、输入、输出、会话、以及选用的插件。它可以单独执行，也可以放进生态瓶里。完整说明：[什么是 Agent](foundations/what-is-an-agent.md)。
 
 ## Controller / 控制器
 
-生物内部的推理回圈。从事件队列取事件、请 LLM 响应、派发返回的工具与子 Agent 调用、把它们的结果当成新事件喂回去、决定是否继续。它不是「大脑」，LLM 才是大脑；控制器是让 LLM 在时间轴上运作的那层回圈。完整说明：[控制器](modules/controller.md)。
+生物内部的推理回圈。从事件队列取事件、请 LLM 响应、派发返回的工具与子代理调用、把它们的结果当成新事件喂回去、决定是否继续。它不是「大脑」，LLM 才是大脑；控制器是让 LLM 在时间轴上运作的那层回圈。完整说明：[控制器](modules/controller.md)。
 
 ## Input / 输入
 
@@ -35,13 +35,13 @@ tags:
 
 LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页搜寻。工具也可以是消息总线、状态 handle、或一个嵌套 Agent，框架不管调用之后背后做什么。完整说明：[工具](modules/tool.md)。
 
-## Sub-Agent / 子 Agent
+## Sub-Agent / 子代理
 
-由父生物为某个有界任务派生出来的嵌套生物。有自己的上下文、(通常) 是父代理工具的子集。概念上也是一种工具：从 LLM 的角度看，调用子 Agent 和调用任何工具没有两样。完整说明：[子 Agent](modules/sub-agent.md)。
+由父生物为某个有界任务派生出来的嵌套生物。有自己的上下文、(通常) 是父代理工具的子集。概念上也是一种工具：从 LLM 的角度看，调用子代理和调用任何工具没有两样。完整说明：[子代理](modules/sub-agent.md)。
 
 ## TriggerEvent
 
-所有外部讯号抵达生物时共享的那一个信封。用户输入、计时器触发、工具完成、频道消息、子 Agent 输出，全部都变成 `TriggerEvent(type=..., content=...,...)`。一个信封、一条代码路径。完整说明：[组合一个 Agent](foundations/composing-an-agent.md)。
+所有外部讯号抵达生物时共享的那一个信封。用户输入、计时器触发、工具完成、频道消息、子代理输出，全部都变成 `TriggerEvent(type=..., content=...,...)`。一个信封、一条代码路径。完整说明：[组合一个 Agent](foundations/composing-an-agent.md)。
 
 ## Channel / 频道
 
@@ -88,7 +88,7 @@ LLM 在一个回合中可以发出的行内指示，用来和框架沟通而不�
 
 预设 bracket 格式里：
 
-- `[/info]工具或子 Agent名[info/]`：按需加载某个工具或子 Agent 的完整文件。
+- `[/info]工具或子代理名[info/]`：按需加载某个工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：读取执行中或已完成的背景 job 输出 (body 支持 `--lines N` 与 `--offset M` 旗标)。
 - `[/jobs][jobs/]`：列出目前正在执行的背景 job (附 id)。
 - `[/wait]job_id[wait/]`：阻塞目前回合直到某个背景 job 完成。

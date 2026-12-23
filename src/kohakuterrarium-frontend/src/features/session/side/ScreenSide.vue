@@ -19,6 +19,7 @@
       <span class="flex-1 min-w-0">{{ heldText }}</span>
       <KButton v-if="screen.returns_in != null" size="sm" data-action="keep" @click="send({ type: 'keep' })">{{ t("side.screen.keep") }}</KButton>
     </div>
+    <p v-if="missed" class="shrink-0 m-0 px-3 py-1.5 text-xs bg-coral/10 text-coral-shadow dark:text-coral-light" role="alert" data-test="screen-missed">{{ t(`side.screen.${missed}`) }}</p>
     <ScreenView v-if="picture" ref="viewEl" :picture="picture" :size="screen.size" :held="held" :label="t('side.screen.keyboard')" @step="send({ type: 'input', step: $event })" />
     <div v-else class="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center text-xs text-warm-500">
       <span class="i-carbon-screen text-2xl text-warm-400" />
@@ -73,7 +74,7 @@ const path = computed(() => {
   const query = place.value ? `?place=${encodeURIComponent(place.value)}` : ""
   return `/ws/sessions/${encodeURIComponent(sid)}/creatures/${encodeURIComponent(creature.value)}/screen${query}`
 })
-const { link, places, screen, picture, error, send, connect } = useScreenStream(path)
+const { link, places, screen, picture, error, missed, send, connect } = useScreenStream(path)
 
 const homeNode = computed(() => {
   const home = creatures.value.find((c) => c.name === creature.value)?.home_node

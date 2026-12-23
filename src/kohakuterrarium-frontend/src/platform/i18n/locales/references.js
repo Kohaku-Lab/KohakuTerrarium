@@ -1,0 +1,58 @@
+/** Words of what is said about a file and its lines: asking, going back to them, and the open file. */
+export default {
+  en: {
+    "reference.askThis": "Ask about this",
+    "reference.ask": "What do you want to know or change here?",
+    "reference.tapMore": "Tap another line to take all up to it",
+    "reference.changed": "These lines have changed since. When you asked, they read:",
+    "reference.viewing": "Looking at",
+    "reference.viewingHint": "The creature is told with your next message when this changed.",
+    "reference.leaveOut": "Do not tell the creature about this file",
+  },
+  "zh-TW": {
+    "reference.askThis": "問這段",
+    "reference.ask": "這裡想問什麼，或要怎麼改？",
+    "reference.tapMore": "再點一行，就選到那一行為止",
+    "reference.changed": "這幾行後來改過了，你問的時候是：",
+    "reference.viewing": "正在看",
+    "reference.viewingHint": "有變動時，會跟著下一則訊息告訴生物。",
+    "reference.leaveOut": "不要告訴生物這個檔案",
+  },
+  "zh-CN": {
+    "reference.askThis": "问这段",
+    "reference.ask": "这里想问什么，或要怎么改？",
+    "reference.tapMore": "再点一行，就选到那一行为止",
+    "reference.changed": "这几行后来改过了，你问的时候是：",
+    "reference.viewing": "正在看",
+    "reference.viewingHint": "有变动时，会跟着下一条消息告诉生物。",
+    "reference.leaveOut": "不要告诉生物这个文件",
+  },
+  ja: {
+    "reference.askThis": "ここを質問",
+    "reference.ask": "ここについて何を知りたいですか、どう変えますか？",
+    "reference.tapMore": "別の行をタップすると、そこまで選びます",
+    "reference.changed": "この行はその後変わりました。質問したときの内容：",
+    "reference.viewing": "表示中",
+    "reference.viewingHint": "変わったときは、次のメッセージと一緒にクリーチャーに伝わります。",
+    "reference.leaveOut": "このファイルのことをクリーチャーに伝えない",
+  },
+  ko: {
+    "reference.askThis": "이 부분 질문",
+    "reference.ask": "여기서 무엇을 알고 싶거나 바꾸고 싶나요?",
+    "reference.tapMore": "다른 줄을 탭하면 그 줄까지 선택됩니다",
+    "reference.changed": "이 줄은 그 뒤에 바뀌었습니다. 질문했을 때의 내용:",
+    "reference.viewing": "보는 중",
+    "reference.viewingHint": "바뀌면 다음 메시지와 함께 크리처에게 전해집니다.",
+    "reference.leaveOut": "이 파일을 크리처에게 알리지 않기",
+  },
+  de: {
+    "reference.askThis": "Dazu fragen",
+    "reference.ask": "Was möchtest du hier wissen oder ändern?",
+    "reference.tapMore": "Tippe auf eine weitere Zeile, um alle bis dorthin zu nehmen",
+    "reference.changed": "Diese Zeilen haben sich geändert. Als du gefragt hast, stand dort:",
+    "reference.viewing": "Offen:",
+    "reference.viewingHint":
+      "Hat sich das geändert, erfährt es die Kreatur mit deiner nächsten Nachricht.",
+    "reference.leaveOut": "Der Kreatur nichts von dieser Datei sagen",
+  },
+}

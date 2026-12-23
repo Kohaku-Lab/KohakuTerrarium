@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.ktui.format import (
     one_line,
     trigger_line,
 )
+from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import RENDERER
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
@@ -71,6 +72,8 @@ def replay(
         for event in events[:cut]:
             if (event.get("type") or "") in ("token_usage", "session_info"):
                 state.handle(event)
+            elif event.get("type") in CHILD_KINDS:
+                view.usage.report(event)
         view.render("older", len(starts) - last_turns)
         events = events[cut:]
     for event in events:
@@ -150,6 +153,8 @@ class _Replay:
         kind = event.get("type") or event.get("etype") or ""
         data: Any = event.get("data") if isinstance(event.get("data"), dict) else event
         view, usage = self.view, self.view.usage
+        if kind in CHILD_KINDS:
+            usage.report(data)
         match kind:
             case "user_input" | "user_input_injected":
                 self.flush_text()
@@ -231,12 +236,7 @@ class _Replay:
                     stats,
                 )
             case "token_usage":
-                prompt = int(data.get("prompt_tokens", 0) or 0)
-                usage.tokens_in += prompt
-                usage.tokens_out += int(data.get("completion_tokens", 0) or 0)
-                usage.cached += int(data.get("cached_tokens", 0) or 0)
-                if prompt:
-                    usage.last_prompt = prompt
+                usage.add(data)
             case "session_info":
                 usage.max_context = int(data.get("max_context", 0) or usage.max_context)
                 usage.model = data.get("llm_name") or data.get("model") or usage.model

@@ -11,7 +11,8 @@
         <template #after-input>
           <button type="button" class="room-composer__at" :title="t('room.pickName')" :aria-label="t('room.pickName')" :disabled="movePending" data-test="room-at" @mousedown.prevent @click.stop="pick.begin">@</button>
         </template>
-        <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
+        <template #attachment-icon="{ attachment }"><span :class="attachmentIcon(attachment)" /></template>
+        <template #attachment-name="{ attachment }"><PointedName :attachment="attachment" :tab="tabKey || ''" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
         <template #send-icon><span class="i-carbon-send" /></template>
@@ -25,6 +26,8 @@
 <script setup>
 import { computed, onBeforeUnmount, ref } from "vue"
 
+import PointedName from "@/features/canvas/pointing/PointedName.vue"
+import { attachmentIcon } from "@/features/session/chat/composerAttachments"
 import MentionList from "@/features/room/composer/MentionList.vue"
 import { useMentionPick } from "@/features/room/composer/useMentionPick"
 import RoomQuote from "@/features/room/message/RoomQuote.vue"

@@ -25,6 +25,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
 )
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.modules.plugin.base import PluginLockedError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -35,7 +36,10 @@ class ScratchpadPatch(BaseModel):
 
 
 class WorkingDirRequest(BaseModel):
+    """``with_unused``: also the creatures beside it that nobody has written to yet."""
+
     path: str
+    with_unused: bool = False
 
 
 class NativeToolOptionsRequest(BaseModel):
@@ -141,7 +145,7 @@ async def set_working_dir(
     node = await machine_of(service, cid)
     folder = await work.check(req.path, service=service, node=node)
     try:
-        applied = await service.set_working_dir(cid, folder)
+        applied = await _set_folder(service, node, cid, folder, req.with_unused)
     except WorkspaceMoveError:
         raise
     except KeyError:
@@ -150,7 +154,18 @@ async def set_working_dir(
         raise HTTPException(409, str(e))
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return {"status": "saved", "pwd": applied}
+    return {"status": "saved", **applied}
+
+
+async def _set_folder(
+    service: TerrariumService, node: str, cid: str, folder: str, with_unused: bool
+) -> dict[str, Any]:
+    asked = {"creature_id": cid, "pwd": folder, "with_unused": with_unused}
+    try:
+        return await service.node_call("sessions.set_folder", asked, node=node)
+    except NodeOperationError:
+        # a worker of an earlier KT moves this creature only
+        return {"pwd": await service.set_working_dir(cid, folder)}
 
 
 def _allowed_changes(answer: dict[str, Any], paths: HostPaths) -> dict[str, Any]:

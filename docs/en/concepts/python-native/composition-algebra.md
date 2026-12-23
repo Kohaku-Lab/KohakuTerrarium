@@ -16,12 +16,11 @@ Once agents are Python values, you want to stitch them together. The
 treat agents (and any async callable) as composable units:
 
 - `a >> b`: sequence (output of `a` becomes input of `b`)
-- `a & b`: parallel (run both, return `[result_a, result_b]`)
+- `a & b`: parallel (run both, return the tuple `(result_a, result_b)`)
 - `a | b`: fallback (if `a` raises, try `b`)
-- `a * N`: retry (up to `N` extra attempts on failure)
-- `pipeline.iterate(stream)`: apply the pipeline to each element of
-  an async iterable; feed outputs back as inputs when looping is
-  desired
+- `a * N`: retry (up to `N` attempts in all)
+- `pipeline.iterate(start)`: run the pipeline again and again, each
+  output being the next input, as an `async for` loop you end yourself
 
 Everything returns a `BaseRunnable` you can keep composing.
 
@@ -47,17 +46,23 @@ The operators:
 - `__rshift__` wraps the pair in `Sequence` (auto-flattens nested
   sequences; a dict right-hand side becomes a `Router`).
 - `__and__` wraps in `Product`; `run(x)` awaits `asyncio.gather` over
-  all branches, broadcasting `x` as input.
+  all branches, broadcasting `x` as input; the first failure cancels
+  the other branches.
 - `__or__` wraps in `Fallback`; on exception, falls through.
-- `__mul__` wraps in `Retry`; re-runs on exception up to N times.
+- `__mul__` wraps in `Retry`; runs up to N times until no exception.
+
+An agent step raises when its turn fails: a provider error (after the
+provider's own retries), a turn ended by a plugin, a paused creature.
+Half an answer is not passed on. Cancelling a pipeline stops the model
+call under way.
 
 Plus combinators:
 
-- `Pure(value)`: wraps a plain value or callable; ignores input.
-- `Router(routes)`: input `{key: value}` dispatches to the matching
-  runnable.
-- `.map(fn)`: pre-transform the input (`contramap`).
-- `.contramap(fn)`: post-transform the output.
+- `Pure(fn)`: wraps a sync or async callable; it receives the input.
+- `Router(routes)`: input `(key, payload)` runs the branch named `key`
+  with `payload`; any other input is both.
+- `.map(fn)`: transforms the output.
+- `.contramap(fn)`: transforms the input.
 - `.fails_when(pred)`: raise if predicate matches; useful with `|`.
 
 Agent factories:
@@ -73,8 +78,8 @@ Agent factories:
 `compose/agent.py` wraps agents into runnables.
 
 The agent-factory wrappers handle the lifecycle boilerplate: they
-start / stop the underlying `Agent` on enter/exit, and forward input
-via `inject_input` + output collection.
+start / stop the underlying creature on enter/exit, and drive one turn
+of `Creature.run` per call.
 
 ## A real example
 
@@ -120,8 +125,8 @@ ensemble with fallback and retry, all in plain Python.
 - **Fallback chains.** Try a cheap provider; on failure, fall back to
   a stronger one.
 - **Retry over transient failures.** Wrap any runnable with `* N`.
-- **Streaming pipelines.** `.iterate(async_generator)` processes each
-  element through the full pipeline.
+- **Work on a list.** `[await pipeline(x) for x in items]`, or
+  `asyncio.gather` over the calls to run them at once.
 
 ## Don't be bounded
 

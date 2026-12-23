@@ -156,7 +156,14 @@ html.dark {
 :where(input, textarea, select) {
   border-style: solid;
 }
-/* The browser's own check boxes, sliders and pickers follow the dark page. */
+/* The browser's own check boxes and sliders are iolite, and follow the dark page. */
+:where(input) {
+  accent-color: var(--kg-mark-iolite);
+}
+/* The line between the rows of a list. */
+.divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-top-style: solid;
+}
 html.dark :where(input, textarea, select) {
   color-scheme: dark;
 }
@@ -457,12 +464,62 @@ body {
   :is(.el-dialog, .el-drawer) .el-input {
     --el-input-height: 44px;
   }
+  /* Less and more lie side by side at the end of the field. */
+  :is(.kt-tap, .el-dialog, .el-drawer) .el-input-number.is-controls-right {
+    min-width: 170px;
+
+    & .el-input__wrapper {
+      padding-inline: 12px 96px;
+    }
+    & .el-input__inner {
+      text-align: left;
+    }
+    & :is(.el-input-number__decrease, .el-input-number__increase) {
+      top: 1px;
+      bottom: 1px;
+      width: 44px;
+      height: auto;
+      border-block: 0;
+      border-left: var(--el-border);
+    }
+    & .el-input-number__decrease {
+      right: 45px;
+      border-radius: 0;
+    }
+    & .el-input-number__increase {
+      border-radius: 0 var(--el-border-radius-base) var(--el-border-radius-base) 0;
+    }
+  }
   .el-select-dropdown__item {
     height: auto;
     padding-block: 5px;
   }
   .el-dropdown-menu__item {
     min-height: 44px;
+  }
+}
+
+/* The bar of a touch page already names the section. */
+.kt-touch-page .kt-section-title {
+  display: none;
+}
+/* In Settings a button of one short word is still wider than high. */
+@media (pointer: coarse) {
+  [data-settings-layout] :is(.kt-action, .el-button--small:not(.is-link)) {
+    padding-inline: 16px;
+    font-size: 14px;
+  }
+  [data-settings-layout] .el-select__wrapper {
+    font-size: 14px;
+  }
+  [data-settings-layout] .chip {
+    justify-content: center;
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+  [data-settings-layout] summary {
+    min-height: 44px;
+    align-content: center;
   }
 }
 
@@ -682,6 +739,9 @@ html.dark .el-switch.is-checked .el-switch__core {
   --kt-solid: var(--kg-solid-coral);
   --kt-ink: var(--kg-ink-coral);
 }
+.el-button--success {
+  --kt-ink: var(--kg-ink-sage);
+}
 .el-button--warning {
   --kt-solid: var(--kg-solid-amber);
   --kt-ink: var(--kg-ink-amber);
@@ -697,7 +757,11 @@ html.dark .el-switch.is-checked .el-switch__core {
   --el-button-disabled-bg-color: color-mix(in srgb, var(--kt-solid) 50%, var(--el-bg-color));
   --el-button-disabled-border-color: transparent;
 }
-:is(.el-button--danger, .el-button--warning):is(.is-plain, .is-text, .is-link) {
+:is(.el-button--danger, .el-button--warning, .el-button--success):is(
+  .is-plain,
+  .is-text,
+  .is-link
+) {
   --el-button-text-color: var(--kt-ink);
   --el-button-hover-text-color: var(--kt-ink);
 }
@@ -709,16 +773,16 @@ html.dark .el-switch.is-checked .el-switch__core {
 .el-link--primary {
   --el-link-text-color: var(--kg-ink-iolite);
 }
-.el-tag--primary {
+.el-tag.el-tag--primary:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-iolite);
 }
-.el-tag--success {
+.el-tag.el-tag--success:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-sage);
 }
-.el-tag--warning {
+.el-tag.el-tag--warning:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-amber);
 }
-.el-tag--danger {
+.el-tag.el-tag--danger:not(.el-tag--dark) {
   --el-tag-text-color: var(--kg-ink-coral);
 }
 .el-message--warning {
@@ -730,7 +794,7 @@ html.dark .el-switch.is-checked .el-switch__core {
 .el-message--success {
   --el-message-text-color: var(--kg-ink-sage);
 }
-:is(.el-tag--info, .el-message--info) {
+:is(.el-tag.el-tag--info:not(.el-tag--dark), .el-message--info) {
   --el-tag-text-color: var(--kg-muted);
   --el-message-text-color: var(--kg-text-2);
 }

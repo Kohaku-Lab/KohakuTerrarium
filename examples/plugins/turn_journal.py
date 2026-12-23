@@ -90,5 +90,5 @@ class TurnJournalPlugin(BasePlugin):
             )
         finally:
             await model.llm.close()
-        self._ctx.record_usage("journal", reply.usage)
+        self._ctx.record_usage("journal", reply.usage, model.llm)
         return " ".join(reply.content.split())

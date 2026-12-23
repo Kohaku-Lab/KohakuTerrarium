@@ -4,6 +4,7 @@ import { watch } from "vue"
 
 import { useGemsStore } from "@/features/gems/store/gems"
 import { tellAttention } from "@/features/attention/store/attention"
+import { claim } from "@/features/attention/store/claim"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -15,26 +16,8 @@ import { plainLine } from "@/features/chat/message/plainText"
 const LOOK_MS = 60000
 const TEXT_CHARS = 200
 const RUNG = "kt.gems.rung"
-const KEPT = 50
 
 const keyOf = (gem, result) => `${gem.id}/${result.id}/${result.at}`
-
-function rung() {
-  try {
-    const keys = JSON.parse(localStorage.getItem(RUNG))
-    return Array.isArray(keys) ? keys : []
-  } catch {
-    return []
-  }
-}
-
-/** Whether no other window of this browser has shown it; from now on this one has. */
-function claim(key) {
-  const keys = rung()
-  if (keys.includes(key)) return false
-  localStorage.setItem(RUNG, JSON.stringify([...keys, key].slice(-KEPT)))
-  return true
-}
 
 /** Begin to look; returns the function that ends it. */
 export function startNotices() {
@@ -54,7 +37,7 @@ export function startNotices() {
       const fresh = (gem.ringing || []).filter((result) => !seen.has(keyOf(gem, result)))
       for (const result of fresh) seen.add(keyOf(gem, result))
       if (first) continue
-      const mine = fresh.filter((result) => claim(keyOf(gem, result)))
+      const mine = fresh.filter((result) => claim(RUNG, keyOf(gem, result)))
       if (mine.length) tell(gem, mine)
     }
   }

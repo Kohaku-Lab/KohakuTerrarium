@@ -198,7 +198,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | 方法 + 路徑 | 用途 |
 |---|---|
 | `POST {creature}/model` | 切換模型：`{model}`。 |
-| `GET \| PUT {creature}/working-dir` | 工作目錄：`{path}`。 |
+| `GET \| PUT {creature}/working-dir` | 工作目錄：`{path, with_unused}`。 `with_unused` 讓旁邊在同一資料夾、還沒開始工作的生物一起換。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 外掛，以及打開或關閉其中一個：`{enabled}`。[模組](#執行中生物的模組)同時涵蓋外掛與工具。 |
 | `GET \| PUT {creature}/native-tool-options` | 由提供者執行的工具的選項：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
@@ -716,8 +716,9 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 
 - Query 參數：`path` (必填)、`replace` (預設 `false`)。
 - Response：`{"success": true, "size"}`。
-- 帶 `session` 和 `creature` 時，檔案是訊息的附件，大小不限：`path` 是檔名，存進該生物工作目錄的
-  `attachments/`，在執行該生物的機器上，不會蓋掉同名檔案，回應裡的 `path` 是那裡的完整路徑。
+- 帶 `session` 和 `creature` 時，檔案存進該生物的工作目錄，在執行該生物的機器上，大小不限：`path` 是檔名，
+  `folder` 是目錄裡的資料夾 (預設 `attachments`，`.` 是工作目錄本身)。不會蓋掉同名檔案，回應裡的 `path`
+  是那裡的完整路徑。`folder` 在工作目錄之外時會被拒絕。
 - 錯誤：`path` 已存在且沒有設定 `replace` → `409`。沒有大小限制；
   磁碟寫滿時回傳 `507`，不留下任何部分檔案。
 
@@ -872,6 +873,14 @@ Response：`{"status": "deleted", "name"}`。
 #### `GET /api/settings/models`
 
 同 `GET /api/catalog/models`。
+
+#### `GET /api/settings/prices`
+
+- Query：`model`，選擇器（`provider/preset@variation`）或模型 id。
+- Response：`{model, provider, subscription, price, long, long_above, source, read_on}`。`price`
+  是每百萬 token 的美元單價 `{input, cached, cache_write, output}`，不知道價格時為 `null`。
+  `long` 是輸入超過 `long_above` 個 token 的請求單價。`subscription` 表示由固定方案支付。
+  `source` 是價目頁，`read_on` 是讀取日期。
 
 ### 工具與外掛預設值
 

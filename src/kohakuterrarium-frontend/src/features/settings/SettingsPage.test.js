@@ -72,6 +72,8 @@ function mountSettingsPage(section = "", compact = false) {
         SettingsLayout: compact ? false : { template: "<div><slot /></div>" },
         TouchPage: false,
         TouchHeader: false,
+        KButton: false,
+        SettingsGroup: { template: "<div><slot /></div>" },
         SettingsRow: { template: "<div><slot /></div>" },
         SectionShell: { template: "<section><slot name='aside' /><slot /></section>" },
       },

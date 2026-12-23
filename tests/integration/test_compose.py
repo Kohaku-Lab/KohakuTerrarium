@@ -11,9 +11,8 @@ result.
 Each method below is a *complete* workflow:
 
 * :func:`compose.agent` / :func:`compose.factory` build runnables backed
-  by a real :class:`Terrarium` engine + :class:`Creature`. The
-  ``_EngineChatSession`` adapter delegates to ``Creature.chat`` — the
-  canonical inject-input + drain-output cycle.
+  by a real :class:`Terrarium` engine + :class:`Creature`; every call is
+  one turn of ``Creature.run``.
 * The combinators (``Sequence``, ``Product``, ``Fallback``, ``Retry``,
   ``Router``, ``Pure``, ``FailsWhen``, ``PipelineIterator``) are the
   real classes, exercised through their operator overloads.
@@ -27,8 +26,9 @@ No shape asserts: each assertion pins an exact composed string or the
 exact retry/fallback call pattern.
 """
 
-import pytest
+import asyncio
 
+import pytest
 import yaml
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
@@ -50,6 +50,7 @@ from kohakuterrarium.compose import (
     factory,
 )
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.errors import TurnError
 from kohakuterrarium.testing.llm import ScriptEntry, ScriptedLLM
 
 pytestmark = pytest.mark.timeout(60)
@@ -85,6 +86,45 @@ def _install_llm_seam(monkeypatch) -> None:
 
     monkeypatch.setattr(_bootstrap_llm_mod, "create_llm_provider", _fake_create)
     monkeypatch.setattr(_agent_init_mod, "create_llm_provider", _fake_create)
+
+
+class _BreakingLLM(ScriptedLLM):
+    """Raises after ``partial`` for the first ``failures`` calls."""
+
+    def __init__(self, partial, failures=99, script=None):
+        super().__init__(script)
+        self.partial = partial
+        self.failures = failures
+
+    async def chat(self, messages, **kwargs):
+        if self.failures > 0:
+            self.failures -= 1
+            self.call_count += 1
+            if self.partial:
+                yield self.partial
+            raise RuntimeError("provider down")
+        async for chunk in super().chat(messages, **kwargs):
+            yield chunk
+
+
+class _EndlessLLM(ScriptedLLM):
+    """Streams until it is stopped, or one chunk once ``endless`` is off."""
+
+    def __init__(self):
+        super().__init__()
+        self.streaming = asyncio.Event()
+        self.open_streams = 0
+        self.endless = True
+
+    async def chat(self, messages, **kwargs):
+        self.open_streams += 1
+        try:
+            yield "tick"
+            self.streaming.set()
+            while self.endless:
+                await asyncio.sleep(0.01)
+        finally:
+            self.open_streams -= 1
 
 
 def _config(name: str, tmp_path) -> AgentConfig:
@@ -164,6 +204,32 @@ class TestComposeIntegration:
             three_par = explorer & planner & critic
             assert isinstance(three_par, Product)
             assert len(three_par._branches) == 3
+
+            # Each call of one persistent creature is a turn of its own.
+            twins = ScriptedLLM([ScriptEntry("one"), ScriptEntry("two")])
+            async with await agent(_config("twin", tmp_path), llm=twins) as twin:
+                assert await (twin & twin)("same question") == ("one", "two")
+
+            # A failed branch and a cancelled pipeline both stop the model
+            # calls under way, and the creature takes the next question.
+            async def fail_once_busy(_):
+                await slow.streaming.wait()
+                raise RuntimeError("branch down")
+
+            slow = _EndlessLLM()
+            async with await agent(_config("slow", tmp_path), llm=slow) as slow_agent:
+                with pytest.raises(RuntimeError, match="branch down"):
+                    await (slow_agent & fail_once_busy)("long work")
+                assert slow.open_streams == 0
+                slow.streaming.clear()
+                running = asyncio.create_task((slow_agent >> str.upper)("long work"))
+                await slow.streaming.wait()
+                running.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await running
+                assert slow.open_streams == 0
+                slow.endless = False
+                assert await slow_agent("short work") == "tick"
 
             # A plain callable on either side of ``>>`` auto-wraps as Pure;
             # ``__rrshift__`` handles ``callable >> runnable``.
@@ -290,6 +356,30 @@ class TestComposeIntegration:
             finally:
                 await flaky2.close()
 
+            # A model that breaks off is a failure too, with or without a
+            # part of the answer: every attempt runs, then the fallback.
+            for partial in ("", "half an ans"):
+                broken = _BreakingLLM(partial)
+                async with await agent(_config("broken", tmp_path), llm=broken) as b:
+                    with pytest.raises(TurnError, match="provider down"):
+                        await b("do-the-task")
+                    assert broken.call_count == 1
+                    before = safe_llm.call_count
+                    answer = await ((b * 3) | safe)("do-the-task")
+                    assert answer == "SAFE-HANDLED:do-the-task"
+                    assert broken.call_count == 4
+                    assert safe_llm.call_count == before + 1
+            # The same creature answers once its model is back.
+            recovering = _BreakingLLM("half", failures=2, script=["BACK"])
+            async with await agent(_config("rec", tmp_path), llm=recovering) as rec:
+                assert await (rec * 3)("do-the-task") == "BACK"
+                assert recovering.call_count == 3
+                # A paused creature does not answer, so the fallback does.
+                rec._session._creature.pause()
+                assert await (rec | safe)("do-the-task") == "SAFE-HANDLED:do-the-task"
+                rec._session._creature.resume()
+                assert await rec("go on") == "BACK"
+
             # ``N * runnable`` (reflected __rmul__) is the same as
             # ``runnable * N`` — a user can write the count on either side.
             left_retry = 2 * guarded
@@ -339,8 +429,7 @@ class TestComposeIntegration:
         """The ``factory()`` convenience constructor and the
         combinators a real user reaches for beyond the four operators:
         ``Router`` (dict dispatch), ``.contramap`` / ``.map`` (profunctor
-        transforms), and the ``_EngineChatSession`` -> ``Creature.chat``
-        path exercised once per call (ephemeral).
+        transforms), with a fresh creature per call (ephemeral).
 
         Workflow: a dispatcher routes a ``(key, payload)`` tuple to one
         of two ephemeral specialist agents, each created fresh per call
@@ -495,6 +584,15 @@ class TestComposeIntegration:
             assert "first message" in joined
             assert "second message" in joined
             assert "third message" in joined
+
+            # A slash command acts on the creature and asks no model; one
+            # that fails is a failure.
+            assert await a.run("/clear") == ""
+            with pytest.raises(TurnError, match="no-such-model"):
+                await a.run("/model no-such-model")
+            assert llm.call_count == 3
+            await a.run("third again")
+            assert "first message" not in str(llm.call_log[-1])
 
     async def test_agent_forwards_drive_args_to_private_engine(self, tmp_path):
         """``agent(...)`` mints a PRIVATE Terrarium when no engine is passed;

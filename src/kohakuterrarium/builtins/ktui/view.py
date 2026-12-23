@@ -30,12 +30,12 @@ from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
     duration,
     one_line,
-    result_summary,
     tokens,
 )
 from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
+from kohakuterrarium.builtins.ktui.spent import Usage
 from kohakuterrarium.builtins.ktui.view_inbound import InboundCells
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
@@ -45,12 +45,15 @@ from kohakuterrarium.builtins.ktui.view_state import (
     VERSION_ACTIONS,
     Job,
     Message,
-    Usage,
 )
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
-from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
+from kohakuterrarium.builtins.ktui.tool_bodies import (
+    MediaPlace,
+    tool_body,
+    tool_summary,
+)
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.utils.logging import get_logger
 
@@ -517,7 +520,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
-        summary = one_line(error, 70) if error else result_summary(output)
+        summary = one_line(error, 70) if error else tool_summary(name, args, output)
         if cell is None:
             self._runs.done(job_id)
         if cell is None:

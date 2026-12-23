@@ -2,10 +2,15 @@
 
 from fastapi import APIRouter
 
-from kohakuterrarium.builtins.user_commands import (
-    get_builtin_user_command,
-    list_builtin_user_commands,
+from kohakuterrarium.utils.deferred import deferred
+
+get_builtin_user_command = deferred(
+    "kohakuterrarium.builtins.user_commands:get_builtin_user_command"
 )
+list_builtin_user_commands = deferred(
+    "kohakuterrarium.builtins.user_commands:list_builtin_user_commands"
+)
+
 
 router = APIRouter()
 

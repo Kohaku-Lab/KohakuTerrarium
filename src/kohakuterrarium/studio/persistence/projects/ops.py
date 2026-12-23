@@ -15,7 +15,7 @@ from kohakuterrarium.errors import (
     NotFoundError,
     ProjectsFileError,
 )
-from kohakuterrarium.studio.gems.record.folder import gems_folder
+from kohakuterrarium.studio.gems.saved import gems_folder
 from kohakuterrarium.studio.persistence.projects.membership import (
     Location,
     ProjectRoot,

@@ -27,11 +27,13 @@ _WAIT_SECONDS = 5.0
 class SetupState:
     """Where the user is in setup and in the tutorial.
 
-    ``begun`` means that sessions saved from now on are part of the first run.
+    ``begun`` means that sessions saved from now on are part of the first run,
+    ``started`` that a terminal has shown the first question.
     """
 
     version: int = _VERSION
     begun: bool = False
+    started: bool = False
     dismissed: bool = False
     first_answer: bool = False
     creature: str = ""

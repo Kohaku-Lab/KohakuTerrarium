@@ -9,7 +9,6 @@ router that waits for their reply. Assistant text goes through ``ui.reply``, whi
 
 import time
 from collections.abc import Collection
-from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.drawn import Recorded
@@ -26,12 +25,14 @@ from kohakuterrarium.builtins.ktui.replay import (
     replay,
     shown_branches,
 )
+from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
 from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import make_job_label
+from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -172,13 +173,27 @@ class KtuiOutput(BaseOutputModule):
             last_turns=RESUME_TURNS,
             running=getattr(self.agent, "processing", False),
         )
+        self._count_all()
         self.shell.refresh()
+
+    def _count_all(self) -> None:
+        totals = token_snapshot(self.agent)["token_usage"]
+        if totals["total"]:
+            # The agent counts the versions of a turn that are not shown too.
+            self.view.usage.start_from(totals)
 
     async def on_rejoin(self, events: list[dict]) -> bool:
         """The history read again after the link was gone: draws what is new. True when
         all of it was drawn, since the transcript showed something else."""
         view, running = self.view, self.agent.processing
-        recorded = Recorded()
+        known = view.usage
+        recorded = Recorded(
+            Usage(
+                known.model,
+                last_prompt=known.last_prompt,
+                max_context=known.max_context,
+            )
+        )
         branches = shown_branches(self.agent)
         replay(recorded, events, branches, dividers=False, running=running)
         new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
@@ -186,9 +201,8 @@ class KtuiOutput(BaseOutputModule):
             if method == "user_message" and args[1]:
                 self._held.pop(args[1], None)
                 self._shown.add(args[1])
-        totals = recorded.usage
-        view.usage.tokens_in = view.usage.tokens_out = view.usage.cached = 0
         if new is None:
+            view.usage = Usage(known.model, max_context=known.max_context)
             view.reset(self.shell.chrome.chatting)
             view.jobs.clear()
             await self.on_resume(events)
@@ -196,10 +210,8 @@ class KtuiOutput(BaseOutputModule):
         view.versions = recorded.versions
         for method, args in new:
             view.render(method, *args)
-        usage = replace(totals, model=totals.model or view.usage.model)
-        usage.last_prompt = usage.last_prompt or view.usage.last_prompt
-        usage.max_context = usage.max_context or view.usage.max_context
-        view.usage = usage
+        view.usage = recorded.usage
+        self._count_all()
         self.shell.refresh()
         return False
 
@@ -269,6 +281,8 @@ class KtuiOutput(BaseOutputModule):
             # KT labels a sub-agent's job "agent_<its name>"
             name = name.removeprefix("agent_")
         job_id = str(md.get("job_id", "") or name)
+        if kind in CHILD_KINDS:
+            view.usage.report(md)
         match kind:
             case "tool_start":
                 self._job_start(
@@ -420,13 +434,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render(method, job_id, name, detail, background)
 
     def _usage(self, md: dict) -> None:
-        usage = self.view.usage
-        prompt = int(md.get("prompt_tokens", 0) or 0)
-        usage.tokens_in += prompt
-        usage.tokens_out += int(md.get("completion_tokens", 0) or 0)
-        usage.cached += int(md.get("cached_tokens", 0) or 0)
-        if prompt:
-            usage.last_prompt = prompt
+        self.view.usage.add(md)
 
     def _progress(self, event: OutputEvent, payload: dict) -> None:
         key = str(event.update_target or event.id or payload.get("label", "progress"))

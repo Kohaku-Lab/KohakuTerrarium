@@ -8,7 +8,8 @@ from kohakuterrarium.computer.errors import ScreenError, ScreenLostError
 from kohakuterrarium.computer.places.protocol import Words
 from kohakuterrarium.computer.steps import conditions, run
 from kohakuterrarium.computer.steps.check import checked_steps
-from kohakuterrarium.computer.steps.run import GO, STOP, StepRun, StepStopped
+from kohakuterrarium.computer.steps.kinds import GO, STOP
+from kohakuterrarium.computer.steps.run import StepRun, StepStopped
 from tests.helpers.fake_computer import SIZE, FakeDesktop, FakeScreen
 
 

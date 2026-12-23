@@ -1,10 +1,10 @@
 <template>
-  <div class="px-4 pt-4 pb-1 text-[11px] uppercase tracking-wider text-warm-400">{{ t("touch.settings.device") }}</div>
+  <div class="px-4 pt-4 pb-1 kt-text-caption uppercase tracking-wider text-warm-400">{{ t("touch.settings.device") }}</div>
   <button type="button" :class="ROW" data-test="settings-host" @click="pickHost">
     <span class="i-carbon-bare-metal-server text-lg text-warm-500 shrink-0" />
     <span class="flex-1 min-w-0">
       <span class="block text-[15px] text-warm-800 dark:text-warm-100">{{ t("touch.settings.host") }}</span>
-      <span class="block truncate text-xs text-warm-500">{{ host }}</span>
+      <span class="block truncate kt-text-caption text-warm-500">{{ host }}</span>
     </span>
     <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
   </button>

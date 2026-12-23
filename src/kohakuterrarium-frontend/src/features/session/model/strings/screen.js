@@ -8,6 +8,10 @@ export default {
     "side.screen.giveBack": "Give back",
     "side.screen.keep": "Keep it",
     "side.screen.keyboard": "Keyboard",
+    "side.screen.notSent":
+      "Your last input was not sent; the connection to the screen was gone for a moment.",
+    "side.screen.unsure":
+      "The connection to the screen was gone for a moment; your last input may not have arrived.",
     "side.screen.held": "You have mouse and keyboard.",
     "side.screen.heldWaiting":
       "You have mouse and keyboard; {name} waits until you give them back.",
@@ -31,6 +35,8 @@ export default {
     "side.screen.giveBack": "還給它",
     "side.screen.keep": "我還要用",
     "side.screen.keyboard": "鍵盤",
+    "side.screen.notSent": "剛才的操作沒有送出，跟畫面的連線斷了一下。",
+    "side.screen.unsure": "跟畫面的連線斷了一下，剛才的操作可能沒有送到。",
     "side.screen.held": "滑鼠和鍵盤現在在你手上。",
     "side.screen.heldWaiting": "滑鼠和鍵盤現在在你手上，{name} 正在等你還給它。",
     "side.screen.returns": "{n} 秒後會自動還回去。",
@@ -53,6 +59,8 @@ export default {
     "side.screen.giveBack": "还给它",
     "side.screen.keep": "我还要用",
     "side.screen.keyboard": "键盘",
+    "side.screen.notSent": "刚才的操作没有发出，与画面的连接断了一下。",
+    "side.screen.unsure": "与画面的连接断了一下，刚才的操作可能没有送到。",
     "side.screen.held": "鼠标和键盘现在在你手上。",
     "side.screen.heldWaiting": "鼠标和键盘现在在你手上，{name} 正在等你还给它。",
     "side.screen.returns": "{n} 秒后会自动还回去。",
@@ -75,6 +83,8 @@ export default {
     "side.screen.giveBack": "返す",
     "side.screen.keep": "まだ使う",
     "side.screen.keyboard": "キーボード",
+    "side.screen.notSent": "画面との接続が一瞬切れたため、直前の操作は送られていません。",
+    "side.screen.unsure": "画面との接続が一瞬切れました。直前の操作は届いていないかもしれません。",
     "side.screen.held": "マウスとキーボードはあなたが使っています。",
     "side.screen.heldWaiting":
       "マウスとキーボードはあなたが使っています。{name} は返されるのを待っています。",
@@ -100,6 +110,9 @@ export default {
     "side.screen.giveBack": "돌려주기",
     "side.screen.keep": "계속 쓰기",
     "side.screen.keyboard": "키보드",
+    "side.screen.notSent": "화면과의 연결이 잠시 끊겨 방금 한 입력이 전송되지 않았습니다.",
+    "side.screen.unsure":
+      "화면과의 연결이 잠시 끊겼습니다. 방금 한 입력이 전달되지 않았을 수 있습니다.",
     "side.screen.held": "지금 마우스와 키보드는 내가 쓰고 있습니다.",
     "side.screen.heldWaiting":
       "지금 마우스와 키보드는 내가 쓰고 있습니다. {name}이(가) 돌려받기를 기다립니다.",
@@ -123,6 +136,10 @@ export default {
     "side.screen.giveBack": "Zurückgeben",
     "side.screen.keep": "Behalten",
     "side.screen.keyboard": "Tastatur",
+    "side.screen.notSent":
+      "Die letzte Eingabe wurde nicht gesendet; die Verbindung zum Bildschirm war kurz weg.",
+    "side.screen.unsure":
+      "Die Verbindung zum Bildschirm war kurz weg; die letzte Eingabe kam vielleicht nicht an.",
     "side.screen.held": "Maus und Tastatur sind bei dir.",
     "side.screen.heldWaiting":
       "Maus und Tastatur sind bei dir; {name} wartet, bis du sie zurückgibst.",

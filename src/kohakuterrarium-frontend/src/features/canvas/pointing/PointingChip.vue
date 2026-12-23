@@ -1,17 +1,17 @@
 <template>
-  <component :is="open ? 'button' : 'span'" :type="open ? 'button' : null" class="pointing-chip" :class="open ? 'pointing-chip-open' : ''" :title="open ? t('pearl.open') : null" data-test="pointing-chip" @click="open?.()"
-    ><span class="i-carbon-touch-1 shrink-0" aria-hidden="true" /><span class="truncate">{{ part.file.name }}</span></component
+  <component :is="open ? 'button' : 'span'" :type="open ? 'button' : null" class="pointing-chip" :class="open ? 'pointing-chip-open' : ''" :title="file?.place?.text || (open ? t('pearl.open') : null)" data-test="pointing-chip" @click="open?.()"
+    ><span :class="file ? 'i-carbon-code' : 'i-carbon-touch-1'" class="shrink-0" aria-hidden="true" /><span class="truncate">{{ part.file.name }}</span></component
   >
 </template>
 
 <script setup>
 import { computed } from "vue"
 
-import { usePearlHost } from "@/features/canvas/cards/pearlHost"
-import { pointedPearl } from "@/features/canvas/pointing/pointing"
+import { pointedFile } from "@/features/canvas/pointing/fileReference"
+import { usePointedPlace } from "@/features/canvas/pointing/usePointedPlace"
 import { useI18n } from "@/platform/i18n/i18n"
 
-/** What a message points at on the canvas; a press opens it there while the session still has it. */
+/** What a message points at, a place in a pearl or a file; a press goes there while the session still has it. */
 const props = defineProps({
   part: { type: Object, required: true },
   // The conversation the message is in.
@@ -19,16 +19,11 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const host = usePearlHost()
-const open = computed(() => {
-  const said = pointedPearl(props.part)
-  if (!host || !said) return null
-  const creature = host.creatureOf(props.tab)
-  const pearl = host.store.find(creature, said.id)
-  if (!pearl) return null
-  const version = pearl.versions.find((one) => one.number === said.number)
-  return () => host.open(creature, said.id, version?.version_id || "")
-})
+const file = computed(() => pointedFile(props.part))
+const open = usePointedPlace(
+  () => props.part,
+  () => props.tab,
+)
 </script>
 
 <style scoped>

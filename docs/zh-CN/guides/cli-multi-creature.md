@@ -32,7 +32,7 @@ rich CLI，较早的行内前端：`kt run --mode cli`，或 `legacy-cli` 命令
 
 | 符号 | 状态 | 含义 |
 |---|---|---|
-| `●` | working | LLM 正在生成，或工具 / 子 agent 正在运行 |
+| `●` | working | LLM 正在生成，或工具 / 子代理正在运行 |
 | `○` | idle | 没有进行中的活动 |
 | `⚠` | waiting | 生物正在等你回答（`ask_user`、permgate） |
 | `✗` | failed | 上一轮发生异常 |

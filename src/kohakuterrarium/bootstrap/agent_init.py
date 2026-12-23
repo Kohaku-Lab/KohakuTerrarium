@@ -16,10 +16,6 @@ from kohakuterrarium.bootstrap.triggers import init_triggers
 from kohakuterrarium.builtins.kt_ui.inline_state import InlineUiStates
 from kohakuterrarium.builtins.plugin_catalog import resolve_plugin_specs
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
-from kohakuterrarium.builtins.user_commands import (
-    get_builtin_user_command,
-    list_builtin_user_commands,
-)
 from kohakuterrarium.core.agent.mcp import CALL_TOOLS, register_mcp_tools
 from kohakuterrarium.core.budget import IterationBudget
 from kohakuterrarium.core.config.load import AgentConfig
@@ -64,10 +60,18 @@ from kohakuterrarium.skills import (
     discover_skills,
 )
 from kohakuterrarium.skills.settings import resolve_skill_roots
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 from kohakuterrarium.utils.limits import limits_of, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.language import system_language
+
+get_builtin_user_command = deferred(
+    "kohakuterrarium.builtins.user_commands:get_builtin_user_command"
+)
+list_builtin_user_commands = deferred(
+    "kohakuterrarium.builtins.user_commands:list_builtin_user_commands"
+)
 
 logger = get_logger(__name__)
 

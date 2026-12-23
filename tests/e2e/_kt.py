@@ -1,0 +1,147 @@
+"""Real ``kt`` processes with a home of their own and a scripted model."""
+
+import json
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import httpx
+
+import kohakuterrarium
+from tests.helpers.waiting import wait_until_sync
+
+START_LIMIT = 90.0
+# The source under test, whatever else this Python has installed.
+SOURCE = Path(kohakuterrarium.__file__).resolve().parents[1]
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class Kt:
+    """The ``kt`` command of one user on one machine; ``script`` is what the model says."""
+
+    def __init__(self, home: Path, script: list) -> None:
+        self.home = home
+        self.work = home / "work"
+        self.work.mkdir(parents=True)
+        self._logs = 0
+        # A key and a default model, as after the first-run setup; the key is of nobody.
+        (home / "kt").mkdir()
+        (home / "kt" / "api_keys.yaml").write_text("openai: not-a-key\n")
+        answers = home / "script.json"
+        answers.write_text(json.dumps({"script": script}), encoding="utf-8")
+        kept = {
+            name: value
+            for name, value in os.environ.items()
+            if not name.endswith(("_KEY", "_TOKEN", "_SECRET"))
+        }
+        self.env = {
+            **kept,
+            "HOME": str(home),
+            "USERPROFILE": str(home),
+            "KT_CONFIG_DIR": str(home / "kt"),
+            "KT_SESSION_DIR": str(home / "sessions"),
+            "KT_TEST_LLM_SCRIPT": str(answers),
+            "PYTHONPATH": str(SOURCE),
+            "PYTHONIOENCODING": "utf-8",
+            "NO_COLOR": "1",
+        }
+
+    def run(self, *args: str, limit: float = 120) -> subprocess.CompletedProcess:
+        """Run one command to its end, without a terminal."""
+        return subprocess.run(
+            [sys.executable, "-m", "kohakuterrarium", *args],
+            env=self.env,
+            cwd=self.work,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=limit,
+        )
+
+    def start(self, *args: str) -> "Running":
+        """Start a command that stays."""
+        self._logs += 1
+        return Running(self, args, self.home / f"process-{self._logs}.log")
+
+    def serve(self, *args: str, port: int | None = None) -> "Server":
+        """Start ``kt serve`` in the foreground and wait until it answers."""
+        return Server(self, args, port or free_port())
+
+
+class Running:
+    """A process of :class:`Kt` that ends when its test does."""
+
+    def __init__(self, kt: Kt, args: tuple[str, ...], log: Path) -> None:
+        self.log = log
+        with open(log, "w", encoding="utf-8") as out:
+            self.process = subprocess.Popen(
+                [sys.executable, "-m", "kohakuterrarium", *args],
+                env=kt.env,
+                cwd=kt.work,
+                stdin=subprocess.DEVNULL,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+            )
+
+    def said(self) -> str:
+        return self.log.read_text(encoding="utf-8", errors="replace")
+
+    def kill(self) -> None:
+        """End it at once, as a power cut does."""
+        self.process.kill()
+        self.process.wait(20)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self.kill()
+
+
+class Server(Running):
+    """A running ``kt serve`` and a client of its API."""
+
+    def __init__(self, kt: Kt, args: tuple[str, ...], port: int) -> None:
+        kt._logs += 1
+        super().__init__(
+            kt,
+            ("serve", "start", "-f", "--port", str(port), *args),
+            kt.home / f"process-{kt._logs}.log",
+        )
+        self.port = port
+        self.url = f"http://127.0.0.1:{port}"
+        self.http = httpx.Client(base_url=self.url, timeout=60)
+        try:
+            wait_until_sync(self._answers, what="kt serve", timeout=START_LIMIT)
+        except BaseException:
+            self.kill()
+            raise
+
+    def _answers(self) -> bool:
+        assert self.process.poll() is None, f"kt serve ended:\n{self.said()[-3000:]}"
+        try:
+            return self.http.get("/healthz").json()["model"] == "scripted"
+        except httpx.HTTPError:
+            return False
+
+    def get(self, path: str, **params):
+        answer = self.http.get(path, params=params)
+        answer.raise_for_status()
+        return answer.json()
+
+    def post(self, path: str, body: dict):
+        answer = self.http.post(path, json=body)
+        answer.raise_for_status()
+        return answer.json()
+
+    def __exit__(self, *_exc) -> None:
+        self.http.close()
+        self.kill()

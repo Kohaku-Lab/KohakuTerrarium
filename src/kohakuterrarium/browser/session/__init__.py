@@ -1,6 +1,12 @@
 """``BrowserSession``: one lazily launched browser shared by the browser tools."""
 
-from kohakuterrarium.browser.session.assembly import BrowserSession
-from kohakuterrarium.browser.session.types import BrowserResult
+from kohakuterrarium.utils.deferred import lazy_exports
 
-__all__ = ["BrowserResult", "BrowserSession"]
+_EXPORTS = {
+    "BrowserResult": "kohakuterrarium.browser.session.types",
+    "BrowserSession": "kohakuterrarium.browser.session.assembly",
+}
+
+__all__ = sorted(_EXPORTS)
+
+__getattr__, __dir__ = lazy_exports(__name__, _EXPORTS)

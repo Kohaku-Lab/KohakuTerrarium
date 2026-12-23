@@ -4,11 +4,10 @@ import json
 
 from kohakuterrarium.studio.gems.record.folder import (
     GemFolder,
-    gems_folder,
-    saved_gems,
 )
 from kohakuterrarium.studio.gems.record.model import Gem, GemState
 from kohakuterrarium.studio.gems.record.settings import GemSettings
+from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
 
 
 def test_a_gem_is_saved_found_and_loaded(tmp_path):
