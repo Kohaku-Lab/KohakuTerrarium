@@ -20,7 +20,12 @@ from uuid import uuid4
 
 from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
-from kohakuterrarium.cli.piped_input import PipedRun, read_lines, stdin_is_piped
+from kohakuterrarium.cli.piped_input import (
+    PipedRun,
+    open_engine_commands,
+    read_lines,
+    stdin_is_piped,
+)
 from kohakuterrarium.cli.recipe_terminal import let_person_talk, person_at_terminal
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
@@ -337,6 +342,7 @@ async def _run(
                 members = [engine.get_creature(member) for member in member_ids]
                 focus = engine.get_creature(focus_creature_id)
                 let_person_talk(members, focus, piped=piped)
+                open_engine_commands(engine, focus)
             if session is not None:
                 store = await _attach_session_store(
                     engine,
@@ -371,6 +377,8 @@ async def _run(
             graph_id = creature.graph_id
             if piped:
                 waiting_members = [focus_creature_id]
+            elif task is None and not on_screen:
+                open_engine_commands(engine, creature)
             mark_startup(
                 "creature_added",
                 surface=surface,
@@ -409,6 +417,7 @@ async def _run(
             focus = engine.get_creature(focus_creature_id)
             if reads_terminal(focus.agent.input):
                 read_lines(focus.agent)
+                open_engine_commands(engine, focus)
                 piped_run = PipedRun(engine, focus)
             for member in waiting_members:
                 await engine.start(member)

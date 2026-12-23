@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -61,6 +62,7 @@ from kohakuterrarium.studio.setup import approvals
 from kohakuterrarium.studio.setup import state as setup_state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.start import practice_folder
+from kohakuterrarium.studio.sessions.live.run_classes import read_waiting_inputs
 from kohakuterrarium.studio.setup.tutorial import run as tutorial
 from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
@@ -2163,3 +2165,23 @@ class TestKtuiWorkflow:
         ]
         link.cancel()
         await session.close()
+
+
+async def test_a_message_typed_during_a_turn_outlives_a_killed_ktui(tmp_path):
+    root = Path(__file__).resolve().parents[2]
+    child = subprocess.Popen(
+        [sys.executable, "-m", "tests.helpers.ktui_child", str(tmp_path)],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        said = await asyncio.wait_for(asyncio.to_thread(child.stdout.readline), 60)
+        assert said == "typed\n"
+    finally:
+        child.kill()
+        child.wait()
+        child.stdout.close()
+    session = tmp_path / "alone.kohakutr"
+    left = await asyncio.to_thread(read_waiting_inputs, session)
+    assert "And the pears?" in [one["content"] for one in left.get("alone", [])]

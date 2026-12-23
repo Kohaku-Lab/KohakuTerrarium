@@ -397,12 +397,7 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     overridden), but a test that *forgets* still writes into tmp
     instead of polluting the operator's real ``~/.kohakuterrarium/``.
 
-    Previously several test files used the deprecated
-    ``monkeypatch.setattr(mod, "PROFILES_PATH"/"KEYS_PATH", …)`` seam.
-    That seam stopped working after the live read/write path moved to
-    ``_profiles_path()`` / ``_keys_path()`` and silently leaked saves
-    to the real user config.  This fixture is the last line of
-    defence.
+    This fixture is the last line of defence.
     """
     # ``setenv`` (not ``setdefault``) so we deterministically override
     # any inherited value from the operator's shell — the inherited

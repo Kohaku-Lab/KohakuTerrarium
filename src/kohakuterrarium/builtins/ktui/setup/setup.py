@@ -21,13 +21,16 @@ from kohakuterrarium.llm.deferred_provider import (
     DeferredLLMProvider,
 )
 from kohakuterrarium.llm.demo.provider import DemoProvider
-from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language, text
-from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput, run_detached
+from kohakuterrarium.terrarium.creature.kept_inputs import (
+    KeptInput,
+    plain_content,
+    run_detached,
+)
 from kohakuterrarium.utils.deferred import deferred_module
 
 run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")
@@ -40,11 +43,6 @@ PICK = "pick"
 LESSONS = "lessons"
 # how often the offer checks whether a model was set up another way
 CHECK_SECONDS = 1.0
-
-
-def _plain(content: Any) -> Any:
-    """Content of a message as a session file holds it."""
-    return content if isinstance(content, str) else content_parts_to_dicts(content)
 
 
 def missing_model(agent: Any) -> str:
@@ -321,7 +319,7 @@ class Setup:
         content = self._shell.composing.content(said, entry)
         self._held[pending_id] = (entry, said, content)
         kept = KeptInput(entry.creature, pending_id)
-        kept.entry = {"content": _plain(content)}
+        kept.entry = {"content": plain_content(content)}
         run_detached(kept.leave_unsent())
         entry.view.queue(pending_id, said)
         self._shell.app.notify(self._text("ktui.held"), "info")
@@ -340,8 +338,7 @@ class Setup:
             entry = self._shell.entries.get(asked.creature.creature_id)
             if entry is not None:
                 entry.view.unqueue(pending_id)
-                kept = KeptInput(entry.creature, pending_id)
-                self._shell.deliver(entry, said, content, kept=kept)
+                self._shell.deliver(entry, said, content, pending_id=pending_id)
 
     # -- the first answer -----------------------------------------------
 
