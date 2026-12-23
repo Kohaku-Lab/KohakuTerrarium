@@ -58,6 +58,7 @@ async def host_and_worker(tmp_path, monkeypatch, *, older=False):
 
     await start()
     async with Wire(one.door) as wire:
+        one.wire = wire
         client = one.client = await join(one.door, "w1", over=wire)
         engine = one.engine = Terrarium()
         attacher = WorkerSessionAttacher(
