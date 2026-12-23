@@ -112,11 +112,13 @@ async def bring_one_back(service: Any, *, path: str) -> dict:
     row = await asyncio.to_thread(live_sessions().get, path)
     if row is None:
         return {"path": path, "status": "missing"}
+    by_itself = row.get("failed") != LEFT_OUT
     return await restore_row(
         service,
         row,
         refusal_for=_refusal_under(service.engine.limits),
-        nudge=row.get("failed") != LEFT_OUT,
+        nudge=by_itself,
+        send_inputs=by_itself,
     )
 
 

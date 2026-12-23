@@ -57,6 +57,29 @@ describe("ChatComposerBar", () => {
     wrapper.unmount()
   })
 
+  it("sends a message that a restart left unsent, or takes it back", async () => {
+    const row = { id: "u_1", eventId: "c_1", content: "hi", unsent: true, locked: true }
+    const chat = reactive({
+      queuedMessagesByTab: { alice: [row] },
+      messagesByTab: {},
+      interrupt: vi.fn(),
+      sendUnsentMessage: vi.fn(),
+      cancelQueuedMessage: vi.fn(async () => true),
+    })
+    const composer = makeComposer()
+    const wrapper = shallowMount(ChatComposerBar, { props: { composer, chat, tabKey: "alice" } })
+
+    expect(wrapper.find("[data-test=queue-unsent]").text()).toBe("not sent")
+    await wrapper.find("[data-test=queue-send-unsent]").trigger("click")
+    expect(chat.sendUnsentMessage).toHaveBeenCalledWith("alice", "c_1")
+    expect(chat.interrupt).not.toHaveBeenCalled()
+
+    await wrapper.find("button[title='Take the message back']").trigger("click")
+    await flushPromises()
+    expect(composer.inputText.value).toBe("hi")
+    wrapper.unmount()
+  })
+
   it("shows what else waits in the order it is taken, without actions of its own", () => {
     const chat = reactive({
       queuedMessagesByTab: { alice: [{ id: "u_1", eventId: "c_1", content: "hi" }] },

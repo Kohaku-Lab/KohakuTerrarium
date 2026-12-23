@@ -50,7 +50,8 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 5 refreshes listing previews from the saved active conversation.
 # Version 6 adds the title, summary, latest exchange and lifecycle.
 # Version 7 has only what was said of prompts that came through a channel.
-SCHEMA_VERSION = 7
+# Version 8 has no sender in the summary either.
+SCHEMA_VERSION = 8
 
 
 def starter_name(meta: dict[str, Any]) -> str:

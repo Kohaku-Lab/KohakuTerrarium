@@ -6,6 +6,7 @@
       <template v-if="auth.mayChangeHost">
         <UpdateSettingsGroup :update="update" />
         <AdvancedUpdateGroup :update="update" />
+        <LogFilesGroup />
       </template>
       <DetailsGroup :data="diagnostics" :loading="loading" :error="diagnosticsError" @reload="reload" />
     </div>
@@ -19,6 +20,7 @@ import UpdateLine from "@/features/shell/update/UpdateLine.vue"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import AdvancedUpdateGroup from "@/features/settings/software/AdvancedUpdateGroup.vue"
 import DetailsGroup from "@/features/settings/software/DetailsGroup.vue"
+import LogFilesGroup from "@/features/settings/software/LogFilesGroup.vue"
 import UpdateSettingsGroup from "@/features/settings/software/UpdateSettingsGroup.vue"
 import VersionCard from "@/features/settings/software/VersionCard.vue"
 import { useAppUpdate } from "@/features/shell/update/useAppUpdate"

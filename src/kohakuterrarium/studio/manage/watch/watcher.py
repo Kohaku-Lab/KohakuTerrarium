@@ -73,8 +73,11 @@ class Watcher:
             self._store_joined(session_id, store)
         for path in self._listener.state.follows:
             self._hear(path)
+        self._engine._answerers.append(self._questions.takes)
 
     def stop(self) -> None:
+        if self._questions.takes in self._engine._answerers:
+            self._engine._answerers.remove(self._questions.takes)
         stores = self._engine._session_stores
         for listeners, own in (
             (stores._listeners, self._store_joined),

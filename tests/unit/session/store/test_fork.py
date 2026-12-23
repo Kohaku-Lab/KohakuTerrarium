@@ -533,12 +533,16 @@ class TestForkDriveTablePurge:
     def test_records_in_parent_forked_children(self, tmp_path):
         s = _store(tmp_path)
         try:
-            s.append_event("alice", "x", {})
+            for turn in (1, 2):
+                s.append_event("alice", "x", {}, turn_index=turn)
+                s.append_event("alice", "y", {}, turn_index=turn)
             s.flush()
-            child = perform_fork(s, str(tmp_path / "child.kohakutr"), at_event_id=1)
+            child = perform_fork(s, str(tmp_path / "child.kohakutr"), at_event_id=3)
+            lineage = child.meta["lineage"]["fork"]
             child.close(update_status=False)
-            children = s.meta["forked_children"]
-            assert len(children) == 1
+            [recorded] = s.meta["forked_children"]
+            assert (recorded["fork_point"], recorded["fork_turn"]) == (3, 2)
+            assert (lineage["fork_point"], lineage["fork_turn"]) == (3, 2)
         finally:
             s.close()
 

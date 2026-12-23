@@ -8,7 +8,6 @@ instead of risking a lossy rewrite.
 import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    RoundTripError,
     find_class,
     first_class,
     parse,
@@ -20,6 +19,7 @@ from kohakuterrarium.studio.editors.codegen.common import (
     replace_method_body,
     replace_string_property,
 )
+from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 from kohakuterrarium.studio.editors.templates import import_block, render
 from kohakuterrarium.studio.editors.tool_params import (
     METHOD,

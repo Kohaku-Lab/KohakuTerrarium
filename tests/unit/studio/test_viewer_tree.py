@@ -43,12 +43,14 @@ class TestBuildTreePayload:
         try:
             s.init_meta("sess", "agent", "/p", "/w", ["alice"])
             s.meta["forked_children"] = [
-                {"session_id": "child-1", "fork_point": 3, "fork_created_at": "t"},
+                {"session_id": "child-1", "fork_point": 9, "fork_turn": 2},
                 {"session_id": "child-2", "fork_point": 4, "fork_created_at": "t"},
             ]
             payload = build_tree_payload(s, "sess")
             ids = {n["id"] for n in payload["nodes"]}
             assert {"child-1", "child-2"} <= ids
+            turns = {n["id"]: n.get("fork_turn") for n in payload["nodes"]}
+            assert (turns["child-1"], turns["child-2"]) == (2, None)
             child_edges = [e for e in payload["edges"] if e["type"] == "fork"]
             assert len(child_edges) == 2
         finally:

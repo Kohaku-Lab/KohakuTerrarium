@@ -12,6 +12,7 @@ from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
 from kohakuterrarium.core.tools.output import render_content_text
+from kohakuterrarium.llm.message import normalize_content_parts
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -72,16 +73,49 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
     }
 
 
+def describe_unsent(entry: dict[str, Any]) -> dict[str, Any]:
+    """Describe an input that the user has yet to send or take back."""
+    content = entry["content"]
+    if isinstance(content, list):
+        content = normalize_content_parts(content) or ""
+    return {
+        "id": entry["id"],
+        "kind": "user",
+        "from": "",
+        "channel": "",
+        "preview": render_content_text(content),
+        "editable": False,
+        "unsent": True,
+    }
+
+
 class AgentWaitingMixin:
     """Publish what waits in the inbox whenever that changes."""
 
     def _init_waiting_state(self) -> None:
         self._waiting_shown: list[dict[str, Any]] = []
+        self._unsent: dict[str, dict[str, Any]] = {}
         self._waiting_scheduled = False
         self._event_inbox.on_change = self._schedule_waiting
 
+    def hold_unsent(self, entry: dict[str, Any]) -> None:
+        """Show the input ``{id, content}`` as not sent until the user decides."""
+        self._unsent[entry["id"]] = entry
+        self._schedule_waiting()
+
+    def take_unsent(self, input_id: str) -> dict[str, Any] | None:
+        """Give an input of :meth:`hold_unsent` up; ``None`` when it is not there."""
+        entry = self._unsent.pop(input_id, None)
+        if entry is not None:
+            self._schedule_waiting()
+        return entry
+
     @property
     def waiting_events(self) -> list[dict[str, Any]]:
+        """What is not sent, and the queued events that wait for a turn."""
+        return [*map(describe_unsent, self._unsent.values()), *self._queued_events()]
+
+    def _queued_events(self) -> list[dict[str, Any]]:
         """Queued events no turn has taken yet; empty while nothing holds them."""
         workspace = getattr(self, "workspace", None)
         held = (

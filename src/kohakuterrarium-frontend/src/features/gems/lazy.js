@@ -4,7 +4,6 @@ import { lazyView } from "@/platform/pageVersion/lazyView"
 
 export const GemRows = lazyView(() => import("@/features/gems/row/GemRows.vue"))
 export const GemTab = lazyView(() => import("@/features/gems/page/GemTab.vue"))
-export const WakeWords = lazyView(() => import("@/features/gems/diary/WakeWords.vue"))
 export const GemIcon = lazyView(() => import("@/features/gems/face/GemIcon.vue"))
 
 /** Notify of what the Gems tell and keep the app for them, until the returned function is called. */

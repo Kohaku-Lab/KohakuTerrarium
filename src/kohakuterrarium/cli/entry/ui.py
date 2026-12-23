@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.engine.cli.ktui_support import (
 )
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
+from kohakuterrarium.utils.log_files import keep_log_folder_small
 from kohakuterrarium.utils.logging import configure_utf8_stdio
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
@@ -154,6 +155,7 @@ def main(
     and a ``preset`` that maps the remembered renderer to the one they open in."""
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
+    keep_log_folder_small()
     ns = parse(sys.argv[1:] if argv is None else argv, prog)
     mark_startup("parser_ready", surface="ktui")
     if reason := ktui_unavailable():
