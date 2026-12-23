@@ -14,7 +14,7 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `__init__.py`       | Lazy facade: `SessionStore`                                                                                                  |
 | `store/`            | `SessionStore` (8 table groups via KohakuVault), assembled from parts, plus its internals: key index, branch index, table policy, format version, artifacts, rollups, snapshots, identity, token views; see `store/README.md` |
-| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files) |
+| `vault/`            | `handles` (release native table handles), `io` (batched reads/copies), `read` (read-only table opens), `pages` (page size of the files), `lenient` (damaged rows read as absent), `held` (rows wait in memory while the file cannot be written) |
 | `occupancy/`        | Process-local admission and occupancy: `gate` (resource gate), `registry` (open stores), `family` (sidecar identities), `mutation` (cancellation-safe mutation workers) |
 | `readonly/`         | `metadata` (strict metadata reads), `view` (selective queries), `reader` (`SessionReader`), `candidate` (admission-controlled reads), `live` (whole-log reads of an open store) |
 | `history/`          | `replay` (normalize, branch-select, replay events), `paging`, `page_paths`, `records`, `selection`, `raw`, `assistant`, `branch_paths`      |
@@ -29,6 +29,17 @@ saved state; engine-level terrarium resume lives in `terrarium/resume/resume.py`
 | `job_reaper.py`     | Finds jobs a server restart killed                                                                                           |
 | `errors.py`         | Session-level exceptions                                                                                                     |
 | `migrations/`       | Format migrations: a new file beside the untouched source; `v4/` (from formats 2 and 3), `v1_to_v2`, `artifacts`             |
+
+## Known limits
+
+- **A converted session whose metadata is destroyed, and that an older KT went on
+  with.** `repair/mend.py` tells by the metadata of the `-v4` file how much of the
+  older file it has already. Without it the two parts cannot be told apart: the
+  mended session holds the turns of both, some event ids twice, and the older KT's
+  part does not become a session of its own.
+- **A session whose metadata is destroyed, with no older file beside it.** Its history
+  can be read. It cannot be continued, because its creature and working directory
+  are recorded nowhere else.
 
 ## Dependencies
 

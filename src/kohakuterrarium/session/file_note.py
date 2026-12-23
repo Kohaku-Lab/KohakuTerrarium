@@ -33,8 +33,9 @@ def file_note_text(note: dict) -> str:
             )
         case "not_saved":
             return (
-                f"This session could not be saved: {note.get('error') or ''}. What is "
-                "said from here on may be missing when the session is opened again."
+                f"This session could not be saved: {note.get('error') or ''}. KT keeps "
+                "trying by itself. If the session or KT is closed before that works, the latest "
+                "messages are lost."
             )
     entries = note.get("entries") or 0
     parts = [f"{entries} entries of the history"] if entries else []

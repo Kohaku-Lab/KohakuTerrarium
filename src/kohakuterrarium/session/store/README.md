@@ -123,9 +123,21 @@ view of the history.
 Only SQLite's own words for damage count (`is_corruption`): a file that is locked,
 busy, not permitted or on a full disk is never repaired. A session opened to be
 continued is looked through as a whole (`PRAGMA quick_check`, about 0.2 seconds for
-200 MB); a file that is only read is not. A write that fails later is shown in the
-chat at once (`session/output/saving.py`). Values that are cut short inside a text cannot be told from
+200 MB); a file that is only read is not. Values that are cut short inside a text cannot be told from
 whole ones.
+
+## A file that cannot be written
+
+A write that fails for its file (full disk, locked by another program) makes every
+table of the store keep its rows in memory (`vault/held.py`), so nothing else waits
+for SQLite's five seconds. Reads through the store see these rows; a second handle on
+the file does not. `HeldWrites` tries again every second and writes the tables in one
+order: branch paths, events, then the rest, so that a checkpoint is never ahead of its
+events. Rows put together with `put_many` are committed together. One table keeps at
+most 256 MB. `store.flush()` makes an attempt of its own and raises when it fails;
+`store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
+(`session/output/saving.py`). What waits is lost when the store is closed
+or the process ends before that.
 
 ## What a commit costs
 

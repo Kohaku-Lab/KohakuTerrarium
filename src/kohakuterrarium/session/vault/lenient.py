@@ -14,6 +14,7 @@ _errors = deferred_module("kohakuvault.errors")
 # What a packed value starts with; one read back like this has lost its content.
 _PACKED = b"\x89K\x01"
 _SQLITE = "SQLite error"
+_TOO_LARGE = "too big"
 _BROKEN_FILE = ("malformed", "not a database")
 _OWN = frozenset({"raw", "damaged"})
 _ABSENT = object()
@@ -31,6 +32,19 @@ def is_damage(error: BaseException) -> bool:
         or _SQLITE not in text
         or any(sign in text for sign in _BROKEN_FILE)
     )
+
+
+def is_busy(error: BaseException) -> bool:
+    """Whether something failed because another program uses the file."""
+    return isinstance(error, _errors.DatabaseBusy)
+
+
+def cannot_write(error: BaseException) -> bool:
+    """Whether a write failed for its file, not for what was to be written."""
+    if isinstance(error, (_errors.InvalidArgument, _errors.NotFound)):
+        return False
+    failed = isinstance(error, (_errors.KohakuVaultError, OSError))
+    return failed and _TOO_LARGE not in str(error)
 
 
 def is_damaged_value(value: Any) -> bool:

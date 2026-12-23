@@ -745,7 +745,7 @@ class TestStudioIntegration:
                 original_read = KVault.get_many
 
                 def read_event_values(table, keys, *args, **kwargs):
-                    if table is store.events.raw:
+                    if table is store.events.raw.raw:
                         event_reads.extend(keys)
                     return original_read(table, keys, *args, **kwargs)
 

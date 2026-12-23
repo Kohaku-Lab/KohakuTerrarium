@@ -234,7 +234,8 @@ class TestEventIdWatermark:
             def broken_flush():
                 raise OSError("disk full")
 
-            failing.events.flush_cache = broken_flush
+            # The KVault below the layers that decode and hold rows.
+            failing.events.raw.raw.flush_cache = broken_flush
         finally:
             failing.close()
         assert _counters(path) == [1 + SessionStore.EVENT_ID_BLOCK, 0]

@@ -15,6 +15,7 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
     resolve_table_policy,
 )
 from kohakuterrarium.session.vault.handles import dispose
+from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.session.vault.read import AbsentTable
 
@@ -38,7 +39,7 @@ def test_writable_open_assigns_every_table_with_its_policy(tmp_path, monkeypatch
     monkeypatch.setattr(store_tables_mod, "KVault", recording)
     policy = resolve_table_policy({"jobs": TablePolicy(cache_kb=64)})
     store = SimpleNamespace()
-    open_store_tables(store, path, read_only=False, policy=policy)
+    open_store_tables(store, path, read_only=False, policy=policy, writes=HeldWrites())
     try:
         assert list(seen) == list(TABLE_NAMES)
         assert seen["jobs"]["cache_kb"] == 64
@@ -67,7 +68,13 @@ def test_read_only_open_never_creates_tables(tmp_path):
     meta.close()
     before = path.read_bytes()
     store = SimpleNamespace()
-    open_store_tables(store, str(path), read_only=True, policy=resolve_table_policy())
+    open_store_tables(
+        store,
+        str(path),
+        read_only=True,
+        policy=resolve_table_policy(),
+        writes=HeldWrites(),
+    )
     try:
         assert store.meta.get("k") == 1
         assert all(
@@ -96,6 +103,7 @@ def test_failed_open_leaves_earlier_tables_assigned(tmp_path, monkeypatch):
             str(tmp_path / "s.kohakutr"),
             read_only=False,
             policy=resolve_table_policy(),
+            writes=HeldWrites(),
         )
     try:
         assert isinstance(store.meta, KVault) and isinstance(store.state, KVault)
