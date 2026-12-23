@@ -445,16 +445,19 @@ again by itself. Until then the host remembers what it runs:
 
 - Its creatures, their ids and its sessions stay its own. Another worker
   that names one of them is ignored, and new creatures get other ids.
-- A team that spans it is a team again as soon as it is back.
+- A team that spans it is a team again as soon as it is back. When its process was
+  started again, the team is back once you resume the sessions that ran there.
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
   so.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
-  After an hour they are given up, and the creature that sent a message is
-  told. They do not outlive the sender's process. What you type yourself waits
-  without a time limit, see below.
+  They wait as long as it takes, on disk, so that they also outlive a restart of
+  the sender's machine; a direct message or a wired output then goes on once the
+  sender's session is resumed. The sender is told when the receiver was removed
+  or no longer listens. `group_status` shows a creature how many of its messages
+  wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
   worker is back they are running again, or, if its process was killed, `cut
   off`.

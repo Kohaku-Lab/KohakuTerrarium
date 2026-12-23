@@ -23,6 +23,7 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
     is_there,
     part_of,
 )
+from kohakuterrarium.terrarium.multi_node.routing import may_return
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
@@ -96,7 +97,8 @@ class GroupHost:
         """Bring a ``group_send`` message to a creature on another machine.
 
         ``to`` with an id: it arrived. ``away``: the machine it waits for.
-        ``refused``: why it may not go. ``unknown``: the graph has no such creature.
+        ``refused``: why it may not go. ``unknown``: the graph has no such creature;
+        ``may_return`` says that it may get one again.
         """
         try:
             parts, gctx = await self._joined(machine, creature_id)
@@ -105,7 +107,8 @@ class GroupHost:
         try:
             target = resolve_group_target(gctx, to)
         except GroupToolError as exc:
-            return {"unknown": str(exc)}
+            back = may_return(self.service, gctx.caller.graph_id)
+            return {"unknown": str(exc), "may_return": back}
         refusal = message_refusal(gctx, target)
         if refusal:
             return {"refused": refusal}

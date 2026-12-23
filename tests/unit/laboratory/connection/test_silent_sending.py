@@ -231,7 +231,8 @@ async def test_what_is_typed_arrives_although_the_page_is_closed(monkeypatch):
 
 async def test_what_is_typed_is_on_disk_until_its_machine_has_it(monkeypatch, tmp_path):
     async with _creature_far_away(monkeypatch) as far:
-        shelf = far.service.messages.shelf = MessageShelf(tmp_path / "waiting.db")
+        shelf = MessageShelf(tmp_path / "waiting.db").line("typed")
+        far.service.messages.keep_on(shelf)
 
         def on_disk():
             return [
@@ -243,7 +244,9 @@ async def test_what_is_typed_is_on_disk_until_its_machine_has_it(monkeypatch, tm
         await wait_until(lambda: page.frames, timeout=5)
         page.type("zero", "e0")
         await wait_until(lambda: far.heard() == ["zero"], timeout=5)
-        await wait_until(lambda: shelf.path.exists() and on_disk() == [], timeout=5)
+        await wait_until(
+            lambda: shelf.shelf.path.exists() and on_disk() == [], timeout=5
+        )
 
         # The machine is silent and the page still open: only the disk has it.
         far.wire.go_dead()

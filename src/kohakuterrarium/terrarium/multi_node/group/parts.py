@@ -39,7 +39,8 @@ async def gather_parts(
     """
     wanted, record = sorted(set(graph_ids)), service._record
     homes = graph_homes(service)
-    if any(g not in homes and record.holder(g) is None for g in wanted):
+    away = {g: node for g in wanted if (node := _absent_worker(service, g))}
+    if any(g not in homes and g not in away for g in wanted):
         await service.list_creatures()
         homes = graph_homes(service)
     asked = {g: homes[g] for g in wanted if g in homes}
@@ -56,12 +57,18 @@ async def gather_parts(
         elif answer is not None:
             parts.append(answer)
     for graph_id in wanted:
-        node = None if graph_id in asked else record.holder(graph_id)
+        node = None if graph_id in asked else away.get(graph_id)
         if node is not None:
             since = record.left.get(node, 0.0)
             known = _last_known(service, node, graph_id)
             parts.append({**known, "away_since": since})
     return parts
+
+
+def _absent_worker(service: "MultiNodeTerrariumService", graph_id: str) -> str | None:
+    """The worker of a graph while it is not connected."""
+    node = service._record.worker_of(graph_id)
+    return None if node in service._remotes else node
 
 
 def is_there(part: dict[str, Any]) -> bool:

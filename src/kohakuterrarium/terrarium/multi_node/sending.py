@@ -14,7 +14,7 @@ from kohakuterrarium.laboratory._internal.client import (
     ServiceNotAvailableError,
 )
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
-from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.laboratory.delivery.shelf import ShelfLine
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.terrarium.service.limited import typing_as
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
@@ -98,8 +98,8 @@ class MessagesToWorkers:
     found is waited for once its worker was silent or away: its session may still be
     resumed there. ``home(target)`` names the worker that has a target now.
 
-    With a ``shelf`` a message is on disk until it arrived, failed or was taken back,
-    and the first use after a start goes on with those of the process before.
+    After :meth:`keep_on` a message is on disk until it arrived, failed or was taken
+    back, and the first use after a start goes on with those of the process before.
     ``renew`` gives the rights that a sender has now, ``None`` for one who has none.
     """
 
@@ -111,54 +111,51 @@ class MessagesToWorkers:
         *,
         retry: float | None = None,
     ) -> None:
-        self.shelf: MessageShelf | None = None
         self.renew: Callable[[CommandAuthority], CommandAuthority | None] | None = None
+        self._line: ShelfLine | None = None
         self._sender = sender
         self._workers = workers
         self._home = home
         self._restored = False
         self._held = HeldMessages(
-            self._deliver, self._give_up, hold_seconds=float("inf"), retry_seconds=retry
+            self._deliver,
+            self._give_up,
+            pack=lambda _target, message: message.to_data(),
+            unpack=_unpacked,
+            retry_seconds=retry,
         )
+
+    def keep_on(self, line: ShelfLine) -> None:
+        """Keep messages on ``line``; those there go on at the first use."""
+        self._line = line
 
     def restore(self) -> None:
         """Go on with the messages of the process before; call it in the loop."""
-        if self._restored or self.shelf is None:
+        if self._restored or self._line is None:
             return
         self._restored = True
-        for one in self.shelf.everything():
-            try:
-                message = Message.from_data(one.message, one.number)
-            except (KeyError, TypeError, ValueError) as exc:
-                logger.warning("a waiting message is not understood", error=repr(exc))
-                continue
-            if message.kind not in _SENDS:
-                logger.warning(
-                    "a waiting message is of no known kind", kind=message.kind
-                )
-                continue
-            self._held.put(message.target, message)
+        self._held.keep_on(self._line)
 
     def keep(self, message: Message) -> None:
         """Have a message on disk before it is sent, or again after a change."""
         self.restore()
-        if self.shelf is None:
+        if self._line is None:
             return
         if message.number is None:
-            message.number = self.shelf.put(message.to_data())
+            message.number = self._line.put(message.to_data())
         else:
-            self.shelf.change(message.number, message.to_data())
+            self._line.change(message.number, message.to_data())
 
     def settle(self, message: Message) -> None:
-        """Take a message off the disk: nothing has to be sent any more."""
-        if message.number is not None and self.shelf is not None:
-            self.shelf.take_off(message.number)
+        """Take a message that was only kept off the disk: it need not be sent."""
+        if message.number is not None and self._line is not None:
+            self._line.take_off(message.number)
 
     def put(self, message: Message) -> asyncio.Future[Delivery]:
         """Send behind the messages before; the future says how the first try went."""
         if message.number is None:
             self.keep(message)
-        return self._held.put(message.target, message)
+        return self._held.put(message.target, message, message.number)
 
     def has_waiting(self, target: Target) -> bool:
         self.restore()
@@ -167,16 +164,15 @@ class MessagesToWorkers:
     def waiting(self, target: Target | None = None) -> list[Message]:
         """The messages for a target in order, or those for all of them."""
         self.restore()
-        targets = self._held.targets() if target is None else [target]
-        found = [message for one in targets for message in self._held.waiting(one)]
+        if target is None:
+            found = [message for _target, message in self._held.everything()]
+        else:
+            found = self._held.waiting(target)
         return [message for message in found if not self._sent_elsewhere(message)]
 
     def withdraw(self, message: Message) -> bool:
         """Take back a message that waits; False when it is gone or on its way."""
-        if not self._held.withdraw(message.target, message):
-            return False
-        self.settle(message)
-        return True
+        return self._held.withdraw(message.target, message)
 
     def forget(self, session_ids: set[str]) -> None:
         """Take back what waits for sessions that were deleted."""
@@ -191,22 +187,12 @@ class MessagesToWorkers:
     def close(self) -> None:
         """Stop sending; what is on disk stays there."""
         self._held.close()
-        if self.shelf is not None:
-            self.shelf.close()
 
     async def _deliver(self, _target: Target, message: Message) -> Delivery:
-        outcome = await self._try(message)
-        if outcome in (Delivery.ARRIVED, Delivery.LOST):
-            self.settle(message)
-        return outcome
-
-    async def _try(self, message: Message) -> Delivery:
         node = self.home_of(message)
         worker = self._workers.get(node)
         if worker is None or (message.waited and not self._may_ask(message)):
             return self._wait(message)
-        if self._sent_elsewhere(message):
-            return Delivery.WITHDRAWN
         if message.waited and not self._renew_rights(message):
             return Delivery.HELD
         with typing_as(message.rights):
@@ -256,8 +242,8 @@ class MessagesToWorkers:
         return (
             message.waited
             and message.number is not None
-            and self.shelf is not None
-            and self.shelf.is_gone(message.number)
+            and self._line is not None
+            and self._line.is_gone(message.number)
         )
 
     @staticmethod
@@ -268,13 +254,21 @@ class MessagesToWorkers:
             message.asked_at = None
         return Delivery.HELD
 
-    def _give_up(self, target: Target, message: Message) -> None:
+    def _give_up(self, target: Target, message: Message) -> bool:
         logger.warning(
             "a message that waited for its machine is given up",
             target=str(target),
             machine=self.home_of(message),
             reason=str(message.failure),
         )
+        return True
+
+
+def _unpacked(data: Mapping[str, Any], number: int) -> tuple[Target, Message]:
+    message = Message.from_data(data, number)
+    if message.kind not in _SENDS:
+        raise ValueError(f"no known kind: {message.kind!r}")
+    return message.target, message
 
 
 __all__ = ["Message", "MessagesToWorkers", "Target", "sends"]

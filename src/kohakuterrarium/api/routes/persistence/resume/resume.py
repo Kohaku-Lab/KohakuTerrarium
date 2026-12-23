@@ -80,6 +80,7 @@ from kohakuterrarium.api.session_folders import SessionFolders, get_session_fold
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.models import saved_models
+from kohakuterrarium.terrarium.multi_node.bridges import hear_again
 from kohakuterrarium.terrarium.multi_node.claims import (
     IdClaim,
     choose_for_saved,
@@ -358,7 +359,7 @@ async def _resume_session(
             service = service_factory()
             return await _resume_alone_here(service, request, req, path, chosen, work)
         with claim_ids(service) as claim:
-            return await _resume_with_workers(
+            answer = await _resume_with_workers(
                 service,
                 claim,
                 members,
@@ -372,6 +373,8 @@ async def _resume_session(
                 work,
                 running,
             )
+            await hear_again(service)
+            return answer
     finally:
         # The files name their machines from now on.
         if (mirror := getattr(service, "mirror", None)) is not None:

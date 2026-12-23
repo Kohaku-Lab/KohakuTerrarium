@@ -3,6 +3,7 @@
 import json
 import sqlite3
 import threading
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,6 +15,7 @@ logger = get_logger(__name__)
 _TABLE = """
 CREATE TABLE IF NOT EXISTS waiting (
     number INTEGER PRIMARY KEY AUTOINCREMENT,
+    line TEXT NOT NULL,
     message TEXT NOT NULL
 )
 """
@@ -28,10 +30,10 @@ class Shelved:
 
 
 class MessageShelf:
-    """The waiting messages of one sender in one SQLite file, in their order.
+    """The waiting messages of one machine in one SQLite file, in their order.
 
-    A message is plain JSON data and stays until :meth:`take_off`, also when the
-    process ends. The file is made for the first message. Every call blocks for one
+    Each kind of message is on a :meth:`line` of its own. A message is plain JSON data
+    and stays until :meth:`take_off`, also when the process ends. The file is made for the first message. Every call blocks for one
     small read or write; one that fails is logged and keeps nothing, so that sending
     never depends on the disk. After :meth:`close` nothing changes any more.
     """
@@ -42,16 +44,22 @@ class MessageShelf:
         self._closed = False
         self._lock = threading.Lock()
 
-    def put(self, message: dict[str, Any]) -> int | None:
+    def line(self, name: str) -> "ShelfLine":
+        """The messages of one kind."""
+        return ShelfLine(self, name)
+
+    def put(self, line: str, message: Mapping[str, Any]) -> int | None:
         """Keep a message behind those that are there, and return its number."""
-        text = json.dumps(message, ensure_ascii=False)
-        done = self._run("INSERT INTO waiting (message) VALUES (?)", text, make=True)
+        if (text := _written(message)) is None:
+            return None
+        order = "INSERT INTO waiting (line, message) VALUES (?, ?)"
+        done = self._run(order, line, text, make=True)
         return done.lastrowid if done is not None else None
 
-    def change(self, number: int, message: dict[str, Any]) -> None:
+    def change(self, number: int, message: Mapping[str, Any]) -> None:
         """Replace the content of a message; it keeps its place."""
-        text = json.dumps(message, ensure_ascii=False)
-        self._run("UPDATE waiting SET message = ? WHERE number = ?", text, number)
+        if (text := _written(message)) is not None:
+            self._run("UPDATE waiting SET message = ? WHERE number = ?", text, number)
 
     def take_off(self, number: int) -> None:
         """Drop a message that arrived or was taken back."""
@@ -62,9 +70,10 @@ class MessageShelf:
         row = self._run("SELECT count(*) FROM waiting WHERE number = ?", number)
         return row is not None and row.fetchone()[0] == 0
 
-    def everything(self) -> list[Shelved]:
-        """All messages, the first one first; one that cannot be read is left out."""
-        rows = self._run("SELECT number, message FROM waiting ORDER BY number")
+    def everything(self, line: str) -> list[Shelved]:
+        """The messages of a line in order; one that cannot be read is left out."""
+        order = "SELECT number, message FROM waiting WHERE line = ? ORDER BY number"
+        rows = self._run(order, line)
         found = []
         for number, text in rows.fetchall() if rows is not None else ():
             try:
@@ -111,4 +120,35 @@ class MessageShelf:
         return db
 
 
-__all__ = ["MessageShelf", "Shelved"]
+@dataclass(frozen=True)
+class ShelfLine:
+    """The messages of one kind on a shelf; the methods are those of the shelf."""
+
+    shelf: MessageShelf
+    name: str
+
+    def put(self, message: Mapping[str, Any]) -> int | None:
+        return self.shelf.put(self.name, message)
+
+    def change(self, number: int, message: Mapping[str, Any]) -> None:
+        self.shelf.change(number, message)
+
+    def take_off(self, number: int) -> None:
+        self.shelf.take_off(number)
+
+    def is_gone(self, number: int) -> bool:
+        return self.shelf.is_gone(number)
+
+    def everything(self) -> list[Shelved]:
+        return self.shelf.everything(self.name)
+
+
+def _written(message: Mapping[str, Any]) -> str | None:
+    try:
+        return json.dumps(message, ensure_ascii=False)
+    except (TypeError, ValueError) as exc:
+        logger.warning("a waiting message cannot be written", error=str(exc))
+        return None
+
+
+__all__ = ["MessageShelf", "ShelfLine", "Shelved"]

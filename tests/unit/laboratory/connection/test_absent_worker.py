@@ -92,11 +92,10 @@ async def test_what_an_absent_worker_runs_stays_its_own_until_the_user_moves_it(
         assert service._home[alice.creature_id] == "w2"
 
 
-async def test_a_sender_is_told_that_a_message_waits_and_that_it_was_given_up(
+async def test_a_sender_is_told_that_a_message_waits_and_that_nobody_listens_any_more(
     monkeypatch,
 ):
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
-    monkeypatch.setattr(held, "HOLD_SECONDS", 1.0)
     async with two_workers() as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
         context = ToolContext(
@@ -118,7 +117,10 @@ async def test_a_sender_is_told_that_a_message_waits_and_that_it_was_given_up(
         answer = await send("while you are away")
         assert answer["held_for"] == ["w1"]
         assert "note" in answer
+        await asyncio.sleep(1)
         assert "did not reach" not in read_by(b)
+        await engines["w1"].remove_creature(a.creature_id)
+        await service.come_back()
         await wait_until(lambda: "did not reach" in read_by(b), timeout=10)
         assert answer["message_id"] in read_by(b)
         assert "while you are away" in read_by(b)

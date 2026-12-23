@@ -79,6 +79,7 @@ from kohakuterrarium.laboratory.adapters import (
     TeamNotesLink,
     TerrariumBroadcastAdapter,
     TerrariumFilesAdapter,
+    TerrariumGroupAdapter,
     TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
@@ -89,11 +90,13 @@ from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdap
 from kohakuterrarium.laboratory.adapters.studio.identity import (
     StudioIdentityAdapter,
 )
+from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
 from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
 )
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.memory import agent_change_memory
@@ -101,6 +104,8 @@ from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.cluster import cluster_groups
 from kohakuterrarium.terrarium.session.unload import unload_session_graph
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
+from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.team_journey import exercise_team_on_two_machines
@@ -627,7 +632,7 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
             await wait_until(lambda: name in cluster.service.connected_nodes())
 
     await start_host()
-    cluster.restart_host, service = restart_host, cluster.service
+    cluster.restart_host = restart_host
     app = cluster.app = FastAPI()
     app.state.lab_mode = "lab-host"
     app.dependency_overrides[get_service] = lambda: cluster.service
@@ -641,7 +646,9 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
     app.include_router(chat.router, prefix="/active")
     app.include_router(waiting.router, prefix="/active")
     workers, sessions_of = cluster.workers, cluster.sessions_of
-    for name in names:
+    adapters = {}
+
+    async def start_worker(name):
         client = await _start_client(name, port=3)
         folder = str(tmp_path / name)
         engine = Terrarium(session_dir=folder) if autosession else Terrarium()
@@ -653,18 +660,35 @@ async def _worker_cluster(tmp_path, monkeypatch, *names, autosession=True):
         )
         files = TerrariumFilesAdapter(engine, client)
         StudioDeployAdapter(engine, client, files_adapter=files)
-        TerrariumBroadcastAdapter(engine, client)
-        TerrariumOutputWireAdapter(engine, client)
         TeamNotesLink(engine, client)
-        await wait_until(lambda: name in service.connected_nodes())
+        adapters[name] = (
+            TerrariumBroadcastAdapter(engine, client),
+            TerrariumOutputWireAdapter(engine, client),
+            TerrariumGroupAdapter(engine, client),
+        )
+        for sender in adapters[name]:
+            sender.keep_on(attacher.shelf)
+        await wait_until(lambda: name in cluster.service.connected_nodes())
         workers[name] = (client, engine, attacher)
+
+    async def stop_worker(name):
+        """End the process of a worker; its folder stays for the next one."""
+        client, engine, attacher = workers.pop(name)
+        await client.stop()
+        for sender in adapters.pop(name):
+            sender.detach()
+        attacher.close_all()
+        attacher.shelf.close()
+        await engine.shutdown()
+
+    cluster.start_worker, cluster.stop_worker = start_worker, stop_worker
+    for name in names:
+        await start_worker(name)
     try:
         yield cluster
     finally:
-        for client, engine, attacher in workers.values():
-            await client.stop()
-            await engine.shutdown()
-            attacher.close_all()
+        for name in list(workers):
+            await stop_worker(name)
         await stop_host()
 
 
@@ -1331,6 +1355,91 @@ class TestWorkerSessionResume:
             await again.disconnect(alpha, bravo, channel=channel)
             assert cluster_groups(again) == left
 
+        await self._messages_outlive_workers(
+            cluster, monkeypatch, (alpha, graph_id), (bravo, stays.session_id)
+        )
+
+    async def _messages_outlive_workers(self, cluster, monkeypatch, sender, receiver):
+        """What a creature sent to an absent one arrives over new processes of both,
+        and they are one team again.
+        """
+        monkeypatch.setattr(held, "RETRY_SECONDS", 0.1)
+        service, workers = cluster.service, cluster.workers
+        (alpha, graph_id), (bravo, other_id) = sender, receiver
+        await service.connect(alpha, bravo, channel="team")
+        team, heard = cluster_groups(service), dict(service._cross_subs)
+        await service.wire_output(alpha, bravo)
+        await cluster.stop_worker("w3")
+        await wait_until(lambda: "w3" not in service.connected_nodes())
+
+        creature = workers["w1"][1].get_creature(alpha)
+        context = ToolContext(
+            agent_name=creature.name,
+            creature_id=alpha,
+            session=None,
+            working_dir=None,
+            environment=creature.agent.environment,
+        )
+
+        async def use(tool, **args):
+            result = await tool._execute(args, context=context)
+            assert result.error is None, result.error
+            return result.output
+
+        for number in ("one", "two"):
+            sent = await use(GroupSendTool(), to=bravo, message=f"direct {number}")
+            assert json.loads(sent)["held_for"] == "w3"
+            sent = await use(SendChannelTool(), channel="team", message=f"all {number}")
+            assert json.loads(sent)["held_for"] == ["w3"]
+        assert (await creature.run("finish a turn", timeout=5)).ok
+        await agent_change_memory(creature.agent, "alone", "A", where="team")
+        seen = await use(GroupStatusTool(), include_spawnable=False)
+        waits = f"2 for {bravo} on w3, 2 for channel team on w3."
+        assert f"Your messages that wait for a machine: {waits}" in seen
+
+        await cluster.stop_worker("w1")
+        await wait_until(lambda: "w1" not in service.connected_nodes())
+        for name in ("w1", "w3"):
+            await cluster.start_worker(name)
+        await service.list_creatures()
+
+        def on_disk():
+            shelf = workers["w1"][2].shelf
+            return [
+                len(shelf.line(line).everything())
+                for line in ("direct", "channel", "output")
+            ]
+
+        # Neither session runs yet, so nothing is given up.
+        await asyncio.sleep(0.5)
+        assert on_disk() == [2, 2, 1]
+        transport = httpx.ASGITransport(app=cluster.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            for one, node in ((graph_id, "w1"), (other_id, "w3")):
+                resumed = await http.post(
+                    f"/sessions/{one}/resume", json={"on_node": node}
+                )
+                assert resumed.status_code == 200, resumed.text
+        assert cluster_groups(service) == team and service._cross_subs == heard
+        there = workers["w3"][1].get_creature(bravo)
+
+        def read():
+            return str(there.agent.controller.conversation.to_messages())
+
+        await wait_until(lambda: on_disk() == [0, 0, 0], timeout=15)
+        wanted = ("direct one", "direct two", "all one", "all two")
+        await wait_until(lambda: all(text in read() for text in wanted), timeout=10)
+        assert [read().count(text) for text in wanted] == [1, 1, 1, 1]
+        assert read().index("direct one") < read().index("direct two")
+        assert read().index("all one") < read().index("all two")
+        await wait_until(
+            lambda: "alone" in there.agent.team_notes.current(),
+            timeout=5,
+            what="the team note written while the other machine was away",
+        )
+        back = workers["w1"][1].get_creature(alpha)
+        assert "not_delivered" not in str(back.agent.conversation_history)
+
     async def _same_recipe_twice(self, cluster, tmp_path, monkeypatch):
         service, workers = cluster.service, cluster.workers
         folder = tmp_path / "team"
@@ -1928,10 +2037,11 @@ class TestTerrariumBroadcastAdapter:
                 assert await call(host, "subscribe", where) == {"subscribed": True}
                 assert adapter.peers_for(gid, "chat") == {"_host"}
 
-                # A message no local graph subscribed to is a typed not_found error.
+                # A message for a channel that nobody heard since the start is told
+                # apart from one that nobody hears any more.
                 message = {"sender": "remote-a", "content": "broadcast test"}
                 resp = await call(host, "inject", {**where, "message": message})
-                assert resp["error"]["kind"] == "not_found"
+                assert resp["error"]["kind"] == "not_running"
                 assert channel.history == []
 
                 # proxy_subscribe makes the worker subscribe itself to a peer,

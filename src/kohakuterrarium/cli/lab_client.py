@@ -183,13 +183,13 @@ async def running_worker(
     node_adapter = TerrariumNodeAdapter(engine, client)
     # The engine reference lets channel persistence find the cross-node
     # forwarder without importing Laboratory code into Terrarium channels.
-    TerrariumBroadcastAdapter(engine, client)
+    channels = TerrariumBroadcastAdapter(engine, client)
     # Workers receive forwarded output events; the controller owns cluster-wide
     # target resolution. The engine reference avoids an import cycle.
-    TerrariumOutputWireAdapter(engine, client)
+    wires = TerrariumOutputWireAdapter(engine, client)
     TeamNotesLink(engine, client)
     # The group tools ask the controller for the parts of a graph on other workers.
-    TerrariumGroupAdapter(engine, client)
+    group = TerrariumGroupAdapter(engine, client)
     # Deploy and file operations must share one adapter to avoid registering the
     # ``terrarium.files`` namespace twice.
     files_adapter = TerrariumFilesAdapter(engine, client)
@@ -211,6 +211,9 @@ async def running_worker(
     try:
         await client.start()
         session_attacher.catch_up()
+        # What creatures here sent to a machine that is away outlives this process.
+        for sender in (channels, wires, group):
+            sender.keep_on(session_attacher.shelf)
         yield RunningWorker(client, engine, identity_cache)
     finally:
         # Session tees finish before the client, which sends their last events.
@@ -230,6 +233,9 @@ async def running_worker(
             pass
         await node_adapter.adetach()
         await client.stop()
+        for sender in (channels, wires, group):
+            sender.detach()
+        session_attacher.shelf.close()
         await engine.shutdown()
 
 

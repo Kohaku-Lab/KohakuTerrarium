@@ -6,11 +6,12 @@ but are marked so the persistence hook does not broadcast them again.
 """
 
 import asyncio
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
 from kohakuterrarium.core.channel import ChannelMessage
-from kohakuterrarium.core.events import create_error_event
 from kohakuterrarium.laboratory._internal.app.app import AppMessage, error_kind
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -20,22 +21,43 @@ from kohakuterrarium.laboratory._internal.client import (
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
 from kohakuterrarium.laboratory.delivery.pictures import with_pictures
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
+from kohakuterrarium.laboratory.delivery.telling import tell_sender
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# How much of a message its sender is reminded of when it is given up.
-_QUOTED_CHARS = 500
+# The answer of a node that never heard a channel since it started: the session that
+# did may still be resumed there, and subscribes again then.
+_NOT_YET = "not_running"
+
+# (peer, own graph, channel)
+Key = tuple[str, str, str]
 
 
-def _words(content: Any) -> str:
-    """The text of a message, without the pictures in it."""
-    if not isinstance(content, list):
-        return str(content)
-    parts = [part for part in content if isinstance(part, dict)]
-    return "\n".join(str(part["text"]) for part in parts if part.get("text"))
+class _NotYetError(Exception):
+    """Nobody here has heard a channel since this process started."""
+
+
+@dataclass(eq=False)
+class _Forward:
+    """A message for one peer; ``session`` is the file its pictures belong to."""
+
+    message: dict[str, Any]
+    session: str | None
+    waited: bool = False
+
+
+def _packed(key: Key, forward: _Forward) -> dict[str, Any]:
+    return {"key": key, "message": forward.message, "session": forward.session}
+
+
+def _unpacked(data: Mapping[str, Any], _number: int) -> tuple[Key, _Forward]:
+    peer, graph_id, channel = data["key"]
+    forward = _Forward(dict(data["message"]), data["session"], waited=True)
+    return (peer, graph_id, channel), forward
 
 
 class TerrariumBroadcastAdapter:
@@ -60,7 +82,17 @@ class TerrariumBroadcastAdapter:
         # (peer, peer graph, channel) -> local graph -> its creatures at subscribe time.
         # A ``None`` graph comes from a host that names no target.
         self._targets: dict[tuple[str, str, str], dict[str | None, frozenset[str]]] = {}
-        self._held = HeldMessages(self._deliver, self._give_up)
+        # Every remote subscription since the start, those that ended too.
+        self._heard: set[Key] = set()
+        # Peers whose session does not run yet, and those that stopped listening
+        # while messages waited for them; both until they subscribe again.
+        self._not_yet: set[Key] = set()
+        self._ended: set[Key] = set()
+        # Where the only graph that a peer heard a channel in was resumed.
+        self._moved: dict[Key, str] = {}
+        self._held = HeldMessages(
+            self._deliver, self._give_up, pack=_packed, unpack=_unpacked
+        )
         self._seen = SeenMessages()
         lab_node.register_app_extension(self.NAMESPACE, self._dispatch)
         # Engine discovery avoids an import cycle in the persistence hook.
@@ -149,37 +181,63 @@ class TerrariumBroadcastAdapter:
         """
         peers = sorted(self._subs.get((graph_id, channel), ()))
         store = self._engine._session_stores.get(graph_id)
-        content = wire_message.get("content")
-        if isinstance(content, list):
-            content = await asyncio.to_thread(
-                with_pictures, content, getattr(store, "path", None)
-            )
-        message = {**wire_message, "content": content}
-        body = {"graph_id": graph_id, "channel": channel, "message": message}
+        path = getattr(store, "path", None)
+        session = str(path) if path else None
         outcomes = await asyncio.gather(
-            *(self._held.send(peer, body) for peer in peers)
+            *(
+                self._held.send(
+                    (peer, graph_id, channel), _Forward(dict(wire_message), session)
+                )
+                for peer in peers
+            )
         )
         return dict(zip(peers, outcomes))
 
-    async def _deliver(self, peer: str, body: dict[str, Any]) -> Delivery:
-        """Try once to hand a message to a peer."""
-        graph_id, channel = body["graph_id"], body["channel"]
+    def keep_on(self, shelf: MessageShelf) -> None:
+        """Keep messages that wait on disk, and go on with those of before."""
+        self._held.keep_on(shelf.line("channel"))
+
+    def waiting_of(self, creature_id: str) -> list[str]:
+        """Where the messages of a creature wait to go, one entry for each."""
+        return [
+            f"channel {channel} on {'the host' if peer == '_host' else peer}"
+            for (peer, _graph, channel), one in self._held.everything()
+            if one.message.get("sender_id") == creature_id
+        ]
+
+    async def _deliver(self, key: Key, forward: _Forward) -> Delivery:
+        """Try once to hand a message to a peer.
+
+        One that waited goes after a question without it, so that a large message is
+        not sent again and again to a peer that is away.
+        """
+        _peer, graph_id, channel = key
+        peer = self._moved.get(key, _peer)
+        if key in self._ended:
+            return Delivery.LOST
+        if key in self._not_yet:
+            return self._wait(forward)
+        where = {"graph_id": graph_id, "channel": channel}
         try:
-            request = self._node.request(
-                to_node=peer,
-                namespace=self.NAMESPACE,
-                type="inject",
-                body=body,
-                timeout=self.REQUEST_TIMEOUT,
-            )
-            answer = await while_heard(self._node, peer, request)
+            answer = await self._ask_hears(peer, where) if forward.waited else {}
+            if "error" not in answer:
+                content = await asyncio.to_thread(
+                    with_pictures, forward.message.get("content"), forward.session
+                )
+                message = {**forward.message, "content": content}
+                answer = await self._ask_peer(
+                    peer, "inject", {**where, "message": message}
+                )
         except (RequestRefusedError, RequestFailedError) as exc:
             reason = str(exc)
         except Exception:
-            return Delivery.HELD
+            return self._wait(forward)
         else:
-            if not isinstance(answer, dict) or "error" not in answer:
+            if "error" not in answer:
                 return Delivery.ARRIVED
+            if error_kind(answer) == _NOT_YET:
+                self._not_yet.add(key)
+                return self._wait(forward)
             reason = str(answer["error"])
             if error_kind(answer) == "not_found":
                 self._unsubscribe(peer, graph_id, channel)
@@ -192,34 +250,79 @@ class TerrariumBroadcastAdapter:
         )
         return Delivery.LOST
 
-    def _give_up(self, peer: str, body: dict[str, Any]) -> None:
+    @staticmethod
+    def _wait(forward: _Forward) -> Delivery:
+        forward.waited = True
+        return Delivery.HELD
+
+    async def _ask_hears(self, peer: str, where: dict[str, str]) -> dict[str, Any]:
+        """Why a peer takes no message of a channel now; empty when it may.
+
+        A peer or host of an older version does not know the question.
+        """
+        try:
+            answer = await self._ask_peer(peer, "hears", where)
+        except RequestRefusedError:
+            return {}
+        return {} if error_kind(answer) == "unknown_type" else answer
+
+    async def _ask_peer(self, peer: str, type_: str, body: Any) -> dict[str, Any]:
+        request = self._node.request(
+            to_node=peer,
+            namespace=self.NAMESPACE,
+            type=type_,
+            body=body,
+            timeout=self.REQUEST_TIMEOUT,
+        )
+        answer = await while_heard(self._node, peer, request)
+        return answer if isinstance(answer, dict) else {}
+
+    def _give_up(self, key: Key, forward: _Forward) -> bool:
         """Tell the sender of a held message that it did not arrive."""
-        message = body["message"]
+        (peer, graph_id, channel), message = key, forward.message
+        message_id = message.get("message_id")
         logger.warning(
             "channel message given up",
             peer=peer,
-            channel=body["channel"],
-            message_id=message.get("message_id"),
+            channel=channel,
+            message_id=message_id,
         )
-        sender = self._engine._creatures.get(message.get("sender_id"))
-        if sender is None or not sender.is_running:
-            return
         text = (
-            f"Your message {message.get('message_id')} on channel "
-            f"{body['channel']!r} did not reach the creatures on machine {peer!r}: "
-            f"it stayed away too long or they no longer listen. The message was: "
-            f"{_words(message.get('content'))[:_QUOTED_CHARS]}"
+            f"Your message {message_id} on channel {channel!r} did not reach the "
+            f"creatures on machine {peer!r}: they no longer listen."
         )
-        sender.agent.post_event(create_error_event("message_not_delivered", text))
+        return tell_sender(
+            self._engine,
+            message.get("sender_id"),
+            graph_id,
+            text,
+            message.get("content"),
+        )
 
     def _unsubscribe(self, peer: str, graph_id: str, channel: str) -> None:
         """Send a peer no more messages of a channel."""
         self._heard_in.pop((graph_id, channel, peer), None)
+        key = (peer, graph_id, channel)
+        if self._held.has_waiting(key) and key not in self._moved:
+            self._ended.add(key)
         subs = self._subs.get((graph_id, channel))
         if subs is not None:
             subs.discard(peer)
             if not subs:
                 self._subs.pop((graph_id, channel), None)
+
+    def _follow(self, peer: str, graph_id: str, channel: str, heard_in: str) -> None:
+        """Send what waits for ``heard_in`` to ``peer``, where it was resumed."""
+        for own, name, before in list(self._heard_in):
+            key = (own, name, before)
+            if (own, name) != (graph_id, channel) or before == peer:
+                continue
+            if self._heard_in[key] == {heard_in}:
+                waiting = (before, graph_id, channel)
+                if self._held.has_waiting(waiting):
+                    self._moved[waiting] = peer
+                    self._not_yet.discard(waiting)
+                self._unsubscribe(before, graph_id, channel)
 
     def _members(self, graph_id: str | None) -> frozenset[str]:
         graph = self._engine._topology.graphs.get(graph_id)
@@ -255,6 +358,7 @@ class TerrariumBroadcastAdapter:
         before it is recorded locally for teardown.
         """
         key = (peer_node, graph_id, channel)
+        self._heard.add(key)
         known = target_graph_id in self._targets.get(key, {})
         self._targets.setdefault(key, {})[target_graph_id] = self._members(
             target_graph_id
@@ -370,6 +474,8 @@ class TerrariumBroadcastAdapter:
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any]:
         try:
             return await self._handle(msg)
+        except _NotYetError as e:
+            return {"error": {"kind": _NOT_YET, "message": str(e)}}
         except KeyError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except ValueError as e:
@@ -384,7 +490,12 @@ class TerrariumBroadcastAdapter:
                 graph_id = msg.body["graph_id"]
                 channel = msg.body["channel"]
                 self._subs.setdefault((graph_id, channel), set()).add(msg.sender_node)
+                subscriber = (msg.sender_node, graph_id, channel)
+                self._not_yet.discard(subscriber)
+                self._ended.discard(subscriber)
+                self._moved.pop(subscriber, None)
                 if heard_in := msg.body.get("heard_in"):
+                    self._follow(*subscriber, heard_in)
                     key = (graph_id, channel, msg.sender_node)
                     self._heard_in.setdefault(key, set()).add(heard_in)
                 return {"subscribed": True}
@@ -411,6 +522,10 @@ class TerrariumBroadcastAdapter:
                     msg.body.get("target_graph_id"),
                 )
                 return {"unsubscribed": True}
+            case "hears":
+                body = msg.body
+                self._listening(msg.sender_node, body["graph_id"], body["channel"])
+                return {"hears": True}
             case "inject":
                 return await self._op_inject(msg.sender_node, msg.body)
             case _:
@@ -446,6 +561,15 @@ class TerrariumBroadcastAdapter:
                 chosen.update(local)
         return [local[gid] for gid in sorted(chosen)]
 
+    def _listening(self, sender_node: str, graph_id: str, channel: str) -> list[Any]:
+        """As :meth:`_local_channels`, and why there are none."""
+        channels = self._local_channels(sender_node, graph_id, channel)
+        if channels:
+            return channels
+        text = f"no graph on this node subscribed to channel {channel!r}"
+        known = (sender_node, graph_id, channel) in self._heard
+        raise KeyError(text) if known else _NotYetError(text)
+
     async def _op_inject(
         self, sender_node: str, body: dict[str, Any]
     ) -> dict[str, Any]:
@@ -460,13 +584,7 @@ class TerrariumBroadcastAdapter:
         key = (sender_node, body.get("graph_id", ""), channel_name, msg_id)
         if msg_id and key in self._seen:
             return {"injected": True}
-        channels = self._local_channels(
-            sender_node, body.get("graph_id", ""), channel_name
-        )
-        if not channels:
-            raise KeyError(
-                f"no graph on this node subscribed to channel {channel_name!r}"
-            )
+        channels = self._listening(sender_node, body.get("graph_id", ""), channel_name)
         # Preserve the local message shape for listener filters. ChannelMessage
         # is not slotted, allowing the persistence hook's runtime marker.
         ts_raw = message.get("timestamp", "")

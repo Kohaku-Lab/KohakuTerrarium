@@ -600,9 +600,9 @@ async def resume_cluster(
                 raise RuntimeError(
                     f"resumed member {member.sid!r} is missing from the roster"
                 )
-            # Links that came back with a member that ran on need no other channel.
+            # Links that came back with the members need no other channel.
             team = session_scope(service, resumed[primary_member.sid][0])
-            if running and resumed[member.sid][0] in team:
+            if resumed[member.sid][0] in team:
                 continue
             connected_pairs.append((primary_cid, peer_cid))
             await service.connect(primary_cid, peer_cid, channel="default")

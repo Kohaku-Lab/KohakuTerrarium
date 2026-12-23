@@ -6,11 +6,15 @@ the record joins the team when all its members run.
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.terrarium.multi_node.names import is_here
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, Link, record_of
+from kohakuterrarium.terrarium.multi_node.record import (
+    HOST_NODE,
+    Bridge,
+    Link,
+    record_of,
+)
 from kohakuterrarium.terrarium.multi_node.replication import local_broadcast_adapter
 from kohakuterrarium.utils.logging import get_logger
 
@@ -20,23 +24,6 @@ if TYPE_CHECKING:
     )
 
 logger = get_logger(__name__)
-
-
-@dataclass(frozen=True)
-class Bridge:
-    """A channel that the graph ``hearer`` hears of the graph ``sender``."""
-
-    hearer: tuple[str, str]
-    sender: tuple[str, str]
-    channel: str
-
-    @property
-    def link(self) -> Link:
-        return frozenset({self.hearer, self.sender})
-
-    @property
-    def subscription(self) -> tuple[str, str, str, str]:
-        return (self.hearer[0], *self.sender, self.channel)
 
 
 def _read(node_id: str, told: Iterable[Mapping[str, Any]]) -> list[Bridge]:
@@ -75,11 +62,12 @@ async def learn_bridges(
 
 
 async def hear_again(service: "MultiNodeTerrariumService") -> None:
-    """Pass channels on again between workers and the graphs that run here now.
+    """Pass channels on again between graphs that run again and the others.
 
-    What the graphs of this computer heard, and who heard them, ends with the process.
+    What a graph heard, and who heard it, ends with the process it ran in.
     """
-    waiting = record_of(service).unheard
+    record = record_of(service)
+    waiting = record.unheard
     adapter = await local_broadcast_adapter(service) if waiting else None
     if adapter is None:
         return
@@ -87,7 +75,12 @@ async def hear_again(service: "MultiNodeTerrariumService") -> None:
         ends = (bridge.hearer, bridge.sender)
         nodes = [node for node, _graph in ends if node != HOST_NODE]
         here = [graph for node, graph in ends if node == HOST_NODE]
+        if any(record.is_elsewhere(graph, node) for node, graph in ends):
+            waiting.discard(bridge)
+            continue
         if not all(is_here(service, graph_id=graph) for graph in here):
+            continue
+        if record.awaited & set(ends):
             continue
         if not set(nodes) <= set(service.connected_nodes()):
             continue

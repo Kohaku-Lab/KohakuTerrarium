@@ -50,12 +50,15 @@ async def _process(tmp_path, workers, homes=None, renew=None):
     """A host process: its messages, which end with it but for what is on disk."""
     homes = {} if homes is None else homes
     messages = MessagesToWorkers(object(), workers, homes.get, retry=0.01)
-    messages.shelf = MessageShelf(tmp_path / "waiting.db")
+    shelf = MessageShelf(tmp_path / "waiting.db")
+    messages.line = shelf.line("typed")
+    messages.keep_on(messages.line)
     messages.renew = renew
     try:
         yield messages
     finally:
         messages.close()
+        shelf.close()
         await asyncio.sleep(0)
 
 
@@ -88,7 +91,7 @@ async def test_what_waits_goes_on_in_the_next_process(tmp_path):
             "three",
         ]
         assert (channel, "to all") in worker.got
-        assert messages.waiting() == [] and messages.shelf.everything() == []
+        assert messages.waiting() == [] and messages.line.everything() == []
     async with _process(tmp_path, workers) as messages:
         assert messages.waiting() == []
 
@@ -112,7 +115,7 @@ async def test_a_message_that_fails_at_once_is_not_kept(tmp_path):
         message = _note("one")
         assert await messages.put(message) is Delivery.LOST
         assert isinstance(message.failure, KeyError)
-        assert messages.shelf.everything() == []
+        assert messages.line.everything() == []
 
 
 async def test_the_rights_are_those_of_now(tmp_path):
@@ -144,7 +147,7 @@ async def test_rights_that_cannot_be_read_leave_it_waiting(tmp_path):
         messages.restore()
         await asyncio.sleep(0.1)
         assert worker.asked == 0 and len(messages.waiting()) == 1
-        assert len(messages.shelf.everything()) == 1
+        assert len(messages.line.everything()) == 1
 
 
 async def test_two_processes_on_one_folder_send_it_once(tmp_path):
@@ -189,15 +192,15 @@ async def test_messages_of_a_deleted_session_go_with_it(tmp_path):
             lambda: messages.forget({"s1"}) or not messages.waiting("alice")
         )
         assert [m.body["text"] for m in messages.waiting()] == ["other"]
-        assert len(messages.shelf.everything()) == 1
+        assert len(messages.line.everything()) == 1
 
 
 async def test_what_is_not_understood_stays_on_disk(tmp_path):
     shelf = MessageShelf(tmp_path / "waiting.db")
-    shelf.put({"text": "of another version"})
-    shelf.put(_note("one").to_data() | {"kind": "unknown"})
-    shelf.put(_note("two").to_data())
+    shelf.put("typed", {"text": "of another version"})
+    shelf.put("typed", _note("one").to_data() | {"kind": "unknown"})
+    shelf.put("typed", _note("two").to_data())
     shelf.close()
     async with _process(tmp_path, {}) as messages:
         assert [m.body["text"] for m in messages.waiting()] == ["two"]
-        assert len(messages.shelf.everything()) == 3
+        assert len(messages.line.everything()) == 3

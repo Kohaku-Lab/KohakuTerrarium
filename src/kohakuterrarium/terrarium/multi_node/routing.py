@@ -215,8 +215,10 @@ async def list_creatures_fanout(
         if not isinstance(resp, BaseException)
     }
     record = service._record
+    linked = set(service._cluster_links)
     back = record.reported(service, reported)
-    for graph_id in back:
+    joined = {g for link in service._cluster_links - linked for _node, g in link}
+    for graph_id in joined | set(back):
         service.team_sync.wake(graph_id)
     homes = back | graph_homes(service)
     for node_id, resp in answered:
@@ -311,6 +313,19 @@ def graph_members(service: object, graph_id: str) -> set[str]:
         for graph, _node, creature_id in places(service)
         if graph == graph_id
     }
+
+
+def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
+    """Whether the team of a graph may get creatures back that are not there now.
+
+    Their machine is away, or it was started again and their session is not resumed.
+    """
+    record = record_of(service)
+    if record.joining or any(claim.resumes for claim in service._id_claims):
+        return True
+    broken = {*record.links, *(one.link for one in record.unheard)}
+    team = record.team_of(service, graph_id)
+    return any(graph in team for link in broken for _node, graph in link)
 
 
 async def resolve_home(

@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
 
 if TYPE_CHECKING:
-    from kohakuterrarium.terrarium.multi_node.bridges import Bridge
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
@@ -25,6 +24,23 @@ HOST_NODE = "_host"
 # Two worker graphs that are one team, and a channel one worker hears of another.
 Link = frozenset[tuple[str, str]]
 Subscription = tuple[str, str, str, str]
+
+
+@dataclass(frozen=True)
+class Bridge:
+    """A channel that the graph ``hearer`` hears of the graph ``sender``."""
+
+    hearer: tuple[str, str]
+    sender: tuple[str, str]
+    channel: str
+
+    @property
+    def link(self) -> Link:
+        return frozenset({self.hearer, self.sender})
+
+    @property
+    def subscription(self) -> tuple[str, str, str, str]:
+        return (self.hearer[0], *self.sender, self.channel)
 
 
 @dataclass(frozen=True)
@@ -55,8 +71,14 @@ class HostRecord:
     resumed: dict[str, Resumed] = field(default_factory=dict)
     links: dict[Link, int] = field(default_factory=dict)
     subscriptions: dict[Subscription, int] = field(default_factory=dict)
-    # Channels between a worker and a graph of this computer that has to run first.
-    unheard: set["Bridge"] = field(default_factory=set)
+    # Channels to pass on again once both graphs run: the process of one has ended.
+    unheard: set[Bridge] = field(default_factory=set)
+    # Graphs in a team that their workers, started again, do not run yet.
+    awaited: set[tuple[str, str]] = field(default_factory=set)
+    # Worker -> the key of its process when it listed its creatures last.
+    processes: dict[str, str] = field(default_factory=dict)
+    # Workers that joined and are still asked what they run.
+    joining: set[str] = field(default_factory=set)
     # Workers that told the teams they had before this host started.
     told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
@@ -106,6 +128,7 @@ class HostRecord:
         """
         back = {}
         self.listed |= set(reports)
+        self._await_restarted(service, reports)
         for node in reports:
             self.left.pop(node, None)
         for one, (node, graph) in list(self.away.items()):
@@ -134,14 +157,60 @@ class HostRecord:
                 service._cross_subs[key] = self.subscriptions.pop(key)
         return back
 
-    @staticmethod
-    def _is_gone(node: str, graph: str, reports: Mapping[str, Collection[str]]) -> bool:
-        """Whether a worker runs a graph no more; one of this computer may come back."""
-        return node != HOST_NODE and graph not in reports.get(node, (graph,))
+    def _await_restarted(
+        self,
+        service: "MultiNodeTerrariumService",
+        reports: Mapping[str, Collection[str]],
+    ) -> None:
+        """Note which graphs of teams ended with the process of their worker."""
+        self.awaited -= {
+            (n, graph) for n, graph in self.awaited if graph in reports.get(n, ())
+        }
+        process_of = getattr(service._host, "client_instance", lambda _node: None)
+        for node, runs in reports.items():
+            before, now = self.processes.get(node), process_of(node) or ""
+            self.processes[node] = now
+            if before == now or node == HOST_NODE:
+                continue
+            for link in self.links:
+                ended = {end for end in link if end[0] == node and end[1] not in runs}
+                if ended:
+                    self.awaited |= ended
+                    self.unheard |= self._bridges(service, link)
+
+    def _bridges(self, service: "MultiNodeTerrariumService", link: Link) -> set[Bridge]:
+        """The channels that pass between the two graphs of a link."""
+        ends = tuple(link)
+        return {
+            Bridge(hearer, sender, key[3])
+            for key in {*self.subscriptions, *service._cross_subs}
+            for hearer, sender in (ends, ends[::-1])
+            if key[:3] == (hearer[0], *sender)
+        }
+
+    def _is_gone(
+        self, node: str, graph: str, reports: Mapping[str, Collection[str]]
+    ) -> bool:
+        """Whether a graph has ended for good, and not only with its process."""
+        return (
+            node != HOST_NODE
+            and graph not in reports.get(node, (graph,))
+            and (node, graph) not in self.awaited
+        )
 
     def holder(self, one: str) -> str | None:
         """The worker that is away with a creature or graph."""
         return self.away.get(one, (None,))[0]
+
+    def worker_of(self, graph_id: str) -> str | None:
+        """The worker of a graph that is away or has not listed what it runs yet.
+
+        After a start of this host only the links of a team may name it.
+        """
+        linked = (node for link in self.links for node, g in link if g == graph_id)
+        return self.holder(graph_id) or next(
+            (node for node in linked if node != HOST_NODE), None
+        )
 
     def absent_workers(self) -> list[dict[str, Any]]:
         """The workers that are away: when each was last seen, and its sessions."""
@@ -207,6 +276,7 @@ class HostRecord:
             for key, count in self.subscriptions.items()
             if key[2] not in gone
         }
+        self.awaited = {end for end in self.awaited if end[1] not in gone}
         self.unheard = {
             one
             for one in self.unheard
@@ -272,6 +342,7 @@ def resumed_on(
 
 
 __all__ = [
+    "Bridge",
     "GraphHeld",
     "HostRecord",
     "Resumed",
