@@ -67,7 +67,9 @@ jar at the right end. Channels stand between the creatures, a little above or be
 when a wire is there already. A narrow stage is a zigzag from the top left. The places are in
 `src/client/home/story.js` and `shelf.js`. A sentence stands above its speaker.
 The row is as wide as the install block above it. `World` marks a stage below `NARROW` pixels as
-narrow, and from a certain radius on it draws the names larger.
+narrow, and from a certain radius on it draws the names larger. The radius, the glass and the
+height of the stage in `src/styles/home.css` follow from the width. On a narrow stage a team that
+is alone stands lower (`World.lower`) and rises when there is more to show.
 
 ## The line above the docs
 

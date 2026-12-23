@@ -11,12 +11,18 @@ const narrow = (host) => host.clientWidth < NARROW
 /** The living graph: plays the story, and lets the visitor take over. */
 export function hero(stage, bar, hands, legend) {
   let tall = narrow(stage)
-  /** The visitor's own jars are more than one, and need a creature of middle size. */
-  const largest = () => (stage.classList.contains('own') ? 46 : 70)
-  const radius = () => (tall ? Math.min(40, Math.max(29, stage.clientWidth / 18)) : Math.min(largest(), stage.clientHeight / 4.75, stage.clientWidth / 19.5))
-  const level = () => (tall ? LEVEL.tall : LEVEL.wide)
+  /** The visitor's own jars are more than one, and need creatures of middle size. */
+  const own = () => stage.classList.contains('own')
+  const radius = () => {
+    const share = stage.clientWidth / 18
+    if (tall) return Math.min(40, Math.max(29, share))
+    return own() ? Math.min(46, stage.clientWidth / 22) : share
+  }
+  /** The glass grows with the creatures, so that a row fills every wide stage from side to side. */
+  const pad = () => (tall || own() ? 24 : radius() / 3)
+  const level = () => (tall ? LEVEL.tall : own() ? LEVEL.own : LEVEL.wide)
   let turn = null
-  const world = new World(stage, { r: radius(), level: level(), words: STATES, groupName: jarName, onTap: (id) => turn.tap(id) })
+  const world = new World(stage, { r: radius(), glassPad: pad(), level: level(), words: STATES, groupName: jarName, onTap: (id) => turn.tap(id) })
   const button = hands.querySelector('[data-play]')
   const player = new Player(world, {
     scenes: story(tall, t),
@@ -58,6 +64,7 @@ export function hero(stage, bar, hands, legend) {
   const resize = () => {
     tall = narrow(stage)
     world.r = radius()
+    world.glassPad = pad()
     world.level = level()
     world.size()
     world.redraw()

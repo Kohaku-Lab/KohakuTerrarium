@@ -42,9 +42,11 @@
 }
 
 .hero .stage {
+  --wide: min(100vw - 2 * var(--gap), 83rem);
+
   width: calc(100% - 2 * var(--gap));
   max-width: 83rem;
-  height: clamp(285px, calc(100svh - 565px), 360px);
+  height: calc(114px + 0.144 * var(--wide));
   margin-inline: auto;
   overflow: visible;
 }
@@ -59,7 +61,7 @@
 
 /* The visitor's own jars need room below the first row. */
 .hero .stage.own:not(.narrow) {
-  height: 480px;
+  height: 440px;
 }
 
 /* Two products, for one system at a time. */

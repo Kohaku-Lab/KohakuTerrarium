@@ -204,6 +204,12 @@ button.w-name {
   content: none;
 }
 
+.world:not(.narrow) .w-say {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
 .w-say .who {
   font-size: 11.5px;
   opacity: 0.75;
