@@ -1,0 +1,40 @@
+<template>
+  <div class="h-full flex flex-col overflow-hidden bg-warm-50 dark:bg-warm-950" data-test="popout-app">
+    <div class="flex-1 min-h-0">
+      <AuthGate>
+        <AttachTab :tab="tab" />
+      </AuthGate>
+    </div>
+    <ToastCenter />
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, onScopeDispose } from "vue"
+
+import AuthGate from "@/features/accounts/auth/AuthGate.vue"
+import ToastCenter from "@/features/attention/ToastCenter.vue"
+import AttachTab from "@/features/shell/tabs/kinds/AttachTab.vue"
+import { acquireScope, releaseScope } from "@/platform/scope/useScope"
+import { useWindowChrome } from "@/platform/desktop/useWindowChrome"
+import { useDesktopPublisher } from "@/ext/host/desktopContext"
+import { useWorkContext } from "@/ext/host/workContext"
+import { ackPopoutWindow } from "@/platform/desktop/hostBridge"
+
+/** One session shown alone in a native window; the shell opens it with `?kt_popout=<scope>`. */
+const props = defineProps({
+  scope: { type: String, required: true },
+})
+const sessionScope = props.scope
+acquireScope(sessionScope)
+onScopeDispose(() => releaseScope(sessionScope))
+
+useDesktopPublisher(() => useWorkContext({ scope: props.scope, local: true, includeSpeech: true }))
+useWindowChrome()
+const tab = computed(() => ({ id: `popout:${props.scope}`, kind: "attach", target: props.scope }))
+
+onMounted(() => {
+  void ackPopoutWindow()
+  document.title = "KohakuTerrarium"
+})
+</script>

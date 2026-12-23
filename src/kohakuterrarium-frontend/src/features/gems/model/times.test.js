@@ -1,7 +1,7 @@
 import { expect, it } from "vitest"
 
 import { dayName, ruleText, whenNext } from "@/features/gems/model/times"
-import { translate } from "@/utils/i18n"
+import { translate } from "@/platform/i18n/i18n"
 
 const t = (key, params) => translate("en", key, params)
 const NOW = new Date(2026, 11, 23, 22, 0)

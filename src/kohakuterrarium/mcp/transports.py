@@ -4,7 +4,7 @@ the rich CLI and ktui settings, and (mirrored) the web UI.
 ``MCP_TRANSPORT_NAMES`` is what a registry entry may store;
 ``MCP_TRANSPORT_CHOICES`` is what pickers show, where the old name
 ``http`` appears as ``sse``. The web UI copy lives in
-``src/kohakuterrarium-frontend/src/utils/mcpTransports.js``.
+``src/kohakuterrarium-frontend/src/features/settings/modules/mcpTransports.js``.
 """
 
 from typing import Literal, get_args

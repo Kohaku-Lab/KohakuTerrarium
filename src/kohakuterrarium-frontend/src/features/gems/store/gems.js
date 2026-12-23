@@ -2,7 +2,7 @@
 
 import { defineStore } from "pinia"
 
-import { createVisibilityInterval } from "@/composables/visibilityInterval"
+import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 import { gemsAPI } from "@/features/gems/api"
 
 const LOOK_MS = 15000

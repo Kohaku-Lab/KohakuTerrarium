@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { describe, expect, it } from "vitest"
 
-import settingsRowSource from "@/components/settings/ui/SettingsRow.vue?raw"
+import settingsRowSource from "@/design/settings/SettingsRow.vue?raw"
 
 const styleSource = readFileSync("src/style.css", "utf8")
 

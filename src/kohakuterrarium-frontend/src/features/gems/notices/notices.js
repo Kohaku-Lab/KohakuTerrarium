@@ -3,13 +3,13 @@
 import { watch } from "vue"
 
 import { useGemsStore } from "@/features/gems/store/gems"
-import { tellAttention } from "@/stores/attention"
-import { useLocaleStore } from "@/stores/locale"
-import { getRuntimeScope } from "@/stores/runtimeScope"
-import { useTabsStore } from "@/stores/tabs"
-import { translate } from "@/utils/i18n"
-import "@/utils/i18n/gemsTexts"
-import { plainLine } from "@/utils/plainText"
+import { tellAttention } from "@/features/attention/store/attention"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { translate } from "@/platform/i18n/i18n"
+import "@/platform/i18n/gemsTexts"
+import { plainLine } from "@/features/chat/message/plainText"
 
 // Also while the page is hidden, when nobody else asks for the list.
 const LOOK_MS = 60000

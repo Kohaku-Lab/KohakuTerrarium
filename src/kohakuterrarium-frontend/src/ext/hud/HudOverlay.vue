@@ -22,10 +22,10 @@ import { inject, onBeforeUnmount, onMounted, ref } from "vue"
 
 import { hudRows, formatTokens, sessionsToFetch } from "@/ext/hud/hudModel"
 import { OVERLAY_MODE_INJECT_KEY } from "@/ext/sdk/keys"
-import { openSessionScope } from "@/utils/attentionNavigation"
-import { sessionAPI } from "@/utils/api"
-import { focusSession } from "@/utils/hostBridge"
-import { useI18n } from "@/utils/i18n"
+import { openSessionScope } from "@/features/attention/attentionNavigation"
+import { sessionAPI } from "@/platform/api/api"
+import { focusSession } from "@/platform/desktop/hostBridge"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** Running sessions with their creatures and token counts; a click shows the session. */
 const POLL_MS = 4000

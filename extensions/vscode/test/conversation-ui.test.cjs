@@ -12,8 +12,8 @@ function read(file) {
 }
 
 test('Dashboard and VS Code import one production conversation message component', () => {
-  const shared = path.join(frontend, 'components', 'chat', 'shared', 'ConversationMessage.js')
-  const dashboard = read(path.join(frontend, 'components', 'chat', 'ChatMessage.vue'))
+  const shared = path.join(frontend, 'features', 'chat', 'message', 'row', 'ConversationMessage.js')
+  const dashboard = read(path.join(frontend, 'features', 'chat', 'message', 'ChatMessage.vue'))
   const webview = read(path.join(root, 'src', 'webview', 'index.js'))
 
   assert.equal(fs.existsSync(shared), true)
@@ -35,15 +35,15 @@ test('VS Code conversation text uses the public shared Markdown renderer', () =>
     /function renderSharedText\(content, breaks = false\)\s*\{\s*return h\(MarkdownRenderer, \{ content, breaks \}\)\s*\}/,
   )
   assert.match(renderers, /h\(MessageRow,\s*\{/)
-  const row = read(path.join(frontend, 'components', 'chat', 'shared', 'MessageRow.vue'))
-  assert.match(row, /import MarkdownRenderer from ['"].*public\/chat\/MarkdownRenderer\.vue['"]/)
+  const row = read(path.join(frontend, 'features', 'chat', 'message', 'row', 'MessageRow.vue'))
+  assert.match(row, /import MarkdownRenderer from ['"].*chat\/markdown\/MarkdownRenderer\.vue['"]/)
   assert.match(row, /return h\(MarkdownRenderer,\s*\{\s*content,\s*breaks,\s*origin:/)
   assert.match(row, /:render-text="renderSharedText"/)
 })
 
 test('Dashboard and VS Code consume one host-neutral transcript section', () => {
-  const shared = path.join(frontend, 'components', 'chat', 'shared', 'ChatTranscriptSection.js')
-  const dashboard = read(path.join(frontend, 'components', 'chat', 'ChatPanel.vue'))
+  const shared = path.join(frontend, 'features', 'chat', 'message', 'row', 'ChatTranscriptSection.js')
+  const dashboard = read(path.join(frontend, 'features', 'chat', 'panel', 'ChatPanel.vue'))
   const webview = read(path.join(root, 'src', 'webview', 'index.js'))
 
   assert.equal(fs.existsSync(shared), true)
@@ -144,13 +144,13 @@ test('ready failure clears stale runtime UI ownership', () => {
 })
 
 test('shared conversation CSS is the only message visual source used by both hosts', () => {
-  const sharedCss = path.join(frontend, 'components', 'chat', 'shared', 'conversation-message.css')
-  const dashboard = read(path.join(frontend, 'components', 'chat', 'ChatMessage.vue'))
+  const sharedCss = path.join(frontend, 'features', 'chat', 'message', 'row', 'conversation-message.css')
+  const dashboard = read(path.join(frontend, 'features', 'chat', 'message', 'ChatMessage.vue'))
   const webview = read(path.join(root, 'src', 'webview', 'index.js'))
   const extensionCss = read(path.join(root, 'src', 'webview', 'style.css'))
 
   assert.equal(fs.existsSync(sharedCss), true)
-  const component = read(path.join(frontend, 'components', 'chat', 'shared', 'ConversationMessage.js'))
+  const component = read(path.join(frontend, 'features', 'chat', 'message', 'row', 'ConversationMessage.js'))
   assert.match(component, /import ["']\.\/conversation-message\.css["']/)
   assert.doesNotMatch(dashboard, /conversation-message\.css/)
   assert.doesNotMatch(webview, /conversation-message\.css/)
