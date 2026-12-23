@@ -165,7 +165,8 @@ class TestLink:
 
             # It answers just that message; the creatures and it read the quote.
             code, sent = await agent.run("send", "#plans", "seen", "--reply", said_id)
-            assert (code, sent) == (0, "Sent to #plans.\n")
+            assert (code, sent.splitlines()[0]) == (0, "Sent to #plans.")
+            assert "Nothing wakes you yet" in sent
             quote = '(in reply to human\'s message: "said while it was away")'
             await wait_until(
                 lambda: any(quote in str(m["content"]) for m in bob_model.call_log[-1]),
