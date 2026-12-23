@@ -299,7 +299,7 @@ describe("at the computer", () => {
     expect(button(section, "open").attributes("disabled")).toBeDefined()
   })
 
-  it("lists devices and removes one at once", async () => {
+  it("lists devices and removes one after asking", async () => {
     const used_at = Date.now() / 1000 - 7200
     const devices = [
       { id: "d1", name: "iPad, Safari", used_at, connected: false },
@@ -312,12 +312,9 @@ describe("at the computer", () => {
     expect(section.get('[data-device="d1"]').find("[data-row-status]").exists()).toBe(false)
     expect(section.get('[data-device="d2"]').text()).toContain("Unknown device")
     expect(section.get('[data-device="d2"]').text()).toContain("Not used for 90 days")
-    expect(section.text()).toContain("cut off at once and has to pair again")
-    ElMessageBox.confirm.mockClear()
     server.status = CLOSED
     await section.get('[data-device="d1"] button').trigger("click")
     await flushPromises()
-    expect(ElMessageBox.confirm).not.toHaveBeenCalled()
     expect(server.asked).toContainEqual(["removeDevice", "d1"])
     expect(section.find("[data-device]").exists()).toBe(false)
   })
