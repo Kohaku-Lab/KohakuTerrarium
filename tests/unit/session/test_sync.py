@@ -11,6 +11,10 @@ import pytest
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    require_writable_format,
+)
 from kohakuterrarium.session.sync import (
     NAMESPACE,
     SessionEventTee,
@@ -832,6 +836,26 @@ class TestWithdraw:
         mirror.store_for("s")
         await self._ask(mirror, ["a"])
         assert (tmp_path / "mirror" / "s.kohakutr").exists()
+
+    @pytest.mark.parametrize("theirs", [2, 3, FORMAT_VERSION + 1])
+    @pytest.mark.parametrize("own", [None, 3])
+    async def test_a_mirror_keeps_the_format_of_its_own_file(
+        self, mirror, tmp_path, theirs, own
+    ):
+        copy = tmp_path / "mirror" / "s.kohakutr"
+        if own is not None:
+            store = SessionStore(str(copy))
+            store.meta["format_version"] = own
+            store.close()
+        body = {"session_id": "s", "meta": {"agents": ["a"], "format_version": theirs}}
+        await mirror._dispatch(_message("meta", body, "w1"))
+        await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
+        store = mirror.store_for("s")
+        assert store.meta["format_version"] == (own or FORMAT_VERSION)
+        assert len(store.get_events("a")) == 1
+        mirror.close()
+        # Opened for writing later, by the KT that made it.
+        require_writable_format(copy)
 
     async def test_a_saved_file_stays(self, mirror, tmp_path):
         saved = tmp_path / "s.kohakutr"

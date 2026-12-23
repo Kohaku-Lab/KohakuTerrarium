@@ -27,11 +27,15 @@ from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, sto
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 NAMESPACE = "terrarium.session.sync"
+
+# What tells about the mirror's own file, never taken from its worker.
+_OWN_META = frozenset({"on_node", "format_version"})
 
 # Events read from the store at once when the mirror is brought up to date.
 _HISTORY_BATCH = 256
@@ -768,13 +772,12 @@ class SessionMirrorWriter:
         """Initialise the mirror store's meta from the worker's snapshot.
 
         Worker metadata makes the mirror resumable. Per-key assignment preserves
-        mirror-only annotations absent from the source snapshot. Which worker
-        the mirror belongs to is never taken from the snapshot.
+        mirror-only annotations absent from the source snapshot.
         """
         meta = body.get("meta")
         if not isinstance(meta, dict):
             return None
-        meta = {key: value for key, value in meta.items() if key != "on_node"}
+        meta = {key: value for key, value in meta.items() if key not in _OWN_META}
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -782,6 +785,7 @@ class SessionMirrorWriter:
             if (marker := meta.pop(SUCCESSOR_KEY, None)) is not None:
                 meta |= self._successor(marker, sender)
             store = self.store_for(session_id)
+            store.meta.setdefault("format_version", FORMAT_VERSION)
             if sender and session_id not in self._saved_paths:
                 store.meta.setdefault("on_node", sender)
         except Exception:  # pragma: no cover - mirroring must not affect the source
