@@ -227,7 +227,7 @@ Cut the conversation off at a message without answering. Returns
 | Method + path | Purpose |
 |---|---|
 | `POST {creature}/model` | Switch the model: `{model}`. |
-| `GET \| PUT {creature}/working-dir` | The working directory: `{path}`. |
+| `GET \| PUT {creature}/working-dir` | The working directory: `{path, with_unused}`. `with_unused` takes along the creatures beside it in the same folder that have not worked yet. |
 | `GET {creature}/plugins`, `POST {creature}/plugins/{plugin_name}/toggle` | The plugins, and turning one on or off: `{enabled}`. [Modules](#live-creature-modules) cover plugins and tools together. |
 | `GET \| PUT {creature}/native-tool-options` | Options of the tools the provider runs: `{tool, values}`. |
 | `GET {creature}/triggers` | The active triggers: `trigger_id`, `trigger_type`, `running`, `created_at`. |

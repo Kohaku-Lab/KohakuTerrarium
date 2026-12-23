@@ -28,6 +28,12 @@
           <el-segmented :model-value="theme.readingSize" :options="readingSizeOptions" size="small" @change="theme.setReadingSize" />
         </SettingsRow>
       </SettingsGroup>
+
+      <SettingsGroup data-place="open-file" :title="t('settings.workspace.title')">
+        <SettingsRow data-test="settings-open-file" :title="t('settings.workspace.openFile')" :hint="t('settings.workspace.openFileHint')" inline>
+          <el-switch :model-value="tellsOpenFile" @change="tellsOpenFile = $event" />
+        </SettingsRow>
+      </SettingsGroup>
     </div>
   </SectionShell>
 </template>
@@ -35,6 +41,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { tellsOpenFile } from "@/features/session/model/files/reference/viewing"
 import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"

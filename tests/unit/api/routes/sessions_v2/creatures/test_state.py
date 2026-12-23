@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2.creatures import state as state_mod
 from kohakuterrarium.modules.plugin.base import PluginLockedError
+from kohakuterrarium.terrarium.service.node.registry import NodeOperationError
 from kohakuterrarium.terrarium.service.service import CreatureInfo
 
 
@@ -61,6 +62,12 @@ class _FakeService:
     async def set_working_dir(self, cid, p):
         self._maybe_raise("set_working_dir")
         return p
+
+    async def node_call(self, name, args, *, node):
+        self._maybe_raise("node_call")
+        assert (name, node) == ("sessions.set_folder", "_host")
+        pwd = await self.set_working_dir(args["creature_id"], args["pwd"])
+        return {"pwd": pwd, "creatures": ["alice"]}
 
     async def workspace_changes(self, cid, root):
         self._maybe_raise("workspace_changes")
@@ -179,6 +186,12 @@ class TestWrites:
         )
         assert resp.status_code == 200
         assert resp.json()["pwd"] == "/new"
+
+    def test_a_worker_without_the_operation_moves_the_creature_itself(self):
+        svc = _FakeService(raise_on={"node_call": NodeOperationError("no operation")})
+        put = {"path": "/new", "with_unused": True}
+        resp = _client(svc).put("/sess/creatures/alice/working-dir", json=put)
+        assert resp.json() == {"status": "saved", "pwd": "/new"}
 
     def test_set_working_dir_value_error(self):
         svc = _FakeService(raise_on={"set_working_dir": ValueError("bad path")})

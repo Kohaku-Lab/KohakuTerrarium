@@ -9,6 +9,8 @@ LANGUAGES = ("bash", "python")
 
 NUMBER, WHOLE, TEXT, POINT_LIST = "number", "whole", "text", "points"
 REGION, CONDITION, STEPS = "region", "condition", "steps"
+# The fields of a click on a text, and how it is looked for.
+READ = ("text", "region", "nth", "timeout")
 
 
 @dataclass(frozen=True)
@@ -26,7 +28,7 @@ class Kind:
 
 
 KINDS: dict[str, Kind] = {
-    "click": Kind(may=("x", "y", "button", "count", "with", "ms")),
+    "click": Kind(may=("x", "y", *READ, "button", "count", "with", "ms")),
     "move": Kind(may=("x", "y", "path", "ms")),
     "down": Kind(may=("x", "y", "button")),
     "up": Kind(may=("x", "y", "button")),
@@ -60,6 +62,7 @@ FIELDS: dict[str, str] = {
     "that": CONDITION,
     "timeout": NUMBER,
     "times": WHOLE,
+    "nth": WHOLE,
     "steps": STEPS,
     "region": REGION,
     "code": TEXT,
@@ -70,6 +73,7 @@ CONDITIONS: dict[str, str] = {
     "window": TEXT,
     "window_gone": TEXT,
     "text": TEXT,
+    "text_gone": TEXT,
     "changed": "flag",
     "still": NUMBER,
     "file": TEXT,

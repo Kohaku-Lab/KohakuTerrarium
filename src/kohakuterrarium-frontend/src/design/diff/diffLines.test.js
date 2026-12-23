@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  changedPart,
-  gapBefore,
-  movePick,
-  parsePatch,
-  placeOf,
-  quoteLines,
-  replacementHunk,
-} from "./diffLines"
+import { changedPart, gapBefore, movePick, parsePatch, partOf, replacementHunk } from "./diffLines"
 
 const PATCH = `--- a/x.py
 +++ b/x.py
@@ -81,19 +73,12 @@ describe("diffLines", () => {
     expect(replacementHunk("", undefined)).toBeNull()
   })
 
-  it("names the place by the numbers the file has now, and by the old ones for what is gone", () => {
+  it("gives lines by the numbers the file has now, and by the old ones for what is gone", () => {
     const [hunk] = parsePatch(PATCH)
-    expect(placeOf("x.py", hunk, 1, 3)).toBe("x.py:4-5")
-    expect(placeOf("x.py", hunk, 1, 1)).toBe("x.py:4")
-    expect(placeOf("x.py", replacementHunk("a", "b"), 0, 1)).toBe("x.py")
-  })
-
-  it("quotes lines as a diff that a fence in them cannot close, and cuts a long part", () => {
-    const [hunk] = parsePatch("@@ -1,1 +1,2 @@\n-```js\n+````js\n+x")
-    expect(quoteLines("a.md", hunk, 0, 2)).toBe("a.md:1-2\n`````diff\n-```js\n+````js\n+x\n`````\n")
-    const long = replacementHunk("", Array.from({ length: 30 }, (_, i) => `l${i}`).join("\n"))
-    const quote = quoteLines("a", long, 0, 29).split("\n")
-    expect(quote.slice(20, 24)).toEqual(["+l18", "+l19", "… (10 more)", "```"])
+    expect(partOf(hunk, 1, 3).lines).toEqual([4, 5])
+    expect(partOf(hunk, 1, 1).lines).toEqual([4, 4])
+    const written = replacementHunk("a", "b")
+    expect(partOf(written, 0, 1)).toEqual({ lines: null, rows: ["-a", "+b"] })
   })
 
   it("picks what changed, and moves the picked line across parts but not out of them", () => {

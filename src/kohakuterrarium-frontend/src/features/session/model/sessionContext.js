@@ -24,6 +24,10 @@
  *   Chat tab clears them all. Nothing of it is remembered.
  * - `refresh()`: reloads the shown instance after a mutation.
  * - `focused`: whether the shell takes keyboard shortcuts such as Esc.
+ * - `viewing`: the file open beside the chat, which messages tell of (see
+ *   `files/reference/viewing.js`).
+ * - `openHere(payload)`: a shown Workspace opens a file named in its chat itself;
+ *   null elsewhere. It answers whether it did; `payload` as for `openSide("file")`.
  * - `column`: chat-column state that outlives one mounted column (Chat and
  *   Workspace each mount their own): composer attachments, per-conversation
  *   scroll offsets (kept with the chat store, so they also survive the shell
@@ -42,6 +46,7 @@ import { chatViewState } from "@/features/chat/transcript/chatRenderWindow"
 import { registerUnsaved } from "@/platform/pageVersion/unsavedWork"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 
+import { createViewing } from "./files/reference/viewing"
 import { visibleChannels } from "./sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
 import { createLayers } from "@/features/session/touch/model/layers"
@@ -82,6 +87,8 @@ export function createSessionV2({
     actions: shallowRef(null),
   }
   const secondFocused = ref(false)
+  const viewing = createViewing({ instance, chat })
+  const openHere = shallowRef(null)
   registerUnsaved(
     "attachments",
     () => column.attachments.value.length + secondColumn.attachments.value.length > 0,
@@ -216,6 +223,8 @@ export function createSessionV2({
     column,
     secondColumn,
     secondFocused,
+    viewing,
+    openHere,
     debugView,
     settingsSection,
     settingsRequest,

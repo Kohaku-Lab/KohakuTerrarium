@@ -154,8 +154,9 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 - **Active row** (inline, ↓ from the input): one segment per kind (sub-agents, jobs,
   queued, waiting); ←/→ choose, enter opens the board on that section (an approval directly).
 - **Approvals and questions** (from a creature, or ktui's own first-run offer) never take the
-  keys. A notice above the input says what is asked and how much of it is not shown; typing,
-  pastes and key repeat go on in the input. F2, or ↓ and enter on the active row, opens it as
+  keys; only the very first start of KT opens the offer by itself, over an empty input. A
+  notice above the input says what is asked and how much of it is not shown; typing, pastes
+  and key repeat go on in the input. F2, or ↓ and enter on the active row, opens it as
   a list at the input with the declining answer highlighted: enter declines, ↓ enter takes
   the first other answer, typed text chooses nothing, esc or "Later" keeps it waiting with
   the draft untouched. When it goes away the keys return to the input; the next one is only

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.browser.access import browser_access
-from kohakuterrarium.browser.actions import is_neutral
+from kohakuterrarium.browser.actions.parse import is_neutral
 from kohakuterrarium.browser.errors import BrowserError
 from kohakuterrarium.builtins.tools.arguments import (
     ArgumentError,

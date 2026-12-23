@@ -3328,9 +3328,10 @@ const _chatStoreOptions = {
 
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
-     * In a channel, `replyTo` is the id of the message it answers.
+     * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
+     * creature which file is open beside the chat, empty for none.
      */
-    async send(text, { tab = this.activeTab, replyTo = "" } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3382,6 +3383,7 @@ const _chatStoreOptions = {
       const branchView = this.branchViewByTab[tab]
       if (this._browsedBranchByTab[tab] && branchView && Object.keys(branchView).length)
         payload.branch_view = { ...branchView }
+      if (viewing) payload.viewing = viewing
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
       if (!connected) return this._sendWithoutChat(tab, msg, payload)
@@ -4279,6 +4281,10 @@ const _chatStoreOptions = {
     /** ``widget_ack``: legacy kinds map like ``ui_reply_ack``; generic widgets keep the last ack. */
     _handleWidgetAck(source, data) {
       ackLiveWidget(this, data)
+      if (data.kind === "inline_ui_state") {
+        this._ownInlineUiStates?.settle(source || "", data.event_id)
+        return
+      }
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (!target) return
       const kind = data.kind || "message"
@@ -8089,7 +8095,7 @@ const _chatStoreOptions = {
       if (prepared) {
         const optimistic = (this.eventsByTab[tab] || []).filter((event) => event?._optimistic)
         this._setEvents(tab, [...prepared.events, ...optimistic])
-        this._adoptInlineUiStates(tab, this._projectHistoryPageRecords(older || [], stream))
+        this._adoptOlderInlineUiStates(tab, this._projectHistoryPageRecords(older || [], stream))
         if (!this.tokenUsage[tab] || this.tokenUsage[tab].partial) {
           this._restoreTokenUsage(tab, prepared.events, true)
         }

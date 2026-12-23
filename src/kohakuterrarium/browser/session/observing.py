@@ -48,7 +48,7 @@ from kohakuterrarium.browser.tabs import Tab, TabRegistry
 NAVIGATING = "the page was navigating; take a snapshot again"
 LOADING = (
     "The page shows no content yet and may still be loading; wait with the wait "
-    "action of browser_act (text or seconds), then take a snapshot."
+    "action of browser_act (until or seconds), then take a snapshot."
 )
 TEXT_LEFT_OUT = (
     "Page text left out: the page has more than {limit} characters, so only its "

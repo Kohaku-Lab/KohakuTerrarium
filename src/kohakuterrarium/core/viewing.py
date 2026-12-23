@@ -15,6 +15,7 @@ from kohakuterrarium.core.pointing import (
     line_range,
     lines_said,
     path_said,
+    points_at_lines,
     quoted_lines,
 )
 from kohakuterrarium.core.slips.model import Slip
@@ -27,13 +28,19 @@ _MAX_TEXT = 2000
 
 def note_viewing(agent: Any, events: Iterable[TriggerEvent]) -> None:
     """Let ``agent`` read what the newest of ``events`` says is open, if it is news."""
-    said = None
+    said, content = None, None
     for event in events:
         found = (event.context or {}).get(VIEWING)
-        said = found if isinstance(found, dict) else said
+        if isinstance(found, dict):
+            said, content = found, event.content
     if said is None:
         return
     now = _place(said)
+    if "lines" in now and points_at_lines(
+        content, now["path"], now.get("machine", ""), now["lines"]
+    ):
+        # The message itself quotes them.
+        said = {**said, "text": ""}
     known = None if agent.context_lost else told_viewing(agent)
     if (known.meta if known is not None else {}) != now:
         _tell(agent, viewing_text(said, known.meta if known is not None else {}), now)
