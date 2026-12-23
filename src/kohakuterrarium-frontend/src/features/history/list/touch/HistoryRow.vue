@@ -16,7 +16,7 @@
         </span>
       </span>
     </button>
-    <button type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 dark:text-warm-400 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
+    <button type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
   </div>
 </template>
 
