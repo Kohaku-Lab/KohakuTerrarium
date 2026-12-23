@@ -23,24 +23,12 @@ const item = (lines, extra = {}) => ({
   },
 })
 
-let seen
 beforeEach(() => {
   vi.useFakeTimers()
   setActivePinia(createPinia())
-  vi.stubGlobal(
-    "IntersectionObserver",
-    class {
-      constructor(cb) {
-        seen = () => cb([{ isIntersecting: true }])
-      }
-      observe() {}
-      disconnect() {}
-    },
-  )
 })
 afterEach(() => {
   vi.useRealTimers()
-  vi.unstubAllGlobals()
 })
 const settle = async () => {
   vi.advanceTimersByTime(SETTLE_MS)
@@ -73,15 +61,30 @@ describe("PromptCard", () => {
     expect(second.emitted("answer")).toBeUndefined()
   })
 
-  it("offers no permission wider than this call, and none at all for a long one", async () => {
-    const short = mount(PromptCard, { props: { item: item(1) } })
-    expect(short.text()).not.toContain("allow_session")
-    expect(short.find("[data-test=prompt-always]").exists()).toBe(false)
-    const long = mount(PromptCard, { props: { item: item(12) } })
-    expect(long.find("[data-test=prompt-allow]").exists()).toBe(false)
+  it("offers no permission wider than this call", () => {
+    const card = mount(PromptCard, { props: { item: item(1) } })
+    expect(card.text()).not.toContain("allow_session")
+    expect(card.find("[data-test=prompt-always]").exists()).toBe(false)
+    expect(card.find("[data-test=prompt-read]").exists()).toBe(false)
+  })
+
+  it("allows a long call at once, and shows its start, its end and how many lines there are", async () => {
+    const card = mount(PromptCard, { props: { item: item(12) } })
+    expect(card.find("[data-test=prompt-head]").text().split("\n")).toHaveLength(4)
+    expect(card.find("[data-test=prompt-tail]").text().split("\n")).toHaveLength(2)
+    expect(card.find("[data-test=prompt-read]").text()).toContain("12")
     await settle()
-    await long.find("[data-test=prompt-read]").trigger("click")
-    expect(long.emitted("read")).toHaveLength(1)
+    await card.find("[data-test=prompt-read]").trigger("click")
+    expect(card.emitted("read")).toHaveLength(1)
+    await card.find("[data-test=prompt-allow]").trigger("click")
+    expect(card.emitted("answer")).toEqual([["allow_once"]])
+  })
+
+  it("says so on the card when the end of the call is not known", () => {
+    const card = mount(PromptCard, { props: { item: item(12, { truncated: true }) } })
+    expect(card.find("[data-test=prompt-card-cut]").exists()).toBe(true)
+    expect(card.find("[data-test=prompt-tail]").exists()).toBe(false)
+    expect(card.find("[data-test=prompt-read]").text()).not.toContain("12")
   })
 })
 
@@ -89,17 +92,13 @@ describe("PromptSheet", () => {
   const open = (props) =>
     mount(PromptSheet, { props, global: { stubs: { teleport: true } }, attachTo: document.body })
 
-  it("shows every line and allows only after the last one was on the screen", async () => {
+  it("shows every line and allows without scrolling to the last one", async () => {
     const sheet = open({ item: item(12), session: "Export fix" })
     expect(sheet.findAll("[data-test=prompt-lines] li")).toHaveLength(12)
     expect(sheet.find("[data-test=prompt-where]").text()).toContain("/work")
     await settle()
     const allow = () => sheet.find("[data-test=prompt-sheet-allow]")
     const always = () => sheet.find("[data-test=prompt-always]")
-    expect(allow().attributes("disabled")).toBeDefined()
-    expect(always().attributes("disabled")).toBeDefined()
-    seen()
-    await nextTick()
     await allow().trigger("click")
     expect(sheet.emitted("answer")).toEqual([["allow_once"]])
     await settle()
