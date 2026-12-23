@@ -11,12 +11,14 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 import dataclasses
+import platform
 import secrets
 
 import kohakuterrarium.api.auth.invitations as invitations_db
 import kohakuterrarium.api.auth.sessions as sessions_db
 import kohakuterrarium.api.auth.tokens as tokens_db
 import kohakuterrarium.api.auth.users as users_db
+from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
@@ -27,6 +29,7 @@ from kohakuterrarium.api.auth.dependencies import (
     get_optional_user,
     holds_admin_token,
 )
+from kohakuterrarium.api.auth.middleware import host_cookie
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
@@ -50,6 +53,42 @@ def capabilities(
     return {
         "schema": _CAPABILITIES_SCHEMA,
         "auth": auth_config.as_capabilities_dict(),
+    }
+
+
+@router.get("/host")
+def describe_host(
+    request: Request,
+    response: Response,
+    user: User | None = Depends(get_optional_user),
+) -> dict[str, object]:
+    """Name this host to a caller with its token, and tell what the logins sent are worth.
+
+    A browser on the host's own page also gets the cookie that loads pictures and
+    downloads. The name stays hidden from anonymous callers when accounts are required.
+    """
+    cfg = get_auth_config(request)
+    admin_token = "off"
+    if cfg.admin_token_enabled:
+        sent = bool(request.headers.get("x-admin-token"))
+        valid = holds_admin_token(request)
+        admin_token = "valid" if valid else "wrong" if sent else "missing"
+    if cfg.host_token_enabled:
+        name, value = host_cookie(request.scope, cfg.host_token)
+        response.set_cookie(
+            key=name,
+            value=value,
+            httponly=True,
+            samesite="strict",
+            secure=request.url.scheme == "https",
+            path="/",
+        )
+    hidden = cfg.multi_user == "required" and user is None
+    return {
+        "name": "" if hidden else platform.node(),
+        "version": __version__,
+        "admin_token": admin_token,
+        "user": _user_public(user) if user is not None else None,
     }
 
 

@@ -23,6 +23,7 @@ from kohakuterrarium.api.auth.dependencies import (
 PUBLIC_PATHS: frozenset[str] = frozenset(
     {
         "/api/auth/capabilities",
+        "/api/auth/host",
         "/api/auth/login",
         "/api/auth/logout",
         "/api/auth/register",
