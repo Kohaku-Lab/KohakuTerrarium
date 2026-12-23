@@ -64,6 +64,7 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     server_rejected,
 )
 from kohakuterrarium.llm.responses.tools import prepare_request_tools
+from kohakuterrarium.llm.stream.closing import closed_after
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -503,63 +504,65 @@ class OpenAIProvider(BaseLLMProvider):
         if recovery is not None:
             recovery.record_submission()
         stream = await self._open_client().chat.completions.create(**create_kwargs)
+        async with closed_after(stream):
+            async for chunk in stream:
+                if recovery is not None:
+                    await recovery.status(None)
+                if chunk.usage:
+                    self._last_usage = extract_usage(chunk.usage)
 
-        async for chunk in stream:
-            if recovery is not None:
-                await recovery.status(None)
-            if chunk.usage:
-                self._last_usage = extract_usage(chunk.usage)
+                if not chunk.choices:
+                    continue
 
-            if not chunk.choices:
-                continue
+                delta = chunk.choices[0].delta
+                outcome.consume(chunk.choices[0], delta)
 
-            delta = chunk.choices[0].delta
-            outcome.consume(chunk.choices[0], delta)
-
-            if delta.tool_calls:
-                for position, tc_delta in enumerate(delta.tool_calls):
-                    slot = tool_call_stream.append(
-                        tc_delta, position, len(delta.tool_calls)
-                    )
-                    segments.append_tool_call_ref(pending_calls[slot]["id"], slot)
-                    call = pending_calls[slot]
-                    await progress.update(slot, call["name"], len(call["arguments"]))
-
-            # Stateful reasoning fields arrive through the SDK's untyped extra surface.
-            if self.echo_reasoning:
-                if delta_field_present(delta, "reasoning_content"):
-                    reasoning_text_seen = True
-                rc_piece = delta_field(delta, "reasoning_content")
-                if isinstance(rc_piece, str):
-                    reasoning_text += rc_piece
-                    segments.append_reasoning(rc_piece, source="reasoning_content")
-                if delta_field_present(delta, "reasoning_details"):
-                    reasoning_details_seen = True
-                rd_piece = delta_field(delta, "reasoning_details")
-                if isinstance(rd_piece, list):
-                    # Merge by identity so streamed fragments round-trip as one block.
-                    for entry in rd_piece:
-                        if isinstance(entry, dict):
-                            merge_reasoning_detail_stream(reasoning_details, entry)
-                            segments.append_reasoning(
-                                entry.get("text") or entry.get("thinking") or "",
-                                source="reasoning_details",
-                                key=f"{entry.get('index')}:{entry.get('type')}",
-                                signature=entry.get("signature"),
-                            )
-                # Preserve the plain reasoning field independently of structured details.
-                if delta_field_present(delta, "reasoning"):
-                    r_piece = delta_field(delta, "reasoning")
-                    if isinstance(r_piece, str):
-                        reasoning_extra["reasoning"] = (
-                            reasoning_extra.get("reasoning", "") + r_piece
+                if delta.tool_calls:
+                    for position, tc_delta in enumerate(delta.tool_calls):
+                        slot = tool_call_stream.append(
+                            tc_delta, position, len(delta.tool_calls)
                         )
-                        segments.append_reasoning(r_piece, source="reasoning")
+                        segments.append_tool_call_ref(pending_calls[slot]["id"], slot)
+                        call = pending_calls[slot]
+                        await progress.update(
+                            slot, call["name"], len(call["arguments"])
+                        )
 
-            if delta.content:
-                piece = strip_surrogates(delta.content)
-                segments.append_text(piece)
-                yield piece
+                # Stateful reasoning fields arrive through the SDK's untyped extra surface.
+                if self.echo_reasoning:
+                    if delta_field_present(delta, "reasoning_content"):
+                        reasoning_text_seen = True
+                    rc_piece = delta_field(delta, "reasoning_content")
+                    if isinstance(rc_piece, str):
+                        reasoning_text += rc_piece
+                        segments.append_reasoning(rc_piece, source="reasoning_content")
+                    if delta_field_present(delta, "reasoning_details"):
+                        reasoning_details_seen = True
+                    rd_piece = delta_field(delta, "reasoning_details")
+                    if isinstance(rd_piece, list):
+                        # Merge by identity so streamed fragments round-trip as one block.
+                        for entry in rd_piece:
+                            if isinstance(entry, dict):
+                                merge_reasoning_detail_stream(reasoning_details, entry)
+                                segments.append_reasoning(
+                                    entry.get("text") or entry.get("thinking") or "",
+                                    source="reasoning_details",
+                                    key=f"{entry.get('index')}:{entry.get('type')}",
+                                    signature=entry.get("signature"),
+                                )
+                    # Preserve the plain reasoning field independently of structured details.
+                    if delta_field_present(delta, "reasoning"):
+                        r_piece = delta_field(delta, "reasoning")
+                        if isinstance(r_piece, str):
+                            reasoning_extra["reasoning"] = (
+                                reasoning_extra.get("reasoning", "") + r_piece
+                            )
+                            segments.append_reasoning(r_piece, source="reasoning")
+
+                if delta.content:
+                    piece = strip_surrogates(delta.content)
+                    segments.append_text(piece)
+                    yield piece
 
         outcome.ensure_usable(create_kwargs["model"], create_kwargs.get("max_tokens"))
         if pending_calls:

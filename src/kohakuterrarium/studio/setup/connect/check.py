@@ -3,7 +3,6 @@
 import asyncio
 from dataclasses import dataclass, replace
 
-import httpx
 
 from kohakuterrarium.llm.discovery import (
     DiscoveredModel,
@@ -21,7 +20,9 @@ from kohakuterrarium.studio.setup import providers
 from kohakuterrarium.studio.setup.connect.request import Target
 from kohakuterrarium.studio.setup.memory import suggested_model
 from kohakuterrarium.studio.setup.problems import SetupProblem, action, explain, problem
-from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.deferred import deferred, deferred_module
+
+httpx = deferred_module("httpx")
 
 answers = deferred("kohakuterrarium.validate:answers")
 

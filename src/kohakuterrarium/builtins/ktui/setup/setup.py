@@ -25,7 +25,9 @@ from kohakuterrarium.studio.setup.connect.choice import described
 from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.texts import system_language, text
-from kohakuterrarium.studio.setup.tutorial import run
+from kohakuterrarium.utils.deferred import deferred_module
+
+run = deferred_module("kohakuterrarium.studio.setup.tutorial.run")
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell

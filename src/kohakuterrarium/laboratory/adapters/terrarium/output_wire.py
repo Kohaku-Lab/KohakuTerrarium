@@ -11,6 +11,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.channel import generate_message_id
 from kohakuterrarium.core.events import TriggerEvent
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.app.heard import while_heard
 from kohakuterrarium.laboratory._internal.client import (
@@ -236,7 +237,7 @@ class TerrariumOutputWireAdapter:
             return await self._op_inject(body)
         except Exception as exc:
             logger.warning("output-wire op failed", error=str(exc))
-            return {"delivered": False, "error": str(exc)}
+            return {"delivered": False, "error": error_text(exc)}
 
     async def _op_inject(self, body: dict[str, Any]) -> dict[str, Any]:
         target_name = body.get("target_name")

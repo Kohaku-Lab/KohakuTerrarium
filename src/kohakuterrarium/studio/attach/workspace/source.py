@@ -1,6 +1,5 @@
 """A file to send to a client: one of this machine, or parts that arrive from a node."""
 
-import mimetypes
 import os
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
@@ -11,6 +10,7 @@ from typing import Any
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.laboratory.delivery.pace import PIECE_BYTES, Pace
 from kohakuterrarium.studio.attach.workspace.pieces import Ask, pieces_in_order
+from kohakuterrarium.utils.media_types import media_type
 
 # What comes with the size of a file: all of a small one.
 _HEAD_BYTES = 64 * 1024
@@ -30,18 +30,14 @@ class FileSource:
     modified: int = 0
 
 
-def media_type_of(path: Path) -> str:
-    return mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-
-
-def file_here(path: Path, media_type: str | None = None) -> FileSource:
-    """The source for a file of this machine that can be read now."""
+def file_here(path: Path, kind: str | None = None) -> FileSource:
+    """The source for a file of this machine that can be read now, sent as ``kind``."""
     try:
         with path.open("rb"):
             size = path.stat().st_size
     except OSError:
         raise WorkspaceFileError("denied", f"Cannot read {path}") from None
-    return FileSource(size, media_type or media_type_of(path), path)
+    return FileSource(size, kind or media_type(path), path)
 
 
 def _changed() -> WorkspaceFileError:
@@ -64,7 +60,7 @@ def read_part(path: Path, offset: int, size: int) -> dict[str, Any]:
         "data": data,
         "size": stat.st_size,
         "modified": stat.st_mtime_ns,
-        "type": media_type_of(path),
+        "type": media_type(path),
     }
 
 
@@ -96,6 +92,5 @@ __all__ = [
     "FileSource",
     "file_here",
     "file_in_parts",
-    "media_type_of",
     "read_part",
 ]

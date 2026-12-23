@@ -16,6 +16,7 @@
 
 import { useHostsStore } from "@/stores/hosts"
 import { hostHeaders } from "@/utils/hostHeaders"
+import { heedAddress } from "@/utils/remote/addressClosed"
 
 const TICKET_TIMEOUT_MS = 20000
 
@@ -49,10 +50,11 @@ function tokenUrl(host, path) {
 /** Open a WebSocket for ``path``; use it in place of ``new WebSocket``. */
 export function openSocket(path, protocols) {
   const host = loginHost(path)
-  if (!host || !(host.token || host.userToken || host.adminToken || host.pageKey)) {
-    return new WebSocket(plainUrl(host, path), protocols)
-  }
-  return new TicketSocket(host, path, protocols)
+  const plain = !host || !(host.token || host.userToken || host.adminToken || host.pageKey)
+  const socket = plain
+    ? new WebSocket(plainUrl(host, path), protocols)
+    : new TicketSocket(host, path, protocols)
+  return host?.id === null ? heedAddress(socket) : socket
 }
 
 /** The address to open at ``host``, with a fresh ticket. */

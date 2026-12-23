@@ -14,12 +14,14 @@ for timeouts, retries, concurrency limiting, and thread offloading.
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
 | `async_utils.py` | `run_with_timeout`, `gather_with_concurrency`, `retry_async`, `collect_async_iterator`, `first_result`, `AsyncQueue`, `to_thread`, `start_in_daemon_thread` |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
+| `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | Bounded file/directory iteration and glob filtering for built-in search tools |
 | `tool_names.py` | `RENAMED_TOOLS`, `IMPLIED_ARGUMENTS`, `current_tool_name(s)`, `whole_tool_names`: former names of renamed and merged tools |
 | `gitview/` | What changed in a working tree since its last commit, read without running anything the repository names (see `gitview/README.md`) |
 | `file/private.py` | `write_private_text`, `restrict_to_owner`, `ensure_private_file`: secret files only their owner can read (POSIX) |
 | `process_identity.py` | Whether a recorded process id still names the process it was recorded for (`identity`, `match`): ids are reused |
+| `process_job.py` | `join_own_job` (Windows): what this process starts, and what that leaves behind, ends with it |
 | `file/guard.py`, `file/lock.py`, `file/path.py` | Read-before-write guard, file locks, filesystem path coercion |
 
 ## Dependencies

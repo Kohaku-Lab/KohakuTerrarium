@@ -12,6 +12,7 @@ from kohakuterrarium.api.routes.persistence.resume.remote import (
     rollback_remote_workspace_meta,
     snapshot_mirror,
 )
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio._runtime import local_service
 from kohakuterrarium.studio.node.sessions.stopping import stop_session as stop_here
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
@@ -84,12 +85,12 @@ async def _undo_here(
         try:
             await stop_here(local_service(service), session_id=session_id)
         except BaseException as exc:
-            errors.append(f"rollback {session_id} on {HOST_NODE}: {exc}")
+            errors.append(f"rollback {session_id} on {HOST_NODE}: {error_text(exc)}")
     for saved in before:
         try:
             await asyncio.to_thread(rollback_remote_workspace_meta, saved.file)
         except BaseException as exc:
-            errors.append(f"rollback {saved.file.path}: {exc}")
+            errors.append(f"rollback {saved.file.path}: {error_text(exc)}")
         put_back(service, saved.held)
     return errors
 
@@ -109,7 +110,7 @@ async def rollback_cluster_resume(
         try:
             await service.disconnect(left, right, channel="default")
         except BaseException as exc:
-            errors.append(f"disconnect {left}/{right}: {exc}")
+            errors.append(f"disconnect {left}/{right}: {error_text(exc)}")
 
     here = [sid for sid, _meta, node in resumed.values() if node == HOST_NODE]
     errors += await _undo_here(service, here, saved_before)
@@ -137,7 +138,9 @@ async def rollback_cluster_resume(
         try:
             await asyncio.to_thread(rollback_remote_workspace_meta, snapshot)
         except BaseException as exc:
-            errors.append(f"rollback mirror {getattr(snapshot, 'path', '?')}: {exc}")
+            errors.append(
+                f"rollback mirror {getattr(snapshot, 'path', '?')}: {error_text(exc)}"
+            )
 
     host = getattr(service, "_host", None) or getattr(service, "host", None)
     for _original_sid, (new_sid, _new_meta, node) in reversed(list(resumed.items())):
@@ -156,7 +159,7 @@ async def rollback_cluster_resume(
             if not isinstance(response, dict) or response.get("ok") is not True:
                 raise RuntimeError(f"invalid rollback response: {response!r}")
         except BaseException as exc:
-            errors.append(f"rollback {new_sid} on {node}: {exc}")
+            errors.append(f"rollback {new_sid} on {node}: {error_text(exc)}")
 
     links = getattr(service, "_cluster_links", None)
     resumed_ids = {new_sid for new_sid, _new_meta, _node in resumed.values()}

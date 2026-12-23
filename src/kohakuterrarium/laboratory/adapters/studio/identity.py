@@ -6,7 +6,7 @@ host answers workers, which get the logins their creatures use and nothing else.
 
 from typing import Any
 
-from kohakuterrarium.errors import LLMNotConfiguredError
+from kohakuterrarium.errors import LLMNotConfiguredError, error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.adapters.studio.lending import (
@@ -67,14 +67,14 @@ class StudioIdentityAdapter:
         except LLMNotConfiguredError as e:
             return {"error": {"kind": "not_found", "message": str(e)}}
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except (LookupError,) as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("studio.identity handler failed: %s", msg.type)
-            return {"error": {"kind": "identity", "message": str(e)}}
+            return {"error": {"kind": "identity", "message": error_text(e)}}
 
     def _check_lent(self, msg: AppMessage, provider: Any) -> None:
         """Raise when a worker asks for a login its creatures do not use."""

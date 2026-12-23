@@ -16,6 +16,7 @@ from kohakuterrarium.modules.tool.doc_mode import (
     DEFAULT_DOC_MODE,
     resolve_doc_mode,
 )
+from kohakuterrarium.modules.tool.identity import brings_own_schema
 
 # Built-in schemas remain centralized so registry dispatch stays provider-agnostic.
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
@@ -56,8 +57,8 @@ def _strip_descriptions(schema: Any) -> Any:
 
 def tool_parameters(registry: Registry, name: str) -> dict:
     """Resolve a tool's parameter schema from the builtin table or the tool."""
-    params = _BUILTIN_SCHEMAS.get(name)
     tool = registry.get_tool(name)
+    params = None if brings_own_schema(tool) else _BUILTIN_SCHEMAS.get(name)
     if params:
         shape = getattr(tool, "shape_parameters", None)
         return shape(params) if callable(shape) else params

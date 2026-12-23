@@ -26,6 +26,7 @@ from kohakuterrarium.cli.entry import tui as entry_tui
 from kohakuterrarium.cli.entry import ui as entry_ui
 from kohakuterrarium.terrarium.engine.cli.ktui_support import RENDERER_ENV
 from kohakuterrarium.cli import resume as resume_mod
+from kohakuterrarium.terrarium.engine import engine as engine_mod
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.studio.identity.drive_settings.settings import save_settings
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
@@ -63,7 +64,7 @@ class _FakeTerrarium:
 def _install_run_fakes(monkeypatch) -> list:
     """Stub the engine + both launchers; return the call-record list."""
     calls: list = []
-    monkeypatch.setattr(resume_mod, "Terrarium", _FakeTerrarium)
+    monkeypatch.setattr(engine_mod, "Terrarium", _FakeTerrarium)
     monkeypatch.setattr(resume_mod, "_pick_focus", lambda engine, gid: "focus-1")
 
     async def fake_rich(engine, focus, store):

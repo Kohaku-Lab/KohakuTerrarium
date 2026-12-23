@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.protocols import LabRegistrar
@@ -142,12 +143,12 @@ class TerrariumSessionAdapter:
         try:
             return await work
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("terrarium.session handler failed: %s", what)
-            return {"error": {"kind": "session", "message": str(e)}}
+            return {"error": {"kind": "session", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:

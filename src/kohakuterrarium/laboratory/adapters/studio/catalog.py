@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.studio.catalog.packages.packages import (
@@ -43,14 +44,14 @@ class StudioCatalogAdapter:
         try:
             return await self._handle(msg)
         except KeyError as e:
-            return {"error": {"kind": "not_found", "message": str(e)}}
+            return {"error": {"kind": "not_found", "message": error_text(e)}}
         except PermissionError as e:
             return {"error": {"kind": "denied", "message": str(e)}}
         except ValueError as e:
             return {"error": {"kind": "invalid", "message": str(e)}}
         except Exception as e:  # pragma: no cover - defensive
             logger.exception("studio.catalog handler failed: %s", msg.type)
-            return {"error": {"kind": "catalog", "message": str(e)}}
+            return {"error": {"kind": "catalog", "message": error_text(e)}}
 
     async def _handle(self, msg: AppMessage) -> dict[str, Any]:
         match msg.type:

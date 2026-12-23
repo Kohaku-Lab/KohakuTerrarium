@@ -62,7 +62,7 @@ export default {
   "common.reset": "Zurücksetzen",
   "common.resume": "Fortsetzen",
   "common.retry": "Erneut versuchen",
-  "common.rootAgent": "Root-Agent",
+  "common.rootAgent": "Root-Kreatur",
   "common.save": "Speichern",
   "common.session": "Sitzung",
   "common.settings": "Einstellungen",
@@ -85,7 +85,7 @@ export default {
   "common.more": "Mehr",
 
   "home.subtitle":
-    "Baue Agenten, die allein arbeiten. Kombiniere sie zu Teams, die zusammenarbeiten.",
+    "Baue Kreaturen, die allein arbeiten. Kombiniere sie zu Teams, die zusammenarbeiten.",
   "home.runningInstances": "Laufende Instanzen",
   "home.noRunningInstances": "Keine Instanzen laufen. Starte eine, um loszulegen.",
   "home.quickStart": "Schnellstart",
@@ -106,16 +106,16 @@ export default {
   "sessions.noSaved": "Keine gespeicherten Sitzungen",
   "sessions.noSavedHint": "Sitzungen werden automatisch gespeichert, während Instanzen laufen.",
   "sessions.searchPlaceholder":
-    "Sitzungen nach Name, Konfiguration, Agenten oder Vorschau durchsuchen...",
+    "Sitzungen nach Name, Konfiguration, Kreaturen oder Vorschau durchsuchen...",
   "sessions.noMatch": 'Keine Sitzungen für "{query}" gefunden',
-  "sessions.agentCount": ({ count }) => `${count} Agent${count === 1 ? "" : "en"}`,
+  "sessions.agentCount": ({ count }) => `${count} Kreatur${count === 1 ? "" : "en"}`,
   "sessions.resuming": "Wird fortgesetzt...",
   "sessions.resumePhase.starting": "Wird gestartet",
   "sessions.resumePhase.opening": "Sitzung wird geöffnet",
   "sessions.resumePhase.copying": "Sitzung wird kopiert",
   "sessions.resumePhase.migrating": "Sitzung wird umgestellt",
   "sessions.resumePhase.compacting": "Sitzung wird verdichtet",
-  "sessions.resumePhase.loading": "Agenten werden wiederhergestellt",
+  "sessions.resumePhase.loading": "Kreaturen werden wiederhergestellt",
 
   "sessions.total": ({ count }) => `${count} Sitzungen insgesamt`,
   "sessions.prev": "Zurück",
@@ -132,7 +132,7 @@ export default {
   "sessions.rebuildEmbeddings": "Embeddings neu erstellen",
 
   "sessionViewer.find.noIndex":
-    "Diese Session hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
+    "Diese Sitzung hat keinen Vektor-Index. Erstelle einen, um semantische / hybride Suche zu aktivieren.",
   "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
 
   "indexBuild.titleBuild": ({ name }) => `Embeddings erstellen — ${name}`,
@@ -318,7 +318,7 @@ export default {
     "Dieses Tastenkürzel konnte nicht verwendet werden. Möglicherweise belegt es eine andere App.",
   "settings.desktop.trayTitle": "Im Infobereich weiterlaufen",
   "settings.desktop.trayHint":
-    "Beim Schließen wird das Fenster nur ausgeblendet, damit die Agenten weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
+    "Beim Schließen wird das Fenster nur ausgeblendet, damit die Kreaturen weiterarbeiten. Das Symbol zeigt, was auf dich wartet; beende die App über sein Menü.",
   "settings.desktop.updateTitle": "App-Updates",
   "settings.desktop.updateHint":
     "Sucht nach einer neueren Desktop-Shell. Die Python-Laufzeit wird separat aktualisiert.",
@@ -362,7 +362,7 @@ export default {
   "settings.models.saveFailed": "Speichern des Profils fehlgeschlagen",
   "settings.models.deleted": "Vorgabe „{name}“ gelöscht",
   "settings.models.setAsDefault": "Als Standard festlegen",
-  "settings.models.setDefaultHint": "Diese Vorgabe zum Standard für Agenten machen.",
+  "settings.models.setDefaultHint": "Diese Vorgabe zum Standard für Kreaturen machen.",
   "settings.models.isDefault": "Standard",
   "settings.models.defaultSet": ({ name }) => `Standard-Modell auf "${name}" gesetzt`,
   "settings.models.defaultSetFailed": "Standard-Modell konnte nicht gesetzt werden",
@@ -881,7 +881,7 @@ export default {
   "studio.module.doc.empty":
     "Noch keine begleitende .md-Datei; klicke auf Bearbeiten, um eine anzulegen. Das Framework stellt sie zur Laufzeit über `##info##` bereit.",
   "studio.module.doc.hint":
-    "Markdown-Datei neben der Moduldatei. Der Agent liest sie, wenn er die vollständige Dokumentation des Werkzeugs anfordert.",
+    "Markdown-Datei neben der Moduldatei. Die Kreatur liest sie, wenn sie die vollständige Dokumentation des Werkzeugs anfordert.",
   "studio.module.doc.tabLabel": "Dokumentation",
   "studio.module.doc.headTitle": "Dokumentation – {name}",
   "studio.module.doc.confirmClose":
@@ -1053,7 +1053,6 @@ export default {
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
   "chat.queued": "wartet",
-  "chat.waiting": "wartet",
   "chat.waitingResult": "Ergebnis von {name}",
   "chat.waitingTrigger": "Auslöser",
   "chat.waitingDrive": "Drive",
@@ -1188,14 +1187,14 @@ export default {
     "{panel} braucht ein breiteres Fenster. Wechsle hier zur Desktop-Ansicht oder öffne die App auf einem größeren Bildschirm.",
   "settings.group.general": "Allgemein",
   "settings.group.ai": "KI",
-  "settings.group.agents": "Agenten",
+  "settings.group.agents": "Kreaturen",
   "settings.group.account": "Konto und Netzwerk",
   "settings.group.system": "System",
   "settings.group.extensions": "Erweiterungen",
   "settings.section.appearance": "Darstellung",
   "settings.section.notifications": "Mitteilungen",
   "settings.section.desktop": "Desktop",
-  "settings.section.runtime": "Agent-Laufzeit",
+  "settings.section.runtime": "Laufzeit der Kreaturen",
   "settings.section.software": "Software",
   "settings.section.storage": "Speicher",
   "settings.desc.appearance": "Design, Sprache, Schriftgröße und Zoom.",
@@ -1364,12 +1363,12 @@ export default {
   "settings.desktop.sectionIntegration": "Integration",
   "settings.desktop.startHiddenTitle": "Im Infobereich starten",
   "settings.desktop.startHiddenHint":
-    "Beim Start mit der Anmeldung öffnet sich kein Fenster; Agenten mit Zeitgebern laufen weiter, und das Symbol im Infobereich holt das Fenster zurück.",
+    "Beim Start mit der Anmeldung öffnet sich kein Fenster; Kreaturen mit Zeitgebern laufen weiter, und das Symbol im Infobereich holt das Fenster zurück.",
   "settings.desktop.keepAwakeTitle": "Computer wach halten",
-  "settings.desktop.keepAwakeHint": "Verhindert den Ruhezustand, solange ein Agent arbeitet.",
+  "settings.desktop.keepAwakeHint": "Verhindert den Ruhezustand, solange eine Kreatur arbeitet.",
   "settings.desktop.keepAwakeNever": "Nie",
-  "settings.desktop.keepAwakeRunning": "Solange Agenten arbeiten",
-  "settings.desktop.keepAwakeAc": "Solange Agenten arbeiten, am Netzteil",
+  "settings.desktop.keepAwakeRunning": "Solange Kreaturen arbeiten",
+  "settings.desktop.keepAwakeAc": "Solange Kreaturen arbeiten, am Netzteil",
   "hud.open": "{name} zeigen",
   "hud.empty": "Keine laufenden Sitzungen.",
   "hud.failed": "Das Backend ist nicht erreichbar.",
@@ -1387,7 +1386,7 @@ export default {
   "settings.desktop.explorerHint":
     "Fügt dem Kontextmenü von Ordnern „Mit KohakuTerrarium öffnen“ hinzu.",
 
-  "desktop.chip.awake": "hält den Computer wach",
+  "desktop.chip.awake": "Der Computer bleibt wach, solange Kreaturen arbeiten",
   "settings.desktop.sectionBackend": "Backend",
   "settings.desktop.backendTitle": "Backend-Prozess",
   "settings.desktop.backendLogs": "Protokolle öffnen",

@@ -71,6 +71,8 @@ class EntranceGate:
         # Unset until the way is known: then nobody is let in.
         self.address: Address | None = None
         self.pairing_open = False
+        # Set while the address closes: nobody gets in any more, paired or not.
+        self.closing = False
 
     def proof(self, check: str) -> str:
         """What only this gate can answer to a checker's random value."""
@@ -78,6 +80,9 @@ class EntranceGate:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
+            return
+        if self.closing:
+            await Response(status_code=503)(scope, receive, send)
             return
         headers = Headers(scope=scope)
         device = self._device_of(headers) if self._is_for_here(headers) else None

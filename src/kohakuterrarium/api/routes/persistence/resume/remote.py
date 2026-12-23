@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from kohakuterrarium.errors import error_text
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
@@ -123,7 +124,7 @@ def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
                 store.close(update_status=False)
             except BaseException:
                 pass
-        raise RemoteMirrorRollbackError(str(exc)) from exc
+        raise RemoteMirrorRollbackError(error_text(exc)) from exc
 
 
 async def worker_workspace_preflight(
@@ -144,7 +145,7 @@ async def worker_workspace_preflight(
     except Exception as exc:
         raise HTTPException(
             status_code=422,
-            detail=f"Unable to read session workspace metadata: {exc}",
+            detail=f"Unable to read session workspace metadata: {error_text(exc)}",
         ) from exc
     resume_state = meta.get("workspace_resume_state")
     if isinstance(resume_state, dict) and resume_state.get("status") == "partial_dirty":

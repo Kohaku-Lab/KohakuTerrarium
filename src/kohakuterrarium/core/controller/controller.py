@@ -56,7 +56,7 @@ from kohakuterrarium.core.conversation.slips import slips_metadata
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.tools.gate import visible_catalog
 from kohakuterrarium.core.tools.output import materialize_image_part
-from kohakuterrarium.core.tools.text_arguments import decode_tool_call
+from kohakuterrarium.core.tools.text_arguments import body_arguments, decode_tool_call
 from kohakuterrarium.errors import (
     InvalidRequestError,
     ResponseStreamError,
@@ -304,6 +304,7 @@ class Controller:
             known_outputs=self.config.known_outputs,
             tool_format=tool_format,
             known_commands=set(self._commands.keys()),
+            content_arg_map=body_arguments(self.registry),
         )
         return StreamParser(self._parser_config)
 
