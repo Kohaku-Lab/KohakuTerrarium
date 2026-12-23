@@ -1206,7 +1206,10 @@ export default {
   "cluster.wizard.hostUrl": "主機 URL (ws://…)",
   "cluster.wizard.token": "配對權杖",
   "cluster.wizard.tokenPlaceholder": "貼上剛輪換的權杖",
-  "cluster.wizard.tokenHint": "權杖透過 TLS 傳輸 — 切勿貼到聊天或提交到儲存庫。",
+  "cluster.wizard.tokenHint": "切勿貼到聊天或提交到儲存庫。",
+  "cluster.wizard.encrypted": "這條連線有加密。",
+  "cluster.wizard.unencrypted":
+    "這條連線沒有加密：中間網路上的其他人讀得到權杖、對話和模型登入資訊。在自己的網路或 VPN 裡沒有關係，其他情況請用 wss:// 位址。",
   "cluster.wizard.workerName": "工作節點名稱",
   "cluster.wizard.command": "指令",
   "cluster.wizard.copy": "複製",
