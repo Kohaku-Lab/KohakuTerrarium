@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.tools.canvas.call import (
 from kohakuterrarium.builtins.tools.canvas.hosts import parse_allowed_hosts
 from kohakuterrarium.builtins.tools.canvas.page import (
     RENDERER,
+    files_asked,
     page_answer,
     page_fallback,
     page_spec,
@@ -262,6 +263,7 @@ class CanvasTool(BaseTool):
         )
         shown = f"page {kept.pearl_id} version {kept.number} "
         shown += f"shown in {surface}" if looking else UNSEEN
+        shown += files_asked(html)
         return await self._shown(handle, call, shown, context)
 
     async def _make_text(
@@ -373,6 +375,8 @@ class CanvasTool(BaseTool):
                 said += f', now called "{call.title}"'
         else:
             said = f"{kept.kind} {kept.pearl_id} is now version {kept.number}"
+            if kept.kind == "page" and kept.text != newest.text:
+                meanwhile += files_asked(kept.text)
         return await self._shown(handle, call, said + meanwhile, context)
 
     def _is_based_on(self, call: CanvasCall, newest: KeptVersion) -> bool:

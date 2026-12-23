@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.sessions_v2 import active, topology
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
+    chat,
     command,
     ctl,
     memory,
@@ -27,7 +28,7 @@ from tests.helpers.waiting import wait_until
 async def _page(service):
     app = FastAPI()
     app.dependency_overrides[get_service] = lambda: service
-    for routes in (ctl, command, memory, state, waiting):
+    for routes in (chat, ctl, command, memory, state, waiting):
         app.include_router(routes.router, prefix="/api/sessions")
     app.include_router(active.router, prefix="/api/sessions/active")
     app.include_router(topology.router, prefix="/api/sessions/topology")
@@ -60,16 +61,43 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await session.open()
         shown = session.creatures[far.creature_id]
         assert absence_of(shown) is None
+        assert (await far.run("where are you", timeout=5)).ok
+        at = f"/api/sessions/{lead.graph_id}/creatures"
+        renamed = await http.post(
+            f"/api/sessions/active/agents/{far.creature_id}/rename",
+            json={"name": "distant"},
+        )
+        assert renamed.status_code == 200, renamed.text
+
+        async def page(of):
+            return await http.get(f"{at}/{of}/history", params={"shared_paths": True})
+
+        live = (await page("distant")).json()
+        written = far.agent.session_store.event_ends()
+        copy = one.service.mirror.store_for(there.session_id)
+        await wait_until(lambda: copy.event_ends() == written)
 
         await one.leave()
+        # The server answers from its copy, under any name, and from there it goes on.
+        for name in ("distant", "far", far.creature_id):
+            kept = (await page(name)).json()
+            assert kept["events"] == live["events"]
+            assert kept["history_page"] == live["history_page"]
+        event_id = live["events"][0]["event_id"]
+        found = await http.get(f"{at}/distant/events/{event_id}")
+        assert found.json()["event"]["event_id"] == event_id
         # One that is opened now, and one that was open.
         late = RemoteSession("http://kt", lead.graph_id)
         await late.http.aclose()
         late.http = http
         await late.open()
-        assert absence_of(late.creatures[far.creature_id]).machine == "w1"
+        unseen = late.creatures[far.creature_id]
+        assert absence_of(unseen).machine == "w1"
+        said = [e.get("content") for e in await late.history(unseen)]
+        assert "where are you" in said
         await session.refresh_creatures()
         assert absence_of(shown).since and not absence_of(shown).held
+        assert "w1 is away" in absence_of(shown).kept
         assert await session.engine.stop(far.creature_id)
         assert absence_of(shown).stop_waits
         await session.engine.start(far.creature_id)
@@ -80,8 +108,8 @@ async def test_a_terminal_attached_to_the_team_keeps_the_one_that_is_away(
         await shown.agent.inject_input("never mind", pending_id="m2")
 
         async def held():
-            at = f"/api/sessions/{lead.graph_id}/creatures/far/input"
-            return [row["event_id"] for row in (await http.get(at)).json()["inputs"]]
+            rows = (await http.get(f"{at}/far/input")).json()["inputs"]
+            return [row["event_id"] for row in rows]
 
         await wait_until(lambda: len(told) == 2)
         assert await held() == ["m1", "m2"]

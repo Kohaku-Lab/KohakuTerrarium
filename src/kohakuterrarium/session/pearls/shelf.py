@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.occupancy.registry import live_store_for
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.store import SessionStore
@@ -21,10 +22,11 @@ _READ_AS_TEXT = ("doc", "code")
 def pearls_of_file(path: Path) -> list[dict[str, Any]]:
     """The newest version of every pearl of the session at ``path``, read-only.
 
-    A pearl's content is always an artifact, so a session without any is not opened.
+    A pearl's content is always an artifact, so a session without any is not opened;
+    the copy of another machine's session is, because its artifacts may come later.
     One that runs in this process answers itself.
     """
-    if not has_artifacts(path):
+    if not has_artifacts(path) and path.parent.name != MIRROR_FOLDER:
         return []
     if (asked := _ask_running(path)) is not None:
         return asked.result()

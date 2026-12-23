@@ -10,7 +10,13 @@ from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
 from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
-from kohakuterrarium.studio.gems.rhythm.plan import Cause, due, next_morning, next_wake
+from kohakuterrarium.studio.gems.rhythm.plan import (
+    GIVEN,
+    Cause,
+    due,
+    next_morning,
+    next_wake,
+)
 from kohakuterrarium.studio.gems.talk.reasons import (
     ASKED,
     CUT,
@@ -357,8 +363,9 @@ class LivingGem:
                 "error": report.error,
                 "did": did,
                 "said": report.said,
-                "nothing": not (did or report.changed or self.desk.wrote)
-                and report.outcome == "done",
+                "nothing": report.outcome == "done"
+                and not (did or report.changed or self.desk.wrote)
+                and GIVEN not in reasons,
                 "calls": report.calls,
                 "tokens": {
                     "in": report.tokens_in,

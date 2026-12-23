@@ -58,6 +58,14 @@ class TestNightlyVersion:
             mod.nightly("not-a-version")
 
 
+def _package_beside(pyproject: Path) -> Path:
+    """The package's ``__init__.py`` of the checkout that ``pyproject`` stands in."""
+    init = pyproject.parent / mod.INIT_PY
+    init.parent.mkdir(parents=True)
+    init.write_text('"""KT."""\n\n__version__ = "1.2.3"\n')
+    return init
+
+
 class TestReadAndWrite:
     def test_read_returns_the_project_version(self):
         assert Version(mod.read())
@@ -67,12 +75,15 @@ class TestReadAndWrite:
         fake.write_text(
             '[project]\nversion = "1.2.3"\n\n[tool.briefcase]\nversion = "1.2.3"\n'
         )
+        init = _package_beside(fake)
         monkeypatch.setattr(mod, "PYPROJECT", fake)
         assert mod.read() == "1.2.3"
         mod.patch("9.9.9.dev1")
         # Both the project and briefcase fields move; briefcase reads its own.
         assert fake.read_text().count('version = "9.9.9.dev1"') == 2
         assert mod.read() == "9.9.9.dev1"
+        # What the server and the lab tell about themselves.
+        assert init.read_text() == '"""KT."""\n\n__version__ = "9.9.9.dev1"\n'
 
 
 def _main(monkeypatch, *args) -> int:
@@ -132,6 +143,7 @@ class TestAndroidVersionCode:
             'version_code = "20207000"\n',
             encoding="utf-8",
         )
+        _package_beside(fake)
         monkeypatch.setattr(mod, "PYPROJECT", fake)
         monkeypatch.setattr(mod, "release_date", lambda version: self.RELEASED)
         assert _main(monkeypatch, "android", "2.2.8.dev20261220") == 0

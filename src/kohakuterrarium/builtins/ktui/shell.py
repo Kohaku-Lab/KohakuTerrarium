@@ -19,6 +19,7 @@ from urllib.parse import quote
 from kohakutui import App, Event
 from kohakutui.ui import Button, Component, Composer, Node
 
+from kohakuterrarium.builtins.ktui.absence import absence_of
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
 from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
@@ -122,7 +123,7 @@ class KtuiShell(ShellInput):
         self.history: PromptHistory | None = None
         self.composer: Node | None = None
         self.active: Node | None = None
-        self._shown: tuple[str, str] = ("", "")
+        self._shown: tuple[str, ...] = ()
         self._active: list[str] = []
         self._tasks: set[asyncio.Task] = set()
         # turns started from here run to completion or interrupt, never get cancelled by us
@@ -505,7 +506,10 @@ class KtuiShell(ShellInput):
         channel = self.chrome.channel
         if channel is not None:
             return f"say something on #{channel.name}"
-        return f"message {self.focused.view.name}"
+        name = self.focused.view.name
+        if (away := absence_of(self.focused.creature)) is not None:
+            return f"message {name} · {away.kept}"
+        return f"message {name}"
 
     async def command(self, text: str) -> None:
         """Runs a slash command for the focused creature and shows its result."""
@@ -587,10 +591,13 @@ class KtuiShell(ShellInput):
         self.chrome.refresh()
         self.keys.refresh()
         self.attention.update()
-        border = self._border()
-        if border != self._shown:
-            self._shown = border
-            self.composer.update(title=border[0] or None, title_right=border[1] or None)
+        shown = (*self._border(), self.placeholder())
+        if shown != self._shown:
+            self._shown = shown
+            title, right, hint = shown
+            self.composer.update(
+                title=title or None, title_right=right or None, placeholder=hint
+            )
         # full screen has the rail and the Work page for these
         segments = self.board.segments() if self.mode == "inline" else []
         active = [seg["label"] for seg in segments]

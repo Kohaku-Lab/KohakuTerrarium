@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
 from kohakuterrarium.api.auth import load_auth_config
 from kohakuterrarium.api.auth import router as auth_router
@@ -186,6 +187,7 @@ from kohakuterrarium.api.ws import io as ws_io
 from kohakuterrarium.api.ws import logs as ws_logs
 from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
+from kohakuterrarium.api.ws import page as ws_page
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
 from kohakuterrarium.api.ws import screen as ws_screen
@@ -246,7 +248,7 @@ def create_app(
     app = FastAPI(
         title="KohakuTerrarium API",
         description="HTTP API for managing agents and terrariums",
-        version="1.5.0",
+        version=__version__,
         lifespan=lifespan,
     )
     add_error_handlers(app)
@@ -502,6 +504,7 @@ def create_app(
     app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
+    app.include_router(ws_page.router, tags=["ws"])
     app.include_router(ws_screen.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
     app.include_router(ws_trace.router, tags=["ws"])

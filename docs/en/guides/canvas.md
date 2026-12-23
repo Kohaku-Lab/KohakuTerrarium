@@ -70,7 +70,8 @@ The line at the top of the canvas holds:
 | **More** → **Save to the working folder** | Puts that file into the creature's working folder, on the machine it runs on. A file of the same name stays: the new one gets a number. |
 | **More** → **Reload**, **Full screen**, **Open in a new tab** | For a page. |
 
-A page cannot reach the internet on its own, your files or the rest of KT. It loads scripts, styles and
+A page cannot reach the internet on its own, your files or the rest of KT. A creature whose page asks for a
+file is told so when it makes the page. A page loads scripts, styles and
 fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in it can reach the
 creature as a message, only after you click in the page. The chat then has a line with the name of the page
 and of the message; click it to see what was sent.
@@ -125,8 +126,9 @@ Pearls are kept in the [session](sessions.md), each creature's with that creatur
 session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
-**Library** → **Pearls** lists the pearls of every session, running or not, and finds them by name, project
-or creature. Opening one opens its session with the pearl on the canvas.
+**Library** → **Pearls** lists the pearls of every session, running or not and on every machine, and finds
+them by name, project, creature, or what the session is about. Opening one opens its session with the pearl
+on the canvas; back in the Library you are where you left it.
 
 ## On a phone
 

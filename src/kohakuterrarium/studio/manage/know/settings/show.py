@@ -27,8 +27,8 @@ _HEAD = (
     "[kt_set] marks what you change yourself when the user asks for it."
 )
 _SET_NOW = (
-    "## In this KT now\n\nTell what of these answers the question, with its link and the "
-    "name the page has for it, in the user's language. A place that has no link here is "
+    "## In this KT now\n\nWhen they ask what is set or where: tell what of these answers "
+    "it, with its link and the name the page has for it, in the user's language. A place that has no link here is "
     "told in words. The user sets them; [kt_set] marks what you change yourself when "
     "the user asks for it."
 )

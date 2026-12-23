@@ -148,6 +148,7 @@ class LiteLLMProvider(BaseLLMProvider):
                                 if tc.function.arguments:
                                     entry["arguments"] += tc.function.arguments
 
+            self._answer_cut = outcome.cut
             outcome.ensure_usable(params["model"], params.get("max_tokens"))
             if (
                 reasoning_text_seen
@@ -210,6 +211,7 @@ class LiteLLMProvider(BaseLLMProvider):
             self._last_usage = usage
             outcome = ChatOutcome()
             outcome.consume(response.choices[0], message)
+            self._answer_cut = outcome.cut
             outcome.ensure_usable(params["model"], params.get("max_tokens"))
 
             extras = {}

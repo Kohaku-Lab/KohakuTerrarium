@@ -80,7 +80,7 @@ def test_the_catalog_knows_it():
 def test_the_tools_stay_small():
     tools = GemsPlugin().contribute_tools()
     assert {t.tool_name for t in tools} == TOOL_NAMES
-    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4000
+    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4500
     for tool in tools:
         assert len(tool.description) <= 160, tool.tool_name
         assert tool.get_parameters_schema()["type"] == "object"

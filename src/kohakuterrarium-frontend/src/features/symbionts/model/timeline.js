@@ -35,6 +35,7 @@ const DEEDS = {
   noted: "i-carbon-list",
   finished: "i-carbon-list-checked",
   set: "i-carbon-settings-adjust",
+  point: "i-carbon-cursor-1",
 }
 
 /**

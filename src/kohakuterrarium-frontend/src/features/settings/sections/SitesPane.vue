@@ -1,7 +1,7 @@
 <template>
   <div class="settings-pane flex flex-col gap-3 max-w-3xl">
     <div v-if="isCompact" class="flex flex-wrap gap-2">
-      <KButton icon="i-carbon-add" @click="spawnWizardOpen = true">{{ t("cluster.settings.spawnClient") }}</KButton>
+      <KButton icon="i-carbon-add" data-control="machine.add" @click="spawnWizardOpen = true">{{ t("cluster.settings.spawnClient") }}</KButton>
       <KButton icon="i-carbon-renew" :disabled="rotating" @click="onRotateToken">{{ t("cluster.settings.rotateToken") }}</KButton>
       <KButton icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
     </div>
@@ -9,7 +9,7 @@
       <p class="kt-text-caption text-warm-400 mb-0 flex-1">
         {{ t("cluster.popover.title") }}
       </p>
-      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" @click="spawnWizardOpen = true">
+      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" data-control="machine.add" @click="spawnWizardOpen = true">
         <span class="i-carbon-add kt-text-caption" />
         {{ t("cluster.settings.spawnClient") }}
       </button>

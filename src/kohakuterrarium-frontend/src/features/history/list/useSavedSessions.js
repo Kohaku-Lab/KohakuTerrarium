@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { deleteSession } from "@/features/history/list/deletion/deleteSession"
-import { historyRow } from "@/features/history/list/historyRows"
+import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import {
   editSummary,
   regenerateSummary,
@@ -203,7 +203,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resumeRow(row, { attachMode, onNode: resumeOn.value })
 
   async function remove(row) {
-    if (await deleteSession(t, row.key, row.label)) await fetchSessions(true)
+    if (await deleteSession(t, row.key, knownBy(row))) await fetchSessions(true)
   }
 
   async function relabel(saving) {
@@ -238,8 +238,16 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resumeOn: resumeOn.value,
   })
 
+  /** The list as it is known, then with what the running sessions have written since. */
+  async function openList() {
+    const first = fetchSessions()
+    const mine = generation
+    await first
+    if (mine === generation && rows.value.some((row) => row.live)) await fetchSessions(true)
+  }
+
   onMounted(() => {
-    fetchSessions()
+    void openList()
     if (!projects.loaded) void projects.load()
   })
   onBeforeUnmount(() => {

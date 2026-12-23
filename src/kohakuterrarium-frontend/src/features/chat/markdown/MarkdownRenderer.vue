@@ -458,6 +458,11 @@ onBeforeUnmount(() => {
     max-height: 50cqh;
   }
 }
+/* A document of its own, not a message: its pictures take the whole width. */
+.md-document .md-content img {
+  max-width: 100%;
+  max-height: none;
+}
 .md-content p {
   margin-bottom: 0.5em;
 }

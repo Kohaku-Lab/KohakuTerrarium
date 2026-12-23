@@ -68,7 +68,7 @@
       <el-button v-if="phase === 'success'" size="small" @click="onClose">{{ t("library.close") }}</el-button>
       <template v-else>
         <el-button size="small" :disabled="phase === 'installing'" @click="onClose">{{ t("library.cancel") }}</el-button>
-        <el-button size="small" type="primary" :disabled="phase === 'installing' || !pkg" :loading="phase === 'installing'" @click="onInstall">
+        <el-button size="small" type="primary" :disabled="phase === 'installing' || !pkg" :loading="phase === 'installing'" data-control="package.confirm" @click="onInstall">
           <span v-if="phase !== 'installing'" class="i-carbon-download text-[12px] mr-1" />
           {{ phase === "error" ? t("library.again") : t("library.install") }}
         </el-button>

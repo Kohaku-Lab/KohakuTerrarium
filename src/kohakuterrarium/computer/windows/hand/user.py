@@ -4,6 +4,8 @@ import threading
 import time
 from collections.abc import Callable
 
+from kohakuterrarium.computer.windows.hand.desk import WindowsDesk
+
 LOOK_EVERY_S = 0.015
 # So long after a key or a click the user still counts as working in a window.
 WORKS_S = 2.0
@@ -14,21 +16,40 @@ WANTED_MS = 500
 class FrontGuard:
     """Gives the front back to the user when a program of the desk takes it by itself."""
 
-    def __init__(self, api, is_ours: Callable[[int], bool]) -> None:
+    def __init__(self, api, desk: WindowsDesk) -> None:
         self._api = api
-        self._is_ours = is_ours
+        self._desk = desk
         self._users = api.front()
+        # own windows that were minimised to give up the front
+        self._stepped_back: set[int] = set()
 
     def look(self) -> bool:
         """Look once; whether the front was given back."""
         front = self._api.front()
+        if self._stepped_back:
+            self._open_again(front)
         if not front or front == self._users:
             return False
-        ours = self._is_ours(front) and not self._goes_with_the_users(front)
+        ours = self._desk.belongs(front) and not self._goes_with_the_users(front)
         if not ours or self._api.idle_ms() < WANTED_MS:
             self._users = front
             return False
-        return self._api.bring_front(self._users)
+        if self._api.bring_front(self._users):
+            return True
+        # Windows allows that to a process once; a minimised window passes the front on
+        if not self._desk.is_own(front):
+            return False
+        self._api.minimise(front)
+        self._stepped_back.add(front)
+        return True
+
+    def _open_again(self, front: int) -> None:
+        """Show the windows that stepped back once more, behind all others."""
+        self._stepped_back &= set(self._api.windows())
+        for window in self._stepped_back - {front}:
+            if self._api.is_minimised(window):
+                self._api.show_behind(window)
+                self._stepped_back.discard(window)
 
     def _goes_with_the_users(self, front: int) -> bool:
         """A dialog of the window the user has in front belongs there."""

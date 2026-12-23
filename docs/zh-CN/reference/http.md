@@ -1042,7 +1042,7 @@ Response：`{"status": "removed", "name"}`。
 
 ## WebSocket 端点
 
-帧是带有 `type` 的 JSON 对象。没有心跳，服务器也不会重连：连接关闭时，请重新连接。关闭代码 `1012` 表示生物的机器离线了。
+帧是带有 `type` 的 JSON 对象。没有心跳，服务器也不会重连：连接关闭时，请重新连接。关闭代码 `1012` 表示生物的机器离线了；原因为 `team changed` 时，表示会话在另一台机器上多了或少了生物。
 不能附上请求头的客户端先取得一次性票据：`POST /api/auth/socket-ticket`，内容是 `{"path": "/ws/..."}`，再用
 `?kt_ticket=<ticket>` 打开 socket。见[认证](../guides/authentication.md)。
 
@@ -1123,6 +1123,17 @@ Response：`{"status": "removed", "name"}`。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
   `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
+
+### `WS /ws/page`
+
+打开着的页面告诉该账号的管理者（Gem、外部 Agent）用户在哪里，并显示它们用 `kt_point` 指出的地方。不含用户输入的内容。
+
+- 送入：其中一项改变时 `{type: "here", place, layout, language, visible}`；
+  `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；用户每走一步
+  `{type: "guide", guide, at, ended}`（`ended` 为空、`done` 或 `closed`）；链接 `/?open=PLACE&point=ID` 的指引用
+  `{type: "take", guide}` 取得。
+- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps}`，步骤为
+  `{control, text, done, unless?}`。回应 `take` 时没有 `ask`；指引已不存在时没有步骤。
 
 ### `WS /ws/logs`
 

@@ -14,6 +14,7 @@ from kohakuterrarium.session.files import (
     normalize_session_stem,
     version_in_name,
 )
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.repair.check import looks_broken
 
 # Path -> size and time of a file when it was looked at, and what was found.
@@ -43,7 +44,7 @@ def scan_session_files(session_dir: Path) -> list[FoundFile]:
     if not session_dir.exists():
         return []
     scan_dirs = [session_dir]
-    mirror_dir = session_dir / "mirror"
+    mirror_dir = session_dir / MIRROR_FOLDER
     if mirror_dir.is_dir():
         scan_dirs.append(mirror_dir)
     found: list[FoundFile] = []

@@ -1,5 +1,6 @@
 """Why a Gem wakes up and why a wake did not finish, in words and as kinds."""
 
+from kohakuterrarium.llm.deferred_provider import NO_USABLE_MODEL
 from kohakuterrarium.studio.gems.rhythm import plan
 
 ASKED = "the user woke you"
@@ -49,6 +50,8 @@ def trouble(error: str) -> dict[str, str] | None:
     if not error:
         return None
     kind = _TROUBLE.get(error, "other")
+    if error.startswith(NO_USABLE_MODEL):
+        kind = "model"
     return {"kind": kind, "text": error if kind == "other" else ""}
 
 

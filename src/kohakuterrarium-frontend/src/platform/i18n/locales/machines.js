@@ -39,6 +39,9 @@ export default {
     "machine.stoppedLater": "{names} on {machine}: stopped as soon as that machine is back",
     "machine.stopsThen": "stops once it is back",
     "machine.pausesThen": "pauses once it is back",
+    "machine.countAway": "{n} away",
+    "machine.keptAsOf": "As of {time}. {machine} is away.",
+    "machine.keptThere": "These messages are on {machine}. They show here once it is back.",
     "machine.removed": "The creatures of this session were removed.",
   },
   "zh-TW": {
@@ -79,6 +82,9 @@ export default {
     "machine.stoppedLater": "{machine} 上的 {names}：那台機器回來後就會停止",
     "machine.stopsThen": "回來後就會停止",
     "machine.pausesThen": "回來後就會暫停",
+    "machine.countAway": "{n} 個不在線",
+    "machine.keptAsOf": "截至 {time} 的內容，{machine} 不在線。",
+    "machine.keptThere": "這些訊息在 {machine} 上，它回來後就會顯示。",
     "machine.removed": "這個工作階段的生物都已移除。",
   },
   "zh-CN": {
@@ -119,6 +125,9 @@ export default {
     "machine.stoppedLater": "{machine} 上的 {names}：那台机器回来后就会停止",
     "machine.stopsThen": "回来后就会停止",
     "machine.pausesThen": "回来后就会暂停",
+    "machine.countAway": "{n} 个不在线",
+    "machine.keptAsOf": "截至 {time} 的内容，{machine} 不在线。",
+    "machine.keptThere": "这些消息在 {machine} 上，它回来后就会显示。",
     "machine.removed": "这个会话的生物都已移除。",
   },
   ja: {
@@ -163,6 +172,9 @@ export default {
     "machine.stoppedLater": "{machine} の {names}：そのマシンが戻りしだい停止します",
     "machine.stopsThen": "戻りしだい停止します",
     "machine.pausesThen": "戻りしだい一時停止します",
+    "machine.countAway": "{n} 体は未接続",
+    "machine.keptAsOf": "{time} 時点の内容です。{machine} は接続されていません。",
+    "machine.keptThere": "このメッセージは {machine} にあります。戻るとここに表示されます。",
     "machine.removed": "このセッションのクリーチャーは取り除かれました。",
   },
   ko: {
@@ -206,6 +218,9 @@ export default {
     "machine.stoppedLater": "{machine}의 {names}: 그 기기가 돌아오면 중지됩니다",
     "machine.stopsThen": "돌아오면 중지됩니다",
     "machine.pausesThen": "돌아오면 일시 중지됩니다",
+    "machine.countAway": "{n}개 연결 안 됨",
+    "machine.keptAsOf": "{time} 기준 내용입니다. {machine}이(가) 연결되어 있지 않습니다.",
+    "machine.keptThere": "이 메시지는 {machine}에 있습니다. 돌아오면 여기에 표시됩니다.",
     "machine.removed": "이 세션의 크리처가 모두 제거되었습니다.",
   },
   de: {
@@ -254,6 +269,10 @@ export default {
       "{names} auf {machine}: wird gestoppt, sobald die Maschine wieder da ist",
     "machine.stopsThen": "stoppt, sobald sie wieder da ist",
     "machine.pausesThen": "pausiert, sobald sie wieder da ist",
+    "machine.countAway": "{n} nicht verbunden",
+    "machine.keptAsOf": "Stand {time}. {machine} ist nicht verbunden.",
+    "machine.keptThere":
+      "Diese Nachrichten liegen auf {machine}. Sie erscheinen hier nach der Rückkehr.",
     "machine.removed": "Die Kreaturen dieser Sitzung wurden entfernt.",
   },
 }

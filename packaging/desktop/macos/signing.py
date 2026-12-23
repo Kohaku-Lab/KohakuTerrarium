@@ -1,0 +1,533 @@
+"""Sign, package and notarize the macOS app.
+
+The environment decides. With the certificate and one way to reach Apple's notary
+service set, everything is signed with the Developer ID certificate and notarized;
+with none of it set, the app is signed ad hoc and not notarized. A part of it is an
+error that names what is missing.
+
+``APPLE_CERTIFICATE_P12``       the certificate with its private key, base64
+``APPLE_CERTIFICATE_PASSWORD``  the password of that file
+
+``APPLE_API_KEY_P8``            an App Store Connect team key, the text of the file
+``APPLE_API_KEY_ID``            its Key ID
+``APPLE_API_ISSUER_ID``         its Issuer ID
+
+``APPLE_ID``, ``APPLE_APP_PASSWORD``, ``APPLE_TEAM_ID`` replace the three above.
+
+Usage::
+
+    python signing.py check
+    python signing.py tree <directory>
+    python signing.py package --app <app> --dmg <file to write>
+    python signing.py verify <app> [--notarized]
+    python signing.py harden <app>
+"""
+
+import argparse
+import base64
+import binascii
+import json
+import os
+import plistlib
+import re
+import secrets
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+APP_ENTITLEMENTS = HERE / "app.entitlements"
+PYTHON_ENTITLEMENTS = HERE / "python.entitlements"
+APP_ID = "com.kohaku.terrarium"
+PYTHON_BIN = Path("Contents", "Resources", "python", "bin")
+
+CERTIFICATE_KIND = "Developer ID Application"
+CERTIFICATE = ("APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD")
+API_KEY = ("APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER_ID")
+APPLE_ACCOUNT = ("APPLE_ID", "APPLE_APP_PASSWORD", "APPLE_TEAM_ID")
+
+RENEW_WITHIN = 30 * 24 * 3600
+NOTARY_TIMEOUT = "2h"
+BATCH = 40
+
+Run = Callable[[list[str]], subprocess.CompletedProcess]
+
+
+class SigningError(Exception):
+    pass
+
+
+def run_tool(command: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(command, capture_output=True, text=True)
+
+
+def checked(run: Run, command: list[str], doing: str) -> str:
+    """Run ``command`` and return its output; an error names ``doing``, never the arguments."""
+    done = run(command)
+    if done.returncode != 0:
+        said = f"{done.stdout or ''}\n{done.stderr or ''}".strip()
+        raise SigningError(f"{doing} failed ({done.returncode})\n{said}")
+    return done.stdout or ""
+
+
+def retried(
+    run: Run, command: list[str], doing: str, when: str = "", pause: float = 20
+) -> str:
+    """Like ``checked``, trying again while Apple's servers do not answer.
+
+    ``when`` limits the further tries to errors that contain it.
+    """
+    for attempt in range(1, 5):
+        try:
+            return checked(run, command, doing)
+        except SigningError as error:
+            if attempt == 4 or when.lower() not in str(error).lower():
+                raise
+            time.sleep(pause * attempt)
+    raise AssertionError("unreachable")
+
+
+# What the environment asks for
+
+
+@dataclass(frozen=True)
+class Account:
+    """What signing with the owner's Apple Developer account needs."""
+
+    certificate: bytes
+    password: str
+    notary: dict[str, str]
+
+
+def read_account(env: Mapping[str, str]) -> Account | None:
+    """The account the environment names, or ``None`` when it names nothing at all."""
+    given = {
+        name: env[name].strip()
+        for name in (*CERTIFICATE, *API_KEY, *APPLE_ACCOUNT)
+        if env.get(name, "").strip()
+    }
+    if not given:
+        return None
+    missing = [name for name in CERTIFICATE if name not in given]
+    ways = [way for way in (API_KEY, APPLE_ACCOUNT) if all(n in given for n in way)]
+    if not ways:
+        started = max(
+            (API_KEY, APPLE_ACCOUNT), key=lambda way: sum(n in given for n in way)
+        )
+        missing += [name for name in started if name not in given]
+    if missing:
+        raise SigningError(
+            f"signing is only partly set up; these secrets are missing: {', '.join(missing)}"
+        )
+    try:
+        certificate = base64.b64decode(
+            "".join(given[CERTIFICATE[0]].split()), validate=True
+        )
+    except binascii.Error as error:
+        raise SigningError(f"{CERTIFICATE[0]} is not base64: {error}") from error
+    return Account(
+        certificate, given[CERTIFICATE[1]], {name: given[name] for name in ways[0]}
+    )
+
+
+# Mach-O files
+
+THIN = (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe")
+FAT = {b"\xca\xfe\xba\xbe": ">I", b"\xca\xfe\xba\xbf": ">Q"}
+MH_EXECUTE = 2
+MOST_SLICES = 16
+
+
+def mach_o_type(path: Path) -> int | None:
+    """The Mach-O file type of ``path`` (``MH_EXECUTE``, a library ...), ``None`` for others."""
+    with path.open("rb") as file:
+        magic = file.read(4)
+        if magic in FAT:
+            count = struct.unpack(">I", file.read(4).ljust(4, b"\0"))[0]
+            # Java class files share the magic number; their count is a version.
+            if not 0 < count <= MOST_SLICES:
+                return None
+            wide = FAT[magic]
+            file.seek(8 + 8)
+            field = file.read(struct.calcsize(wide))
+            if len(field) < struct.calcsize(wide):
+                return None
+            file.seek(struct.unpack(wide, field)[0])
+            magic = file.read(4)
+        if magic not in THIN:
+            return None
+        file.read(8)
+        kind = file.read(4)
+    return struct.unpack("<I", kind)[0] if len(kind) == 4 else None
+
+
+def mach_o_files(root: Path) -> tuple[list[Path], list[Path]]:
+    """``(libraries, executables)`` under ``root``, by content: names and modes do not matter."""
+    libraries, executables = [], []
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        kind = mach_o_type(path)
+        if kind is not None:
+            (executables if kind == MH_EXECUTE else libraries).append(path)
+    return libraries, executables
+
+
+# Signing
+
+
+@dataclass(frozen=True)
+class Signer:
+    """Signs with one identity; ``hardened`` adds the hardened runtime and entitlements."""
+
+    run: Run
+    identity: str = "-"
+    keychain: Path | None = None
+    hardened: bool = False
+
+    def sign(
+        self,
+        paths: list[Path],
+        *,
+        executable: bool = False,
+        entitlements: Path | None = None,
+        identifier: str = "",
+    ) -> None:
+        command = ["codesign", "--force", "--sign", self.identity]
+        if self.keychain:
+            command += ["--keychain", str(self.keychain), "--timestamp"]
+        else:
+            command += ["--timestamp=none"]
+        if identifier:
+            command += ["--identifier", identifier]
+        if executable and self.hardened:
+            command += ["--options", "runtime"]
+            if entitlements:
+                command += ["--entitlements", str(entitlements)]
+        for start in range(0, len(paths), BATCH):
+            batch = [str(path) for path in paths[start : start + BATCH]]
+            retried(self.run, command + batch, f"signing {batch[0]}", when="timestamp")
+
+
+def sign_libraries(signer: Signer, root: Path) -> int:
+    """Sign every Mach-O file of a release tree; return how many there are."""
+    libraries, executables = mach_o_files(root)
+    signer.sign(libraries)
+    signer.sign(executables, executable=True)
+    return len(libraries) + len(executables)
+
+
+def sign_app(signer: Signer, app: Path) -> None:
+    """Sign the app from the inside out: libraries, programs, then the bundle."""
+    info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+    main = app / "Contents" / "MacOS" / info["CFBundleExecutable"]
+    libraries, executables = mach_o_files(app)
+    interpreters = [path for path in executables if path.parent == app / PYTHON_BIN]
+    if not interpreters:
+        raise SigningError(f"no interpreter in {app / PYTHON_BIN}")
+    others = [path for path in executables if path not in (main, *interpreters)]
+    signer.sign(libraries)
+    signer.sign(others, executable=True)
+    signer.sign(
+        interpreters,
+        executable=True,
+        entitlements=PYTHON_ENTITLEMENTS,
+        identifier=f"{APP_ID}.python",
+    )
+    signer.sign([app], executable=True, entitlements=APP_ENTITLEMENTS)
+    check_seal(signer.run, app)
+    print(
+        f"[signing] signed {len(libraries)} libraries, {len(executables)} programs "
+        "and the app"
+    )
+
+
+def check_seal(run: Run, app: Path) -> None:
+    """Fail when a file in the app is unsigned, or was changed or added after signing."""
+    checked(
+        run,
+        ["codesign", "--verify", "--deep", "--strict", "--verbose=2", str(app)],
+        "checking the signature of the app",
+    )
+
+
+# The certificate
+
+
+def find_identity(run: Run, keychain: Path) -> str:
+    """The hash of the Developer ID Application certificate in ``keychain``."""
+
+    def listed(*options: str) -> list[tuple[str, str]]:
+        said = checked(
+            run,
+            ["security", "find-identity", *options, "-p", "codesigning", str(keychain)],
+            "looking for the certificate",
+        )
+        return re.findall(r'\)\s+([0-9A-F]{40})\s+"([^"]+)"', said)
+
+    for digest, name in listed("-v"):
+        if name.startswith(CERTIFICATE_KIND):
+            return digest
+    kinds = sorted({name.split(":")[0] for _, name in listed()})
+    if CERTIFICATE_KIND in kinds:
+        raise SigningError(
+            f"macOS does not accept the {CERTIFICATE_KIND} certificate: it has expired, was "
+            "revoked, or was not issued by the G2 Sub-CA"
+        )
+    raise SigningError(
+        f"{CERTIFICATE[0]} holds no {CERTIFICATE_KIND} certificate with its private key "
+        f"(found: {', '.join(kinds) or 'none'})"
+    )
+
+
+def warn_before_expiry(run: Run, keychain: Path, scratch: Path) -> None:
+    """Say so in the log when the certificate ends within ``RENEW_WITHIN``."""
+    pem = scratch / "certificate.pem"
+    pem.write_text(
+        checked(
+            run,
+            [
+                "security",
+                "find-certificate",
+                "-c",
+                CERTIFICATE_KIND,
+                "-p",
+                str(keychain),
+            ],
+            "reading the certificate",
+        ),
+        encoding="ascii",
+    )
+    read = ["openssl", "x509", "-in", str(pem), "-noout"]
+    end = checked(run, [*read, "-enddate"], "reading the certificate").strip()
+    end = end.removeprefix("notAfter=")
+    if run([*read, "-checkend", str(RENEW_WITHIN)]).returncode != 0:
+        print(f"::warning::The Developer ID certificate ends on {end}: renew it.")
+    else:
+        print(f"[signing] the Developer ID certificate is valid until {end}")
+
+
+@contextmanager
+def developer_id(run: Run, account: Account) -> Iterator[Signer]:
+    """A signer with the owner's certificate, in a keychain that exists only meanwhile."""
+    with tempfile.TemporaryDirectory(prefix="kt-signing-") as folder:
+        scratch = Path(folder)
+        keychain = scratch / "signing.keychain-db"
+        lock = secrets.token_hex(24)
+        p12 = scratch / "certificate.p12"
+        p12.write_bytes(account.certificate)
+        before = re.findall(
+            r'"([^"]+)"',
+            checked(
+                run, ["security", "list-keychains", "-d", "user"], "listing keychains"
+            ),
+        )
+
+        def security(*arguments: str) -> None:
+            checked(run, ["security", *arguments], f"security {arguments[0]}")
+
+        security("create-keychain", "-p", lock, str(keychain))
+        try:
+            security("set-keychain-settings", "-u", "-t", "21600", str(keychain))
+            security("unlock-keychain", "-p", lock, str(keychain))
+            security(
+                *("import", str(p12), "-f", "pkcs12", "-P", account.password),
+                *("-T", "/usr/bin/codesign", "-k", str(keychain)),
+            )
+            p12.unlink()
+            security(
+                *("set-key-partition-list", "-S", "apple-tool:,apple:,codesign:"),
+                *("-s", "-k", lock, str(keychain)),
+            )
+            security("list-keychains", "-d", "user", "-s", *before, str(keychain))
+            identity = find_identity(run, keychain)
+            warn_before_expiry(run, keychain, scratch)
+            yield Signer(run, identity, keychain, hardened=True)
+        finally:
+            run(["security", "list-keychains", "-d", "user", "-s", *before])
+            run(["security", "delete-keychain", str(keychain)])
+
+
+# Notarizing
+
+
+@contextmanager
+def notary_login(notary: Mapping[str, str]) -> Iterator[list[str]]:
+    """The arguments with which notarytool signs in; the key is on disk only meanwhile."""
+    if API_KEY[0] not in notary:
+        yield [
+            *("--apple-id", notary["APPLE_ID"]),
+            *("--password", notary["APPLE_APP_PASSWORD"]),
+            *("--team-id", notary["APPLE_TEAM_ID"]),
+        ]
+        return
+    with tempfile.TemporaryDirectory(prefix="kt-notary-") as folder:
+        key = Path(folder) / "key.p8"
+        key.touch(mode=0o600)
+        key.write_text(
+            notary["APPLE_API_KEY_P8"] + "\n", encoding="ascii", newline="\n"
+        )
+        yield [
+            *("--key", str(key)),
+            *("--key-id", notary["APPLE_API_KEY_ID"]),
+            *("--issuer", notary["APPLE_API_ISSUER_ID"]),
+        ]
+
+
+def submit(run: Run, notary: Mapping[str, str], file: Path) -> None:
+    """Have Apple check ``file``; an error carries the list of what Apple objects to."""
+    tool = ["xcrun", "notarytool"]
+    with notary_login(notary) as login:
+        done = run(
+            [
+                *(*tool, "submit", str(file), *login),
+                *("--wait", "--timeout", NOTARY_TIMEOUT, "--output-format", "json"),
+            ]
+        )
+        try:
+            answer = json.loads(done.stdout or "")
+        except ValueError:
+            answer = {}
+        submission, status = answer.get("id", ""), answer.get("status", "")
+        if status == "Accepted":
+            print(f"[signing] Apple accepted {file.name} ({submission})")
+            return
+        said = (done.stderr or "").strip() or answer.get("message", "")
+        if status in ("Invalid", "Rejected"):
+            said = run([*tool, "log", submission, *login]).stdout or said
+        raise SigningError(
+            f"Apple did not notarize {file.name}: {status or 'no answer'} "
+            f"(submission {submission or 'none'})\n{said}"
+        )
+
+
+def notarize(run: Run, notary: Mapping[str, str], target: Path) -> None:
+    """Notarize an app or a disk image and attach the ticket to it."""
+    with tempfile.TemporaryDirectory(prefix="kt-notarize-") as folder:
+        upload = target
+        if target.is_dir():
+            upload = Path(folder) / f"{target.stem}.zip"
+            checked(
+                run,
+                ["ditto", "-c", "-k", "--keepParent", str(target), str(upload)],
+                "packing the app for Apple",
+            )
+        submit(run, notary, upload)
+    retried(run, ["xcrun", "stapler", "staple", str(target)], "attaching the ticket")
+    checked(run, ["xcrun", "stapler", "validate", str(target)], "checking the ticket")
+
+
+# The commands
+
+
+def build_dmg(run: Run, app: Path, dmg: Path) -> None:
+    dmg.parent.mkdir(parents=True, exist_ok=True)
+    checked(
+        run,
+        [
+            *("hdiutil", "create", "-volname", app.stem, "-srcfolder", str(app)),
+            *("-ov", "-format", "UDZO", str(dmg)),
+        ],
+        "building the disk image",
+    )
+
+
+def package(run: Run, account: Account | None, app: Path, dmg: Path) -> None:
+    """Sign ``app`` and write the disk image that carries it."""
+    if account is None:
+        sign_app(Signer(run), app)
+        build_dmg(run, app, dmg)
+        return
+    with developer_id(run, account) as signer:
+        sign_app(signer, app)
+        notarize(run, account.notary, app)
+        build_dmg(run, app, dmg)
+        signer.sign([dmg], identifier=f"{APP_ID}.dmg")
+        notarize(run, account.notary, dmg)
+
+
+def tree(run: Run, account: Account | None, root: Path) -> None:
+    """Sign the compiled libraries of a release tree; without an account they stay as built."""
+    if account is None:
+        print("[signing] the release tree keeps the signatures its packages came with")
+        return
+    with developer_id(run, account) as signer:
+        print(
+            f"[signing] signed {sign_libraries(signer, root)} files of the release tree"
+        )
+
+
+def verify(run: Run, app: Path, notarized: bool) -> None:
+    """Check an installed app that has run: its seal, and Gatekeeper when ``notarized``."""
+    check_seal(run, app)
+    if notarized:
+        checked(run, ["xcrun", "stapler", "validate", str(app)], "checking the ticket")
+        said = run(["spctl", "--assess", "--type", "execute", "--verbose=4", str(app)])
+        print(f"[signing] Gatekeeper: {(said.stderr or said.stdout or '').strip()}")
+        if said.returncode != 0:
+            raise SigningError("Gatekeeper does not accept the app")
+    print("[signing] the app is intact after running")
+
+
+def check(account: Account | None, output: str) -> None:
+    """Say in one line which way this build goes, and tell the workflow."""
+    if account is None:
+        print(
+            "::notice::macOS app: no Apple Developer secrets, so it is signed ad hoc "
+            "and not notarized."
+        )
+    else:
+        way = "API key" if API_KEY[0] in account.notary else "Apple Account"
+        print(
+            f"::notice::macOS app: signed with Developer ID, notarized with the {way}."
+        )
+    if output:
+        with open(output, "a", encoding="utf-8") as file:
+            file.write(f"signed={'false' if account is None else 'true'}\n")
+
+
+def main(argv: list[str] | None = None, run: Run = run_tool) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("check", help="say whether this build is signed")
+    each = commands.add_parser("tree", help="sign the libraries of a release tree")
+    each.add_argument("path", type=Path)
+    pack = commands.add_parser("package", help="sign the app and build its disk image")
+    pack.add_argument("--app", type=Path, required=True)
+    pack.add_argument("--dmg", type=Path, required=True)
+    each = commands.add_parser("verify", help="check an installed app after it has run")
+    each.add_argument("path", type=Path)
+    each.add_argument("--notarized", action="store_true")
+    each = commands.add_parser(
+        "harden",
+        help="sign ad hoc with the hardened runtime, to try it without an account",
+    )
+    each.add_argument("path", type=Path)
+    args = parser.parse_args(argv)
+
+    match args.command:
+        case "check":
+            check(read_account(os.environ), os.environ.get("GITHUB_OUTPUT", ""))
+        case "tree":
+            tree(run, read_account(os.environ), args.path)
+        case "package":
+            package(run, read_account(os.environ), args.app, args.dmg)
+        case "verify":
+            verify(run, args.path, args.notarized)
+        case "harden":
+            sign_app(Signer(run, hardened=True), args.path)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except SigningError as error:
+        print(f"::error::{error}".replace("\n", "%0A"), file=sys.stderr)
+        sys.exit(1)

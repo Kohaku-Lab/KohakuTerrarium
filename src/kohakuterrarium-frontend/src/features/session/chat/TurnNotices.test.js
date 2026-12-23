@@ -67,3 +67,16 @@ it("says why creatures of this computer do not answer, not those of other machin
   await flushPromises()
   expect(holdUp(here)).toBe(false)
 })
+
+it("says up to when the messages of a creature reach whose machine is away", () => {
+  const kept = (over, props) => {
+    const line = show(alice({ home_node: "desk", ...over }), props).find("[data-test='kept-as-of']")
+    return line.exists() ? line.text() : ""
+  }
+  const awaySince = new Date().setHours(13, 1)
+  const away = { status: "away", awaySince }
+  expect(kept(away, { kept: true })).toMatch(/1:01.*desk/)
+  expect(kept({ status: "away", awaySince: null }, { kept: true })).toContain("desk")
+  expect(kept(away, { kept: false })).toBe("")
+  expect(kept({ status: "idle" }, { kept: true })).toBe("")
+})

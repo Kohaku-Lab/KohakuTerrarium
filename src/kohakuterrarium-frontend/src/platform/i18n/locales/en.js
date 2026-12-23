@@ -613,7 +613,6 @@ export default {
   "app.errorAtLine": "line {line}: {message}",
   "app.errorTold": "The creature reads this too.",
   "app.dismiss": "Dismiss",
-  "app.sent": "App sent: {name}",
   "app.openLinkTitle": "Open link from the app?",
   "app.open": "Open",
   "app.cancel": "Cancel",

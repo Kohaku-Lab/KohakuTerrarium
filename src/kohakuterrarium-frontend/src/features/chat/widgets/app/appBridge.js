@@ -15,7 +15,6 @@ export function createAppBridge({
   getWidget,
   host,
   getInit,
-  onSent,
   onError,
   onResize,
   onPointed,
@@ -88,7 +87,6 @@ export function createAppBridge({
         const data =
           params.data && typeof params.data === "object" ? params.data : { value: params.data }
         host.send(name, data, "app")
-        onSent?.(name)
         reply(msg.id, { ok: true })
         break
       }

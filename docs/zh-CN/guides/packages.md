@@ -137,7 +137,7 @@ Python 模块按点路径解析（`my_pack.tools.my_tool:MyTool`）。配置经
 `python_dependencies`（加上 `requirements.txt`，如果有）由
 `kt install` 通过 `sys.executable -m pip` 安装，也就是装进
 KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应用）
-里，如果解释器的 site-packages 不可写，会改装进 KohakuTerrarium
+里，如果解释器的 site-packages 不可写或属于 macOS 应用，会改装进 KohakuTerrarium
 私有的按 ABI 分的目录（配置目录下的 `runtime/package-deps/<abi>`），
 并用当前 release 自带的库版本作为约束。传 `--no-deps` 可以跳过；
 依赖安装失败会抛 `PackageError`，而不是降级成一条警告。
@@ -322,7 +322,7 @@ for pkg in packages.list_packages():
 依赖策略：安装函数接受 `deps="auto" | "never"`
 （默认 `"auto"`，运行 `sys.executable -m pip`；`"never"` 跳过 Python
 依赖，相当于 `--no-deps`）。launcher 管理的安装里，如果解释器的
-site-packages 不可写，则会装进私有的按 ABI 分的目录，并约束到
+site-packages 不可写或属于 macOS 应用，则会装进私有的按 ABI 分的目录，并约束到
 release 自带的版本。失败抛 `PackageError` 家族的类型化错误
 （`PackageRefError`、`PackageNotInstalledError`、
 `PackagePathNotFoundError`），门面里有重导出，用起来方便。
@@ -485,7 +485,7 @@ triggers:
   用 `kt update` 更新。改源（可编辑）或重装（复制）。
 - **`python_dependencies` 没装上。** 确认 `kt install` 在当前环境有
   安装包的权限（用 virtualenv 或 `pip install --user`）。在 launcher
-  管理的安装里，如果解释器的 site-packages 不可写，依赖会装进配置
+  管理的安装里，如果解释器的 site-packages 不可写或属于 macOS 应用，依赖会装进配置
   目录下的 `runtime/package-deps/<abi>`，确认该配置目录可写。包要求
   的版本和 release 自带的库版本冲突时，会抛带冲突说明的 `PackageError`。
 - **包工具被内置工具遮住了。** 内置工具优先解析。想让你的赢，

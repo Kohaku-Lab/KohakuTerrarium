@@ -19,6 +19,7 @@ from typing import Any
 from kohakuvault import KVault, TextVault
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import read_prefix, read_values, scan_keys
 from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
@@ -361,6 +362,12 @@ class SessionIndex:
     def folders(self) -> tuple[Path, ...]:
         """The session folder it lists, as the one part of a list of folders."""
         return (Path(self._path).parent,)
+
+    def path_of(self, filename: str) -> Path:
+        """Where a listed file lies: in the folder, or with those of other machines."""
+        folder = Path(self._path).parent
+        here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
+        return mirrored if mirrored.is_file() and not here.is_file() else here
 
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
         """Session count and latest ``last_active`` per ``(node_id, pwd)``.

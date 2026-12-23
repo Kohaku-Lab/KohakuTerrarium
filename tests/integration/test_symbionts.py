@@ -11,6 +11,7 @@ import re
 import httpx
 import pytest
 import uvicorn
+from websockets.asyncio.client import connect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
@@ -183,6 +184,68 @@ class TestSymbionts:
             assert [e["text"] for e in entries if e.get("do") == "set"] == [
                 "theme: system → dark"
             ]
+
+            # Asked how to do that, it shows the way: with no page open by a link.
+            steps = [
+                "steps.1.control=key.edit:openrouter",
+                "steps.1.text=Press here",
+                "steps.2.control=key.field:openrouter",
+                "steps.2.text=Put the key in here",
+            ]
+            said = await kt_link("call", "kt_point", *steps)
+            [link] = re.findall(r"open=settings/providers&point=([\w-]+)", said)
+            at_page = ("call", "kt_look", "at=page")
+            assert "It has not been opened." in await kt_link(*at_page)
+            guide = ("call", "kt_look", "at=guide/models-and-keys")
+            assert "kt_point" not in await kt_link(*guide)
+            async with connect(server.url.replace("http", "ws") + "/ws/page") as tab:
+
+                async def says(**frame) -> None:
+                    await tab.send(json.dumps(frame))
+
+                async def hears() -> dict:
+                    return json.loads(await asyncio.wait_for(tab.recv(), 20))
+
+                await says(type="take", guide=link)
+                taken = await hears()
+                assert [step["done"] for step in taken["steps"]] == ["click", "filled"]
+                await says(type="here", place="history", layout="phone", visible=True)
+                await says(type="guide", guide=link, at=1, ended="")
+
+                shown = await kt_link(*guide)
+                assert (
+                    "The user has KT open now" in shown and "- provider.name (" in shown
+                )
+
+                # Then in the page that is open now, which says what is in view.
+                looking = asyncio.create_task(kt_link(*at_page))
+                asked = await hears()
+                assert asked["type"] == "look"
+                names = ["library.search", "no.such"]
+                await says(type="answer", ask=asked["ask"], controls=names)
+                said = await looking
+                assert "looks at KT on a phone" in said and "at history." in said
+                assert "In view there now: library.search\n" in said
+                assert "is at step 2 of 2: Put the key in here" in said
+                assert "- way.open: (click): " in said
+                showing = asyncio.create_task(kt_link("call", "kt_point", *steps[2:]))
+                shown = await hears()
+                assert [step["text"] for step in shown["steps"]] == [
+                    "Put the key in here"
+                ]
+                await says(type="answer", ask=shown["ask"], shown=True)
+                assert "It is shown now" in await showing
+                await says(type="guide", guide=shown["guide"], at=0, ended="done")
+                await says(type="here", place="", layout="computer", visible=False)
+                looking = asyncio.create_task(kt_link(*at_page))
+                await says(type="answer", ask=(await hears())["ask"], controls=[])
+                said = await looking
+                assert "behind something else" in said
+                assert "The user went through all of it." in said
+            code, said = await agent.run(
+                "call", "kt_point", "steps.1.control=key.edit", "steps.1.text=x"
+            )
+            assert code == 1 and "Near it: key.edit:" in said
 
             # The user writes to it, and a creature by its name; it answers the user.
             waiting = asyncio.create_task(kt_link("wait"))

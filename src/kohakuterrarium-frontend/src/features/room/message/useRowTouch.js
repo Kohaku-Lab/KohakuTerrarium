@@ -3,6 +3,7 @@
 import { onBeforeUnmount, ref } from "vue"
 
 const HOLD_MS = 480
+const CLICK_AFTER_MS = 100
 const MOVED_PX = 8
 const PULL_FROM_PX = 12
 const PULL_ENOUGH_PX = 50
@@ -21,11 +22,25 @@ function scrollsSideways(el, root) {
   return false
 }
 
+/** Drop the click that comes of lifting this finger, wherever it lands: a sheet may lie there by now. */
+function swallowClick() {
+  const stop = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    done()
+  }
+  const lifted = () => setTimeout(done, CLICK_AFTER_MS)
+  const ways = { click: stop, pointerdown: done, pointerup: lifted, pointercancel: lifted }
+  function done() {
+    for (const [name, way] of Object.entries(ways)) window.removeEventListener(name, way, true)
+  }
+  for (const [name, way] of Object.entries(ways)) window.addEventListener(name, way, true)
+}
+
 export function useRowTouch({ enabled, onHold, onPull }) {
   /** How far the message is pulled, in px (0 or negative). */
   const pull = ref(0)
   let press = null
-  let taken = false
 
   function release() {
     clearTimeout(press?.timer)
@@ -35,7 +50,6 @@ export function useRowTouch({ enabled, onHold, onPull }) {
 
   const handlers = {
     onPointerdown(event) {
-      taken = false
       if (!enabled() || event.button || !event.isPrimary || event.target.closest(OWN)) return
       const row = event.currentTarget
       press = {
@@ -45,7 +59,7 @@ export function useRowTouch({ enabled, onHold, onPull }) {
         pulling: false,
         timer: setTimeout(() => {
           release()
-          taken = true
+          swallowClick()
           onHold()
         }, HOLD_MS),
       }
@@ -59,13 +73,13 @@ export function useRowTouch({ enabled, onHold, onPull }) {
         if (Math.abs(dy) > MOVED_PX + 2) return release()
         if (dx > -PULL_FROM_PX || !press.free) return
         press.pulling = true
+        swallowClick()
       }
       pull.value = Math.max(-PULL_MOST_PX, Math.min(0, dx))
     },
     onPointerup() {
       if (!press) return
       const enough = pull.value < -PULL_ENOUGH_PX
-      taken = press.pulling
       release()
       if (enough) onPull()
     },
@@ -73,13 +87,6 @@ export function useRowTouch({ enabled, onHold, onPull }) {
     // The browser's own menu of a long press would lie over the sheet.
     onContextmenu(event) {
       if (enabled() && !event.target.closest(OWN)) event.preventDefault()
-    },
-    // The click that ends a gesture opens nothing.
-    onClickCapture(event) {
-      if (!taken) return
-      taken = false
-      event.preventDefault()
-      event.stopPropagation()
     },
   }
   onBeforeUnmount(release)
