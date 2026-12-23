@@ -43,6 +43,7 @@ import VideoFilePreview from "@/components/chat/VideoFilePreview.vue"
 import WaitingLine from "@/components/chat/WaitingLine.vue"
 import { builtinToolBody } from "@/components/chat/toolBodies/builtinToolBodies"
 import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
+import { fileScope } from "@/components/session-v2/model/files/conversationFiles"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useStopJob } from "@/components/session-v2/model/status/useStopJob"
 import { elapsedLabel } from "@/components/session-v2/model/widgets/widgetData"
@@ -50,7 +51,7 @@ import SubagentSide from "@/components/session-v2/side/SubagentSide.vue"
 import { durationLabel, findJob, jobText } from "@/components/session-v2/touch/work/jobs"
 import TouchPage from "@/components/shell/touch/TouchPage.vue"
 import { toolRenderers } from "@/ext/renderers"
-import { safeMediaParts } from "@/public/chat/mediaRefs"
+import { inConversation, safeMediaParts } from "@/public/chat/mediaRefs"
 import { useI18n } from "@/utils/i18n"
 
 /** One job (`payload.id`): what it was given and its output, or the sub-agent's own conversation; stop it, or see it in its chat. */
@@ -77,7 +78,7 @@ const sub = computed(() => {
   return [who.value, waitingFor ? "" : t(state === "running" ? "touch.session.busy" : `touch.jobs.${state}`), time].filter(Boolean).join(" · ")
 })
 const body = computed(() => toolRenderers.get(job.value.part.name) || builtinToolBody(job.value.part))
-const media = computed(() => safeMediaParts(job.value.part.resultParts))
+const media = computed(() => safeMediaParts(job.value.part.resultParts, (url) => inConversation(url, fileScope(ctx, who.value))))
 const output = computed(() => {
   const { result, resultParts } = job.value.part || {}
   const texts = (resultParts || []).filter((part) => part?.type === "text").map((part) => part.text)

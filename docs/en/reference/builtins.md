@@ -309,16 +309,19 @@ on its own team: itself, the creatures it spawned, and the ones they spawned. A
 [privileged node](../concepts/glossary.md#privileged-node) uses them on the
 whole graph, except on other privileged nodes. The full rules are in
 [privileged node](../concepts/multi-agent/privileged-node.md#who-may-do-what).
+They reach members on other machines too; one that is away is not changed.
 
 - **`send_channel`**: Broadcast a message to a channel the caller is
   wired to send on.
   Args: `channel` (required), `message` (required), `reply_to`, `metadata`.
 - **`group_send`**: Message one creature directly, bypassing channels: the
-  caller's creator, its own team or a privileged node.
+  caller's creator, its own team or a privileged node, also on another
+  machine. While that machine is away the message waits (`held_for`).
   Args: `to` (required), `message` (required).
 - **`group_status`**: The members (status, who spawned them, how many
   may live below), channels (listeners, senders, who made them, closed), output wires,
-  room left to spawn, and the creatures that can be spawned.
+  room left to spawn, and the creatures that can be spawned. Lists the members
+  on every machine, and since when a machine is away.
   Args: `include_history`, `history_limit`, `include_spawnable`.
 - **`group_add_node`**: Spawn a creature as the caller's child, with an
   optional first task. Absent when the caller may have nobody below it.

@@ -1,14 +1,19 @@
 """Unit tests for :mod:`kohakuterrarium.bootstrap.subagents`."""
 
+import re
 import textwrap
 
 import pytest
+import yaml
 
 from kohakuterrarium.bootstrap.subagents import (
     create_subagent_config,
     init_subagents,
+    unused_settings,
 )
+from kohakuterrarium.builtins.subagent_catalog import get_builtin_subagent_config
 from kohakuterrarium.core.agent import Agent
+from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.core.config.types import (
     AgentConfig,
     SubAgentConfigItem,
@@ -136,6 +141,116 @@ class TestCreateSubAgentConfigBuiltin:
         assert cfg.timeout == 900
 
 
+def _loaded(tmp_path, entry):
+    """The entry as KT reads it from a creature's config file."""
+    (tmp_path / "config.yaml").write_text(
+        yaml.safe_dump({"name": "a", "subagents": [entry]}), encoding="utf-8"
+    )
+    return load_agent_config(tmp_path).subagents[0]
+
+
+class TestSettingsOfABuiltinEntry:
+    @pytest.mark.parametrize(
+        ("key", "value"),
+        [
+            ("system_prompt", "Only look at tests."),
+            ("description", "Looks at tests."),
+            ("tools", ["grep"]),
+            ("tools", []),
+            ("can_modify", True),
+            ("fork_context", True),
+            ("memory_path", "./notes"),
+            ("tool_format", "bracket"),
+            ("budget_inherit", False),
+            ("budget_allocation", 7),
+            ("max_turns", 3),
+        ],
+    )
+    @pytest.mark.parametrize("nested", [False, True])
+    def test_a_setting_overrides_the_presets_and_nothing_else(
+        self, tmp_path, key, value, nested
+    ):
+        given = {"options": {key: value}} if nested else {key: value}
+        item = _loaded(tmp_path, {"name": "explore", **given})
+        expected = get_builtin_subagent_config("explore")
+        assert getattr(expected, key) != value
+        setattr(expected, key, value)
+        assert create_subagent_config(item, loader=None) == expected
+        assert unused_settings(item) == []
+
+    def test_the_entry_itself_wins_over_its_options_block(self, tmp_path):
+        entry = {"name": "explore", "max_turns": 3, "options": {"max_turns": 9}}
+        config = create_subagent_config(_loaded(tmp_path, entry), loader=None)
+        assert config.max_turns == 3
+
+    @pytest.mark.parametrize("empty", [None, ""])
+    def test_an_empty_key_leaves_the_preset(self, tmp_path, empty):
+        entry = {"name": "memory_write", "tools": None, "description": empty}
+        entry |= {"can_modify": None, "plugins": None, "options": None}
+        entry |= {"system_prompt": empty}
+        config = create_subagent_config(_loaded(tmp_path, entry), loader=None)
+        assert config == get_builtin_subagent_config("memory_write")
+
+    def test_a_prompt_file_replaces_the_presets_text(self, tmp_path):
+        (tmp_path / "mine.md").write_text("From my file.", encoding="utf-8")
+        item = _loaded(tmp_path, {"name": "critic", "prompt_file": "mine.md"})
+        config = create_subagent_config(item, loader=None)
+        assert config.load_prompt(tmp_path) == "From my file."
+
+    def test_an_extra_prompt_follows_the_presets_text(self, tmp_path):
+        item = _loaded(tmp_path, {"name": "critic", "extra_prompt": "PASS or FAIL."})
+        prompt = create_subagent_config(item, loader=None).load_prompt(tmp_path)
+        assert prompt.startswith(get_builtin_subagent_config("critic").system_prompt)
+        assert prompt.endswith("PASS or FAIL.")
+
+
+class TestUnusedSettings:
+    @pytest.mark.parametrize(
+        ("entry", "says"),
+        [
+            ({"prompt": "Map."}, "'explore' sets `prompt`.*mean `system_prompt`"),
+            ({"max_turn": 3}, "'explore' sets `max_turn`.*mean `max_turns`"),
+            ({"zebra": 3}, "'explore' sets `zebra`, which KT does not know"),
+            ({"options": {"zebra": 3}}, "'explore' sets `zebra`"),
+            ({7: 3}, "'explore' sets `7`"),
+            ({"temperature": 0.1}, "`temperature`.*no effect"),
+            ({"stateless": False}, "`stateless`.*no effect"),
+            ({"modifying_tools": ["bash"]}, "`modifying_tools`.*no effect"),
+            ({"interactive": True}, "sets interactive"),
+            ({"context_mode": "queue_append"}, "`context_mode`.*no effect"),
+            ({"output_to": "external"}, "sets output_to"),
+            ({"output_module": "tts"}, "sets output_to"),
+            ({"return_as_context": True}, "sets return_as_context"),
+            ({"module": "./m.py"}, "`module`.*built-in"),
+            ({"config": "C"}, "`config`.*built-in"),
+            (
+                {"system_prompt": "x", "prompt_file": "p.md"},
+                "`prompt_file`.*`system_prompt`",
+            ),
+        ],
+    )
+    def test_is_named_once_and_logged_once(self, tmp_path, caplog, entry, says):
+        item = _loaded(tmp_path, {"name": "explore", **entry})
+        (note,) = unused_settings(item)
+        assert re.search(says, note)
+        assert create_subagent_config(item, loader=None, strict=True) is not None
+        assert caplog.text.count(note) == 1
+
+    def test_a_custom_entry_is_read_the_same_way(self, tmp_path, caplog):
+        entry = {"name": "mapper", "type": "custom", "prompt": "Map."}
+        item = _loaded(tmp_path, entry | {"module": "./m.py", "interactive": True})
+        notes = unused_settings(item)
+        assert len(notes) == 3
+        assert "`module`, which has no effect without `config`" in " ".join(notes)
+        create_subagent_config(item, loader=None)
+        assert [caplog.text.count(note) for note in notes] == [1, 1, 1]
+
+    def test_what_asks_for_the_usual_is_not_named(self, tmp_path):
+        entry = {"name": "explore", "type": "builtin", "stateless": True}
+        entry |= {"interactive": False, "temperature": None, "return_as_context": False}
+        assert unused_settings(_loaded(tmp_path, entry)) == []
+
+
 # ── create_subagent_config: custom with module + config_name ────
 
 
@@ -203,6 +318,16 @@ class TestCreateSubAgentConfigCustomModule:
         cfg = create_subagent_config(item, loader=loader)
         assert cfg is not None
         assert cfg.model == "codex/gpt-5.5"
+
+    def test_an_entry_never_changes_the_module_it_comes_from(self, tmp_path):
+        shared = SubAgentConfig("my_sa")
+        loader = ModuleLoader(agent_path=tmp_path)
+        loader.load_config_object = lambda **_: shared
+        entry = {"name": "my_sa", "type": "custom", "module": "sa.py"}
+        item = _loaded(tmp_path, entry | {"config": "MY_CFG", "tools": ["read"]})
+        config = create_subagent_config(item, loader=loader)
+        assert config.tools == ["read"]
+        assert shared == SubAgentConfig("my_sa")
 
     @pytest.mark.parametrize("where", ["module", "entry"])
     def test_older_output_to_warns_once_and_loads(self, tmp_path, caplog, where):

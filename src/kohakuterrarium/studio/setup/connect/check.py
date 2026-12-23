@@ -5,13 +5,12 @@ from dataclasses import dataclass, replace
 
 import httpx
 
-from kohakuterrarium import validate
 from kohakuterrarium.llm.discovery import (
     DiscoveredModel,
     ModelDiscoveryError,
     discover_models,
 )
-from kohakuterrarium.llm.model_registry import is_local_endpoint
+from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.profiles.resolve import (
     find_preset,
     preset_for_model,
@@ -22,6 +21,9 @@ from kohakuterrarium.studio.setup import providers
 from kohakuterrarium.studio.setup.connect.request import Target
 from kohakuterrarium.studio.setup.memory import suggested_model
 from kohakuterrarium.studio.setup.problems import SetupProblem, action, explain, problem
+from kohakuterrarium.utils.deferred import deferred
+
+answers = deferred("kohakuterrarium.validate:answers")
 
 SERVICE_SECONDS = 20
 ANSWER_SECONDS = 20
@@ -102,7 +104,7 @@ async def answer(target: Target, choice: Choice) -> None:
     """
     seconds = wait_seconds(target)
     try:
-        await validate.answers(choice.identifier, timeout=seconds)
+        await answers(choice.identifier, timeout=seconds)
     except asyncio.CancelledError:
         raise
     except Exception as error:

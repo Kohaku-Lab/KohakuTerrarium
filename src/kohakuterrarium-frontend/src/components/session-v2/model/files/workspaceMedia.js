@@ -7,6 +7,7 @@ import { isFilePath, provideUiFiles } from "@/components/chat/widgets/ktui/fileS
 import { besideFile } from "@/components/session-v2/model/files/fileKind"
 import {
   createBrowserMediaResolver,
+  fileReferencePath,
   provideMediaResolver,
   safeArtifactUrl,
 } from "@/public/chat/mediaResolver"
@@ -14,6 +15,7 @@ import { useI18n } from "@/utils/i18n"
 import {
   fileErrorText,
   imageUrl,
+  readSeenImage,
   readWorkspaceImage,
   readWorkspaceText,
 } from "@/utils/workspaceFiles"
@@ -51,7 +53,7 @@ export function provideFileMedia(scope, from) {
   const { t } = useI18n()
   const files = createUiFiles(scope, t, from)
   provideUiFiles(files)
-  provideMediaResolver(createConversationMedia(files, t))
+  provideMediaResolver(createConversationMedia(files, t, scope))
 }
 
 function decoded(path) {
@@ -64,19 +66,26 @@ function decoded(path) {
 
 /**
  * The media resolver of a conversation: file paths in Markdown images load
- * through `files`; artifact URLs, data: URLs and web images keep the browser's.
+ * through `files`, `file://` ones from the machine of the creature `scope()` names;
+ * artifact URLs, data: URLs and web images keep the browser's.
  */
-export function createConversationMedia(files, t) {
-  const browser = createBrowserMediaResolver()
+export function createConversationMedia(files, t, scope) {
+  const browser = createBrowserMediaResolver(scope)
   return {
     ...browser,
     kind: "conversation",
     translate: t,
     resolveImage(value, { signal } = {}) {
-      if (safeArtifactUrl(value) || !isFilePath(value)) return browser.resolveImage(value)
+      const seen = fileReferencePath(value)
+      if (!seen && (safeArtifactUrl(value) || !isFilePath(value)))
+        return browser.resolveImage(value)
       const request = new AbortController()
       if (signal) signal.onCancel = () => request.abort()
-      return files.image(decoded(value), { signal: request.signal }).then(
+      const options = { signal: request.signal }
+      const read = seen
+        ? readSeenImage(scope(), seen, options).then(imageUrl)
+        : files.image(decoded(value), options)
+      return read.then(
         (url) => ({ url, resourceId: url }),
         (error) => {
           const text = files.errorText(error)

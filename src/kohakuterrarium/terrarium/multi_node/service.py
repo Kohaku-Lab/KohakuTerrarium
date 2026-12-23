@@ -64,6 +64,7 @@ from kohakuterrarium.terrarium.multi_node.replication import (
 )
 from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
+from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.record import HostRecord
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
@@ -147,6 +148,8 @@ class MultiNodeTerrariumService(
         self._retiring: dict[tuple[str, str], asyncio.Task] = {}
         self._remotes: dict[str, RemoteTerrariumService] = {}
         self.messages = MessagesToWorkers(host, self._remotes)
+        # Answers the group tools of a graph on several workers.
+        self.group = GroupHost(self)
         self._membership_epoch = 0
         self._home: dict[str, str] = {}  # creature_id → node_id
         self._drive_routes = DriveRouteCache()  # drive/delivery/proposal → home
@@ -286,6 +289,11 @@ class MultiNodeTerrariumService(
         """Connected workers that did not answer the last creature list, and why."""
         return dict(self._unanswered)
 
+    def place_away(self, session_id: str, name: str) -> tuple[str, str] | None:
+        """Graph and worker of a creature of the session whose worker is away."""
+        team = self._record.team_of(self, session_id)
+        return self._record.place_away(name, team)
+
     def service_for(self, node_id: str) -> TerrariumService:
         """Resolve a connected worker's service.
 
@@ -421,6 +429,10 @@ class MultiNodeTerrariumService(
         await self._route_per_creature(
             creature_id, lambda svc: svc.remove_creature(creature_id, subtree=subtree)
         )
+        self.forget_creature(creature_id)
+
+    def forget_creature(self, creature_id: str) -> None:
+        """Drop what is known of a creature that was removed."""
         self._home.pop(creature_id, None)
         # Also purge every name-cache entry whose value's creature_id
         # matches the removed creature.  The sync output-wire resolver

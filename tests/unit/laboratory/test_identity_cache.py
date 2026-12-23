@@ -12,6 +12,8 @@ from kohakuterrarium.laboratory.identity_cache import (
     IdentityNotFound,
 )
 
+from tests.helpers.waiting import wait_until
+
 
 class _FakeSender:
     def __init__(self, responses=None, error=None, count_request=False):
@@ -166,14 +168,36 @@ class TestSyncApiKey:
         await c.get_api_key("openai")
         assert c.sync_api_key("openai") == "sk-abc"
 
-    async def test_returns_empty_after_expiry(self):
-        sender = _FakeSender(responses={"get_api_key": {"key": "sk-abc"}})
-        # Zero TTL → entry immediately expires.
+    async def test_a_key_past_its_time_is_used_while_it_is_renewed(self):
+        sender = _FakeSender(responses={"get_api_key": {"key": "old"}})
         c = IdentityCache(sender, key_ttl=0.0)
         await c.get_api_key("openai")
-        # Wait until past the clock granularity.
-        await asyncio.sleep(0.01)
-        assert c.sync_api_key("openai") == ""
+        await asyncio.sleep(0.02)
+        sender.responses["get_api_key"] = {"key": "new"}
+        # Any thread may build a model.
+        assert await asyncio.to_thread(c.sync_api_key, "openai") == "old"
+        await wait_until(lambda: len(sender.calls) == 2)
+        assert c.sync_api_key("openai") == "new"
+
+    async def test_a_key_the_host_removed_is_gone_after_one_use(self):
+        sender = _FakeSender(responses={"get_api_key": {"key": "old"}})
+        c = IdentityCache(sender, key_ttl=0.0)
+        await c.get_api_key("openai")
+        await asyncio.sleep(0.02)
+        sender.error = {"kind": "not_found", "message": "no key"}
+        assert c.sync_api_key("openai") == "old"
+        await wait_until(lambda: c.sync_api_key("openai") == "")
+
+    async def test_a_host_that_is_away_takes_no_key_back(self):
+        sender = _FakeSender(responses={"get_api_key": {"key": "old"}})
+        c = IdentityCache(sender, key_ttl=0.0)
+        await c.get_api_key("openai")
+        await asyncio.sleep(0.02)
+        sender.responses.clear()  # A request without an answer fails.
+        c.sync_api_key("openai")
+        await wait_until(lambda: len(sender.calls) == 2)
+        await asyncio.sleep(0.02)
+        assert c.sync_api_key("openai") == "old"
 
 
 # ── prefetch_for_provider ────────────────────────────────────────

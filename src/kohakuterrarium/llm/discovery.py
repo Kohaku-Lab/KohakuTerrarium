@@ -18,11 +18,11 @@ from kohakuterrarium.llm.codex.auth import valid_subscription_tokens
 from kohakuterrarium.llm.codex.claims import account_id_from_id_token
 from kohakuterrarium.llm.codex.effort import CODEX_CLIENT_MODES
 from kohakuterrarium.llm.codex.image.budget import CODEX_BASE_URL
+from kohakuterrarium.llm.endpoint import is_local_endpoint
 from kohakuterrarium.llm.grok.auth import GrokTokens
 from kohakuterrarium.llm.model_registry import (
     _BACKGROUND_TASKS,
     _swallow_task_error,
-    is_local_endpoint,
     load_index,
     lookup,
 )

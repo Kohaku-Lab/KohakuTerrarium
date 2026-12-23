@@ -1,0 +1,77 @@
+"""A host with two workers on real links, one of which can go away and come back."""
+
+from contextlib import asynccontextmanager
+
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters import (
+    TerrariumBroadcastAdapter,
+    TerrariumGroupAdapter,
+    TerrariumGroupHostAdapter,
+    TerrariumNodeAdapter,
+    TerrariumOutputWireAdapter,
+    TerrariumRuntimeAdapter,
+)
+from kohakuterrarium.studio.node import operations
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from tests.helpers.lab_sockets import Wire, join, laboratory
+from tests.helpers.waiting import wait_until
+
+
+@asynccontextmanager
+async def two_workers(beat: float = 5.0):
+    """A service with an engine on ``w1``, whose line can be cut, and on ``w2``."""
+    async with laboratory("w2", beat=beat) as (host, w2), Wire(host) as wire:
+        w1 = await join(host, "w1", over=wire)
+        coordination = Terrarium()
+        service = MultiNodeTerrariumService(host=host, coordination_engine=coordination)
+        TerrariumBroadcastAdapter(coordination, host)
+        relay = TerrariumOutputWireAdapter(coordination, host)
+        relay.set_name_cache(service._creature_name_cache)
+        relay.set_cluster_members(lambda one: service._record.team_of(service, one))
+        relay.set_is_away(service._record.is_away)
+        operations.load()
+        TerrariumGroupHostAdapter(service.group, host)
+        engines, links = {}, []
+        for node in (w1, w2):
+            engine = engines[node.client_id] = Terrarium()
+            TerrariumRuntimeAdapter(engine, node)
+            TerrariumBroadcastAdapter(engine, node)
+            TerrariumOutputWireAdapter(engine, node)
+            TerrariumNodeAdapter(engine, node)
+            TerrariumGroupAdapter(engine, node)
+            service.add_remote(node.client_id)
+
+        async def leave():
+            links.append(w1.link)
+            wire.cut_at_worker()
+            service.drop_remote("w1")
+
+        async def come_back():
+            wire.repair()
+            await wait_until(lambda: w1.link not in (0, links[-1]), timeout=10)
+            service.add_remote("w1")
+
+        service.leave, service.come_back, service.w2 = leave, come_back, w2
+        service.wire = wire
+        try:
+            yield service, engines, w1, w2
+        finally:
+            await w1.stop()
+            for engine in (*engines.values(), coordination):
+                await engine.shutdown()
+
+
+async def team_of_two(service, engines):
+    """``a`` on ``w1`` hears ``b`` on ``w2`` on the channel news."""
+    a = await service.add_creature(AgentConfig(name="a"), on_node="w1")
+    b = await service.add_creature(AgentConfig(name="b"), on_node="w2")
+    await service.connect(b.creature_id, a.creature_id, channel="news")
+    return engines["w1"].get_creature(a.creature_id), engines["w2"].get_creature(
+        b.creature_id
+    )
+
+
+def read_by(creature):
+    """All that the creature's model was given."""
+    return str(creature.agent.controller.conversation.to_messages())

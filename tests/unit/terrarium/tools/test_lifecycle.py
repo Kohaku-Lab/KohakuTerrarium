@@ -1,5 +1,7 @@
 """Remove, start, stop, pause, resume and kill on a live engine."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from kohakuterrarium.terrarium.tools import lifecycle
@@ -85,13 +87,13 @@ async def test_an_unknown_action_is_answered_with_the_known_ones(engine, action)
     assert engine.get_creature("kid").is_running
 
 
-async def test_a_cluster_member_says_where_an_unknown_creature_may_be(engine):
+async def test_without_the_host_an_unknown_creature_may_be_elsewhere(engine):
     _, alone = await _control(engine, "root", "stop", "bravo")
     assert "'bravo' is not a creature in caller 'root'" in alone
-    engine._broadcast_adapter = object()
+    engine._broadcast_adapter = SimpleNamespace(links_of=lambda _graph: {"w2": {"x"}})
     _, member = await _control(engine, "root", "stop", "bravo")
     assert member.startswith(alone)
-    assert "another worker" in member and "another worker" not in alone
+    assert "other machines cannot be reached" in member
 
 
 async def test_an_engine_failure_is_the_tools_error(engine, monkeypatch):

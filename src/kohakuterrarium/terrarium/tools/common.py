@@ -12,10 +12,12 @@ from kohakuterrarium.terrarium.graph.identity import TargetNotFoundError
 from kohakuterrarium.terrarium.tools.context import (
     GroupContext,
     GroupToolError,
-    engine_is_in_cluster,
+    machine_links,
     resolve_group_context,
     resolve_group_target,
 )
+
+HOST_SILENT = "The host does not answer now, so other machines cannot be reached."
 
 
 def err(message: str) -> ToolResult:
@@ -66,10 +68,9 @@ def resolve_target_or_error(
         return resolve_group_target(gctx, identifier), None
     except GroupToolError as exc:
         elsewhere = (
-            " It may run on another worker, which the group tools do not reach: "
-            "ask the user."
+            f" {HOST_SILENT}"
             if isinstance(exc.__cause__, TargetNotFoundError)
-            and engine_is_in_cluster(gctx.engine)
+            and machine_links(gctx.engine, gctx.graph.graph_id)
             else ""
         )
         return None, err(f"{exc}{'.' if elsewhere else ''}{elsewhere}")

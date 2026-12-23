@@ -23,7 +23,7 @@ ROW_PREFIX = "team_note:"
 class TeamHost:
     """What the board asks the engine, and tells it.
 
-    ``agents`` are the members here, ``linked`` tells whether the graph goes on
+    ``agents`` are the members here that read team notes, ``linked`` tells whether the graph goes on
     on another machine, and ``changed`` is called after a change made here.
     """
 
@@ -61,7 +61,7 @@ class TeamBoard:
         return [record.to_row() for record in self._records.values()]
 
     def shared(self) -> bool:
-        """Whether more than one creature is in the graph."""
+        """Whether more than one creature of the graph reads the notes."""
         host = self.host
         return host is not None and (len(host.agents()) > 1 or host.linked())
 

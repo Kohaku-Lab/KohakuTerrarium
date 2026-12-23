@@ -229,7 +229,7 @@ Creature名称到状态 dict 的 map。
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-用目前 model/settings 重跑上一则 assistant 回应。Response：`{"status": "regenerating"}`。
+用目前 model/settings 重跑上一则 assistant 回应。新回应从旧回应开始的地方接续：提问、中途加入该回合的消息以及该回合较早的回应都会保留。可选 body 字段 `turn_index` 与 `target` 可指定较早的回合，规则相同，其后的回合不会进入新的 branch。Response：`{"status": "regenerating"}`。
 
 - 可选 body 字段 `on_busy`：`"reject"`（默认）或 `"clear"`，含义见下方编辑路由。
 
@@ -762,6 +762,11 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 带 `download=true` 时没有上限。
 响应带有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另带沙箱化的 `Content-Security-Policy`，
 限定范围时 HTML 以 `text/plain` 返回。
+
+- `conversation` 与 `speaker` 指出显示该文件的 session 和生物，文件便在该 session 所在的机器上
+  读取；那台机器没有连接时返回 `503`，code 为 `away`。
+- `Range` 与 `If-Range` 对本服务器和其他机器的文件都有效：返回 `206` 与所要的部分，文件没有该部分
+  时返回 `416`。对其他机器的文件一次要求多个范围时，返回整个文件。文件在传送途中改变时，响应会中断。
 
 ### `GET /api/files/space`
 

@@ -303,6 +303,13 @@ class TestMultinodeJourney:
                 ),
                 ScriptEntry(
                     response=(
+                        "[/group_send]\n@@to=bravo\n"
+                        "@@message=direct word to bravo\n[group_send/]"
+                    ),
+                    match="write to bravo directly",
+                ),
+                ScriptEntry(
+                    response=(
                         "[/group_channel]\n"
                         "@@action=add\n"
                         "@@name=privops\n"
@@ -2888,6 +2895,7 @@ async def _drive_journey(
     async with bugs.step("29c3 group_status / group_channel / group_wire via LLM"):
         for prompt in [
             "show graph status",
+            "write to bravo directly",
             "add a new channel called privops",
             "wire alpha to charlie directly",
         ]:
@@ -2903,8 +2911,39 @@ async def _drive_journey(
                     f"frames seen: {[f.get('type') for f in (frames or [])]}",
                 )
 
-    # === 29c3b. Worker-local group_remove_node target rejection ===
-    async with bugs.step("29c3b group_remove_node rejects a peer-worker target"):
+    # The group tools of alpha on w1 see bravo on w2 and write to it.
+    async with bugs.step("29c3a group_status and group_send cover both workers"):
+        store = w1.engine._session_stores.get(w1.engine.get_creature(a_id).graph_id)
+        reports = [
+            str(event.get("output") or event.get("result") or "")
+            for _agent, event in store.get_all_events()
+            if isinstance(event, dict)
+            and event.get("type") == "tool_result"
+            and event.get("name") == "group_status"
+        ]
+        bugs.check(
+            "group_status on w1 lists bravo with its machine",
+            any(b_id in one and ", on w2" in one for one in reports),
+            repr(reports)[:600],
+        )
+        read = ""
+        for _ in range(50):
+            read = str(
+                w2.engine.get_creature(b_id).agent.controller.conversation.to_messages()
+            )
+            if "[direct from" in read:
+                break
+            await asyncio.sleep(0.1)
+        bugs.check(
+            "group_send from w1 reaches bravo once",
+            read.count("] direct word to bravo") == 1,
+            read[-600:],
+        )
+
+    # === 29c3b. The host applies the rules to a peer worker's creature ===
+    async with bugs.step(
+        "29c3b group_remove_node keeps a privileged peer-worker creature"
+    ):
         cross_err_seen = False
         observed: list[dict] = []
 
@@ -2926,11 +2965,7 @@ async def _drive_journey(
                     continue
                 err_text = str(ev.get("error") or "")
                 rows.append({"name": ev.get("name"), "error": err_text[:200]})
-                if (
-                    "target 'bravo' is not a creature in caller" in err_text
-                    and a_id in err_text
-                    and creature.graph_id in err_text
-                ):
+                if "is privileged; only the user can remove it" in err_text:
                     seen = True
             return seen, rows
 
@@ -2970,9 +3005,9 @@ async def _drive_journey(
                 "",
             )
         bugs.check(
-            "group_remove_node rejects a target outside the worker graph",
+            "group_remove_node keeps a privileged creature of another worker",
             cross_err_seen,
-            "expected a graph-scoped rejection naming the caller and target; "
+            "expected the rule for privileged creatures; "
             f"group_remove_node tool_results={observed!r}",
         )
         bugs.check(

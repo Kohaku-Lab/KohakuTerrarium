@@ -207,6 +207,7 @@ describe("a session while its machine is away", () => {
     expect(Object.keys(chat.runningJobs)).toEqual(["j1"])
     expect(chat._jobTimer).not.toBeNull()
     expect(chat.awayMachine).toBe("")
+    expect(workForScope("default").busy).toBe(true)
     last().onclose(LOST)
     cluster.$patch(AWAY)
     await flush()
@@ -224,6 +225,11 @@ describe("a session while its machine is away", () => {
     // The saved history knows the call as open; it does not run here.
     chat._restoreRunningState("alice", { j1: { name: "bash", startedAt: 1 } })
     expect(chat.runningJobs).toEqual({})
+    // So does an answer that was under way when the machine left.
+    chat.processingByTab.alice = true
+    chat._publishWorkSnapshot("alice", true)
+    expect(chat.processingByTab.alice).toBe(false)
+    expect(workForScope("default").busy).toBe(false)
 
     // A connection that the server ends at once is no sign of the machine.
     refuse()

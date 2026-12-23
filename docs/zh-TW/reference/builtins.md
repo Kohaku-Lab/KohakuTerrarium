@@ -226,15 +226,17 @@ JSON 結果（在 10000 個字元處截斷）。指令碼以頁面的權限執�
 的每隻生物都有，會造成變更的那些用在自己的團隊上：自己、它生成的生物，以及它們再
 生成的生物。[特權節點](../concepts/glossary.md#privileged-node--特權節點)則用在整張
 圖上，其他特權節點除外。完整規則見
-[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。
+[特權節點](../concepts/multi-agent/privileged-node.md#誰可以做什麼)。其他機器上的成員
+也適用；離線的機器不會被變更。
 
 - **`send_channel`**：把訊息廣播到呼叫者已接線為 send 的頻道。
   參數：`channel`（必填）、`message`（必填）、`reply_to`、`metadata`。
 - **`group_send`**：繞過頻道，直接送訊息給一隻生物：呼叫者的創建者、自己的團隊或
-  特權節點。
+  特權節點，在其他機器上也可以。那台機器離線時訊息會等待（`held_for`）。
   參數：`to`（必填）、`message`（必填）。
 - **`group_status`**：成員（狀態、由誰生成、底下可以有多少）、頻道（監聽者、發送者、由誰
-  建立、是否關閉）、輸出接線、還能生成多少，以及可生成的生物。
+  建立、是否關閉）、輸出接線、還能生成多少，以及可生成的生物。列出所有機器上的
+  成員，以及機器從何時起離線。
   參數：`include_history`、`history_limit`、`include_spawnable`。
 - **`group_add_node`**：生成一隻生物作為呼叫者的孩子，可附上第一件任務。呼叫者底下
   不能有生物時沒有這個工具。設定檔中的 `group_spawn_child` 是同一個工具。

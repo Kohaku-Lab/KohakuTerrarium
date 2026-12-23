@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.api.app` factory."""
 
+import asyncio
 import logging
 import threading
 
@@ -207,7 +208,7 @@ class TestLifespan:
 
 
 class TestWatchMembership:
-    async def test_join_and_leave_update_the_service(self):
+    async def test_join_and_leave_update_the_service(self, monkeypatch):
 
         from kohakuterrarium.laboratory._internal.membership import (
             MembershipEvent,
@@ -224,6 +225,7 @@ class TestWatchMembership:
             async def subscribe(self):
                 for e in events:
                     yield e
+                    await asyncio.sleep(0)
 
         class _FakeHost:
             membership = _FakeMembership()
@@ -238,10 +240,23 @@ class TestWatchMembership:
             def drop_remote(self, node_id):
                 self.remotes.discard(node_id)
 
+        learned, left = [], []
+
+        async def learn(service, node_id):
+            assert node_id in service.remotes
+            learned.append(node_id)
+            try:
+                await asyncio.Event().wait()
+            finally:
+                left.append(node_id)
+
+        monkeypatch.setattr(app_mod, "learn_sessions", learn)
         svc = _FakeService()
         await app_mod._watch_membership(_FakeHost(), svc)
         # JOINED added both, LEFT/LOST dropped both → empty at the end.
         assert svc.remotes == set()
+        # What each runs was asked for, and no more once it left.
+        assert sorted(learned) == sorted(left) == ["worker-1", "worker-2"]
 
     async def test_join_then_cancelled_propagates(self):
         import asyncio

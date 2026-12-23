@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 
-from kohakuterrarium.cli.mcp.setup import add_setup_arguments, setup_cli
+from kohakuterrarium.cli.mcp.setup import setup_cli
 from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.management import manage
 from kohakuterrarium.mcp_server.migration import migrate
@@ -19,75 +19,6 @@ from kohakuterrarium.mcp_server.service import (
     status,
     stop,
 )
-
-
-def add_mcp_serve_subparser(subparsers):
-    parser = subparsers.add_parser(
-        "mcp-serve", help="Run KT tools as an authenticated remote MCP server"
-    )
-    commands = parser.add_subparsers(dest="mcp_serve_command", required=True)
-    for command in (
-        "setup",
-        "start",
-        "restart",
-        "stop",
-        "status",
-        "url",
-        "rotate",
-        "migrate",
-        "workspace",
-    ):
-        child = commands.add_parser(command)
-        if command == "workspace":
-            actions = child.add_subparsers(dest="workspace_command", required=True)
-            for operation in ("add", "list", "remove"):
-                action = actions.add_parser(operation)
-                action.add_argument("--home-dir", type=Path)
-                action.add_argument("--json", action="store_true")
-                if operation != "list":
-                    action.add_argument("name")
-                if operation == "add":
-                    action.add_argument("path", type=Path)
-                if operation == "remove":
-                    action.add_argument("--force", action="store_true")
-            continue
-        child.add_argument(
-            "--home-dir",
-            type=Path,
-            help="KT configuration environment (defaults to KT_CONFIG_DIR)",
-        )
-        if command == "migrate":
-            child.add_argument(
-                "--workspace",
-                type=Path,
-                required=True,
-                help="Stopped legacy workspace to import",
-            )
-            child.add_argument(
-                "--name", required=True, help="Registered workspace name"
-            )
-            child.add_argument("--legacy-state-dir", type=Path)
-        if command == "url":
-            child.add_argument(
-                "--configured",
-                action="store_true",
-                help="Show the saved URL for the next start",
-            )
-        if command != "url":
-            child.add_argument(
-                "--json",
-                action="store_true",
-                help="Print status JSON without credentials",
-            )
-        if command in {"start", "restart"}:
-            child.add_argument(
-                "--wait",
-                type=float,
-                default=30,
-                help="Seconds to wait for verified public readiness (1-120)",
-            )
-        if command == "setup":
-            add_setup_arguments(child)
 
 
 def _register_current_folder(store: EndpointStore) -> str | None:

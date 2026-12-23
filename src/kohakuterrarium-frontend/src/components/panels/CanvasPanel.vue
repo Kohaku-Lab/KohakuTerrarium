@@ -37,7 +37,7 @@
 
       <CanvasWidgetView v-else-if="viewerType === 'widget'" :store="chat" :canvas="canvas" :event-id="canvas.activeArtifact.content" />
       <InlineUiBlock v-else-if="viewerType === 'ktui'" :key="canvas.activeArtifact.id" :source="canvas.activeArtifact.content" fill @say="(text) => sayToChat(chat, text)" />
-      <ImageViewer v-else-if="viewerType === 'image'" :src="canvas.activeArtifact.content" :alt="canvas.activeArtifact.name" />
+      <ImageViewer v-else-if="viewerType === 'image'" :src="picture" :alt="canvas.activeArtifact.name" />
       <CodeViewer v-else-if="viewerType === 'code' || viewerType === 'svg' || viewerType === 'diagram'" :content="canvas.activeArtifact.content" :lang="canvas.activeArtifact.lang" />
       <MarkdownViewer v-else-if="viewerType === 'markdown'" :content="canvas.activeArtifact.content" />
       <AppFrame v-else-if="viewerType === 'html'" :key="canvas.activeArtifact.id" :html="canvas.activeArtifact.content" :title="canvas.activeArtifact.name" fill />
@@ -65,6 +65,8 @@ import { sayToChat } from "@/components/chat/widgets/ktui/sayMessage.js"
 import CodeViewer from "@/components/panels/canvas/CodeViewer.vue"
 import ImageViewer from "@/components/panels/canvas/ImageViewer.vue"
 import MarkdownViewer from "@/components/panels/canvas/MarkdownViewer.vue"
+import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
+import { inConversation } from "@/public/chat/mediaRefs"
 import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
 import { useSharedT } from "@/utils/i18n/sharedT"
@@ -74,6 +76,7 @@ const t = useSharedT()
 const canvas = useCanvasStore()
 const chat = useChatStore()
 
+const picture = computed(() => inConversation(canvas.activeArtifact?.content || "", { session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(canvas.activeArtifact?.tab || chat.activeTab, chat._rootSourceName) }))
 const viewerType = computed(() => canvas.activeArtifact?.type || "code")
 const lineCount = computed(() => {
   const c = canvas.activeArtifact?.content
@@ -103,7 +106,7 @@ function copyContent() {
   // round-trip cleanly through fetch().
   if (art.type === "image") {
     if (navigator.clipboard?.write && typeof window.ClipboardItem === "function") {
-      fetch(art.content)
+      fetch(picture.value)
         .then((r) => r.blob())
         .then((blob) => {
           const item = new ClipboardItem({ [blob.type || "image/png"]: blob })
@@ -139,7 +142,7 @@ function downloadContent() {
     // Image content is a URL (data: or remote). Anchor download keeps
     // bytes intact for both cases.
     const a = document.createElement("a")
-    a.href = art.content
+    a.href = picture.value
     a.download = name
     a.click()
     return

@@ -8,30 +8,24 @@ for every operation.
 
 from typing import Any
 
-from kohakuterrarium.modules.tool.base import (
-    BaseTool,
-    ExecutionMode,
-    ToolContext,
-    ToolResult,
-)
-from kohakuterrarium.terrarium.channels.channels import DRIVE_SERVICE_KEY
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.terrarium.drive.errors import DriveError
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveRecord
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
-from kohakuterrarium.terrarium.drive.tools.common import last_change
+from kohakuterrarium.terrarium.drive.tools.base import DriveTool, Where
+from kohakuterrarium.terrarium.drive.tools.common import (
+    DriveCall,
+    _drive_error_result,
+    _err,
+    _ok,
+    last_change,
+)
 from kohakuterrarium.terrarium.drive.tools.notice import (
     note_running_again,
     stopped_by_user,
 )
-from kohakuterrarium.terrarium.drive.tools.self_service import (
-    _drive_error_result,
-    _err,
-    _ok,
-)
 from kohakuterrarium.terrarium.tools.context import (
-    GroupContext,
     GroupToolError,
-    resolve_group_context,
     resolve_group_target,
 )
 
@@ -49,33 +43,7 @@ _ACTIONS = frozenset(
 )
 
 
-class _GroupDriveCall:
-    """Hold trusted graph context for one privileged Drive tool invocation."""
-
-    __slots__ = ("manager", "runtime", "gctx", "caller", "actor", "graph_id")
-
-    def __init__(self, manager: Any, runtime: Any, gctx: GroupContext) -> None:
-        self.manager = manager
-        self.runtime = runtime
-        self.gctx = gctx
-        self.caller = gctx.caller
-        self.actor = ActorRef("creature", gctx.caller.creature_id)
-        self.graph_id = gctx.caller.graph_id
-
-
-def _resolve_call(ctx: ToolContext | None) -> _GroupDriveCall:
-    """Resolve the privileged caller and its graph-scoped Drive manager."""
-    gctx = resolve_group_context(ctx, require_privileged=True)
-    runtime = ctx.environment.get(DRIVE_SERVICE_KEY) if ctx.environment else None
-    if runtime is None:
-        raise GroupToolError("the Drive runtime is not enabled on this terrarium")
-    manager = runtime.manager_for(gctx.caller.graph_id)
-    if manager is None:
-        raise GroupToolError("no Drive manager is available for this graph")
-    return _GroupDriveCall(manager, runtime, gctx)
-
-
-async def _summary(call: _GroupDriveCall, record: DriveRecord) -> dict[str, Any]:
+async def _summary(call: DriveCall, record: DriveRecord) -> dict[str, Any]:
     assignment = await call.manager.get_assignment(record.drive_id)
     availability = call.runtime.snapshot.availability_for(record)
     return {
@@ -104,18 +72,25 @@ async def _summary(call: _GroupDriveCall, record: DriveRecord) -> dict[str, Any]
     }
 
 
+def _assignee(call: DriveCall, name: str) -> str:
+    """The id of a creature that can get a Drive of this machine."""
+    target = resolve_group_target(call.gctx, name)
+    if target.graph_id != call.graph_id:
+        raise GroupToolError(
+            f"{target.name!r} runs on machine {target.machine!r} and this drive does "
+            "not; a drive goes only to a creature on its own machine"
+        )
+    return target.creature_id
+
+
 def _int_or_none(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-class GroupDriveTool(BaseTool):
+class GroupDriveTool(DriveTool):
     """Privileged graph-scoped Drive administration (single dispatch tool)."""
 
-    needs_context = True
-
-    @property
-    def execution_mode(self) -> ExecutionMode:
-        return ExecutionMode.DIRECT
+    require_privileged = True
 
     @property
     def tool_name(self) -> str:
@@ -147,24 +122,21 @@ class GroupDriveTool(BaseTool):
             "required": ["action"],
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
+    async def where(self, call: DriveCall, args: dict[str, Any]) -> Where:
         action = (args.get("action") or "").strip().lower()
-        if action not in _ACTIONS:
-            return _err(f"unknown action {action!r}; use one of {sorted(_ACTIONS)}")
+        assignee = str(args.get("assignee") or "").strip()
+        if action == "list":
+            return Where.EVERYWHERE
+        if action != "create" or not assignee:
+            return await super().where(call, args)
         try:
-            call = _resolve_call(context)
-        except GroupToolError as exc:
-            return _err(str(exc))
-        try:
-            return await self._dispatch(action, call, args)
-        except DriveError as exc:
-            return _drive_error_result(exc)
+            _assignee(call, assignee)
+        except GroupToolError:
+            return Where.ELSEWHERE
+        return Where.HERE
 
-    async def _dispatch(
-        self, action: str, call: _GroupDriveCall, args: dict[str, Any]
-    ) -> ToolResult:
+    async def _run(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
+        action = (args.get("action") or "").strip().lower()
         match action:
             case "create":
                 return await self._create(call, args)
@@ -180,10 +152,11 @@ class GroupDriveTool(BaseTool):
                 return await self._wake(call, args)
             case "retire":
                 return await self._retire(call, args)
-            case _:
+            case "replay":
                 return await self._replay(call, args)
+        return _err(f"unknown action {action!r}; use one of {sorted(_ACTIONS)}")
 
-    async def _create(self, call: _GroupDriveCall, args: dict[str, Any]) -> ToolResult:
+    async def _create(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         title = (args.get("title") or "").strip()
         if not title:
             return _err("'title' is required for create")
@@ -193,10 +166,7 @@ class GroupDriveTool(BaseTool):
         assignee_id = None
         raw_assignee = (args.get("assignee") or "").strip()
         if raw_assignee:
-            target = resolve_group_target(call.gctx, raw_assignee)
-            if target is None:
-                return _err(f"assignee {raw_assignee!r} is not in your graph")
-            assignee_id = target.creature_id
+            assignee_id = _assignee(call, raw_assignee)
         request = CreateDriveRequest(
             kind=(args.get("kind") or "generic").strip(),
             title=title,
@@ -219,13 +189,13 @@ class GroupDriveTool(BaseTool):
         )
         return _ok(await _summary(call, record))
 
-    async def _list(self, call: _GroupDriveCall, args: dict[str, Any]) -> ToolResult:
+    async def _list(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         records = await call.manager.list_drives(DriveQuery(graph_id=call.graph_id))
         summaries = [await _summary(call, r) for r in records]
         return _ok({"drives": summaries, "count": len(summaries)})
 
     async def _require_in_graph(
-        self, call: _GroupDriveCall, drive_id: str
+        self, call: DriveCall, drive_id: str
     ) -> ToolResult | None:
         """Require a Drive to belong to the privileged caller's graph."""
         records = await call.manager.list_drives(DriveQuery(graph_id=call.graph_id))
@@ -233,7 +203,7 @@ class GroupDriveTool(BaseTool):
             return _err(f"drive {drive_id!r} is not in your graph")
         return None
 
-    async def _assign(self, call: _GroupDriveCall, args: dict[str, Any]) -> ToolResult:
+    async def _assign(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id, rev, err = self._id_and_rev(args)
         if err is not None:
             return err
@@ -243,12 +213,9 @@ class GroupDriveTool(BaseTool):
         raw_assignee = (args.get("assignee") or "").strip()
         if not raw_assignee:
             return _err("'assignee' is required for assign")
-        target = resolve_group_target(call.gctx, raw_assignee)
-        if target is None:
-            return _err(f"assignee {raw_assignee!r} is not in your graph")
         record = await call.manager.assign(
             drive_id,
-            target.creature_id,
+            _assignee(call, raw_assignee),
             call.graph_id,
             expected_revision=rev,
             actor=call.actor,
@@ -256,9 +223,7 @@ class GroupDriveTool(BaseTool):
         )
         return _ok(await _summary(call, record))
 
-    async def _unassign(
-        self, call: _GroupDriveCall, args: dict[str, Any]
-    ) -> ToolResult:
+    async def _unassign(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id, rev, err = self._id_and_rev(args)
         if err is not None:
             return err
@@ -271,7 +236,7 @@ class GroupDriveTool(BaseTool):
         return _ok(await _summary(call, record))
 
     async def _transfer_owner(
-        self, call: _GroupDriveCall, args: dict[str, Any]
+        self, call: DriveCall, args: dict[str, Any]
     ) -> ToolResult:
         drive_id, rev, err = self._id_and_rev(args)
         if err is not None:
@@ -295,7 +260,7 @@ class GroupDriveTool(BaseTool):
         )
         return _ok(await _summary(call, record))
 
-    async def _wake(self, call: _GroupDriveCall, args: dict[str, Any]) -> ToolResult:
+    async def _wake(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id = (args.get("drive_id") or "").strip()
         if not drive_id:
             return _err("'drive_id' is required")
@@ -313,7 +278,7 @@ class GroupDriveTool(BaseTool):
         summary["notice"] = await note_running_again(call.caller, record, stopped)
         return _ok(summary)
 
-    async def _retire(self, call: _GroupDriveCall, args: dict[str, Any]) -> ToolResult:
+    async def _retire(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id, rev, err = self._id_and_rev(args)
         if err is not None:
             return err
@@ -325,7 +290,7 @@ class GroupDriveTool(BaseTool):
         )
         return _ok(await _summary(call, record))
 
-    async def _replay(self, call: _GroupDriveCall, args: dict[str, Any]) -> ToolResult:
+    async def _replay(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id = (args.get("drive_id") or "").strip()
         delivery_id = (args.get("delivery_id") or "").strip()
         if not drive_id or not delivery_id:

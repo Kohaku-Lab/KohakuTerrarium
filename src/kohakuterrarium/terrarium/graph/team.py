@@ -4,7 +4,7 @@ import weakref
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.environment import Environment
-from kohakuterrarium.core.memory.team.board import TeamHost
+from kohakuterrarium.core.memory.team.board import TeamHost, team_of
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -45,7 +45,7 @@ def connect_team(env: Environment, engine: "Terrarium") -> None:
             way.changed(graph_id)
 
     env.team_notes.host = TeamHost(
-        agents=lambda: [creature.agent for creature in members()],
+        agents=lambda: [c.agent for c in members() if team_of(c.agent) is not None],
         linked=linked,
         changed=changed,
     )

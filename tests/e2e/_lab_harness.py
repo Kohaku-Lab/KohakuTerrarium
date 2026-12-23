@@ -9,7 +9,7 @@ This boots the **actual** ``kt serve --mode lab-host`` stack and **actual**
   on an ephemeral port). HTTP + WebSocket are served on a real socket.
 * :class:`RealLabWorker` replicates ``cli/lab_client.py::_run_worker``
   verbatim — a real :class:`ClientConnector` over a real
-  :class:`WebSocketTransport`, the full ten-adapter stack, a real
+  :class:`WebSocketTransport`, the full adapter stack, a real
   :class:`Terrarium` engine, :class:`WorkerSessionAttacher`, and
   :class:`IdentityCache`.  Shares the test's event loop — fast, but
   cannot exhibit cross-process timing / concurrency bugs.
@@ -63,6 +63,7 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumGroupAdapter,
     TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
@@ -304,7 +305,7 @@ class RealLabWorker:
         register_api_key_resolver(identity_cache.sync_api_key)
         self._registered_resolver = True
 
-        # The full ten-adapter stack — verbatim from _run_worker.
+        # The full adapter stack — verbatim from _run_worker.
         TerrariumRuntimeAdapter(
             self.engine,
             self.client,
@@ -316,6 +317,7 @@ class RealLabWorker:
         TerrariumBroadcastAdapter(self.engine, self.client)
         TerrariumOutputWireAdapter(self.engine, self.client)
         TeamNotesLink(self.engine, self.client)
+        TerrariumGroupAdapter(self.engine, self.client)
         files_adapter = TerrariumFilesAdapter(self.engine, self.client)
         StudioDeployAdapter(self.engine, self.client, files_adapter=files_adapter)
         TerrariumSessionAdapter(self.engine, self.client)

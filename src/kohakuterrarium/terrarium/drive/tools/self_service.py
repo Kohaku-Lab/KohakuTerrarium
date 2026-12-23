@@ -7,7 +7,7 @@ model while structured payloads remain available in :class:`ToolResult` metadata
 
 from typing import Any
 
-from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
+from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
 from kohakuterrarium.terrarium.drive.errors import (
     DriveError,
     DrivePermissionError,
@@ -19,9 +19,9 @@ from kohakuterrarium.terrarium.drive.requests import (
     DrivePatch,
     DriveQuery,
 )
+from kohakuterrarium.terrarium.drive.tools.base import DriveTool, Where
 from kohakuterrarium.terrarium.drive.tools.common import (
-    _BaseDriveTool,
-    _DriveCall,
+    DriveCall,
     _drive_error_result,
     _err,
     _ok,
@@ -47,7 +47,7 @@ _TRANSITION_TARGETS = frozenset(
 )
 
 
-class DriveCreateTool(_BaseDriveTool):
+class DriveCreateTool(DriveTool):
     """Create a caller-owned, caller-scoped Drive of an enabled kind."""
 
     @property
@@ -142,12 +142,7 @@ class DriveCreateTool(_BaseDriveTool):
             "required": ["title"],
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
-        call, err = await self._resolve_or_error(context)
-        if err is not None:
-            return err
+    async def _run(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         title = (args.get("title") or "").strip()
         if not title:
             return _err("'title' is required")
@@ -193,7 +188,7 @@ class DriveCreateTool(_BaseDriveTool):
         return _ok(await _summary_with_actions(call, record))
 
 
-class DriveStatusTool(_BaseDriveTool):
+class DriveStatusTool(DriveTool):
     """List the Drives of the caller and its team, or get one by id."""
 
     @property
@@ -210,12 +205,12 @@ class DriveStatusTool(_BaseDriveTool):
             "properties": {"drive_id": {"type": "string"}},
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
-        call, err = await self._resolve_or_error(context)
-        if err is not None:
-            return err
+    async def where(self, call: DriveCall, args: dict[str, Any]) -> Where:
+        if not (args.get("drive_id") or "").strip():
+            return Where.EVERYWHERE
+        return await super().where(call, args)
+
+    async def _run(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id = (args.get("drive_id") or "").strip()
         if drive_id:
             record = await call.manager.get_drive(drive_id)
@@ -230,7 +225,7 @@ class DriveStatusTool(_BaseDriveTool):
         return _ok({"drives": summaries, "count": len(summaries)})
 
 
-class DriveUpdateTool(_BaseDriveTool):
+class DriveUpdateTool(DriveTool):
     """Update a caller-owned Drive under optimistic concurrency."""
 
     @property
@@ -255,12 +250,7 @@ class DriveUpdateTool(_BaseDriveTool):
             "required": ["drive_id", "expected_revision"],
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
-        call, err = await self._resolve_or_error(context)
-        if err is not None:
-            return err
+    async def _run(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id = (args.get("drive_id") or "").strip()
         expected_revision = args.get("expected_revision")
         if (
@@ -296,7 +286,7 @@ class DriveUpdateTool(_BaseDriveTool):
         return _ok(await _summary_with_actions(call, record))
 
 
-class DriveReportTool(_BaseDriveTool):
+class DriveReportTool(DriveTool):
     """Append progress/evidence to an owned or assigned Drive."""
 
     @property
@@ -319,12 +309,7 @@ class DriveReportTool(_BaseDriveTool):
             "required": ["drive_id", "summary"],
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
-        call, err = await self._resolve_or_error(context)
-        if err is not None:
-            return err
+    async def _run(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id = (args.get("drive_id") or "").strip()
         summary = args.get("summary")
         if not drive_id or not isinstance(summary, str):
@@ -346,7 +331,7 @@ class DriveReportTool(_BaseDriveTool):
         return _ok({"progress_id": progress.progress_id, "drive_id": drive_id})
 
 
-class DriveTransitionTool(_BaseDriveTool):
+class DriveTransitionTool(DriveTool):
     """Drive a control transition, or propose a terminal one for verification."""
 
     @property
@@ -403,12 +388,7 @@ class DriveTransitionTool(_BaseDriveTool):
             "required": ["drive_id", "status"],
         }
 
-    async def _execute(
-        self, args: dict[str, Any], context: ToolContext | None = None
-    ) -> ToolResult:
-        call, err = await self._resolve_or_error(context)
-        if err is not None:
-            return err
+    async def _run(self, call: DriveCall, args: dict[str, Any]) -> ToolResult:
         drive_id = (args.get("drive_id") or "").strip()
         status_raw = (args.get("status") or "").strip().lower()
         if not drive_id or not status_raw:
@@ -464,7 +444,7 @@ class DriveTransitionTool(_BaseDriveTool):
 
     async def _propose(
         self,
-        call: _DriveCall,
+        call: DriveCall,
         drive_id: str,
         target: DriveStatus,
         args: dict[str, Any],

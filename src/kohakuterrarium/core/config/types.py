@@ -116,9 +116,10 @@ class SubAgentConfigItem:
     config_name: str | None = (
         None  # Selects among configuration objects exposed by a custom module.
     )
+    # None in these three means the entry does not say.
     description: str | None = None
-    tools: list[str] = field(default_factory=list)
-    can_modify: bool = False
+    tools: list[str] | None = None
+    can_modify: bool | None = None
     interactive: bool = False  # Accepted with a warning; has no effect.
     options: dict[str, Any] = field(default_factory=dict)
 

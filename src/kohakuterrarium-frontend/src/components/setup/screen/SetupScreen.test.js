@@ -26,6 +26,8 @@ vi.mock("@/utils/setupApi", () => ({
     for (const event of wire.scripts.shift() || []) yield await event
   },
 }))
+const accept = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock("@/stores/audit", () => ({ useAuditStore: () => ({ accept }) }))
 vi.mock("../sessions", () => ({
   openFirstSession: sessions.first,
   openTutorial: sessions.lessons,
@@ -93,6 +95,15 @@ describe("SetupScreen", () => {
     expect(at(screen, "setup-approvals").exists()).toBe(false)
     await click(screen, "setup-start-own")
     expect(sessions.first).toHaveBeenCalledWith("own")
+    expect(accept.mock.calls).toEqual([["approvals.off"]])
+  })
+
+  it("does not report the recommended package as something newly opened", async () => {
+    const answered = { ...ownerView().approvals, answered: true }
+    const screen = await open(ownerView({ connected: true, model: "m/x", approvals: answered }))
+    await click(screen, "setup-start-ready")
+    expect(sessions.first).toHaveBeenCalledWith("ready")
+    expect(accept.mock.calls).toEqual([["packages.full_access"]])
   })
 
   it("shows the request it is about to send while the answer is awaited", async () => {

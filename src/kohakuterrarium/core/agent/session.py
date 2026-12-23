@@ -102,7 +102,7 @@ class AgentSessionMixin:
         model = (
             getattr(self.llm, "model", "")
             or getattr(getattr(self.llm, "config", None), "model", "")
-            or "(no model - backend)"
+            or "(no model)"
         )
         max_context, compact_at = context_window(self)
         # ``llm_name`` carries the canonical ``provider/name[@variations]``

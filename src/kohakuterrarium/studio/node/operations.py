@@ -18,6 +18,7 @@ from kohakuterrarium.studio.node.sessions import (
     start,
     stopping,
 )
+from kohakuterrarium.terrarium.multi_node.group import node as group_parts
 
 _MODULES: tuple[ModuleType, ...] = (
     audit,
@@ -38,6 +39,7 @@ _MODULES: tuple[ModuleType, ...] = (
     recipe,
     stopping,
     runtime,
+    group_parts,
 )
 
 

@@ -45,15 +45,18 @@ export async function readWorkspaceText(scope, path, { signal } = {}) {
   }
 }
 
-/** Read a file's bytes as a Blob typed `type`, or with the server's type. */
-export async function readWorkspaceBlob(scope, path, { signal, type = "" } = {}) {
-  const params = query(scope, path)
+async function readBlob(params, { signal, type = "" } = {}) {
   try {
     const { data } = await api.get("/files/raw", { params, signal, responseType: "blob" })
     return type ? new Blob([data], { type }) : data
   } catch (error) {
     throw await toFileError(error)
   }
+}
+
+/** Read a file's bytes as a Blob typed `type`, or with the server's type. */
+export async function readWorkspaceBlob(scope, path, options = {}) {
+  return readBlob(query(scope, path), options)
 }
 
 /** The bytes of a file to keep, of any size. */
@@ -66,11 +69,23 @@ export async function downloadWorkspaceFile(scope, path) {
   }
 }
 
-/** Read an image as a Blob; a file of any other type is refused. */
-export async function readWorkspaceImage(scope, path, options = {}) {
-  const blob = await readWorkspaceBlob(scope, path, options)
+function onlyImage(blob) {
   if (!IMAGE_TYPES.test(blob.type)) throw new WorkspaceFileError("not_image")
   return blob
+}
+
+/** Read an image as a Blob; a file of any other type is refused. */
+export async function readWorkspaceImage(scope, path, options = {}) {
+  return onlyImage(await readWorkspaceBlob(scope, path, options))
+}
+
+/** Read an image the creature saw anywhere on its machine (`file://` in the history). */
+export async function readSeenImage(scope, path, options = {}) {
+  const conversation = scope?.session && {
+    conversation: scope.session,
+    speaker: scope.creature || "",
+  }
+  return onlyImage(await readBlob({ path, ...conversation }, options))
 }
 
 /**
@@ -97,6 +112,7 @@ const MESSAGE_KEYS = {
   binary: "chat.file.binary",
   not_image: "chat.file.notImage",
   remote: "chat.file.remote",
+  away: "chat.file.away",
   not_running: "chat.file.notRunning",
   invalid: "chat.file.invalid",
 }

@@ -232,7 +232,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-用目前 model/settings 重跑上一則 assistant 回應。Response：`{"status": "regenerating"}`。
+用目前 model/settings 重跑上一則 assistant 回應。新回應從舊回應開始的地方接續：提問、中途加入該回合的訊息以及該回合較早的回應都會保留。可選 body 欄位 `turn_index` 與 `target` 可指定較早的回合，規則相同，其後的回合不會進入新的 branch。Response：`{"status": "regenerating"}`。
 
 ### `POST /api/agents/{agent_id}/messages/{msg_idx}/edit`
 
@@ -760,6 +760,11 @@ Response：`{"current": {...}, "parent": str|null, "roots": [...], "directories"
 帶 `download=true` 時沒有上限。
 回應帶有 `X-Content-Type-Options: nosniff`；HTML、SVG、XML 另帶沙箱化的 `Content-Security-Policy`，
 限定範圍時 HTML 以 `text/plain` 傳回。
+
+- `conversation` 與 `speaker` 指出顯示該檔案的 session 和生物，檔案便在該 session 所在的機器上
+  讀取；那台機器沒有連線時傳回 `503`，code 為 `away`。
+- `Range` 與 `If-Range` 對本伺服器和其他機器的檔案都有效：傳回 `206` 與所要的部分，檔案沒有該部分
+  時傳回 `416`。對其他機器的檔案一次要求多個範圍時，傳回整個檔案。檔案在傳送途中改變時，回應會中斷。
 
 ### `GET /api/files/space`
 

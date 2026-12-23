@@ -28,8 +28,8 @@ from kohakuterrarium.builtins.ktui.remote_frames import FrameDispatch
 from kohakuterrarium.builtins.ktui.remote_proxies import (
     RemoteCreature,
     RemoteEngine,
-    server_token,
 )
+from kohakuterrarium.builtins.ktui.servers import server_token
 from kohakuterrarium.core.conversation.continuation import normalize_branch_view
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
 from kohakuterrarium.utils.logging import get_logger

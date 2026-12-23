@@ -6,6 +6,7 @@ from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.terrarium.creature.host import Creature
 
 
 def _recipe(tmp_path, creature_dir):
@@ -142,3 +143,40 @@ def test_persist_session_name_tolerates_missing_and_read_only_stores():
     service.engine._session_stores["g"] = readonly
     lifecycle.persist_session_name(service, "g", "x")
     assert readonly.meta == {}
+
+
+async def test_a_session_that_is_being_brought_back_is_listed_by_its_name(
+    tmp_path, scripted, creature_dir, monkeypatch
+):
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    try:
+        started = await lifecycle.start_creature(
+            service, config_path=str(creature_dir), name="scout"
+        )
+        lifecycle.rename_session(service, started.session_id, "Night run")
+        path = engine._session_stores[started.session_id].path
+    finally:
+        await engine.shutdown()
+
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    service.set_runtime_graph_meta_lookup(lambda sid: meta_for(service).get(sid, {}))
+    seen = []
+    start = Creature.start
+
+    async def looked_at(self):
+        await start(self)
+        seen.append(lifecycle.list_sessions(service)[0].name)
+        seen.append(lifecycle.get_session(service, self.graph_id).name)
+        graph = (await service.runtime_graph_snapshot())["graphs"][0]
+        seen.append(graph["name"])
+
+    monkeypatch.setattr(Creature, "start", looked_at)
+    try:
+        await resume_session(service, path)
+    finally:
+        await engine.shutdown()
+    assert seen[:2] == ["Night run", "Night run"]
+    assert not seen[2].startswith("graph_")

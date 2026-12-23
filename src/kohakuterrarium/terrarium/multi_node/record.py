@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.terrarium.multi_node.service import (
         MultiNodeTerrariumService,
     )
+    from kohakuterrarium.terrarium.service.dto import CreatureInfo
 
 # Two worker graphs that are one team, and a channel one worker hears of another.
 Link = frozenset[tuple[str, str]]
@@ -43,6 +44,8 @@ class HostRecord:
     left: dict[str, float] = field(default_factory=dict)
     # What the absent workers' creatures are called: name -> (graph, worker, creature).
     names: dict[str, set[tuple[str, str, str]]] = field(default_factory=dict)
+    # Worker -> its creatures as it listed them last.
+    creatures: dict[str, tuple["CreatureInfo", ...]] = field(default_factory=dict)
     # Connected workers that said what they run since they joined.
     listed: set[str] = field(default_factory=set)
     resumed: dict[str, Resumed] = field(default_factory=dict)
@@ -133,6 +136,17 @@ class HostRecord:
             graph in graph_ids and self.away.get(creature) == (node, graph)
             for graph, node, creature in self.names.get(name, ())
         )
+
+    def place_away(
+        self, name: str, graph_ids: Collection[str]
+    ) -> tuple[str, str] | None:
+        """Graph and absent worker of the one creature with that name or id."""
+        held = {(graph, node) for graph, node, _creature in self.names.get(name, ())}
+        if name in self.away:
+            node, graph = self.away[name]
+            held.add((graph, node))
+        here = {one for one in held if one[0] in graph_ids and one[0] in self.away}
+        return here.pop() if len(here) == 1 else None
 
     def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
         """The graphs of one team, those of absent workers included."""

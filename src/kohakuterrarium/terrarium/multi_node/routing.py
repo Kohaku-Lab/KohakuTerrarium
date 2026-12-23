@@ -233,6 +233,7 @@ async def list_creatures_fanout(
                 merged_cache[key] = retained
             else:
                 merged_cache.pop(key, None)
+        record.creatures[node_id] = tuple(resp)
         for c in resp:
             unsettled = is_being_resumed(service, c.graph_id)
             if record.is_elsewhere(c.graph_id, node_id):

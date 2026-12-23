@@ -12,10 +12,10 @@
     <TouchHeader v-if="isCompact && isV2" :root="alone" :title="tab.config_name || ''" @back="back" />
     <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-name="sessionName" :title="tab.config_name || ''" />
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
-      <span :class="loading ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
-      <div>{{ t(loading ? "touch.session.loading" : "touch.session.gone") }}</div>
-      <button v-if="!loading && savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
-      <button v-else-if="!loading" class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
+      <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
+      <div>{{ t(waits ? "touch.session.loading" : "touch.session.gone") }}</div>
+      <button v-if="!waits && savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
+      <button v-else-if="!waits" class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
     </div>
   </div>
 </template>
@@ -106,6 +106,8 @@ provideCodePin((block) => useCanvasStore(target.value).pinBlock(block))
 
 const loadedInstance = ref(null)
 const loading = ref(true)
+/** It is being loaded, or the tutorial has stopped it to bring it back. */
+const waits = computed(() => loading.value || Boolean(followed.value?.returning && followed.value.id === target.value))
 const gone = ref(false)
 const confirmStop = ref(false)
 let refreshTimer = null

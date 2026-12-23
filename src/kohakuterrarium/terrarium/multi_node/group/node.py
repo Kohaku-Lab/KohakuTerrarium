@@ -1,0 +1,131 @@
+"""What the host asks of the machines for the group tools of a graph on several."""
+
+from dataclasses import dataclass
+from typing import Any
+
+from kohakuterrarium.laboratory.delivery.seen import SeenMessages
+from kohakuterrarium.terrarium.drive.tools.common import DriveCall
+from kohakuterrarium.terrarium.drive.tools.registration import DRIVE_TOOLS
+from kohakuterrarium.terrarium.graph.part import graph_part
+from kohakuterrarium.terrarium.multi_node.group.joined import joined_context
+from kohakuterrarium.terrarium.service.node.registry import node_op
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.tools.changes import ChangeRefused, LocalChanges
+from kohakuterrarium.terrarium.tools.deliver import deliver_direct
+
+PART = "group.part"
+DELIVER = "group.deliver"
+CHANGE = "group.change"
+DRIVES = "group.drives"
+
+_CHANGES = frozenset(
+    {
+        "control",
+        "create_channel",
+        "delete_channel",
+        "remove",
+        "unwire",
+        "unwire_output",
+        "update_channel",
+        "wire",
+        "wire_output",
+    }
+)
+
+_seen = SeenMessages()
+
+
+@dataclass(frozen=True)
+class RemoteSender:
+    """The creature of another machine a message comes from."""
+
+    name: str
+    is_guest: bool = False
+
+
+@node_op(PART)
+async def part(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str | None = None,
+    graph_id: str | None = None,
+) -> dict[str, Any] | None:
+    """This machine's part of a graph, or of the graph a creature is in."""
+    engine = service.engine
+    if creature_id is not None:
+        graph_id = engine._topology.creature_to_graph.get(creature_id)
+    graph = engine._topology.graphs.get(graph_id or "")
+    return graph_part(engine, graph) if graph is not None else None
+
+
+@node_op(DELIVER)
+async def deliver(
+    service: LocalTerrariumService,
+    *,
+    creature_id: str,
+    sender: str,
+    from_guest: bool,
+    message: Any,
+    message_id: str,
+    kind: str = "group_send",
+) -> str:
+    """Give a message of a group tool to a creature here; why not, or empty.
+
+    One that is sent again counts once.
+    """
+    key = (creature_id, message_id)
+    if key in _seen:
+        return ""
+    target = service.engine.get_creature(creature_id)
+    if not target.is_running:
+        return f"target {target.name!r} is not running"
+    with _seen.taking(key):
+        source = RemoteSender(sender, from_guest)
+        deliver_direct(source, target, message, kind, other_machine=True)
+    return ""
+
+
+@node_op(CHANGE)
+async def change(
+    service: LocalTerrariumService, *, change: str, args: dict[str, Any]
+) -> dict[str, Any]:
+    """Do one step of a change that the host allowed."""
+    if change not in _CHANGES:
+        raise ChangeRefused(f"this machine does not know the change {change!r}")
+    return await getattr(LocalChanges(service.engine), change)(**args)
+
+
+@node_op(DRIVES)
+async def drives(
+    service: LocalTerrariumService,
+    *,
+    tool: str,
+    args: dict[str, Any],
+    caller_id: str,
+    graph_id: str,
+    parts: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    """Use a Drive tool here for a creature of another machine of the graph.
+
+    ``parts`` is the whole graph as the host knows it. None when the Drive that
+    ``args`` name is not here.
+    """
+    gctx = joined_context(parts, caller_id)
+    runtime = service.engine._drive_runtime
+    manager = runtime.manager_for(graph_id) if runtime is not None else None
+    if gctx is None or manager is None:
+        return None
+    gctx.caller.graph_id = graph_id
+    call = DriveCall(manager, runtime, gctx)
+    result = await DRIVE_TOOLS[tool].run_for(call, args)
+    if result is None:
+        return None
+    return {
+        "output": result.output,
+        "error": result.error,
+        "metadata": result.metadata,
+        "cards": gctx.caller.cards,
+    }
+
+
+__all__ = ["CHANGE", "DELIVER", "DRIVES", "PART", "RemoteSender"]

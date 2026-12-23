@@ -1,0 +1,227 @@
+"""Options of the commands for several machines."""
+
+import argparse
+
+
+def _worker_options(parser: argparse.ArgumentParser) -> None:
+    """Register Lab worker options on a parser."""
+    # Connection fields remain optional here because environment or YAML layers
+    # may supply them; validation runs after those layers are merged.
+    parser.add_argument(
+        "--host",
+        default="",
+        help="lab-host WebSocket URL, e.g. ws://127.0.0.1:8100",
+    )
+    parser.add_argument(
+        "--token",
+        default="",
+        help="shared token (must match the lab-host's --lab-token)",
+    )
+    parser.add_argument(
+        "--name",
+        default="",
+        help="this worker's client name (must be unique on the host)",
+    )
+    parser.add_argument(
+        "--log-level",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        default="INFO",
+    )
+    parser.add_argument(
+        "--heartbeat-interval",
+        type=float,
+        default=5.0,
+        help="seconds between heartbeats (default 5.0)",
+    )
+    parser.add_argument(
+        "--home-dir",
+        default="",
+        help=(
+            "the worker's config home (api keys, OAuth tokens, LLM "
+            "profiles, MCP servers, sessions). Sets KT_CONFIG_DIR for "
+            "this worker process. Default: ~/.kohakuterrarium. Use "
+            "this to give a worker its OWN set of provider credentials "
+            "(important for Codex / OAuth which are process-scoped)."
+        ),
+    )
+    parser.add_argument(
+        "--session-dir",
+        default="",
+        help=("override where session files live; defaults to " "<home-dir>/sessions"),
+    )
+
+
+def add_lab_client_subparser(subparsers) -> None:
+    parser = subparsers.add_parser(
+        "lab-client",
+        help="Run as a Lab worker (foreground process)",
+    )
+    _worker_options(parser)
+
+
+def add_host_alias(subparsers) -> None:
+    """Register ``kt host`` as an alias for the lab-host serve flow.
+
+    Adds the most common flags inline (so ``kt host --help`` is
+    self-contained) and forwards to ``serve_cli`` with the equivalent
+    Namespace.  Defaults match the systemd unit + the kohaku/host
+    Docker image so the same operator commands work in either context.
+    """
+    parser = subparsers.add_parser(
+        "host",
+        help="Run the lab-host (alias for `kt serve start --mode lab-host --foreground`)",
+        description=(
+            "Start the lab-host in foreground. This is the single backend the "
+            "frontend talks to; workers connect to it via `kt client` / "
+            "`kt lab-client`.  For daemon-style start/stop/status, use "
+            "`kt serve start/stop/status --mode lab-host` directly."
+        ),
+    )
+    parser.add_argument(
+        "--host", default="0.0.0.0", help="HTTP bind host (default 0.0.0.0)"
+    )
+    parser.add_argument(
+        "--port", type=int, default=8001, help="HTTP port (default 8001)"
+    )
+    parser.add_argument("--dev", action="store_true", help="Enable dev mode")
+    parser.add_argument(
+        "--log-level",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        default="INFO",
+    )
+    parser.add_argument(
+        "--lab-bind",
+        default="0.0.0.0:8100",
+        help="lab WebSocket bind (default 0.0.0.0:8100)",
+    )
+    parser.add_argument(
+        "--lab-token",
+        default="",
+        help="token workers must present (or KT_HOST_TOKEN; default: one the host makes)",
+    )
+    parser.add_argument(
+        "--home-dir",
+        default="",
+        help="config home (default ~/.kohakuterrarium; sets KT_CONFIG_DIR)",
+    )
+
+
+def add_client_alias(subparsers) -> None:
+    """Register ``kt client`` as an alias for ``kt lab-client``.
+
+    Mirrors lab_client's parser surface — duplicating the flag set keeps
+    ``kt client --help`` self-contained without a second hop.
+    """
+    parser = subparsers.add_parser(
+        "client",
+        help="Run a lab-client worker (alias for `kt lab-client`)",
+        description=(
+            "Connect to a lab-host as a worker. Hosts creatures the controller "
+            "schedules onto this node. Outbound-only — does NOT expose ports."
+        ),
+    )
+    parser.add_argument(
+        "--host",
+        required=True,
+        help="lab-host WebSocket URL, e.g. ws://127.0.0.1:8100",
+    )
+    parser.add_argument(
+        "--token", required=True, help="shared token (must match the lab-host's)"
+    )
+    parser.add_argument(
+        "--name", required=True, help="this worker's name (unique on the host)"
+    )
+    parser.add_argument(
+        "--log-level",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        default="INFO",
+    )
+    parser.add_argument(
+        "--heartbeat-interval",
+        type=float,
+        default=5.0,
+        help="seconds between heartbeats (default 5.0)",
+    )
+    parser.add_argument(
+        "--home-dir",
+        default="",
+        help="config home (default ~/.kohakuterrarium; sets KT_CONFIG_DIR)",
+    )
+    parser.add_argument(
+        "--session-dir",
+        default="",
+        help="override session dir; default <home-dir>/sessions",
+    )
+
+
+def add_service_subparser(subparsers) -> None:
+    """Register ``kt service`` and its subcommands."""
+    service = subparsers.add_parser(
+        "service",
+        help="Manage systemd units for the lab host / lab client",
+        description=(
+            "Install, uninstall, or inspect systemd units for the "
+            "KohakuTerrarium lab host, lab clients, or the all-in-one "
+            "setup.  Linux only — use the Docker images on Windows / macOS."
+        ),
+    )
+    service_sub = service.add_subparsers(dest="service_command", required=True)
+
+    inst = service_sub.add_parser("install", help="Render + install a unit")
+    _add_role_flags(inst)
+    inst.add_argument("--name", default="worker-1", help="for --client: instance name")
+    inst.add_argument("--home-dir", default="", help="WorkingDirectory + KT_CONFIG_DIR")
+    inst.add_argument("--host-url", default="", help="for --client: lab WS URL")
+    inst.add_argument("--host-token", default="", help="shared token")
+    inst.add_argument("--http-port", type=int, default=0, help="for --host: HTTP port")
+    inst.add_argument(
+        "--http-host", default="", help="for --host: HTTP bind (default 0.0.0.0)"
+    )
+    inst.add_argument("--lab-bind", default="", help="for --host / --all: lab WS bind")
+    inst.add_argument(
+        "--no-install",
+        action="store_true",
+        help="render to CWD without writing to /etc/systemd/system/",
+    )
+
+    uninst = service_sub.add_parser("uninstall", help="Disable + remove a unit")
+    _add_role_flags(uninst)
+    uninst.add_argument(
+        "--name", default="worker-1", help="for --client: instance name"
+    )
+
+    status = service_sub.add_parser("status", help="systemctl status wrapper")
+    _add_role_flags(status)
+    status.add_argument(
+        "--name", default="worker-1", help="for --client: instance name"
+    )
+
+    edit = service_sub.add_parser("edit", help="systemctl edit (overlay)")
+    _add_role_flags(edit)
+    edit.add_argument("--name", default="worker-1", help="for --client: instance name")
+
+
+def _add_role_flags(parser: argparse.ArgumentParser) -> None:
+    """Add mutually exclusive host, client, and all-in-one role flags."""
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument(
+        "--host",
+        dest="role",
+        action="store_const",
+        const="host",
+        help="lab-host unit (kohakuterrarium-host.service)",
+    )
+    group.add_argument(
+        "--client",
+        dest="role",
+        action="store_const",
+        const="client",
+        help="lab-client unit (kohakuterrarium-client@<name>.service)",
+    )
+    group.add_argument(
+        "--all",
+        dest="role",
+        action="store_const",
+        const="all",
+        help="AIO unit (kohakuterrarium-all.service)",
+    )

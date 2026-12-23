@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
@@ -20,6 +22,7 @@ from kohakuterrarium.llm.presets.store import preset_from_data, set_remote_prese
 from kohakuterrarium.llm.profiles.types import LLMBackend
 from kohakuterrarium.llm.profiles.variations import parse_variation_selector
 from kohakuterrarium.session.history.raw import UserMessageSelector
+from kohakuterrarium.session.readonly.models import config_models
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
@@ -191,8 +194,7 @@ class TerrariumRuntimeAdapter:
 
     async def _prewarm_identity(self, config: Any) -> None:
         """Best-effort preload remote profiles and credentials for LLM creation."""
-        cache = self._identity_cache
-        if cache is None:
+        if self._identity_cache is None:
             return
         # Path inputs must be loaded before profile and provider fields are visible.
         if isinstance(config, (str, Path)):
@@ -200,17 +202,9 @@ class TerrariumRuntimeAdapter:
                 config = load_agent_config(config)
             except Exception:  # pragma: no cover - best-effort
                 return
-        await self._prewarm_profile_by_selector(
-            getattr(config, "llm_profile", "") or ""
-        )
-        # Model prefixes supply the provider when inline configs omit it.
-        prov = getattr(config, "provider", "") or ""
-        if not prov:
-            model = getattr(config, "model", "") or ""
-            if "/" in model:
-                prov = model.split("/", 1)[0]
-        if prov:
-            await cache.prefetch_for_provider(prov)
+        if isinstance(config, AgentConfig):
+            for selector in config_models(pack_agent_config(config)):
+                await self.prepare_model(selector)
 
     async def _prepare_recipe(self, recipe_path: str, llm: str | None) -> None:
         """Get what the models of a recipe need from the controller, if it has it."""
@@ -299,21 +293,13 @@ class TerrariumRuntimeAdapter:
                 return {"node_id": live}
 
             case "list_creatures":
-                return {
-                    "creatures": [
-                        pack_creature_info(creature_to_info(c))
-                        for c in self._engine.list_creatures()
-                    ]
-                }
+                found = await service.list_creatures()
+                return {"creatures": [pack_creature_info(info) for info in found]}
 
             case "get_creature_info":
                 # Fan-out reads use null to mean "not on this node" and continue elsewhere.
-                cid = msg.body["creature_id"]
-                try:
-                    creature = self._engine.get_creature(cid)
-                except KeyError:
-                    return {"creature_info": None}
-                return {"creature_info": pack_creature_info(creature_to_info(creature))}
+                info = await service.get_creature_info(msg.body["creature_id"])
+                return {"creature_info": info and pack_creature_info(info)}
 
             case "list_graphs":
                 return {
@@ -341,14 +327,12 @@ class TerrariumRuntimeAdapter:
                 }
 
             case "creature_status":
-                try:
-                    status = self._engine.status(msg.body["creature_id"])
-                except KeyError:
-                    return {"status": None}
-                return {"status": status}
+                return {
+                    "status": await service.creature_status(msg.body["creature_id"])
+                }
 
             case "status_snapshot":
-                return {"status": self._engine.status()}
+                return {"status": await service.status_snapshot()}
 
             case "apply_recipe":
                 llm = msg.body.get("llm")

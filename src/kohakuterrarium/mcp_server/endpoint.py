@@ -19,7 +19,7 @@ from kohakuterrarium.mcp_server.records import (
     workspace_identity,
     write_json,
 )
-from kohakuterrarium.mcp_server.workspaces import WorkspaceRegistry
+from kohakuterrarium.mcp_server.registry import WorkspaceRegistry
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.lock import FileLock
 

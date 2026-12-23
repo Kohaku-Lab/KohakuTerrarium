@@ -49,6 +49,13 @@ def saved(tmp_path):
     return path, original
 
 
+def told(warned):
+    """The reports of missing images among all warnings of the time."""
+    return [
+        w.message.report for w in warned if w.category is MissingResumeImagesWarning
+    ]
+
+
 def test_preview_and_policies_do_not_replace_history(saved):
     path, _ = saved
     report = inspect_resume_images(path)
@@ -61,10 +68,10 @@ def test_preview_and_policies_do_not_replace_history(saved):
     assert rejected.value.report == report
     with pytest.warns(MissingResumeImagesWarning) as warned:
         apply_resume_image_policy(path, "warn")
-    assert warned[0].message.report == report
+    assert told(warned) == [report]
     with warnings.catch_warnings(record=True) as caught:
         apply_resume_image_policy(path, "ignore")
-    assert not caught
+    assert told(caught) == []
     assert inspect_resume_images(path) == report
 
 
@@ -220,8 +227,7 @@ async def test_a_missing_image_is_reported_by_the_one_read(resumable, monkeypatc
     reads = count_log_reads(monkeypatch)
     with pytest.warns(MissingResumeImagesWarning) as warned:
         parts = await resumed_parts(path)
-    told = [w for w in warned if w.category is MissingResumeImagesWarning]
-    assert [w.message.report for w in told] == [expected]
+    assert told(warned) == [expected]
     assert parts[0] == image_part(original.as_uri())
     assert reads == ["alice"]
     reads.clear()

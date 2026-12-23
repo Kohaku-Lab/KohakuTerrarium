@@ -147,11 +147,15 @@ its OpenAI key in:
 3. The host's identity store (via the Lab APP `studio.identity`
    namespace), only if (1) and (2) miss.
 
-The host lends a login only while it starts a creature, applies a recipe,
-resumes a session or switches a model on that worker, and only the login that
-model uses; for a recipe, the logins of the models its creatures name. If the
-host cannot read the config of a creature, because it lies on the worker, it
-does not know the login and lends at most two.
+The host lends a login while it starts a creature, applies a recipe,
+resumes a session or switches a model on that worker: the logins of the models
+named there, those of sub-agents and of compaction included. If the host cannot
+read the config of a creature, because it lies on the worker, it lends the logins
+the worker asks for, at most eight.
+
+A worker gets a login it was lent again at any time, so a sub-agent with a model
+of its own can start hours later. A key you remove or change on the host is
+replaced on the worker after its next use, 30 seconds or more after it was lent.
 
 A Codex login is lent as an access token without the refresh token;
 the worker asks the host for a new one when it runs out. After the
@@ -437,6 +441,27 @@ worker's `config://resume/` scope, then calls the worker's
 graph and reattaches the session store. Subsequent events flow
 back to the host mirror as normal.
 
+## Files and pictures
+
+The page asks the host only; the host fetches a file from the machine that has it,
+over the connection the worker opened. No port has to be opened on a worker.
+
+- Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
+  the host with the session's record. They stay visible while the worker is away.
+- A picture that a message names by its path is read on the machine of its
+  conversation, never from the host's disk. While that machine is away it says so.
+- When a session goes on on another machine, its pictures are there before its
+  creatures start. Files over 8 MB follow once it runs.
+- A picture in a channel message goes along to creatures on other machines, made
+  smaller above 2 MB.
+- Other files stay where they are until you open or download them. Downloads have
+  no size limit, videos can jump, and an interrupted download can go on as long as
+  the file has not changed.
+- Files go in small pieces, fewer at a time on a slow line, so that chat text keeps
+  arriving meanwhile. When the connection ends, the transfer ends with an error, and
+  an unfinished upload leaves no file.
+- With accounts, an account's folder limits hold on every machine.
+
 ## When a worker is away
 
 A worker that loses its connection keeps running its creatures and joins
@@ -446,9 +471,13 @@ again by itself. Until then the host remembers what it runs:
   that names one of them is ignored, and new creatures get other ids.
 - A team that spans it is a team again as soon as it is back.
 - What was recorded meanwhile is sent to the host's mirror.
-- Channel messages and wired outputs for its creatures wait on the sender's
-  machine and arrive in order, each once, when it is back. After an hour they
-  are given up, and the sender of a channel message is told. They do not
+- `group_status` still lists its creatures, as they were known last and with
+  the time it left. The other group tools change nothing that needs it, and say
+  so.
+- Channel messages, `group_send` messages and wired outputs for its creatures
+  wait on the sender's machine and arrive in order, each once, when it is back.
+  After an hour they are given up, and the creature that sent a message is
+  told. They do not
   outlive the sender's process. When you send one yourself, a note names the
   machines that did not confirm it.
 - The list of saved sessions marks what ran there as `machine away`. Once the
@@ -477,8 +506,9 @@ ends, all of it is kept as a separate saved session, with the title of the sessi
 and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
 are never merged.
 
-The host remembers this until it is restarted. After a restart the saved
-session still says which worker it belongs to, so of two running copies the
+The host remembers this until it is restarted. After a restart it asks each worker
+that connects which sessions it runs, so they are back in the lists under their
+names. The saved session still says which worker it belongs to, so of two running copies the
 other one stops, and is always kept as a separate session.
 
 ## Common workflows

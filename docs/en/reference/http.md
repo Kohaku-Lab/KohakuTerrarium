@@ -266,7 +266,11 @@ Interrupt current processing.
 
 ### `POST /api/agents/{agent_id}/regenerate`
 
-Re-run the last assistant response using current model/settings.
+Re-run the last assistant response using current model/settings. The new answer
+starts where the old one began: the question, the messages that joined the turn
+and the turn's earlier answers stay. The optional body fields `turn_index` and
+`target` name an older turn; the same rule holds for it, and the turns after it
+are not part of the new branch.
 Response: `{"status": "regenerating"}`.
 
 - Optional body field `on_busy`: `"reject"` (default) or `"clear"`. See the edit route below.
@@ -555,7 +559,9 @@ Serve a binary artifact stored under the session's sibling
   `generated_images/cat.png`).
 - Absolute paths and traversal (`..`) are rejected with `400`.
 - Missing session artifacts or files return `404`.
-- Response is a `FileResponse` with MIME type guessed from the filename.
+- The MIME type is guessed from the filename; `Range` works as in
+  `GET /api/files/raw`.
+- An artifact of a session on another machine that is not copied yet is read there.
 
 This is the HTTP surface used to read generated images persisted by
 tools such as `image_gen`.
@@ -892,6 +898,14 @@ A file's bytes with its media type. Same query params, confinement and errors as
 `GET /api/files/read`, with a 32 MB limit when confined, unless `download=true`. Responses carry
 `X-Content-Type-Options: nosniff`; HTML, SVG and XML also carry a sandboxing
 `Content-Security-Policy`, and a confined read returns HTML as `text/plain`.
+
+- `conversation` and `speaker` name the session and creature that show the file. It
+  is then read on the machine of that session; `503` with the code `away` when that
+  machine is not connected.
+- `Range` and `If-Range` work for files of this server and of other machines: `206`
+  with the part, `416` when the file has none of it. A file of another machine
+  answers several ranges at once with the whole file. When it changes on the way,
+  the response breaks off.
 
 ### `GET /api/files/space`
 

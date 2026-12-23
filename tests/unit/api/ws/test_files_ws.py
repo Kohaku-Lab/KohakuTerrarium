@@ -58,7 +58,8 @@ async def test_an_ordinary_account_watches_what_it_may_read(tmp_path, monkeypatc
             await asyncio.sleep(0.5)
             (code / "new.txt").write_text("x")
             change = await client.next()
-            assert [c["path"] for c in change["changes"]] == ["new.txt"]
+            # macOS also names the watched folder itself.
+            assert {c["path"] for c in change["changes"]} - {"."} == {"new.txt"}
         finally:
             watching.cancel()
             await asyncio.wait({watching})

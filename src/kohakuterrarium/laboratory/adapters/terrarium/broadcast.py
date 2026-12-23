@@ -18,6 +18,7 @@ from kohakuterrarium.laboratory._internal.client import (
     RequestRefusedError,
 )
 from kohakuterrarium.laboratory.delivery.held import Delivery, HeldMessages
+from kohakuterrarium.laboratory.delivery.pictures import with_pictures
 from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.laboratory.protocols import LabNode
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -27,6 +28,14 @@ logger = get_logger(__name__)
 
 # How much of a message its sender is reminded of when it is given up.
 _QUOTED_CHARS = 500
+
+
+def _words(content: Any) -> str:
+    """The text of a message, without the pictures in it."""
+    if not isinstance(content, list):
+        return str(content)
+    parts = [part for part in content if isinstance(part, dict)]
+    return "\n".join(str(part["text"]) for part in parts if part.get("text"))
 
 
 class TerrariumBroadcastAdapter:
@@ -75,11 +84,29 @@ class TerrariumBroadcastAdapter:
         for (own_graph, channel), peers in self._subs.items():
             for peer in peers if own_graph == graph_id else ():
                 links.setdefault(peer, set()).add(channel)
-        members = self._members(graph_id)
         for (peer, _graph, channel), targets in self._targets.items():
-            if graph_id in targets or any(m & members for m in targets.values()):
+            if any(graph_id in self._fed(*one, channel) for one in targets.items()):
                 links.setdefault(peer, set()).add(channel)
         return links
+
+    def _fed(
+        self, target: str | None, recorded: frozenset[str], channel: str
+    ) -> set[str]:
+        """The local graphs a target means now.
+
+        One that merged or split is followed through its creatures to the graphs
+        that have the channel.
+        """
+        graphs = self._engine._topology.graphs
+        if target is None:
+            return set()
+        if target in graphs and channel in graphs[target].channels:
+            return {target}
+        return {
+            graph_id
+            for graph_id, graph in graphs.items()
+            if channel in graph.channels and recorded & set(graph.creature_ids)
+        }
 
     async def forward_send(
         self,
@@ -90,10 +117,18 @@ class TerrariumBroadcastAdapter:
         """Forward a local channel message to every subscribed peer.
 
         Returns how it fared with each. A peer out of reach stays subscribed and
-        gets the message when it is back; one that no longer listens does not.
+        gets the message when it is back; one that no longer listens does not. The
+        pictures in it go along.
         """
         peers = sorted(self._subs.get((graph_id, channel), ()))
-        body = {"graph_id": graph_id, "channel": channel, "message": wire_message}
+        store = self._engine._session_stores.get(graph_id)
+        content = wire_message.get("content")
+        if isinstance(content, list):
+            content = await asyncio.to_thread(
+                with_pictures, content, getattr(store, "path", None)
+            )
+        message = {**wire_message, "content": content}
+        body = {"graph_id": graph_id, "channel": channel, "message": message}
         outcomes = await asyncio.gather(
             *(self._held.send(peer, body) for peer in peers)
         )
@@ -146,7 +181,7 @@ class TerrariumBroadcastAdapter:
             f"Your message {message.get('message_id')} on channel "
             f"{body['channel']!r} did not reach the creatures on machine {peer!r}: "
             f"it stayed away too long or they no longer listen. The message was: "
-            f"{str(message.get('content'))[:_QUOTED_CHARS]}"
+            f"{_words(message.get('content'))[:_QUOTED_CHARS]}"
         )
         sender.agent.post_event(create_error_event("message_not_delivered", text))
 
@@ -165,16 +200,14 @@ class TerrariumBroadcastAdapter:
     def _drop_target(self, key: tuple[str, str, str], graph_id: str | None) -> bool:
         """Stop feeding ``graph_id``; return whether other graphs still are.
 
-        A graph recorded under its id from before a merge is found by its
-        creatures. ``None`` drops every graph.
+        ``None`` drops every graph.
         """
-        members = self._members(graph_id)
         remaining = {
             target: recorded
             for target, recorded in self._targets.pop(key, {}).items()
             if graph_id is not None
-            and target not in (graph_id, None)
-            and (target in self._engine._topology.graphs or not recorded & members)
+            and target != graph_id
+            and self._fed(target, recorded, key[2]) - {graph_id}
         }
         if remaining:
             self._targets[key] = remaining

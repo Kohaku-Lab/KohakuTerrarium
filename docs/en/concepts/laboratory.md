@@ -240,8 +240,20 @@ each worker keeps its own engine graph.
 
 Hot-plug works the same way: the service sends the new creature to the
 node it names. A creature spawned with `group_add_node` always runs on
-the node of the creature that spawned it, and the group tools change only
-the part of the graph on that node.
+the node of the creature that spawned it.
+
+The other group tools and the Drive tools cover the whole graph. A node knows
+only its own part, so it asks the host (`terrarium.group`). The host gathers the
+parts of the other nodes, applies the same rules as on one node, and has each
+node carry out its part. It answers a node only for the creatures that node runs.
+A graph on one node never asks the host.
+
+- While a node that a change needs is away, nothing changes and the answer says
+  since when. It is not carried out later either. A `group_send` message waits.
+- Without the host a creature still changes the part of its team on its own node.
+- When a node's part of a graph falls apart but creatures elsewhere still connect
+  the pieces, they stay one graph.
+- A Drive stays on the node of the creature it is assigned to.
 
 ## Sessions: mirrored by syncing events
 

@@ -132,6 +132,8 @@ import ModelSwitcher from "@/components/chrome/ModelSwitcher.vue"
 import SiteChip from "@/components/cluster/SiteChip.vue"
 import { useDensity } from "@/composables/useDensity"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
+import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
+import { createBrowserMediaResolver, provideMediaResolver } from "@/public/chat/mediaResolver"
 import { _parseSlashCommand, useChatStore } from "@/stores/chat"
 import { runsAsCommand } from "@/stores/chatCommandResults"
 import { useConversationsStore } from "@/stores/conversations"
@@ -162,6 +164,7 @@ const emit = defineEmits(["focus-group"])
 const injectedChat = inject("chatStore", null)
 const chat = injectedChat || useChatStore(props.instance?.id || props.instance?.graph_id || undefined)
 provide("chatStore", chat)
+provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) })))
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const inputText = ref("")

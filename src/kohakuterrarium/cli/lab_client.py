@@ -28,6 +28,7 @@ from kohakuterrarium.laboratory.adapters import (
     TerrariumBroadcastAdapter,
     TerrariumEventsAdapter,
     TerrariumFilesAdapter,
+    TerrariumGroupAdapter,
     TerrariumNodeAdapter,
     TerrariumOutputWireAdapter,
     TerrariumRuntimeAdapter,
@@ -62,62 +63,6 @@ from kohakuterrarium.utils.logging import (
 )
 
 logger = get_logger(__name__)
-
-
-def _build_parser(parser: argparse.ArgumentParser) -> None:
-    """Register Lab worker options on a parser."""
-    # Connection fields remain optional here because environment or YAML layers
-    # may supply them; validation runs after those layers are merged.
-    parser.add_argument(
-        "--host",
-        default="",
-        help="lab-host WebSocket URL, e.g. ws://127.0.0.1:8100",
-    )
-    parser.add_argument(
-        "--token",
-        default="",
-        help="shared token (must match the lab-host's --lab-token)",
-    )
-    parser.add_argument(
-        "--name",
-        default="",
-        help="this worker's client name (must be unique on the host)",
-    )
-    parser.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-    )
-    parser.add_argument(
-        "--heartbeat-interval",
-        type=float,
-        default=5.0,
-        help="seconds between heartbeats (default 5.0)",
-    )
-    parser.add_argument(
-        "--home-dir",
-        default="",
-        help=(
-            "the worker's config home (api keys, OAuth tokens, LLM "
-            "profiles, MCP servers, sessions). Sets KT_CONFIG_DIR for "
-            "this worker process. Default: ~/.kohakuterrarium. Use "
-            "this to give a worker its OWN set of provider credentials "
-            "(important for Codex / OAuth which are process-scoped)."
-        ),
-    )
-    parser.add_argument(
-        "--session-dir",
-        default="",
-        help=("override where session files live; defaults to " "<home-dir>/sessions"),
-    )
-
-
-def add_lab_client_subparser(subparsers) -> None:
-    parser = subparsers.add_parser(
-        "lab-client",
-        help="Run as a Lab worker (foreground process)",
-    )
-    _build_parser(parser)
 
 
 def lab_client_cli(args: argparse.Namespace) -> int:
@@ -235,6 +180,8 @@ async def _run_worker(args: argparse.Namespace) -> None:
     # target resolution. The engine reference avoids an import cycle.
     TerrariumOutputWireAdapter(engine, client)
     TeamNotesLink(engine, client)
+    # The group tools ask the controller for the parts of a graph on other workers.
+    TerrariumGroupAdapter(engine, client)
     # Deploy and file operations must share one adapter to avoid registering the
     # ``terrarium.files`` namespace twice.
     files_adapter = TerrariumFilesAdapter(engine, client)
@@ -307,4 +254,4 @@ async def _run_worker(args: argparse.Namespace) -> None:
         watchdog.stop()
 
 
-__all__ = ["add_lab_client_subparser", "lab_client_cli"]
+__all__ = ["lab_client_cli"]

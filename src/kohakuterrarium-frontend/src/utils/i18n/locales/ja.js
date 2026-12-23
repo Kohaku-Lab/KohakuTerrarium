@@ -542,6 +542,7 @@ export default {
   "chat.file.notImage": "表示できる画像ではありません。",
   "chat.file.remote":
     "このクリーチャーのマシンにある KohakuTerrarium が古いため、ファイルを表示できません。そのマシンで更新してください。",
+  "chat.file.away": "このファイルがあるマシンは現在接続されていません。",
   "chat.file.notRunning":
     "作業ディレクトリのファイルを読むには、このセッションを開始してください。",
   "chat.file.invalid": "有効なファイルパスではありません。",

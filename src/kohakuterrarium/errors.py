@@ -69,8 +69,8 @@ class WorkspaceFileError(KTError):
 
     ``code`` is one of ``invalid``, ``outside``, ``missing``, ``directory``,
     ``not_a_folder``, ``exists``, ``denied``, ``too_large``, ``binary``,
-    ``no_space``, ``failed``, ``remote`` (its machine cannot do this) or
-    ``not_running``.
+    ``no_space``, ``failed``, ``remote`` (its machine cannot do this), ``away``
+    (its machine is not connected) or ``not_running``.
     """
 
     def __init__(self, code: str, message: str) -> None:

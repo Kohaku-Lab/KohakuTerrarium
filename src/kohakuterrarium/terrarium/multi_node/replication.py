@@ -8,7 +8,7 @@ graph isolated; cross-node ``connect`` / ``disconnect`` and lazy
 - Find a channel only inside the same logical cluster component.
 - Cross-subscribe the broadcast adapter so messages flow.
 - Track cluster-link bookkeeping for the runtime-graph fold.
-- Track per-subscription refcounts for clean teardown.
+- Record the subscriptions for clean teardown.
 
 Each helper receives the service explicitly because replication mutates its
 cluster-link and cross-subscription caches and uses its coordination adapter.
@@ -56,22 +56,7 @@ def record_cross_sub(
     channel: str,
 ) -> None:
     """Track cross-node subscriptions for teardown bookkeeping."""
-    key = (my_node, peer_node, graph_id, channel)
-    service._cross_subs[key] = service._cross_subs.get(key, 0) + 1
-
-
-def drop_cross_sub(
-    service: "MultiNodeTerrariumService",
-    my_node: str,
-    peer_node: str,
-    graph_id: str,
-    channel: str,
-) -> None:
-    key = (my_node, peer_node, graph_id, channel)
-    if service._cross_subs.get(key, 0) <= 1:
-        service._cross_subs.pop(key, None)
-    else:
-        service._cross_subs[key] -= 1
+    service._cross_subs[(my_node, peer_node, graph_id, channel)] = 1
 
 
 def record_cluster_link(
@@ -110,6 +95,56 @@ def drop_cluster_link(
         service._cluster_links.discard(link)
         return
     refs[link] = current - 1
+
+
+async def subscribe(
+    service: "MultiNodeTerrariumService",
+    hearer: tuple[str, str],
+    sender: tuple[str, str],
+    channel: str,
+) -> str:
+    """Let one worker graph hear another's channel; why it failed, or empty."""
+    (my_node, my_graph), (peer_node, peer_graph) = hearer, sender
+    key = (my_node, peer_node, peer_graph, channel)
+    bcast = await local_broadcast_adapter(service)
+    if bcast is None or key in service._cross_subs:
+        return ""
+    try:
+        await bcast.proxy_subscribe(
+            proxy_node=my_node,
+            peer_node=peer_node,
+            graph_id=peer_graph,
+            channel=channel,
+            target_graph_id=my_graph,
+        )
+    except Exception as exc:
+        logger.exception("cross-node broadcast subscribe failed", channel=channel)
+        return f"{my_node!r} does not hear {channel!r} of {peer_node!r}: {exc}"
+    record_cross_sub(service, *key)
+    return ""
+
+
+async def unsubscribe(
+    service: "MultiNodeTerrariumService",
+    key: tuple[str, str, str, str],
+    target_graph: str,
+) -> None:
+    """Undo :func:`subscribe`; a worker that is away is not asked."""
+    my_node, peer_node, peer_graph, channel = key
+    service._cross_subs.pop(key, None)
+    bcast = await local_broadcast_adapter(service)
+    if bcast is None or my_node not in service._remotes:
+        return
+    try:
+        await bcast.proxy_unsubscribe(
+            proxy_node=my_node,
+            peer_node=peer_node,
+            graph_id=peer_graph,
+            channel=channel,
+            target_graph_id=target_graph,
+        )
+    except Exception:
+        logger.debug("cross-node broadcast unsubscribe failed", exc_info=True)
 
 
 def forget_graphs(service: Any, graph_ids: Iterable[str]) -> None:
@@ -250,23 +285,12 @@ async def cross_node_connect(
     # subscribe-side records the *calling* node, and that's the host,
     # not receiver_home.  ``proxy_subscribe`` round-trips so the
     # subscription topology matches the wire direction.
-    bcast = await local_broadcast_adapter(service)
-    if bcast is not None:
-        try:
-            await bcast.proxy_subscribe(
-                proxy_node=receiver_home,
-                peer_node=sender_home,
-                graph_id=info_send.graph_id,
-                channel=chan_name,
-                target_graph_id=info_recv.graph_id,
-            )
-            record_cross_sub(
-                service, receiver_home, sender_home, info_send.graph_id, chan_name
-            )
-        except Exception:
-            logger.exception(
-                "cross-node broadcast subscribe failed",
-            )
+    await subscribe(
+        service,
+        (receiver_home, info_recv.graph_id),
+        (sender_home, info_send.graph_id),
+        chan_name,
+    )
     # Cluster-graph linkage: connect() over a cross-site bridge also
     # makes sender's graph and receiver's graph one logical cluster.
     # Record it for ``runtime_graph_snapshot``.
@@ -315,21 +339,11 @@ async def cross_node_disconnect(
     await service.wire_creature(
         info_recv.graph_id, receiver_id, chan_name, "listen", enabled=False
     )
-    bcast = await local_broadcast_adapter(service)
-    if bcast is not None:
-        try:
-            await bcast.proxy_unsubscribe(
-                proxy_node=receiver_home,
-                peer_node=sender_home,
-                graph_id=info_send.graph_id,
-                channel=chan_name,
-                target_graph_id=info_recv.graph_id,
-            )
-            drop_cross_sub(
-                service, receiver_home, sender_home, info_send.graph_id, chan_name
-            )
-        except Exception:
-            logger.debug("cross-node broadcast unsubscribe failed")
+    await unsubscribe(
+        service,
+        (receiver_home, sender_home, info_send.graph_id, chan_name),
+        info_recv.graph_id,
+    )
     # Cluster-graph linkage cleanup: the matching frozenset recorded
     # in ``connect`` (or by ``ensure_channel_replicated``) must be
     # removed so ``runtime_graph_snapshot`` stops folding the two
@@ -357,11 +371,9 @@ async def ensure_channel_replicated(
 ) -> None:
     """Replicate ``channel`` onto ``target_graph`` if it lives elsewhere.
 
-    If the named channel is already present on the target node's
-    graph, this is a no-op.  Otherwise, fan out across other nodes to
-    find a graph that hosts a channel with the same name; if found,
-    declare the channel on the target graph (idempotent) and install
-    a broadcast cross-subscription so messages flow.
+    Fan out across the other nodes of the cluster for the graphs that host a
+    channel with the same name; declare it on the target graph where it is
+    missing, and subscribe the graphs to each other so messages flow.
 
     The ``direction`` argument controls the cross-subscription
     topology:
@@ -383,102 +395,65 @@ async def ensure_channel_replicated(
         # graph_id unknown to this node — let the downstream wire
         # call raise the canonical error.
         return
-    if any(getattr(c, "name", None) == channel for c in existing):
-        return
-    source = await find_channel_elsewhere(
-        service,
-        channel,
-        exclude=target_node,
-        graph_id=target_graph,
+    sources = await graphs_with_channel(
+        service, channel, exclude=target_node, graph_id=target_graph
     )
-    if source is None:
-        # Channel doesn't exist anywhere — let the wire call below
-        # raise the canonical "channel not found" error so the user
-        # sees an honest message instead of a silent no-op.
+    if not sources:
+        # Without the channel anywhere the wire call raises the canonical error.
         return
-    source_node, source_graph = source
-    try:
-        await target_svc.add_channel(target_graph, channel)
-    except Exception:
-        logger.debug(
-            "replicate channel %s on %s: already present (race-OK)",
-            channel,
-            target_node,
-        )
-    # Record the (node, graph) pairing so ``runtime_graph_snapshot``
-    # folds these two engine graphs into one cluster graph.  The UI
-    # then renders ONE graph spanning workers — the "single graph
-    # for cross-node connection" UX invariant.  Stored as a frozenset
-    # so direction doesn't matter and the same pair doesn't appear
-    # twice.
-    record_cluster_link(
-        service,
-        frozenset({(target_node, target_graph), (source_node, source_graph)}),
-    )
-    bcast = await local_broadcast_adapter(service)
-    if bcast is None:
-        return
-    if direction in (None, "listen"):
+    missing = not any(getattr(c, "name", None) == channel for c in existing)
+    if missing:
         try:
-            await bcast.proxy_subscribe(
-                proxy_node=target_node,
-                peer_node=source_node,
-                graph_id=source_graph,
-                channel=channel,
-                target_graph_id=target_graph,
-            )
-            record_cross_sub(service, target_node, source_node, source_graph, channel)
+            await target_svc.add_channel(target_graph, channel)
         except Exception:
-            logger.exception(
-                "wire_creature cross-sub (listen) failed",
+            logger.debug(
+                "replicate channel %s on %s: already present (race-OK)",
+                channel,
+                target_node,
             )
-    if direction in (None, "send"):
-        try:
-            await bcast.proxy_subscribe(
-                proxy_node=source_node,
-                peer_node=target_node,
-                graph_id=target_graph,
-                channel=channel,
-                target_graph_id=source_graph,
-            )
-            record_cross_sub(service, source_node, target_node, target_graph, channel)
-        except Exception:
-            logger.exception(
-                "wire_creature cross-sub (send) failed",
-            )
+    target = (target_node, target_graph)
+    for source in sources:
+        # The pair makes ``runtime_graph_snapshot`` draw the two as one graph.
+        link = frozenset({target, source})
+        if missing or link not in service._cluster_links:
+            record_cluster_link(service, link)
+        if direction in (None, "listen"):
+            await subscribe(service, target, source, channel)
+        if direction in (None, "send"):
+            await subscribe(service, source, target, channel)
 
 
-async def find_channel_elsewhere(
+async def graphs_with_channel(
     service: "MultiNodeTerrariumService",
     channel: str,
     *,
     exclude: str,
     graph_id: str,
-) -> tuple[str, str] | None:
-    """Locate one same-component graph hosting ``channel``."""
+) -> list[tuple[str, str]]:
+    """The ``(node, graph)`` pairs of a graph's cluster that host ``channel``."""
     answers = await ask_each(
         (member, service._remotes[member[0]].list_channels(member[1]))
         for member in cluster_members_for(service, graph_id)
         if member[0] != exclude and member[0] in service._remotes
     )
-    candidates = [
+    return [
         member
         for member, channels in answers
         if not isinstance(channels, BaseException)
         and any(getattr(item, "name", None) == channel for item in channels)
     ]
-    return candidates[0] if len(candidates) == 1 else None
 
 
 __all__ = [
     "cross_node_connect",
     "cross_node_disconnect",
     "drop_cluster_link",
-    "drop_cross_sub",
     "ensure_channel_replicated",
-    "find_channel_elsewhere",
     "forget_graphs",
+    "graphs_with_channel",
     "local_broadcast_adapter",
     "record_cluster_link",
     "record_cross_sub",
+    "subscribe",
+    "unsubscribe",
 ]

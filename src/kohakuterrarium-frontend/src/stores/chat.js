@@ -852,6 +852,9 @@ function _answerForEvents(events, key, compute) {
   return answer
 }
 
+/** Events that add a message to a turn that is already open. */
+const JOINED_EVENT_TYPES = new Set(["inbound_message", "user_input_injected"])
+
 /** Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``. */
 function _branchMatchesViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
   const key = `ancestors:${turnIndex}:${branchId}:${JSON.stringify(view || {})}:${JSON.stringify(fallbackPath || [])}`
@@ -3727,7 +3730,7 @@ const _chatStoreOptions = {
     /** Take in that the creature of `tab` works on `jobs` (`{id: {name, type,
      *  startedAt}}`), for a tab nothing was heard of since the chat opened. */
     noteWork(tab, jobs) {
-      if (tab in this.processingByTab) return
+      if (tab in this.processingByTab || this.awayMachine) return
       this.processingByTab[tab] = true
       this._reconcileRunningJobs(tab, jobs)
     },
@@ -5355,8 +5358,11 @@ const _chatStoreOptions = {
      * Returns ``true`` when the splice landed, ``false`` if turn /
      * branch metadata were missing (callers can still proceed; the
      * navigator will catch up on resync).
+     *
+     * ``joinedFrom`` names the branch whose joined messages (the user's
+     * and others') the new one keeps.
      */
-    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId }) {
+    _injectOptimisticBranch(tab, { turnIndex, branchId, content, requestId, joinedFrom }) {
       if (!tab || typeof turnIndex !== "number" || typeof branchId !== "number") {
         return false
       }
@@ -5406,15 +5412,29 @@ const _chatStoreOptions = {
         parent_branch_path: parentPath,
         _optimistic: true,
       }
+      const joined = events
+        .filter(
+          (evt) =>
+            JOINED_EVENT_TYPES.has(evt?.type) &&
+            evt.turn_index === turnIndex &&
+            evt.branch_id === joinedFrom,
+        )
+        .map((evt, index) => ({
+          ...evt,
+          event_id: baseId - 2 - index,
+          branch_id: branchId,
+          parent_branch_path: parentPath,
+          _optimistic: true,
+        }))
       const processingStart = {
         type: "processing_start",
-        event_id: baseId - 2,
+        event_id: baseId - 2 - joined.length,
         turn_index: turnIndex,
         branch_id: branchId,
         parent_branch_path: parentPath,
         _optimistic: true,
       }
-      this._setEvents(tab, [...events, userInput, userMessage, processingStart])
+      this._setEvents(tab, [...events, userInput, userMessage, ...joined, processingStart])
       this._historyMutationSeqByTab[tab] = (this._historyMutationSeqByTab[tab] || 0) + 1
       return true
     },
@@ -5681,10 +5701,12 @@ const _chatStoreOptions = {
       let targetUserMsg = null
       let resolvedTurnIndex = turnIndex
       if (turnIndex != null) {
-        targetUserMsg = msgs.find((m) => m?.role === "user" && m.turnIndex === turnIndex)
+        targetUserMsg = msgs.find(
+          (m) => m?.role === "user" && !m.injectedMidTurn && m.turnIndex === turnIndex,
+        )
       } else {
         for (let i = msgs.length - 1; i >= 0; i--) {
-          if (msgs[i]?.role === "user") {
+          if (msgs[i]?.role === "user" && !msgs[i].injectedMidTurn) {
             targetUserMsg = msgs[i]
             if (typeof targetUserMsg.turnIndex === "number") {
               resolvedTurnIndex = targetUserMsg.turnIndex
@@ -5747,6 +5769,7 @@ const _chatStoreOptions = {
           branchId: predictedBranch,
           content: originalContent,
           requestId: owner.requestId,
+          joinedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
         })
         if (injected) {
           if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
@@ -7843,6 +7866,8 @@ const _chatStoreOptions = {
     },
 
     _publishWorkSnapshot(tab, processing = this.processingByTab[tab]) {
+      // Whether a creature works is not known while its machine is away.
+      if (this.awayMachine) processing = this.processingByTab[tab] = false
       this.attentionByTab[tab] = {
         ...(this.attentionByTab[tab] || createAttentionState()),
         processing: processing === true,

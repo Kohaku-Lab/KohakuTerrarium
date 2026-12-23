@@ -201,6 +201,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
@@ -248,6 +249,7 @@ async def lifespan(app: FastAPI):
     broadcast_adapter = None
     output_wire_adapter = None
     team_ear = None
+    group_adapter = None
     mirror_writer = None
 
     if lab_mode == "lab-host":
@@ -265,6 +267,7 @@ async def lifespan(app: FastAPI):
             StudioIdentityAdapter,
             TeamNotesEar,
             TerrariumBroadcastAdapter,
+            TerrariumGroupHostAdapter,
             TerrariumOutputWireAdapter,
         )
         from kohakuterrarium.session.sync import SessionMirrorWriter
@@ -324,6 +327,8 @@ async def lifespan(app: FastAPI):
         )
         output_wire_adapter.set_is_away(record.is_away)
         team_ear = TeamNotesEar(host_engine, multi_node_service.team_sync.wake)
+        # The group tools of a graph on several workers ask the host for the whole.
+        group_adapter = TerrariumGroupHostAdapter(multi_node_service.group, host_engine)
         # Mirror worker events under the host session directory so Studio reads
         # do not require a remote round trip.
         mirror_dir = Path(_session_dir()) / "mirror"
@@ -423,6 +428,11 @@ async def lifespan(app: FastAPI):
                 logger.exception("output_wire_adapter.detach failed")
         if team_ear is not None:
             team_ear.detach()
+        if group_adapter is not None:
+            try:
+                group_adapter.detach()
+            except Exception:  # pragma: no cover - defensive
+                logger.exception("group_adapter.detach failed")
         # Laboratory mode owns a separate coordination engine; standalone mode
         # instead owns the process-local agent engine.
         if multi_node_service is not None:
@@ -460,6 +470,7 @@ _FILE_ERROR_STATUS = {
     "denied": 403,
     "missing": 404,
     "not_running": 404,
+    "away": 503,
     "exists": 409,
     "remote": 409,
     "too_large": 413,
@@ -565,16 +576,34 @@ async def _watch_membership(
     Lifecycle cancellation propagates, while subscriber failures are contained so
     they do not terminate the FastAPI application.
     """
+    learning: dict[str, asyncio.Task] = {}
     try:
         async for event, node_id in host_engine.membership.subscribe():
             if event == MembershipEvent.JOINED:
                 service.add_remote(node_id)
+                learning[node_id] = asyncio.create_task(
+                    _learn_sessions(service, node_id)
+                )
             elif event in (MembershipEvent.LEFT, MembershipEvent.LOST):
                 service.drop_remote(node_id)
+                if node_id in learning:
+                    learning.pop(node_id).cancel()
     except asyncio.CancelledError:
         raise
     except Exception:  # pragma: no cover - defensive
         logger.exception("membership watcher crashed; multi-node routing stale")
+    finally:
+        for task in learning.values():
+            task.cancel()
+        await asyncio.gather(*learning.values(), return_exceptions=True)
+
+
+async def _learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Take in the sessions of a worker that joined; a failure is only logged."""
+    try:
+        await learn_sessions(service, node_id)
+    except Exception:
+        logger.exception("sessions of worker %s not read", node_id)
 
 
 class PollingAccessLogFilter(logging.Filter):

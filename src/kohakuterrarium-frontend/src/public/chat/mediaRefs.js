@@ -40,9 +40,12 @@ export function fileReferencePath(value) {
   }
 }
 
+const RAW_FILE_URL =
+  /^\/api\/files\/raw\?path=([^&#\s]+)(?:&conversation=[^&#\s]+&speaker=[^&#\s]*)?$/
+
 /** Whether `value` is an already-resolved raw file URL: ``mediaSourceUrl`` is idempotent over it. */
 function isRawFileUrl(value) {
-  const match = /^\/api\/files\/raw\?path=([^&#\s]+)$/.exec(value)
+  const match = RAW_FILE_URL.exec(value)
   if (!match) return false
   try {
     return !isNetworkShare(decodeURIComponent(match[1].replace(/\+/g, " ")))
@@ -67,16 +70,28 @@ export function mediaSourceUrl(value) {
   return ""
 }
 
-/** Keep only image/video parts backed by a displayable media reference. */
-export function safeMediaParts(parts) {
+/**
+ * Let the raw file URL `url` name the conversation that shows the file, so the
+ * server reads it on the machine of that conversation. `scope` is
+ * `{session, creature}`; any other URL stays as it is.
+ */
+export function inConversation(url, scope) {
+  if (!scope?.session || !url.startsWith("/api/files/raw?path=") || url.includes("&conversation="))
+    return url
+  const speaker = encodeURIComponent(scope.creature || "")
+  return `${url}&conversation=${encodeURIComponent(scope.session)}&speaker=${speaker}`
+}
+
+/** Keep only image/video parts backed by a displayable media reference; `shown` maps their URLs. */
+export function safeMediaParts(parts, shown = (url) => url) {
   if (!Array.isArray(parts)) return []
   return parts.flatMap((part) => {
     if (part?.type === "image_url") {
-      const url = mediaSourceUrl(part.image_url?.url)
+      const url = shown(mediaSourceUrl(part.image_url?.url))
       return url ? [{ ...part, image_url: { ...part.image_url, url } }] : []
     }
     if (part?.type === "file" && part.file?.mime?.startsWith("video/")) {
-      const path = mediaSourceUrl(part.file?.path)
+      const path = shown(mediaSourceUrl(part.file?.path))
       return path ? [{ ...part, file: { ...part.file, path } }] : []
     }
     return []

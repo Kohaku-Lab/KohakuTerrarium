@@ -90,6 +90,11 @@ test('mediaFetchTarget derives the exact percent-encoded raw route and stays ide
   assert.equal(mediaFetchTarget(RAW_PATH), RAW_ROUTE)
   assert.equal(canonicalRawRoute(RAW_ROUTE), RAW_ROUTE)
   assert.equal(mediaFetchTarget(RAW_ROUTE), RAW_ROUTE)
+  // The conversation that shows the file may be named, and nothing else.
+  const shown = `${RAW_ROUTE}&conversation=s%201&speaker=bob`
+  assert.equal(mediaFetchTarget(shown), shown)
+  assert.equal(mediaFetchTarget(`${shown}&node=w1`), null)
+  assert.equal(mediaFetchTarget(`${RAW_ROUTE}&conversation=s1`), null)
   // The path parameter decodes back to the byte-exact local path.
   assert.equal(decodeURIComponent(RAW_ROUTE.slice('/api/files/raw?path='.length)), RAW_PATH)
   // ``.`` and ``..`` in an absolute local path are delegated to the backend's own

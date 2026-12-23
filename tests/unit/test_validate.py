@@ -100,6 +100,16 @@ class TestValidateCreature:
         assert report.name == "vtest"
         assert "bash" in report.tools
         assert report.config_path == str(tmp_path.resolve())
+        assert report.warnings == []
+
+    def test_a_key_that_means_nothing_is_a_warning(self, tmp_path):
+        config = _write_creature(tmp_path) / "config.yaml"
+        with config.open("a", encoding="utf-8") as f:
+            f.write("subagents:\n  - {name: explore, prompt: Map., max_turns: 3}\n")
+        report = validate.creature(tmp_path, llm_binding=ScriptedLLM(["x"]))
+        assert "explore" in report.subagents
+        (warning,) = report.warnings
+        assert "'explore' sets `prompt`" in warning
 
     def test_unknown_tool_fails_loudly(self, tmp_path):
         from kohakuterrarium.errors import ConfigError
@@ -215,10 +225,15 @@ class TestDoctorCli:
             "creature",
             lambda t: real_creature(t, llm_binding=ScriptedLLM(["x"])),
         )
+        with (creature_dir / "config.yaml").open("a", encoding="utf-8") as f:
+            f.write("subagents:\n  - {name: critic, max_turn: 3}\n")
         rc = doctor_cli(str(creature_dir))
         out = capsys.readouterr().out
         assert rc == 0
         assert "doc-agent" in out
+        assert " ! Sub-agent 'critic' sets `max_turn`" in out
+        assert "did you mean `max_turns`?" in out
+        assert "All checks passed." in out
 
 
 class TestBoundBackends:
