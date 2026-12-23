@@ -433,7 +433,10 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       if (scrollFrame !== null) return
       scrollFrame = requestAnimationFrame(() => {
         scrollFrame = null
-        updateNearBottom()
+        // The end can move on before the event of a scroll to it arrives: only an upward scroll ends the following.
+        const follows = isNearBottom.value && followGrowth && !isHistoryMode.value
+        if (follows && viewportEl.value && shown) remember(viewportEl.value)
+        else updateNearBottom()
         if (isNearBottom.value) {
           leaveHistory()
           scrollScheduler.resume()

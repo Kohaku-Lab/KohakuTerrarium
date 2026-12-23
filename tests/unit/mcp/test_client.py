@@ -12,6 +12,17 @@ import types
 
 import httpx
 import pytest
+from mcp.shared.exceptions import McpError
+from mcp.types import (
+    BlobResourceContents,
+    ErrorData,
+    ListResourcesResult,
+    ListResourceTemplatesResult,
+    ReadResourceResult,
+    Resource,
+    ResourceTemplate,
+    TextResourceContents,
+)
 
 from kohakuterrarium.errors import MCPConfigError, MCPConnectionError, MCPTimeoutError
 from kohakuterrarium.mcp.client import (
@@ -946,6 +957,206 @@ class TestCallTool:
 
 
 # ---------------------------------------------------------------------------
+# list_resources / read_resource
+# ---------------------------------------------------------------------------
+
+
+class _ResourceSession(_FakeClientSession):
+    """Session of a server that declares the resources capability."""
+
+    _init_result = types.SimpleNamespace(
+        capabilities=types.SimpleNamespace(resources=object())
+    )
+
+    def __init__(self, *args, pages=(), templates=(), contents=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self._pages = list(pages) or [ListResourcesResult(resources=[])]
+        self._templates = templates
+        self._contents = contents
+        self.cursors = []
+        self.reads = []
+
+    async def list_resources(self, cursor=None):
+        self.cursors.append(cursor)
+        return self._pages[min(len(self.cursors), len(self._pages)) - 1]
+
+    async def list_resource_templates(self, cursor=None):
+        if isinstance(self._templates, Exception):
+            raise self._templates
+        return ListResourceTemplatesResult(resourceTemplates=list(self._templates))
+
+    async def read_resource(self, uri):
+        self.reads.append(str(uri))
+        return ReadResourceResult(contents=list(self._contents))
+
+
+class TestResources:
+    async def _connected(self, monkeypatch, session):
+        _install_fake_mcp(monkeypatch, session_cls=lambda r, w: session)
+        mgr = MCPClientManager()
+        info = await mgr.connect(MCPServerConfig(name="srv", command="c"))
+        return mgr, info
+
+    async def test_lists_every_page_then_templates(self, monkeypatch):
+        session = _ResourceSession(
+            "r",
+            "w",
+            pages=[
+                ListResourcesResult(
+                    resources=[
+                        Resource(
+                            uri="unity://selection",
+                            name="selection",
+                            description="Selected objects",
+                            mimeType="application/json",
+                        )
+                    ],
+                    nextCursor="p2",
+                ),
+                ListResourcesResult(
+                    resources=[Resource(uri="unity://state", name="state")]
+                ),
+            ],
+            templates=[ResourceTemplate(uriTemplate="unity://object/{id}", name="obj")],
+        )
+        mgr, info = await self._connected(monkeypatch, session)
+        assert info.has_resources is True
+        assert mgr.list_servers()[0]["has_resources"] is True
+        # Connecting does not fetch resources.
+        assert session.cursors == []
+
+        assert await mgr.list_resources("srv") == [
+            {
+                "uri": "unity://selection",
+                "name": "selection",
+                "description": "Selected objects",
+                "mime_type": "application/json",
+                "template": False,
+            },
+            {
+                "uri": "unity://state",
+                "name": "state",
+                "description": "",
+                "mime_type": "",
+                "template": False,
+            },
+            {
+                "uri": "unity://object/{id}",
+                "name": "obj",
+                "description": "",
+                "mime_type": "",
+                "template": True,
+            },
+        ]
+        assert session.cursors == [None, "p2"]
+
+    async def test_repeated_cursor_ends_the_listing(self, monkeypatch):
+        looping = ListResourcesResult(
+            resources=[Resource(uri="unity://a", name="a")], nextCursor="same"
+        )
+        session = _ResourceSession("r", "w", pages=[looping])
+        mgr, _ = await self._connected(monkeypatch, session)
+        listed = await asyncio.wait_for(mgr.list_resources("srv"), timeout=5)
+        assert [r["uri"] for r in listed] == ["unity://a"]
+        assert session.cursors == [None, "same"]
+
+    async def test_server_without_template_support_still_lists(self, monkeypatch):
+        session = _ResourceSession(
+            "r",
+            "w",
+            pages=[
+                ListResourcesResult(resources=[Resource(uri="unity://a", name="a")])
+            ],
+            templates=McpError(ErrorData(code=-32601, message="Method not found")),
+        )
+        mgr, _ = await self._connected(monkeypatch, session)
+        assert [r["uri"] for r in await mgr.list_resources("srv")] == ["unity://a"]
+
+    async def test_other_template_errors_are_raised(self, monkeypatch):
+        session = _ResourceSession(
+            "r", "w", templates=McpError(ErrorData(code=-32603, message="broke"))
+        )
+        mgr, _ = await self._connected(monkeypatch, session)
+        with pytest.raises(McpError, match="broke"):
+            await mgr.list_resources("srv")
+
+    async def test_read_joins_text_and_names_binary_contents(self, monkeypatch):
+        session = _ResourceSession(
+            "r",
+            "w",
+            contents=[
+                TextResourceContents(uri="unity://a", text="hello"),
+                BlobResourceContents(
+                    uri="unity://a", blob="AAEC", mimeType="image/png"
+                ),
+                BlobResourceContents(uri="unity://a", blob="AA=="),
+            ],
+        )
+        mgr, _ = await self._connected(monkeypatch, session)
+        assert await mgr.read_resource("srv", "unity://a") == (
+            "hello\n[binary data: image/png, 3 bytes]\n"
+            "[binary data: unknown type, 1 bytes]"
+        )
+        assert session.reads == ["unity://a"]
+
+    async def test_read_without_contents_says_so(self, monkeypatch):
+        mgr, _ = await self._connected(monkeypatch, _ResourceSession("r", "w"))
+        assert await mgr.read_resource("srv", "unity://a") == "(empty resource)"
+
+    async def test_invalid_uri_is_rejected_before_any_request(self, monkeypatch):
+        session = _ResourceSession("r", "w")
+        mgr, _ = await self._connected(monkeypatch, session)
+        with pytest.raises(ValueError, match="Invalid resource URI: not a uri"):
+            await mgr.read_resource("srv", "not a uri")
+        assert session.reads == []
+
+    async def test_tools_only_server_connects_and_refuses_resources(self, monkeypatch):
+        session = _FakeClientSession(
+            "r", "w", tools=[_FakeToolDecl("t")], call_result=_FakeCallResult([])
+        )
+        mgr, info = await self._connected(monkeypatch, session)
+        assert info.status == "connected"
+        assert info.has_resources is False
+        with pytest.raises(ValueError, match="'srv' does not provide resources"):
+            await mgr.list_resources("srv")
+        with pytest.raises(ValueError, match="'srv' does not provide resources"):
+            await mgr.read_resource("srv", "unity://a")
+        assert await mgr.call_tool("srv", "t", {}) == "(no output)"
+
+    async def test_resource_only_server_connects_without_tools(self, monkeypatch):
+        class _NoTools(_ResourceSession):
+            async def list_tools(self):
+                raise McpError(ErrorData(code=-32601, message="Method not found"))
+
+        session = _NoTools(
+            "r", "w", contents=[TextResourceContents(uri="unity://a", text="hi")]
+        )
+        mgr, info = await self._connected(monkeypatch, session)
+        assert (info.status, info.tools) == ("connected", [])
+        assert await mgr.read_resource("srv", "unity://a") == "hi"
+
+    @pytest.mark.parametrize(
+        ("base", "code"), [(_FakeClientSession, -32601), (_ResourceSession, -32603)]
+    )
+    async def test_other_tool_listing_failures_fail_the_connect(
+        self, monkeypatch, base, code
+    ):
+        class _Broken(base):
+            async def list_tools(self):
+                raise McpError(ErrorData(code=code, message="no tools for you"))
+
+        with pytest.raises(MCPConnectionError, match="no tools for you"):
+            await self._connected(monkeypatch, _Broken("r", "w"))
+
+    async def test_unconnected_server_is_a_value_error(self):
+        mgr = MCPClientManager()
+        with pytest.raises(ValueError, match="not connected: ghost"):
+            await mgr.list_resources("ghost")
+        with pytest.raises(ValueError, match="not connected: ghost"):
+            await mgr.read_resource("ghost", "unity://a")
+
+
+# ---------------------------------------------------------------------------
 # list_servers / get_server_tools
 # ---------------------------------------------------------------------------
 
@@ -965,6 +1176,7 @@ class TestListing:
                 "status": "connected",
                 "error": "",
                 "instructions": "",
+                "has_resources": False,
                 "tools": [{"name": "t", "description": "desc", "input_schema": {}}],
             }
         ]

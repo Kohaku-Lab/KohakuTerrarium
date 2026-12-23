@@ -7,6 +7,8 @@ from collections import deque
 import pytest
 
 from kohakuterrarium.builtins.plugins.repeat_guard import RepeatGuardPlugin
+from kohakuterrarium.builtins.plugins.sandbox.plugin import SandboxPlugin
+from kohakuterrarium.builtins.tools.bash.bash import ShellTool
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import create_user_input_event
@@ -58,6 +60,8 @@ class _Probe(BaseTool):
     execution_mode = ExecutionMode.DIRECT
 
     async def _execute(self, args, **kwargs):
+        if args.get("inside"):
+            raise PluginBlockError("not this one")
         return ToolResult(error="broken") if args.get("fail") else ToolResult("seen")
 
 
@@ -84,7 +88,16 @@ class _Execute(BasePlugin):
             raise PluginBlockError("not this one")
 
 
-def _agent(tmp_path, plan, *plugins, native=True, guard=LIMIT, llm=None, **kwargs):
+def _agent(
+    tmp_path,
+    plan,
+    *plugins,
+    native=True,
+    guard=LIMIT,
+    llm=None,
+    extra_tools=(),
+    **kwargs,
+):
     config = AgentConfig(
         name="host",
         tools=[],
@@ -98,7 +111,7 @@ def _agent(tmp_path, plan, *plugins, native=True, guard=LIMIT, llm=None, **kwarg
         config,
         llm=llm or _LLM(plan, native),
         pwd=str(tmp_path),
-        tools=[_Probe(), _Slow()],
+        tools=[_Probe(), _Slow(), *extra_tools],
         plugins=[*plugins, *guards],
         subagents=[VIEWER],
         **kwargs,
@@ -205,6 +218,38 @@ async def test_the_guards_own_block_counts_too(tmp_path):
         assert len(agent.llm.call_log) == 3 + LIMIT
 
 
+@pytest.mark.parametrize("name", ["probe", "slow"])
+async def test_a_refusal_from_inside_a_running_tool_counts(tmp_path, name):
+    store = SessionStore(tmp_path / "s.kohakutr")
+    agent = _agent(tmp_path, _always(name, {"inside": True}))
+    agent.attach_session_store(store)
+    try:
+        async with agent:
+            await agent.run("go", timeout=20)
+            for _ in range(300):
+                if _stops(store) and not agent.is_processing:
+                    break
+                await asyncio.sleep(0.01)
+            assert len(_stops(store)) == 1
+            assert len(agent.llm.call_log) == LIMIT
+    finally:
+        store.close()
+
+
+async def test_a_command_the_sandbox_does_not_start_counts(tmp_path):
+    agent = _agent(
+        tmp_path,
+        _always("bash", {"command": "echo hi", "run_in_background": False}),
+        SandboxPlugin(options={"profile": "READ_ONLY"}),
+        extra_tools=[ShellTool()],
+    )
+    async with agent:
+        turn = await agent.run("go", timeout=20)
+        assert turn.error == f"Stopped: the same call was refused {LIMIT} times (bash)"
+        assert len(agent.llm.call_log) == LIMIT
+        assert "SandboxViolation" in str(agent.controller.conversation.to_messages())
+
+
 async def test_the_default_guard_ends_it_at_ten(tmp_path):
     agent = _agent(tmp_path, _always("probe"), _Execute(), guard=None)
     async with agent:
@@ -264,7 +309,8 @@ async def test_input_that_joins_the_turn_is_still_answered(tmp_path):
         assert "leave it" in str(agent.llm.call_log[-1])
 
 
-async def test_a_subagent_ends_and_its_parent_reads_why(tmp_path):
+@pytest.mark.parametrize("arguments", ["{}", '{"inside": true, "ok": true}'])
+async def test_a_subagent_ends_and_its_parent_reads_why(tmp_path, arguments):
     class Both(_LLM):
         """The child repeats the refused call; the parent asks once."""
 
@@ -275,7 +321,9 @@ async def test_a_subagent_ends_and_its_parent_reads_why(tmp_path):
             if "look around" in text and "ask it" not in text:
                 type(self).child += 1
                 self.last_tool_calls = [
-                    NativeToolCall(id=f"s{self.child}", name="probe", arguments="{}")
+                    NativeToolCall(
+                        id=f"s{self.child}", name="probe", arguments=arguments
+                    )
                 ]
                 yield ""
                 return
@@ -327,16 +375,48 @@ async def test_any_plugin_can_end_a_turn_and_sees_every_call(tmp_path):
         assert agent._open_calls == {} and agent._ended_calls == []
 
 
-async def test_a_stopped_turn_is_wired_on_like_any_other(tmp_path):
+class _Wait(BaseTool):
+    """Runs until it is cancelled, and tells when it began."""
+
+    tool_name = "wait"
+    description = "Waits."
+    execution_mode = ExecutionMode.DIRECT
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.began = asyncio.Event()
+
+    async def _execute(self, args, **kwargs):
+        self.began.set()
+        await asyncio.Event().wait()
+
+
+async def test_a_receiver_is_told_when_the_turn_was_cut_short(tmp_path):
     sent = []
 
     class Resolver:
         async def emit(self, **kwargs):
             sent.append(kwargs)
 
-    agent = _agent(tmp_path, _always("probe"), _Execute())
+    wait = _Wait()
+    plans = iter([_always("probe"), _always("wait", {"ok": True}), lambda number: []])
+    llm = _LLM(None)
+    agent = _agent(tmp_path, None, _Execute(), llm=llm, extra_tools=[wait])
     agent.config.output_wiring = [type("Entry", (), {"with_content": True})()]
     agent._wiring_resolver = Resolver()
     async with agent:
+        llm.plan = next(plans)
         await agent.run("go", timeout=20)
-    assert len(sent) == 1
+
+        llm.plan = next(plans)
+        turn = asyncio.create_task(agent.run("go", timeout=20))
+        await asyncio.wait_for(wait.began.wait(), 20)
+        agent.interrupt()
+        await turn
+
+        llm.plan = next(plans)
+        await agent.run("go", timeout=20)
+    stopped, interrupted, finished = [call["note"] for call in sent]
+    assert "stopped" in stopped and "refused 4 times (probe)" in stopped
+    assert "interrupted" in interrupted
+    assert finished == ""

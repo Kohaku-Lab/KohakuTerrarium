@@ -35,6 +35,7 @@ export default {
   "common.cached": "キャッシュ済み",
   "common.cancel": "キャンセル",
   "common.channels": "チャンネル",
+  "common.back": "戻る",
   "common.close": "閉じる",
   "common.completion": "応答",
   "common.context": "コンテキスト",
@@ -43,7 +44,6 @@ export default {
   "common.dark": "ダーク",
   "common.delete": "削除",
   "common.edit": "編集",
-  "common.home": "ホーム",
   "common.idle": "待機中",
   "common.in": "入力",
   "common.language": "言語",
@@ -1406,7 +1406,6 @@ export default {
   "studio.module.form.subagentFlags": "フラグ",
   "studio.module.form.stateless":
     "ステートレス — 実行ごとに新しいコンテキストを使います（ツール利用サブエージェントに推奨）",
-  "studio.module.form.interactive": "対話型 — コンテキスト更新のため親ターン間で維持します",
   "studio.module.form.canModify":
     "ファイル変更ツール（write / edit）を許可します。本当に必要な場合以外はオフにしてください。",
   "studio.module.form.subagentTools": "許可するツール",
@@ -2093,7 +2092,6 @@ export default {
   "lab.hero.title": "セッションを始める",
   "lab.hero.hint":
     "1 体のクリーチャーでも、チャンネルで話し合うチームでも始められます。クリーチャーはあとから自分のチームを増やせます。",
-  "lab.phone.creatures": "クリーチャー",
   "lab.stats.open": "統計を開く",
   "lab.stats.saved": "保存済み",
   "lab.stats.disk": "ディスク使用",

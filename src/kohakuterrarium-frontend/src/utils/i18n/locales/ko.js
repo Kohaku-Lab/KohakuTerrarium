@@ -33,6 +33,7 @@ export default {
   "common.cached": "캐시됨",
   "common.cancel": "취소",
   "common.channels": "채널",
+  "common.back": "뒤로",
   "common.close": "닫기",
   "common.completion": "응답",
   "common.context": "컨텍스트",
@@ -41,7 +42,6 @@ export default {
   "common.dark": "다크",
   "common.delete": "삭제",
   "common.edit": "편집",
-  "common.home": "홈",
   "common.idle": "유휴",
   "common.in": "입력",
   "common.language": "언어",
@@ -500,7 +500,7 @@ export default {
 
   "chat.processing": "KohakUwUing...",
   "chat.bgResultTool": "백그라운드 도구 결과 도착: {label}",
-  "chat.bgResultSubagent": "백그라운드 서브에이전트 결과 도착: {label}",
+  "chat.bgResultSubagent": "백그라운드 하위 에이전트 결과 도착: {label}",
   "chat.bgResultMany": "백그라운드 결과 {count}건 도착",
   "chat.processingRecovery": "KohakUwUing... (모델 연결 복구 중…)",
   "chat.processingRecoveryBg": "KohakUwUing... (모델 연결 복구 중… + 백그라운드 {n}개)",
@@ -523,14 +523,14 @@ export default {
   "app.fullscreen": "전체 화면",
   "app.exitFullscreen": "전체 화면 종료",
   "app.loadError": "앱을 불러올 수 없습니다: {error}",
-  "chat.file.outside": "이 파일은 creature의 작업 디렉터리 밖에 있어 표시하지 않습니다.",
+  "chat.file.outside": "이 파일은 크리처의 작업 디렉터리 밖에 있어 표시하지 않습니다.",
   "chat.file.missing": "파일이 없습니다(이동되었거나 삭제되었을 수 있습니다).",
   "chat.file.directory": "파일이 아니라 폴더입니다.",
   "chat.file.denied": "이 파일을 읽을 수 없습니다.",
   "chat.file.tooLarge": "파일이 너무 커서 여기에 표시할 수 없습니다.",
   "chat.file.binary": "텍스트 파일이 아닙니다.",
   "chat.file.notImage": "표시할 수 있는 이미지가 아닙니다.",
-  "chat.file.remote": "이 creature는 다른 컴퓨터에서 실행 중이라 파일을 표시할 수 없습니다.",
+  "chat.file.remote": "이 크리처는 다른 컴퓨터에서 실행 중이라 파일을 표시할 수 없습니다.",
   "chat.file.notRunning": "작업 디렉터리의 파일을 읽으려면 이 세션을 시작하세요.",
   "chat.file.invalid": "올바른 파일 경로가 아닙니다.",
   "chat.file.failed": "파일을 읽을 수 없습니다: {error}",
@@ -603,7 +603,7 @@ export default {
   "state.tab.compact": "압축",
   "state.loading": "불러오는 중...",
   "state.scratchpadEmpty": "스크래치패드가 비어 있습니다",
-  "state.scratchpadUnavailable": "스크래치패드는 root 및 creature 탭에서만 사용할 수 있습니다.",
+  "state.scratchpadUnavailable": "스크래치패드는 root 및 크리처 탭에서만 사용할 수 있습니다.",
   "state.searchMemory": "세션 메모리 검색...",
   "state.searching": "검색 중...",
   "state.noMemoryResults": '"{query}"에 대한 결과가 없습니다',
@@ -618,7 +618,7 @@ export default {
   "state.deleteEntry": "삭제",
 
   "status.noTargetSelected": "선택된 대상이 없습니다",
-  "status.modelSwitchHint": "모델 전환은 root 및 creature 탭에서만 사용할 수 있습니다.",
+  "status.modelSwitchHint": "모델 전환은 root 및 크리처 탭에서만 사용할 수 있습니다.",
   "status.modelSwitchError": "모델 전환 실패",
   "modelSwitcher.metadataUnconfirmed":
     "모델은 바뀌었지만 업데이트된 설정을 확인하지 못했습니다: {message}",
@@ -1382,8 +1382,6 @@ export default {
   "studio.module.form.subagentFlags": "플래그",
   "studio.module.form.stateless":
     "무상태 — 실행할 때마다 새 컨텍스트를 사용합니다(도구 사용 하위 에이전트에 권장)",
-  "studio.module.form.interactive":
-    "인터랙티브 — 컨텍스트 업데이트를 위해 부모 턴 사이에도 유지합니다",
   "studio.module.form.canModify":
     "파일 수정 도구(write / edit)를 허용합니다. 꼭 필요하지 않으면 꺼 두세요.",
   "studio.module.form.subagentTools": "허용된 도구",
@@ -2062,7 +2060,6 @@ export default {
   "lab.hero.title": "세션 시작하기",
   "lab.hero.hint":
     "크리처 하나로도, 채널에서 대화하는 팀으로도 시작할 수 있습니다. 크리처는 나중에 자기 팀을 늘릴 수 있습니다.",
-  "lab.phone.creatures": "크리처",
   "lab.stats.open": "통계 열기",
   "lab.stats.saved": "저장됨",
   "lab.stats.disk": "디스크 사용",

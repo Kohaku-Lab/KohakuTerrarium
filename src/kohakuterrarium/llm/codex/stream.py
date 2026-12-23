@@ -18,6 +18,7 @@ from kohakuterrarium.llm.codex.rate_limits import (
 from kohakuterrarium.llm.openai.sanitize import strip_surrogates
 from kohakuterrarium.llm.openai.ws import record_ws_assistant_echo
 from kohakuterrarium.llm.recovery.errors import ErrorClass, classify_openai_error
+from kohakuterrarium.llm.responses.outcome import ResponsesOutcome
 from kohakuterrarium.llm.responses.reasoning import ResponsesReasoningCollector
 from kohakuterrarium.llm.responses.usage import responses_usage
 from kohakuterrarium.llm.responses.ws import ResponsesWSSession
@@ -25,6 +26,10 @@ from kohakuterrarium.llm.responses.ws_recovery import (
     ResponsesWSError,
     WSRecovery,
     event_field,
+)
+
+FINAL_EVENTS = frozenset(
+    {"response.completed", "response.incomplete", "response.failed", "error"}
 )
 
 
@@ -46,12 +51,14 @@ async def stream_codex_ws_turn(
         text.clear()
         image_parts.clear()
         provider._reasoning = ResponsesReasoningCollector()
+        provider._outcome = ResponsesOutcome()
         provider._last_usage = {}
         provider._last_tool_calls = []
         provider._last_assistant_parts = []
         provider._last_assistant_extra_fields = {}
 
     completed = False
+    ending: Any = None
     try:
         async with aclosing(
             session.stream_turn(
@@ -63,17 +70,23 @@ async def stream_codex_ws_turn(
             )
         ) as stream:
             async for event in stream:
+                ending = event
                 piece = provider._process_stream_event(event, calls, image_parts)
                 if piece is not None:
                     text.append(piece)
                     if piece:
                         recovery.delivered = True
                     yield piece
+        provider._outcome.ensure_usable(ending, provider.model)
         provider._last_assistant_extra_fields = provider._reasoning.fields()
         provider._last_tool_calls = calls
         provider._last_assistant_parts = list(image_parts)
         record_ws_assistant_echo(session, provider, "".join(text), echo_options)
         completed = True
+    except ResponsesWSError as exc:
+        if exc.raw_event is not None:
+            provider._outcome.ensure_usable(exc.raw_event, provider.model)
+        raise
     finally:
         if not completed:
             reset_attempt()
@@ -105,6 +118,9 @@ def process_codex_event(
         event, parse_rate_limit_event, UsageSnapshot, set_cached
     )
     provider._reasoning.consume(event)
+    provider._outcome.consume(event)
+    if validate_outcome and getattr(event, "type", "") in FINAL_EVENTS:
+        provider._outcome.ensure_usable(event, provider.model)
 
     match getattr(event, "type", ""):
         case "response.failed" | "error" if validate_outcome:

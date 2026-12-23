@@ -223,4 +223,20 @@ describe("theme and the system setting", () => {
     useThemeStore().init()
     expect(isDark()).toBe(true)
   })
+
+  it("keeps a phone's theme on the phone and shares a desktop's", async () => {
+    const sent = () =>
+      settingsAPI.updateUIPrefs.mock.calls.flatMap(([values]) => Object.keys(values))
+    const theme = useThemeStore()
+    theme.setMobileMode(true)
+    theme.toggle()
+    const chosen = localStorage.getItem("theme")
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(["light", "dark"]).toContain(chosen)
+    expect(sent()).not.toContain("theme")
+    theme.setMobileMode(false)
+    theme.toggle()
+    await vi.advanceTimersByTimeAsync(20000)
+    expect(sent()).toContain("theme")
+  })
 })

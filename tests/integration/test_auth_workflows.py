@@ -301,7 +301,7 @@ class TestAuthIntegration:
     separate test methods — that's the unit tier's job."""
 
     def test_full_lifecycle_register_login_mutate_rotate_logout(
-        self, app, tmp_path, monkeypatch
+        self, app, tmp_path, monkeypatch, tmp_path_factory
     ):
         host_bearer = {"Authorization": "Bearer HOST-TOKEN"}
         wrong_bearer = {"Authorization": "Bearer NOT-THE-RIGHT-ONE"}
@@ -590,8 +590,7 @@ class TestAuthIntegration:
                 _packages_scan.invalidate_scan_caches()
 
             # ── 13c. A file read is confined to the user's own creature ─
-            config = tmp_path.parent / "alice-creature"
-            config.mkdir()
+            config = tmp_path_factory.mktemp("alice-creature")
             (config / "config.yaml").write_text(
                 "name: helper\nsystem_prompt: probe\ninput: {type: none}\n"
                 "output: {type: stdout}\n",

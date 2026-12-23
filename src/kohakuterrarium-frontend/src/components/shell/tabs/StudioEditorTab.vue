@@ -13,7 +13,7 @@
     <StudioModulePage v-else-if="kind === 'module'" :module-kind-prop="tab.module_kind || tab.entityKind" :module-name-prop="tab.entity" />
 
     <div v-else class="p-8 text-center text-warm-500 text-sm">
-      Unknown studio entity kind: <code>{{ kind }}</code>
+      {{ t("studio.unknownKind", { kind }) }}
     </div>
   </div>
 </template>
@@ -27,6 +27,7 @@ import StudioCreaturePage from "@/components/studio/pages/StudioCreaturePage.vue
 import StudioModulePage from "@/components/studio/pages/StudioModulePage.vue"
 import { STUDIO_NAV_INJECT_KEY } from "@/composables/useStudioNav"
 import { useTabsStore } from "@/stores/tabs"
+import { useI18n } from "@/utils/i18n"
 import { buildStudioTabId } from "@/utils/tabsUrl"
 
 /**
@@ -39,6 +40,7 @@ const props = defineProps({
 })
 
 const tabs = useTabsStore()
+const { t } = useI18n()
 
 const kind = computed(() => props.tab.entityKind || "home")
 

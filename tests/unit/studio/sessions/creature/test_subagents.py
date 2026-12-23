@@ -4,8 +4,7 @@
 Drives the accessor against a REAL :class:`SubAgentManager` (the only
 seam is ``find_creature``, patched to return a fake creature whose
 ``agent`` carries the live manager + a stub session store). Pins the
-read modes (live job / live interactive / live running task /
-persisted / name-only latest-persisted fallback) and the send paths
+read modes (live job / live running task / persisted / name-only latest-persisted fallback) and the send paths
 (live task messageable, completed run rejected).
 """
 
@@ -159,7 +158,6 @@ class TestReadLiveJob:
         service = _install(monkeypatch, _Agent(manager))
         out = acc.read_subagent_conversation(service, "g", "cid", job_id=job_id)
         assert out["live"] is True
-        assert out["interactive"] is False
         # This spawn ran to completion → not still-running → read-only.
         assert out["can_receive"] is False
         assert out["job_id"] == job_id
@@ -206,7 +204,6 @@ class TestJobIdPersistedFallback:
             service, "g", "cid", job_id="agent_explore_a1b2c3d4"
         )
         assert out["live"] is False
-        assert out["interactive"] is False
         assert out["run"] == 0
         joined = " ".join(str(m.get("content", "")) for m in out["messages"])
         assert "first run answer" in joined
@@ -310,7 +307,6 @@ class TestReadPersisted:
         service = _install(monkeypatch, agent)
         out = acc.read_subagent_conversation(service, "g", "cid", name="explore")
         assert out["live"] is False
-        assert out["interactive"] is False
         assert out["can_receive"] is False
         assert out["run"] == 1
         joined = " ".join(str(m.get("content", "")) for m in out["messages"])
@@ -331,57 +327,17 @@ class TestReadPersisted:
             acc.read_subagent_conversation(service, "g", "cid")
 
 
-class TestInteractive:
-    async def test_live_interactive_read_and_send(self, monkeypatch):
-        manager = SubAgentManager(Registry(), ScriptedLLM(["parent"]))
-        manager.register(SubAgentConfig(name="writer", interactive=True))
-        await manager.start_interactive("writer")
-        service = _install(monkeypatch, _Agent(manager))
-        try:
-            read = acc.read_subagent_conversation(service, "g", "cid", name="writer")
-            assert read["live"] is True
-            assert read["interactive"] is True
-            # A live interactive child is messageable.
-            assert read["can_receive"] is True
-            assert isinstance(read["messages"], list)
-
-            sent = await acc.send_to_subagent(service, "g", "cid", "writer", "go on")
-            assert sent == {"status": "sent", "name": "writer", "job_id": None}
-        finally:
-            await manager.stop_interactive("writer")
-
-    async def test_job_id_of_live_interactive_reports_interactive_true(
-        self, monkeypatch
-    ):
-        # Defensive truthfulness: if a live job handle IS an interactive
-        # instance, the read reports interactive=True so the FE chat box
-        # can appear.
-        from kohakuterrarium.modules.subagent.result import SubAgentJob
-
-        manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        manager.register(SubAgentConfig(name="writer", interactive=True))
-        inter = await manager.start_interactive("writer")
-        job_id = "agent_writer_deadbeef"
-        manager._jobs[job_id] = SubAgentJob(inter, job_id)
-        service = _install(monkeypatch, _Agent(manager, name="controller"))
-        try:
-            out = acc.read_subagent_conversation(service, "g", "cid", job_id=job_id)
-            assert out["live"] is True
-            assert out["interactive"] is True
-            assert out["name"] == "writer"
-        finally:
-            await manager.stop_interactive("writer")
-
+class TestNoLiveTarget:
     async def test_send_with_no_live_target_is_rejected(self, monkeypatch):
         # A registered-but-not-running name has no live instance to receive
         # a message → ConflictError, never a fake success.
         manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
-        manager.register(SubAgentConfig(name="writer", interactive=True))
+        manager.register(SubAgentConfig(name="writer"))
         service = _install(monkeypatch, _Agent(manager))
         with pytest.raises(ConflictError):
             await acc.send_to_subagent(service, "g", "cid", "writer", "hi")
 
-    async def test_name_without_run_and_no_interactive_is_not_found(self, monkeypatch):
+    async def test_name_without_run_is_not_found(self, monkeypatch):
         manager = SubAgentManager(Registry(), ScriptedLLM(["x"]))
         service = _install(monkeypatch, _Agent(manager))
         with pytest.raises(NotFoundError):
@@ -389,7 +345,7 @@ class TestInteractive:
 
 
 class TestLiveTaskMessaging:
-    """A live, still-running *task* sub-agent (not interactive) is the
+    """A live, still-running *task* sub-agent is the
     case requirement C hinges on: the accessor must report
     ``can_receive=True`` so the FE shows the box, and a send through the
     accessor must reach the run's inbox and land in its conversation."""
@@ -403,9 +359,8 @@ class TestLiveTaskMessaging:
         service = _install(monkeypatch, _Agent(manager))
         try:
             read = acc.read_subagent_conversation(service, "g", "cid", job_id=job_id)
-            # Live one-shot task, mid-run → messageable, though NOT interactive.
+            # Live one-shot task, mid-run → messageable.
             assert read["live"] is True
-            assert read["interactive"] is False
             assert read["can_receive"] is True
 
             sent = await acc.send_to_subagent(

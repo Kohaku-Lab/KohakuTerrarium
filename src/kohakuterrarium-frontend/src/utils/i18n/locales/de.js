@@ -38,6 +38,7 @@ export default {
   "common.cached": "Im Cache",
   "common.cancel": "Abbrechen",
   "common.channels": "Kanäle",
+  "common.back": "Zurück",
   "common.close": "Schließen",
   "common.completion": "Ausgabe",
   "common.context": "Kontext",
@@ -46,7 +47,6 @@ export default {
   "common.dark": "Dunkel",
   "common.delete": "Löschen",
   "common.edit": "Bearbeiten",
-  "common.home": "Start",
   "common.idle": "Leerlauf",
   "common.in": "Ein",
   "common.language": "Sprache",
@@ -896,8 +896,6 @@ export default {
   "studio.module.form.subagentFlags": "Schalter",
   "studio.module.form.stateless":
     "Ohne Gedächtnis – jeder Lauf beginnt mit frischem Kontext (empfohlen für Sub-Agenten, die Werkzeuge nutzen)",
-  "studio.module.form.interactive":
-    "Interaktiv – bleibt zwischen den Runden aktiv und erhält neuen Kontext",
   "studio.module.form.canModify":
     "Werkzeuge erlauben, die Dateien ändern (write / edit). Nur einschalten, wenn es wirklich nötig ist.",
   "studio.module.form.subagentTools": "Erlaubte Werkzeuge",
@@ -2082,7 +2080,6 @@ export default {
   "lab.hero.title": "Eine Sitzung starten",
   "lab.hero.hint":
     "Eine Kreatur oder ein Team, das über Kanäle miteinander spricht. Eine Kreatur kann später ihr eigenes Team aufbauen.",
-  "lab.phone.creatures": "Kreaturen",
   "lab.stats.open": "Statistik öffnen",
   "lab.stats.saved": "gespeichert",
   "lab.stats.disk": "auf der Platte",

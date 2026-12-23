@@ -1,5 +1,5 @@
 <template>
-  <CompactShell v-if="isCompact" />
+  <TouchShell v-if="isCompact" />
   <div v-else class="kt-macro-shell h-full flex flex-col overflow-hidden bg-[var(--color-bg)] dark:bg-warm-950">
     <PhoneLayoutReturn />
     <div class="flex-1 min-h-0 flex overflow-hidden">
@@ -13,12 +13,12 @@
 <script setup>
 import { onMounted, onBeforeUnmount } from "vue"
 
-import CompactShell from "@/components/shell/CompactShell.vue"
 import PhoneLayoutReturn from "@/components/shell/PhoneLayoutReturn.vue"
 import RailPane from "@/components/shell/RailPane.vue"
 import TabGroupContainer from "@/components/shell/TabGroupContainer.vue"
 import { useAppMode } from "@/components/shell/rail/useAppMode"
 import { StudioApp } from "@/components/shell/rail/useOpenStudio"
+import { TouchShell } from "@/components/shell/touch/lazyParts"
 import { useDensity } from "@/composables/useDensity"
 import { useTabsStore } from "@/stores/tabs"
 import { useInstancesStore } from "@/stores/instances"

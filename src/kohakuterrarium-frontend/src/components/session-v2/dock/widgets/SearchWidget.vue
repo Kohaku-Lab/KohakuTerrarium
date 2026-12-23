@@ -7,7 +7,7 @@
         <span v-if="loading" class="i-carbon-circle-dash animate-spin text-warm-400 text-xs" />
       </div>
       <div class="flex items-center gap-1">
-        <button v-for="m in MODES" :key="m" type="button" class="h-5 px-2 rounded-full text-[10px]" :class="mode_ === m ? 'bg-iolite/15 text-iolite' : 'text-warm-500 hover:bg-warm-100 dark:hover:bg-warm-800'" @click="setMode(m)">{{ t(`widget.search.mode.${m}`) }}</button>
+        <button v-for="m in MODES" :key="m" type="button" :class="[isCompact ? 'px-3.5 rounded-xl text-sm' : 'h-5 px-2 rounded-full text-[10px]', mode_ === m ? 'bg-iolite/15 text-iolite dark:text-iolite-light' : 'text-warm-500 hover:bg-warm-100 dark:hover:bg-warm-800']" @click="setMode(m)">{{ t(`widget.search.mode.${m}`) }}</button>
       </div>
     </form>
     <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
@@ -35,6 +35,7 @@ import { tabKeyFor } from "@/components/session-v2/model/creatureKeys"
 import { savedSessionName } from "@/components/session-v2/model/savedSession"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { useDensity } from "@/composables/useDensity"
 import { sessionAPI } from "@/utils/api"
 
 /** Session memory search; a result opens its creature's conversation. */
@@ -43,6 +44,7 @@ defineProps({ mode: { type: String, default: "widget" } })
 const MODES = ["auto", "fts", "semantic", "hybrid"]
 const ctx = useSessionV2()
 const t = useV2T()
+const { isCompact } = useDensity()
 const query = ref("")
 const mode_ = ref("auto")
 const results = ref([])

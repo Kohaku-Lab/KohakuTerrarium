@@ -31,7 +31,6 @@ _FORM_FIELDS = (
     "system_prompt",
     "can_modify",
     "stateless",
-    "interactive",
     "model",
 )
 
@@ -51,7 +50,6 @@ def render_new(form: dict) -> str:
         system_prompt_var=system_prompt_var,
         can_modify=bool(form.get("can_modify", False)),
         stateless=bool(form.get("stateless", True)),
-        interactive=bool(form.get("interactive", False)),
         model=form.get("model") or "",
     )
 
@@ -98,7 +96,6 @@ def parse_back(source: str) -> dict:
         "system_prompt": "",
         "can_modify": False,
         "stateless": True,
-        "interactive": False,
         "model": "",
     }
 
@@ -272,7 +269,6 @@ def _raw_envelope(reason: str) -> dict:
             "system_prompt": "",
             "can_modify": False,
             "stateless": True,
-            "interactive": False,
             "model": "",
         },
         "execute_body": "",

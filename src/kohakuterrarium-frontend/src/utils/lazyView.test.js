@@ -10,6 +10,9 @@ vi.mock("@/utils/pageVersion/pageVersion", () => ({ partFailed }))
 vi.mock("@/components/chrome/update/MissingPart.vue", () => ({
   default: { template: "<p>missing</p>", render: () => "missing" },
 }))
+vi.mock("@/components/chrome/update/LoadingPart.vue", () => ({
+  default: { render: () => "loading" },
+}))
 
 let lazy
 beforeEach(async () => {
@@ -57,7 +60,7 @@ describe("lazy views", () => {
     const loader = vi.fn().mockRejectedValue(new Error("offline"))
     const shown = page(lazy.lazyView(loader))
     await vi.advanceTimersByTimeAsync(1500)
-    expect(shown.text()).toBe("")
+    expect(shown.text()).toBe("loading")
     await vi.advanceTimersByTimeAsync(10000)
     expect(shown.text()).toBe("missing")
     expect(loader).toHaveBeenCalledTimes(4)
@@ -70,6 +73,39 @@ describe("lazy views", () => {
     await flushPromises()
     expect(shown.text()).toBe("missing")
     expect(loader).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows that a slow view loads, and nothing for a quick one", async () => {
+    vi.useFakeTimers()
+    const after = (ms) => () => new Promise((resolve) => setTimeout(resolve, ms, text("chat")))
+    const quick = page(lazy.lazyView(after(400)))
+    const slow = page(lazy.lazyView(after(2000)))
+    await vi.advanceTimersByTimeAsync(300)
+    expect([quick.text(), slow.text()]).toEqual(["", ""])
+    await vi.advanceTimersByTimeAsync(400)
+    expect([quick.text(), slow.text()]).toEqual(["chat", "loading"])
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(slow.text()).toBe("chat")
+  })
+
+  it("draws the view's own frame while it loads and when it is missing, left as the view is", async () => {
+    vi.useFakeTimers()
+    const Frame = {
+      props: ["name", "depth"],
+      emits: ["close", "back"],
+      template: `<section><b @click="$emit('back')">{{ name }} {{ depth }}</b><slot /></section>`,
+    }
+    const loader = vi.fn().mockRejectedValue(new Error("offline"))
+    const view = lazy.lazyView(loader, { frame: Frame, frameProps: { name: "folder", depth: 2 } })
+    const onBack = vi.fn()
+    const shown = mount({ render: () => h("div", h(view, { payload: { id: 1 }, onBack })) })
+    await vi.advanceTimersByTimeAsync(700)
+    expect(shown.text()).toBe("folder 2loading")
+    await shown.find("b").trigger("click")
+    expect(onBack).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(shown.text()).toBe("folder 2missing")
+    expect(shown.html()).not.toContain("payload")
   })
 
   it("takes a component that is not lazy as loaded", async () => {

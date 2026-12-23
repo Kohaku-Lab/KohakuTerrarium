@@ -52,6 +52,7 @@ export default {
     `請輸入工作節點 ${node} 上的現有目錄。恢復前會先驗證該目錄。`,
   "workspaceResume.remotePathPlaceholder": "工作節點上的絕對目錄路徑",
   "common.channels": "頻道",
+  "common.back": "返回",
   "common.close": "關閉",
   "common.completion": "回應",
   "common.context": "上下文",
@@ -60,7 +61,6 @@ export default {
   "common.dark": "深色",
   "common.delete": "刪除",
   "common.edit": "編輯",
-  "common.home": "首頁",
   "common.idle": "閒置",
   "common.in": "輸入",
   "common.language": "語言",
@@ -1088,7 +1088,6 @@ export default {
 
   "studio.module.form.subagentFlags": "旗標",
   "studio.module.form.stateless": "無狀態 — 每次執行都是新上下文(工具型子代理建議開啟)",
-  "studio.module.form.interactive": "互動模式 — 在父層回合之間保留,接收上下文更新",
   "studio.module.form.canModify": "允許檔案修改工具(write / edit)。除非確有必要,否則請關閉。",
   "studio.module.form.subagentTools": "授權工具",
   "studio.module.form.subagentToolsHint":
@@ -1298,7 +1297,7 @@ export default {
   "cluster.popover.title": "已連接站點",
   "cluster.popover.close": "關閉",
   "cluster.site.host": "主機",
-  "cluster.site.creatureCount": ({ n }) => `${n} 隻生物`,
+  "cluster.site.creatureCount": ({ n }) => `${n} 個生物`,
   "cluster.chat.crossSiteBadge": "跨站點",
   "cluster.spawn.label": "執行於",
   "cluster.disconnect.title": "工作節點已斷線",

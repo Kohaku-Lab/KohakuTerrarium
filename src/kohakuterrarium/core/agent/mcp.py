@@ -164,6 +164,16 @@ def _render_compact(servers: list[dict[str, Any]], available: set[str] | None) -
             "Use mcp_call(server=<server>, tool=<tool>, args={...}) to call a "
             "discovered tool."
         )
+    if any(srv.get("has_resources") for srv in servers):
+        if _has_tool(available, "mcp_list_resources"):
+            guidance.append(
+                "Use mcp_list_resources(server=<name>) to find a server's readable "
+                "state and documents."
+            )
+        if _has_tool(available, "mcp_read_resource"):
+            guidance.append(
+                "Use mcp_read_resource(server=<name>, uri=<uri>) to read one resource."
+            )
     if guidance:
         lines.append("")
         lines.extend(guidance)

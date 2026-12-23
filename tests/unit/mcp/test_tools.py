@@ -1,15 +1,18 @@
-"""Unit tests for ``mcp/tools.py`` — the four MCP meta-tools.
+"""Unit tests for ``mcp/tools.py`` — the MCP meta-tools.
 
 CLAUDE.md: MCP tools are NOT injected as native tools — the agent uses
-``mcp_list`` / ``mcp_call`` / ``mcp_connect`` / ``mcp_disconnect`` which
-route to the per-agent ``MCPClientManager``. These tests stub the manager
-(a deterministic fake) and assert that each meta-tool routes correctly,
-formats its output as documented, and surfaces precise errors.
+``mcp_list`` / ``mcp_call`` / ``mcp_list_resources`` / ``mcp_read_resource``
+/ ``mcp_connect`` / ``mcp_disconnect`` which route to the per-agent
+``MCPClientManager``. These tests stub the manager (a deterministic fake)
+and assert that each meta-tool routes correctly, formats its output as
+documented, and surfaces precise errors.
 """
 
 import types
 
 import pytest
+from mcp.types import ReadResourceResult
+from pydantic import ValidationError
 
 from kohakuterrarium.errors import MCPConnectionError
 from kohakuterrarium.llm.tools.schemas import _BUILTIN_SCHEMAS
@@ -18,7 +21,9 @@ from kohakuterrarium.mcp.tools import (
     MCPCallTool,
     MCPConnectTool,
     MCPDisconnectTool,
+    MCPListResourcesTool,
     MCPListTool,
+    MCPReadResourceTool,
     _get_mcp_manager,
 )
 
@@ -40,6 +45,7 @@ class _FakeManager:
         self._connect_result = connect_result
         self.connect_calls = []
         self.call_tool_calls = []
+        self.read_resource_calls = []
         self.disconnect_calls = []
         self.disconnect_return = True
 
@@ -64,6 +70,20 @@ class _FakeManager:
         return self._call_result
 
     _call_result = "tool-output"
+
+    async def list_resources(self, server):
+        if isinstance(self._resources, Exception):
+            raise self._resources
+        return self._resources
+
+    async def read_resource(self, server, uri):
+        self.read_resource_calls.append((server, uri))
+        if isinstance(self._content, Exception):
+            raise self._content
+        return self._content
+
+    _resources = ()
+    _content = "resource-text"
 
     async def disconnect(self, name):
         self.disconnect_calls.append(name)
@@ -709,6 +729,137 @@ class TestMcpCallTool:
 # ---------------------------------------------------------------------------
 
 
+def _resource(uri, *, name="", description="", template=False):
+    return {
+        "uri": uri,
+        "name": name,
+        "description": description,
+        "mime_type": "",
+        "template": template,
+    }
+
+
+class TestMcpListResourcesTool:
+    async def test_lists_uris_with_descriptions_and_marks_templates(self):
+        mgr = _FakeManager()
+        mgr._resources = [
+            _resource(
+                "unity://selection", name="sel", description="Selected\n objects"
+            ),
+            _resource("unity://state", name="state"),
+            _resource("unity://object/{id}", template=True),
+        ]
+        result = await MCPListResourcesTool().execute(
+            {"server": "unity"}, context=_ctx(mgr)
+        )
+        assert result.exit_code == 0
+        assert result.output.splitlines() == [
+            "Resources on MCP server: unity",
+            "Total: 3 resources, showing 1-3.",
+            "",
+            "  - unity://selection — Selected objects",
+            "  - unity://state — state",
+            "  - unity://object/{id} (template)",
+        ]
+
+    async def test_template_uri_cannot_add_lines(self):
+        mgr = _FakeManager()
+        mgr._resources = [_resource("unity://{a}\n  - unity://fake", template=True)]
+        result = await MCPListResourcesTool().execute(
+            {"server": "unity"}, context=_ctx(mgr)
+        )
+        assert result.output.splitlines()[3:] == [
+            "  - unity://{a} - unity://fake (template)"
+        ]
+
+    async def test_long_uri_is_kept_whole_while_description_is_capped(self):
+        uri = "unity://" + "p" * 400
+        mgr = _FakeManager()
+        mgr._resources = [_resource(uri, description="d" * 1000)]
+        result = await MCPListResourcesTool().execute(
+            {"server": "unity"}, context=_ctx(mgr)
+        )
+        line = result.output.splitlines()[-1]
+        assert uri in line
+        assert len(line) <= len(uri) + MAX_LINE_CHARS + 10
+
+    async def test_pages_with_total_and_next_offset(self):
+        mgr = _FakeManager()
+        mgr._resources = [_resource(f"unity://r{i}") for i in range(5)]
+        result = await MCPListResourcesTool().execute(
+            {"server": "unity", "offset": 2, "limit": 2}, context=_ctx(mgr)
+        )
+        assert "Total: 5 resources, showing 3-4." in result.output
+        assert "unity://r1" not in result.output
+        assert "unity://r2" in result.output and "unity://r3" in result.output
+        assert result.output.endswith("Next page: offset=4 limit=2")
+
+    async def test_no_resources_reports_zero(self):
+        result = await MCPListResourcesTool().execute(
+            {"server": "unity"}, context=_ctx(_FakeManager())
+        )
+        assert result.output == (
+            "Resources on MCP server: unity\nTotal: 0 resources, showing 0."
+        )
+
+    async def test_errors(self):
+        tool = MCPListResourcesTool()
+        mgr = _FakeManager()
+        missing = await tool.execute({}, context=_ctx(mgr))
+        assert "Missing 'server'" in missing.error
+        mgr._resources = ValueError("MCP server 'fs' does not provide resources")
+        refused = await tool.execute({"server": "fs"}, context=_ctx(mgr))
+        assert refused.error == "MCP server 'fs' does not provide resources"
+        mgr._resources = RuntimeError("boom")
+        failed = await tool.execute({"server": "fs"}, context=_ctx(mgr))
+        assert failed.error == "MCP resource list failed: boom"
+        bare = await tool.execute({"server": "fs"}, context=None)
+        assert "MCP is not available" in bare.error
+
+
+class TestMcpReadResourceTool:
+    async def test_malformed_server_reply_is_labelled_a_failure(self):
+        with pytest.raises(ValidationError) as invalid:
+            ReadResourceResult.model_validate({"contents": "nope"})
+        mgr = _FakeManager()
+        mgr._resources = mgr._content = invalid.value
+        listed = await MCPListResourcesTool().execute(
+            {"server": "unity"}, context=_ctx(mgr)
+        )
+        assert listed.error.startswith("MCP resource list failed: ")
+        read = await MCPReadResourceTool().execute(
+            {"server": "unity", "uri": "unity://a"}, context=_ctx(mgr)
+        )
+        assert read.error.startswith("MCP resource read failed: ")
+
+    async def test_routes_to_manager_and_returns_the_text(self):
+        mgr = _FakeManager()
+        result = await MCPReadResourceTool().execute(
+            {"server": "unity", "uri": "unity://selection"}, context=_ctx(mgr)
+        )
+        assert result.output == "resource-text"
+        assert result.exit_code == 0
+        assert mgr.read_resource_calls == [("unity", "unity://selection")]
+
+    async def test_errors(self):
+        tool = MCPReadResourceTool()
+        mgr = _FakeManager()
+        no_server = await tool.execute({"uri": "unity://a"}, context=_ctx(mgr))
+        assert "Missing 'server'" in no_server.error
+        no_uri = await tool.execute({"server": "unity"}, context=_ctx(mgr))
+        assert "Missing 'uri'" in no_uri.error
+        assert mgr.read_resource_calls == []
+        args = {"server": "unity", "uri": "unity://a"}
+        mgr._content = ValueError("Invalid resource URI: unity://a")
+        invalid = await tool.execute(args, context=_ctx(mgr))
+        assert invalid.error == "Invalid resource URI: unity://a"
+        mgr._content = RuntimeError("Unknown resource")
+        failed = await tool.execute(args, context=_ctx(mgr))
+        assert failed.error == "MCP resource read failed: Unknown resource"
+        bare = await tool.execute(args, context=None)
+        assert "MCP is not available" in bare.error
+
+
 class TestMcpConnectTool:
     async def test_connects_stdio_and_summarizes_tools(self):
         info = _ConnInfo(tools=[{"name": "read"}, {"name": "write"}])
@@ -1027,25 +1178,37 @@ class TestMcpPromptSync:
 # ---------------------------------------------------------------------------
 
 
+_META_TOOLS = (
+    MCPListTool,
+    MCPCallTool,
+    MCPListResourcesTool,
+    MCPReadResourceTool,
+    MCPConnectTool,
+    MCPDisconnectTool,
+)
+
+
 class TestToolMetadata:
-    def test_all_four_meta_tools_are_direct_mode(self):
+    def test_all_meta_tools_are_direct_mode(self):
         from kohakuterrarium.modules.tool.base import ExecutionMode
 
-        for cls in (MCPListTool, MCPCallTool, MCPConnectTool, MCPDisconnectTool):
+        for cls in _META_TOOLS:
             assert cls().execution_mode == ExecutionMode.DIRECT
 
-    def test_all_four_meta_tools_need_context(self):
-        for cls in (MCPListTool, MCPCallTool, MCPConnectTool, MCPDisconnectTool):
+    def test_all_meta_tools_need_context(self):
+        for cls in _META_TOOLS:
             assert cls().needs_context is True
 
     def test_tool_names_match_the_documented_meta_tool_surface(self):
         assert MCPListTool().tool_name == "mcp_list"
         assert MCPCallTool().tool_name == "mcp_call"
+        assert MCPListResourcesTool().tool_name == "mcp_list_resources"
+        assert MCPReadResourceTool().tool_name == "mcp_read_resource"
         assert MCPConnectTool().tool_name == "mcp_connect"
         assert MCPDisconnectTool().tool_name == "mcp_disconnect"
 
     def test_descriptions_are_nonempty_one_liners(self):
-        for cls in (MCPListTool, MCPCallTool, MCPConnectTool, MCPDisconnectTool):
+        for cls in _META_TOOLS:
             desc = cls().description
             assert desc and "\n" not in desc
 
@@ -1079,6 +1242,14 @@ class TestToolMetadata:
         }
         assert "required" not in schema
         assert schema == _BUILTIN_SCHEMAS["mcp_list"]
+
+    def test_resource_tool_schemas_match_builtin_schemas(self):
+        listing = MCPListResourcesTool().get_parameters_schema()
+        assert listing["required"] == ["server"]
+        assert listing == _BUILTIN_SCHEMAS["mcp_list_resources"]
+        read = MCPReadResourceTool().get_parameters_schema()
+        assert read["required"] == ["server", "uri"]
+        assert read == _BUILTIN_SCHEMAS["mcp_read_resource"]
 
     def test_mcp_disconnect_schema_accepts_server_and_name(self):
         schema = MCPDisconnectTool().get_parameters_schema()

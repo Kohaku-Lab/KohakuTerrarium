@@ -27,7 +27,7 @@
 
     <GraphContextMenu v-if="menu" :x="menu.x" :y="menu.y" :flip-y="menu.flipY" :align="menu.align" :title="menu.title" :items="menu.items" @pick="onMenuPick" @close="menu = null" />
     <GraphQuickAdd v-if="quickAdd" :view="view" :actions="actions" :initial-kind="quickAdd.kind" :context="quickAdd.context" @close="quickAdd = null" />
-    <NewSessionDialog v-if="newSessionOpen" silent @close="newSessionOpen = false" />
+    <NewSession v-if="newSessionOpen" silent @close="newSessionOpen = false" />
   </div>
 </template>
 
@@ -44,7 +44,7 @@ import { menuItemsFor } from "@/components/graph/canvas/graphMenus"
 import GraphDock from "@/components/graph/dock/GraphDock.vue"
 import GraphQuickAdd from "@/components/graph/toolbar/GraphQuickAdd.vue"
 import GraphToolbar from "@/components/graph/toolbar/GraphToolbar.vue"
-import NewSessionDialog from "@/components/shell/newSession/NewSessionDialog.vue"
+import NewSession from "@/components/shell/newSession/NewSession.vue"
 import { useGraphActions } from "@/composables/graph/useGraphActions"
 import { useDensity } from "@/composables/useDensity"
 import { actionMenuItems, isActionMenuId, runActionMenuId } from "@/ext/actions"

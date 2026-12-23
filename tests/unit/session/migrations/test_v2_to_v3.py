@@ -11,6 +11,9 @@ from kohakuterrarium.session.migrations import v2_to_v3
 from kohakuterrarium.session.readonly.view import SessionReadView
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.viewer.paths import is_session_file_name
+from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DriveQuery
+from kohakuterrarium.terrarium.drive.store.store import open_session_drive_repository
 from kohakuterrarium.utils.progress import progress_sink
 
 AGENT = "alice"
@@ -170,6 +173,54 @@ def test_resume_path_migrates_and_a_failed_rewrite_leaves_no_target(
     # The migrated file is the newest one from either name.
     assert ensure_latest_version(source) == migrated
     assert ensure_latest_version(migrated) == migrated
+
+
+async def _titles(path, new=None):
+    """The titles of the Drives of the session at ``path``; adds ``new`` first."""
+    store = SessionStore(path)
+    try:
+        repository = open_session_drive_repository(store)
+        if new:
+            owner = ActorRef("user", "me")
+            request = CreateDriveRequest(
+                kind="generic",
+                title=new,
+                scope_type="graph",
+                scope_id="g",
+                owner=owner,
+                owner_scope="graph",
+                created_by=owner,
+            )
+            await repository.create_drive(request, actor=owner, graph_id="g")
+        return [drive.title for drive in await repository.list_drives(DriveQuery())]
+    finally:
+        store.close(update_status=False)
+
+
+async def test_the_drives_of_a_session_move_to_the_new_version(tmp_path, monkeypatch):
+    source = tmp_path / "s.kohakutr"
+    _build_v2(source, turns=2)
+    assert await _titles(source, new="keep watching") == ["keep watching"]
+    place = v2_to_v3._place
+
+    def stop_before_the_session(copy, target):
+        if target.name.endswith(".v3"):
+            raise OSError("killed")
+        place(copy, target)
+
+    monkeypatch.setattr(v2_to_v3, "_place", stop_before_the_session)
+    with pytest.raises(RuntimeError, match="killed"):
+        ensure_latest_version(source)
+    monkeypatch.undo()
+    # What an interrupted attempt left does not stand in for later Drives.
+    await _titles(source, new="added since")
+
+    migrated = ensure_latest_version(source)
+    assert migrated.name == "s.kohakutr.v3"
+    kept = ["added since", "keep watching"]
+    assert sorted(await _titles(migrated)) == kept
+    assert sorted(await _titles(source)) == kept
+    assert not list(tmp_path.glob(".*.migrating*"))
 
 
 def test_a_copy_in_progress_is_not_a_session_file(tmp_path, monkeypatch):

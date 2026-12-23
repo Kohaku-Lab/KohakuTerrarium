@@ -1,7 +1,7 @@
 <template>
-  <div class="flex flex-col gap-1.5">
+  <div class="kt-tap flex flex-col gap-1.5">
     <div v-if="queue.length" class="flex flex-col gap-1.5">
-      <div v-for="qm in visibleQueue" :key="qm.id" class="flex items-center gap-2 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': qm.cancelling }">
+      <div v-for="qm in visibleQueue" :key="qm.id" class="flex items-center gap-2 [@media(pointer:coarse)]:gap-7 px-3 py-1.5 kt-v2-b rounded-lg bg-amber/5 border border-amber/20 text-sm" :class="{ 'opacity-50': qm.cancelling }">
         <span class="i-carbon-time text-amber/60 text-xs shrink-0" />
         <template v-if="editingId === qm.eventId">
           <input v-model="editText" class="flex-1 min-w-0 kt-v2-b bg-transparent border border-amber/30 rounded px-2 py-0.5 text-sm text-warm-800 dark:text-warm-100 focus:outline-none focus:border-amber" @keydown.enter.prevent="saveEdit(qm)" @keydown.esc.stop.prevent="editingId = null" />
@@ -28,7 +28,7 @@
     </div>
 
     <p v-if="movePending" class="text-xs text-amber-shadow dark:text-amber-light" role="status">{{ it(PROJECT_MOVE_HINT) }}</p>
-    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @submit="composer.send" @interrupt="composer.interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
+    <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact" :managed-submit="true" :max-attachment-bytes="MAX_ATTACHMENT_BYTES" :max-image-bytes="MAX_IMAGE_BYTES" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value" :aria-controls="slashMenuId" :aria-activedescendant="slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedFilesText" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @update:attachments="composer.onAttachmentsChanged" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="composer.onInputChanged" @keydown="onKeydown" @focus="slash.reopen()">
       <template #toolbar>
         <PhoneModelChip v-if="isCompact" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
@@ -47,6 +47,7 @@
       <template #stop-icon><span class="i-carbon-stop-filled" /></template>
       <template #send-icon><span class="i-carbon-send" /></template>
     </ChatComposer>
+    <AttachSheet v-if="attaching" project :commands="!inputText.trim()" @close="attaching = false" @files="attachFiles" @project="pickInProject" @command="startCommand" />
   </div>
 </template>
 
@@ -58,6 +59,7 @@ import { isOpenQuestion } from "@/components/chat/widgets/widgetModel"
 import ComposerContextMeter from "@/components/session-v2/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/components/session-v2/chat/ComposerModelPicker.vue"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import AttachSheet from "@/components/session-v2/touch/pick/AttachSheet.vue"
 import PhoneModelChip from "@/components/session-v2/phone/PhoneModelChip.vue"
 import { useDensity } from "@/composables/useDensity"
 import { formatDroppedPaths } from "@/composables/useDesktopFileDrop"
@@ -74,7 +76,8 @@ import { PROJECT_MOVE_HINT } from "@/utils/projectMove"
  * meter in its toolbar. On phones the pill is the model chip and compact /
  * clear live in the session menu. State and actions come from the
  * column's `useComposerSend` (the `composer` prop). Emits `show-pending`
- * with the newest unanswered question's message id.
+ * with the newest unanswered question's message id, and `pick-file` to choose
+ * a file of the project whose path goes into the message.
  */
 const props = defineProps({
   movePending: { type: Boolean, default: false },
@@ -82,7 +85,7 @@ const props = defineProps({
   chat: { type: Object, required: true },
   tabKey: { type: String, default: null },
 })
-const emit = defineEmits(["show-pending"])
+const emit = defineEmits(["show-pending", "pick-file"])
 
 const QUEUE_VISIBLE = 5
 const { t: it } = useI18n()
@@ -90,6 +93,7 @@ const t = useV2T()
 const { isCompact } = useDensity()
 const { slash, inputText, attachments, composerEl } = props.composer
 const setComposerEl = (el) => (composerEl.value = el)
+const attaching = ref(false)
 const slashMenuId = `v2-slash-menu-${useId()}`
 const queueExpanded = ref(false)
 const editingId = ref(null)
@@ -104,8 +108,8 @@ const pending = computed(() => {
   const list = props.tabKey ? props.chat.messagesByTab?.[props.tabKey] || [] : []
   return list.filter(isOpenQuestion)
 })
-// Shown only while there is a draft that would not answer them.
-const pendingCount = computed(() => (inputText.value ? pending.value.length : 0))
+// Shown only while there is a draft that would not answer them; a phone shows them over the composer.
+const pendingCount = computed(() => (inputText.value && !isCompact.value ? pending.value.length : 0))
 
 // The draft box as an extension action sees it: it can read and fill the draft
 // for the user, and nothing is sent until the user sends it.
@@ -122,6 +126,24 @@ function composerActionContext() {
       props.composer.onInputChanged()
     },
   }
+}
+
+function attachFiles(files, kind) {
+  attaching.value = false
+  composerEl.value?.addFiles(files, kind)
+}
+
+function pickInProject() {
+  attaching.value = false
+  emit("pick-file")
+}
+
+async function startCommand() {
+  attaching.value = false
+  inputText.value = "/"
+  props.composer.onInputChanged()
+  await nextTick()
+  composerEl.value?.focus()
 }
 
 function startEdit(qm) {
@@ -164,8 +186,19 @@ function onKeydown(e) {
   if (handled) return
   if (shouldSendOnEnter(e, { isCompact: isCompact.value })) {
     e.preventDefault()
-    props.composer.send()
+    send()
   }
+}
+
+// Stop appears where Send was, so the second tap of a double tap must not reach it.
+const SETTLE_MS = 700
+let sentAt = 0
+function send() {
+  sentAt = Date.now()
+  return props.composer.send()
+}
+function interrupt() {
+  if (!isCompact.value || Date.now() - sentAt > SETTLE_MS) props.composer.interrupt()
 }
 </script>
 

@@ -133,6 +133,28 @@ describe("useTranscriptViewport and the way back to the latest message", () => {
   })
 })
 
+describe("useTranscriptViewport and a reply that comes in large pieces", () => {
+  it("still follows when the event of its own scroll arrives after the next piece", async () => {
+    const s = setup()
+    const el = fakeViewport()
+    let top = 0
+    Object.defineProperty(el, "scrollTop", {
+      get: () => top,
+      set: (value) => (top = Math.min(value, el.scrollHeight - el.clientHeight)),
+    })
+    s.viewport.handlers.onViewportReady(el)
+    s.chat.messagesByTab.lead.push({ id: 2, role: "user", content: "write it" })
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1600)
+    el.scrollHeight = 2300
+    s.viewport.handlers.onScroll()
+    s.chat.messagesByTab.lead.push({ id: 3, role: "assistant", content: "a long reply" })
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1900)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport and rows that grow once in view", () => {
   // A row off screen has a guessed height and takes its real one a frame after it is reached.
   function growingViewport(growth) {
@@ -427,6 +449,21 @@ describe("useTranscriptViewport and content that loads late", () => {
     await settle()
     await grow(900)
     expect(el.scrollTop).toBe(700)
+    s.wrapper.unmount()
+  })
+
+  it("leaves a reader who reads down through what they opened", async () => {
+    const { s, el, content, grow } = await open()
+    s.chat.messagesByTab.lead.push({ id: 2, role: "assistant", content: "a tool ran" })
+    for (let i = 0; i < 6; i += 1) await settle()
+    content.click()
+    await grow(1500)
+    el.scrollTop = 2100
+    s.viewport.handlers.onScroll()
+    await settle()
+    s.chat.messagesByTab.lead.push({ id: 3, role: "assistant", content: "more" })
+    for (let i = 0; i < 6; i += 1) await settle()
+    expect(el.scrollTop).toBe(2100)
     s.wrapper.unmount()
   })
 })

@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed bottom-4 right-4 flex flex-col gap-2 z-[9999] pointer-events-none">
+  <div class="fixed bottom-[calc(1rem+env(safe-area-inset-bottom)+var(--kt-keyboard,0px))] right-[calc(1rem+env(safe-area-inset-right))] flex flex-col gap-2 z-[9999] pointer-events-none">
     <div v-for="t in notifications.toasts.slice(-6)" :key="t.id" class="min-w-64 max-w-96 rounded-lg border px-3 py-2 text-xs shadow-lg backdrop-blur bg-white/95 dark:bg-warm-900/95 pointer-events-auto flex items-start gap-2" :class="levelBorder(t.level)">
       <div :class="levelIcon(t.level)" class="text-base shrink-0 mt-0.5" />
       <div class="flex-1 min-w-0">

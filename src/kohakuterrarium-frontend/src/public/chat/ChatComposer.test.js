@@ -53,6 +53,23 @@ describe("ChatComposer", () => {
     )
   })
 
+  it("leaves the choice of what to attach to a host that asks for it", async () => {
+    const wrapper = mountComposer({
+      hostAttach: true,
+      showContextActions: false,
+      compactMode: true,
+      labels: { ...labels, attach: "Add" },
+    })
+    const buttons = () => wrapper.findAll("button:not(.kt-chat-composer__primary)")
+    expect(buttons().map((b) => b.attributes("aria-label"))).toEqual(["Add"])
+    await buttons()[0].trigger("click")
+    expect(wrapper.emitted("attach")).toHaveLength(1)
+    await wrapper.setProps({ modelValue: "typing" })
+    expect(buttons()).toHaveLength(1)
+    await wrapper.vm.addFiles([file("a.txt", "text/plain")], "file")
+    expect(wrapper.emitted("update:attachments")[0][0][0].name).toBe("a.txt")
+  })
+
   it("is controlled and autoresizes multiline input up to 128px", async () => {
     const wrapper = mountComposer({ modelValue: "hello" })
     const textarea = wrapper.find("textarea")

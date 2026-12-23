@@ -23,7 +23,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from kohakuterrarium.errors import ConflictError
+from kohakuterrarium.errors import (
+    ConflictError,
+    ResponseStreamError,
+    UnusableResponseError,
+)
 from kohakuterrarium.parsing import SubAgentCallEvent
 from kohakuterrarium.bootstrap import llm as bootstrap_llm
 from kohakuterrarium.core.agent import Agent
@@ -2354,7 +2358,17 @@ class TestRestoreTriggers:
 
 
 class TestOutputWiringEmit:
-    async def test_failed_response_does_not_publish_content(self, make_agent):
+    @pytest.mark.parametrize(
+        "error",
+        [
+            ResponseStreamError(),
+            UnusableResponseError("declined", reason="refusal"),
+            UnusableResponseError("declined", reason="refusal", keep_text=True),
+        ],
+    )
+    async def test_failed_or_unusable_response_does_not_publish_content(
+        self, make_agent, error
+    ):
         agent = make_agent()
         llm = InterruptedResponseLLM(
             [
@@ -2364,6 +2378,7 @@ class TestOutputWiringEmit:
                 ScriptEntry("", match="incomplete response"),
             ]
         )
+        llm.error = error
         agent.llm = agent.controller.llm = llm
         content = OutputWiringEntry(to="receiver")
         ping = OutputWiringEntry(to="observer", with_content=False)
@@ -2496,9 +2511,8 @@ class TestOutputWiringEmit:
 
     async def test_emit_not_stranded_by_unrelated_or_persistent_job(self, make_agent):
         # Critic Failure A: a running job that THIS turn did NOT dispatch as
-        # deliverable background work (a persistent stateful tool, an
-        # interactive sub-agent, or work from a prior turn) must NOT strand
-        # the wire — otherwise the creator gets NO output at all.
+        # deliverable background work (a persistent stateful tool, or work
+        # from a prior turn) must NOT strand the wire — otherwise the creator gets NO output at all.
         from kohakuterrarium.core.jobs.job import JobState, JobStatus, JobType
         from kohakuterrarium.core.output_wiring import OutputWiringEntry
 

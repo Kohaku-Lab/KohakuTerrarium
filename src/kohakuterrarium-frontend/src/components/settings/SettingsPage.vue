@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 settings-page">
-    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" @update:model-value="selectSection">
+    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" device @update:model-value="selectSection">
       <template v-for="section in activeSections" :key="section.id">
         <!-- ════════════════════════ Registered (non-inline) sections ════════════════════════ -->
         <SectionShell v-if="!section.inline" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>

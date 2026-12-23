@@ -137,6 +137,11 @@ class ToolResult:
         return isinstance(self.output, list)
 
 
+def refusal_metadata(error: Exception) -> dict[str, Any]:
+    """The mark of a result whose call a plugin refused; empty for other errors."""
+    return {"refused": True} if getattr(error, "refused", False) else {}
+
+
 @runtime_checkable
 class Tool(Protocol):
     """Define the interface required for executable controller tools."""
@@ -277,7 +282,7 @@ class BaseTool(UIOwnerMixin):
                 return ToolResult(output=result, exit_code=0)
             return result
         except Exception as e:
-            return ToolResult(error=str(e))
+            return ToolResult(error=str(e), metadata=refusal_metadata(e))
 
     @abstractmethod
     async def _execute(self, args: dict[str, Any], **kwargs: Any) -> ToolResult:

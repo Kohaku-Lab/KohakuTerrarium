@@ -283,6 +283,59 @@ class TestEmit:
         await asyncio.sleep(0.05)
         assert bob.agent.events == []
 
+    async def test_a_note_reaches_the_receiver_under_every_template(self):
+        forwarded = []
+
+        class Forwarder:
+            def peer_for_target(self, target, **kwargs):
+                return "worker" if target == "far" else None
+
+            async def forward_event(self, **kwargs):
+                forwarded.append(kwargs["event"])
+
+        bob = _FakeCreature("bob")
+        topology = TopologyState(
+            graphs={"g": GraphTopology(graph_id="g", creature_ids={"alice", "bob"})},
+            creature_to_graph={"alice": "g", "bob": "g"},
+        )
+        engine = SimpleNamespace(
+            _topology=topology, _output_wire_adapter=Forwarder(), _creatures={}
+        )
+        creatures = {"alice": _FakeCreature("alice"), "bob": bob}
+        r = TerrariumOutputWiringResolver(creatures, engine=engine)
+        entries = [
+            OutputWiringEntry(to="bob"),
+            OutputWiringEntry(to="bob", prompt="only {source}"),
+            OutputWiringEntry(to="bob", with_content=False),
+            OutputWiringEntry(to="far"),
+        ]
+        kwargs = dict(source_event_type="user_input", turn_index=1, entries=entries)
+        for note in ("", "[cut short]"):
+            await r.emit(source="alice", content="half", note=note, **kwargs)
+            await asyncio.sleep(0)
+            await asyncio.sleep(0)
+        prompts = [event.prompt_override for event in bob.agent.events]
+        prompts.append(forwarded[0]["prompt_override"])
+        prompts.append(forwarded[1]["prompt_override"])
+        plain, noted = prompts[:3] + prompts[6:7], prompts[3:6] + prompts[7:]
+        assert plain == [
+            "[output-wire from alice] half",
+            "only alice",
+            "[output-wire from alice] (turn-end signal, no content)",
+            "[output-wire from alice] half",
+        ]
+        assert noted == [text + "\n\n[cut short]" for text in plain]
+        assert [e.content for e in bob.agent.events] == ["half", "half", ""] * 2
+        assert "note" not in bob.agent.events[0].context
+        assert bob.agent.events[3].context["note"] == "[cut short]"
+        assert forwarded[1]["context"]["note"] == "[cut short]"
+        shown = [
+            m["content_preview"] for _t, _d, m in bob.agent.output_router.activities
+        ]
+        assert shown == ["half", "half", ""] + ["half\n[cut short]"] * 2 + [
+            "[cut short]"
+        ]
+
     async def test_with_content_false_strips(self):
         bob = _FakeCreature("bob")
         r = TerrariumOutputWiringResolver({"bob": bob})

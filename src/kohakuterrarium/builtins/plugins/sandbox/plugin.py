@@ -234,7 +234,7 @@ class SandboxPlugin(BasePlugin):
         return bool(self.options.get("locked")) and os.environ.get(UNLOCK_ENV) != "1"
 
     def options_for_child(
-        self, configured: dict[str, Any], working_dir: str
+        self, configured: dict[str, Any], working_dir: str, *, active: bool
     ) -> dict[str, Any] | None:
         """This sandbox's options, tightened by what the child's config sets."""
         if not self._enabled:

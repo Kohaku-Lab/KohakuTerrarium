@@ -57,6 +57,17 @@ class TestUpdateExisting:
         with pytest.raises(RoundTripError):
             cg.update_existing("x = 1\n", {}, "")
 
+    def test_interactive_is_left_as_the_author_wrote_it(self):
+        form = {"name": "new", "interactive": True}
+        assert "interactive" not in cg.render_new(form)
+        plain = cg.update_existing('CFG = SubAgentConfig(name="old")\n', form, "")
+        assert "interactive" not in plain
+        kept = cg.update_existing(
+            'CFG = SubAgentConfig(name="old", interactive=False)\n', form, ""
+        )
+        assert "interactive=False" in kept
+        assert "interactive" not in cg.parse_back(kept)["form"]
+
     def test_rewrites_existing_call(self):
         src = (
             "CFG = SubAgentConfig(\n"

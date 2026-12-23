@@ -342,6 +342,95 @@ body {
   word-break: break-word;
 }
 
+/* ===== Touch screens ================================================
+ *
+ * The app keeps clear of the camera cut-out, the home bar and a keyboard laid
+ * over the page (`useSoftKeyboard`). All three are 0 on a desktop.
+ * The update bar covers the cut-out itself while it shows. */
+:root {
+  --kt-safe-top: max(0px, env(safe-area-inset-top, 0px) - var(--kt-top-bar, 0px));
+}
+.kt-app {
+  height: calc(100% - var(--kt-keyboard, 0px));
+  padding: var(--kt-safe-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+.kt-app--phone {
+  padding-bottom: 0;
+}
+.kt-touch-page {
+  position: fixed;
+  inset: var(--kt-top-bar, 0px) 0 var(--kt-keyboard, 0px) var(--kt-list-column, 0px);
+  padding: var(--kt-safe-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* A layer of its own over the page, such as a dialog: at least
+ * `--kt-safe-pad` from every edge. */
+.kt-safe {
+  padding: max(var(--kt-safe-pad, 0px), env(safe-area-inset-top))
+    max(var(--kt-safe-pad, 0px), env(safe-area-inset-right))
+    calc(max(var(--kt-safe-pad, 0px), env(safe-area-inset-bottom)) + var(--kt-keyboard, 0px))
+    max(var(--kt-safe-pad, 0px), env(safe-area-inset-left));
+}
+
+/* A finger needs 44 px: every button inside `.kt-tap` is at least that big
+ * on a touch screen, whatever its width. A button that is itself an icon, or
+ * is small on purpose (`.kt-tap-around`, and those under a message), keeps
+ * its size and takes taps from around it. */
+@media (pointer: coarse) {
+  .kt-tap :is(button, select, [role="tab"]):not([class*="i-carbon-"], .kt-tap-around) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .kt-tap :is(.kt-chat-composer__shell.is-stacked, .kt-chat-composer__toolbar) {
+    column-gap: 0;
+  }
+  .kt-tap .el-input {
+    --el-input-height: 44px;
+  }
+  .kt-tap input:is([type="text"], [type="search"], :not([type])):not(.el-input__inner) {
+    min-height: 44px;
+  }
+  .kt-tap button[class*="i-carbon-"] {
+    box-sizing: content-box;
+    margin: -14px;
+    padding: 14px;
+    background-clip: content-box;
+    mask-origin: content-box;
+  }
+  :is(.msg-action-btn, .code-copy-btn, .code-pin-btn, .kt-tap-around) {
+    position: relative;
+  }
+  :is(.msg-action-btn, .code-copy-btn, .code-pin-btn, .kt-tap-around)::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, (100% - 44px) / 2);
+  }
+  .chat-msg-actions {
+    gap: 22px;
+  }
+  .md-content .code-header {
+    flex-wrap: wrap;
+    row-gap: 0.35em;
+    justify-content: flex-end;
+    white-space: nowrap;
+  }
+  .md-content .code-lang {
+    margin-right: auto;
+  }
+  .md-content .code-pin-btn {
+    margin-left: 0;
+  }
+}
+
+/* Safari on iPhone and iPad zooms into a field with smaller text. */
+@supports (-webkit-touch-callout: none) {
+  .kt-tap :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+
 /* ===== Mobile dialogs / drawers → fullscreen ========================
  *
  * Element Plus dialogs hardcode pixel widths (520-820px) per component.
@@ -350,10 +439,10 @@ body {
  * across 20+ dialog templates and ensures any future dialog inherits
  * the right mobile behaviour for free.
  *
- * Threshold matches ``useDensity``'s COMPACT_MAX (768px).  Drawers use
+ * Thresholds match ``useShellKind``: a narrow window, or a phone on its side.  Drawers use
  * 100% on every axis so an RTL drawer doesn't leave a stripe; the
  * overlay padding strips so the dialog truly fills the viewport. */
-@media (max-width: 767px) {
+@media (max-width: 767px), (pointer: coarse) and (max-height: 480px) {
   .el-overlay-dialog {
     padding: 0 !important;
   }
@@ -366,12 +455,19 @@ body {
        viewport (which excludes the on-screen keyboard on most
        mobile browsers via ``dvh``). */
     min-height: 100vh;
-    min-height: 100dvh;
+    min-height: calc(100dvh - var(--kt-keyboard, 0px));
+    padding: calc(var(--el-dialog-padding-primary) + env(safe-area-inset-top))
+      calc(var(--el-dialog-padding-primary) + env(safe-area-inset-right))
+      calc(var(--el-dialog-padding-primary) + env(safe-area-inset-bottom))
+      calc(var(--el-dialog-padding-primary) + env(safe-area-inset-left));
   }
   .el-dialog__body {
     /* Without this, long forms (PresetEditor, MCPServerEditModal)
        hide the bottom actions below the soft keyboard. */
-    max-height: calc(100dvh - 120px);
+    max-height: calc(
+      100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom) -
+        var(--kt-keyboard, 0px)
+    );
     overflow-y: auto;
   }
   .el-drawer.ltr,
@@ -382,6 +478,8 @@ body {
     height: 100% !important;
     max-width: 100vw !important;
     max-height: 100vh !important;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
   }
   /* Element Plus' MessageBox (ElMessageBox.confirm / .alert) uses its
      own width; same treatment so destructive confirms aren't tiny. */

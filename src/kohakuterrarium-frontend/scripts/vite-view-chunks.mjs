@@ -5,6 +5,7 @@
  *   of the views opened from it;
  * - `utilities`: the global sheets of main.js, which come after every
  *   component style and win over an equally specific one;
+ * - `touch`: what the first screen of a phone or a tablet adds to that;
  * - `session`: what opening a session adds to that;
  * - `views`: what several other views share.
  *
@@ -15,11 +16,17 @@
 const SESSION_SHELL = "/src/components/session-v2/SessionShellV2.vue"
 const SESSION_ROOTS = ["/src/components/shell/tabs/AttachTab.vue", SESSION_SHELL]
 
+const TOUCH_ROOTS = [
+  "/src/components/shell/touch/TouchShell.vue",
+  "/src/components/lab/touch/LabTouch.vue",
+]
+
 const UTILITIES = ["uno.css", "/src/style.css", "/src/print.css"]
 
 /** Where the lazily opened views are declared; their styles belong before the utilities. */
 const VIEW_LISTS = [
   "/src/components/shell/registerBuiltins.js",
+  "/src/components/shell/touch/lazyParts.js",
   "/src/components/graph/lazyGraphSurface.js",
   "/src/stores/layoutPanels.js",
 ]
@@ -49,6 +56,10 @@ export function viewStages(ids, getModuleInfo) {
   const ours = (id) => !posix(id).includes("/node_modules/")
   const entries = ids.filter((id) => getModuleInfo(id)?.isEntry)
   const startup = reach(entries, getModuleInfo)
+  const touch = reach(
+    ids.filter((id) => listed(id, TOUCH_ROOTS)),
+    getModuleInfo,
+  )
   const session = reach(
     ids.filter((id) => listed(id, SESSION_ROOTS)),
     getModuleInfo,
@@ -76,6 +87,7 @@ export function viewStages(ids, getModuleInfo) {
     if (startup.has(id) && isStyle(id) && listed(id, UTILITIES)) return "utilities"
     if (viewStyles.has(id)) return "startup"
     if (startup.has(id)) return "startup"
+    if (touch.has(id)) return "touch"
     if (session.has(id)) return "session"
     return views.get(id) > 1 && ours(id) ? "views" : null
   }
@@ -97,6 +109,7 @@ export function viewChunks() {
     groups: [
       { name: only("utilities"), priority: 6 },
       { name: only("startup"), priority: 3 },
+      { name: only("touch"), priority: 2.5 },
       { name: only("session"), priority: 2 },
       { name: only("views"), priority: 1 },
     ],

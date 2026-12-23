@@ -3,8 +3,6 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 
-const compact = ref(false)
-vi.mock("@/composables/useDensity", () => ({ useDensity: () => ({ isCompact: compact }) }))
 vi.mock("@/utils/pearlsApi", () => ({
   pearlsAPI: { list: vi.fn(), version: vi.fn(), blob: vi.fn(), image: vi.fn(), restore: vi.fn() },
 }))
@@ -17,7 +15,6 @@ vi.mock("@/utils/clipboardMedia", () => ({
 import CanvasSide from "./CanvasSide.vue"
 import { provideSessionCanvas } from "@/components/session-v2/model/canvas/sessionCanvas"
 import { createSessionV2, provideSessionV2 } from "@/components/session-v2/model/sessionContext"
-import { _resetBackCloseForTests } from "@/composables/useBackClose"
 import { copyText, saveBlob } from "@/utils/clipboardMedia"
 import { pearlsAPI } from "@/utils/pearlsApi"
 
@@ -48,7 +45,6 @@ beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
   vi.clearAllMocks()
-  compact.value = false
   pearlsAPI.version.mockImplementation(async (_scope, _pearl, id) => ({
     title: "Plan",
     html: `<p>${id}</p>`,
@@ -57,10 +53,7 @@ beforeEach(() => {
     state: {},
   }))
 })
-afterEach(() => {
-  wrapper?.unmount()
-  _resetBackCloseForTests()
-})
+afterEach(() => wrapper?.unmount())
 
 async function open(pearls, instance = {}) {
   pearlsAPI.list.mockResolvedValue({ recorded: true, pearls })
@@ -83,7 +76,7 @@ async function open(pearls, instance = {}) {
           chat,
         }),
       )
-      canvas = provideSessionCanvas(ctx, { phone: compact })
+      canvas = provideSessionCanvas(ctx, { phone: ref(false) })
       return () => h(CanvasSide)
     },
   })
@@ -210,37 +203,5 @@ describe("CanvasSide", () => {
     pearlsAPI.version.mockRejectedValue(new Error("worker is away"))
     await open([page(version(1))])
     expect(at("pearl-error").text()).toContain("worker is away")
-  })
-
-  it("is a page with sheets on a phone", async () => {
-    compact.value = true
-    await open([page(version(1), version(2))])
-    expect(at("canvas-title").text()).toContain("Page · Version 2")
-    expect(at("canvas-source").exists()).toBe(false)
-    await click("canvas-versions")
-    expect(at("canvas-sheet").exists()).toBe(true)
-    ctx.openSide("canvas")
-    await click("phone-page-back")
-    expect(ctx.side.value).toBe(null)
-  })
-
-  it("closes on the browser's Back on a phone, and leaves Back alone beside a chat", async () => {
-    const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
-    const depth = () => window.history.state?.ktOverlay || 0
-    const before = depth()
-    await open([page(version(1))])
-    ctx.openSide("canvas")
-    await tick()
-    expect(depth()).toBe(before)
-
-    wrapper.unmount()
-    compact.value = true
-    await open([page(version(1))])
-    ctx.openSide("canvas")
-    await tick()
-    expect(depth()).toBe(before + 1)
-    window.history.back()
-    await tick()
-    expect(ctx.side.value).toBe(null)
   })
 })

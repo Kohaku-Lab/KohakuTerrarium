@@ -37,7 +37,11 @@ export const SETTINGS_GROUPS = [
 export const MODEL_PRICES = {
   "gpt-4o-mini": { in: 0.15, cached: 0.075, out: 0.6 },
   "gpt-4o": { in: 2.5, cached: 1.25, out: 10 },
+  "claude-opus-5-6": { in: 4, cached: 0.2, out: 20 },
+  "claude-opus-5-5": { in: 4, cached: 0.2, out: 20 },
   "claude-opus-4-6": { in: 5, cached: 0.5, out: 25 },
+  "claude-sonnet-5-6": { in: 2, cached: 0.1, out: 10 },
+  "claude-sonnet-5-5": { in: 2, cached: 0.1, out: 10 },
   "claude-sonnet-4-6": { in: 3, cached: 0.3, out: 15 },
   "claude-haiku-4-5": { in: 1, cached: 0.1, out: 5 },
   "o1-mini": { in: 3, cached: 1.5, out: 12 },

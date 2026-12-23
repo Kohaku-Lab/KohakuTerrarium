@@ -150,11 +150,6 @@ controller. If the sub-agent is configured with `output_to: external`,
 its output streams directly to a named output module instead of the
 parent.
 
-Interactive sub-agents (`modules/subagent/interactive/interactive.py` +
-`interactive/manager.py`) stay alive across turns, absorb context updates,
-and can be fed new prompts via `_feed_interactive()`. They persist in
-the session store like top-level conversations.
-
 Shared iteration budgets are resolved in `SubAgentManager._resolve_child_budget`:
 `budget_allocation` creates a fresh child budget, otherwise `budget_inherit`
 reuses the parent's budget object when present.
@@ -449,6 +444,8 @@ guidance; `full` restores the legacy server/tool/parameter listing.
 Runtime `mcp_connect` / `mcp_disconnect` refresh the same block. Agents
 invoke MCP tools through the builtin `mcp_call(server, tool, args)`
 meta-tool, plus `mcp_list` / `mcp_connect` / `mcp_disconnect`.
+`mcp_list_resources(server)` and `mcp_read_resource(server, uri)` fetch
+resources on demand over the same session.
 
 Transports: `stdio` (subprocess with stdin/stdout) and `streamable_http plus legacy http/sse`.
 

@@ -82,13 +82,10 @@ subagents:
     type: builtin
 
   # Output sub-agent - generates streaming responses
-  # Custom config for interactive output sub-agent
   - name: output
     type: custom
     description: Generate conversational responses
     prompt_file: output.md
-    interactive: true
-    context_mode: interrupt_restart
     output_to: external
     tools: []
     max_turns: 3

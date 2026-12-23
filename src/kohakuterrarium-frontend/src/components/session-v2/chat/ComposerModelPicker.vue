@@ -9,12 +9,12 @@ import { computed, watch } from "vue"
 
 import ModelSwitcherShared from "@/components/chrome/ModelSwitcherShared.vue"
 import { provideModelSwitcherContext } from "@/components/chrome/modelSwitcherContext"
-import { creatureNameFor, tabKeyFor } from "@/components/session-v2/model/creatureKeys"
+import { creatureNameFor } from "@/components/session-v2/model/creatureKeys"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { switchCreatureModel } from "@/components/session-v2/phone/switchCreatureModel"
 import { useModelInventory } from "@/composables/useModelInventory"
 import { useHostsStore } from "@/stores/hosts"
-import { terrariumAPI } from "@/utils/api"
 import { onLayoutEvent, LAYOUT_EVENTS } from "@/utils/layoutEvents"
 import { accessOf } from "@/utils/modelAccess"
 
@@ -44,16 +44,8 @@ const currentMaxContext = computed(() => liveInfo.value.maxContext || creature.v
 const currentContextWindow = computed(() => liveInfo.value.contextWindow || creature.value?.context_window || null)
 
 async function switchModel({ selector }) {
-  const sid = session.sessionId.value
-  const name = creatureName.value
-  if (!sid || !creature.value) throw Error("Open a creature's chat first")
-  const res = await terrariumAPI.switchCreatureModel(sid, name, selector)
-  const canonical = res?.model || selector
-  for (const key of new Set([name, tabKeyFor(name, chat._rootSourceName)])) {
-    chat.modelByTab[key] = { ...(chat.modelByTab[key] || {}), model: canonical, llmName: canonical }
-  }
-  await session.refresh()
-  return canonical
+  if (!session.sessionId.value || !creature.value) throw Error("Open a creature's chat first")
+  return switchCreatureModel(session, creatureName.value, selector)
 }
 
 provideModelSwitcherContext({

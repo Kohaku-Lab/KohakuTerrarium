@@ -79,7 +79,7 @@ Behaviour:
 One task, then exit (`--task` / `--task-file`):
 
 ```bash
-kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.5 \
+kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   --no-session --task-file task.md > result.md
 ```
 

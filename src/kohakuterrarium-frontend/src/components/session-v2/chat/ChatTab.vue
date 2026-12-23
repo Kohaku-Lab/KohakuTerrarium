@@ -5,7 +5,9 @@
       <section class="flex-1 min-w-0 min-h-0 flex flex-col" @pointerdown.capture="ctx.secondFocused.value = false" @focusin="ctx.secondFocused.value = false">
         <ColumnHead v-if="second.shown.value" :tab-key="ctx.chat.activeTab" />
         <div ref="columnHostEl" class="flex-1 min-h-0 relative" :style="[dockClearance, dockFloor]" data-test="v2-chat-column-host">
-          <ChatColumn ref="columnRef" :reserve-right="reserveForWidget" :strip="false" />
+          <ChatColumn ref="columnRef" :reserve-right="reserveForWidget" :strip="false">
+            <template v-if="$slots.above" #above="scope"><slot name="above" v-bind="scope" /></template>
+          </ChatColumn>
           <button v-if="activeChannel && !isCompact && !membersOpen && second.roomForMembers.value" class="kt-v2-float kt-v2-edge absolute top-3 right-4 z-20 h-8 px-2.5 rounded-lg border shadow-sm flex items-center gap-1.5 text-xs text-warm-600 dark:text-warm-300 hover:text-iolite" :title="t('members.show')" data-test="channel-members-show" @click="setMembersOpen(true)"><span class="i-carbon-user-multiple" />{{ t("members.title") }}</button>
           <div v-if="!isCompact" class="kt-v2-dock-stack absolute right-4 z-30 flex flex-col items-end gap-2 pointer-events-none" data-test="v2-dock-stack">
             <div v-if="ctx.widget.value" class="pointer-events-auto"><WidgetFrame :id="ctx.widget.value" :key="ctx.widget.value" /></div>
@@ -13,7 +15,7 @@
           </div>
         </div>
       </section>
-      <SecondColumn v-if="second.shown.value" @close="second.close" />
+      <div v-if="second.shown.value" class="flex-1 min-w-0 min-h-0 flex"><SecondColumn @close="second.close" /></div>
     </div>
     <template v-if="!isCompact">
       <ChannelMembers v-if="activeChannel && membersOpen && second.roomForMembers.value" :channel="activeChannel" @hide="setMembersOpen(false)" />
@@ -53,9 +55,8 @@ const SecondColumn = lazyView(() => import("@/components/session-v2/chat/SecondC
  * hideable), the dock with its floating widget at the column's
  * bottom-right, the side view when one is open, and the "Add to session"
  * dialog. A second conversation picked in the rail stands beside the first
- * where both fit (see `useSecondColumn`). Phones get only the chat column:
- * the header's conversations sheet replaces the rail and the phone overlays
- * host widgets, side views and the dialog.
+ * where both fit (see `useSecondColumn`). Phones get only the chat column,
+ * with the `above` slot over its composer.
  */
 const MEMBERS_KEY = "kt.v2.members.open"
 const ctx = useSessionV2()

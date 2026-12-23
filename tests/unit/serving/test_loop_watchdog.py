@@ -7,13 +7,19 @@ a finished stall use a threshold of ``WAIT``, so the machine adds none of its ow
 import asyncio
 import gc
 import logging
+import queue
+import selectors
+import socket
+import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
 from kohakuterrarium.serving import loop_watchdog
 from kohakuterrarium.serving.loop_watchdog import LoopWatchdog, WatchdogSettings
+from tests.helpers.waiting import wait_until_sync
 
 WAIT = 20
 RUNNING = "Event loop is not responding"
@@ -69,6 +75,10 @@ async def watch():
         watchdog.stop()
     for watcher in _watchers():
         await asyncio.to_thread(watcher.join, WAIT)
+
+
+def _busy() -> str:
+    return LoopWatchdog()._busy_threads(sys._current_frames())
 
 
 async def _until(condition):
@@ -176,8 +186,61 @@ class TestLoopWatchdog:
             stop.set()
             thread.join()
         assert record.stalled_ms == 1500
-        assert "cruncher: test_loop_watchdog.py:" in record.busy_threads
+        assert "cruncher: " in record.busy_threads
         assert not hasattr(record, "loop_stack")
+
+    def test_a_running_thread_is_busy_wherever_it_is_looked_at(self):
+        """Its innermost frame is often a short call into a module that also waits."""
+        stop = threading.Event()
+
+        def crunch():
+            while not stop.is_set():
+                pass
+
+        thread = threading.Thread(target=crunch, name="cruncher")
+        thread.start()
+        try:
+            looks = []
+            for _ in range(200):
+                time.sleep(0.0005)  # lets the other thread move on
+                looks.append(_busy())
+        finally:
+            stop.set()
+            thread.join()
+        assert [look for look in looks if "cruncher: " not in look] == []
+
+    def test_threads_that_wait_are_not_busy(self):
+        done, mine, theirs = threading.Event(), *socket.socketpair()
+
+        def select():
+            with selectors.DefaultSelector() as selector:
+                selector.register(mine, selectors.EVENT_READ)
+                selector.select()
+
+        def loop():
+            asyncio.run(asyncio.to_thread(done.wait))
+
+        jobs: queue.Queue = queue.Queue()
+        first = threading.Thread(target=done.wait, name="blocked-event")
+        waits = {"queue": jobs.get, "join": first.join, "select": select, "loop": loop}
+        threads = [first] + [
+            threading.Thread(target=wait, name=f"blocked-{name}")
+            for name, wait in waits.items()
+        ]
+        with ThreadPoolExecutor(1, thread_name_prefix="blocked-pool") as pool:
+            pool.submit(int).result()
+            for thread in threads:
+                thread.start()
+            try:
+                wait_until_sync(lambda: "blocked-" not in _busy(), timeout=WAIT)
+            finally:
+                done.set()
+                jobs.put(None)
+                theirs.send(b"x")
+                for thread in threads:
+                    thread.join(WAIT)
+                mine.close()
+                theirs.close()
 
     async def test_a_collection_pause_is_reported(self, watch, records):
         watchdog = watch(threshold=0.03)

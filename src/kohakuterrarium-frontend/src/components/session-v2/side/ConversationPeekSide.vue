@@ -76,6 +76,7 @@ function showEarlier() {
 function openInChat() {
   ctx.chat.openTab(key.value)
   ctx.closeSide()
+  ctx.setTab("chat")
 }
 
 watch(

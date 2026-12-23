@@ -32,7 +32,6 @@
       <KField :label="t('studio.module.form.subagentFlags')">
         <div class="flex flex-col gap-1 pt-1">
           <KCheckbox :model-value="!!form.stateless" :label="t('studio.module.form.stateless')" @update:model-value="patch('stateless', $event)" />
-          <KCheckbox :model-value="!!form.interactive" :label="t('studio.module.form.interactive')" @update:model-value="patch('interactive', $event)" />
           <KCheckbox :model-value="!!form.can_modify" :label="t('studio.module.form.canModify')" @update:model-value="patch('can_modify', $event)" />
         </div>
       </KField>

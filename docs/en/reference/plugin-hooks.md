@@ -159,6 +159,13 @@ private to that run; they do not approve tools for the parent or for siblings.
 parent's `default_plugins` from being instantiated again in each sub-agent.
 `permgate` sets it, because only the parent has an output to ask on.
 
+A creature spawned with `group_add_node` or `group_spawn_child` has plugins of
+its own. `options_for_child(configured, working_dir, *, active) -> dict | None`
+returns the options it must run this plugin with, applied before it starts and
+saved in its session; `configured` is what the child's config sets, `active`
+whether that config runs the plugin. The default `None` passes nothing on.
+`sandbox` and `permgate` implement it.
+
 This is an authorization contract for tools the guards understand, not an
 OS-level sandbox or automatic containment of arbitrary custom tool code.
 

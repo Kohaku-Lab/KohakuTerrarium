@@ -5,10 +5,13 @@
     <WorkspaceShell v-else :instance-id="target" @stop="confirmStop = true" />
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
-  <div v-else class="h-full flex flex-col items-center justify-center text-secondary text-sm gap-2">
-    <span class="i-carbon-warning-alt text-2xl text-warm-400" />
-    <div>{{ loading ? "Loading…" : `Instance ${target} not found.` }}</div>
-    <button v-if="!loading" class="text-xs text-iolite hover:underline" @click="loadInstance">Retry</button>
+  <div v-else class="h-full flex flex-col">
+    <TouchHeader v-if="isCompact && isV2" :root="alone" :title="tab.config_name || ''" @back="back" />
+    <div class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
+      <span :class="loading ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
+      <div>{{ t(loading ? "touch.session.loading" : "touch.session.gone") }}</div>
+      <button v-if="!loading" class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
+    </div>
   </div>
 </template>
 
@@ -18,10 +21,12 @@ import { computed, onMounted, onUnmounted, provide, ref, watch, watchEffect } fr
 import WorkspaceShell from "@/components/layout/WorkspaceShell.vue"
 import { useUiVersion } from "@/components/session-v2/model/useUiVersion"
 import CompactWorkspaceShell from "@/components/shell/CompactWorkspaceShell.vue"
+import TouchHeader from "@/components/shell/touch/TouchHeader.vue"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
 import { useArtifactDetector } from "@/composables/useArtifactDetector"
 import { useDensity } from "@/composables/useDensity"
 import { provideScope } from "@/composables/useScope"
+import { useTouchBack } from "@/nav/useTouchBack"
 import { provideCodePin } from "@/public/chat/codePin"
 import { useCanvasStore } from "@/stores/canvas"
 import { useChatStore } from "@/stores/chat"
@@ -31,6 +36,7 @@ import { useLayoutStore } from "@/stores/layout"
 import { DEFAULT_PRESET_ID } from "@/stores/layoutPanels"
 import { useTabsStore } from "@/stores/tabs"
 import { buildAttachPanelProps } from "@/utils/attachPanelProps"
+import { useI18n } from "@/utils/i18n"
 import { lazyView } from "@/utils/lazyView"
 import { createChangePoller, sessionKind } from "@/utils/serverChanges/poller"
 
@@ -63,6 +69,8 @@ const layout = useLayoutStore(target.value)
 const tabsStore = useTabsStore()
 const { isCompact } = useDensity()
 const { isV2 } = useUiVersion()
+const { back, alone } = useTouchBack()
+const { t } = useI18n()
 
 const isActiveAttachTab = computed(() => Object.values(tabsStore.tabGroups).some((group) => group.activeId === props.tab.id))
 // The shown tab of the focused group takes the keyboard (Esc) when tabs are split.

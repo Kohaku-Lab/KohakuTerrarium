@@ -5,7 +5,6 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import RailPane from "./RailPane.vue"
-import { setAppMode } from "./rail/useAppMode"
 import { _resetRailViewForTests } from "./rail/useRailView"
 import source from "./RailPane.vue?raw"
 
@@ -122,7 +121,7 @@ describe("RailPane collapse", () => {
     expect(testIds(navs[1])).toContain("rail-collapse")
     expect(testIds(navs[0])).toContain("rail-expand")
     const handle = elements(elements(root)[0]).find((n) => classes(n).includes("cursor-col-resize"))
-    expect(directive(handle, "if")?.exp.content).toBe("collapsible && !isCollapsed")
+    expect(directive(handle, "if")?.exp.content).toBe("!isCollapsed")
   })
 })
 
@@ -150,7 +149,6 @@ describe("RailPane switches the rail list and remembers the choice", () => {
   const VIEW_KEY = "kt.rail.view"
   const mountPane = () =>
     shallowMount(RailPane, {
-      props: { collapsible: false },
       global: { stubs: { BrandMark: true } },
     })
 
@@ -197,46 +195,13 @@ describe("RailPane switches the rail list and remembers the choice", () => {
   })
 })
 
-describe("RailPane in the phone drawer", () => {
-  beforeEach(() => {
-    setActivePinia(createPinia())
-    localStorage.setItem("kt.rail.collapsed", "1")
-  })
+describe("RailPane in the shell", () => {
   afterEach(() => localStorage.removeItem("kt.rail.collapsed"))
 
-  const render = (props) =>
-    shallowMount(RailPane, { props, global: { stubs: { BrandMark: true } } })
-
-  it("collapses to the icon strip in the shell when the pref says so", () => {
-    const wrapper = render({})
+  it("collapses to the icon strip when the pref says so", () => {
+    setActivePinia(createPinia())
+    localStorage.setItem("kt.rail.collapsed", "1")
+    const wrapper = shallowMount(RailPane, { global: { stubs: { BrandMark: true } } })
     expect(wrapper.find("[data-test='rail-collapsed']").exists()).toBe(true)
-  })
-
-  it("ignores the collapsed pref, hides collapse and resize, and fills the drawer", () => {
-    const wrapper = render({ collapsible: false })
-    expect(wrapper.find("[data-test='rail-collapsed']").exists()).toBe(false)
-    expect(wrapper.find("[data-test='rail-collapse']").exists()).toBe(false)
-    expect(wrapper.find(".cursor-col-resize").exists()).toBe(false)
-    expect(wrapper.classes()).toContain("w-full")
-    expect(wrapper.attributes("style") || "").not.toContain("width")
-  })
-})
-
-describe("RailPane in the phone drawer", () => {
-  afterEach(() => setAppMode("terrarium"))
-
-  it("offers no Studio, which the compact shell cannot show", () => {
-    setActivePinia(createPinia())
-    const drawer = shallowMount(RailPane, { props: { collapsible: false } })
-    expect(drawer.findComponent({ name: "RailAppSwitch" }).exists()).toBe(false)
-    const desktop = shallowMount(RailPane)
-    expect(desktop.findComponent({ name: "RailAppSwitch" }).exists()).toBe(true)
-  })
-
-  it("shows the Terrarium navigation when Studio was last open in this browser", () => {
-    setActivePinia(createPinia())
-    setAppMode("studio")
-    const drawer = shallowMount(RailPane, { props: { collapsible: false } })
-    expect(drawer.findComponent({ name: "RailNav" }).exists()).toBe(true)
   })
 })

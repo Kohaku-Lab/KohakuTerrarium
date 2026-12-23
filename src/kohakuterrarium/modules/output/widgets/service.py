@@ -24,6 +24,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LEGACY_KINDS,
     LegacyWidgetsMixin,
 )
+from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.work_clock import waiting_for_person
 
@@ -137,10 +138,15 @@ class WidgetRegistry:
                     del self._records[wid]
 
     def has_waiter(self) -> bool:
-        return any(
-            not record.closed and any(c.once for c in record.consumers)
+        return bool(self.waiting())
+
+    def waiting(self) -> list[WidgetRecord]:
+        """The open widgets whose sender waits for one message, oldest first."""
+        return [
+            record
             for record in self._records.copy().values()
-        )
+            if not record.closed and any(c.once for c in record.consumers)
+        ]
 
     def __contains__(self, widget_id: object) -> bool:
         return widget_id in self._records
@@ -292,6 +298,20 @@ class WidgetService(LegacyWidgetsMixin):
             any(not reply.done() for reply in self.pending_replies.copy().values())
             or self.registry.has_waiter()
         )
+
+    def pending_question(self) -> dict[str, Any] | None:
+        """The oldest question that waits for the user, in short, with the
+        ``count`` of all that wait, or ``None``."""
+        replies = self.pending_replies.copy().items()
+        ids = [event_id for event_id, reply in replies if not reply.done()]
+        ids += [record.widget_id for record in self.registry.waiting()]
+        ids = list(dict.fromkeys(ids))
+        for widget_id in ids:
+            record = self.registry.get(widget_id)
+            if record is not None:
+                question = summarize_question(widget_id, record.spec, record.title)
+                return {**question, "count": len(ids)}
+        return None
 
     async def open(
         self,

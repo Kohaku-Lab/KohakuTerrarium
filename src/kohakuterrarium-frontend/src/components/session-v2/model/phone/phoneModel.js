@@ -1,12 +1,7 @@
-/**
- * Pure rows of the phone session layout: the conversations sheet (agents
- * then channels, each with what a phone row shows) and the tools the ⋯
- * menu offers. Inputs are the instance snapshot and the chat store's
- * per-tab maps.
- */
+/** Rows of a phone session: its conversations and what each creature runs on, from the instance and the chat store. */
 
 import { creatureNameFor } from "../creatureKeys"
-import { MORE_ITEMS, conversationOptions } from "../sessionModel"
+import { conversationOptions, isCreatureBusy } from "../sessionModel"
 
 /** The model a creature runs, live from the chat store first. */
 export function modelOfCreature(instance, chat, name) {
@@ -45,7 +40,7 @@ export function conversationRows(instance, chat) {
   const channels = new Map((instance?.channels || []).map((c) => [c.name, c]))
   return conversationOptions(instance, rootName).map((o) => ({
     ...o,
-    busy: !!chat?.processingByTab?.[o.key],
+    busy: isCreatureBusy(chat, o.key),
     unread: o.key === chat?.activeTab ? 0 : chat?.unreadCounts?.[o.key] || 0,
     active: o.key === chat?.activeTab,
     detail:
@@ -60,19 +55,4 @@ export function creatureOfTab(instance, tab, rootName) {
   if (!tab || tab.startsWith("ch:")) return ""
   const name = creatureNameFor(tab, rootName)
   return (instance?.creatures || []).some((c) => c.name === name) ? name : ""
-}
-
-/**
- * The ⋯ menu's tools: counted live items (drives, jobs, artifacts) first,
- * then every always-available tool. `graph` opens the Graph tab, so it is
- * not listed. Each is {id, icon, target: "widget" | "side", count}.
- */
-export function phoneTools(facts = {}) {
-  const live = [
-    { id: "drives", icon: "i-carbon-task", target: "widget", count: facts.drives || 0 },
-    { id: "jobs", icon: "i-carbon-in-progress", target: "widget", count: facts.jobs || 0 },
-    { id: "canvas", icon: "i-carbon-image", target: "widget", count: facts.artifacts || 0 },
-  ].filter((t) => t.count > 0)
-  const always = MORE_ITEMS.filter((t) => t.id !== "graph").map((t) => ({ ...t, count: 0 }))
-  return [...live, ...always]
 }

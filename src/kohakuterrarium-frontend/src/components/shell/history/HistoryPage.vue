@@ -1,8 +1,8 @@
 <template>
-  <div class="kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
+  <div class="history-page kt-tap kt-v2 kt-v2-canvas h-full overflow-y-auto" data-test="history">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-3">
-      <header class="flex items-center gap-3 flex-wrap">
-        <h1 class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
+      <header v-if="!isCompact || cluster.showPickers" class="flex items-center gap-3 flex-wrap">
+        <h1 v-if="!isCompact" class="text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t("lab.history.title") }}</h1>
         <span v-if="total" class="text-xs font-mono text-warm-500">{{ total }}</span>
         <span class="flex-1" />
         <label v-if="cluster.showPickers" class="flex items-center gap-2 text-xs text-warm-500">
@@ -12,7 +12,7 @@
             <el-option v-for="s in cluster.sites" :key="s.nodeId" :value="s.nodeId" :label="s.isHost ? t('cluster.site.host') : s.nodeId" />
           </el-select>
         </label>
-        <button type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
+        <button v-if="!isCompact" type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </header>
 
       <div class="flex items-center gap-2 flex-wrap">
@@ -23,14 +23,15 @@
         <div class="kt-v2-edge flex rounded-lg border overflow-hidden text-xs" role="radiogroup" :aria-label="t('sessions.sortBy')">
           <button v-for="o in SORTS" :key="o.value" type="button" role="radio" :aria-checked="sort === o.value" class="h-8 px-3" :class="sort === o.value ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`history-sort-${o.value}`" @click="sort = o.value">{{ t(o.label) }}</button>
         </div>
-        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="!w-44" :aria-label="t('lab.history.project')" data-test="history-project">
+        <el-select v-model="project" :placeholder="t('lab.history.allProjects')" size="small" class="history-project !w-44" :aria-label="t('lab.history.project')" data-test="history-project">
           <el-option value="" :label="t('lab.history.allProjects')" />
           <el-option v-for="p in projectOptions" :key="p.id" :value="p.id" :label="p.name" />
           <el-option :value="NO_PROJECT" :label="t('lab.history.noProject')" />
         </el-select>
         <button type="button" :class="[GHOST, grouped ? '!border-iolite text-iolite' : '']" :aria-pressed="grouped" data-test="history-group" @click="grouped = !grouped">
-          <span class="i-carbon-folders" /><span class="max-sm:hidden">{{ t("lab.history.groupByProject") }}</span>
+          <span class="i-carbon-folders" /><span class="history-word">{{ t("lab.history.groupByProject") }}</span>
         </button>
+        <button v-if="isCompact" type="button" :class="GHOST" :disabled="loading" :title="t('lab.history.refresh')" data-test="history-refresh" @click="fetchSessions(true)"><span class="i-carbon-renew" :class="loading ? 'animate-spin' : ''" /></button>
       </div>
 
       <div v-if="error" class="kt-v2-card p-6 text-center flex flex-col items-center gap-2" role="alert">
@@ -71,7 +72,7 @@
                 <span v-if="r.config" class="font-mono shrink-0">{{ r.config }}</span>
                 <span v-if="r.agents" class="shrink-0">{{ r.config ? "· " : "" }}{{ t("sessions.agentCount", { count: r.agents }) }}</span>
                 <span v-if="r.turns" class="shrink-0">{{ r.config || r.agents ? "· " : "" }}{{ t("lab.history.turns", { n: r.turns }) }}</span>
-                <button v-if="r.projectName" type="button" class="kt-v2-edge min-w-0 max-w-48 flex items-center gap-1 px-1.5 rounded border hover:border-iolite/50 hover:text-iolite" :title="r.pwd || r.projectName" data-test="history-project-chip" @click="project = r.projectId">
+                <button v-if="r.projectName" type="button" class="kt-tap-around kt-v2-edge min-w-0 max-w-48 flex items-center gap-1 px-1.5 rounded border hover:border-iolite/50 hover:text-iolite" :title="r.pwd || r.projectName" data-test="history-project-chip" @click="project = r.projectId">
                   <span class="i-carbon-folder shrink-0" /><span class="truncate">{{ r.projectName }}</span>
                 </button>
                 <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ r.config || r.agents || r.turns ? "· " : "" }}{{ r.pwdName }}</span>
@@ -80,9 +81,9 @@
             <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div class="history-actions flex items-center gap-1.5">
               <button type="button" :class="GHOST" data-test="history-view" @click="view(r)">
-                <span class="i-carbon-view" /><span class="max-sm:hidden">{{ t("common.view") }}</span>
+                <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center justify-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="resume(r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <el-dropdown trigger="click" @command="(cmd) => onMore(cmd, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
@@ -124,6 +125,7 @@ import BuildEmbeddingsModal from "@/components/sessions/modals/BuildEmbeddingsMo
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
 import { groupByProject, historyRow, resumeNode, whenLabel } from "@/components/shell/history/historyRows"
 import { editSummary, regenerateSummary, renameSession } from "@/components/shell/history/sessionLabelActions"
+import { useDensity } from "@/composables/useDensity"
 import { useClusterStore } from "@/stores/cluster"
 import { useConversationsStore } from "@/stores/conversations"
 import { useInstancesStore } from "@/stores/instances"
@@ -143,7 +145,7 @@ import { useI18n } from "@/utils/i18n"
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 const PAGE = 30
-const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center gap-1.5 disabled:opacity-50"
+const GHOST = "kt-v2-edge kt-v2-panel h-8 px-2.5 rounded-lg border text-xs text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center gap-1.5 disabled:opacity-50"
 const STATUS_CHIP = {
   running: "bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light",
   crashed: "bg-coral/10 text-coral",
@@ -155,6 +157,7 @@ const SORTS = [
 ]
 
 const { t } = useI18n()
+const { isCompact } = useDensity()
 const tabs = useTabsStore()
 const instances = useInstancesStore()
 const conversations = useConversationsStore()
@@ -301,7 +304,7 @@ function onMore(cmd, r) {
   if (cmd === "resumeInspector") resume(r, "both")
   else if (cmd === "delete") remove(r)
   else if (cmd === "rename") relabel(renameSession(t, r.key, r.labelFrom === "title" ? r.label : ""))
-  else if (cmd === "editSummary") relabel(editSummary(t, r.key, r.summary))
+  else if (cmd === "editSummary") relabel(editSummary(t, r.key, r.summaryText))
   else if (cmd === "regenerate") relabel(regenerateSummary(t, r.key))
   else {
     buildTarget.value = r
@@ -322,6 +325,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* A row follows the list's own width, not the window's: the rail beside it takes a share on a tablet. */
+.history-page,
 .history-list {
   container-type: inline-size;
 }
@@ -352,6 +356,22 @@ onBeforeUnmount(() => {
 .history-when,
 .history-actions {
   margin-top: 0.375rem;
+}
+@container (max-width: 27rem) {
+  .history-word {
+    display: none;
+  }
+}
+@container (max-width: 20rem) {
+  .history-project {
+    flex: 1 1 6rem;
+    width: 6rem !important;
+  }
+  .history-when,
+  .history-actions {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
 }
 @container (min-width: 46rem) {
   .history-row {

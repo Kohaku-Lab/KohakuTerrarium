@@ -330,7 +330,6 @@ SPECIALIST_CONFIG = SubAgentConfig(
     description="Does niche analysis.",
     system_prompt="You analyze X. Return a short summary.",
     tools=["read", "grep"],
-    interactive=False,
     can_modify=False,
     model="subagent-default",
     default_plugins=["auto-compact"],

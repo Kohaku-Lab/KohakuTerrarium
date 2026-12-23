@@ -4,7 +4,7 @@
       <!-- Header -->
       <header class="flex items-end justify-between">
         <div>
-          <h1 class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
+          <h1 v-if="!isCompact" class="text-2xl font-bold text-warm-800 dark:text-warm-200">{{ t("shell.stats.title") }}</h1>
           <p class="text-sm text-warm-500 mt-1">{{ t("shell.stats.subtitle") }}</p>
         </div>
         <button class="text-xs px-3 py-1.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite text-warm-600 dark:text-warm-400 flex items-center gap-1.5" :disabled="loading" @click="refreshAll">
@@ -261,10 +261,12 @@ import { useChatStore } from "@/stores/chat"
 import { useInstancesStore } from "@/stores/instances"
 import { useStatusStore } from "@/stores/status"
 import { configAPI, settingsAPI, statsAPI } from "@/utils/api"
+import { useDensity } from "@/composables/useDensity"
 import { useI18n } from "@/utils/i18n"
 import { createVisibilityInterval } from "@/composables/useVisibilityInterval"
 
 const { t, statusLabel } = useI18n()
+const { isCompact } = useDensity()
 
 // Inline row component for the throughput strip — keeps the scroll
 // state of the Stats tab predictable. Defined here rather than as a

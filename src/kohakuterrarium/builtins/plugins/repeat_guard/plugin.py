@@ -92,12 +92,15 @@ class RepeatGuardPlugin(BasePlugin):
         self,
         *,
         repeat_failures: Any = None,
+        repeat_refusals: Any = None,
         options: dict[str, Any] | None = None,
     ) -> None:
         super().__init__()
         opts: dict[str, Any] = dict(options or {})
         if repeat_failures is not None:
             opts.setdefault("repeat_failures", repeat_failures)
+        if repeat_refusals is not None:
+            opts.setdefault("repeat_refusals", repeat_refusals)
         cleaned = validate_plugin_options(self.name, opts, self.option_schema())
         self.options = {
             "repeat_failures": cleaned.get("repeat_failures"),

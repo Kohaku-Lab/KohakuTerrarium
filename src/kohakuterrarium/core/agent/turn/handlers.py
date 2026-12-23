@@ -532,12 +532,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if handle and handle.promoted:
             self._active_handles[job_id] = handle
             # A deliverable background sub-agent defers this turn's output
-            # wire until it reports. INTERACTIVE sub-agents (persistent,
-            # receive context updates, may never "complete") and notify=False
-            # ones do NOT — deferring on them would strand the wire.
-            if notify_controller_on_background_complete and not (
-                cfg is not None and getattr(cfg, "interactive", False)
-            ):
+            # wire until it reports. notify=False ones do NOT — deferring on
+            # them would strand the wire.
+            if notify_controller_on_background_complete:
                 self._turn_dispatched_bg.add(job_id)
             if sa_tool_call_id:
                 controller.conversation.append(

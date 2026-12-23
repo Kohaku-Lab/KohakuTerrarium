@@ -54,7 +54,7 @@ def _strip_descriptions(schema: Any) -> Any:
     return schema
 
 
-def _tool_parameters(registry: Registry, name: str) -> dict:
+def tool_parameters(registry: Registry, name: str) -> dict:
     """Resolve a tool's parameter schema from the builtin table or the tool."""
     params = _BUILTIN_SCHEMAS.get(name)
     if params:
@@ -92,7 +92,7 @@ def build_tool_schemas(
         if tool is not None and getattr(tool, "is_provider_native", False):
             continue
 
-        params = _tool_parameters(registry, name)
+        params = tool_parameters(registry, name)
 
         if resolve_doc_mode(tool, tool_doc_mode) == DOC_MODE_BRIEF:
             params = _strip_descriptions(params)

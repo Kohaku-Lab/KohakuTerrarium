@@ -186,7 +186,7 @@ different path; set the knob the provider actually honours:
 | Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
 | OpenAI direct (`-api` presets) | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh`. |
 | OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Unified scale `minimal\|low\|medium\|high`; `xhigh` only honoured by a handful of models (Opus 4.7, GPT-5.x). |
-| Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Opus 4.7: `low\|medium\|high\|xhigh\|max`; Opus 4.6 / Sonnet 4.6: `low\|medium\|high\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |
+| Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Every Claude preset from Opus 4.7, Sonnet 5 and Haiku 5.5 on: `low\|medium\|high\|xhigh\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) or `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite). |
 
 Anthropic-via-OpenRouter (`claude-*-or`) presets ship with
@@ -200,10 +200,34 @@ messages unless you set `extra_body.disable_prompt_caching: true`.
 
 The native Anthropic provider asks for the five-minute cache by default.
 Set `extra_body.prompt_cache_ttl: 1h`, or pick `cache=1h` on a direct
-Anthropic preset (for example `claude-opus-5.5@cache=1h`), to ask for the
+Anthropic preset (for example `claude-opus-5.6@cache=1h`), to ask for the
 one-hour cache instead. A one-hour write is billed at a higher rate than a
 five-minute one, so it pays off for a creature that often resumes after more
 than five minutes of inactivity and not for one that calls continuously.
+
+Claude models differ in the settings they accept, and the native provider fits
+the request to the model:
+
+- `temperature`, `top_p` and `top_k` are left out for Opus 4.7, Sonnet 5, Haiku
+  5.5 and later, and for Fable and Mythos.
+- A `thinking.type` the model rejects is sent as `adaptive`. On Opus 5.5, Opus
+  5.6, Sonnet 5.6, Fable and Mythos thinking cannot be turned off (`disabled`,
+  `between_tools`); the effort becomes `low` unless `output_config.effort` is set.
+  A preset sets it, so select `@reasoning=low` as well.
+
+With any provider, a turn ends with `UnusableResponseError` when the model or a
+content filter declines the request, or when the whole output limit went into
+thinking. With Claude it also does when the output never matches a schema set
+through `extra_body`. None of the native tool calls in such a response run, and
+the request is not sent again. A declined request is usually declined again: edit
+the message or switch to another model. Except with the native Anthropic provider,
+text that arrived before the decision stays in the conversation. With a text
+`tool_format`, a call that was complete by then has already started.
+
+A request counts as declined only on a documented value: `finish_reason:
+content_filter`, a `refusal` message or part, a Responses status `incomplete` with
+reason `content_filter`, or a policy error code of OpenAI, Azure OpenAI or
+OpenRouter. An answer with an unknown `finish_reason` is used as it is.
 
 Missing local image files and unavailable session-artifact images are skipped
 when sending conversation history, including Responses HTTP and WebSocket
@@ -448,7 +472,7 @@ tools:
 | `description` | str | (none) | Description used in the parent's prompt. |
 | `tools` | list[str] | `[]` | Tools this sub-agent is allowed to use. |
 | `can_modify` | bool | `false` | Whether the sub-agent can perform mutating operations. |
-| `interactive` | bool | `false` | Stay alive across turns; receive context updates. |
+| `interactive` | bool | `false` | No effect. An older config with `true` loads with a warning, and the sub-agent runs as a normal one. |
 | Additional inline fields | varies | varies | YAML fields such as `model`, `timeout`, `max_turns`, `plugins`, and `notify_controller_on_background_complete` are collected into `SubAgentConfigItem.options` by the loader. Put them directly on the entry, not under a nested YAML `options:` block. |
 
 Shorthand: a bare string is treated as a builtin sub-agent name:
@@ -561,6 +585,10 @@ Entry fields:
 
 Available template variables (both formats): `source`, `target`,
 `content`, `turn_index`, `source_event_type`, `with_content`.
+
+When the source's turn was stopped by a plugin or interrupted, a note such
+as `[Note: the sender did not finish this turn. It was interrupted.]`
+follows the rendered text, with any template. A finished turn has no note.
 
 Shorthand: a bare string is sugar for `{to: <str>, with_content: true}`:
 

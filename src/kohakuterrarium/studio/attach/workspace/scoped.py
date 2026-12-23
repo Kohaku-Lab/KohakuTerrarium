@@ -22,6 +22,9 @@ from kohakuterrarium.studio.sessions.find import find_addressed
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium import TerrariumService
 
+# Raises when the caller may not read a resolved file.
+PathCheck = Callable[[Path], None]
+
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_RAW_BYTES = 32 * 1024 * 1024
 

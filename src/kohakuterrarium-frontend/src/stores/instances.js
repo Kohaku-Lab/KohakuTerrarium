@@ -297,6 +297,8 @@ function _mapSession(data) {
     // Backend capability flags; absent means SUPPORTED (older backends).
     capabilities: c.capabilities || null,
     is_root: i === rootIndex,
+    // Where it works, which may differ from the session's folder.
+    pwd: c.pwd || data.pwd || "",
     // Per-creature lab cluster site; fall back to session-level home.
     home_node: c.home_node || sessionHome,
   }))

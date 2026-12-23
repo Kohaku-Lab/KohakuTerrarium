@@ -73,7 +73,6 @@ export default {
   "common.dark": "Dark",
   "common.delete": "Delete",
   "common.edit": "Edit",
-  "common.home": "Home",
   "common.idle": "Idle",
   "common.in": "In",
   "common.language": "Language",
@@ -1127,8 +1126,6 @@ export default {
   "studio.module.form.subagentFlags": "Flags",
   "studio.module.form.stateless":
     "Stateless — a fresh context every run (recommended for tool-use sub-agents)",
-  "studio.module.form.interactive":
-    "Interactive — keep alive between parent turns for context updates",
   "studio.module.form.canModify":
     "Allow file-modifying tools (write / edit). Leave off unless genuinely needed.",
   "studio.module.form.subagentTools": "Tools granted",

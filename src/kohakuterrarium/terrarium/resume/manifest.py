@@ -152,6 +152,7 @@ async def _resume_reserved_manifest(
     if manifest.graph_id in engine._topology.graphs:
         manifest = replace(manifest, graph_id=_topology.new_graph_id())
     engine._create_restore_graph(manifest.graph_id)
+    engine._restoring_stores[manifest.graph_id] = store
     try:
         for item in manifest.creatures:
             creature = await engine.add_creature(
@@ -239,6 +240,7 @@ async def _resume_reserved_manifest(
         # succeeds so a failed resume cannot append startup state or events.
         with _checkpoint.suppress(engine):
             await engine.attach_session(manifest.graph_id, store)
+        engine._restoring_stores.pop(manifest.graph_id, None)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:
             schedule_drive_reconcile(engine, creature)
@@ -282,6 +284,7 @@ async def _resume_reserved_manifest(
                     "Workspace resume checkpoint failed and rollback was incomplete",
                     extra={"session_path": str(path)},
                 )
+        engine._restoring_stores.pop(manifest.graph_id, None)
         environment = engine._environments.get(manifest.graph_id)
         for creature in reversed(created):
             try:

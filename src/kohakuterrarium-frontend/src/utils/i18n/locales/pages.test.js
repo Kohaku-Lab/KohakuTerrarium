@@ -47,6 +47,9 @@ import QrScanner from "@/components/host-picker/QrScanner.vue"
 import NewTabMenu from "@/components/shell/NewTabMenu.vue"
 import TabItem from "@/components/shell/TabItem.vue"
 import ConfirmStopDialog from "@/components/shell/tabs/ConfirmStopDialog.vue"
+import CodeEditorTab from "@/components/shell/tabs/CodeEditorTab.vue"
+import InspectorHeader from "@/components/shell/tabs/InspectorHeader.vue"
+import PlaceholderTab from "@/components/shell/tabs/PlaceholderTab.vue"
 import StatsTab from "@/components/shell/tabs/StatsTab.vue"
 import { SUPPORTED_LOCALES, useLocaleStore } from "@/stores/locale"
 
@@ -150,6 +153,9 @@ const PAGES = [
   [NewTabMenu, {}],
   [ConfirmStopDialog, { instance: { id: "1", config_name: "@@", type: "@@" } }],
   [StatsTab, { tab: {} }],
+  [CodeEditorTab, { tab: { id: "1" } }],
+  [PlaceholderTab, { tab: { id: "1" } }],
+  [InspectorHeader, { target: "@@", instance: { status: "running", type: "@@" } }],
   ...["dashboard", "saved-sessions", "catalog", "settings", "graph", "stats"].map((kind) => [
     TabItem,
     { tab: { id: kind, kind } },
@@ -159,7 +165,7 @@ const PAGES = [
 // What stays as it is in every language: addresses, file names, fixed values.
 const ADDRESSES = /(?:https?|ktconnect):\S+|registry\.yaml|\/path\/to\/pack|@[\w/.-]+|v1\b|\.link/g
 const NAMES = new Set(
-  "git URL URI JSON UI Drives LLM MCP API QR KT KohakuTerrarium ktconnect sub root manual continue_when_ready self_propose user_confirm verifier goal d1"
+  "git URL URI JSON UI Studio Drives LLM MCP API QR KT KohakuTerrarium ktconnect sub root manual continue_when_ready self_propose user_confirm verifier goal d1"
     .replaceAll("_", " ")
     .split(" "),
 )

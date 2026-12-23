@@ -1,9 +1,9 @@
 export default {
   "settings.section.modules": "도구 및 플러그인",
   "settings.desc.modules":
-    "새 세션의 기본값입니다. Creature의 명시적 설정이 우선하며 기존 세션은 변경하지 않습니다.",
+    "새 세션의 기본값입니다. 크리처의 명시적 설정이 우선하며 기존 세션은 변경하지 않습니다.",
   "settings.modules.sessionHint":
-    "선택한 Creature의 현재 설정을 편집합니다. 변경 사항은 이 세션에 저장됩니다.",
+    "선택한 크리처의 현재 설정을 편집합니다. 변경 사항은 이 세션에 저장됩니다.",
   "settings.modules.tools": "도구",
   "settings.modules.plugins": "플러그인",
   "settings.modules.filter": "도구 및 플러그인 필터…",
