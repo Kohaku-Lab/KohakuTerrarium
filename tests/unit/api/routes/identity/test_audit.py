@@ -15,8 +15,10 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
-from kohakuterrarium.api.routes.identity.audit import login_findings
+from kohakuterrarium.api.routes.identity.audit import login_findings, machine_findings
+from kohakuterrarium.laboratory._internal.transport import ws
 from kohakuterrarium.studio.setup import approvals
+from tests.helpers.lab_sockets import join, laboratory
 
 
 def _ids(*args):
@@ -99,6 +101,35 @@ def test_devices_nobody_uses_can_be_removed_also_while_no_address_is_open(host):
         assert removed.status_code == 200
         assert unused() == []
         assert [device.name for device in devices.all()] == ["iPhone"]
+
+
+async def test_machines_without_encryption_are_named_and_keep_working(monkeypatch):
+    assert machine_findings(None) == []
+    async with laboratory("near") as (lab, _near):
+        assert machine_findings(lab) == []
+        # The addresses of this machine count as those of two computers.
+        monkeypatch.setattr(ws, "on_one_computer", lambda local, peer: False)
+        far = await join(lab, "far")
+        (finding,) = machine_findings(lab)
+        assert (finding.id, finding.level) == ("lab.unencrypted", "others")
+        assert finding.items == ({"label": "far"},)
+        assert "encryption" in finding.as_dict()["title"]
+        assert lab.alive_clients() == {"near", "far"}
+        await far.stop()
+
+
+def test_the_page_asks_the_laboratory_of_this_host(host):
+    class Laboratory:
+        def unencrypted_clients(self):
+            return ["far"]
+
+    with host() as client:
+        client.app.state.lab_host_engine = Laboratory()
+        found = client.get("/api/audit").json()["findings"]
+        assert [
+            i for f in found if f["id"] == "lab.unencrypted" for i in f["items"]
+        ] == [{"label": "far"}]
+        client.app.state.lab_host_engine = None
 
 
 def test_open_registration_counts_only_with_accounts():
