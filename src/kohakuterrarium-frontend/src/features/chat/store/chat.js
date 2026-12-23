@@ -75,6 +75,8 @@ import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
 const RECONNECT_MS = 500
+// Why the server ends a chat connection whose session got or lost a part on another machine.
+const TEAM_CHANGED = "team changed"
 // A connection that stayed open this long, or brought a frame, works.
 const STEADY_MS = 5000
 // How often a held follow-up re-reads history to see whether its turn is still coming.
@@ -3535,6 +3537,7 @@ const _chatStoreOptions = {
           for (const tab of this.tabs) {
             if (allTabs || tab.startsWith("ch:")) enqueue(tab)
           }
+          loads.push(this._readWorkAgain(seen, generation))
           Promise.all(loads)
             .catch((err) => console.error("Terrarium history load failed:", err))
             .finally(() => {
@@ -3615,8 +3618,8 @@ const _chatStoreOptions = {
         }
         // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
         if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
-        const delay = this._reconnectDelay
-        this._reconnectDelay = Math.min(delay * 2, 10000)
+        const delay = event?.reason === TEAM_CHANGED ? 0 : this._reconnectDelay
+        this._reconnectDelay = Math.min(this._reconnectDelay * 2, 10000)
         const again = () => {
           this._cancelReconnect()
           if (generation !== this._instanceGeneration || ws !== this._ws) return

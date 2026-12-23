@@ -178,6 +178,27 @@ describe("chat of a session whose machine leaves", () => {
     expect(cluster.markSiteOffline).not.toHaveBeenCalled()
   })
 
+  it("comes back at once when the team changed, and knows again who works", async () => {
+    chat.tabs = ["alice"]
+    chat.activeTab = "alice"
+    chat.messagesByTab = { alice: [], bob: [], ren: [] }
+    chat._connectTerrarium("graph_1", chat._instanceGeneration)
+    last().onopen()
+    chat.processingByTab = { alice: false, bob: true, ren: true }
+    chat.runningJobs = { j1: { tab: "ren" }, j2: { tab: "bob" } }
+    // Ren left with their machine; bob is still at work.
+    chat._loadHistory = vi.fn(async (tab) => tab !== "ren")
+    last().onclose({ code: 1012, reason: "team changed" })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(sockets).toHaveLength(2)
+    expect(toasts()).toBe(0)
+    last().onopen()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(chat._loadHistory.mock.calls.map(([tab]) => tab).sort()).toEqual(["alice", "bob", "ren"])
+    expect(chat.processingByTab).toEqual({ alice: false, bob: true })
+    expect(Object.keys(chat.runningJobs)).toEqual(["j2"])
+  })
+
   it("reconnects no more once the session is left", async () => {
     cluster.$patch({ connected: [], silent: ["desk"] })
     connect()

@@ -1027,7 +1027,7 @@ Response：`{"status": "removed", "name"}`。
 
 ## WebSocket 端点
 
-帧是带有 `type` 的 JSON 对象。没有心跳，服务器也不会重连：连接关闭时，请重新连接。关闭代码 `1012` 表示生物的机器离线了。
+帧是带有 `type` 的 JSON 对象。没有心跳，服务器也不会重连：连接关闭时，请重新连接。关闭代码 `1012` 表示生物的机器离线了；原因为 `team changed` 时，表示会话在另一台机器上多了或少了生物。
 不能附上请求头的客户端先取得一次性票据：`POST /api/auth/socket-ticket`，内容是 `{"path": "/ws/..."}`，再用
 `?kt_ticket=<ticket>` 打开 socket。见[认证](../guides/authentication.md)。
 

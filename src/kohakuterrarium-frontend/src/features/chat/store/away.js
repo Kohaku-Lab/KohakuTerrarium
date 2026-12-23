@@ -36,6 +36,28 @@ export const awayActions = {
     void this._reviewWaiting()
   },
 
+  /**
+   * After a gap in the connection: read the creatures that were at work again,
+   * but for the tabs in `read`. One that cannot be read is not shown as working.
+   */
+  async _readWorkAgain(read, generation) {
+    const jobs = Object.values(this.runningJobs).map((job) => job.tab)
+    const working = Object.keys(this.processingByTab).filter((tab) => this.processingByTab[tab])
+    const tabs = [...new Set([...working, ...jobs])].filter((tab) => tab && !read.has(tab))
+    await Promise.all(
+      tabs.map(async (tab) => {
+        if (await this._loadHistory(tab, generation)) return
+        if (generation !== this._instanceGeneration) return
+        for (const [id, job] of Object.entries(this.runningJobs)) {
+          if (job.tab === tab) delete this.runningJobs[id]
+        }
+        delete this.processingByTab[tab]
+        this._publishWorkSnapshot(tab, false)
+      }),
+    )
+    this._checkJobTimer()
+  },
+
   /** Send `message` to the creature of `tab` without its chat connection. */
   async _sendWithoutChat(tab, message, frame) {
     const { waiting } = await terrariumAPI.sendInput(this._instanceGraphId, tab, {

@@ -1202,7 +1202,8 @@ updates, health. The guides explain what they are for:
 
 Frames are JSON objects with a `type`. There is no heartbeat and the server does not
 reconnect: when a connection closes, connect again. Close code `1012` says that the
-creature's machine went away. A client that can send no headers asks for a
+creature's machine went away or, with the reason `team changed`, that its session got
+or lost creatures on another machine. A client that can send no headers asks for a
 ticket first: `POST /api/auth/socket-ticket` with `{"path": "/ws/..."}`, then opens the
 socket with `?kt_ticket=<ticket>`. See [Authentication](../guides/authentication.md).
 
