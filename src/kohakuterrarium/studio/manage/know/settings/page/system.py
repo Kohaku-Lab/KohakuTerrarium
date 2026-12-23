@@ -276,7 +276,8 @@ ENTRIES = (
     setting(
         "storage",
         "left-files",
-        "Files that stayed when their session was deleted, and old session files.",
+        "Files that stayed on the computer KT runs on when their session was deleted, "
+        "and old files of upgraded sessions.",
         _left_files,
         "sessions",
         host=False,

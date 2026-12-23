@@ -1,7 +1,6 @@
 """Delete one pearl of a session: its versions go, the record of making it stays."""
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.core.slips.saved import leave_slip
@@ -14,8 +13,6 @@ from kohakuterrarium.session.pearls.read import (
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE, deletion_of, own_file
 from kohakuterrarium.session.pearls.told import NOTED_BY, deletion_slip
-from kohakuterrarium.session.readonly.metadata import read_session_meta
-from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -97,27 +94,18 @@ def show_hidden(store: Any, version_id: str) -> None:
     store.meta[HIDDEN_PEARLS] = left
 
 
+def hidden_record(row: dict[str, Any]) -> dict[str, Any]:
+    """The record of the deletion that a hidden pearl's ``row`` stands for."""
+    return {key: row[key] for key in row if key not in ("type", "creature")}
+
+
 def record_hidden(store: Any) -> None:
     """Record what was hidden in a copy that goes on by itself (requires blocking)."""
     if not store.meta.get(HIDDEN_PEARLS):
         return
     for row in hidden_pearls(store):
-        record = {k: v for k, v in row.items() if k not in ("type", "creature")}
-        _record(store, row["creature"], record)
+        _record(store, row["creature"], hidden_record(row))
     del store.meta[HIDDEN_PEARLS]
-
-
-def record_hidden_in(path: Path) -> None:
-    """:func:`record_hidden` for a file that nobody has open, if there is one."""
-    if not path.is_file():
-        return
-    if not read_session_meta(path, keys=(HIDDEN_PEARLS,)).get(HIDDEN_PEARLS):
-        return
-    store = SessionStore(path)
-    try:
-        record_hidden(store)
-    finally:
-        store.close(update_status=False)
 
 
 __all__ = [
@@ -125,8 +113,8 @@ __all__ = [
     "delete_files",
     "delete_saved_pearl",
     "deletion_in",
+    "hidden_record",
     "hide_pearl",
     "record_hidden",
-    "record_hidden_in",
     "show_hidden",
 ]

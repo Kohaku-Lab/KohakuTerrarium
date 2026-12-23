@@ -4,14 +4,14 @@ from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.studio.editors.codegen import tool as codegen_tool
 from kohakuterrarium.studio.editors.modules_crud import render_module
 from kohakuterrarium.studio.editors.tool_params import rows_to_schema, schema_to_rows
-from kohakuterrarium.studio.editors.wiring import first_class_name
+from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 
 
 def _live(tmp_path, source, name="t"):
     """The tool the source defines, loaded as a creature would load it."""
     path = tmp_path / f"{name}.py"
     path.write_text(source, encoding="utf-8")
-    return ModuleLoader().load_instance(str(path), first_class_name(source))
+    return ModuleLoader().load_instance(str(path), class_of_module(source, "tools"))
 
 
 ROWS = [

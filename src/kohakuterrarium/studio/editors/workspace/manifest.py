@@ -4,7 +4,6 @@ Defines the dependency-injected workspace protocol and the manifest, sidecar,
 and effective-configuration operations shared by workspace implementations.
 """
 
-import ast
 import json
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -18,11 +17,11 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
     package_entries,
     workspace_manifest_entries,
 )
+from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.yaml.manifest import (
     append_entry,
     ensure_list,
-    entry_by_name,
     load_manifest,
     save_manifest,
 )
@@ -157,27 +156,56 @@ def write_codegen_sidecars(cg: Any, form: dict, py_path: Path) -> None:
             target.write_text(content, encoding="utf-8")
 
 
+def _manifest_path(root_path: Path) -> Path:
+    path, alt = root_path / "kohaku.yaml", root_path / "kohaku.yml"
+    return alt if alt.exists() and not path.exists() else path
+
+
+def _entry_of(seq: Any, kind: str, name: str) -> dict | None:
+    """The entry of a module; inputs and outputs share a list and may share a name."""
+    want = {"inputs": "input", "outputs": "output"}.get(kind)
+    for entry in seq:
+        if isinstance(entry, dict) and entry.get("name") == name:
+            if want is None or classify_io(entry) == want:
+                return entry
+    return None
+
+
+def forget_file(root_path: Path, path: Path) -> None:
+    """Take the entries of a deleted module file out of the manifest."""
+    manifest_path = _manifest_path(root_path)
+    if not manifest_path.exists():
+        return
+    doc, gone = load_manifest(manifest_path), module_dotted_path(root_path, path)
+    changed = False
+    for key in dict.fromkeys(MANIFEST_KEYS.values()):
+        for entry in list(doc.get(key) or []):
+            if isinstance(entry, dict) and entry.get("module") == gone:
+                doc[key].remove(entry)
+                changed = True
+    if changed:
+        save_manifest(manifest_path, doc)
+
+
 def sync_manifest_entry(
     root_path: Path,
     kind: str,
     name: str,
     py_path: Path,
     known_kinds: tuple[str, ...],
+    class_name: str | None = None,
 ) -> dict:
     """Idempotently add a resolved module to the workspace manifest.
 
     Existing comments and ordering are preserved. The result reports whether an
-    entry was added and returns the effective manifest record.
+    entry was added and returns the effective manifest record. A given
+    ``class_name`` is written into an entry that is there already, too.
     """
     name = sanitize_name(name)
     if kind not in known_kinds:
         raise ValueError(f"unknown module kind: {kind!r}")
 
-    manifest_path = root_path / "kohaku.yaml"
-    alt = root_path / "kohaku.yml"
-    if not manifest_path.exists() and alt.exists():
-        manifest_path = alt
-
+    manifest_path = _manifest_path(root_path)
     doc = load_manifest(manifest_path)
 
     # New manifests require minimal package identity before module entries.
@@ -189,15 +217,12 @@ def sync_manifest_entry(
     manifest_key = MANIFEST_KEYS[kind]
     seq = ensure_list(doc, manifest_key)
     dotted = module_dotted_path(root_path, py_path)
-    class_name = detect_class_name(py_path, kind)
-
-    # Inputs and outputs share one manifest list, so names are unique only within
-    # their I/O classification.
-    existing = entry_by_name(seq, name)
-    if existing is not None and kind in ("inputs", "outputs"):
-        want = "input" if kind == "inputs" else "output"
-        if classify_io(existing) != want:
-            existing = None
+    existing = _entry_of(seq, kind, name)
+    if existing is not None and class_name is not None:
+        existing.pop("class_name", None)
+        existing.update({"module": dotted, "class": class_name})
+        save_manifest(manifest_path, doc)
+    class_name = class_name or detect_class_name(py_path, kind)
 
     rel_path = str(manifest_path.relative_to(root_path)).replace("\\", "/")
     if existing is not None:
@@ -324,7 +349,7 @@ def modules_summary(
 
 
 def detect_class_name(py_path: Path, kind: str) -> str | None:
-    """Return the first exported class name when the module shape supports one.
+    """The class of a module file, when the module shape supports one.
 
     Sub-agents expose ``SubAgentConfig`` instances, so their manifest entries omit
     ``class`` and rely on loader attribute discovery.
@@ -332,10 +357,6 @@ def detect_class_name(py_path: Path, kind: str) -> str | None:
     if kind == "subagents":
         return None
     try:
-        tree = ast.parse(py_path.read_text(encoding="utf-8"))
-    except (OSError, SyntaxError):
+        return class_of_module(py_path.read_text(encoding="utf-8"), kind)
+    except (OSError, UnicodeDecodeError):
         return None
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef):
-            return node.name
-    return None

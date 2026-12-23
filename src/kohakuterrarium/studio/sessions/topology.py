@@ -190,20 +190,22 @@ async def wire_creature(
     direction: str,
     *,
     enabled: bool = True,
+    join: bool = False,
 ) -> None:
     """Toggle a listen / send edge for a creature on an existing channel.
 
     ``direction`` is ``"listen"`` or ``"send"``.  When ``creature_id``
     is the literal ``"root"`` the call resolves to the session's
     privileged creature (if any).  Updates topology edges and injects /
-    removes the channel trigger as needed.
+    removes the channel trigger as needed.  ``join`` first makes the session of a
+    creature from elsewhere part of this one.
 
     Routes via ``service.wire_creature`` so multi-node deployments
     reach the creature's home node instead of always touching the
     host's local engine.
     """
     await service.wire_creature(
-        session_id, creature_id, channel, direction, enabled=enabled
+        session_id, creature_id, channel, direction, enabled=enabled, join=join
     )
 
 

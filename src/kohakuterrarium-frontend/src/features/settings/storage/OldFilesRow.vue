@@ -1,5 +1,5 @@
 <template>
-  <StoredFilesRow v-if="old?.items.length" :title="t('settings.old.row')" :hint="t('settings.old.hint')" :summary="summary" :question="t('settings.old.ask')" :items="items" :busy="busy" @remove="remove" />
+  <StoredFilesRow v-if="shown" :title="t('settings.old.row')" :hint="t('settings.old.hint')" :summary="summary" :ask="t('settings.old.ask')" :items="items" :busy="busy" @remove="remove" />
 </template>
 
 <script setup>
@@ -18,8 +18,13 @@ import "@/platform/i18n/settingsTexts"
 const { t, locale } = useI18n()
 const old = ref(null)
 const busy = ref(false)
+// Stays when the last one is deleted, so that nothing else comes under the pointer.
+const shown = ref(false)
 
-const summary = computed(() => t("settings.old.sessions", { n: old.value.items.length, size: formatBytes(old.value.bytes) }))
+const summary = computed(() => {
+  const n = old.value.items.length
+  return n ? t("settings.old.sessions", { n, size: formatBytes(old.value.bytes) }) : t("settings.left.none")
+})
 const items = computed(() => old.value.items.map((item) => ({ id: item.id, name: item.name, title: item.title, lines: [lineOf(item)] })))
 
 function lineOf(item) {
@@ -47,6 +52,7 @@ async function remove(chosen) {
 async function load() {
   try {
     old.value = await oldFilesAPI.list()
+    shown.value = old.value.items.length > 0
   } catch {
     /* A server without the list shows none. */
   }

@@ -9,8 +9,8 @@ import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen.common import (
     class_members,
-    first_class,
     has_method,
+    module_class,
     parse,
     read_class_attr_bool,
     read_method_body,
@@ -76,14 +76,16 @@ def render_new(form: dict) -> str:
     return render("tool.py.j2", **ctx)
 
 
-def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+def update_existing(
+    source: str, form: dict, execute_body: str | None, class_name: str = ""
+) -> str:
     """Write what the form changed into the source, leaving the rest of it.
 
     Managed: the class name, ``tool_name``, ``description``, ``execution_mode``,
     the ``needs_context`` / ``require_manual_read`` flags, the argument schema
     (``params``, when the source keeps it as a literal) and ``_execute``.
     """
-    read = parse_back(source)
+    read = parse_back(source, class_name=class_name)
     tree, klass = open_class(source, read)
     edits = form_edits(read["form"], form)
 
@@ -122,7 +124,7 @@ def _set_execution_mode(klass: cst.ClassDef, mode: str) -> cst.ClassDef:
     return with_members(klass, [*members[:at], method, *members[at:]])
 
 
-def parse_back(source: str) -> dict:
+def parse_back(source: str, class_name: str = "") -> dict:
     """Extract editable tool state, falling back to raw mode when unsafe.
 
     The returned envelope includes form values, the execute body, and warnings.
@@ -134,7 +136,7 @@ def parse_back(source: str) -> dict:
     except Exception as e:
         return _raw_mode_envelope(source, f"parse failed: {e}")
 
-    klass = _pick_tool_class(tree)
+    klass = module_class(tree, "tools", class_name)
     if klass is None:
         return _raw_mode_envelope(source, "no class found")
 
@@ -198,28 +200,6 @@ def _raw_mode_envelope(source: str, reason: str) -> dict:
         "execute_body": "",
         "warnings": [{"code": "ast_roundtrip_unsafe", "message": reason}],
     }
-
-
-def _pick_tool_class(tree: cst.Module) -> cst.ClassDef | None:
-    """Return an explicit ``BaseTool`` subclass or the first class fallback."""
-    for node in tree.body:
-        if isinstance(node, cst.ClassDef) and _has_base(node, "BaseTool"):
-            return node
-    return first_class(tree)
-
-
-def _has_base(klass: cst.ClassDef, name: str) -> bool:
-    for arg in klass.bases or ():
-        v = arg.value
-        if isinstance(v, cst.Name) and v.value == name:
-            return True
-        if (
-            isinstance(v, cst.Attribute)
-            and isinstance(v.attr, cst.Name)
-            and v.attr.value == name
-        ):
-            return True
-    return False
 
 
 def _read_execution_mode(klass: cst.ClassDef) -> str | None:

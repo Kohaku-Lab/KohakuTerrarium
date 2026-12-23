@@ -137,6 +137,35 @@ describe("LinksSheet", () => {
     expect(wiringAPI.removeOutput).toHaveBeenCalledWith("g1", "worker", "e1")
   })
 
+  it("says beside a creature whose machine is away that its connections have to wait", async () => {
+    const words = "can be changed once desk is back"
+    const away = { home_node: "desk", away_since: 1700000000 }
+    const snapshot = team(
+      creature("worker", { send_channels: ["tasks"] }),
+      creature("tester", { listen_channels: ["tasks"], ...away }),
+    )
+    const channel = open(
+      LinksSheet,
+      { kind: "channel", id: channelNodeId("g1", "tasks") },
+      snapshot,
+    ).wrapper
+    expect(channel.text().split(words)).toHaveLength(2)
+    expect(at(channel, "links-listen-tester").attributes("disabled")).toBeDefined()
+    await at(channel, "links-listen-worker").trigger("click")
+    expect(terrariumAPI.wireCreature).toHaveBeenCalledWith("g1", "worker", "tasks", "listen")
+
+    const tester = open(LinksSheet, { kind: "creature", id: "tester" }, snapshot).wrapper
+    expect(tester.text().split(words)).toHaveLength(2)
+    expect(at(tester, "links-listen-tasks").attributes("disabled")).toBeDefined()
+    expect(at(tester, "links-wire-worker").attributes("disabled")).toBeDefined()
+
+    // The wire it has to the one that is away can be taken off, and not be made again.
+    const worker = open(LinksSheet, { kind: "creature", id: "worker" }, snapshot).wrapper
+    expect(worker.text()).not.toContain(words)
+    await at(worker, "links-wire-tester").trigger("click")
+    expect(wiringAPI.removeOutput).toHaveBeenCalledWith("g1", "worker", "e1")
+  })
+
   it("takes a creature out on the second tap only, and never the last one", async () => {
     const { wrapper } = open(LinksSheet, { kind: "creature", id: "worker" })
     await at(wrapper, "links-remove").trigger("click")

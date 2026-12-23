@@ -1,6 +1,6 @@
 <template>
   <SettingsGroup v-if="left" data-place="left-files" :title="t('settings.stored.title')">
-    <StoredFilesRow :title="t('settings.left.row')" :hint="t('settings.left.hint')" :summary="summary" :items="items" :busy="busy" @remove="remove" />
+    <StoredFilesRow :title="t('settings.left.row')" :hint="t('settings.left.hint')" :summary="summary" :items="items" :busy="busy" :ask="ask" @remove="remove" />
     <OldFilesRow />
   </SettingsGroup>
 </template>
@@ -31,6 +31,11 @@ const summary = computed(() => {
   return count ? `${amount(left.value)} · ${t("settings.left.sessions", { n: count })}` : t("settings.left.none")
 })
 const items = computed(() => left.value.items.map((item) => ({ id: item.id, name: item.name, title: item.title, lines: linesOf(item), pictures: item.samples.map(savedPicture) })))
+
+const ask = computed(() => {
+  const shown = left.value.items.some((item) => item.maybe_shown)
+  return [t("settings.left.ask", { what: amount(left.value) }), shown && t("settings.left.maybe")].filter(Boolean).join(" ")
+})
 
 function linesOf(item) {
   const age = relativeTime((item.last_changed || NaN) * 1000, locale.value)

@@ -5,7 +5,6 @@ from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from kohakuterrarium.studio.editors.yaml.manifest import (
     append_entry,
     ensure_list,
-    entry_by_name,
     load_manifest,
     save_manifest,
 )
@@ -70,21 +69,6 @@ class TestEnsureList:
         seq = ensure_list(doc, "items")
         assert isinstance(seq, CommentedSeq)
         assert list(seq) == [1, 2]
-
-
-class TestEntryByName:
-    def test_match(self):
-        seq = CommentedSeq([{"name": "a", "x": 1}, {"name": "b", "x": 2}])
-        out = entry_by_name(seq, "b")
-        assert out["x"] == 2
-
-    def test_no_match(self):
-        seq = CommentedSeq([{"name": "a"}])
-        assert entry_by_name(seq, "missing") is None
-
-    def test_non_dict_entries_skipped(self):
-        seq = CommentedSeq(["not a dict", {"name": "a"}])
-        assert entry_by_name(seq, "a")["name"] == "a"
 
 
 class TestAppendEntry:

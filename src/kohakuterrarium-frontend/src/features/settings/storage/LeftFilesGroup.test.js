@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
-import { ElMessage, ElMessageBox } from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
+import { ElButton, ElMessage, ElMessageBox } from "element-plus"
 import { beforeEach, expect, it, vi } from "vitest"
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
@@ -25,7 +25,7 @@ let server
 let old
 const oldList = () => ({ items: old, bytes: 10 * old.length })
 const show = async () => {
-  const wrapper = mount(LeftFilesGroup)
+  const wrapper = mount(LeftFilesGroup, { global: { components: { ElButton } } })
   await flushPromises()
   return wrapper
 }
@@ -53,7 +53,11 @@ beforeEach(() => {
   })
 })
 
-it("deletes the files of one session, then of all that are listed", async () => {
+const deletable = (wrapper) =>
+  wrapper.findAll('[data-test="stored-one"]').map((button) => !button.element.disabled)
+
+it("deletes one session's files at once and in place, and asks before all of them", async () => {
+  const question = vi.spyOn(ElMessageBox, "confirm").mockResolvedValue("confirm")
   const wrapper = await show()
   expect(wrapper.find('[data-test="stored-all"]').exists()).toBe(false)
   await press(wrapper, "stored-list")
@@ -61,13 +65,20 @@ it("deletes the files of one session, then of all that are listed", async () => 
 
   await press(wrapper, "stored-one", 1)
   expect(server.map((item) => item.id)).toEqual(["0/one", "0/three"])
+  // The next row does not come under the pointer: a second click deletes nothing.
+  expect(deletable(wrapper)).toEqual([true, false, true])
+  await press(wrapper, "stored-one", 1)
+  expect(server.map((item) => item.id)).toEqual(["0/one", "0/three"])
+  expect(question).not.toHaveBeenCalled()
+  await press(wrapper, "stored-list")
+  await press(wrapper, "stored-list")
+  expect(deletable(wrapper)).toEqual([true, true])
 
   // One that came meanwhile is not in the list the user saw.
   server.push(row("0/new"))
-  const ask = vi.spyOn(ElMessageBox, "confirm").mockRejectedValueOnce("cancel")
+  question.mockRejectedValueOnce("cancel")
   await press(wrapper, "stored-all")
   expect(server).toHaveLength(3)
-  ask.mockResolvedValue("confirm")
   await press(wrapper, "stored-all")
   expect(server.map((item) => item.id)).toEqual(["0/new"])
   expect(wrapper.findAll('[data-test="stored-item"]')).toHaveLength(1)
@@ -93,10 +104,11 @@ it("shows old files of upgraded sessions while there are any, and says which sta
   expect(old.map((item) => item.id)).toEqual(["used"])
   expect(warn).not.toHaveBeenCalled()
 
-  await press(again, "stored-one", 0)
-  expect(again.findAll('[data-test="stored-item"]')).toHaveLength(1)
+  expect(deletable(again)).toEqual([false, true])
+  await press(again, "stored-one", 1)
+  expect(deletable(again)).toEqual([false, true])
   expect(warn).toHaveBeenCalledTimes(1)
   old = []
-  await press(again, "stored-one", 0)
-  expect(again.find('[data-test="stored-list"]').exists()).toBe(false)
+  await press(again, "stored-one", 1)
+  expect(deletable(again)).toEqual([false, false])
 })

@@ -7,6 +7,7 @@
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useNotificationsStore } from "@/features/attention/store/notifications"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -35,8 +36,24 @@ export function useGraphActions(view) {
   const live = useGraphLiveStore()
   const notify = useNotificationsStore()
   const sayWhatWaits = useWaitingToast()
+  const { changeWaits } = useMachineTexts()
   const tabs = useTabsStore()
   const { t } = useI18n()
+
+  const creatureById = (id) => view.model.creatures.find((c) => c.id === id)
+
+  /** Whether the machine of one of these creatures is away, so that a change has to wait; says so. */
+  function mustWait(...creatures) {
+    const absent = creatures.find((c) => changeWaits(c))
+    if (absent) notify.push({ level: "info", title: absent.name, body: changeWaits(absent) })
+    return !!absent
+  }
+
+  /** One creature of a session when the machines of all of them are away. */
+  function unattended(sessionId) {
+    const members = view.model.creatures.filter((c) => c.sessionId === sessionId)
+    return members.every((c) => changeWaits(c)) ? members[0] : null
+  }
 
   async function run(label, fn) {
     if (view.isSample) {
@@ -53,28 +70,25 @@ export function useGraphActions(view) {
     }
   }
 
-  async function ensureSameSession(channel, creature) {
-    if (channel.sessionId === creature.sessionId) return channel.sessionId
-    const merged = await terrariumAPI.mergeGraphs(
-      channel.sessionId,
-      creature.sessionId,
-      channel.name,
-    )
-    return merged?.session_id || channel.sessionId
+  /** Put `creature` on `channel`, which may be in another session, in one direction. */
+  function wireToChannel(creature, channel, direction) {
+    return channel.sessionId === creature.sessionId
+      ? terrariumAPI.wireCreature(channel.sessionId, creature.id, channel.name, direction)
+      : terrariumAPI.joinByChannel(channel.sessionId, channel.name, creature, direction)
   }
 
-  function connect(intent, source, target) {
+  async function connect(intent, source, target) {
+    const ends = [source, target].map((end) => end.creature || unattended(end.channel.sessionId))
+    if (mustWait(...ends)) return null
     switch (intent) {
       case "send":
-        return run(t("graph.toast.connectFailed"), async () => {
-          const sid = await ensureSameSession(target.channel, source.creature)
-          return terrariumAPI.wireCreature(sid, source.creature.id, target.channel.name, "send")
-        })
+        return run(t("graph.toast.connectFailed"), () =>
+          wireToChannel(source.creature, target.channel, "send"),
+        )
       case "listen":
-        return run(t("graph.toast.connectFailed"), async () => {
-          const sid = await ensureSameSession(source.channel, target.creature)
-          return terrariumAPI.wireCreature(sid, target.creature.id, source.channel.name, "listen")
-        })
+        return run(t("graph.toast.connectFailed"), () =>
+          wireToChannel(target.creature, source.channel, "listen"),
+        )
       case "wire":
         return run(t("graph.toast.connectFailed"), () =>
           wiringAPI.addOutput(source.creature.sessionId, source.creature.id, {
@@ -95,11 +109,12 @@ export function useGraphActions(view) {
           ),
         )
       default:
-        return Promise.resolve(null)
+        return null
     }
   }
 
-  function setChannelMembership(creature, channelName, direction, enabled) {
+  async function setChannelMembership(creature, channelName, direction, enabled) {
+    if (mustWait(creature)) return null
     return run(t("graph.toast.connectFailed"), () =>
       enabled
         ? terrariumAPI.wireCreature(creature.sessionId, creature.id, channelName, direction)
@@ -108,7 +123,8 @@ export function useGraphActions(view) {
   }
 
   /** Move a creature's membership on one channel from `from` to `to` (none | listen | send | both). */
-  function setMembership(creature, channelName, from, to) {
+  async function setMembership(creature, channelName, from, to) {
+    if (mustWait(creature)) return null
     const has = (mode, dir) => mode === "both" || mode === dir
     return run(t("graph.toast.connectFailed"), async () => {
       for (const dir of ["listen", "send"]) {
@@ -123,7 +139,8 @@ export function useGraphActions(view) {
     })
   }
 
-  function removeEdge(edge) {
+  async function removeEdge(edge) {
+    if (mustWait(creatureById(edge.source))) return null
     return run(t("graph.toast.removeFailed"), async () => {
       if (edge.kind === "wire")
         return wiringAPI.removeOutput(edge.sessionId, edge.source, edge.edgeId)
@@ -136,7 +153,8 @@ export function useGraphActions(view) {
     })
   }
 
-  function updateWire(edge, { withContent, prompt }) {
+  async function updateWire(edge, { withContent, prompt }) {
+    if (mustWait(creatureById(edge.source), creatureById(edge.target))) return null
     return run(t("graph.toast.updateFailed"), async () => {
       const target = view.model.creatures.find((c) => c.id === edge.target)
       await wiringAPI.removeOutput(edge.sessionId, edge.source, edge.edgeId)
@@ -151,7 +169,8 @@ export function useGraphActions(view) {
   }
 
   /** Turn a wire around: the target now sends its turn output to the source, same payload and prompt. */
-  function reverseWire(edge) {
+  async function reverseWire(edge) {
+    if (mustWait(creatureById(edge.source), creatureById(edge.target))) return null
     return run(t("graph.toast.updateFailed"), async () => {
       await wiringAPI.removeOutput(edge.sessionId, edge.source, edge.edgeId)
       return wiringAPI.addOutput(edge.sessionId, edge.target, {
@@ -174,11 +193,13 @@ export function useGraphActions(view) {
 
   const setSpawnBudget = (c, limits) =>
     run(t("graph.toast.updateFailed"), () => sessionAPI.setSpawnBudget(c.sessionId, c.id, limits))
-  const updateChannel = (ch, changes) =>
+  const updateChannel = async (ch, changes) =>
+    !mustWait(unattended(ch.sessionId)) &&
     run(t("graph.toast.updateFailed"), () =>
       terrariumAPI.updateChannel(ch.sessionId, ch.name, changes),
     )
-  const removeChannel = (ch) =>
+  const removeChannel = async (ch) =>
+    !mustWait(unattended(ch.sessionId)) &&
     run(t("graph.toast.removeFailed"), () => terrariumAPI.removeChannel(ch.sessionId, ch.name))
   const interrupt = (c) =>
     run(t("graph.toast.actionFailed"), () => terrariumAPI.interruptCreature(c.sessionId, c.id))
@@ -198,17 +219,19 @@ export function useGraphActions(view) {
     return done
   }
 
-  function addChannel(sessionId, name, description = "") {
+  async function addChannel(sessionId, name, description = "") {
+    if (mustWait(unattended(sessionId))) return null
     return run(t("graph.toast.createFailed"), () =>
       terrariumAPI.addChannel(sessionId, name, "broadcast", description),
     )
   }
 
   /** Add a creature, optionally wired from a context (a channel or an upstream creature). */
-  function addCreature(
+  async function addCreature(
     sessionId,
     { name, configPath, listenChannels = [], sendChannels = [], wireFrom = null },
   ) {
+    if (mustWait(creatureById(wireFrom), unattended(sessionId))) return null
     return run(t("graph.toast.createFailed"), async () => {
       const created = await sessionAPI.addCreature(sessionId, {
         name,
@@ -229,7 +252,8 @@ export function useGraphActions(view) {
   }
 
   /** Create a channel and wire `creature` as its sender in one step. */
-  function addChannelFrom(creature, name) {
+  async function addChannelFrom(creature, name) {
+    if (mustWait(creature)) return null
     return run(t("graph.toast.createFailed"), async () => {
       await terrariumAPI.addChannel(creature.sessionId, name, "broadcast", "")
       return terrariumAPI.wireCreature(creature.sessionId, creature.id, name, "send")

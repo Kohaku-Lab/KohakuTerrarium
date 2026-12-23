@@ -778,6 +778,16 @@ class Terrarium:
         await self._drain_drive_topology()
         return result
 
+    async def join_channel_graph(
+        self, creature: CreatureRef, graph_id: str, channel: str
+    ) -> str:
+        """Make the graph of a creature part of that of a channel; the graph's id."""
+        graph = self.get_graph(graph_id)
+        if channel not in graph.channels:
+            raise KeyError(f"channel {channel!r} not in session {graph_id!r}")
+        member = next(iter(graph.creature_ids))
+        return await _channels.ensure_same_graph(self, member, creature)
+
     async def disconnect(
         self,
         sender: CreatureRef,

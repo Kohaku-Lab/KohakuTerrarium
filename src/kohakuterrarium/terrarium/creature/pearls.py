@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -18,10 +19,16 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.session.pearls.book import PearlBook, pearl_book
-from kohakuterrarium.session.pearls.deletion import delete_files, deletion_in
+from kohakuterrarium.session.pearls.deletion import (
+    delete_files,
+    deletion_in,
+    hidden_record,
+    record_hidden,
+)
 from kohakuterrarium.session.pearls.failed import tell_failure
 from kohakuterrarium.session.pearls.read import (
     find_version,
+    hidden_pearls,
     listed_pearls,
     pearl_with_content,
     version_content,
@@ -184,14 +191,32 @@ async def delete_pearl(
         found = await store.run(
             deletion_in, store, record_key(creature), pearl_id, version_id
         )
-        await publish_version(agent, found.record)
-        book.forget(pearl_id)
-        page = agent.output_router.widgets.handle(pearl_id)
-        if page is not None:
-            await page.close()
-        tell_deletion(agent, found.record)
+        await _record_deletion(agent, found.record)
         await store.run(delete_files, store, found.files)
     return await creature_pearls(creature, store)
+
+
+async def delete_hidden_pearls(creatures: Iterable[Any], store: Any) -> None:
+    """Delete what was hidden in a copy of a session that goes on from here.
+
+    ``creatures`` are the running ones of it; each reads of it with its next message.
+    """
+    agents = {record_key(creature): creature.agent for creature in creatures}
+    for row in await store.run(hidden_pearls, store):
+        if (agent := agents.get(row["creature"])) is not None:
+            async with pearl_book(agent).lock:
+                await _record_deletion(agent, hidden_record(row))
+    await store.run(record_hidden, store)
+
+
+async def _record_deletion(agent: Any, record: dict[str, Any]) -> None:
+    await publish_version(agent, record)
+    pearl_id = record["pearl_id"]
+    pearl_book(agent).forget(pearl_id)
+    page = agent.output_router.widgets.handle(pearl_id)
+    if page is not None:
+        await page.close()
+    tell_deletion(agent, record)
 
 
 async def report_page_errors(

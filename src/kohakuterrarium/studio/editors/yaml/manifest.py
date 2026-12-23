@@ -67,14 +67,6 @@ def ensure_list(doc: Any, key: str) -> "CommentedSeq":
     return seq
 
 
-def entry_by_name(seq: "CommentedSeq", name: str) -> dict | None:
-    """Return the named mapping from a small manifest sequence."""
-    for item in seq:
-        if isinstance(item, dict) and item.get("name") == name:
-            return item
-    return None
-
-
 def append_entry(seq: "CommentedSeq", entry: dict) -> None:
     """Append an entry as a ``CommentedMap`` with stable key order."""
     wrapped = comments.CommentedMap()
