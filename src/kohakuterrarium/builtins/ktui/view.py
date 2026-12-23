@@ -50,6 +50,7 @@ from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace, tool_body
+from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -153,6 +154,11 @@ class CreatureView(SubagentCells, NoticeCells):
         """Running or finished."""
         found = self.jobs.get(job_id)
         return found or next((j for j in self.finished if j.job_id == job_id), None)
+
+    def job_name(self, job_id: str) -> str:
+        """``bash``, also for a job this view does not list."""
+        job = self.job(job_id)
+        return job.name if job is not None else make_job_label(job_id)[0]
 
     def end_job(self, job_id: str, status: str, output: str = "") -> Job | None:
         """A job is over; None when it was not running."""

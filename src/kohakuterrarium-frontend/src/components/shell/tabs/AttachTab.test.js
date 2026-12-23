@@ -44,10 +44,16 @@ vi.mock("@/components/session-v2/SessionShellV2.vue", () => ({
   __esModule: true,
   default: { template: "<div data-test='shell-v2' />" },
 }))
+vi.mock("@/components/session-v2/touch/TouchSession.vue", () => ({
+  __esModule: true,
+  default: { template: "<div />" },
+}))
 vi.mock("@/components/shell/CompactWorkspaceShell.vue", () => ({
+  __esModule: true,
   default: { template: "<div data-test='shell-phone' />" },
 }))
 vi.mock("@/components/layout/WorkspaceShell.vue", () => ({
+  __esModule: true,
   default: { template: "<div data-test='shell-v1' />" },
 }))
 

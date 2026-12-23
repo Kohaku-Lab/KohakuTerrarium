@@ -242,6 +242,7 @@ class KtuiOutput(BaseOutputModule):
                 job = view.jobs.get(job_id)
                 if job is not None:
                     job.waiting_for = _waited_for(md)
+                    job.holder = str(md.get("waiting_for") or "")
                     view.render("tool_waits", job_id, job.waiting_for)
             case "background_result":
                 delivered = md.get("jobs") or [{"job_id": job_id}]
