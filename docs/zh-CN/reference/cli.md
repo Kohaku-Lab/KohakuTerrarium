@@ -200,7 +200,7 @@ kt setup --check [--json]
 - `--if-needed`：KT 已经设置过或用过时，什么都不做。
 - `--json`：以 JSON 打印结果。
 - `--forget NAME`：不再使用另一个程序的登录。
-- `--lang`：`en`、`zh-TW` 或 `zh-CN`。默认为系统语言。
+- `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。默认为系统语言。
 
 保存之前，KT 会发一个简短的请求给模型；没有得到回答，就什么都不改。退出码：`0` 已接上，`1` 失败或离开，`2` 缺少信息。
 
@@ -685,7 +685,11 @@ kt web [flags]
 
 ```
 kt app [--port 8001] [--log-level ...]
+kt app --quit
 ```
+
+- 里面住着 Gem 时，关闭窗口后 KT 会继续运行；下一次 `kt app` 会打开它的窗口。见[指南](../guides/desktop-app.md#kt-app-与-gem)。
+- `--quit`：结束没有窗口的 KT。窗口还开着时不做任何事，并以 1 结束；请在窗口里退出。
 
 ### `kt serve`
 

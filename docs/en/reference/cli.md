@@ -236,7 +236,7 @@ kt setup --check [--json]
 - `--if-needed`: do nothing when KT was set up or used before.
 - `--json`: print the result as JSON.
 - `--forget NAME`: stop using the login of another program, until you choose it again.
-- `--lang`: `en`, `zh-TW` or `zh-CN`. Default: the language of the system.
+- `--lang`: `en`, `zh-TW`, `zh-CN`, `ja`, `ko` or `de`. Default: the language of the system.
 
 Before anything is saved, KT sends one short request to the model. When no answer
 comes back, nothing is changed. Exit codes: `0` connected, `1` failed or left,
@@ -784,7 +784,13 @@ Run the native desktop build (requires pywebview).
 
 ```
 kt app [--port 8001] [--log-level ...]
+kt app --quit
 ```
+
+- While a Gem lives in it, KT keeps running after the window is closed; the next `kt app`
+  opens a window on it. See [the guide](../guides/desktop-app.md#kt-app-and-a-gem).
+- `--quit`: end a KT that runs without a window. While a window is open it changes
+  nothing and exits with 1; quit it there.
 
 ### `kt serve`
 

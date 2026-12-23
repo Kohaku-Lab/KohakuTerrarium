@@ -1,29 +1,28 @@
-/** Tells the desktop app whether a Gem lives in it: the app then stays in the tray when its window closes. */
+/** Tells the desktop app whether a Gem lives in it: KT then goes on when its window closes. */
 
-import { watch } from "vue"
+import { effectScope, watchEffect } from "vue"
 
-import { useGemsStore } from "@/features/gems/store/gems"
+import { useStays } from "@/features/gems/stay/stays"
+import { setClosingQuestion } from "@/platform/desktop/hostBridge"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
-import { useHostsStore } from "@/platform/hosts/hosts"
+import { translate } from "@/platform/i18n/i18n"
+import { useLocaleStore } from "@/platform/i18n/locale"
+import "@/platform/i18n/gemsTexts"
 
 /** Begin to tell it; returns the function that ends it. */
 export function startKeepingApp() {
-  const gems = useGemsStore()
-  const hosts = useHostsStore()
-  const shell = useShellSettings()
-
-  function tell() {
-    // The Gems of another server need this app no longer than its window.
-    if (hosts.activeHostId || !(gems.loaded || gems.missing)) return
-    const told = shell.settings.value?.gemLives
-    const lives = gems.gems.some((gem) => gem.state !== "elsewhere")
-    // An older app does not know the setting.
-    if (told !== undefined && told !== lives) void shell.patch({ gemLives: lives })
-  }
-
-  const stops = [
-    watch(() => gems.gems, tell, { deep: 1 }),
-    watch(() => shell.settings.value?.gemLives, tell, { immediate: true }),
-  ]
-  return () => stops.forEach((stop) => stop())
+  const scope = effectScope(true)
+  scope.run(() => {
+    const locale = useLocaleStore()
+    const shell = useShellSettings()
+    const { lives, way } = useStays()
+    watchEffect(() => {
+      if (lives.value === null) return
+      if (way.value === "window")
+        void setClosingQuestion(lives.value ? translate(locale.locale, "gems.stay.askClose") : "")
+      else if (way.value === "tray" && shell.settings.value.gemLives !== lives.value)
+        void shell.patch({ gemLives: lives.value })
+    })
+  })
+  return () => scope.stop()
 }

@@ -23,6 +23,7 @@
       <span v-if="pull" class="room-pull" :style="{ opacity: Math.min(1, -pull / 52) }" aria-hidden="true"><span class="i-carbon-reply" /></span>
     </div>
     <div v-if="unheard" class="room-unheard" data-test="room-unheard">{{ t("room.unheard") }}</div>
+    <div v-for="{ joined, names } in comings" :key="joined" class="room-coming" data-test="room-coming">{{ t(joined ? "room.nowIn" : "room.nowOut", { names: listText(names, locale) }) }}</div>
   </article>
 </template>
 
@@ -41,6 +42,7 @@ import { clockOf, isMine, messageId, momentOf, opensRun, opensTime, textOf } fro
 import { useV2T } from "@/features/session/model/v2Strings"
 import { contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
+import { listText } from "@/platform/i18n/listText"
 
 /**
  * One message of a channel: the user's on the right in the colour of the chat,
@@ -63,7 +65,9 @@ const mine = computed(() => isMine(props.message))
 const id = computed(() => messageId(props.message))
 const fresh = computed(() => !!room && room.firstUnread.value === id.value)
 const time = computed(() => (opensTime(props.message, props.prevMessage) ? momentOf(props.message, locale.value) : ""))
-const opens = computed(() => fresh.value || opensRun(props.message, props.prevMessage))
+const comings = computed(() => room?.comings.value.get(id.value) || [])
+const parted = computed(() => !!room?.comings.value.has(messageId(props.prevMessage)))
+const opens = computed(() => fresh.value || parted.value || opensRun(props.message, props.prevMessage))
 const flashing = computed(() => !!room && room.flash.value === id.value)
 const unheard = computed(() => !!room && room.unheard.value === id.value)
 
@@ -115,11 +119,19 @@ function onContextMenu(event) {
   padding-top: 0.875rem;
 }
 .room-time,
-.room-fresh {
+.room-fresh,
+.room-coming {
   padding: 0.25rem 0 0.5rem;
   text-align: center;
   color: var(--kg-faint);
   font-size: var(--kt-fs-caption);
+}
+.room-coming {
+  padding: 0.875rem 0 0;
+  overflow-wrap: anywhere;
+}
+.room-coming + .room-coming {
+  padding-top: 0.25rem;
 }
 .room-fresh {
   display: flex;

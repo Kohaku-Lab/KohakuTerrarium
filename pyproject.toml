@@ -231,6 +231,9 @@ timeout_method = "thread"
 # Worker count: tests/conftest.py (KT_TEST_WORKERS, else min(16, cpus), cap 64).
 # ``-n 0`` runs in-process; ``loadgroup`` keeps each ``xdist_group`` on one worker.
 addopts = "-n auto --dist loadgroup"
+# The folder of a test that passed is deleted at once.
+tmp_path_retention_policy = "failed"
+tmp_path_retention_count = 1
 
 [tool.ruff.lint]
 preview = true

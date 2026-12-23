@@ -200,7 +200,7 @@ kt setup --check [--json]
 - `--if-needed`：KT 已經設定過或用過時，什麼都不做。
 - `--json`：以 JSON 印出結果。
 - `--forget NAME`：不再使用另一個程式的登入。
-- `--lang`：`en`、`zh-TW` 或 `zh-CN`。預設為系統語言。
+- `--lang`：`en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。預設為系統語言。
 
 儲存之前，KT 會送一個簡短的請求給模型；沒有得到回答，就什麼都不改。結束代碼：`0` 已接上，`1` 失敗或離開，`2` 缺少資訊。
 
@@ -683,7 +683,11 @@ kt web [flags]
 
 ```
 kt app [--port 8001] [--log-level ...]
+kt app --quit
 ```
+
+- 裡面住著 Gem 時，關閉視窗後 KT 會繼續執行；下一次 `kt app` 會打開它的視窗。見[指南](../guides/desktop-app.md#kt-app-與-gem)。
+- `--quit`：結束沒有視窗的 KT。視窗還開著時不做任何事，並以 1 結束；請在視窗裡結束。
 
 ### `kt serve`
 

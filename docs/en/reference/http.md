@@ -147,7 +147,7 @@ stands for `/api/sessions/wiring/{session_id}/creatures/{creature_id}`.
 
 | Method + path | Purpose |
 |---|---|
-| `GET {topology}/channels` | The channels of the session. |
+| `GET {topology}/channels` | The channels of the session. `attendance` lists who joined and left each, oldest first: `{creature_id, name, ts, joined}`. |
 | `POST {topology}/channels` | Add one. Body: [`ChannelAdd`](#channeladd). |
 | `GET \| PATCH \| DELETE {topology}/channels/{channel}` | Read one; change its `description` or `closed`; remove it. Removing or cutting may split the session in two. |
 | `POST {topology}/channels/{channel}/rename` | Rename it: `{name}`. |
@@ -241,7 +241,7 @@ Cut the conversation off at a message without answering. Returns
 
 Connecting a model from a screen. Without accounts whoever opens the server may
 do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
-`zh-TW` or `zh-CN`.
+`zh-TW`, `zh-CN`, `ja`, `ko` or `de`.
 
 | Route | What it does |
 |---|---|

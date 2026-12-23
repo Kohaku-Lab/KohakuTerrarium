@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import {
   clockOf,
+  comingsAfter,
   copyableOf,
   findRow,
   inLanguage,
@@ -20,6 +21,39 @@ const at = (time, extra = {}) => ({
   senderId: "ann_1",
   timestamp: new Date(time).toISOString(),
   ...extra,
+})
+
+describe("who joined and left", () => {
+  const T = Date.UTC(2026, 11, 23, 12)
+  const rows = [0, 10, 20].map((s) => at(T + s * 1000, { id: `r${s}`, message_id: `m${s}` }))
+  const line = (name, joined, s) => ({ creature_id: `${name}_1`, name, joined, ts: T / 1000 + s })
+  const shown = (lines, from = rows) => Object.fromEntries(comingsAfter(from, lines))
+
+  it("stands after the message before it, leaving first", () => {
+    const lines = [line("ann", true, 5), line("bob", true, 5), line("cy", false, 6)]
+    expect(shown(lines)).toEqual({
+      m0: [
+        { joined: false, names: ["cy"] },
+        { joined: true, names: ["ann", "bob"] },
+      ],
+    })
+    expect(shown([line("ann", false, 99)])).toEqual({ m20: [{ joined: false, names: ["ann"] }] })
+  })
+
+  it("is not told of the start, nor of what was undone before the next message", () => {
+    expect(shown([line("ann", true, -1)])).toEqual({})
+    expect(shown([line("ann", false, 11), line("ann", true, 12)])).toEqual({})
+    expect(shown([line("ann", false, 11), line("ann", true, 21)])).toEqual({
+      m10: [{ joined: false, names: ["ann"] }],
+      m20: [{ joined: true, names: ["ann"] }],
+    })
+    expect(shown([line("ann", true, 5)], [])).toEqual({})
+  })
+
+  it("passes a message that has no time yet", () => {
+    const waiting = { ...rows[2], id: "w", message_id: "w", timestamp: "" }
+    expect(shown([line("ann", false, 30)], [...rows, waiting])).toHaveProperty("m20")
+  })
 })
 
 describe("rows of a channel", () => {
