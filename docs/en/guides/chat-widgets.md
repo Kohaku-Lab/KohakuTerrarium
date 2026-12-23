@@ -278,9 +278,9 @@ the one tool, in every client.
 
 ## What the canvas shows
 
-The canvas holds only **pearls** and what the user pins: "Open in canvas" on a
-code block, or on a chat widget. A pearl is something a creature made, kept in
-the session with every version:
+The canvas holds **pearls** and the chat widgets the user opens there with "Open
+in canvas". A pearl is something a creature made, kept in the session with every
+version:
 
 | Kind | Made by |
 |---|---|
@@ -295,9 +295,13 @@ compared with the latest, or restored, which adds it as a new version. The
 canvas opens by itself only for the first pearl and only when the side is free,
 and what was open is open again after a reload.
 
-Code blocks stay in the chat, and the changes of `write`, `edit` and
-`multi_edit` show in the tool block. A pinned HTML block runs as an app with no
-bridge and no allowed hosts. `##canvas##` / `##artifact##` markers in assistant
+A document is drawn as the chat draws Markdown, or shown as source; code has
+line numbers and the colours of the language its title names (`rate.py`).
+
+Code blocks stay in the chat until the user chooses "Open in canvas": the block
+is then a pearl of that creature, an HTML block a page and a Markdown block a
+document. The changes of `write`, `edit` and `multi_edit` show in the tool
+block. `##canvas##` / `##artifact##` markers in assistant
 text are shown too; they are deprecated.
 
 ## For package authors

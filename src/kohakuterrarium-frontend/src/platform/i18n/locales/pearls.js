@@ -4,7 +4,8 @@ export default {
     "pearl.name": "Pearl",
     "pearl.what": "A pearl is something a creature made.",
     "pearl.empty": "No pearls yet",
-    "pearl.emptyHint": "Pages, documents, code and images your creatures make appear here, with every version.",
+    "pearl.emptyHint":
+      "Pages, documents, code and images your creatures make appear here, with every version.",
     "pearl.kind.page": "Page",
     "pearl.kind.doc": "Document",
     "pearl.kind.code": "Code",
@@ -139,7 +140,8 @@ export default {
     "pearl.name": "パール",
     "pearl.what": "パールは、クリーチャーが作ったものです。",
     "pearl.empty": "パールはまだありません",
-    "pearl.emptyHint": "クリーチャーが作ったページ、文書、コード、画像が、すべての版とともにここに表示されます。",
+    "pearl.emptyHint":
+      "クリーチャーが作ったページ、文書、コード、画像が、すべての版とともにここに表示されます。",
     "pearl.kind.page": "ページ",
     "pearl.kind.doc": "文書",
     "pearl.kind.code": "コード",
@@ -184,7 +186,8 @@ export default {
     "pearl.name": "진주",
     "pearl.what": "진주는 크리처가 만든 것입니다.",
     "pearl.empty": "아직 진주가 없습니다",
-    "pearl.emptyHint": "크리처가 만든 페이지, 문서, 코드, 이미지가 모든 버전과 함께 여기에 표시됩니다.",
+    "pearl.emptyHint":
+      "크리처가 만든 페이지, 문서, 코드, 이미지가 모든 버전과 함께 여기에 표시됩니다.",
     "pearl.kind.page": "페이지",
     "pearl.kind.doc": "문서",
     "pearl.kind.code": "코드",
@@ -229,7 +232,8 @@ export default {
     "pearl.name": "Perle",
     "pearl.what": "Eine Perle ist etwas, das eine Kreatur gemacht hat.",
     "pearl.empty": "Noch keine Perlen",
-    "pearl.emptyHint": "Seiten, Dokumente, Code und Bilder deiner Kreaturen erscheinen hier, mit allen Versionen.",
+    "pearl.emptyHint":
+      "Seiten, Dokumente, Code und Bilder deiner Kreaturen erscheinen hier, mit allen Versionen.",
     "pearl.kind.page": "Seite",
     "pearl.kind.doc": "Dokument",
     "pearl.kind.code": "Code",
