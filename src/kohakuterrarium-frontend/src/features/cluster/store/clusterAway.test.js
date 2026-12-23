@@ -61,6 +61,19 @@ describe("cluster store: machines that are not there", () => {
     expect(cluster.awayOf("g1").creatures).toEqual({ cat: "stop" })
   })
 
+  it("knows the sessions that stop or end as a whole, and tells of it by its key", async () => {
+    const cluster = await lab(["lab-pc"], [DESK])
+    const before = cluster.awayKey
+    expect(cluster.stoppingOf("g1")).toBe("")
+    nodesAPI.labStatus.mockResolvedValue(
+      status(["lab-pc"], [{ ...DESK, stopping: { g1: "end_session" } }]),
+    )
+    await cluster.refreshAway()
+    expect(cluster.stoppingOf("g1")).toBe("end_session")
+    expect(cluster.stoppingOf("g2")).toBe("")
+    expect(cluster.awayKey).not.toBe(before)
+  })
+
   it("does not call a machine away that is connected again", async () => {
     const cluster = await lab(["desk", "lab-pc"], [DESK])
     expect(cluster.away).toEqual([])

@@ -67,6 +67,7 @@ vi.mock("@/platform/api/api", () => {
     getHistoryDetail: vi.fn(),
     getExchanges: vi.fn(),
     setTitle: vi.fn(),
+    setSummaryText: vi.fn(),
   }
   // The real chat / trace hierarchy imports these peers; only sessionAPI
   // is exercised here.
@@ -384,6 +385,30 @@ describe("SessionViewerPage — real viewer workflow", () => {
       expect(w.get('[data-test="viewer-title"]').text()).toBe(expected)
       expect(w.get('[data-test="tree-focus"]').text()).toBe(expected)
     }
+    // Without a name it is called by its summary, as in History, and an edited one shows at once.
+    const summarized = (summary) => {
+      const meta = { agents: ["solo"], config_type: "agent" }
+      sessionAPI.getHistoryIndex.mockResolvedValue({ meta, summary, targets: [] })
+      sessionAPI.getExchanges.mockResolvedValue({
+        title: "",
+        summary,
+        summary_source: "user",
+        exchanges: [],
+      })
+    }
+    summarized("Run the **tools**")
+    useSessionDetailStore(file).requestReload()
+    await flushPromises()
+    expect(w.get("h1").text()).toBe("Run the tools")
+    expect(w.get("h1 + p").text()).toContain("Creature solo · ")
+    expect(w.get('[data-test="tree-focus"]').text()).toBe("solo")
+    ElMessageBox.prompt.mockResolvedValue({ value: "Count rows" })
+    summarized("Count rows")
+    await w.get('[data-test="viewer-edit-summary"]').trigger("click")
+    await flushPromises()
+    expect(w.get("h1").text()).toBe("Count rows")
+    expect(w.get('[data-test="viewer-title"]').text()).toBe("Count rows")
+    expect(w.get('[data-test="viewer-summary"]').text()).not.toContain("Count rows")
   })
 
   it("opens ?tab=conv with zero summary and loads only legal history targets", async () => {

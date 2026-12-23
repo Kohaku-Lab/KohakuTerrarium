@@ -23,6 +23,7 @@ export function useAwayMachines(recentRows) {
       ...machine,
       sessions: machine.sessions.map((id) => ({
         id,
+        stopping: machine.stopping?.[id] || "",
         name: recent.get(id) || open.get(id)?.title || open.get(id)?.config_name || id,
       })),
     }))

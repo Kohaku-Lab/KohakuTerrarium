@@ -6,7 +6,7 @@
       <RoomEmpty v-if="room.channel.value" />
       <ChatEmptyHero v-else :tab-key="tabKey" />
     </div>
-    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-action="watchDraft" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
+    <ChatTranscriptSection v-else class="kt-conversation-host kt-v2-transcript flex-1 min-h-0" :class="{ 'kt-v2-transcript--narrow': narrow, 'kt-v2-transcript--room': room.channel.value }" :messages="viewport.windowMessages.value" :message-offset="viewport.windowStart.value" :total-count="viewport.messages.value.length" :previous-message="viewport.windowStart.value > 0 ? viewport.messages.value[viewport.windowStart.value - 1] : null" :empty-title="it('chat.noMessagesYet')" :empty-subtitle="it('chat.getStarted')" :processing="showProcessing" :processing-label="processingLabel" :processing-action="watchDraft" :reconnecting="chat.wsStatus === 'reconnecting' && !chat.machineMissing && !addressClosed && !serverSilent" :reconnect-label="it('chat.disconnected')" :partial="!!chat.tokenUsage[tabKey]?.partial" :partial-label="t('transcript.partial')" :has-newer="!!pageState?.hasNewer" :newer-label="t('transcript.newer')" :reset-required="!!pageState?.resetRequired" :reset-label="t('transcript.reset')" :can-load-earlier="viewport.windowStart.value > 0 || viewport.hasOlderHistory.value" :earlier-count="viewport.windowStart.value" :earlier-label="viewport.windowStart.value ? it('chat.showEarlier', { count: viewport.windowStart.value }) : t('transcript.earlier')" :earlier-state="viewport.earlierState.value" :earlier-status="earlierStatus" :retry-label="t('transcript.retry')" :render-message="renderMessage" @load-earlier="viewport.loadEarlier" @reload="reloadHistory" @scroll="viewport.handlers.onScroll" @viewport-ready="viewport.handlers.onViewportReady" @wheel="viewport.handlers.onWheel" @keydown="viewport.handlers.onKeydown" @touchstart="viewport.handlers.onTouchStart" @touchmove="viewport.handlers.onTouchMove" />
     <Teleport v-if="viewport.viewportEl.value" :to="viewport.viewportEl.value">
       <RoomPill v-if="room.channel.value && (room.pill.value || newBelow)" :has-new="newBelow" @latest="jumpToLatest" />
       <JumpToLatest v-else :show="!empty && !viewport.isNearBottom.value" @jump="jumpToLatest" />
@@ -42,6 +42,9 @@ import RoomActions from "@/features/room/message/RoomActions.vue"
 import RoomPill from "@/features/room/message/RoomPill.vue"
 import { provideRoom } from "@/features/room/model/room"
 import { isMine, messageId } from "@/features/room/model/rows"
+import { provideSymbols } from "@/features/chat/markdown/symbols"
+import { useGemSymbols } from "@/features/gems/store/useGemSymbols"
+import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
@@ -78,6 +81,7 @@ import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { addressClosed } from "@/platform/ws/addressClosed"
+import { serverSilent } from "@/platform/ws/serverSilent"
 
 /**
  * One chat column of the session: the transcript of the active
@@ -118,6 +122,13 @@ watch(
   () => void chat.ensureVisibleHistory(tabKey.value),
   { immediate: true },
 )
+
+const { keptBy } = useSessionTitle({ target: () => instanceId.value })
+const pictures = useGemSymbols({
+  gem: () => (keptBy.value?.kind === "gem" && keptBy.value.id) || "",
+  count: () => chat.messagesByTab?.[tabKey.value]?.length || 0,
+})
+provideSymbols(pictures)
 
 const room = provideRoom({ ctx, tabKey, touch: useDensity().isCompact })
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId, positions: column.scrollPositions })

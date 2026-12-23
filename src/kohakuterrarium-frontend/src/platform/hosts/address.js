@@ -1,14 +1,14 @@
 /** What a person types, pastes or scans to name a server, and how a server's address is shown. */
 
+import { inEditor } from "@/platform/desktop/vscode/editor"
 import { normaliseHostUrl } from "@/platform/hosts/hosts"
+
+export { pageOrigin } from "@/platform/hosts/pageOrigin"
 
 const LOOPBACK = /^(localhost|127(\.\d+){3}|\[::1\]|::1)$/
 const NUMERIC = /^(\d+(\.\d+){3}|\[[0-9a-f:]+\])$/i
 
 export const isLoopback = (hostname) => LOOPBACK.test(hostname)
-
-/** The page's own server. */
-export const pageOrigin = () => window.location.origin
 
 /** An address without its scheme. */
 export const shownAddress = (url) => String(url || "").replace(/^https?:\/\//, "")
@@ -43,7 +43,8 @@ export function parseHostInput(text) {
     if (!hostname) return null
     const local = port || isLoopback(hostname) || NUMERIC.test(hostname) || !hostname.includes(".")
     let schemes = local ? ["http", "https"] : ["https", "http"]
-    if (window.location.protocol === "https:" && !isLoopback(hostname)) schemes = ["https"]
+    if (window.location.protocol === "https:" && !inEditor() && !isLoopback(hostname))
+      schemes = ["https"]
     const urls = schemes.flatMap((scheme) => withOrigin(new URL(`${scheme}://${input}`)))
     return { urls: [...new Set(urls)], token: "" }
   } catch {
@@ -53,7 +54,7 @@ export function parseHostInput(text) {
 
 /** Whether the browser refuses `url` because this page came over https and that server does not speak it. */
 export function isMixedContent(url) {
-  if (window.location.protocol !== "https:" || !/^http:\/\//i.test(url)) return false
+  if (inEditor() || window.location.protocol !== "https:" || !/^http:\/\//i.test(url)) return false
   try {
     return !isLoopback(new URL(url).hostname)
   } catch {

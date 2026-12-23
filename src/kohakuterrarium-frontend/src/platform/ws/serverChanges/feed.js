@@ -9,6 +9,7 @@
 
 import { watchRuntimeScope } from "@/platform/scope/runtimeScope"
 import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
+import { doubtServer, trustServer } from "@/platform/ws/serverSilent"
 import { openSocket } from "@/platform/ws/wsUrl"
 
 const PATH = "/ws/changes"
@@ -90,12 +91,14 @@ function connect() {
   current.onopen = () => {
     if (current !== socket) return
     open = true
+    trustServer()
     sendWatched()
   }
   current.onmessage = (event) => onMessage(current, event.data)
   current.onclose = () => {
     if (current !== socket) return
     drop(current)
+    doubtServer()
     scheduleRetry()
   }
 }
@@ -110,6 +113,7 @@ function disconnect() {
   clearTimeout(retryTimer)
   retryTimer = null
   retryMs = RETRY_MIN_MS
+  trustServer()
   const current = socket
   if (!current) return
   drop(current)

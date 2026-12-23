@@ -1,9 +1,9 @@
 {
   "setup.way:": {"place": "settings/setup/first-model", "done": "click", "what": "One way to connect a model; NAME is codex, openrouter (sign-in in the browser), key (of OpenRouter or another known provider), address (an own provider or a model on this computer), program:claude-code or program:agy, no other. The shortest way: it asks for what is needed, tests a model and makes it the usual one"},
   "setup.use:": {"place": "settings/setup/first-model", "done": "click", "what": "Uses a login or program that was found; NAME as in setup.way:"},
-  "setup.value:": {"place": "settings/setup/first-model", "done": "filled", "what": "A field of that way; NAME is key, address, model or code"},
+  "setup.value:": {"place": "settings/setup/first-model", "done": "filled", "what": "A field of that way; NAME is address or key. KT asks for model or code by itself when it needs one: name these only while they are in view"},
   "setup.api": {"place": "settings/setup/first-model", "done": "next", "what": "The kind of API behind an address; the one it found mostly fits"},
-  "setup.send": {"place": "settings/setup/first-model", "done": "click", "what": "Sends what was typed"},
+  "setup.send": {"place": "settings/setup/first-model", "done": "click", "what": "Sends what was typed; it works only once the fields are filled in, so it comes after them"},
   "setup.key-page:": {"place": "settings/setup/first-model", "done": "click", "what": "Opens the page where a key is made; NAME is the provider, such as openrouter"},
   "setup.install": {"place": "settings/setup/first-model", "done": "click", "what": "Opens the page that says how to install the program of that way"},
   "setup.command": {"place": "settings/setup/first-model", "done": "click", "what": "Copies the command that signs in to that program"},

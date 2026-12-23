@@ -1,15 +1,16 @@
 /**
  * Which lines of files the creatures of a session changed and nobody has committed
  * or taken back since. One for a session: `refresh()` reads the conversations and
- * asks git, `changed(path)` marks a file in a list and `marksIn(file)` gives the
- * places in a text.
+ * asks git, `changed(path)` marks a file in a list, `paths` are those on this server and
+ * `marksIn(file)` gives the places in a text.
  */
 
-import { shallowReactive, shallowRef, toRaw } from "vue"
+import { computed, shallowReactive, shallowRef, toRaw } from "vue"
 
 import { findChange, placesOf } from "@/features/chat/tools/change/changeHunks"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { changesOf } from "@/features/session/model/changes/changesOf"
+import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
 import { fullPath, pathKey } from "@/features/session/touch/files/changes"
 import { useChanges } from "@/features/session/touch/files/useChanges"
@@ -126,5 +127,11 @@ function create(ctx) {
       .sort((a, b) => a.from - b.from)
   }
 
-  return { refresh, read, changed, marksIn }
+  const paths = computed(() =>
+    [...files.value.values()]
+      .filter(({ node, path }) => node === THIS_SERVER && changed(path))
+      .map(({ path }) => fullPath("", path)),
+  )
+
+  return { refresh, read, changed, paths, marksIn }
 }

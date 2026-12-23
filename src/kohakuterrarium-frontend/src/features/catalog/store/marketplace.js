@@ -21,6 +21,8 @@ export const useMarketplaceStore = defineStore("marketplace", {
     packages: [],
     /** @type {Array<{alias:string,url:string,added?:string}>} */
     sources: [],
+    /** @type {Array<{alias:string,url:string,error:string}>} sources that did not answer */
+    unanswered: [],
     loading: false,
     error: null,
     lastFetched: 0,
@@ -45,6 +47,7 @@ export const useMarketplaceStore = defineStore("marketplace", {
         const data = await marketplaceAPI.listPackages()
         this.packages = data.packages || []
         this.sources = data.sources || []
+        this.unanswered = data.unanswered || []
         this.lastFetched = Date.now()
       } catch (err) {
         this.error = err
@@ -68,6 +71,7 @@ export const useMarketplaceStore = defineStore("marketplace", {
         const data = await marketplaceAPI.listPackages()
         this.packages = data.packages || []
         this.sources = data.sources || []
+        this.unanswered = data.unanswered || []
         this.lastFetched = Date.now()
       } catch (err) {
         this.error = err

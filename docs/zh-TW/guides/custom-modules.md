@@ -454,10 +454,32 @@ class MyChat(ChatApp):
   擁有者。`pair_url` 是能做到這件事的連結，裡面寫 `{code}`。
 - `message.speaker` 有值時，內容是使用者在 KT 裡寫的話。應用無法顯示時設
   `shows_user = False`。
+- `private_place(owner_id)` 開啟只有擁有者的聊天，用於機器人可以先開口的應用。機器人連上時
+  KT 會在那裡打招呼。
 - 可選：`describe(place)`（名稱；只有擁有者讀得到時 `alone=True`）、`fetch(file)`、
   `typing(place)`、`file_limit`、`files_limit`、`upload_limit`，以及 `caption_limit`
   （帶檔案的訊息裡文字最長多少）。
 - token 存在 KT 的金鑰庫裡。不要寫進日誌或檔案。
+
+### 表情、貼圖與反應
+
+把表情、貼圖或選出的 GIF 的名字寫進 `text`，本體放進 `symbols`。KT 用 `picture(symbol)`
+把每張圖讀一次、縮小，對話裡還沒有時才給生物看；沒有圖片（`ref=None`）時只有名字也可以。
+
+```python
+from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
+
+wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
+ChatMessage(..., text="hi :wave:", symbols=(wave,))
+```
+
+- `picture(symbol)` 只從該應用自己的伺服器讀取。沒有寫的話 KT 會呼叫 `fetch()`。
+  `explain(symbol)` 用文字說明畫的是什麼，給看不了圖片的模型。
+- `symbols(place, seen)` 回傳機器人在那裡能寫的符號；還不知道時回傳 `None`。生物會得到它們的
+  名字。在 `send()` 裡把名字換成應用的代碼：`replace_tokens(text, {":wave:": "<wave:7>"})`
+  不會動程式碼區塊與連結。符號有變化時產出 `SymbolsChanged()`。
+- `react(place, message, emoji)` 在訊息上加一個表情或符號名。有人這樣做時產出
+  `Reacted(place, message, author_id, text)`，生物會和下一則訊息一起讀到。
 
 `kohakuterrarium.testing.chat_app` 提供一個記憶體中的聊天應用，供測試使用。
 

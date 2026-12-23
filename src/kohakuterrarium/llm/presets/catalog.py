@@ -1105,6 +1105,14 @@ PRESETS: dict[str, dict[str, Any]] = {
         "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},
         "variation_groups": {"reasoning": _OR_REASONING_GROUP_LHM_TOGGLE},
     },
+    "deepseek-v4.1-flash-1214": {
+        "provider": "openrouter",
+        "model": "deepseek/deepseek-v4.1-flash-1214",
+        "max_context": 1048576,
+        "max_output": 131072,
+        "extra_body": {"reasoning": {"enabled": True, "effort": "high"}},
+        "variation_groups": {"reasoning": _OR_REASONING_GROUP_LHM_TOGGLE},
+    },
 }
 
 

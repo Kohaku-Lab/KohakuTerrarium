@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.packages.install import changes_on_update
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -74,6 +75,13 @@ class LocalWorkspace:
     def ref_prefix(self) -> str | None:
         """The ``@pkg`` reference of the root, or None outside every package."""
         return package_ref(self.root_path)
+
+    def package(self) -> dict | None:
+        """The installed package the root belongs to; None for a folder or a project."""
+        name = (self.ref_prefix() or "")[1:].partition("/")[0]
+        if not name:
+            return None
+        return {"name": name, "on_update": changes_on_update(name)}
 
     def ref_for(self, path: Path, prefix: str | None) -> str:
         """The reference a config uses for ``path``: ``@pkg/rel`` or absolute."""
@@ -235,6 +243,13 @@ class LocalWorkspace:
         )
         invalidate_scan_caches()
         return self.load_creature(name)
+
+    def take_copy(self, source: "LocalWorkspace", name: str) -> dict:
+        """Copy the creature ``name`` of ``source`` in, under a name that is free here."""
+        folder = source.load_creature(name)["path"]
+        return self.fork_creature(
+            creatures_crud.free_name(self.creatures_dir, name), folder
+        )
 
     def save_creature(self, name: str, body: dict) -> dict:
         creatures_crud.save_creature(self.creatures_dir, name, body)

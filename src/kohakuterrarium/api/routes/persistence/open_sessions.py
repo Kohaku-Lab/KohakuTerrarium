@@ -37,7 +37,6 @@ from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
-from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
@@ -45,14 +44,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()
-
-
-def _comes_back(session: Session, fact: dict[str, Any]) -> bool:
-    """Whether a session is still being resumed; until then its saved row stands for it."""
-    return not fact.get("path") and (
-        fact.get("comes_back", False)
-        or not any(creature.get("running") for creature in session.creatures)
-    )
 
 
 def _live_rows(
@@ -70,10 +61,13 @@ def _live_rows(
             session = lifecycle.get_session(service, listing.session_id)
         except KeyError:
             continue
-        fact = facts.get(listing.session_id) or {}
+        fact = facts.get(listing.session_id)
         own = not normalize_node(listing.node_id)
-        if own and _comes_back(session, fact):
+        # One still being resumed, or here only since the facts were asked for: its
+        # saved row stands for it.
+        if own and (fact is None or fact.get("comes_back")):
             continue
+        fact = fact or {}
         meta: dict[str, Any] = {}
         saved_name: str | None = None
         if fact.get("path"):
@@ -315,7 +309,7 @@ async def end_open_conversation(
     conversation_id: str,
     service: TerrariumService = Depends(get_service),
     session_dir: Path = Depends(resolve_request_session_dir),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """End a live or dormant conversation without implicitly resuming it."""
     rows = await asyncio.to_thread(
         build_open_session_rows, service, session_dir, await live_facts(service)
@@ -347,13 +341,15 @@ async def end_open_conversation(
         )
     )
 
-    async def _end() -> dict[str, str]:
-        runtime_id = row.get("runtime_id")
-        if runtime_id:
-            await lifecycle.end_session(service, str(runtime_id))
-            return {"status": "ended", "conversation_id": conversation_id}
+    async def _end() -> dict[str, Any]:
+        ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
+        if row.get("runtime_id"):
+            waiting = await lifecycle.end_session(service, str(row["runtime_id"]))
+            return {**ended, "waiting": waiting}
+        # A session of a machine that is away is saved under the id it runs by there.
+        if waiting := lifecycle.end_absent_part(service, saved_name):
+            return {**ended, "waiting": waiting}
 
-        saved_name = str(row.get("saved_name") or "")
         path = resolve_session_path_in(saved_name, session_dir=session_dir)
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
@@ -362,7 +358,7 @@ async def end_open_conversation(
         await run_in_persistence_executor(
             reconcile_guarded, session_dir, index, full_rescan=False
         )
-        return {"status": "ended", "conversation_id": conversation_id}
+        return ended
 
     try:
         return await resume_coordinator.run(

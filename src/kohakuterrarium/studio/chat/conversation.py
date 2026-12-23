@@ -10,6 +10,8 @@ from kohakuterrarium.session.store.events.carried import is_carried
 
 # Stands for a block that only KT can draw.
 SHOWN_IN_KT = "[→ KT]"
+# The source of the picture of an emoji or sticker, whose name is in the text.
+SYMBOL = "symbol"
 # Folders of artifacts that hold what a tool has made.
 MADE = ("generated_images/", "generated_videos/")
 _PICTURE = re.compile(r"!\[([^\]\n]*)\]\(\s*<?([^)>\n]+?)>?(?:\s+\"[^\"\n]*\")?\s*\)")
@@ -131,12 +133,32 @@ class Conversation:
         return said
 
 
+def symbol_label(token: str) -> str:
+    """The words before the picture of an emoji or sticker."""
+    return f"{token} is this picture:"
+
+
+def without_symbols(content: list[Any]) -> list[Any]:
+    """The parts of a message without such pictures and their labels."""
+    kept: list[Any] = []
+    for part in content:
+        meta = (part.get("meta") or {}) if isinstance(part, dict) else {}
+        if not str(meta.get("source_type") or "").startswith(f"{SYMBOL}:"):
+            kept.append(part)
+        elif kept and kept[-1] == {
+            "type": "text",
+            "text": symbol_label(str(meta.get("source_name") or "")),
+        }:
+            kept.pop()
+    return kept
+
+
 def user_words(content: Any) -> str:
     """The text of a user message, with the names of what is attached."""
     if not isinstance(content, list):
         return str(content or "").strip()
     lines = []
-    for part in content:
+    for part in without_symbols(content):
         if not isinstance(part, dict):
             continue
         match part.get("type"):
@@ -186,4 +208,13 @@ def shown_text(text: str) -> str:
     return "\n".join(part.strip("\n") for part in parts if part.strip()).strip()
 
 
-__all__ = ["Conversation", "Said", "TurnOver", "shown_text", "user_words"]
+__all__ = [
+    "SYMBOL",
+    "Conversation",
+    "Said",
+    "TurnOver",
+    "shown_text",
+    "symbol_label",
+    "user_words",
+    "without_symbols",
+]

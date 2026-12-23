@@ -128,7 +128,7 @@ Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line
 
 `platform/theme/theme.js` 管 dark/light 模式。元件用 `useThemeStore().dark` 反應式讀取。CSS 以 `html.dark` class 做暗色覆寫。UnoCSS 的 `dark:` prefix 整個 app 都通。
 
-Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 token，不自己建立另一個配色範圍。VS Code 提供自己的範圍，把 token 對應到編輯器的主題變數。
+Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 token，不自己建立另一個配色範圍。
 
 在 scoped 的 Vue 樣式裡使用全域暗色選擇器時，把完整的選擇器放進 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 組合起來，可能編譯成單獨的 `.dark` 規則而失去目標元件的選擇器。
 

@@ -125,7 +125,7 @@ import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useFileLinks } from "@/features/chat/markdown/fileLinks.js"
 import { safeArtifactUrl } from "@/features/chat/markdown/mediaRefs.js"
 import { useMediaParts } from "@/features/chat/markdown/mediaResolver.js"
-import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useI18n } from "@/platform/i18n/i18n"
 import { holdsTurn } from "@/features/shell/waiting/model"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
@@ -159,12 +159,7 @@ const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc)
 const shownMedia = useMediaParts()
 const pearlHost = usePearlHost()
 const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))
-// The shared platform-origin seam (installed by the host) owns the origin
-// tool-result Markdown links resolve against. It is left uninstalled by the
-// Dashboard, which keeps the browser origin; the VS Code webview installs an
-// explicit value so its opaque document origin is never treated as backend.
-const platformOrigin = usePlatformOrigin()
-const markdownOrigin = computed(() => (platformOrigin !== undefined ? platformOrigin : typeof window !== "undefined" ? window.location.origin : null))
+const markdownOrigin = pageOrigin()
 const mediaParts = computed(() => shownMedia(props.tc.resultParts))
 const mediaPinned = computed(() => isMediaPinned(props.tc, Boolean(pearlHost)))
 const pinnedMediaParts = computed(() => (mediaPinned.value ? mediaParts.value : []))

@@ -68,6 +68,23 @@ class ChatFile:
 
 
 @dataclass(frozen=True)
+class ChatSymbol:
+    """A small picture that stands in a text by its name: an emoji of a server, a
+    sticker, a GIF chosen from a list.
+
+    ``token`` is how it reads in the text, such as ``:wave:`` or ``[sticker: Wave]``.
+    """
+
+    token: str
+    # The same picture has the same key in one app.
+    key: str
+    # What :meth:`ChatApp.picture` needs, as JSON; None when there is no picture.
+    ref: Any = None
+    # What it shows, for who cannot see it.
+    about: str = ""
+
+
+@dataclass(frozen=True)
 class ChatMessage:
     """One message somebody wrote in a place."""
 
@@ -80,6 +97,8 @@ class ChatMessage:
     # Seconds since 1970.
     at: float
     files: tuple[ChatFile, ...] = ()
+    # Those whose tokens are in ``text``.
+    symbols: tuple[ChatSymbol, ...] = ()
     # Written by this bot, also when it spoke under the name of the user.
     own: bool = False
     # Written by another program.
@@ -101,6 +120,26 @@ class Moved:
 
     place: str
     to: str
+
+
+@dataclass(frozen=True)
+class Reacted:
+    """Somebody has put an emoji on a message, or taken it away.
+
+    ``text`` is the emoji, or the token of ``symbol``.
+    """
+
+    place: str
+    message: str
+    author_id: str
+    text: str
+    symbol: ChatSymbol | None = None
+    taken_away: bool = False
+
+
+@dataclass(frozen=True)
+class SymbolsChanged:
+    """What :meth:`ChatApp.symbols` answers may be different now."""
 
 
 @dataclass(frozen=True)
@@ -134,7 +173,7 @@ class Outgoing:
 
 
 # What a connection tells.
-ChatEvent = ChatMessage | Connected | Moved | Typing
+ChatEvent = ChatMessage | Connected | Moved | Reacted | SymbolsChanged | Typing
 
 
 class ChatApp(ABC):
@@ -193,6 +232,35 @@ class ChatApp(ABC):
         """The content of a file of a message."""
         raise ChatRefused("Files cannot be loaded from this app.")
 
+    async def picture(self, symbol: ChatSymbol) -> bytes:
+        """The picture of a symbol, from the servers of the app alone."""
+        return await self.fetch(ChatFile(symbol.token, ref=symbol.ref))
+
+    async def explain(self, symbol: ChatSymbol) -> str:
+        """What a symbol shows, in words; asked for when its picture is not seen."""
+        return symbol.about
+
+    async def symbols(
+        self, place: str, seen: tuple[ChatSymbol, ...]
+    ) -> list[ChatSymbol] | None:
+        """Those the bot may write in a place; ``seen`` are the ones people used.
+
+        None as long as the app cannot tell; :class:`SymbolsChanged` follows then.
+        :meth:`send` gets their tokens in the text and puts in what the app wants.
+        """
+        return []
+
+    async def react(self, place: str, message: str, emoji: str) -> None:
+        """Put an emoji, or the token of a symbol, on a message."""
+        raise MessageRefused("This app has no reactions.")
+
+    async def private_place(self, owner_id: str) -> str:
+        """The place where the owner and the bot are alone, opened if need be.
+
+        Empty in an app where only a person can begin.
+        """
+        return ""
+
     async def typing(self, place: str) -> None:
         """Show for some seconds that an answer is being written."""
 
@@ -207,11 +275,14 @@ __all__ = [
     "ChatFile",
     "ChatMessage",
     "ChatRefused",
+    "ChatSymbol",
     "Connected",
     "MessageRefused",
     "Moved",
     "NotNow",
     "Outgoing",
     "PlaceInfo",
+    "Reacted",
+    "SymbolsChanged",
     "Typing",
 ]

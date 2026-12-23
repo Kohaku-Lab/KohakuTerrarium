@@ -60,6 +60,7 @@ import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
 import {
@@ -416,7 +417,8 @@ function _applyWidgetRow(message, type, evt) {
   }
 }
 
-function normalizeMessageContent(content) {
+function normalizeMessageContent(given) {
+  const content = withoutSymbolParts(given)
   const rawContent = Array.isArray(content) ? snapshotContent(content) : content
   const contentParts = normalizeContentParts(rawContent)
   return {
@@ -1244,7 +1246,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // materialization merges or re-keys it (page-boundary text merge, cross-
   // page duplicate collapse). The fallback is the row's stable ``id``; the
   // viewport anchor resolves by key containment first.
+  /** Note that `evt` belongs to the row `target`; the first one gives the row its time. */
   function addHistoryKey(target, evt) {
+    if (target.timestamp === "" && Number.isFinite(evt?.ts)) {
+      target.timestamp = new Date(evt.ts * 1000).toISOString()
+    }
     const k = evt?._history_key != null ? String(evt._history_key) : null
     if (k == null) return
     if (!target._historyKeys) target._historyKeys = []

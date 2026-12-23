@@ -13,6 +13,7 @@ import {
   safeJson,
   traceRows,
 } from "./debugModel"
+import { _replayEvents } from "@/features/chat/store/chat"
 
 describe("debug rows", () => {
   it("merges every conversation's messages newest first, keeping order for equal times", () => {
@@ -31,6 +32,26 @@ describe("debug rows", () => {
     expect(rows.map((r) => r.key)).toEqual(["root:2", "ch:tasks:3", "root:1"])
     expect(rows[0].preview).toBe("hello")
     expect(rows.map((r) => r.tab)).toEqual(["root", "#tasks", "root"])
+  })
+
+  it("gives what was read from the history the time it happened", () => {
+    const at = (type, ts, more = {}) => ({ type, ts, _history_key: `${type}${ts}`, ...more })
+    const { messages } = _replayEvents(
+      [],
+      [
+        at("user_input", 100, { content: "hi" }),
+        at("processing_start", 101),
+        at("text_chunk", 102, { content: "hello" }),
+        at("processing_end", 103),
+        at("processing_error", 104, { error: "broken" }),
+      ],
+    )
+    const rows = eventRows({ root: messages })
+    expect(rows.map((r) => [r.kind, r.ts])).toEqual([
+      ["error", 104000],
+      ["assistant", 101000],
+      ["user", 100000],
+    ])
   })
 
   it("labels the privileged node's root conversation with its real name", () => {

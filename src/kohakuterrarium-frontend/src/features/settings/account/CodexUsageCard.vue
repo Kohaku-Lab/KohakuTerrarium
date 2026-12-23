@@ -23,7 +23,7 @@
 
       <div v-if="usage?.status === 'not_logged_in'" class="flex flex-wrap items-center gap-3 text-sm text-warm-600 dark:text-warm-400">
         {{ t("settings.account.notLoggedIn") }}
-        <el-button size="small" type="primary" data-login @click="emit('login')">{{ t("settings.oauth.login") }}</el-button>
+        <el-button v-if="auth.mayChangeHost" size="small" type="primary" data-login @click="emit('login')">{{ t("settings.oauth.login") }}</el-button>
       </div>
       <p v-else-if="usage?.status === 'no_data_yet'" class="text-sm text-warm-600 dark:text-warm-400">{{ t("settings.account.noDataYet") }}</p>
       <template v-else-if="usage?.status === 'ok'">

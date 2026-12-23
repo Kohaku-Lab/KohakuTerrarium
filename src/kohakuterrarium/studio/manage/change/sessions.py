@@ -16,13 +16,25 @@ async def interrupt(
 
 
 async def stop(service: Any, reach: Reach, target: Target, args: dict[str, Any]) -> str:
-    await lifecycle.stop_session(service, target.session_id)
+    waiting = await lifecycle.stop_session(service, target.session_id)
+    if waiting:
+        return _later(target, waiting, "stops")
     return f"{target.name} is saved and no longer runs. A message brings it back."
 
 
 async def end(service: Any, reach: Reach, target: Target, args: dict[str, Any]) -> str:
-    await lifecycle.end_session(service, target.session_id)
+    waiting = await lifecycle.end_session(service, target.session_id)
+    if waiting:
+        return _later(target, waiting, "ends")
     return f"{target.name} is finished and stays in the history."
+
+
+def _later(target: Target, waiting: list[dict[str, str]], what: str) -> str:
+    machines = " and ".join(sorted({one["machine"] for one in waiting}))
+    return (
+        f"{target.name} {what} on {machines} once that is back; it is away now. "
+        "Whatever of it is on other machines has stopped."
+    )
 
 
 async def rename(

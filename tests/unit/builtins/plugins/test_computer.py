@@ -14,6 +14,7 @@ from kohakuterrarium.builtins.plugins.computer.plugin import (
 from kohakuterrarium.computer.desks import kept_desks
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.settings import save_settings
+from kohakuterrarium.llm import model_registry
 from kohakuterrarium.llm.model_registry import VendorModel
 from tests.helpers.fake_computer import FakePlace
 
@@ -182,7 +183,7 @@ def facts_of(*kinds) -> VendorModel:
 async def test_only_a_model_known_to_be_blind_gets_words(
     monkeypatch, tmp_path, facts, sees
 ):
-    monkeypatch.setattr(module, "known_model", lambda model: facts)
+    monkeypatch.setattr(model_registry, "known_model", lambda model: facts)
     plugin = ComputerPlugin()
     await plugin.on_load(context(tmp_path, model="m"))
     assert plugin.sees is sees

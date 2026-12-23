@@ -32,6 +32,7 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
     messages_of,
     primary_agent,
+    primary_run,
     prompt_text,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
@@ -204,6 +205,7 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
+                run=primary_run(partial(reader.get, "state"), meta),
             )
     except SessionNotReadyError:
         logger.debug("session still opening; retry later", path=str(path))

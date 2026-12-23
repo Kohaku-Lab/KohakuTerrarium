@@ -341,10 +341,7 @@ jobs:
       - name: Install frontend config dependencies
         working-directory: src/kohakuterrarium-frontend
         run: npm ci
-      - name: Verify public chat import boundary
-        run: node --test test/chat-ui-boundary.test.cjs
       - run: npm test
-      - run: npm run build
       - run: npm run package
       - name: Verify packaged extension
         shell: bash
@@ -356,8 +353,8 @@ jobs:
           node node_modules/@vscode/vsce/vsce ls > "$RUNNER_TEMP/vscode-package-files.txt"
           grep -Fx 'LICENSE' "$RUNNER_TEMP/vscode-package-files.txt"
           grep -Fx 'dist/extension.cjs' "$RUNNER_TEMP/vscode-package-files.txt"
-          grep -Fx 'dist/webview.js' "$RUNNER_TEMP/vscode-package-files.txt"
-          grep -Fx 'dist/webview.css' "$RUNNER_TEMP/vscode-package-files.txt"
+          grep -Fx 'dist/bridge.js' "$RUNNER_TEMP/vscode-package-files.txt"
+          grep -Fx 'dist/page/index.html' "$RUNNER_TEMP/vscode-package-files.txt"
           ! grep -E '\.(map|test\.cjs)$|^node_modules/' "$RUNNER_TEMP/vscode-package-files.txt"
 
   package-check:

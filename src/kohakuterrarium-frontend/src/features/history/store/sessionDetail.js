@@ -49,6 +49,8 @@ const _sessionDetailOptions = {
     name: "",
     activeTab: "overview",
     meta: null,
+    /** The one-line summary the session is listed with, "" without one. */
+    summaryLine: "",
     targets: [],
     viewerAgents: [],
     unfilteredSummary: null,
@@ -206,6 +208,7 @@ const _sessionDetailOptions = {
         if (!current()) return
         if (renameGeneration !== useSessionRenameStore().generation) return this.loadMeta()
         this.meta = data.meta || null
+        this.summaryLine = data.summary || ""
         this.targets = data.targets || []
         this.viewerAgents = agentNames(data.viewer_agents || [])
         this.metaStatus = "success"

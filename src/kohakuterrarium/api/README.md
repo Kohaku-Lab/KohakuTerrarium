@@ -51,7 +51,7 @@ imports from `api/`.
 - All REST routes are mounted under `/api/*`. WebSocket routes live at
   `/ws/*` so they don't collide with the SPA catch-all.
 - When `static_dir` is supplied to `create_app`, a catch-all `GET
-/{full_path:path}` serves the Vue SPA's `index.html` (real files under
+/{full_path:page}` serves the Vue SPA's `index.html` (real files under
   `static_dir/assets/` are served first, so hashed bundles win).
 - The node of a server without accounts is made at the first call that needs
   it; with accounts `auth/scopes.py` makes one for each. `lifespan.py` stops

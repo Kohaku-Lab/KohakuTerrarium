@@ -101,6 +101,8 @@ class SessionIndexEntry:
     last_user: str = ""
     last_reply: str = ""
     turn_count: int = 0
+    # Whether the primary creature's last turn ended with an error.
+    last_turn_failed: bool = False
     lifecycle: dict = field(default_factory=dict)
     pwd_change_pending: bool = False
     pwd_change_error: dict | None = None
@@ -122,12 +124,14 @@ class SessionIndexEntry:
         file_mtime: float | None = None,
         file_size: int | None = None,
         exchange: dict | None = None,
+        run: dict | None = None,
     ) -> "SessionIndexEntry":
         """Build an entry from loaded metadata and an optional fingerprint.
 
         Missing fingerprint components are read from disk; supplied values let
         callers reuse an earlier stat and keep the indexed snapshot coherent.
-        ``exchange`` is the primary conversation's latest exchange.
+        ``exchange`` is the primary conversation's latest exchange, ``run`` the
+        run record of its creature.
         """
         if file_mtime is None or file_size is None:
             st = path.stat()
@@ -188,6 +192,7 @@ class SessionIndexEntry:
             last_user=str(exchange.get("last_user") or ""),
             last_reply=str(exchange.get("last_reply") or ""),
             turn_count=int(exchange.get("turn_count") or 0),
+            last_turn_failed=bool((run or {}).get("failed")),
             lifecycle=dict(run_state.read_lifecycle(meta)),
             pwd_change_pending=bool(meta.get(PENDING_KEY)),
             pwd_change_error=meta.get(FAILURE_KEY),
@@ -237,6 +242,7 @@ class SessionIndexEntry:
             "last_user",
             "last_reply",
             "turn_count",
+            "last_turn_failed",
             "lifecycle",
             "pwd_change_pending",
             "pwd_change_error",

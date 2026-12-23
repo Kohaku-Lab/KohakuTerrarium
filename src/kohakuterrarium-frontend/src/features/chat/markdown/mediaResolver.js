@@ -1,9 +1,6 @@
-// Host-neutral media resolution seam shared by the Dashboard and the VS Code
-// webview. A host installs one resolver via ``provideMediaResolver``; shared
-// components consume it through ``useMediaResolver`` without importing any
-// host transport. The Dashboard keeps the direct same-origin browser resolver
-// (no round trip, native ``<a download>``); the VS Code webview wraps the Host's
-// ``media.prepare``/open/save surface in the same interface.
+// Where the pictures and files of a conversation come from. A page installs one
+// resolver through ``provideMediaResolver``; the parts of a message ask for it
+// with ``useMediaResolver``.
 import { inject, onBeforeUnmount, provide, ref, watch } from "vue"
 
 // ``export ... from`` does not create a local binding, so the same names must be
@@ -210,10 +207,7 @@ export function useMediaResource(source, { kind = "media", name = "" } = {}) {
 /**
  * Resolve every ``<img>`` inside a markdown host element through the injected
  * resolver. Markdown renders through ``v-html``, so images cannot be Vue
- * components; this is the shared, host-neutral seam that lets the VS Code
- * webview swap artifact refs for Host-spooled URIs while the Dashboard's browser
- * resolver keeps the direct same-origin URL (a no-op). It is a post-render pass
- * on the shared component, not an Extension-only DOM MutationObserver.
+ * components; this pass runs after each render.
  *
  * The raw reference is kept on ``data-media-src`` so a later pass recognizes an
  * unchanged image after ``v-html`` recreates its node. Each pass DIFFS against
@@ -255,8 +249,8 @@ export function createMarkdownMediaResolver(resolver) {
   let stopGeneration = null
 
   // The visible error text is the shared ``chat.media.*`` dictionary value the
-  // resolver was given (the VS Code host bridge injects the real ``t``). The
-  // fallback is the English source string, so the Dashboard and any
+  // resolver was given. The
+  // fallback is the English source string, so the page and any
   // partially-translated locale still read coherently. The raw rejection reason
   // is NEVER rendered — a Host transport error (or a token inside it) must not
   // reach the transcript.

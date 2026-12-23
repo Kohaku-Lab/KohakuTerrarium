@@ -10,9 +10,16 @@ import sys
 import pytest
 
 from kohakuterrarium.errors import ConfigError
-from kohakuterrarium.llm.profiles.backends import save_yaml_store
+from kohakuterrarium.llm.profiles.backends import (
+    load_backends,
+    load_yaml_store,
+    profiles_path,
+    save_yaml_store,
+)
+from kohakuterrarium.llm.profiles.removal import delete_backend
 from kohakuterrarium.llm.profiles.resolve import (
     create_preset,
+    get_profile,
     list_all,
     set_default_model,
 )
@@ -309,7 +316,7 @@ class TestSerializeUserData:
         assert data["default_model"] == "gpt-x"
 
     def test_builtin_backends_excluded_from_serialised_backends(self):
-        builtin = LLMBackend(name="openai", backend_type="openai")
+        builtin = load_backends()["openai"]
         custom = LLMBackend(name="myproxy", backend_type="openai", base_url="u")
         data = serialize_user_data({}, {"openai": builtin, "myproxy": custom})
         # only the custom backend is persisted; builtins are implicit
@@ -392,3 +399,84 @@ class TestSerializeUserData:
             "default": "openrouter/cheap",
             "@biome/creatures/swe": "codex/gpt",
         }
+
+
+HAND_WRITTEN = """\
+# My models. Do not touch the relay.
+version: 3
+default_model: relay/big   # the good one
+notes: written by hand
+
+backends:
+  # everything of OpenRouter goes through the office
+  openrouter:
+    backend_type: openai
+    base_url: https://office.example/v1
+    api_key_env: OPENROUTER_API_KEY
+    owner: Bea
+  relay:
+    backend_type: openai
+    base_url: "https://relay.example/v1"
+  openai: {backend_type: openai, base_url: https://api.openai.com/v1, api_key_env: OPENAI_API_KEY, parallel: false}
+presets:
+  relay:
+    big:
+      model: big-1  # 1 of 2
+      max_context: 1000
+      max_output: 100
+      price_note: cheap at night
+    small: {model: small-1}
+"""
+
+
+class TestAFileWrittenByHand:
+    """Saving one setting leaves everything else of the user's file as it is."""
+
+    @pytest.fixture(autouse=True)
+    def file(self):
+        profiles_path().parent.mkdir(parents=True, exist_ok=True)
+        profiles_path().write_text(HAND_WRITTEN, encoding="utf-8")
+
+    def text(self):
+        return profiles_path().read_text(encoding="utf-8")
+
+    def test_one_setting_changes_one_line(self):
+        set_default_model("relay/small")
+        changed = HAND_WRITTEN.replace("relay/big ", "relay/small ")
+        assert self.text().split() == changed.split()
+        assert load_backends()["openrouter"].base_url == "https://office.example/v1"
+        assert load_backends()["openai"].parallel is False
+
+    def test_what_is_added_and_deleted_leaves_the_rest(self):
+        create_preset(LLMPreset(name="new", model="new-1", provider="openrouter"))
+        assert get_profile("openrouter/new").base_url == "https://office.example/v1"
+        delete_backend("relay", presets=True)
+        text = self.text()
+        assert "relay.example" not in text and "price_note" not in text
+        for kept in ("# My models.", "notes: written", "# everything of", "owner: Bea"):
+            assert kept in text
+
+    def test_a_preset_written_without_its_provider_above_it_keeps_its_note(self):
+        profiles_path().write_text(
+            "presets:\n  one: {provider: openai, model: m, note: mine}\n",
+            encoding="utf-8",
+        )
+        set_default_model("openai/one")
+        assert load_yaml_store()["presets"] == {
+            "openai": {"one": {"model": "m", "note": "mine"}}
+        }
+
+    @pytest.mark.parametrize(
+        "written",
+        [
+            "x: &a {model: m}\npresets: {openai: {one: {<<: *a, max_output: 9}}}\n",
+            "\ufeff# marked\r\npresets:\r\n  openai:\r\n    one: {model: m, max_output: 9}\r\n",
+        ],
+        ids=["anchors", "windows"],
+    )
+    def test_other_ways_to_write_yaml_are_saved_right(self, written):
+        profiles_path().write_bytes(written.encode("utf-8"))
+        set_default_model("openai/one")
+        preset = load_presets()[("openai", "one")]
+        assert (preset.model, preset.max_output) == ("m", 9)
+        assert get_profile("openai/one").model == "m"

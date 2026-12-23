@@ -7,6 +7,7 @@ from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.host.session import GemSession
 from kohakuterrarium.studio.gems.host.turn import TurnReport, run_turn
+from kohakuterrarium.studio.gems.places.pictures import symbol_parts
 from kohakuterrarium.studio.gems.places.places import GemPlaces
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -299,7 +300,9 @@ class LivingGem:
                 # Its creature has read nothing, so the next wake tells the same.
                 report, told, kept = TurnReport("interrupted"), state.news_seen, reasons
             else:
-                report = await run_turn(creature, store, text, reasons)
+                symbols = [one for e in news for one in e.get("symbols") or []]
+                pictures = symbol_parts(creature.agent, symbols)
+                report = await run_turn(creature, store, text, reasons, pictures)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gem failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")

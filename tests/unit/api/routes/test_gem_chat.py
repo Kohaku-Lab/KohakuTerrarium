@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
+from kohakuterrarium.modules.chat_app import ChatSymbol
 from kohakuterrarium.studio.persistence.session_index import close_session_index
-from tests.helpers.fake_chat import install_fake_chat
+from tests.helpers.fake_chat import install_fake_chat, picture_bytes
 from tests.helpers.gem_life import CREATURE
 
 CHAT = "/api/gems/ruby/chat"
@@ -57,14 +58,24 @@ def test_from_connecting_to_leaving(client, monkeypatch):
     assert "token-1" not in client.get(CHAT).text
     _until(lambda: client.get(CHAT).json()["links"][0]["state"] == "connected")
 
-    def write(author, text):
+    def write(author, text, **more):
         at = time.time()
-        tell = partial(chat.write, "a/b", author, text, at=at, to_bot=True)
+        tell = partial(chat.write, "a/b", author, text, at=at, to_bot=True, **more)
         client.portal.call(tell)
 
-    write("ann", "hi")
+    cat = ChatSymbol(":cat:", "e1", ref="cat")
+    chat.pictures["cat"] = picture_bytes(frames=6)
+    write("ann", "hi :cat:", symbols=(cat,))
     (place,) = _until(lambda: client.get(CHAT).json()["links"][0]["places"])
     assert (place["id"], place["kind"], place["where"]) == ("a/b", "group", "Office")
+    ((name, key),) = _until(
+        lambda: [tuple(r.values()) for r in client.get(f"{CHAT}/symbols").json()]
+    )
+    picture = client.get(f"{CHAT}/symbols/picture", params={"key": key})
+    assert (name, picture.headers["content-type"]) == (":cat:", "image/gif")
+    assert picture.content == chat.pictures["cat"]
+    nothing = client.get(f"{CHAT}/symbols/picture", params={"key": "fake/../e2"})
+    assert nothing.status_code == 404
     write("eve", "me too")
     _until(lambda: client.get(CHAT).json()["links"][0]["places"][0]["passers_by"])
 

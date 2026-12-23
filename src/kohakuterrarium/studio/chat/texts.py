@@ -30,6 +30,20 @@ CONNECTED: dict[str, str] = {
     "ko": "✅ KohakuTerrarium에 연결되었습니다.",
     "de": "✅ Mit KohakuTerrarium verbunden.",
 }
+HELLO: dict[str, str] = {
+    "en": "👋 {name} is here, from your KohakuTerrarium. Write to me here any time: "
+    "words, pictures, files.",
+    "zh-TW": "👋 我是 {name}，從你的 KohakuTerrarium 來的。之後可以直接在這裡找我，"
+    "文字、圖片、檔案都行。",
+    "zh-CN": "👋 我是 {name}，来自你的 KohakuTerrarium。之后可以直接在这里找我，"
+    "文字、图片、文件都行。",
+    "ja": "👋 {name} です。あなたの KohakuTerrarium から来ました。文章も画像も"
+    "ファイルも、いつでもここに送ってください。",
+    "ko": "👋 당신의 KohakuTerrarium에서 온 {name}입니다. 글, 사진, 파일 모두 "
+    "언제든 여기로 보내 주세요.",
+    "de": "👋 {name} ist da, aus deinem KohakuTerrarium. Schreib mir hier jederzeit: "
+    "Text, Bilder, Dateien.",
+}
 LANGUAGES = tuple(SORRY)
 
 _KANA = re.compile(r"[\u3041-\u30ff]")
@@ -66,6 +80,7 @@ def language_of(text: str, setup: str) -> str:
 
 __all__ = [
     "CONNECTED",
+    "HELLO",
     "LANGUAGES",
     "NOT_ACCEPTED",
     "SORRY",
