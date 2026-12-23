@@ -25,7 +25,7 @@ export default {
   "settings.modules.originKind.custom": "Eine Werkzeugdatei dieser Kreatur.",
   "settings.modules.originKind.plugin": "Von einem Plugin hinzugefügt.",
   "settings.modules.originKind.mcp": "Wird von einem MCP-Server bereitgestellt.",
-  "settings.modules.originKind.runtime": "Während der Laufzeit des Agenten hinzugefügt.",
+  "settings.modules.originKind.runtime": "Während der Laufzeit der Kreatur hinzugefügt.",
   "settings.modules.originKind.unknown": "Die Herkunft dieses Werkzeugs ist unbekannt.",
   "settings.search.backend": "Suchdienst",
   "settings.search.model": "Suchmodell",
@@ -75,14 +75,14 @@ export default {
   "settings.moduleInfo.plugin.sandbox": "Zugriff auf Dateien, Netzwerk und Unterprozesse steuern.",
   "settings.moduleInfo.plugin.budget": "Runden, Laufzeit und Werkzeugaufrufe begrenzen.",
   "settings.moduleInfo.plugin.compact.auto":
-    "Bei hoher Token-Nutzung im Hintergrund komprimieren. Ohne Plugin prüft der Hauptagent weiterhin an Rundengrenzen; Unteragenten starten nicht automatisch.",
+    "Bei hoher Token-Nutzung im Hintergrund komprimieren. Ohne Plugin prüft die Kreatur weiterhin an Rundengrenzen; Sub-Agenten starten nicht automatisch.",
   "settings.moduleInfo.plugin.goal":
     "Optionalen /goal-Befehl und Zielhinweise über Drive bereitstellen.",
-  "settings.moduleInfo.plugin.ui.apps": "Dem Agenten erlauben, interaktive HTML-Apps anzuzeigen.",
+  "settings.moduleInfo.plugin.ui.apps": "Der Kreatur erlauben, interaktive HTML-Apps anzuzeigen.",
   "settings.moduleInfo.plugin.ui.declarative":
     "Tabellen, Grafiken, Diagramme und Bedienelemente in Antworten anzeigen.",
   "settings.moduleInfo.plugin.ui.view":
-    "Dem Agenten erlauben, Ansichtsänderungen vorzuschlagen, die der Nutzer anwendet.",
+    "Der Kreatur erlauben, Ansichtsänderungen vorzuschlagen, die der Nutzer anwendet.",
   "settings.moduleInfo.plugin.repeat_guard":
     "Einen Werkzeugaufruf stoppen, der mit denselben Argumenten wiederholt gleich fehlschlägt.",
   "settings.moduleInfo.plugin.drive_runtime":
@@ -113,7 +113,7 @@ export default {
   "settings.moduleField.enabled.doc": "Sandbox-Prüfungen und Unterprozessdienst aktivieren.",
   "settings.moduleField.profile.label": "Berechtigungsprofil",
   "settings.moduleField.profile.doc":
-    "Sandbox-Profil des Agenten. WORKSPACE erlaubt standardmäßig Netzwerkzugriff.",
+    "Sandbox-Profil der Kreatur. WORKSPACE erlaubt standardmäßig Netzwerkzugriff.",
   "settings.moduleField.fs_read.label": "Dateien lesen",
   "settings.moduleField.fs_read.doc": "Berechtigung zum Lesen von Dateien überschreiben.",
   "settings.moduleField.fs_write.label": "Dateien schreiben",

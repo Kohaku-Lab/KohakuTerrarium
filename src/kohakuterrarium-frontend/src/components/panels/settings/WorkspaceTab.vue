@@ -22,7 +22,7 @@
       <div v-if="errorMessage" class="text-[12px] text-coral">{{ errorMessage }}</div>
       <div v-else-if="status" class="text-[12px] text-aquamarine">{{ status }}</div>
 
-      <div v-if="isProcessing" class="text-[11px] text-amber italic">Agent is currently processing — interrupt the turn before switching directory.</div>
+      <div v-if="isProcessing" class="text-[11px] text-amber italic">Creature is currently processing — interrupt the turn before switching directory.</div>
 
       <div class="flex items-center gap-2">
         <el-button size="small" type="primary" :loading="saving" :disabled="!canSave" @click="apply">Switch</el-button>
