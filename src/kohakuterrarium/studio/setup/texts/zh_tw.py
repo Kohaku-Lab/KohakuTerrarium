@@ -239,4 +239,6 @@ TEXTS: dict[str, str] = {
     "lesson.step.check": "開一個一分鐘的檢查",
     "lesson.step.meanwhile": "等的時候問別的事",
     "lesson.step.session": "停掉，再回來",
+    "chat.restarted": "伺服器重新啟動了，生物會接著做下去。",
+    "chat.unsent": "未傳送 · {said}  （ctrl+x 放回輸入框）",
 }

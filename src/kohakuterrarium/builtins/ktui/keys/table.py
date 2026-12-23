@@ -458,7 +458,7 @@ KEYS = (
     ),
     Key(
         "ctrl+x",
-        "cancel the last queued message",
+        "cancel the last queued message; one that was not sent goes back into the input",
         WRITING,
         (("ctrl+x", "unqueue"),),
         _when("cancel the queued one", lambda s: s.typing and s.queued > 0),

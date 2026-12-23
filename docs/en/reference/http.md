@@ -1189,6 +1189,8 @@ From the client:
   `{"type": "input_cancel", "event_id"}`: change or withdraw a message that
   waits. The answer (`input_edit_ack`, `input_cancel_ack`) has the `status`
   `edited`, `cancelled` or `already_sent`.
+- `{"type": "input_send", "event_id"}`: send a message that has `unsent: true` among
+  what waits. KT stopped before a turn took it. `input_cancel` takes it back.
 - `{"type": "ui_reply", "event_id", "action_id", "values"?}`: answer a question or
   an approval. The answer is `ui_reply_ack`.
 - `client_hello` (`{renderers: {...}}`), `widget_msg`, `widget_state` and

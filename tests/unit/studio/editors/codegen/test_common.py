@@ -3,6 +3,7 @@
 import libcst as cst
 
 from kohakuterrarium.studio.editors.codegen import common as cg
+from kohakuterrarium.studio.editors.codegen.contract import RoundTripError
 
 # ── parse / find_class / first_class ─────────────────────────
 
@@ -271,4 +272,4 @@ class TestInternals:
 
 class TestRoundTripError:
     def test_is_valueerror(self):
-        assert issubclass(cg.RoundTripError, ValueError)
+        assert issubclass(RoundTripError, ValueError)

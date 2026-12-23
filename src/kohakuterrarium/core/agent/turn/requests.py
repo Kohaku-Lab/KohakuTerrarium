@@ -10,10 +10,7 @@ from typing import Any
 
 from kohakuterrarium.core.agent.turn.inbound import is_inbound
 from kohakuterrarium.core.agent.turn.waiting import COMPLETION_TYPES
-from kohakuterrarium.core.controller.context import (
-    format_events_for_context,
-    written_by_user,
-)
+from kohakuterrarium.core.controller.context import format_events_for_context
 from kohakuterrarium.core.conversation.locator import (
     is_answerable_message,
     turn_opening_index,
@@ -74,7 +71,7 @@ def attach_request_slips(
     written = [
         event
         for event in events
-        if written_by_user(event) and not _is_empty_content(event.content)
+        if event.type == "user_input" and not _is_empty_content(event.content)
     ]
     separate = len(written) > 1
     lines = [cut_off_slip(cut_off.requests)] if cut_off is not None else []
@@ -129,7 +126,9 @@ class AgentRequestsMixin:
             recorded = [opener, *(event for event in recorded if event is not opener)]
         self._owed_requests = []
         told = None
-        if any(written_by_user(e) and not _is_empty_content(e.content) for e in events):
+        if any(
+            e.type == "user_input" and not _is_empty_content(e.content) for e in events
+        ):
             told, self._cut_off = self._live_cut_off(), None
             self._owed_requests = list(told.requests) if told else []
         for slip in attach_request_slips(events, recorded, cut_off=told):

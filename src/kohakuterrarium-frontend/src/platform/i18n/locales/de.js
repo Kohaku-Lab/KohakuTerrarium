@@ -958,6 +958,11 @@ export default {
   "app.open": "Öffnen",
   "app.cancel": "Abbrechen",
   "chat.processingWaitingBg": "KohakUwUing... (wartet auf {n} im Hintergrund)",
+  "chat.row.serverRestarted": "Der Server wurde neu gestartet. Die Kreatur macht dort weiter.",
+  "chat.unsent": "nicht gesendet",
+  "chat.unsentHint":
+    "KT hielt an, bevor diese Nachricht bearbeitet wurde. Sende sie oder nimm sie zurück.",
+  "chat.unsentSend": "Diese Nachricht senden",
   "chat.queued": "wartet",
   "chat.waitingResult": "Ergebnis von {name}",
   "chat.waitingTrigger": "Auslöser",
