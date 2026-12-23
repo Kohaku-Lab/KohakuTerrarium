@@ -4,7 +4,7 @@
       <span class="i-carbon-screen text-iolite" />
       {{ t("desktop.firstRun.title") }}
     </div>
-    <div class="text-warm-500 dark:text-warm-400">{{ t("desktop.firstRun.intro") }}</div>
+    <div class="text-warm-500">{{ t("desktop.firstRun.intro") }}</div>
 
     <div class="flex items-start justify-between gap-3" data-first-run="tray">
       <div>

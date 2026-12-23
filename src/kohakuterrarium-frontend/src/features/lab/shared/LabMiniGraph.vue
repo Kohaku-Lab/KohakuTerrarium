@@ -16,7 +16,7 @@
       <rect :x="g.x" :y="g.y" :width="g.w" :height="g.h" rx="3" class="kt-lab-mini-node" :class="g.privileged ? 'kt-lab-mini-node--privileged' : 'stroke-warm-300 dark:stroke-warm-600'" />
       <text :x="g.x + 6" :y="g.y + 11" class="kt-lab-mini-count fill-warm-600 dark:fill-warm-300">×{{ g.count }}</text>
       <circle v-for="d in g.dots" :key="d.id" :cx="d.x" :cy="d.y" r="2.5" :class="`kt-lab-mini-bar--${d.status}`" />
-      <text v-if="g.more" :x="g.x + g.w - 5" :y="g.y + 11" text-anchor="end" class="kt-lab-mini-count fill-warm-500 dark:fill-warm-400">+{{ g.more }}</text>
+      <text v-if="g.more" :x="g.x + g.w - 5" :y="g.y + 11" text-anchor="end" class="kt-lab-mini-count fill-warm-500">+{{ g.more }}</text>
     </g>
     <g v-for="n in laid.nodes" :key="n.id" :data-test="`lab-mini-node-${n.id}`">
       <title>{{ n.name }}</title>

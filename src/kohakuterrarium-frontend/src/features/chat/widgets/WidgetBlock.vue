@@ -194,7 +194,7 @@ function reveal() {
   background: var(--color-card, rgba(160, 160, 160, 0.03));
 }
 .widget-closed .ui-event-body {
-  opacity: 0.6;
+  opacity: 0.75;
 }
 .widget-notice {
   border: 1px solid var(--color-border, rgba(160, 160, 160, 0.18));
