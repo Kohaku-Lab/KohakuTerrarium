@@ -89,7 +89,7 @@ feature needs and that knows none of them. `platform` imports only `platform`; `
 
 ## WebSocket protocols
 
-### Chat (`/ws/creatures/{agent_id}` or `/ws/terrariums/{id}`)
+### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 Existing; managed by `stores/chat.js`. Streams text chunks, tool
 start/done, token usage, session info, compaction events.
 
@@ -106,7 +106,7 @@ describe the model connection, independently of the browser's `wsStatus`.
 Server process log tail. Messages: `{type: "meta"|"line"|"error", ...}`.
 Lines parsed into `{ts, level, module, text}`.
 
-### Terminal (`/ws/terminal/{agent_id}`)
+### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 PTY shell in the agent's working directory. Messages:
 - Client → Server: `{type: "input", data: "..."}`, `{type: "resize", rows, cols}`
 - Server → Client: `{type: "output", data: "..."}`, `{type: "error", data: "..."}`

@@ -103,7 +103,7 @@ npm run dev --prefix src/kohakuterrarium-frontend
 
 三種 surface 暴露的都是同一個 FastAPI app：
 
-- REST endpoints：`/api/agents`、`/api/terrariums`、`/api/creatures`、`/api/channels`、`/api/configs`、`/api/sessions`
+- REST endpoints：`/api/sessions`、`/api/catalog`、`/api/projects`、`/api/files`、`/api/settings`
 - WebSocket endpoints：用於串流聊天、觀察頻道、tail log
 
 完整端點列表請看：[參考 / HTTP API](../reference/http.md)。

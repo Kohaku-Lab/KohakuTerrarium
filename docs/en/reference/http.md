@@ -9,8 +9,9 @@ tags:
 
 # HTTP and WebSocket API
 
-Every REST endpoint and WebSocket channel exposed by the in-package
-FastAPI server (`kt web`, `kt serve`, `python -m kohakuterrarium.api.main`).
+How to use the in-package FastAPI server (`kt web`, `kt serve`,
+`python -m kohakuterrarium.api.main`) from a program: conversations, answers, the
+chat protocol. The list of all routes is on [its own page](http-routes.md).
 The API drives the Vue SPA and is suitable for any client that wants
 to control agents and terrariums from outside the process.
 
@@ -61,37 +62,56 @@ directory:
 
 ---
 
-## Setup
+## A conversation, step by step
 
-Connecting a model from a screen. Without accounts whoever opens the server may
-do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
-`zh-TW` or `zh-CN`.
+No client library is needed. These are the routes of a whole conversation;
+[HTTP routes](http-routes.md) lists every other one.
 
-| Route | What it does |
-|---|---|
-| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
-| `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
-| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
-| `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
-| `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
-| `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
-| `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
-| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it, `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
-| `POST /api/setup/answered` | The first question was answered. |
-| `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
-| `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
+```bash
+KT=http://127.0.0.1:8001
+post() { curl -s -X POST "$KT$1" -H 'Content-Type: application/json' -d "$2"; }
 
-## What is open
+# What can be started: name, path and description of each creature
+curl -s $KT/api/catalog/creatures-scan
 
-The list of **Settings → Check**; with accounts it takes the admin role or the admin
-token. Nothing is refused because of a finding.
+# Start one in a folder; the answer has the session_id
+post /api/sessions/active/creature \
+  '{"config_path": "@kt-biome/creatures/general", "pwd": "/home/me/project"}'
 
-| Route | |
-|---|---|
-| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
-| `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
-| `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
-| `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
+# Ask, and wait for the answer: {"response": "..."}
+post /api/sessions/$SESSION/creatures/general/chat '{"message": "What is in this folder?"}'
+
+# Read what happened, tool calls included
+curl -s "$KT/api/sessions/$SESSION/creatures/general/history?limit=50"
+
+# Stop it; it stays saved
+curl -s -X DELETE $KT/api/sessions/active/$SESSION
+
+# Later: open conversations with their saved_name, and go on with one
+curl -s $KT/api/sessions/open
+post /api/sessions/$SAVED_NAME/resume '{}'
+```
+
+- To see the answer while it is written, and to answer questions and approvals,
+  use the [chat WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)
+  instead of `chat`.
+- With a login, send the host token as `Authorization: Bearer <token>`; an account
+  has tokens of its own. See [Authentication](../guides/authentication.md).
+
+A second creature joins the session, and a channel connects the two:
+
+```bash
+post /api/sessions/active/$SESSION/creatures \
+  '{"name": "reviewer", "config_path": "@kt-biome/creatures/researcher"}'
+post /api/sessions/topology/$SESSION/channels '{"name": "review"}'
+post /api/sessions/topology/$SESSION/creatures/general/wire \
+  '{"channel": "review", "direction": "send"}'
+post /api/sessions/topology/$SESSION/creatures/reviewer/wire \
+  '{"channel": "review", "direction": "listen"}'
+post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at the last change."}'
+```
+
+---
 
 ## Running sessions
 
@@ -104,7 +124,7 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 |---|---|
 | `POST /api/sessions/active/creature` | Start one creature. Body: [`SessionStart`](#sessionstart). Returns the session, with `status: "running"`. |
 | `POST /api/sessions/active/terrarium` | Start a recipe, with the same body. |
-| `GET /api/sessions/active` | All running sessions. Sessions of a machine that did not answer are listed as last known, and the header `X-KT-Unanswered-Nodes` names the machine. |
+| `GET /api/sessions/active` | All running sessions: `[{"session_id", "name", "running", "creatures", "node_id"}]`, with `creatures` as a number. Sessions of a machine that did not answer are listed as last known, and the header `X-KT-Unanswered-Nodes` names the machine. |
 | `GET /api/sessions/active/{session_id}` | One session, by its id or the id of a creature in it. |
 | `DELETE /api/sessions/active/{session_id}` | Stop the session. It stays saved and can be resumed. |
 | `POST /api/sessions/active/{session_id}/end` | End the conversation: stop it and take it off the list of open ones. |
@@ -119,19 +139,6 @@ or a recipe. `{creature_id}` accepts a creature's id or its name.
 A session is `{"session_id", "name", "creatures", "channels", "created_at",
 "config_path", "pwd", "pwd_exists", "has_root", "home_node"}`. `home_node` is the
 machine it runs on, `_host` for the server's own.
-
-The routes under `/api/sessions/active/agents` (sessions of one creature) and
-`/api/sessions/active/terrariums` (sessions of several) return the same sessions
-in the shape of older clients:
-
-| Method + path | |
-|---|---|
-| `GET \| POST /api/sessions/active/agents` | List, or start: returns `{"agent_id", ...}`. |
-| `GET \| DELETE /api/sessions/active/agents/{creature_id}` | Read or stop. |
-| `POST /api/sessions/active/agents/{creature_id}/rename` | Rename. |
-| `GET \| POST /api/sessions/active/terrariums` | List, or start: returns `{"terrarium_id", "status"}`. |
-| `GET \| DELETE /api/sessions/active/terrariums/{session_id}` | Read or stop. |
-| `POST /api/sessions/active/terrariums/{session_id}/rename` | Rename. |
 
 ### Channels and wires
 
@@ -192,8 +199,9 @@ Change a message of the user and answer it, as a new branch. Body:
   replaced turns, then answers ahead of queued input. Jobs of earlier turns go on.
 - Input that arrives meanwhile runs in a later turn.
 - A refused change returns 409 with `detail: {"code", "message"}`.
-- The answer is that of `regenerate`, and the rules above hold there too. A creature whose `capabilities` say
-  `history_edit: false`, such as an external harness, can do neither.
+- The answer is that of `regenerate`, and the rules above hold there too.
+  A creature whose `capabilities` say `history_edit: false`, such as an external
+  harness, can do neither.
 
 #### `POST {creature}/messages/{msg_idx}/rewind`
 
@@ -229,99 +237,37 @@ Cut the conversation off at a message without answering. Returns
 
 ---
 
-## Catalog
+## Setup
 
-What is installed and what can be started. A request for another machine names it
-with `on_node`.
+Connecting a model from a screen. Without accounts whoever opens the server may
+do it; with accounts it takes the admin role or the admin token. `lang` is `en`,
+`zh-TW` or `zh-CN`.
 
-### Configs, models and commands
-
-| Method + path | Purpose |
+| Route | What it does |
 |---|---|
-| `GET /api/catalog/creatures-scan` | Creatures that can be started: `[{"name", "path", "description"}]`. |
-| `GET /api/catalog/terrariums-scan` | The same for terrariums. |
-| `GET /api/catalog/models` | Every configured model, with its availability. |
-| `GET /api/catalog/commands` | The slash commands: `[{"name", "aliases", "description", "layer"}]`. |
-| `GET /api/catalog/server-info` | `{"cwd", "workdir", "platform"}`. `workdir` is where a new session starts unless another folder is chosen: the account's own folder with accounts on, otherwise `cwd`. |
-| `GET /api/catalog/server-info/diagnostics` | Versions, paths and state of the server, to paste into a report. |
+| `GET /api/setup` | What the setup screen shows; `fresh` until a first session has answered or setup was put off, `logins` lists the logins of other applications that KT reads, `practice` is the practice folder. A caller who may not set up gets `{audience: "guest", reason, needed, texts}` with `reason` `not_ready`, `admin_first`, `admin_token` or `sign_in`, and nothing about the host. Answers without a login. |
+| `POST /api/setup/detect` | Look for logins, keys and model servers on the host, then the same view. |
+| `POST /api/setup/connect` | Check one choice and save it once it answered. Body: `{kind, provider?, key?, base_url?, model?, same_computer?}`. Naming a login of another application allows KT to read it. Streams JSON lines: `attempt`, `ping`, `notice`, `check`, `sign_in`, `note`, and at the end `models`, `problem` or `done`. Closing the connection cancels. |
+| `POST /api/setup/code` | Hand over the code a sign-in page showed: `{attempt, code}`. |
+| `POST /api/setup/approvals` | Whether creatures ask before they change something: `{choice}` is `ask` or `free`. `free` also holds for running creatures. |
+| `POST /api/setup/start` | Prepare the first creature: `{choice}` is `ready` or `own`; without it, the creature that setup connected. Returns `{creature, folder, message}`. |
+| `GET /api/setup/tutorial` | The practice session and the current lesson: `{available, session_id, creature_id, demo, lesson, after, texts}`. |
+| `POST /api/setup/tutorial` | One step of the tutorial: `{action, demo?, lesson?}`. `start` opens a practice session, `act` carries out the step of the lesson, `done` marks `lesson`, `next` goes on, `leave` ends it, `remove` deletes the practice folder. Returns the same view; after `act`, `todo` is `{session_id, send, open, card}`: the message to send to the creature, or what to show, with `card` as `{title, lines}`. |
+| `POST /api/setup/answered` | The first question was answered. |
+| `POST /api/setup/dismiss`, `POST /api/setup/reopen` | Stop or start offering setup. |
+| `POST /api/setup/withdraw` | Stop using the login of another application: `{source}`. |
 
-### Packages and marketplace
+## What is open
 
-| Method + path | Purpose |
+The list of **Settings → Check**; with accounts it takes the admin role or the admin
+token. Nothing is refused because of a finding.
+
+| Route | |
 |---|---|
-| `GET /api/catalog/packages` | Local and installed creatures, terrariums and modules. `source` is `local` or the package. |
-| `POST /api/catalog/packages/install` | Install from a git address: `{url, name?}`. |
-| `POST /api/catalog/packages/uninstall` | Remove: `{name}`. |
-| `POST /api/catalog/packages/{name}/update`, `POST /api/catalog/packages/update-all` | Update one, or all that came from git. |
-| `GET /api/catalog/packages/{name}/files` | The files of a package. |
-| `GET \| PUT /api/catalog/packages/{name}/files/{path}` | Read or write one: `{content, sha256_expected?}`. With the hash, a file that changed since is not overwritten. |
-| `GET /api/catalog/registry` | Repositories named in the bundled registry. |
-| `GET /api/catalog/marketplace/packages`, `GET /api/catalog/marketplace/packages/{name}` | The packages of all [sources](../guides/packages.md), or one in detail. |
-| `GET /api/catalog/marketplace/search` | Search: `q`, `tag`, `author`. |
-| `POST /api/catalog/marketplace/install` | Install `{spec, name?, editable?}`, such as `@kt-biome`. |
-| `POST /api/catalog/marketplace/refresh` | Read all sources again. |
-| `GET \| POST \| DELETE /api/catalog/marketplace/sources` | List the sources, add one (`{url, alias?}`), or remove one (query `target`, its address or alias). |
-| `GET /api/registry/extensions`, `GET /api/registry/extensions/{kind}/{name}` | The modules installed packages bring, or one of them. |
-
-### What KT brings
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/catalog/builtins/tools`, `GET /api/catalog/builtins/subagents`, `GET /api/catalog/builtins/triggers`, `GET /api/catalog/builtins/plugins` | Tools, sub-agents, triggers and plugins: built in, in the workspace and in packages. |
-| `GET /api/catalog/builtins/inputs`, `GET /api/catalog/builtins/outputs` | Input and output modules. |
-| `GET /api/catalog/builtins/tools/{name}/doc`, `GET /api/catalog/builtins/subagents/{name}/doc` | The documentation the model gets. |
-| `GET /api/catalog/builtins/models`, `GET /api/catalog/builtins/embedding_presets` | Model profiles and embedding presets. |
-| `GET /api/catalog/builtins/plugin_hooks` | The [hooks](plugin-hooks.md) a plugin can use. |
-| `GET /api/catalog/skills`, `POST /api/catalog/skills/{name}/toggle` | The skills of the workspace, and turning one on or off. |
-
-### Studio: creatures and modules of a workspace
-
-[Studio](../guides/studio.md) works in one open workspace folder.
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/catalog/workspace`, `GET /api/catalog/workspace/project` | The open workspace, and what belongs to it. |
-| `POST /api/catalog/workspace/open`, `POST /api/catalog/workspace/close` | Open a folder (`{path}`), or close it. |
-| `GET \| POST /api/catalog/creatures` | List the creatures, or make one: `{name, base_config?, description?, starter?, purpose?, model?, fork_from?}`. |
-| `GET \| PUT \| DELETE /api/catalog/creatures/{name}` | Read, save (`{config, prompts}`) or delete it (`confirm=true`). |
-| `GET \| PUT /api/catalog/creatures/{name}/prompts/{rel}` | One prompt file: `{content}`. |
-| `GET /api/studio/starters`, `POST /api/studio/starters/preview` | What a new creature or module can begin from, and the files it would get. |
-| `GET \| POST /api/catalog/modules/{kind}` | List the modules of a kind (`tools`, `plugins`, …), or make one: `{name, template?, plug_into?}`. |
-| `GET \| PUT \| DELETE /api/catalog/modules/{kind}/{name}` | Read, save or delete it. |
-| `POST /api/catalog/modules/{kind}/{name}/check` | Load the saved module as a creature would: `{"ok", "errors", "loaded"}`. |
-| `GET /api/catalog/modules/{kind}/{name}/wiring` | How a creature names this module, and which creatures do. |
-| `POST /api/catalog/modules/{kind}/{name}/plug`, `POST /api/catalog/modules/{kind}/{name}/unplug` | Put it into creatures or take it out: `{creatures: [...]}`. |
-| `GET \| PUT /api/catalog/modules/{kind}/{name}/doc` | Its documentation: `{content}`. |
-| `POST /api/catalog/schema` | The options of a module: `{kind, name?, type?, module?, class_name?}`. |
-| `GET /api/catalog/templates`, `POST /api/catalog/templates/render` | The code templates, and one filled in: `{id, context}`. |
-| `POST /api/catalog/validate/creature`, `POST /api/catalog/validate/module` | Check a config (`{config}`) or source code (`{kind, source}`) without saving. |
-| `POST /api/catalog/manifest/sync` | Enter a module into the `kohaku.yaml` of the workspace: `{kind, name}`. |
-
-`{pkg}` stands for `/api/studio/packages/{name}`.
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/studio/packages`, `GET {pkg}` | The installed packages with what each contains. |
-| `GET {pkg}/creatures`, `GET {pkg}/modules/{kind}`, `GET {pkg}/tools`, `GET {pkg}/plugins`, `GET {pkg}/triggers`, `GET {pkg}/io`, `GET {pkg}/skills` | One kind of its contents. |
-| `GET /api/studio/meta/health`, `GET /api/studio/meta/version` | Whether Studio answers, and the versions of its parts. |
-
-### Second addresses
-
-Some families answer at a second address in the same way:
-
-| Second address | Same as |
-|---|---|
-| `/api/configs/creatures`, `/api/configs/terrariums` | `/api/catalog/creatures-scan`, `/api/catalog/terrariums-scan` |
-| `/api/configs/…` | `/api/catalog/…` for `models`, `commands` and `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`; `/api/registry/remote` is `/api/catalog/registry` |
-| `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
-| `/api/studio/…` | `/api/catalog/…` for `creatures`, `modules`, `skills`, `templates`, `validate` and `workspace` |
-| `/api/studio/module_schema`, `/api/studio/workspace/manifest/sync` | `/api/catalog/schema`, `/api/catalog/manifest/sync` |
-| `/api/persistence/saved/…` | `/api/sessions/…` for the list, `stats`, `disk-usage` and deleting |
-| `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`, with `artifacts`, `fork`, `history`, `resume` or `viewer` as family |
-| `WS /ws/sessions/{session_name}/memory/build` | `WS /ws/sessions/{session_name}/search/build` |
-
----
+| `GET /api/audit` | `{findings, silent}`. A finding is `{id, level, values, items, fix, title, meaning, node}`: `level` is `others` (other people can use it) or `owner`; `items` name where it holds; `node` is the connected machine, empty for the host. `silent` names machines that gave no answer. |
+| `POST /api/audit/ask` | New sessions of `{node?}` ask before creatures change something. |
+| `POST /api/audit/forget` | A session asks about a tool again that it always allows: `{node?, creature, tool}`. |
+| `PUT /api/auth/admin/registration` | Who may make an account, kept in `config.toml`; takes the admin role: `{mode}` is `open`, `invite_only` or `admin_only`. |
 
 ## Sessions
 
@@ -480,32 +426,6 @@ Serve a binary artifact stored under the session's sibling
 
 This is the HTTP surface used to read generated images persisted by
 tools such as `image_gen`.
-
-### Look into a saved session
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/sessions/stats`, `GET /api/sessions/disk-usage` | Numbers over all sessions, and the space they and their files take. |
-| `GET /api/sessions/{session_name}/summary` | What the session was about, with its numbers. Query: `agent`. |
-| `POST /api/sessions/{session_name}/summary/refresh`, `PUT /api/sessions/{session_name}/summary/text` | Write the summary again, or put your own: `{text}`. |
-| `PUT /api/sessions/{session_name}/title` | Name it: `{title}`. Empty text clears the name. |
-| `PUT /api/sessions/{session_name}/project` | Move it to the folder of another project: `{project_id}`. `202` while the move goes on. |
-| `GET /api/sessions/{session_name}/exchanges` | The last questions and answers. Query: `agent`, `limit`. |
-| `GET /api/sessions/{session_name}/turns` | The turns with time and tokens. Query: `agent`, `from_turn`, `to_turn`, `limit`, `offset`, `aggregate`. |
-| `GET /api/sessions/{session_name}/timeline` | When each event began and ended. |
-| `GET /api/sessions/{session_name}/events` | The raw events. Query: `agent`, `turn_index`, `types`, `from_ts`, `to_ts`, `limit`, `cursor`. |
-| `GET /api/sessions/{session_name}/history/{target}/detail` | A value a history page only previewed: `stream`, `ref`, `history_id`. |
-| `GET /api/sessions/{session_name}/subagents`, `GET /api/sessions/{session_name}/subagents/conversation` | The runs of sub-agents, and the conversation of one. |
-| `GET /api/sessions/{session_name}/tree` | The session it was copied from, the ones copied from it, and agents attached to it. |
-| `GET /api/sessions/{session_name}/diff` | What differs from another session: `other`, `agent`. |
-| `GET /api/sessions/{session_name}/export` | The transcript: `format` is `md`, `html` or `jsonl`. |
-| `GET /api/sessions/{session_name}/artifact-path/{filepath}` | Where a file of the session lies on the server. |
-| `POST /api/sessions/{session_name}/fork` | Copy it up to an event: `{at_event_id, mutate?, name?}`. `409` when that would cut a job in two. |
-| `POST /api/sessions/{session_name}/resume/preflight` | Whether its working folders are still there, before you resume. |
-| `GET /api/sessions/{session_name}/search/status` | Whether it has a vector index. |
-| `POST /api/sessions/{session_name}/search/build` | Check a request for an index and return the address of the WebSocket that builds it: `{embedder?, model?, dimensions?, force?}`. |
-
----
 
 ### Live creature modules
 
@@ -678,13 +598,6 @@ has sessions comes back as a found project.
 
 All project routes follow the request's user under multi-user auth (no admin
 token needed).
-
-### Order of projects and sessions
-
-| Method + path | Purpose |
-|---|---|
-| `PUT /api/projects/order` | The order of the projects of one machine: `{order, node?, pinned?, include_hidden?}`. |
-| `GET \| PUT /api/projects/{project_id}/session-order` | The order of the saved sessions of a project: `{order: [...]}`. |
 
 ---
 
@@ -1169,131 +1082,32 @@ deliberately separate operations. See the
   node-specific; a settings mutation is an operator/admin control-plane
   action, not an ordinary Drive permission.
 
-### Other settings
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/settings/backend-types` | The kinds of provider a backend may have. |
-| `POST /api/settings/backends/{name}/models` | The models the provider offers. Query: `refresh`, `revalidate`. `stale` is true when the provider did not answer and the list is an older one. |
-| `POST /api/settings/codex-reset-consume` | Use a reset credit of the Codex subscription: `{idempotency_key?, credit_id?}`. |
-| `GET /api/settings/grok-status`, `GET /api/settings/grok-usage` | Whether a Grok subscription is signed in, and what it has used. |
-| `GET /api/settings/mcp/{name}/usage` | Which installed creatures and terrariums name this server. |
-| `GET \| PUT /api/settings/session-summary` | How session summaries are written. |
-| `GET /api/settings/config-files` | The config files that may be edited here. |
-| `GET \| PUT /api/settings/config-files/{name}/content` | Read or write one: `{content, sha256_expected?}`. |
-| `GET \| POST /api/app/secret-store` | Where API keys are kept, and moving them all: `{mode}` is the key file or the system keychain. |
-
-`node=<id>` on the routes for keys, Codex and Grok asks another machine.
-
 ---
 
-## Accounts and access
+## Everything else
 
-How the layers work: [Authentication](../guides/authentication.md).
+[HTTP routes](http-routes.md) lists every route with its fields: catalog, packages and
+Studio, looking into saved sessions, accounts, use from other devices, machines,
+updates, health. The guides explain what they are for:
+[Studio](../guides/studio.md), [Packages](../guides/packages.md),
+[Authentication](../guides/authentication.md), [Laboratory](../guides/laboratory.md),
+[UI extensions](../guides/ui-extensions.md).
 
-| Method + path | Purpose |
+- A request that belongs to another machine names it with `on_node` or `node`.
+- Some families answer at a second address in the same way. New clients use the
+  first one:
+
+| Second address | Same as |
 |---|---|
-| `GET /api/auth/capabilities` | What a client has to send. Answers without a login. |
-| `GET /api/auth/host` | The name of this host, and whether the logins sent are valid. |
-| `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout` | Make an account, sign in (`{username, password, client_kind?}`), sign out. |
-| `GET /api/auth/me`, `POST /api/auth/me/password` | The account, and a new password: `{current_password, new_password}`. |
-| `GET /api/auth/access` | Whether the account is limited, and the folders open to it. |
-| `GET \| POST /api/auth/tokens`, `DELETE /api/auth/tokens/{token_id}` | The account's API tokens. |
-| `POST /api/auth/socket-ticket` | A ticket that opens one WebSocket once: `{path}`. For clients that cannot send headers with it. |
-| `GET \| POST /api/auth/users` | All accounts, or a new one: `{username, password, role?, kind?, folders?}`. Admin. |
-| `PATCH \| DELETE /api/auth/users/{user_id}` | Change or delete an account. The creatures of an account that becomes limited stop; their sessions stay. Admin. |
-| `GET \| POST /api/auth/invitations`, `DELETE /api/auth/invitations/{invite_id}` | Invitations to make an account. Admin. |
-| `GET /api/auth/admin/token-status` | Which tokens are set, with their last characters. Admin. |
-| `POST /api/auth/admin/rotate-host-token`, `POST /api/auth/admin/rotate-admin-token` | Make a new token; the old one stops working. Admin. |
-
-### Use from other devices
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/remote-access` | Whether KT is open to other devices, the code to scan, who waits and who is allowed. |
-| `POST /api/remote-access/open`, `POST /api/remote-access/close` | Open one way (`{way}`), or close and cut off every device. |
-| `POST /api/remote-access/code` | Show a code for one more device. |
-| `POST /api/remote-access/pages/code` | Show a code that lets a page of another website in. |
-| `POST /api/remote-access/requests/{request_id}` | Let the one who waits in or not: `{allow}`. |
-| `DELETE /api/remote-access/devices/{device_id}` | Forget a device and end what it has open. |
-| `POST /api/remote-access/public` | Whether requests from the internet may come in without a login: `{allow}`. |
-| `POST \| DELETE /api/remote-access/ways/{way_id}/setup` | Set up a fixed address, or forget it here. A key is never returned. |
-| `POST /api/remote-access/ways/{way_id}/download`, `POST /api/remote-access/ways/{way_id}/login` | Fetch the program a way needs, or open the login page of its company. |
-| `GET /api/remote-access/self`, `POST /api/remote-access/self/leave` | How the asking page reaches KT, and giving up its pairing. |
-
-### Agents outside KT as guests
-
-An outside agent works in a session through [`kt-link`](../guides/symbionts.md).
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/sessions/{session_id}/guests` | The guests, here or away, and open invitations. |
-| `POST /api/sessions/{session_id}/guests/invitations` | A one-time code, given only in this answer: `{privileged?}`. |
-| `DELETE /api/sessions/{session_id}/guests/{guest_id}` | Take back an invitation, or end a stay at once. |
-| `GET /api/link/kt-link.py` | The program, for a machine without KT. |
-| `POST /api/link/join`, `POST /api/link/call` | What the program itself uses. |
-
----
-
-## Machines
-
-Other computers that run creatures for this server; see
-[Laboratory](../guides/laboratory.md).
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/nodes` | This computer and the connected machines, with how many creatures run there. `404` while no machine may connect. |
-| `GET /api/nodes/{node_id}/status` | One machine. |
-| `POST /api/nodes/{node_id}/deploy/creature` | Copy a creature folder to a machine: `{workspace_path}`. Returns `{"target_path"}`, the path to start it from there. |
-| `GET /api/lab/status` | Whether machines may connect, at which address, and which ones have. `lab_version` decides whether they fit; `kt_version` may differ. |
-| `POST /api/lab/clients/{node_id}/disconnect` | Disconnect a machine. It may come back. |
-| `POST /api/lab/clients/{node_id}/block` | Disconnect it and keep it out until the server restarts. |
-| `GET /api/lab/clients/blocklist`, `DELETE /api/lab/clients/blocklist/{node_id}` | The machines kept out, and letting one in again. |
-| `POST /api/lab/pairing-tokens/rotate` | A new token for machines that join. Connected ones stay. |
-
-An admin may add `account=<id>` to act for another account.
-
----
-
-## The installation
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/app/state`, `GET /api/app/runtime` | The installed versions, the active one and the one that came with the app. |
-| `GET \| PUT /api/app/settings` | Release channel and other settings of the updater. |
-| `POST /api/app/check` | What an update would install. |
-| `POST /api/app/feeds/probe` | The releases of the channel that fit, newest first. |
-| `POST /api/app/update` | Start the update; returns the address of the WebSocket with its progress, `/ws/app/update`. |
-| `POST /api/app/rollback` | Go back to the previous version. |
-| `GET /api/app/shims`, `POST /api/app/shims/install`, `POST /api/app/shims/uninstall` | The terminal commands of the desktop app: `{add_to_path?}`, `{remove_from_path?}`. |
-| `POST /api/app/open-session` | Take a `.kohakutr` file of the server's computer into the saved sessions: `{path}`. Returns `{"session_name"}`. |
-
----
-
-## Interfaces of packages
-
-See [UI extensions](../guides/ui-extensions.md).
-
-| Method + path | Purpose |
-|---|---|
-| `GET /api/extensions/ui` | What installed packages add to the web interface, and whether it is on. |
-| `PUT /api/extensions/ui/{package}` | Turn it on or off: `{enabled}`; `null` restores the default. |
-| `POST /api/extensions/ui/asset-token` | A short-lived token for the files of a package: `{package}`. |
-| `POST /api/extensions/owner/state`, `POST /api/extensions/owner/call` | Read the state of the module behind an interface, or call it: `{owner, session_id, creature_id, action, args}`. |
-
-A package's own routes are under `/api/ext/<package>/`.
-
----
-
-## Health and numbers
-
-| Method + path | Purpose |
-|---|---|
-| `GET /healthz` | The process answers. |
-| `GET /readyz` | It can take work; `503` until then. |
-| `GET /api/metrics/snapshot` | Requests, tokens, tool calls and times since the server started, and what runs now. |
-| `GET /api/runtime/graph` | All running graphs with creatures, channels and wires. |
-| `GET /api/attach/policies/{creature_id}`, `GET /api/attach/session_policies/{session_id}` | In which ways a client can attach to a creature or a session. |
+| `/api/configs/creatures`, `/api/configs/terrariums` | `/api/catalog/creatures-scan`, `/api/catalog/terrariums-scan` |
+| `/api/configs/…` | `/api/catalog/…` for `models`, `commands` and `server-info` |
+| `/api/registry/…` | `/api/catalog/packages/…`; `/api/registry/remote` is `/api/catalog/registry` |
+| `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
+| `/api/studio/…` | `/api/catalog/…` for `creatures`, `modules`, `skills`, `templates`, `validate` and `workspace` |
+| `/api/studio/module_schema`, `/api/studio/workspace/manifest/sync` | `/api/catalog/schema`, `/api/catalog/manifest/sync` |
+| `/api/persistence/saved/…` | `/api/sessions/…` for the list, `stats`, `disk-usage` and deleting |
+| `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`, with `artifacts`, `fork`, `history`, `resume` or `viewer` as family |
+| `WS /ws/sessions/{session_name}/memory/build` | `WS /ws/sessions/{session_name}/search/build` |
 
 ---
 
@@ -1301,8 +1115,9 @@ A package's own routes are under `/api/ext/<package>/`.
 
 Frames are JSON objects with a `type`. There is no heartbeat and the server does not
 reconnect: when a connection closes, connect again. Close code `1012` says that the
-creature's machine went away. A client that can send no headers opens a socket
-with a [ticket](#accounts-and-access).
+creature's machine went away. A client that can send no headers asks for a
+ticket first: `POST /api/auth/socket-ticket` with `{"path": "/ws/..."}`, then opens the
+socket with `?kt_ticket=<ticket>`. See [Authentication](../guides/authentication.md).
 
 ### `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat`
 

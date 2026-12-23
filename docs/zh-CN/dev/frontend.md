@@ -79,7 +79,7 @@ src/kohakuterrarium-frontend/src/
 
 ## WebSocket 协议
 
-### Chat（`/ws/creatures/{agent_id}` 或 `/ws/terrariums/{id}`）
+### Chat（`/ws/sessions/{session_id}/creatures/{creature_id}/chat`）
 
 这一部分已经有现成实现，位于 `stores/chat.js`。它会流式接收文本 chunk、tool start/done、token usage、session 信息以及 compaction 事件。
 
@@ -88,7 +88,7 @@ src/kohakuterrarium-frontend/src/
 服务端日志 tail。消息格式为 `{type: "meta"|"line"|"error", ...}`。
 日志行会被解析为 `{ts, level, module, text}`。
 
-### Terminal（`/ws/terminal/{agent_id}`）
+### Terminal（`/ws/sessions/{session_id}/creatures/{creature_id}/pty`）
 
 agent 工作目录下的 PTY shell。消息格式如下：
 - Client → Server: `{type: "input", data: "..."}`、`{type: "resize", rows, cols}`

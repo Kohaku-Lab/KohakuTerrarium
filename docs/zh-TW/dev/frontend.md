@@ -80,13 +80,13 @@ src/kohakuterrarium-frontend/src/
 
 ## WebSocket 協定
 
-### Chat (`/ws/creatures/{agent_id}` 或 `/ws/terrariums/{id}`)
+### Chat (`/ws/sessions/{session_id}/creatures/{creature_id}/chat`)
 已存在，由 `stores/chat.js` 管理。串流文字 chunk、tool start/done、token usage、session info、壓縮事件。
 
 ### Logs (`/ws/logs`)
 Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{ts, level, module, text}`。
 
-### Terminal (`/ws/terminal/{agent_id}`)
+### Terminal (`/ws/sessions/{session_id}/creatures/{creature_id}/pty`)
 代理工作目錄下的 PTY shell。訊息：
 - Client → Server：`{type: "input", data: "..."}`、`{type: "resize", rows, cols}`
 - Server → Client：`{type: "output", data: "..."}`、`{type: "error", data: "..."}`

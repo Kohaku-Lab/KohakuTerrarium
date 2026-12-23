@@ -9,7 +9,7 @@ tags:
 
 # HTTP 與 WebSocket API
 
-套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 暴露的所有 REST 端點與 WebSocket 通道。這個 API 是 Vue SPA 的後端，任何想從程序外控制代理與生態瓶的 client 都可以用它。
+套件內建 FastAPI server (`kt web`、`kt serve`、`python -m kohakuterrarium.api.main`) 怎麼從程式使用：對話、回答的內容與聊天協定。所有路由的清單在[另一頁](http-routes.md)。這個 API 是 Vue SPA 的後端，任何想從程序外控制代理與生態瓶的 client 都可以用它。
 
 Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-persistence](../concepts/impl-notes/session-persistence.md)。任務導向的用法請看 [guides/programmatic-usage](../guides/programmatic-usage.md) 與 [guides/frontend-layout](../guides/frontend-layout.md)。
 
@@ -45,34 +45,54 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ---
 
-## 首次設定
+## 一次對話，一步一步來
 
-從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW` 或 `zh-CN`。
+不需要用戶端程式庫。以下是一次完整對話用到的路由；其他全部列在 [HTTP 路由](http-routes.md)。
 
-| 路由 | 作用 |
-|---|---|
-| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
-| `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
-| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
-| `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
-| `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
-| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時接上的那隻。回傳 `{creature, folder, message}`。 |
-| `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
-| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
-| `POST /api/setup/answered` | 第一個問題已得到回答。 |
-| `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
-| `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
+```bash
+KT=http://127.0.0.1:8001
+post() { curl -s -X POST "$KT$1" -H 'Content-Type: application/json' -d "$2"; }
 
-## 開放了什麼
+# 可以啟動什麼：每隻生物的名稱、路徑與說明
+curl -s $KT/api/catalog/creatures-scan
 
-**設定 → 檢查** 的清單；啟用帳戶時需要管理員角色或管理員權杖。不會因為清單裡的任何一項而拒絕什麼。
+# 在一個資料夾裡啟動一隻；回答裡有 session_id
+post /api/sessions/active/creature \
+  '{"config_path": "@kt-biome/creatures/general", "pwd": "/home/me/project"}'
 
-| 路由 | |
-|---|---|
-| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
-| `POST /api/audit/ask` | `{node?}` 上的新工作階段，在生物改東西之前先詢問。 |
-| `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
-| `PUT /api/auth/admin/registration` | 誰能建立帳戶，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |
+# 提問並等待回答：{"response": "..."}
+post /api/sessions/$SESSION/creatures/general/chat '{"message": "What is in this folder?"}'
+
+# 讀取發生過的事，包含工具呼叫
+curl -s "$KT/api/sessions/$SESSION/creatures/general/history?limit=50"
+
+# 停止它；它仍然保存著
+curl -s -X DELETE $KT/api/sessions/active/$SESSION
+
+# 之後：打開的對話與它們的 saved_name，然後接著做其中一個
+curl -s $KT/api/sessions/open
+post /api/sessions/$SAVED_NAME/resume '{}'
+```
+
+- 想在回答寫出來的同時看到它，或回答問題與核准，請用
+  [聊天 WebSocket](#ws-wssessionssession_idcreaturescreature_idchat)，不要用 `chat`。
+- 有登入時，用 `Authorization: Bearer <token>` 送出主機權杖；帳戶有自己的權杖。見
+  [認證](../guides/authentication.md)。
+
+第二隻生物加入工作階段，再用一個頻道連接兩者：
+
+```bash
+post /api/sessions/active/$SESSION/creatures \
+  '{"name": "reviewer", "config_path": "@kt-biome/creatures/researcher"}'
+post /api/sessions/topology/$SESSION/channels '{"name": "review"}'
+post /api/sessions/topology/$SESSION/creatures/general/wire \
+  '{"channel": "review", "direction": "send"}'
+post /api/sessions/topology/$SESSION/creatures/reviewer/wire \
+  '{"channel": "review", "direction": "listen"}'
+post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at the last change."}'
+```
+
+---
 
 ## 執行中的工作階段
 
@@ -84,7 +104,7 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 |---|---|
 | `POST /api/sessions/active/creature` | 啟動一隻生物。內容：[`SessionStart`](#sessionstart)。返回工作階段，並帶 `status: "running"`。 |
 | `POST /api/sessions/active/terrarium` | 啟動一份配方，內容相同。 |
-| `GET /api/sessions/active` | 所有執行中的工作階段。機器沒有回答時，它的工作階段以最後已知的狀態列出，標頭 `X-KT-Unanswered-Nodes` 寫出那台機器。 |
+| `GET /api/sessions/active` | 所有執行中的工作階段：`[{"session_id", "name", "running", "creatures", "node_id"}]`，其中 `creatures` 是數量。機器沒有回答時，它的工作階段以最後已知的狀態列出，標頭 `X-KT-Unanswered-Nodes` 寫出那台機器。 |
 | `GET /api/sessions/active/{session_id}` | 一個工作階段，用它的 id，或其中一隻生物的 id。 |
 | `DELETE /api/sessions/active/{session_id}` | 停止工作階段。它仍然保存著，可以恢復。 |
 | `POST /api/sessions/active/{session_id}/end` | 結束對話：停止它，並從打開的對話中移除。 |
@@ -98,18 +118,6 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 工作階段的內容是 `{"session_id", "name", "creatures", "channels", "created_at", "config_path", "pwd",
 "pwd_exists", "has_root", "home_node"}`。`home_node` 是執行它的機器，`_host` 表示伺服器自己。
-
-`/api/sessions/active/agents`（一隻生物的工作階段）與 `/api/sessions/active/terrariums`（多隻生物的）返回同樣的
-工作階段，格式供較舊的用戶端使用：
-
-| 方法 + 路徑 | |
-|---|---|
-| `GET \| POST /api/sessions/active/agents` | 列出，或啟動：返回 `{"agent_id", ...}`。 |
-| `GET \| DELETE /api/sessions/active/agents/{creature_id}` | 讀取或停止。 |
-| `POST /api/sessions/active/agents/{creature_id}/rename` | 重新命名。 |
-| `GET \| POST /api/sessions/active/terrariums` | 列出，或啟動：返回 `{"terrarium_id", "status"}`。 |
-| `GET \| DELETE /api/sessions/active/terrariums/{session_id}` | 讀取或停止。 |
-| `POST /api/sessions/active/terrariums/{session_id}/rename` | 重新命名。 |
 
 ### 頻道與接線
 
@@ -200,98 +208,34 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 
 ---
 
-## 目錄
+## 首次設定
 
-已經安裝了什麼、可以啟動什麼。用 `on_node` 指定另一台機器。
+從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW` 或 `zh-CN`。
 
-### 設定、模型與指令
-
-| 方法 + 路徑 | 用途 |
+| 路由 | 作用 |
 |---|---|
-| `GET /api/catalog/creatures-scan` | 可以啟動的生物：`[{"name", "path", "description"}]`。 |
-| `GET /api/catalog/terrariums-scan` | 同上，生態瓶。 |
-| `GET /api/catalog/models` | 所有設定好的模型，以及能不能使用。 |
-| `GET /api/catalog/commands` | Slash 指令：`[{"name", "aliases", "description", "layer"}]`。 |
-| `GET /api/catalog/server-info` | `{"cwd", "workdir", "platform"}`。`workdir` 是沒有另選資料夾時，新工作階段開始的位置：有帳戶時是帳戶自己的資料夾，否則等於 `cwd`。 |
-| `GET /api/catalog/server-info/diagnostics` | 伺服器的版本、路徑與狀態，可以貼進問題回報。 |
+| `GET /api/setup` | 設定畫面要顯示的內容；第一個工作階段回答之前、也沒有延後設定時 `fresh` 為真，`logins` 列出 KT 正在讀取的其他應用程式的登入，`practice` 是練習資料夾。無權設定的人只會得到 `{audience: "guest", reason, needed, texts}`，`reason` 為 `not_ready`、`admin_first`、`admin_token` 或 `sign_in`，不含任何主機資訊。不需登入即可讀取。 |
+| `POST /api/setup/detect` | 在主機上尋找登入、key 與模型伺服器，再回傳同樣的內容。 |
+| `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
+| `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
+| `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
+| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時接上的那隻。回傳 `{creature, folder, message}`。 |
+| `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
+| `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
+| `POST /api/setup/answered` | 第一個問題已得到回答。 |
+| `POST /api/setup/dismiss`、`POST /api/setup/reopen` | 停止或重新提供設定。 |
+| `POST /api/setup/withdraw` | 不再使用另一個程式的登入：`{source}`。 |
 
-### 套件與市集
+## 開放了什麼
 
-| 方法 + 路徑 | 用途 |
+**設定 → 檢查** 的清單；啟用帳戶時需要管理員角色或管理員權杖。不會因為清單裡的任何一項而拒絕什麼。
+
+| 路由 | |
 |---|---|
-| `GET /api/catalog/packages` | 本機與已安裝的生物、生態瓶與模組。`source` 是 `local` 或套件名稱。 |
-| `POST /api/catalog/packages/install` | 從 git 網址安裝：`{url, name?}`。 |
-| `POST /api/catalog/packages/uninstall` | 移除：`{name}`。 |
-| `POST /api/catalog/packages/{name}/update`、`POST /api/catalog/packages/update-all` | 更新一個，或所有來自 git 的套件。 |
-| `GET /api/catalog/packages/{name}/files` | 套件裡的檔案。 |
-| `GET \| PUT /api/catalog/packages/{name}/files/{path}` | 讀取或寫入一個：`{content, sha256_expected?}`。寫上雜湊值時，之後被改過的檔案不會被覆蓋。 |
-| `GET /api/catalog/registry` | 內附登錄檔裡列出的儲存庫。 |
-| `GET /api/catalog/marketplace/packages`、`GET /api/catalog/marketplace/packages/{name}` | 所有[來源](../guides/packages.md)的套件，或其中一個的詳細資料。 |
-| `GET /api/catalog/marketplace/search` | 搜尋：`q`、`tag`、`author`。 |
-| `POST /api/catalog/marketplace/install` | 安裝 `{spec, name?, editable?}`，例如 `@kt-biome`。 |
-| `POST /api/catalog/marketplace/refresh` | 重新讀取所有來源。 |
-| `GET \| POST \| DELETE /api/catalog/marketplace/sources` | 列出來源、加入一個（`{url, alias?}`），或移除一個（查詢參數 `target`，它的網址或別名）。 |
-| `GET /api/registry/extensions`、`GET /api/registry/extensions/{kind}/{name}` | 已安裝套件帶來的模組，或其中一個。 |
-
-### KT 內建的內容
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/catalog/builtins/tools`、`GET /api/catalog/builtins/subagents`、`GET /api/catalog/builtins/triggers`、`GET /api/catalog/builtins/plugins` | 工具、子代理、觸發器與外掛：內建的、工作區的與套件的。 |
-| `GET /api/catalog/builtins/inputs`、`GET /api/catalog/builtins/outputs` | 輸入與輸出模組。 |
-| `GET /api/catalog/builtins/tools/{name}/doc`、`GET /api/catalog/builtins/subagents/{name}/doc` | 模型得到的說明。 |
-| `GET /api/catalog/builtins/models`、`GET /api/catalog/builtins/embedding_presets` | 模型設定檔與 embedding 預設組。 |
-| `GET /api/catalog/builtins/plugin_hooks` | 外掛可以使用的[掛鉤](plugin-hooks.md)。 |
-| `GET /api/catalog/skills`、`POST /api/catalog/skills/{name}/toggle` | 工作區的 skill，以及打開或關閉其中一個。 |
-
-### Studio：工作區裡的生物與模組
-
-[Studio](../guides/studio.md) 在一個打開的工作區資料夾裡工作。
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/catalog/workspace`、`GET /api/catalog/workspace/project` | 打開的工作區，以及屬於它的內容。 |
-| `POST /api/catalog/workspace/open`、`POST /api/catalog/workspace/close` | 打開資料夾（`{path}`），或關閉它。 |
-| `GET \| POST /api/catalog/creatures` | 列出生物，或建立一隻：`{name, base_config?, description?, starter?, purpose?, model?, fork_from?}`。 |
-| `GET \| PUT \| DELETE /api/catalog/creatures/{name}` | 讀取、儲存（`{config, prompts}`）或刪除（`confirm=true`）。 |
-| `GET \| PUT /api/catalog/creatures/{name}/prompts/{rel}` | 一個 prompt 檔案：`{content}`。 |
-| `GET /api/studio/starters`、`POST /api/studio/starters/preview` | 新的生物或模組可以從什麼開始，以及會得到哪些檔案。 |
-| `GET \| POST /api/catalog/modules/{kind}` | 列出一類模組（`tools`、`plugins`……），或建立一個：`{name, template?, plug_into?}`。 |
-| `GET \| PUT \| DELETE /api/catalog/modules/{kind}/{name}` | 讀取、儲存或刪除。 |
-| `POST /api/catalog/modules/{kind}/{name}/check` | 像生物一樣載入儲存好的模組：`{"ok", "errors", "loaded"}`。 |
-| `GET /api/catalog/modules/{kind}/{name}/wiring` | 生物的設定裡怎麼寫這個模組，以及哪些生物用了它。 |
-| `POST /api/catalog/modules/{kind}/{name}/plug`、`POST /api/catalog/modules/{kind}/{name}/unplug` | 把它放進生物或拿出來：`{creatures: [...]}`。 |
-| `GET \| PUT /api/catalog/modules/{kind}/{name}/doc` | 它的說明：`{content}`。 |
-| `POST /api/catalog/schema` | 模組的選項：`{kind, name?, type?, module?, class_name?}`。 |
-| `GET /api/catalog/templates`、`POST /api/catalog/templates/render` | 程式碼範本，以及填好的一份：`{id, context}`。 |
-| `POST /api/catalog/validate/creature`、`POST /api/catalog/validate/module` | 不儲存，只檢查設定（`{config}`）或原始碼（`{kind, source}`）。 |
-| `POST /api/catalog/manifest/sync` | 把模組寫進工作區的 `kohaku.yaml`：`{kind, name}`。 |
-
-`{pkg}` 代表 `/api/studio/packages/{name}`。
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/studio/packages`、`GET {pkg}` | 已安裝的套件，以及各自的內容。 |
-| `GET {pkg}/creatures`、`GET {pkg}/modules/{kind}`、`GET {pkg}/tools`、`GET {pkg}/plugins`、`GET {pkg}/triggers`、`GET {pkg}/io`、`GET {pkg}/skills` | 其中一類內容。 |
-| `GET /api/studio/meta/health`、`GET /api/studio/meta/version` | Studio 有沒有回答，以及各部分的版本。 |
-
-### 第二個位址
-
-有些路由在第二個位址上有同樣的回答：
-
-| 第二個位址 | 等同於 |
-|---|---|
-| `/api/configs/creatures`、`/api/configs/terrariums` | `/api/catalog/creatures-scan`、`/api/catalog/terrariums-scan` |
-| `/api/configs/…` | `/api/catalog/…`，用於 `models`、`commands` 與 `server-info` |
-| `/api/registry/…` | `/api/catalog/packages/…`；`/api/registry/remote` 是 `/api/catalog/registry` |
-| `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
-| `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`modules`、`skills`、`templates`、`validate` 與 `workspace` |
-| `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
-| `/api/persistence/saved/…` | `/api/sessions/…`，用於列表、`stats`、`disk-usage` 與刪除 |
-| `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`，family 是 `artifacts`、`fork`、`history`、`resume` 或 `viewer` |
-| `WS /ws/sessions/{session_name}/memory/build` | `WS /ws/sessions/{session_name}/search/build` |
-
----
+| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
+| `POST /api/audit/ask` | `{node?}` 上的新工作階段，在生物改東西之前先詢問。 |
+| `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
+| `PUT /api/auth/admin/registration` | 誰能建立帳戶，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |
 
 ## 工作階段
 
@@ -415,32 +359,6 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 - 沒有檔案或沒有這個目錄時返回 `404`。
 - MIME 類型由檔名推測；`Range` 的用法與 `GET /api/files/raw` 相同。
 - 另一台機器上的工作階段，還沒複製過來的檔案會從那裡讀取。
-
-### 查看已保存的工作階段
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/sessions/stats`、`GET /api/sessions/disk-usage` | 所有工作階段的統計，以及它們和檔案佔用的空間。 |
-| `GET /api/sessions/{session_name}/summary` | 工作階段在做什麼，以及它的數字。查詢參數：`agent`。 |
-| `POST /api/sessions/{session_name}/summary/refresh`、`PUT /api/sessions/{session_name}/summary/text` | 重新寫摘要，或放上你自己的：`{text}`。 |
-| `PUT /api/sessions/{session_name}/title` | 命名：`{title}`。空白文字會清除名稱。 |
-| `PUT /api/sessions/{session_name}/project` | 移到另一個專案的資料夾：`{project_id}`。移動進行中時返回 `202`。 |
-| `GET /api/sessions/{session_name}/exchanges` | 最後幾次問答。查詢參數：`agent`、`limit`。 |
-| `GET /api/sessions/{session_name}/turns` | 每一輪的時間與 token。查詢參數：`agent`、`from_turn`、`to_turn`、`limit`、`offset`、`aggregate`。 |
-| `GET /api/sessions/{session_name}/timeline` | 每個事件的開始與結束時間。 |
-| `GET /api/sessions/{session_name}/events` | 原始事件。查詢參數：`agent`、`turn_index`、`types`、`from_ts`、`to_ts`、`limit`、`cursor`。 |
-| `GET /api/sessions/{session_name}/history/{target}/detail` | 歷史頁面裡只有預覽的值：`stream`、`ref`、`history_id`。 |
-| `GET /api/sessions/{session_name}/subagents`、`GET /api/sessions/{session_name}/subagents/conversation` | 子代理的執行紀錄，以及其中一次的對話。 |
-| `GET /api/sessions/{session_name}/tree` | 它從哪個工作階段複製而來、有哪些從它複製，以及附加在它上面的代理。 |
-| `GET /api/sessions/{session_name}/diff` | 和另一個工作階段的差異：`other`、`agent`。 |
-| `GET /api/sessions/{session_name}/export` | 對話紀錄：`format` 是 `md`、`html` 或 `jsonl`。 |
-| `GET /api/sessions/{session_name}/artifact-path/{filepath}` | 工作階段的檔案在伺服器上的位置。 |
-| `POST /api/sessions/{session_name}/fork` | 複製到某個事件為止：`{at_event_id, mutate?, name?}`。會把一個作業切成兩半時返回 `409`。 |
-| `POST /api/sessions/{session_name}/resume/preflight` | 恢復之前，檢查它的工作資料夾還在不在。 |
-| `GET /api/sessions/{session_name}/search/status` | 有沒有向量索引。 |
-| `POST /api/sessions/{session_name}/search/build` | 檢查建立索引的請求，並返回負責建立的 WebSocket 位址：`{embedder?, model?, dimensions?, force?}`。 |
-
----
 
 ### 執行中生物的模組
 
@@ -585,13 +503,6 @@ job 不存在時回傳 404。
 - Response：`{"status": "forgotten", "id"}`。沒有該 id 的已存專案時回傳 `404`。
 
 啟用多使用者驗證時，所有專案路由都跟隨請求的使用者（不需要 admin token）。
-
-### 專案與工作階段的順序
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `PUT /api/projects/order` | 一台機器上專案的順序：`{order, node?, pinned?, include_hidden?}`。 |
-| `GET \| PUT /api/projects/{project_id}/session-order` | 一個專案裡已保存工作階段的順序：`{order: [...]}`。 |
 
 ---
 
@@ -1021,137 +932,36 @@ Response：`{"status": "removed", "name"}`。
 - 可用性是節點特定的，因為套件安裝是節點特定的；一次設定變更是
   operator / admin 的控制平面操作，不是普通的 Drive 權限。
 
-### 其他設定
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/settings/backend-types` | backend 可以使用的提供者種類。 |
-| `POST /api/settings/backends/{name}/models` | 提供者提供的模型。查詢參數：`refresh`、`revalidate`。提供者沒有回答、列出的是較舊的清單時，`stale` 是 true。 |
-| `POST /api/settings/codex-reset-consume` | 使用 Codex 訂閱的一次重設額度：`{idempotency_key?, credit_id?}`。 |
-| `GET /api/settings/grok-status`、`GET /api/settings/grok-usage` | 有沒有登入 Grok 訂閱，以及用了多少。 |
-| `GET /api/settings/mcp/{name}/usage` | 哪些已安裝的生物與生態瓶寫了這個伺服器。 |
-| `GET \| PUT /api/settings/session-summary` | 工作階段摘要怎麼寫。 |
-| `GET /api/settings/config-files` | 可以在這裡編輯的設定檔。 |
-| `GET \| PUT /api/settings/config-files/{name}/content` | 讀取或寫入一個：`{content, sha256_expected?}`。 |
-| `GET \| POST /api/app/secret-store` | API 金鑰存放在哪裡，以及全部搬過去：`{mode}` 是金鑰檔案或系統的金鑰圈。 |
-
-金鑰、Codex 與 Grok 的路由加上 `node=<id>` 時，會詢問另一台機器。
-
 ---
 
-## 帳戶與存取
+## 其他路由
 
-各層怎麼運作：[認證](../guides/authentication.md)。
+[HTTP 路由](http-routes.md) 列出每個路由與它的欄位：目錄、套件與 Studio、查看已保存的工作階段、帳戶、從其他裝置使用、
+機器、更新、健康狀態。用途寫在指南裡：[Studio](../guides/studio.md)、[套件](../guides/packages.md)、
+[認證](../guides/authentication.md)、[Laboratory](../guides/laboratory.md)、[UI 擴充](../guides/ui-extensions.md)。
 
-| 方法 + 路徑 | 用途 |
+- 屬於另一台機器的請求，用 `on_node` 或 `node` 指定那台機器。
+- 有些路由在第二個位址上有同樣的回答。新的用戶端請用第一個：
+
+| 第二個位址 | 等同於 |
 |---|---|
-| `GET /api/auth/capabilities` | 用戶端需要帶上什麼。不登入也會回答。 |
-| `GET /api/auth/host` | 這台主機的名稱，以及送來的登入是否有效。 |
-| `POST /api/auth/register`、`POST /api/auth/login`、`POST /api/auth/logout` | 建立帳戶、登入（`{username, password, client_kind?}`）、登出。 |
-| `GET /api/auth/me`、`POST /api/auth/me/password` | 帳戶本身，以及新密碼：`{current_password, new_password}`。 |
-| `GET /api/auth/access` | 帳戶是否受限，以及對它開放的資料夾。 |
-| `GET \| POST /api/auth/tokens`、`DELETE /api/auth/tokens/{token_id}` | 帳戶的 API 權杖。 |
-| `POST /api/auth/socket-ticket` | 可以打開一個 WebSocket 一次的票券：`{path}`。供不能附上標頭的用戶端使用。 |
-| `GET \| POST /api/auth/users` | 所有帳戶，或新增一個：`{username, password, role?, kind?, folders?}`。限管理員。 |
-| `PATCH \| DELETE /api/auth/users/{user_id}` | 修改或刪除帳戶。帳戶變成受限時，它的生物會停止，工作階段會留下。限管理員。 |
-| `GET \| POST /api/auth/invitations`、`DELETE /api/auth/invitations/{invite_id}` | 建立帳戶的邀請。限管理員。 |
-| `GET /api/auth/admin/token-status` | 設定了哪些權杖，以及最後幾個字元。限管理員。 |
-| `POST /api/auth/admin/rotate-host-token`、`POST /api/auth/admin/rotate-admin-token` | 產生新的權杖，舊的立刻失效。限管理員。 |
-
-### 從其他裝置使用
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/remote-access` | KT 是否對其他裝置開放、要掃描的 QR code、誰在等待、誰已獲准。 |
-| `POST /api/remote-access/open`、`POST /api/remote-access/close` | 打開一種方式（`{way}`），或關閉並切斷所有裝置。 |
-| `POST /api/remote-access/code` | 再顯示一個 QR code，給另一個裝置。 |
-| `POST /api/remote-access/pages/code` | 顯示一個代碼，讓另一個網站的頁面進來。 |
-| `POST /api/remote-access/requests/{request_id}` | 是否讓等待的一方進來：`{allow}`。 |
-| `DELETE /api/remote-access/devices/{device_id}` | 忘記一個裝置，並結束它打開的連線。 |
-| `POST /api/remote-access/public` | 來自網際網路的請求能不能不登入就進來：`{allow}`。 |
-| `POST \| DELETE /api/remote-access/ways/{way_id}/setup` | 設定固定網址，或在這裡忘記它。金鑰不會被返回。 |
-| `POST /api/remote-access/ways/{way_id}/download`、`POST /api/remote-access/ways/{way_id}/login` | 下載這種方式需要的程式，或打開那家公司的登入頁面。 |
-| `GET /api/remote-access/self`、`POST /api/remote-access/self/leave` | 詢問的頁面怎麼連到 KT，以及放棄它的配對。 |
-
-### KT 以外的代理作為訪客
-
-外部代理透過 [`kt-link`](../guides/symbionts.md) 在工作階段裡工作。
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/sessions/{session_id}/guests` | 在場或離開的訪客，以及還沒用掉的邀請。 |
-| `POST /api/sessions/{session_id}/guests/invitations` | 一次性的代碼，只在這次回答裡出現：`{privileged?}`。 |
-| `DELETE /api/sessions/{session_id}/guests/{guest_id}` | 收回邀請，或立刻結束訪客的停留。 |
-| `GET /api/link/kt-link.py` | 這個程式本身，供沒有 KT 的機器使用。 |
-| `POST /api/link/join`、`POST /api/link/call` | 程式自己使用的路由。 |
-
----
-
-## 機器
-
-替這個伺服器執行生物的其他電腦；見[Laboratory](../guides/laboratory.md)。
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/nodes` | 這台電腦與連著的機器，以及各有多少生物在執行。不允許機器連線時返回 `404`。 |
-| `GET /api/nodes/{node_id}/status` | 其中一台機器。 |
-| `POST /api/nodes/{node_id}/deploy/creature` | 把生物的資料夾複製到一台機器：`{workspace_path}`。返回 `{"target_path"}`，也就是在那裡啟動它的路徑。 |
-| `GET /api/lab/status` | 機器能不能連線、連到哪個位址、有哪些已經連上。`lab_version` 決定它們是否相容，`kt_version` 可以不同。 |
-| `POST /api/lab/clients/{node_id}/disconnect` | 切斷一台機器。它可以再連回來。 |
-| `POST /api/lab/clients/{node_id}/block` | 切斷它，並在伺服器重新啟動之前不讓它進來。 |
-| `GET /api/lab/clients/blocklist`、`DELETE /api/lab/clients/blocklist/{node_id}` | 被擋在外面的機器，以及重新允許其中一台。 |
-| `POST /api/lab/pairing-tokens/rotate` | 給之後加入的機器使用的新權杖。已連線的不受影響。 |
-
-管理員可以加上 `account=<id>`，代替另一個帳戶操作。
-
----
-
-## 這份安裝
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/app/state`、`GET /api/app/runtime` | 已安裝的版本、使用中的版本，以及應用程式附帶的版本。 |
-| `GET \| PUT /api/app/settings` | 發佈頻道與更新程式的其他設定。 |
-| `POST /api/app/check` | 更新會安裝什麼。 |
-| `POST /api/app/feeds/probe` | 頻道裡適用的版本，最新的在前。 |
-| `POST /api/app/update` | 開始更新；返回顯示進度的 WebSocket 位址 `/ws/app/update`。 |
-| `POST /api/app/rollback` | 回到上一個版本。 |
-| `GET /api/app/shims`、`POST /api/app/shims/install`、`POST /api/app/shims/uninstall` | 桌面應用程式的終端機指令：`{add_to_path?}`、`{remove_from_path?}`。 |
-| `POST /api/app/open-session` | 把伺服器電腦上的 `.kohakutr` 檔案加進已保存的工作階段：`{path}`。返回 `{"session_name"}`。 |
-
----
-
-## 套件的介面
-
-見 [UI 擴充](../guides/ui-extensions.md)。
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /api/extensions/ui` | 已安裝的套件在網頁介面加了什麼，以及是否打開。 |
-| `PUT /api/extensions/ui/{package}` | 打開或關閉：`{enabled}`；`null` 恢復預設。 |
-| `POST /api/extensions/ui/asset-token` | 讀取套件檔案用的短期權杖：`{package}`。 |
-| `POST /api/extensions/owner/state`、`POST /api/extensions/owner/call` | 讀取介面背後模組的狀態，或呼叫它：`{owner, session_id, creature_id, action, args}`。 |
-
-套件自己的路由在 `/api/ext/<package>/` 底下。
-
----
-
-## 健康狀態與數字
-
-| 方法 + 路徑 | 用途 |
-|---|---|
-| `GET /healthz` | 程序有回答。 |
-| `GET /readyz` | 可以開始工作；在那之前是 `503`。 |
-| `GET /api/metrics/snapshot` | 伺服器啟動以來的請求、token、工具呼叫與時間，以及現在執行的內容。 |
-| `GET /api/runtime/graph` | 所有執行中的關係圖，包含生物、頻道與接線。 |
-| `GET /api/attach/policies/{creature_id}`、`GET /api/attach/session_policies/{session_id}` | 用戶端可以用哪些方式連上一隻生物或一個工作階段。 |
+| `/api/configs/creatures`、`/api/configs/terrariums` | `/api/catalog/creatures-scan`、`/api/catalog/terrariums-scan` |
+| `/api/configs/…` | `/api/catalog/…`，用於 `models`、`commands` 與 `server-info` |
+| `/api/registry/…` | `/api/catalog/packages/…`；`/api/registry/remote` 是 `/api/catalog/registry` |
+| `/api/studio/catalog/…` | `/api/catalog/builtins/…` |
+| `/api/studio/…` | `/api/catalog/…`，用於 `creatures`、`modules`、`skills`、`templates`、`validate` 與 `workspace` |
+| `/api/studio/module_schema`、`/api/studio/workspace/manifest/sync` | `/api/catalog/schema`、`/api/catalog/manifest/sync` |
+| `/api/persistence/saved/…` | `/api/sessions/…`，用於列表、`stats`、`disk-usage` 與刪除 |
+| `/api/persistence/{family}/{session_name}/…` | `/api/sessions/{session_name}/…`，family 是 `artifacts`、`fork`、`history`、`resume` 或 `viewer` |
+| `WS /ws/sessions/{session_name}/memory/build` | `WS /ws/sessions/{session_name}/search/build` |
 
 ---
 
 ## WebSocket 端點
 
 訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了。
-不能附上標頭的用戶端用[票券](#帳戶與存取)打開 socket。
+不能附上標頭的用戶端先取得票券：`POST /api/auth/socket-ticket`，內容是 `{"path": "/ws/..."}`，再用
+`?kt_ticket=<ticket>` 打開 socket。見[認證](../guides/authentication.md)。
 
 ### `WS /ws/sessions/{session_id}/creatures/{creature_id}/chat`
 

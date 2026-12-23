@@ -254,6 +254,14 @@ Any of these still counts as a feature contribution and falls under the **Featur
 
 ---
 
+## Before a Release (Maintainers)
+
+1. `python scripts/http_routes.py` writes the tables of all server routes, `docs/*/reference/http-routes.md`, from the server's own schema. Commit what changed. Nothing else keeps these pages current, and no check asks contributors for it.
+2. `python scripts/bump_version.py <version>` stamps the version.
+3. Go through [`packaging/desktop/MANUAL-CHECKS.md`](packaging/desktop/MANUAL-CHECKS.md) on a nightly installer.
+
+---
+
 ## Reporting Issues
 
 Use the templates in [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/). Include:
