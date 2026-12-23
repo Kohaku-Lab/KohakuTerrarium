@@ -7,6 +7,7 @@ import pytest
 
 from kohakuterrarium.builtins.ktui.pages.graph.edits import GraphEdit
 from kohakuterrarium.builtins.ktui.pages.graph.team import read
+from kohakuterrarium.core.config.types import SpawnConfig
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 
 
@@ -191,18 +192,27 @@ async def test_a_channel_is_changed_and_changed_back(edits):
 
 async def test_only_the_limits_that_changed_are_sent():
     edits, _, _ = _family()
+    edits.shell.entries["lead"].creature.is_privileged = True
     sent = []
 
     async def budget(cid, **limits):
         sent.append((cid, limits))
 
     edits.shell.engine.set_spawn_budget = budget
-    shown = _filled(edits, total="unlimited")
+    shown = _filled(edits, first="unlimited")
     await edits._run(edits.limit_creature("lead", read(edits.shell)))
-    assert [f["name"] for f in shown] == ["generations", "total"]
-    shown = _filled(edits, generations="1")
+    assert [f["name"] for f in shown] == ["first", "ratio"], "it has no limit itself"
+    _filled(edits, ratio="0.25")
+    await edits._run(edits.limit_creature("lead", read(edits.shell)))
+    edits.shell.entries["coder"].creature.spawn = SpawnConfig(limit=3)
+    shown = _filled(edits, limit="6")
     await edits._run(edits.limit_creature("coder", read(edits.shell)))
-    assert [f["name"] for f in shown] == ["generations"], "lead's total counts it"
+    assert [f["name"] for f in shown] == ["limit"]
+    assert "6" in shown[0]["options"], "twice as many is offered"
     _filled(edits)
     await edits._run(edits.limit_creature("coder", read(edits.shell)))
-    assert sent == [("lead", {"total": "unlimited"}), ("coder", {"generations": 1})]
+    assert sent == [
+        ("lead", {"first": "unlimited"}),
+        ("lead", {"ratio": 0.25}),
+        ("coder", {"limit": 6}),
+    ]

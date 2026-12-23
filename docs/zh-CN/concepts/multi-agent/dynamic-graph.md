@@ -140,7 +140,7 @@ Creature。它们合在一起就是图内的**图编辑器**：Creature 靠呼�
 
 Creature 变更自己的团队：它生成的 Creature、它们再生成的 Creature，以及它们建立的
 频道。[特权节点](privileged-node.md)变更整张图，其他特权节点除外。用户加入的
-Creature 是特权；生成出来的不是，它们还能再生成多少受代数与总数限制。会把图切成
+Creature 是特权；生成出来的不是，下面可以活着多少 Creature [有上限](privileged-node.md#团队可以长多大)。会把图切成
 两半的变更留给特权节点与用户。完整表格见
 [特权节点](privileged-node.md#谁可以做什么)。
 

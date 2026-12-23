@@ -4,6 +4,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 from kohakuterrarium.builtins.ktui.view_state import Usage
+from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo, GraphTopology
 
 
@@ -13,7 +14,8 @@ def entry(cid, privileged=False, busy=False, running=True):
     creature = SimpleNamespace(
         creature_id=cid,
         is_privileged=privileged,
-        generations=None if privileged else 2,
+        generation=1,
+        spawn=SpawnConfig(),
         agent=agent,
         graph_id="g",
     )

@@ -111,7 +111,7 @@ async def test_children_and_channels_go_to_the_creator_of_a_removed_one(engine):
     assert error is None
     assert body == {"removed": "lead", "handed_over": ["kid"], "to": "root"}
     kid = engine.get_creature("kid")
-    assert kid.parent_creature_id == "root" and kid.generations == 1
+    assert kid.parent_creature_id == "root" and kid.generation == 2
     graph = graph_of(engine, "kid")
     assert graph.parent_links["kid"] == "root"
     assert graph.channels["team"].creator == "root"

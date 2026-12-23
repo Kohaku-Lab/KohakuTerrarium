@@ -1,13 +1,13 @@
-"""How far a creature's team may grow: read from it, in words, and as the fields of a form."""
+"""How many creatures may live below one: read from it, in words, and as the fields of a form."""
 
 from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.config.types import UNLIMITED
-from kohakuterrarium.terrarium.spawn.budget import generations_left, spawn_limits
+from kohakuterrarium.terrarium.spawn.budget import spawn_facts
 
-GENERATIONS = (0, 1, 2, 3, 5)
-TOTALS = (5, 10, 20, 50, 100)
+COUNTS = (0, 4, 8, 16, 32, 64)
+RATIOS = (0, 0.25, 0.5, 0.75, 1)
 
 
 @dataclass(frozen=True)
@@ -15,84 +15,82 @@ class Growth:
     """The limits of one creature; None is unlimited."""
 
     privileged: bool
-    # generations that may still grow below it, for a privileged one below each new creature
-    generations: int | None
-    # how many may be alive below it, when nobody is above it
-    total: int | None
+    # how many may live below it, and below each new creature of its own
+    limit: int | None
+    child_limit: int | None
+    # what its whole line follows: the first generation, and what each further one keeps
+    first: int | None
+    ratio: float
+
+    def full(self, alive: int) -> bool:
+        """Whether its own limit is reached; one that may have nobody is not full."""
+        return bool(self.limit) and alive >= self.limit
 
 
 def growth(creature: Any) -> Growth | None:
     """None for a creature in a server that does not say."""
-    if hasattr(creature, "growth"):
-        told = creature.growth
-        if not told:
-            return None
-        left, limits = told["generations_left"], told["spawn"]
-    else:
-        left, limits = generations_left(creature), spawn_limits(creature)
-    privileged = bool(creature.is_privileged)
-    return Growth(
-        privileged,
-        limits["child_generations"] if privileged else left,
-        limits["total"],
-    )
+    told = creature.growth if hasattr(creature, "growth") else spawn_facts(creature)
+    if not told or "limit" not in told:
+        return None
+    named = {k: told[k] for k in ("limit", "child_limit", "first", "ratio")}
+    return Growth(bool(creature.is_privileged), **named)
 
 
-def rows(limits: Growth, alive: int, topmost: bool) -> list[tuple[str, str]]:
-    """What the page says; ``alive``: how many are below it, ``topmost``: nobody is above."""
-    count = limits.generations
-    if count is None:
-        said = "any number of generations"
-    elif count == 0:
-        said = "nobody"
-    else:
-        said = f"{count} generation{'' if count == 1 else 's'}"
-    found = [("may spawn", said)]
+def rows(limits: Growth, alive: int) -> list[tuple[str, str]]:
+    """What the page says; ``alive``: how many are below it."""
+    below = f"{alive} alive, {_most(limits.limit)}"
+    if limits.full(alive):
+        below += ": full"
+    found = [("below it", below)]
     if limits.privileged:
-        # it has no limit of its own; what follows is each new creature's
-        found = [("may spawn", "anybody"), ("new ones", said)]
-    if topmost:
-        most = "no limit" if limits.total is None else f"at most {limits.total}"
-        found.append(("below it", f"{alive} alive, {most}"))
-    elif alive:
-        found.append(("below it", f"{alive} alive"))
+        found.append(("new ones", f"{_most(limits.child_limit)} below each"))
     return found
 
 
-def fields(limits: Growth, alive: int, topmost: bool) -> list[dict]:
+def fields(limits: Growth, alive: int) -> list[dict]:
     """The limits as form fields, named as ``set_spawn_budget`` takes them."""
-    whose = "each new creature" if limits.privileged else "it"
-    found = [
-        _field(
-            "generations",
-            "Generations",
-            GENERATIONS,
-            limits.generations,
-            f"how many generations {whose} may still spawn",
-        )
+    if not limits.privileged:
+        more = () if limits.limit is None else (limits.limit * 2,)
+        about = f"how many may be alive below it, theirs included; now {alive}"
+        found = _field("limit", "Creatures", (*COUNTS, *more), limits.limit, about)
+        return [found]
+    first = "how many may be alive below each creature it spawns"
+    ratio = "what each further generation may have of that; 1 is as many"
+    return [
+        _field("first", "First generation", COUNTS, limits.first, first),
+        _field("ratio", "Further ones", RATIOS, limits.ratio, ratio),
     ]
-    if topmost:
-        about = f"how many may be alive below it, now {alive}"
-        found.append(_field("total", "Creatures", TOTALS, limits.total, about))
-    return found
 
 
-def _field(name: str, label: str, offered: tuple, limit: int | None, hint: str) -> dict:
+def _most(limit: int | None) -> str:
+    return "no limit" if limit is None else f"at most {limit}"
+
+
+def _field(
+    name: str, label: str, offered: tuple, limit: int | float | None, hint: str
+) -> dict:
     numbers = {*offered, *(() if limit is None else (limit,))}
+    choices = [f"{n:g}" for n in sorted(numbers)]
     return {
         "name": name,
         "label": label,
         "control": "select",
-        "value": UNLIMITED if limit is None else str(limit),
-        "options": [*map(str, sorted(numbers)), UNLIMITED],
+        "value": UNLIMITED if limit is None else f"{limit:g}",
+        "options": choices if name == "ratio" else [*choices, UNLIMITED],
         "hint": hint,
     }
 
 
-def changed(before: list[dict], values: dict[str, str]) -> dict[str, int | str]:
+def changed(before: list[dict], values: dict[str, str]) -> dict[str, int | float | str]:
     """The limits that are not what they were."""
     return {
-        f["name"]: value if value == UNLIMITED else int(value)
+        f["name"]: _number(f["name"], value)
         for f in before
         if (value := values[f["name"]]) != f["value"]
     }
+
+
+def _number(name: str, value: str) -> int | float | str:
+    if value == UNLIMITED:
+        return value
+    return float(value) if name == "ratio" else int(value)

@@ -238,8 +238,8 @@ class GraphEdit:
     async def limit_creature(self, cid: str, team: Team) -> None:
         """How far its team may grow."""
         shell, entry = self.shell, self.shell.entries[cid]
-        alive, topmost = len(team.below(cid)), cid not in team.parents
-        fields = growth.fields(growth.growth(entry.creature), alive, topmost)
+        now = growth.growth(entry.creature)
+        fields = growth.fields(now, len(team.below(cid)))
         values = await shell.forms.ask(f"What {entry.view.name} may spawn", fields)
         limits = growth.changed(fields, values) if values else {}
         if limits:

@@ -70,7 +70,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
 | `memory` | dict | `{}` | no | `memory.embedding.{provider,model}`. See [Memory](#memory). |
-| `spawn` | dict | `{}` | no | How far the creatures this one spawns may grow: `generations`, `total`. See [Spawn limits](#spawn-limits). |
+| `spawn` | dict | `{}` | no | How many creatures may live below others: `first`, `ratio`, `limit`. See [Spawn limits](#spawn-limits). |
 | `output_wiring` | list | `[]` | no | Per-creature automatic round-output routing. See [Output wiring](#output-wiring). |
 | `skills` | list[str] | `[]` | no | Package-skill opt-in list. Package skills default disabled unless named here; `"*"` enables all discovered package skills. |
 | `skill_index_budget_bytes` | int | `4096` | no | Byte budget for the auto-invoke procedural-skill index in the system prompt. |
@@ -754,18 +754,30 @@ must be declared in `config.yaml`.
 
 ```yaml
 spawn:
-  generations: 2       # default; a number from 0, or unlimited
-  total: 20            # default; a number from 0, or unlimited
+  first: 16            # a number from 0, or unlimited
+  ratio: 0.5           # from 0 to 1
+  limit: 4             # a number from 0, or unlimited
 ```
 
-- `generations`: how many generations may grow below a creature. For a
-  privileged creature it is what each of its children starts with; every
-  further child gets one less. At 0 a creature has no `group_add_node`.
-- `total`: how many creatures may live at the same time below this one. The
-  value of the topmost creature of a line always counts; one further down adds
-  its own limit when its config sets it.
+A creature of generation n may have `floor(first * ratio^(n-1))` living
+creatures below it, their children included. The ones a privileged creature
+spawns are generation 1. At 0 a creature has no `group_add_node`.
 
-A spawned creature's config can only lower what its creator gives it. See
+- `first`, `ratio`: the rule for the whole line below this creature. They count
+  on the topmost creature of a line, the one that no other creature spawned.
+  One that is not set takes the value of the whole KT.
+- `limit`: the number for this creature alone, in place of the rule. A
+  privileged creature has no limit and ignores it.
+
+The values of the whole KT are in Settings, under Agent runtime, stored in
+`~/.kohakuterrarium/spawn.json`:
+
+```json
+{ "first": 16, "ratio": 0.5 }
+```
+
+Of a spawned creature's config only `limit` counts, and it can only lower what
+the rule gives. See
 [privileged node](../concepts/multi-agent/privileged-node.md#how-far-a-team-may-grow).
 
 ---

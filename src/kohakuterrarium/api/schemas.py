@@ -1,6 +1,6 @@
 """Pydantic request/response models for the HTTP API."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
@@ -128,10 +128,11 @@ class ChannelUpdate(BaseModel):
 
 
 class SpawnBudget(BaseModel):
-    """Request body for changing how far a creature's team may grow."""
+    """Request body for changing how many creatures may live below one."""
 
-    generations: NonNegativeInt | Literal["unlimited"] | None = None
-    total: NonNegativeInt | Literal["unlimited"] | None = None
+    limit: NonNegativeInt | Literal["unlimited", "default"] | None = None
+    first: NonNegativeInt | Literal["unlimited", "default"] | None = None
+    ratio: Annotated[float, Field(ge=0, le=1)] | Literal["default"] | None = None
 
 
 class WireChannel(BaseModel):

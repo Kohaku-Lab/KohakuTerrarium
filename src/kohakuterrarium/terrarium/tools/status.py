@@ -6,9 +6,9 @@ import kohakuterrarium.terrarium.tools.hooks as group_hooks
 from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.spawn.budget import (
-    generations_left,
     may_spawn,
-    team_room,
+    room_below,
+    spawn_limit,
 )
 from kohakuterrarium.terrarium.tools.base import GroupTool
 from kohakuterrarium.terrarium.tools.common import serialize_channel_history
@@ -71,7 +71,7 @@ class GroupStatusTool(GroupTool):
                     "is_privileged": c.is_privileged,
                     "in_my_graph": cid in graph.creature_ids,
                     "parent_id": c.parent_creature_id,
-                    "generations_left": generations_left(c),
+                    "spawn_limit": spawn_limit(c),
                     "graph_id": c.graph_id,
                     "listen_channels": list(c.listen_channels),
                     "send_channels": list(c.send_channels),
@@ -123,7 +123,7 @@ class GroupStatusTool(GroupTool):
             "creatures": creatures,
             "channels": channels,
             "output_edges": output_edges,
-            "team": team_room(engine, gctx.caller),
+            "team": room_below(engine, gctx.caller),
             "max_creatures": graph.max_creatures,
         }
 

@@ -88,6 +88,7 @@ from kohakuterrarium.terrarium.graph.manifest import load_manifest
 from kohakuterrarium.terrarium.events import EventFilter, EventKind
 from kohakuterrarium.terrarium.output_log import OutputLogCapture
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
+from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
 from kohakuterrarium.terrarium.tools.lifecycle import (
     GroupControlNodeTool,
@@ -600,9 +601,9 @@ class TestTerrariumIntegration:
         assert worker.graph_id == gid  # joined the lead's graph
         assert worker.is_privileged is False  # tool-spawned workers are NOT privileged
         assert worker.parent_creature_id == "lead"
-        # It may grow a team of its own, one generation less for each step.
+        # It may grow a team of its own, half as large for each step.
         assert "group_add_node" in worker.agent.registry.list_tools()
-        assert json.loads(add_res.output)["generations_left"] == 2
+        assert json.loads(add_res.output)["spawn_limit"] == 16
         # The worker config names its own model, so it keeps it.
         assert worker.agent._llm_selector is None
 
@@ -646,7 +647,7 @@ class TestTerrariumIntegration:
         assert status_res.error is None
         head, members = status_res.output.split("\n\n")[:2]
         assert head == (
-            f"Group {gid}. You are lead (privileged). Spawned in your line: 1 of 20."
+            f"Group {gid}. You are lead (privileged). Creatures below you: 1."
         )
         assert members.splitlines()[0] == "## Members (2)"
         assert "- lead (you): " in members
@@ -933,6 +934,7 @@ class TestTerrariumIntegration:
 
         # 7b. the spawned worker leads its own team: its spawns, their
         # channels and nothing else. Its limits come down the line.
+        await engine.set_spawn_budget("lead", first=2, ratio=0.5)
         worker_ctx = _ctx_for(service, worker_id)
         team = {}
         for name, spawner in (("scout", worker_id), ("runner", "scout")):
@@ -942,7 +944,7 @@ class TestTerrariumIntegration:
             )
             assert made.error is None, made.error
             team[name] = json.loads(made.output)["creature_id"]
-        assert [engine.get_creature(team[n]).generations for n in team] == [1, 0]
+        assert [spawn_limit(engine.get_creature(c)) for c in team.values()] == [1, 0]
         runner_tools = engine.get_creature(team["runner"]).agent.registry
         assert "group_add_node" not in runner_tools.list_tools()
         assert "group_status" in runner_tools.list_tools()
@@ -2470,7 +2472,7 @@ class TestTerrariumIntegration:
                 graph=root.graph_id,
                 creature_id="worker",
                 parent_creature_id="root",
-                generations=0,
+                spawn_limit=0,
             )
             wprompt = worker.agent.get_system_prompt()
             assert "send_channel" in wprompt

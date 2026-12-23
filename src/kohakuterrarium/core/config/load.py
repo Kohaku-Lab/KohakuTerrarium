@@ -387,27 +387,32 @@ def _model_overrides(data: dict[str, Any], field: str) -> dict[str, str]:
 
 
 def _spawn_config(data: dict[str, Any]) -> SpawnConfig:
-    """The ``spawn:`` block; every limit is a count or ``unlimited``."""
+    """The ``spawn:`` block, see :class:`SpawnConfig`."""
     raw = data.get("spawn")
     if raw is None:
         return SpawnConfig()
     if not isinstance(raw, dict):
         raise ConfigError("spawn must be a mapping")
-    unknown = sorted(set(raw) - {"generations", "total"})
+    unknown = sorted(set(raw) - {"first", "ratio", "limit"})
     if unknown:
         raise ConfigError(f"Unknown key in spawn: {', '.join(map(str, unknown))}")
-    return SpawnConfig(**{key: check_spawn_limit(raw[key], key) for key in raw})
+    return SpawnConfig(**{key: check_spawn_value(key, raw[key]) for key in raw})
 
 
-def check_spawn_limit(value: Any, field: str) -> int | str | None:
-    """``value`` when it is a valid spawn limit; raises :class:`ConfigError`."""
-    if value is None or value == UNLIMITED:
-        return value
-    if type(value) is int and value >= 0:
-        return value
-    raise ConfigError(
-        f"spawn.{field} must be a whole number from 0 or {UNLIMITED!r}, got {value!r}"
-    )
+def check_spawn_value(key: str, value: Any) -> int | float | str | None:
+    """``value`` when a :class:`SpawnConfig` field may hold it, else ConfigError."""
+    if value is None:
+        return None
+    if key == "ratio":
+        wanted, valid = "a number from 0 to 1", type(value) in (int, float)
+        valid = valid and 0 <= value <= 1
+    else:
+        wanted = f"a whole number from 0 or {UNLIMITED!r}"
+        valid = value == UNLIMITED or (type(value) is int and value >= 0)
+        valid = valid and key in ("first", "limit")
+    if not valid:
+        raise ConfigError(f"spawn.{key} must be {wanted}, got {value!r}")
+    return value
 
 
 def _construct_agent_config(

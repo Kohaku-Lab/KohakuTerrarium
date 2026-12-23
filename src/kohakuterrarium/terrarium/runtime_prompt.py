@@ -32,7 +32,7 @@ from kohakuterrarium.prompt.framework_hints import (
 from kohakuterrarium.terrarium.creature.naming import find_called, graph_members
 from kohakuterrarium.terrarium.events import EventKind
 from kohakuterrarium.terrarium.graph.ownership import children_of
-from kohakuterrarium.terrarium.spawn.budget import child_generations, may_spawn
+from kohakuterrarium.terrarium.spawn.budget import child_limit, spawn_limit
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -270,8 +270,9 @@ def _build_team_block(engine: "Terrarium", creature: "Creature", graph: Any) -> 
     creator = engine._creatures.get(creature.parent_creature_id or "")
     return team_block(
         privileged=creature.is_privileged,
-        may_spawn=may_spawn(creature),
-        child_generations=child_generations(creature),
+        may_spawn=spawn_limit(creature) != 0,
+        limit=spawn_limit(creature),
+        child_limit=child_limit(creature),
         creator=creator.name if creator is not None else None,
         has_team=bool(children_of(graph, creature.creature_id)),
     )

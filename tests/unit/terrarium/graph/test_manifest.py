@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.graph.manifest import (
     checkpoint_graph,
     load_manifest,
     manifest_to_dict,
+    saved_generations,
     parse_manifest,
     save_manifest,
 )
@@ -282,12 +283,12 @@ class TestGraphManifest:
             assert profile is not None
             assert profile_to_identifier(profile) == selector
 
-    def test_round_trip_keeps_owners_generations_and_the_cap(self):
+    def test_round_trip_keeps_owners_places_and_the_cap(self):
         raw = _raw_manifest(
             creatures=[
-                _creature_row() | {"generations": 1},
+                _creature_row() | {"generation": 1},
                 _creature_row("creature_b", "bob", parent_creature_id="creature_a")
-                | {"generations": "unlimited"},
+                | {"generation": 3},
             ],
             channels=[
                 {"name": "tasks", "description": "", "creator": "creature_b"},
@@ -298,7 +299,7 @@ class TestGraphManifest:
         )
         out = manifest_to_dict(parse_manifest(raw))
         assert out["max_creatures"] == 7
-        assert [c["generations"] for c in out["creatures"]] == [1, "unlimited"]
+        assert [c["generation"] for c in out["creatures"]] == [1, 3]
         by_name = {
             c["name"]: {key: c[key] for key in c if key != "name"}
             for c in out["channels"]
@@ -315,6 +316,36 @@ class TestGraphManifest:
             "secret": (None, True),
         }
 
+    def test_places_are_counted_from_the_creators_where_none_is_recorded(self):
+        def row(cid, parent=None, **more):
+            made = _creature_row(cid, cid, parent_creature_id=parent)
+            return made | {"is_privileged": False} | more
+
+        manifest = parse_manifest(
+            _raw_manifest(
+                creatures=[
+                    # As main saved it for a while, with the child before its creator.
+                    row("leaf", "mid", generations=0),
+                    row("mid", "top", generations="unlimited"),
+                    row("top", is_privileged=True),
+                    row("member"),
+                    row("kept", "top", generation=4),
+                    row("under", "kept"),
+                ],
+                channels=[],
+                listen=[],
+                send=[],
+            )
+        )
+        assert saved_generations(manifest.creatures) == {
+            "leaf": 2,
+            "mid": 1,
+            "top": 0,
+            "member": 1,
+            "kept": 4,
+            "under": 5,
+        }
+
     def test_a_session_without_the_new_records_loads(self):
         manifest = parse_manifest(
             _raw_manifest(
@@ -325,7 +356,7 @@ class TestGraphManifest:
             )
         )
         assert manifest.max_creatures == 0
-        assert manifest.creatures[0].generations is None
+        assert manifest.creatures[0].generation is None
         assert {c.name: (c.creator, c.closed) for c in manifest.channels} == {
             "tasks": (None, False),
             "alice": (None, True),
@@ -335,8 +366,8 @@ class TestGraphManifest:
         ("overrides", "message"),
         [
             ({"max_creatures": -1}, "max_creatures"),
-            ({"creatures": [_creature_row() | {"generations": -1}]}, "generations"),
-            ({"creatures": [_creature_row() | {"generations": "lots"}]}, "generations"),
+            ({"creatures": [_creature_row() | {"generation": -1}]}, "generation"),
+            ({"creatures": [_creature_row() | {"generation": "lots"}]}, "generation"),
             (
                 {"channels": [{"name": "tasks", "description": "", "creator": "x"}]},
                 "channels.creator",

@@ -114,7 +114,7 @@ def _origin(shell: "KtuiShell", team: Team, cid: str) -> Rows:
     parent, limits = team.parents.get(cid), growth.growth(shell.entries[cid].creature)
     rows = [("created by", _maker(team, parent))]
     if limits is not None:
-        rows += growth.rows(limits, len(team.below(cid)), parent is None)
+        rows += growth.rows(limits, len(team.below(cid)))
     return rows
 
 

@@ -292,15 +292,15 @@ whole graph, except on other privileged nodes. The full rules are in
 - **`group_send`**: Message one creature directly, bypassing channels: the
   caller's creator, its own team or a privileged node.
   Args: `to` (required), `message` (required).
-- **`group_status`**: The members (status, who spawned them, generations
-  left), channels (listeners, senders, who made them, closed), output wires,
+- **`group_status`**: The members (status, who spawned them, how many
+  may live below), channels (listeners, senders, who made them, closed), output wires,
   room left to spawn, and the creatures that can be spawned.
   Args: `include_history`, `history_limit`, `include_spawnable`.
 - **`group_add_node`**: Spawn a creature as the caller's child, with an
-  optional first task. Absent when the caller has no generation left.
+  optional first task. Absent when the caller may have nobody below it.
   `group_spawn_child` in a config names the same tool.
   Args: `config_path` (required; path or `@pkg/creatures/<name>`), `name`,
-  `task`, `channels`, `generations`, `llm`, `pwd`.
+  `task`, `channels`, `spawn_limit`, `llm`, `pwd`.
 - **`group_remove_node`**: Remove a creature. Its children and channels go to
   its creator unless `subtree` is true. A change that cuts the graph in two is
   left to privileged nodes; it then

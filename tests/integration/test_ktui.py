@@ -50,7 +50,7 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.terrarium.spawn.budget import spawn_limits
+from kohakuterrarium.terrarium.spawn.budget import spawn_limit
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 
@@ -1316,13 +1316,12 @@ class TestKtuiWorkflow:
             await says("t stop", "● other")
             assert other.is_running
             # how far its team may grow, and a channel: changed in a form in the picture's place
-            await says("created by", "you or the recipe", "may spawn")
+            await says("created by", "you or the recipe", "below it")
             app.inject({"key": "e"})
-            await says("What other may spawn", "Generations", "Save")
+            await says("What other may spawn", "First generation", "Save")
             app.inject({"key": "right"}, *[{"key": "tab"}] * 2, {"key": "enter"})
             await says("other: limits changed")
-            await says("new ones", "3 generations")
-            assert spawn_limits(other)["child_generations"] == 3
+            await says("new ones", "at most 32 below each")
             app.inject({"key": "down"}, {"key": "left"}, {"key": "left"})
             await says("x remove   e edit", "# review")
             app.inject({"key": "e"})
@@ -1338,8 +1337,9 @@ class TestKtuiWorkflow:
                 kid, graph=helper.graph_id, parent_creature_id="other"
             )
             await _until(lambda: "kid" in shell.entries, "the child")
+            assert spawn_limit(engine.get_creature("kid")) == 32
             app.inject({"key": "right"}, {"key": "right"}, {"key": "up"})
-            await says("1 alive, at most 20")
+            await says("1 alive, no limit")
             app.inject({"key": "x"})
             await says("do not remove other", "remove everything below it too (1)")
             app.inject({"key": "enter"})
@@ -1679,9 +1679,9 @@ class TestKtuiWorkflow:
         )
         ops = engine.get_graph(session_id).channels["ops"]
         assert (ops.description, ops.closed, ops.creator) == ("on call", True, None)
-        await engine.set_spawn_budget(cid, generations=1, total="unlimited")
-        assert growth(engine.get_creature(cid)) == Growth(True, 1, None)
-        await _until(lambda: "1 generation" in screen(), "the limits on the page")
+        await engine.set_spawn_budget(cid, first=5, ratio=0.25)
+        assert growth(engine.get_creature(cid)) == Growth(True, None, 5, 5, 0.25)
+        await _until(lambda: "at most 5 below each" in screen(), "the limits there")
         app.inject({"key": "u"})
         await _until(lambda: "ops" not in wired()[0], "undone in the server")
         app.inject({"key": "alt+1"})

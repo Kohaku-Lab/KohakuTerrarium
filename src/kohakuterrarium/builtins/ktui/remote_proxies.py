@@ -352,9 +352,8 @@ class RemoteCreature:
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
         self.parent_creature_id = info.get("parent_creature_id")
-        # what it may still spawn; None from a server that does not say
-        keys = ("generations_left", "spawn")
-        self.growth = {k: info[k] for k in keys} if info.get("spawn") else None
+        # how many may live below it; None from a server that does not say
+        self.growth = info.get("spawn")
 
 
 class RemoteEngine:
@@ -461,7 +460,7 @@ class RemoteEngine:
         await self.session.delete(f"{path}?subtree=true" if subtree else path)
         await self.session.refresh_creatures()
 
-    async def set_spawn_budget(self, cid: str, **limits: int | str) -> None:
+    async def set_spawn_budget(self, cid: str, **limits: int | float | str) -> None:
         await self.session.put(
             f"/api/sessions/active/{self.session.session_id}/creatures/{cid}/spawn",
             limits,

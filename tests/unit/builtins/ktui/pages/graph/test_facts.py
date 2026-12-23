@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.facts import (
     session,
 )
 from kohakuterrarium.builtins.ktui.pages.graph.team import Spot, read
+from kohakuterrarium.core.config.types import SpawnConfig
 from kohakuterrarium.terrarium.graph.topology import ChannelInfo
 from tests.unit.builtins.ktui.pages.graph.shell import entry, shell
 
@@ -69,7 +70,7 @@ def test_a_cell_is_told_as_its_channel_and_its_creature(here):
 def test_who_created_it_and_how_far_its_team_may_grow(here):
     channels = here.engine.graph.channels
     channels["review"] = ChannelInfo("review", creator="coder", closed=True)
-    here.entries["kid"].creature.generations = 0
+    here.entries["kid"].creature.spawn = SpawnConfig(limit=0)
     team = read(here)
 
     def told(spot):
@@ -79,12 +80,14 @@ def test_who_created_it_and_how_far_its_team_may_grow(here):
     assert review["created by"] == "coder" and "privileged" in review["closed"]
     assert "closed" not in told(Spot("channel:tasks"))
     assert told(Spot(None, "coder"))["created by"] == "you or the recipe"
-    assert told(Spot(None, "coder"))["below it"] == "1 alive, at most 20"
+    assert told(Spot(None, "coder"))["below it"] == "1 alive, at most 16"
+    here.entries["coder"].creature.spawn = SpawnConfig(limit=1)
+    assert told(Spot(None, "coder"))["below it"] == "1 alive, at most 1: full"
     assert told(Spot(None, "kid"))["created by"] == "coder"
-    assert told(Spot(None, "kid"))["may spawn"] == "nobody"
-    assert "below it" not in told(Spot(None, "kid"))
+    assert told(Spot(None, "kid"))["below it"] == "0 alive, at most 0"
     lead = told(Spot(None, "lead"))
-    assert (lead["may spawn"], lead["new ones"]) == ("anybody", "2 generations")
+    assert lead["below it"] == "0 alive, no limit"
+    assert lead["new ones"] == "at most 16 below each"
     assert "new ones" not in told(Spot(None, "coder"))
     assert "created by: coder" in brief(here, team, Spot(None, "kid"))[-1]
 

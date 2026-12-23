@@ -57,7 +57,7 @@ just the convention.
 | Tool | Ordinary creature | Privileged node |
 |---|---|---|
 | `group_status` | sees the whole group; reads the messages of channels it is on | same, all messages |
-| `group_add_node` | while a generation is left | always, within the total |
+| `group_add_node` | while its limit has room | always |
 | `group_remove_node`, `group_control_node` | the creatures below it | every creature that is not privileged |
 | `group_channel` | see below | every channel |
 | `group_wire` | from its own team, to its own team, its creator or a privileged node | any |
@@ -81,23 +81,30 @@ user manage them.
 
 ## How far a team may grow
 
-Two limits hold for every spawn, set by `spawn:` in the creature's
-[config](../../reference/configuration.md#spawn-limits):
+A limit is the number of living creatures that may be below a creature at the
+same time. Everything below counts: its children and what they spawned. A
+child's team is therefore always part of its creator's team, and removing any
+of them makes room.
 
-- **`generations`** (default 2). A child of a privileged node starts with this
-  many generations below it, its child has one less, and so on. At 0 a
-  creature has no `group_add_node`.
-- **`total`** (default 20). As many creatures may live at the same time below
-  the topmost creature of a line. Removing one makes room.
+- A privileged node has no limit.
+- The creatures it spawns are the first generation and may have **16** below
+  them. Each further generation gets half: 8, 4, 2, 1. The sixth gets 0 and has
+  no `group_add_node`.
 
-Both take a number or `unlimited`. A child's own config, and the
-`generations` argument of `group_add_node`, only make it stricter. The user
-changes the limits of a running creature in the web UI or with
-`Terrarium.set_spawn_budget(...)`. A recipe's `max_creatures` caps the whole
-graph in addition.
+`first` (16) and `ratio` (0.5) are yours to set: for the whole KT in Settings,
+for one line in the config of its topmost creature
+([`spawn:`](../../reference/configuration.md#spawn-limits)), and for a running
+line on that creature in the graph. `first` may be `unlimited`; a `ratio` of 1
+means no decrease. A single creature can get a number of its own, `limit`.
 
-Creator, generations, channel owner, closed state and `max_creatures` are
-saved with the session and survive resume, merge and split.
+A creature that is full is told so when it spawns another one, and may ask its
+creator or you for more. The graph marks it with a button that doubles its
+number. A child's own config, and the `spawn_limit` argument of
+`group_add_node`, only lower what it would get. A recipe's `max_creatures` caps
+the whole graph in addition.
+
+Creator, generation, limits, channel owner, closed state and `max_creatures`
+are saved with the session and survive resume, merge and split.
 
 ## How we define it
 
@@ -164,8 +171,8 @@ the creature that spawned the new one.
   below whom comes from `terrarium/graph/ownership.py`, the spawn limits from
   `terrarium/spawn/budget.py`.
 - **Tool registration:** `terrarium/tools/group.py:sync_group_tools` gives
-  every creature the group tools and takes `group_add_node` away when no
-  generation is left.
+  every creature the group tools and takes `group_add_node` away from one
+  whose limit is 0.
 - **Recipe `root:`:** the recipe loader calls `assign_root_to` after
   the node is built. `terrarium/root.py:assign_root_to` ensures the
   `report_to_root` channel exists, wires every other creature in the

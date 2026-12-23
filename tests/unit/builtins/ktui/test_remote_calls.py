@@ -61,24 +61,24 @@ async def test_the_team_edits_reach_the_routes_of_the_server():
     engine = RemoteEngine(session)
     await engine.remove_creature("c")
     await engine.remove_creature("c", subtree=True)
-    await engine.set_spawn_budget("c", generations=0, total="unlimited")
+    await engine.set_spawn_budget("c", first="unlimited", ratio=0.25)
     await engine.update_channel("s1", "a b", closed=True)
     active, topology = "/api/sessions/active/s1", "/api/sessions/topology/s1"
     assert session.calls[::2] == [
         (f"{active}/creatures/c", None),
         (f"{active}/creatures/c?subtree=true", None),
-        (f"{active}/creatures/c/spawn", {"generations": 0, "total": "unlimited"}),
+        (f"{active}/creatures/c/spawn", {"first": "unlimited", "ratio": 0.25}),
         (f"{topology}/channels/a%20b", {"closed": True}),
     ]
     assert set(session.calls[1::2]) == {"read again"}
 
 
 def test_a_creature_in_a_server_says_what_it_may_spawn():
-    told = {"child_generations": 2, "total": None}
-    info = {"creature_id": "c", "generations_left": 1, "spawn": told}
+    told = {"limit": 8, "child_limit": 4, "first": 16, "ratio": 0.5, "generation": 2}
+    info = {"creature_id": "c", "spawn": told}
     creature = RemoteCreature(_Session(), info)
-    assert growth(creature) == Growth(False, 1, None)
-    creature.update({"is_privileged": True, **info})
-    assert growth(creature) == Growth(True, 2, None)
+    assert growth(creature) == Growth(False, 8, 4, 16, 0.5)
+    creature.update({**info, "spawn": {"child_generations": 1, "total": 20}})
+    assert growth(creature) is None, "limits of another kind"
     creature.update({"creature_id": "c"})
     assert growth(creature) is None, "a server that does not say"

@@ -123,7 +123,9 @@ class _SessionsNS:
             self._studio._service, session_id, creature_id, subtree=subtree
         )
 
-    async def set_spawn_budget(self, creature_id: str, **limits: int | str) -> None:
+    async def set_spawn_budget(
+        self, creature_id: str, **limits: int | float | str
+    ) -> None:
         await self._studio._service.set_spawn_budget(creature_id, **limits)
 
     async def update_channel(
