@@ -28,7 +28,7 @@ UNASKED = (
     "notebook_read",
     "read",
     "scratchpad",
-    "search_memory",
+    "search_history",
     "send_channel",
     "send_message",
     "show_app",
