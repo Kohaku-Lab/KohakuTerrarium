@@ -20,9 +20,11 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
     OutputConfigItem,
+    SpawnConfig,
     SubAgentConfigItem,
     ToolConfigItem,
     TriggerConfig,
+    UNLIMITED,
 )
 from kohakuterrarium.core.config.resolve import (
     resolve_mcp_tool_listing,
@@ -384,6 +386,30 @@ def _model_overrides(data: dict[str, Any], field: str) -> dict[str, str]:
     return result
 
 
+def _spawn_config(data: dict[str, Any]) -> SpawnConfig:
+    """The ``spawn:`` block; every limit is a count or ``unlimited``."""
+    raw = data.get("spawn")
+    if raw is None:
+        return SpawnConfig()
+    if not isinstance(raw, dict):
+        raise ConfigError("spawn must be a mapping")
+    unknown = sorted(set(raw) - {"generations", "total"})
+    if unknown:
+        raise ConfigError(f"Unknown key in spawn: {', '.join(map(str, unknown))}")
+    return SpawnConfig(**{key: check_spawn_limit(raw[key], key) for key in raw})
+
+
+def check_spawn_limit(value: Any, field: str) -> int | str | None:
+    """``value`` when it is a valid spawn limit; raises :class:`ConfigError`."""
+    if value is None or value == UNLIMITED:
+        return value
+    if type(value) is int and value >= 0:
+        return value
+    raise ConfigError(
+        f"spawn.{field} must be a whole number from 0 or {UNLIMITED!r}, got {value!r}"
+    )
+
+
 def _construct_agent_config(
     config_data: dict[str, Any], agent_path: Path
 ) -> AgentConfig:
@@ -394,6 +420,7 @@ def _construct_agent_config(
         name=config_data.get("name", agent_path.name),
         subagent_models=_model_overrides(config_data, "subagent_models"),
         child_models=_model_overrides(config_data, "child_models"),
+        spawn=_spawn_config(config_data),
         version=config_data.get("version", "1.0"),
         # ``llm:`` is the canonical YAML key; ``llm_profile:`` (the
         # dataclass field name) is accepted as an alias so writing the

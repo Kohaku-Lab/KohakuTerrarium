@@ -160,7 +160,7 @@ Creature 建立一条频道（名称就是它自己的名字，方便其他成�
 - **明确分工的专家团队**。 两只 `swe` Creature透过 `tasks` / `review` / `feedback` 频道拓扑协作，而 reviewer 角色则由 prompt 驱动。
 - **面向用户的特权节点**。 见 [privileged-node](privileged-node.md)。它让用户只和一只 Agent 对话，再由那只 Agent 去编排整个团队。
 - **透过输出接线建立确定性的 pipeline 边**。 在Creature配置里宣告它的回合结束输出要自动流向下一阶段，不需要依赖 LLM 记得调用 `send_message`。
-- **热插拔专家**。 不需重启，就能在会话中途加入新 Creature；现有频道会直接接上。可以透过命令式 API（`Terrarium.add_creature`、`connect`、`disconnect`）使用，也可以由图中的特权节点透过[组工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
+- **热插拔专家**。 不需重启，就能在会话中途加入新 Creature；现有频道会直接接上。可以透过命令式 API（`Terrarium.add_creature`、`connect`、`disconnect`）使用，也可以由图中的 Creature 透过[组工具](../glossary.md#group-tools--组工具)（`group_add_node`、`group_channel`、`group_wire`、…）呼叫。
 - **非破坏式监控**。 用 `EventFilter` 订阅引擎事件流：频道讯息会和拓扑、生命周期、工具事件一起流过来，而不会与任何 consumer 竞争。
 
 ## 与频道并存的输出接线

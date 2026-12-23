@@ -42,6 +42,15 @@ def _is_hidden_under_mobile_profile(name: str) -> bool:
     return is_mobile_profile() and name in _MOBILE_HIDDEN_TOOLS
 
 
+# Names of merged tools that configs and saved sessions may still say.
+_TOOL_ALIASES: dict[str, str] = {"group_spawn_child": "group_add_node"}
+
+
+def canonical_tool_name(name: str) -> str:
+    """The name a built-in tool goes by now."""
+    return _TOOL_ALIASES.get(name, name)
+
+
 # Global registry of built-in tool classes, populated by @register_builtin
 _BUILTIN_TOOLS: dict[str, type["BaseTool"]] = {}
 
@@ -113,6 +122,7 @@ def _load_default_tool(name: str) -> None:
 
 
 def _lookup_tool(name: str) -> type["BaseTool"] | None:
+    name = canonical_tool_name(name)
     tool_cls = _BUILTIN_TOOLS.get(name)
     if tool_cls is None:
         _load_default_tool(name)

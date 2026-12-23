@@ -51,7 +51,7 @@ Positional：
 | `--no-session` | flag | （无） | 完全不做持久化。 |
 | `--llm` | str | （无） | 覆盖 LLM profile，recipe 的每只 Creature 都适用 (例如 `codex/gpt-6-sol`、`anthropic/claude-opus-4.7`)。可以带 variation 选择器，见 [配置参考](configuration.md#variation-选择器)。 |
 | `--mode` | `cli\|plain\|tui\|ktui\|none` | 配置的 I/O | `cli`：在滚动区里的 rich CLI。`tui`：全屏 TUI，recipe 的每只 Creature 与每条频道各有一个标签页。`ktui`：`kt ui` 的前端。不给这个旗标或给 `none` 时不挂任何界面，由 Creature 自己配置的输入与输出驱动，bot 与监听器需要这样。recipe 里的 Creature 同样使用自己配置的输入，读终端的输入除外。不给旗标、在终端里、且没有任何成员带触发器、启动提示或这样的输入时，由 root（或第一只 Creature）接收输入的文字，除非它自己的 `input` 不是终端类；要看整个团队就给模式。`none` 从不读终端。在终端里，`/exit` 或输入结束会结束运行。`plain` 尚未提供，行为同不给旗标，并打印警告。 |
-| `--add` | 路径或套件参照 | （无） | 在同一个图里多生成一只非特权 Creature。可重复。 |
+| `--add` | 路径或套件参照 | （无） | 在同一个图里多加一只 Creature；和用户加入的其他 Creature 一样是特权。可重复。 |
 | `--channel` | str | （无） | 创建共享频道，图里每只 Creature 都监听也都能发送。可重复。 |
 | `--task` | str | （无） | 让一个 creature 处理这段输入，工作完成后退出。见下文。 |
 | `--task-file` | path | （无） | 同 `--task`，从文件读取输入（`-` = stdin）。 |

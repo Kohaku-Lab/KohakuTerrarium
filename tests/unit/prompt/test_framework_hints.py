@@ -19,6 +19,7 @@ from kohakuterrarium.prompt.framework_hints import (
     canonical_keys,
     execution_model,
     get_framework_hint,
+    team_block,
     is_default_hint,
     merge_overrides,
 )
@@ -105,11 +106,6 @@ class TestTemplatePlaceholders:
         for slot in ("{format_example}", "{examples}", "{info_example}"):
             assert slot in template
 
-    def test_group_growth_carries_the_population_slot(self):
-        # The cap is read live from the engine; hard-coding it in prose would
-        # state a limit the engine may not be enforcing.
-        assert "{population}" in get_framework_hint(HINT_GROUP_GROWTH)
-
     def test_subagent_isolation_is_stated_here_not_per_schema(self):
         block = get_framework_hint(HINT_EXECUTION_MODEL)
         assert "context-isolated" in block
@@ -175,3 +171,35 @@ class TestExecutionModelParts:
             "native", subagents=True, background_tools=True, background_subagents=False
         )
         assert "the same way" not in out and "start in the background" in out
+
+
+class TestTeamBlock:
+    def _block(self, **over):
+        facts = {
+            "privileged": False,
+            "may_spawn": True,
+            "child_generations": 1,
+            "creator": None,
+            "has_team": False,
+        }
+        return team_block(**{**facts, **over})
+
+    def test_spawning_is_told_only_to_a_creature_that_may(self):
+        assert "Spawn a creature" in self._block()
+        assert "Spawn a creature" not in self._block(may_spawn=False)
+
+    def test_one_that_may_not_spawn_keeps_the_team_it_has(self):
+        assert "are your team" in self._block(may_spawn=False, has_team=True)
+        assert "are your team" not in self._block(may_spawn=False)
+
+    def test_the_generations_of_children(self):
+        assert "for 1 more generation." in self._block()
+        assert "for 3 more generations." in self._block(child_generations=3)
+        assert "cannot spawn" in self._block(child_generations=0)
+        assert "generation" not in self._block(child_generations=None)
+
+    def test_only_a_privileged_one_is_told_that_it_is(self):
+        text = self._block(privileged=True)
+        assert "every creature and channel of the group" in text
+        assert "not yours to change" not in text
+        assert "You are privileged" not in self._block()

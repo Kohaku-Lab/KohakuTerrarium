@@ -6,6 +6,7 @@ is refused by the executor when called anyway, and is saved with the session.
 
 from typing import Any
 
+from kohakuterrarium.builtins.tool_catalog import canonical_tool_name
 from kohakuterrarium.core.agent.history.selection import persist_tool_selection
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
@@ -107,7 +108,7 @@ class AgentToolEnablementMixin:
     def restore_disabled_tools(self, names: list[str]) -> None:
         """Replace the turned-off set with saved names, registered or not."""
         registry = self.registry
-        wanted = set(names)
+        wanted = set(map(canonical_tool_name, names))
         for name in registry.disabled_tools - wanted:
             registry.set_tool_enabled(name, True)
         for name in wanted:

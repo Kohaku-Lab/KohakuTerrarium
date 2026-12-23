@@ -1,6 +1,6 @@
 ---
 title: 特權節點
-summary: 圖中已註冊群組工具的生物；`root:` 配方關鍵字會把一個節點提升為該狀態。
+summary: 可以變更整張圖的生物；其他生物只能變更自己底下的團隊。
 tags:
   - concepts
   - multi-agent
@@ -12,25 +12,27 @@ tags:
 
 ## 它是什麼
 
-**特權節點**（privileged node）是位於[圖](../glossary.md#graph--圖)中的一隻
-生物，被授予了變更所屬圖所需的[群組工具](../glossary.md#group-tools--群組工具)：
-生成或移除其他生物、繪製或刪除頻道、啟動或停止成員、查詢圖的狀態。從
-結構上說，它就只是另一隻生物：同樣的設定、同樣的模組、同樣的生命週
-期。讓它「特權」的，是執行期的旗標（`creature.is_privileged = True`）
-以及引擎在提升時一併執行的工具註冊。
+[圖](../glossary.md#graph--圖)中的每一隻生物都有
+[群組工具](../glossary.md#group-tools--群組工具)，並帶領圖中自己底下的那一塊：
+它生成的生物，以及它們再生成的生物。**特權節點**（privileged node）帶領整張圖：
+不論是誰建立的，它都可以變更圖中的每一隻生物與每一條頻道，唯獨另一個特權節點
+例外，只有使用者能移除、停止、暫停或強制終止特權節點。
 
-`terrarium` 配方裡的 `root:` 是把一個節點標記為特權的其中一種方式。配
-方也可以在成員上 inline 標記特權；引擎 API 接受在建立生物時傳入
-`privileged=True`。透過工具生成的工人生物（經由 `group_add_node`）預設
-**不是** 特權：工人沒有被顯式提權前不能再分叉同儕。
+從結構上說，它就只是另一隻生物：同樣的設定、同樣的模組、同樣的生命週期。
+差別只在一個執行期旗標 `creature.is_privileged`。
+
+- **使用者**加入的生物是特權：從網頁、CLI、API，或在程式中呼叫
+  `Terrarium.add_creature(...)`。
+- **由另一隻生物**生成的不是，而且有[生成額度](#團隊可以長多大)。
+- **配方**自己寫明：`root:` 節點與標記 `privileged: true` 的成員是特權，其他成員
+  是帶預設額度的一般生物。
 
 ## 為什麼它存在
 
 兩個需求共享同一個答案：
 
 1. **能夠編輯自己的圖。** 多代理工作經常在執行中才發現真正需要的團隊
-   形狀。某個節點必須被允許呼叫 `group_add_node`、`group_channel` 等
-   工具。這個旗標就是用來標識「哪一個」。
+   形狀。每隻生物塑造自己的那一塊；這個旗標標識哪些生物可以重塑整體。
 2. **面向使用者的介面。** 當人類在與圖互動時，需要一個單一的對話對
    口。那個節點通常也想要同樣的權力（看到正在發生什麼、生成助手、
    重新接線頻道），所以面向使用者的節點和特權節點常常是同一隻。
@@ -39,6 +41,47 @@ tags:
 標準的「面向使用者 root」接線（一條 `report_to_root` 頻道供所有人回
 報、root 監聽圖中其他每一條頻道）。底層機制就是特權旗標加上接線；
 「root」只是慣例。
+
+## 誰可以做什麼
+
+「自己的團隊」指該生物本身與它底下的全部生物。
+
+| 工具 | 一般生物 | 特權節點 |
+|---|---|---|
+| `group_status` | 看得到整個群組；只讀得到自己所在頻道的訊息 | 相同，且讀得到全部訊息 |
+| `group_add_node` | 還有剩餘代數時 | 一律可以，不超過總數 |
+| `group_remove_node`、`group_start_node`、`group_stop_node`、`group_pause_node`、`group_resume_node`、`group_kill_node` | 自己底下的生物 | 每一隻非特權的生物 |
+| `group_channel` | 見下 | 每一條頻道 |
+| `group_wire` | 從自己的團隊，到自己的團隊、自己的創建者或特權節點 | 任意 |
+| `group_send` | 給自己的創建者、自己的團隊或特權節點 | 任意 |
+
+沒有生物能對自己使用這些工具；會把圖切成兩半的變更，只有特權節點或使用者可以做。
+
+**頻道。** 頻道預設是開放的。任何生物都能帶自己的團隊加入開放頻道；關閉的頻道只有
+創建者那一方與特權節點能加入成員。生物可以變更、關閉或刪除自己團隊建立的頻道，
+或只有自己團隊在用的頻道。自己團隊建立的頻道裡有外人時，可以把他們移出，或直接
+刪除頻道，他們會收到通知。它不能把外人拉進頻道。配方中每隻生物都有的收件頻道
+屬於那隻生物，並且是關閉的。
+
+**移除。** 被移除生物的孩子與頻道交給它的創建者。`subtree: true` 會把它底下的全部
+一起移除。上面沒有創建者時，它們不屬於任何生物，由特權節點與使用者管理。
+
+## 團隊可以長多大
+
+每次生成都受兩個上限約束，由生物[設定](../../reference/configuration.md#生成上限)中的
+`spawn:` 決定：
+
+- **`generations`**（預設 2）。特權節點的孩子底下可以再長這麼多代，它的孩子少一代，
+  依此類推。到 0 時該生物沒有 `group_add_node`。
+- **`total`**（預設 20）。一條線最上面那隻生物底下，同時最多有這麼多隻活著的生物。
+  移除一隻就空出一個位置。
+
+兩者都接受數字或 `unlimited`。孩子自己的設定與 `group_add_node` 的 `generations`
+參數只能更嚴格。使用者可以在網頁或用 `Terrarium.set_spawn_budget(...)` 變更執行中
+生物的上限。配方的 `max_creatures` 另外限制整張圖。
+
+創建者、剩餘代數、頻道擁有者、關閉狀態與 `max_creatures` 都隨 session 保存，
+恢復、合併與分裂後仍然有效。
 
 ## 我們怎麼定義它
 
@@ -58,9 +101,9 @@ terrarium:
 ```
 
 配方載入器會建立該節點、把它標記為特權、開啟（或重用）一條
-`report_to_root` 頻道、把圖中其他每一隻生物都接線為可送往該頻道、讓該
-節點監聽圖中其他每一條頻道，並強制註冊群組工具。它同時被掛載為面向使
-用者的介面（TUI / CLI / 網頁 tab）。
+`report_to_root` 頻道、把圖中其他每一隻生物都接線為可送往該頻道，並讓該
+節點監聽圖中其他每一條頻道。它同時被掛載為面向使用者的介面（TUI / CLI /
+網頁 tab）。對群組工具來說，它和其他特權節點沒有分別。
 
 ### 2. 在配方成員上 inline `privileged: true`
 
@@ -76,54 +119,50 @@ terrarium:
 適用於「我要一個不是面向使用者的特權成員」：例如，旁邊坐著幾位工人
 的特權「主管」節點，獨立於另一個面向使用者的 root。
 
-### 3. 程式化提權
+### 3. 自己加入生物
 
 ```python
 async with Terrarium() as engine:
-    sup = await engine.add_creature(
-        "@kt-biome/creatures/general",
-        is_privileged=True,
-    )
-    # sup 立即擁有群組工具
+    sup = await engine.add_creature("@kt-biome/creatures/general")
+    assert sup.is_privileged
 
-# 或者，要套上完整的 root 風格接線（report_to_root + 全監聽）：
-from kohakuterrarium.terrarium.root import assign_root_to
-assign_root_to(engine, sup)
+    # 像配方成員一樣的一般生物：
+    worker = await engine.add_creature(
+        "@kt-biome/creatures/swe", graph=sup.graph_id, is_privileged=False
+    )
+
+    # root 風格的接線（report_to_root + 監聽每一條頻道）：
+    await engine.assign_root(sup)
 ```
 
-`engine.add_creature(..., is_privileged=True)` 是最小提權：旗標被設
-上、`force_register_privileged_tools` 被執行。`assign_root_to(engine,
-creature)` 是完整的 root 風格輔助：特權 + `report_to_root` 頻道 + 全
-監聽接線。
+不寫 `is_privileged` 就是特權，除非 `parent_creature_id` 指明了生成它的生物。
 
 ## 我們怎麼實作它
 
 - **特權旗標：** `Creature.is_privileged`：這是生物 handle 的執行期
   屬性，與底層 agent 設定無關。
-- **工具註冊：** `terrarium/tools/group.py` 暴露
-  `force_register_basic_tools`（每隻生物都有）與
-  `force_register_privileged_tools`（僅在特權節點上）。特權工具表面是
-  `group_add_node`、`group_remove_node`、`group_start_node`、
-  `group_stop_node`、`group_channel`、`group_wire`、`group_status`。
+- **規則：** 每個群組工具都問 `terrarium/tools/permission.py`；誰在誰底下來自
+  `terrarium/graph/ownership.py`，生成上限來自 `terrarium/spawn/budget.py`。
+- **工具註冊：** `terrarium/tools/group.py:sync_group_tools` 給每隻生物群組工具，
+  沒有剩餘代數時收回 `group_add_node`。
 - **配方 `root:`：** 配方載入器在節點建立後呼叫 `assign_root_to`。
   `terrarium/root.py:assign_root_to` 會確保 `report_to_root` 頻道存
   在、把圖中其他每一隻生物接線為可送往該頻道、讓特權節點監聽每一條已
-  存在的頻道、把它標記為特權，並註冊特權工具表面。
-- **拓樸刷新：** 執行期提示詞訂閱器會監聽 `TOPOLOGY_CHANGED` 事件，並
-  為每一隻受影響的生物重新產生「圖感知」區塊，因此特權節點的提示詞
-  永遠反映當前的生物、頻道與接線。
+  存在的頻道，並把它標記為特權。
+- **拓樸刷新：** 執行期提示詞訂閱器會監聽 `TOPOLOGY_CHANGED` 事件，並為每一隻
+  受影響的生物重新產生「圖感知」區塊：它的頻道與接線、它帶領誰的團隊、那個團隊
+  還能長多大。成員清單由 `group_status` 列出。
 
 ## 因此你可以做什麼
 
 - **面向使用者的指揮者。** 使用者對特權節點說：「叫 SWE 修 auth
   bug，再叫 reviewer 批准。」節點透過頻道送訊息，並監看
   `report_to_root` 得知完成情況。
-- **動態團隊建構。** 特權節點呼叫 `group_add_node` 生成專家、
+- **動態團隊建構。** 生物呼叫 `group_add_node` 生成專家、
   `group_channel` 宣告頻道、`group_wire` 加入輸出接線、
   `group_remove_node` / `group_stop_node` 收掉成員。
-- **跨圖重接線。** `group_channel` 若指向呼叫者圖之外的目標，會經過
-  `Terrarium.connect` 路由：兩個圖（與它們的 session store）會合
-  併，呼叫者就能接管原本獨立的生物。
+- **團隊裡的團隊。** 主管生成專家，專家再生成自己的助手並為他們建立關閉的頻道。
+  主管仍然可以停止、重新接線或移除其中任何一隻；旁邊的團隊不行。
 - **每個圖可以有多個特權節點。** 沒有規定只能有一個。一個圖可以同時有
   面向使用者的 root 和特權主管，或多位主管分攤團隊。
 - **可觀測性的樞紐。** root 風格的特權節點會自動監聽每一條頻道並接收
@@ -132,9 +171,8 @@ creature)` 是完整的 root 風格輔助：特權 + `report_to_root` 頻道 + �
 
 ## 不要被它框住
 
-完全沒有特權節點的圖也合理，像是無頭 pipeline、cron 驅動的協調、批
-次作業。特權只是為了執行期編輯而設的便利；如果你的團隊形狀由配方固定
-下來，可能根本用不到它。
+完全沒有特權節點的圖也合理，像是無頭 pipeline、cron 驅動的協調、批次作業。
+其中的成員一樣可以長出並管理自己的團隊。
 
 ## 另見
 
@@ -142,4 +180,4 @@ creature)` 是完整的 root 風格輔助：特權 + `report_to_root` 頻道 + �
 - [動態圖](dynamic-graph.md)：群組工具如何變更拓樸、引擎如何反應。
 - [多代理概覽](README.md)：特權節點在整個模型中的位置。
 - [reference/builtins.md：group_* 工具](../../reference/builtins.md)：
-  特權工具表面。
+  每個工具的參數。

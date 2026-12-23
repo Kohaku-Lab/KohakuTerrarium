@@ -51,7 +51,8 @@ from kohakuterrarium.terrarium.drive.requests import (
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
-from kohakuterrarium.terrarium.tools.lifecycle import GroupSpawnChildTool
+from kohakuterrarium.terrarium.tools.channel import GroupChannelTool
+from kohakuterrarium.terrarium.tools.spawn import GroupAddNodeTool
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -172,6 +173,7 @@ def _write_recipe(root: Path) -> Path:
                     {"name": "bob", "base_config": str(root / "creature_bob")},
                 ],
                 "channels": {},
+                "max_creatures": 9,
             }
         ),
         encoding="utf-8",
@@ -273,19 +275,24 @@ class TestRuntimeTopologyResume:
         )
         worker_pwd = tmp_path / ".worktrees" / "worker"
         worker_pwd.mkdir(parents=True)
-        result = await GroupSpawnChildTool()._execute(
-            {
-                "config_ref": str(child_path),
-                "name": "inherited-worker",
-                "pwd": str(worker_pwd),
-            },
-            context=ToolContext(
-                agent_name=parent.name,
-                session=parent.agent.session,
+
+        def ctx_of(creature):
+            return ToolContext(
+                agent_name=creature.name,
+                session=creature.agent.session,
                 working_dir=str(tmp_path),
                 environment=engine1.environment(gid),
-                creature_id=parent.creature_id,
-            ),
+                creature_id=creature.creature_id,
+            )
+
+        result = await GroupAddNodeTool()._execute(
+            {
+                "config_path": str(child_path),
+                "name": "inherited-worker",
+                "pwd": str(worker_pwd),
+                "generations": 1,
+            },
+            context=ctx_of(parent),
         )
         assert result.error is None, result.error
         child_id = json.loads(result.output)["creature_id"]
@@ -295,6 +302,28 @@ class TestRuntimeTopologyResume:
         assert child.agent.compact_manager.config.max_tokens == 400000
         assert not child.is_privileged
         assert store.state.get("inherited-worker:model_selection") is None
+
+        # The child makes a closed channel; both of its limits are lowered.
+        made = await GroupChannelTool()._execute(
+            {"action": "create", "channel": "team-room", "closed": True},
+            context=ctx_of(child),
+        )
+        assert made.error is None, made.error
+        await engine1.set_spawn_budget(child_id, total=3)
+
+        def assert_ownership(engine, graph_id):
+            graph = engine.get_graph(graph_id)
+            assert graph.max_creatures == 9
+            room = graph.channels["team-room"]
+            assert (room.creator, room.closed) == (child_id, True)
+            saved = engine.get_creature(child_id)
+            assert saved.parent_creature_id == parent.creature_id
+            status = saved.get_status()
+            assert status["generations_left"] == 1
+            assert status["spawn"] == {"child_generations": 0, "total": 3}
+            assert engine.get_creature("alice").generations == 2
+
+        assert_ownership(engine1, gid)
 
         # Runtime mutation — the thing the user is asking about.
         await service.add_channel(gid, "manual_chat", "user-added at runtime")
@@ -340,6 +369,7 @@ class TestRuntimeTopologyResume:
         sid = await engine2.adopt_session(store_path)
         assert engine2._session_stores[sid].meta["pwd"] == str(tmp_path)
         assert engine2.get_creature(child_id).build_pwd == str(worker_pwd)
+        assert_ownership(engine2, sid)
 
         service2 = LocalTerrariumService(engine2)
         chans = await service2.list_channels(sid)
@@ -406,6 +436,7 @@ class TestRuntimeTopologyResume:
         sid3 = await engine3.adopt_session(store_path)
         assert engine3._session_stores[sid3].meta["pwd"] == str(tmp_path)
         assert engine3.get_creature(child_id).build_pwd == str(worker_pwd)
+        assert_ownership(engine3, sid3)
 
         service3 = LocalTerrariumService(engine3)
         chans3 = {c.name for c in await service3.list_channels(sid3)}

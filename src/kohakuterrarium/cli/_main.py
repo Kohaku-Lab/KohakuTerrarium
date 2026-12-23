@@ -207,7 +207,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "Spawn an additional creature into the same graph at startup. "
             "Accepts a path or ``@pkg/creatures/<name>`` reference. May be "
             "repeated to assemble an ad-hoc team without writing a recipe. "
-            "Spawned creatures are not privileged."
+            "The added creatures are privileged, like the first."
         ),
     )
     run_parser.add_argument(

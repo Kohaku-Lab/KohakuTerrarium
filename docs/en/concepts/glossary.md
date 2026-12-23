@@ -221,28 +221,27 @@ the standard user-facing wiring. Full:
 
 ## Privileged node
 
-A creature that has been granted the [group tools](#group-tools) to
-mutate the graph it belongs to: spawn or remove other creatures, draw
-or delete channels, start or stop members. The node designated by
-[`root:`](#root) is privileged by default; recipes can mark other
-members privileged inline (`privileged: true`); engines accept
-`is_privileged=True` at creature-add time. Tool-spawned worker
-creatures (via `group_add_node`) are *not* privileged, so workers
-cannot fork peers without explicit elevation. Privilege is a property
-of the runtime creature handle, not the underlying agent config; the
-same config can run privileged in one terrarium and unprivileged in
-another. Full: [privileged node](multi-agent/privileged-node.md).
+A creature that may change its whole [graph](#graph) with the
+[group tools](#group-tools): every creature that is not privileged itself,
+and every channel. An ordinary creature changes only the team below it, the
+creatures it spawned and the ones they spawned. A creature the user adds is
+privileged; one another creature spawns is not and has a limited spawn
+budget; in a recipe the [`root:`](#root) node and members marked
+`privileged: true` are. Privilege is a property of the runtime creature
+handle, not the underlying agent config; the same config can run privileged
+in one terrarium and unprivileged in another. Full:
+[privileged node](multi-agent/privileged-node.md).
 
 ## Group tools
 
-The set of built-in tools (`group_add_node`, `group_remove_node`,
-`group_start_node`, `group_stop_node`, `group_channel`, `group_wire`,
-`group_status`, `group_send`) that mutate or inspect a [graph](#graph)
-from inside it. Registered only on
-[privileged nodes](#privileged-node). Together they form the runtime
-"graph editor" an LLM-driven privileged node uses to evolve a team
-mid-run; every change emits an `EngineEvent` so observers and
-runtime prompts stay in sync. Full:
+The built-in tools that inspect or change a [graph](#graph) from inside it:
+`group_status`, `group_send`, `group_add_node`, `group_remove_node`,
+`group_start_node`, `group_stop_node`, `group_pause_node`,
+`group_resume_node`, `group_kill_node`, `group_channel`, `group_wire`. Every
+creature has them and uses them on its own team; a
+[privileged node](#privileged-node) uses them on the whole graph. A creature
+with no generation left has no `group_add_node`. Every change emits an
+`EngineEvent` so observers and runtime prompts stay in sync. Full:
 [builtins reference](../reference/builtins.md).
 
 ## Hot-plug
@@ -253,7 +252,7 @@ bookkeeping: trigger injection and persistence attachment for new
 pieces; trigger teardown and any [auto-split](#auto-split--auto-merge)
 for removed pieces. Available imperatively
 (`Terrarium.add_creature`, `connect`, `disconnect`) and via
-[group tools](#group-tools) called by a privileged node.
+[group tools](#group-tools) called by a creature.
 
 ## Auto-split / auto-merge
 

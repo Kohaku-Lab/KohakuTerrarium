@@ -6,9 +6,11 @@ layer while preserving the URL shapes expected by existing frontend callers.
 
 import asyncio
 from collections.abc import Callable
+from pathlib import Path
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
+from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.content_headers import untrusted_content_headers
 from kohakuterrarium.api.deps import get_service_factory
@@ -44,12 +46,16 @@ async def get_file_tree(
 
 @router.get("/browse")
 async def browse_directories(
-    path: str | None = None, paths: HostPaths = Depends(get_host_paths)
+    path: str | None = None,
+    paths: HostPaths = Depends(get_host_paths),
+    folder: Path | None = Depends(get_account_folder),
 ):
-    """Return browsable directories under the local filesystem."""
+    """Return browsable directories, with the caller's own folder first among the roots."""
     if path:
         await asyncio.to_thread(paths.check, path)
     listing = await workspace_files.browse_directories(path)
+    if folder is not None:
+        listing["roots"].insert(0, workspace_files.root_entry(folder))
     return await asyncio.to_thread(paths.prune, listing)
 
 
@@ -107,6 +113,18 @@ async def write_file(req: FileWrite, paths: HostPaths = Depends(get_host_paths))
     return await workspace_files.write_file(req.path, req.content)
 
 
+@router.post("/upload")
+async def upload_file(
+    request: Request,
+    path: str,
+    replace: bool = False,
+    paths: HostPaths = Depends(get_host_paths),
+):
+    """Save the request body, the bytes of one file, as ``path``."""
+    await asyncio.to_thread(paths.check, path, "write")
+    return await workspace_files.upload_file(path, request.stream(), replace=replace)
+
+
 @router.post("/rename")
 async def rename_file(req: FileRename, paths: HostPaths = Depends(get_host_paths)):
     """Rename or move a file/directory."""
@@ -117,7 +135,7 @@ async def rename_file(req: FileRename, paths: HostPaths = Depends(get_host_paths
 
 @router.post("/delete")
 async def delete_file(req: FileDelete, paths: HostPaths = Depends(get_host_paths)):
-    """Delete a file or empty directory."""
+    """Delete a file, or a directory with all it holds."""
     await asyncio.to_thread(paths.check, req.path, "whole")
     return await workspace_files.delete_file(req.path)
 

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
 
 
 class TerrariumCreate(BaseModel):
@@ -10,7 +10,7 @@ class TerrariumCreate(BaseModel):
 
     config_path: str
     llm: str | None = None  # Overrides every creature's configured LLM profile.
-    pwd: str | None = None  # Defaults to the server process working directory.
+    pwd: str | None = None  # Defaults to the account's folder, else the server's.
     name: str | None = None  # Defaults to the recipe name.
     on_node: str | None = None  # Absence selects the Laboratory host.
     watched: bool = False  # A person sees the session and can be asked.
@@ -120,6 +120,20 @@ class ChannelAdd(BaseModel):
     description: str = ""
 
 
+class ChannelUpdate(BaseModel):
+    """Request body for changing a channel; a field left out stays as it is."""
+
+    description: str | None = None
+    closed: bool | None = None
+
+
+class SpawnBudget(BaseModel):
+    """Request body for changing how far a creature's team may grow."""
+
+    generations: NonNegativeInt | Literal["unlimited"] | None = None
+    total: NonNegativeInt | Literal["unlimited"] | None = None
+
+
 class WireChannel(BaseModel):
     """Request body for wiring a creature to a channel."""
 
@@ -133,7 +147,7 @@ class AgentCreate(BaseModel):
 
     config_path: str
     llm: str | None = None  # Overrides the configured LLM profile.
-    pwd: str | None = None  # Defaults to the server process working directory.
+    pwd: str | None = None  # Defaults to the account's folder, else the server's.
     name: str | None = None  # Defaults to the creature configuration name.
     on_node: str | None = None  # Absence selects the Laboratory host.
     watched: bool = False  # A person sees the session and can be asked.

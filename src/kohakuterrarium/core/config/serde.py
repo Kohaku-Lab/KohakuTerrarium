@@ -14,6 +14,7 @@ from kohakuterrarium.core.config.types import (
     InputConfig,
     OutputConfig,
     OutputConfigItem,
+    SpawnConfig,
     SubAgentConfigItem,
     ToolConfigItem,
     TriggerConfig,
@@ -54,6 +55,8 @@ def unpack_agent_config(d: dict[str, Any]) -> AgentConfig:
 
     if "input" in payload and isinstance(payload["input"], dict):
         payload["input"] = InputConfig(**payload["input"])
+    if isinstance(payload.get("spawn"), dict):
+        payload["spawn"] = SpawnConfig(**payload["spawn"])
     if "output" in payload and isinstance(payload["output"], dict):
         out_dict = dict(payload["output"])
         named = out_dict.pop("named_outputs", {}) or {}

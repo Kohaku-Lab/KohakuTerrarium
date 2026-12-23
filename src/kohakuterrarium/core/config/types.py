@@ -11,6 +11,9 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+# A spawn limit that does not exist.
+UNLIMITED = "unlimited"
+
 
 @dataclass
 class InputConfig:
@@ -21,6 +24,19 @@ class InputConfig:
     class_name: str | None = None  # Class instantiated from ``module``.
     prompt: str = "> "
     options: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class SpawnConfig:
+    """How far a creature's team may grow; ``None`` keeps the default.
+
+    ``generations`` counts the generations below a child of this creature, or
+    below the creature itself when it is not privileged. ``total`` counts the
+    living creatures below it. Either may be ``"unlimited"``.
+    """
+
+    generations: int | str | None = None
+    total: int | str | None = None
 
 
 @dataclass
@@ -222,6 +238,9 @@ class AgentConfig:
 
     subagent_models: dict[str, str] = field(default_factory=dict)
     child_models: dict[str, str] = field(default_factory=dict)
+
+    # Limits on the creatures this one spawns in a terrarium graph.
+    spawn: SpawnConfig = field(default_factory=SpawnConfig)
 
     # MCP startup prompt listing: "compact" (bounded summary) or "full".
     mcp_tool_listing: str = "compact"

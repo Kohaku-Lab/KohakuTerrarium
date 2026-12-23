@@ -319,7 +319,8 @@ Creature名称到状态 dict 的 map。
 
 ### `GET /api/configs/server-info`
 
-回 `{"cwd", "platform"}`。
+回 `{"cwd", "workdir", "platform"}`。`workdir` 是没有选择其他文件夹时新会话开始的位置：
+启用账户时是账户自己的工作文件夹，否则与 `cwd` 相同。
 
 ### `GET /api/configs/models`
 
@@ -485,6 +486,18 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 读取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。没有运行时选项的工具，其 `schema` 为空。
 
+#### 由谁建立，以及生成上限
+
+Creature 带有 `parent_creature_id`、`generations_left`（`null`：不限）与 `spawn`
+（`{"child_generations", "total"}`，新孩子的起始代数与下面最多几只）；频道带有
+`creator` 与 `closed`。
+
+| 方法 + 路径 | 用途 |
+|---|---|
+| `DELETE /api/sessions/active/{session_id}/creatures/{creature_id}` | 移除一只 Creature。它的孩子与频道交给它的创建者；加上 `?subtree=true` 会把它下面的全部一起移除。 |
+| `PUT /api/sessions/active/{session_id}/creatures/{creature_id}/spawn` | 变更它的上限：body 为 `generations` 与／或 `total`，从 0 起的整数或 `"unlimited"`。返回 `{"generations_left", "spawn"}`。 |
+| `PATCH /api/sessions/topology/{session_id}/channels/{channel}` | 变更频道：body 为 `description` 与／或 `closed`。返回该频道。 |
+
 ### 运行中 creature 的 job
 
 #### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
@@ -649,7 +662,7 @@ Response：递回对象 `{"name", "path", "type": "directory"|"file", "children"
 
 ### `GET /api/files/browse`
 
-文件系统 UI 用的目录浏览。
+文件系统 UI 用的目录浏览。启用账户时，调用者自己的工作文件夹排在 `roots` 的第一位。
 
 Query 参数：`path` (选用)。
 
@@ -684,6 +697,14 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 - Response：`{"success": true, "size"}`。
 - Side effect：会自动建父层目录。
 
+### `POST /api/files/upload`
+
+保存请求正文，也就是一个文件的字节。文件在传输完成后才会出现。
+
+- Query 参数：`path` (必填)、`replace` (默认 `false`)。
+- Response：`{"success": true, "size"}`。
+- 错误：`path` 已存在且没有设置 `replace` → `409`；超过 512 MB → `413`。
+
 ### `POST /api/files/rename`
 
 - Body：`FileRename` (`old_path`、`new_path`)。
@@ -691,7 +712,7 @@ creature 只在发出请求的用户自己的 engine 中查找。错误会带 `{
 
 ### `POST /api/files/delete`
 
-删档或空目录。
+删除一个文件，或一个目录及其全部内容。
 
 - Body：`FileDelete` (`path`)。
 - Response：`{"success": true}`。
