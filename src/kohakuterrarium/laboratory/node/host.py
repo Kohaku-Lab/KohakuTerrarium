@@ -114,10 +114,11 @@ class HostNode:
         """Whether creatures run on this computer."""
         return bool(self.engine.list_creatures())
 
-    async def begin(self, *, at_once: bool = True) -> None:
+    async def begin(self, *, on_start: Callable[[], None] | None = None) -> None:
         """Have the creatures run, and their group prompts be up to date, from now on.
 
-        Without ``at_once``, a process of their own starts when something needs it.
+        With ``on_start``, a process of their own starts when something needs it, and
+        this is called then.
         """
         self.engine._runtime_prompt.attach()
 

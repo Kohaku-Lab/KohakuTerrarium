@@ -2,6 +2,7 @@
 
 import asyncio
 import secrets
+from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -124,10 +125,12 @@ class ApartNode(HostNode):
     def has_creatures(self) -> bool:
         return bool(self.directory.creatures())
 
-    async def begin(self, *, at_once: bool = True) -> None:
+    async def begin(self, *, on_start: Callable[[], None] | None = None) -> None:
         await self.open()
-        if at_once:
+        if on_start is None:
             self.keeper.wake()
+        else:
+            self.keeper.on_change.append(lambda _status: on_start())
 
     @property
     def is_limited(self) -> bool:

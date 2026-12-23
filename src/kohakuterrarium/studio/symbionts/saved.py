@@ -2,10 +2,6 @@
 
 from pathlib import Path
 
-from kohakuterrarium.utils.deferred import deferred
-
-SymbiontFolder = deferred("kohakuterrarium.studio.symbionts.record:SymbiontFolder")
-
 SYMBIONT_FILE = "symbiont.json"
 
 
@@ -21,18 +17,4 @@ def saved_symbionts(root: Path) -> list[Path]:
     return sorted(path.parent for path in root.glob(f"*/{SYMBIONT_FILE}"))
 
 
-def present_symbionts(root: Path) -> list[Path]:
-    """Those of :func:`saved_symbionts` that have a key, or whose file is unreadable."""
-    return [
-        path
-        for path in saved_symbionts(root)
-        if (one := SymbiontFolder(path).load()) is None or not one.state.left
-    ]
-
-
-__all__ = [
-    "SYMBIONT_FILE",
-    "present_symbionts",
-    "saved_symbionts",
-    "symbionts_folder",
-]
+__all__ = ["SYMBIONT_FILE", "saved_symbionts", "symbionts_folder"]

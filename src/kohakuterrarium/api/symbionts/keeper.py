@@ -6,7 +6,12 @@ from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.managers.keeper import AccountManagers, Keeper
-from kohakuterrarium.studio.symbionts.saved import present_symbionts, symbionts_folder
+from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
+from kohakuterrarium.utils.deferred import deferred
+
+present_symbionts = deferred(
+    "kohakuterrarium.studio.symbionts.record:present_symbionts"
+)
 
 
 class SymbiontKeeper(Keeper):
@@ -14,7 +19,8 @@ class SymbiontKeeper(Keeper):
     WHOSE = "Log in: an agent that manages KT works for an account"
 
     def _has_saved(self, session_dir: Path) -> bool:
-        return bool(present_symbionts(symbionts_folder(session_dir)))
+        folder = symbionts_folder(session_dir)
+        return bool(saved_symbionts(folder) and present_symbionts(folder))
 
 
 def symbionts_of(conn: HTTPConnection, user: User | None) -> AccountManagers:

@@ -93,7 +93,8 @@ async def _start(app: FastAPI, parts: _Parts) -> None:
     app.state.scopes.loop = asyncio.get_running_loop()
     parts.stops_with("nodes of the accounts", app.state.scopes.evict_all_async)
     if not has_accounts:
-        await open_shared()
+        # Nothing is left to wait for once somebody needs the creatures.
+        await open_shared(on_start=first_list.answered)
         parts.stops_with("node", stop_shared)
     if app.state.lab_mode == "lab-host":
         await _open_door(app, parts)
