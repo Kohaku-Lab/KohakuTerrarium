@@ -162,8 +162,7 @@ class TestIdentityLlmProfileForward:
     @pytest.fixture(autouse=True)
     def _redirect(self, tmp_path, monkeypatch):
         # Identity stores resolve through ``config_dir()`` / KT_CONFIG_DIR
-        # every call — the ``PROFILES_PATH`` constant is back-compat
-        # display only and a setattr does NOT redirect the save path.
+        # every call.
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
 
     def test_save_profile_then_get_round_trips(self):

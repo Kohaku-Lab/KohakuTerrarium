@@ -14,7 +14,7 @@
           <span class="text-[10px] uppercase tracking-wider text-warm-500">{{ t("graph.bus.creatures") }}</span>
         </div>
         <div v-for="col in bus.columns" :key="col.id" class="shrink-0 p-1" :style="{ width: `${COL}px` }">
-          <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : '', dim(col.id)]" role="button" tabindex="0" @click="select('creature', col.id)" @dblclick="openChat('creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
+          <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" role="button" tabindex="0" @click="select('creature', col.id)" @dblclick="openChat('creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
             <div class="flex items-center gap-1 min-w-0">
               <span class="w-2 h-2 rounded-full shrink-0" :class="statusStyle(col.creature.status).dot" />
               <span class="text-xs font-semibold truncate">{{ col.creature.name }}</span>
@@ -23,7 +23,8 @@
               <span class="flex-1" />
               <button class="kt-graph-more" :title="t('graph.menu.more')" @click.stop="menu($event, { kind: 'creature', item: col.creature }, col.id)"><span class="i-carbon-overflow-menu-horizontal" /></button>
             </div>
-            <FullBadge v-if="col.creature.full" :creature="col.creature" />
+            <div v-if="col.creature.status === 'away'" class="text-[10px] text-warm-500 truncate" :title="statusText(col.creature)">{{ statusText(col.creature) }}</div>
+            <FullBadge v-else-if="col.creature.full" :creature="col.creature" />
             <div v-else class="text-[10px] text-warm-500 truncate font-mono">{{ col.creature.model || col.creature.configName }}</div>
           </div>
         </div>
@@ -72,6 +73,7 @@ import { computed } from "vue"
 import GuestMark from "@/design/GuestMark.vue"
 import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
+import { useStatusText } from "@/features/graph/useStatusText"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { busModel, nextMembership } from "@/features/graph/model/layout/place/bus"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
@@ -87,6 +89,7 @@ const HEAD = 208
 const COL = 112
 
 const { t } = useI18n()
+const statusText = useStatusText()
 const live = useGraphLiveStore()
 const bus = computed(() => busModel(props.view.projection))
 

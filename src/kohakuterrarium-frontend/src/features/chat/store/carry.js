@@ -17,6 +17,7 @@ const ANSWER = new Set([
   "background_result",
   "activity:drive_turn",
   "activity:wire_inbound",
+  "activity:page_message",
   "trigger_fired",
   "pearl_version",
   "widget",

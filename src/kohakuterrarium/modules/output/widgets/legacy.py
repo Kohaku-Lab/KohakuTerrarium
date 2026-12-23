@@ -220,7 +220,11 @@ class LegacyWidgetsMixin:
         self._router.note_answer()
         future.set_result(reply)
         self.close_legacy(
-            reply.event_id, "replied", action_id=reply.action_id, values=reply.values
+            reply.event_id,
+            "replied",
+            action_id=reply.action_id,
+            values=reply.values,
+            by=reply.user,
         )
         return (True, "accepted")
 
@@ -249,6 +253,7 @@ class LegacyWidgetsMixin:
         *,
         action_id: str | None = None,
         values: dict[str, Any] | None = None,
+        by: str | None = None,
     ) -> None:
         """Tell every output, once and synchronously, that an interaction is over.
 
@@ -257,7 +262,8 @@ class LegacyWidgetsMixin:
 
         Outputs with ``on_widget_close`` get a ``widget_close`` event; the
         others get ``on_supersede(event_id)``. The ``widget_close`` payload
-        carries the chosen action and the values given with it.
+        carries the chosen action, the values given with it and, as ``by``,
+        who answered in the user's place.
         """
         if event_id in self.closed_interactions:
             return
@@ -274,6 +280,8 @@ class LegacyWidgetsMixin:
             payload["action_id"] = action_id
         if values:
             payload["values"] = dict(values)
+        if by:
+            payload["by"] = by
         widget = OutputEvent(
             type="widget_close", id=event_id, update_target=event_id, payload=payload
         )

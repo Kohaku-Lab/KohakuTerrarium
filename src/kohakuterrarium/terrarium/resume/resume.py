@@ -172,6 +172,7 @@ async def resume_new_engine(
         if workspace_overrides is not None:
             resume_kwargs["workspace_overrides"] = workspace_overrides
         await resume_into_engine(engine, path, **resume_kwargs)
+        engine._runtime_prompt.attach()
     except BaseException:
         await engine.shutdown()
         raise

@@ -95,9 +95,8 @@ async with await agent("@kt-biome/creatures/swe") as swe:
 safe = (expert * 2) | generalist
 results = await (analyst & writer & designer)(task)
 
-async for result in (writer >> reviewer).iterate(task):
-    if "APPROVED" in result:
-        break
+label = await (writer >> reviewer).until(lambda t: "APPROVED" in t, limit=5)(task)
+reports = await (find.returns(list[str]) >> check.each(limit=8))(task)
 ```
 
 | Script | Pattern | Key API |
@@ -107,11 +106,12 @@ async for result in (writer >> reviewer).iterate(task):
 | custom_tools | Tools from plain functions | `@kt.tool`, `add_creature(tools=)`, `SessionReader` |
 | terrarium_solo | Single creature on the engine | `Terrarium.with_creature`, `chat` streaming |
 | terrarium_recipe | Run a terrarium from code | `Terrarium.from_recipe`, `engine.channel`, `subscribe` |
+| terrarium_flow | Creatures of a terrarium in a fixed order | `step()`, `.until()`, `.stream()` |
 | terrarium_hotplug | Live graph merge / split | `add_creature`, `connect` / `disconnect`, events |
 | discord_adventure_bot | Bot-owned interaction | shared engine, dynamic NPC creatures, game state |
 | debate_arena | Multi-agent turn-taking | `agent()`, `>>`, `async for`, `async with` |
-| task_orchestrator | Dynamic agent topology | `factory()`, `>>`, `asyncio.gather` |
-| ensemble_voting | Redundancy through diversity | `&` (parallel), `>>` auto-wrap, `\|` fallback, `*` retry |
-| review_loop | Write → review → revise cycle | `async for` iterate, `>>` transforms, persistent `agent()` |
-| smart_router | Classify → route to specialist | `>> dict` routing, `factory()`, `\|` fallback |
-| pipeline_transforms | Data extraction pipeline | `>>` auto-wrap (json.loads, lambdas), mix agents + functions |
+| task_orchestrator | Dynamic agent topology | `factory()`, `.returns()`, `.each()` |
+| ensemble_voting | Redundancy through diversity | `&` (parallel), `>>` auto-wrap, `\|` fallback, `*` retry, `.trace()` |
+| review_loop | Write → review → revise cycle | `.until()`, `.returns()`, persistent `agent()` |
+| smart_router | Classify → route to specialist | `>> dict` routing, `.returns(Literal)`, `\|` fallback |
+| pipeline_transforms | Data extraction pipeline | `.returns()`, `.each()`, `.trace()`, mix agents + functions |

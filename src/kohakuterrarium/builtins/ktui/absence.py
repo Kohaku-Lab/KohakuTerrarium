@@ -1,0 +1,53 @@
+"""Creatures of a session in a server whose machine is away."""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+MARK = "–"
+LATER = {"stop": "stops", "kill": "stops", "pause": "pauses"}
+
+
+@dataclass(frozen=True)
+class Absence:
+    machine: str
+    # when it left, in seconds since the epoch; 0 when that is not known
+    since: float
+    # what the machine does to the creature once it is back; empty for nothing
+    held: str
+
+    @property
+    def stop_waits(self) -> bool:
+        return self.held in ("stop", "kill")
+
+    @property
+    def later(self) -> str:
+        return f"{LATER[self.held]} once it is back" if self.held else ""
+
+    @property
+    def brief(self) -> str:
+        """Both on two short lines, for a narrow column."""
+        then = f"then {LATER[self.held]}" if self.held else ""
+        return f"away {self._left()}".rstrip() + f"\n{then}"
+
+    def _left(self) -> str:
+        if not self.since:
+            return ""
+        left = datetime.fromtimestamp(self.since)
+        today = left.date() == datetime.now().date()
+        return f"{left:%H:%M}" if today else f"{left:%b %d %H:%M}"
+
+    def __str__(self) -> str:
+        return f"away since {self._left()}" if self.since else "away"
+
+
+def absence_in(info: dict[str, Any]) -> Absence | None:
+    """What a server's creature row says; None for one that is there."""
+    if info.get("away_since") is None:
+        return None
+    machine, held = str(info.get("home_node") or ""), str(info.get("held") or "")
+    return Absence(machine, float(info["away_since"]), held)
+
+
+def absence_of(creature: Any) -> Absence | None:
+    return getattr(creature, "absence", None)

@@ -46,6 +46,11 @@ export const agentAPI = {
   },
 }
 
+// The process of the creatures is followed by the full page; to this view they run in the server.
+export const ownNodeAPI = {
+  get: async () => ({ separate: false, state: 'ready' }),
+}
+
 // Model/slash + instance-metadata facade (the M vertical). The model directory and
 // the live command inventory are read-only; only ``switchCreatureModel`` mutates,
 // and each named delegate maps to exactly one fixed Host route installed by

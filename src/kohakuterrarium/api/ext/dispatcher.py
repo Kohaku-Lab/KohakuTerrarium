@@ -2,31 +2,29 @@
 
 Serves a package's UI asset files and forwards every other path to a
 sub-application built from the package's ``ui.api`` router (the raw-route
-fallback; owner RPC is the primary channel). Sub-apps are rebuilt when the
+fallback; owner RPC is the primary channel). A router that uses the engine is
+run in the process of the creatures. Sub-apps are rebuilt when the
 installed-package set changes, so installs, removals and manifest edits
 take effect without remounting anything.
 """
 
-from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI
-from fastapi.dependencies.models import Dependant
 from starlette.requests import HTTPConnection
 from starlette.responses import FileResponse, JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import Receive, Scope, Send
 
 from kohakuterrarium.api.auth.asset_token import verify_asset_token
 from kohakuterrarium.api.auth.config import AuthConfig, load_auth_config
 from kohakuterrarium.api.auth.dependencies import get_optional_user
-from kohakuterrarium.api.ext import EXT_PACKAGE_SCOPE_KEY, current_engine
+from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.ext import EXT_PACKAGE_SCOPE_KEY
+from kohakuterrarium.api.ext.apps import PackageApps
+from kohakuterrarium.api.ext.beside import pass_on
 from kohakuterrarium.api.ext.policy import slot_enabled
-from kohakuterrarium.packages.slots.refs import import_package_ref
 from kohakuterrarium.packages.slots.ui import UISlot, get_package_ui, resolve_ui_asset
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.utils.media_types import media_type
-
-logger = get_logger(__name__)
 
 
 def _route_path(scope: Scope) -> str:
@@ -38,32 +36,12 @@ def _route_path(scope: Scope) -> str:
     return path
 
 
-def _asks_for(dependant: Dependant, wanted: Callable[..., Any]) -> bool:
-    return dependant.call is wanted or any(
-        _asks_for(one, wanted) for one in dependant.dependencies
-    )
-
-
-def _uses_engine(router: APIRouter) -> bool:
-    """Whether a route of ``router`` depends on ``current_engine``."""
-    return any(
-        _asks_for(route.dependant, current_engine)
-        for route in router.routes
-        if hasattr(route, "dependant")
-    )
-
-
 class ExtensionDispatcher:
     """Route one request to package UI assets or the package's API sub-app."""
 
-    def __init__(
-        self,
-        parent: Any,
-        configure_subapp: Callable[[FastAPI], None] | None = None,
-    ) -> None:
+    def __init__(self, parent: Any) -> None:
         self._parent = parent
-        self._configure = configure_subapp
-        self._apps: dict[str, tuple[tuple, ASGIApp | None, str]] = {}
+        self._apps = PackageApps(parent.state)
 
     def _auth_config(self) -> AuthConfig:
         cached = getattr(self._parent.state, "auth_config", None)
@@ -88,16 +66,21 @@ class ExtensionDispatcher:
         if not await self._user_allowed(scope):
             await _error(scope, receive, send, 401, "auth_required", "")
             return
-        app, error = self._sub_app(slot)
-        if app is None:
-            await _error(
-                scope, receive, send, 500 if error else 404, "extension_api", error
-            )
+        made = self._apps.get(slot)
+        if made.app is None:
+            status = 500 if made.error else 404
+            await _error(scope, receive, send, status, "extension_api", made.error)
             return
         child = dict(scope)
         child["root_path"] = scope.get("root_path", "") + "/" + pkg
         child[EXT_PACKAGE_SCOPE_KEY] = slot.package
-        await app(child, receive, send)
+        if made.uses_engine:
+            conn = HTTPConnection({**scope, "app": self._parent})
+            service = get_service(conn, get_optional_user(conn))
+            if directory_of(service) is not None:
+                await pass_on(service, conn, child, receive, send)
+                return
+        await made.app(child, receive, send)
 
     async def _serve_asset(
         self, scope: Scope, receive: Receive, send: Send, slot: UISlot, tail: str
@@ -131,43 +114,6 @@ class ExtensionDispatcher:
             return True
         conn = HTTPConnection({**scope, "app": self._parent})
         return get_optional_user(conn) is not None
-
-    def _sub_app(self, slot: UISlot) -> tuple[ASGIApp | None, str]:
-        """The cached sub-app, rebuilt only when this package's fingerprint changes."""
-        if not slot.api:
-            return None, ""
-        cached = self._apps.get(slot.package)
-        if cached is not None and cached[0] == slot.fingerprint:
-            return cached[1], cached[2]
-        app, error = self._build(slot, reload=cached is not None)
-        self._apps[slot.package] = (slot.fingerprint, app, error)
-        return app, error
-
-    def _build(self, slot: UISlot, *, reload: bool) -> tuple[ASGIApp | None, str]:
-        try:
-            target = import_package_ref(slot.package, slot.api, reload=reload)
-        except Exception as e:
-            logger.error(
-                "Extension API failed to load",
-                package=slot.package,
-                api=slot.api,
-                error=str(e),
-                exc_info=True,
-            )
-            return None, f"{type(e).__name__}: {e}"
-        if isinstance(target, APIRouter):
-            app = FastAPI(title=f"{slot.package} extension")
-            # Its other routes would take the server's process for the creatures' too.
-            needs = [Depends(current_engine)] if _uses_engine(target) else []
-            app.include_router(target, dependencies=needs)
-        elif isinstance(target, FastAPI):
-            app = target
-        else:
-            return None, f"{slot.api} is not an APIRouter or FastAPI app"
-        app.state = self._parent.state
-        if self._configure is not None:
-            self._configure(app)
-        return app, ""
 
 
 async def _error(

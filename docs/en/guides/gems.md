@@ -97,11 +97,16 @@ Keys, tokens and passwords it only knows as set or not set.
 
 Tell it to change a setting, and it does: theme, language, zoom, notifications, the
 default model, the model for compaction, who writes summaries, how long log files stay,
-options of tools and plugins, asking before changes, how many creatures a team may have, packages and MCP
-servers. Every open page and ktui follow within seconds. It tells you what it was, what
+options of tools and plugins, asking before changes, how many creatures a team may have,
+packages and the libraries they come from, MCP servers, drives, the places for computer
+use, updates, the process the creatures run in, the desktop app, whether messages name the
+open file, the config of your creatures, and a Gem itself. Every open page and ktui follow
+within seconds; the desktop app takes over its own settings when its window is open. When
+something needs a restart of KT, it says so. It tells you what it was, what
 it is now and how to change it back, and its diary keeps both values. With accounts, it
 changes what you could change on the page yourself. Keys, logins, use from outside,
-accounts and the machines of your KT stay with you; there it gives you the link.
+accounts, removing machines and devices, and the config files that hold keys stay with you;
+there it gives you the link. Saved sessions are deleted on the page only.
 
 An [agent from outside](symbionts.md#the-whole-kt) that manages the whole KT does the same.
 

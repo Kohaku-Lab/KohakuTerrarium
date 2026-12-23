@@ -67,15 +67,20 @@ def release(path: str) -> None:
 
 
 def mark_live(engine: Any, graph_id: str, store: Any) -> dict | None:
-    """Record ``store`` as a live session of ``engine`` (requires blocking)."""
+    """Record ``store`` as a live session of ``engine`` (requires blocking).
+
+    One that is kept gets no row: whoever keeps it brings it back.
+    """
     path = _store_path(store)
-    if path is None or session_key(path) in _kept:
+    if path is None:
         return None
     run_state.thaw(store)
     try:
         run_state.set_lifecycle(store, live=True)
     except Exception as exc:  # noqa: BLE001 - a closed store still gets its row
         logger.warning("lifecycle live mark failed", path=path, error=str(exc))
+    if session_key(path) in _kept:
+        return None
     return live_sessions().add(
         path,
         session_id=graph_id,

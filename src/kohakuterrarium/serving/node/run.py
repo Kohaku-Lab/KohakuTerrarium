@@ -31,6 +31,7 @@ from kohakuterrarium.studio.node.sessions.known import about, describe
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.live.after_start import bring_back
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.service.node.registry import offer_later
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
@@ -59,6 +60,7 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     get_aggregator()
     register_group_hooks()
     operations.load()
+    offer_later("kohakuterrarium.api.ext.beside", streams=["package.page"])
     watchdog = LoopWatchdog()
     watchdog.start()
     engine = _engine(order)

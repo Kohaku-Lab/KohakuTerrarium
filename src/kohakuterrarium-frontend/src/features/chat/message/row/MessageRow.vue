@@ -36,9 +36,11 @@
   <!-- Trigger fired (expandable if has message content) -->
   <div v-else-if="message.role === 'trigger'" class="rounded-lg bg-amber/6 dark:bg-amber/8 border border-amber/15 dark:border-amber/20 overflow-hidden">
     <div :role="message.triggerContent ? 'button' : undefined" :tabindex="message.triggerContent ? 0 : undefined" :aria-expanded="message.triggerContent ? !!expandedTools['trig_' + message.id] : undefined" class="flex items-center gap-2 py-1.5 px-3" :class="message.triggerContent ? 'cursor-pointer select-none' : ''" @click="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.enter="message.triggerContent && toggleTool('trig_' + message.id)" @keydown.space.prevent="message.triggerContent && toggleTool('trig_' + message.id)">
-      <span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
-      <span class="text-xs text-amber-shadow dark:text-amber-light flex-1">
-        <template v-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
+      <span v-if="message.fromPage" class="i-carbon-application-web text-xs text-amber-shadow dark:text-amber-light shrink-0" />
+      <span v-else class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
+      <span class="text-xs text-amber-shadow dark:text-amber-light flex-1 min-w-0">
+        <span v-if="message.fromPage" class="font-semibold">{{ message.content }}</span>
+        <template v-else-if="message.triggerName === RESTARTED">{{ t("chat.row.serverRestarted") }}</template>
         <WakeWords v-else-if="message.why" :why="message.why" />
         <template v-else-if="message.content"
           >{{ triggerText.before }}<span class="font-semibold">{{ message.content }}</span
@@ -49,7 +51,8 @@
       <span v-if="message.triggerContent" class="i-carbon-chevron-down text-amber/50 text-[10px] transition-transform" :class="{ 'rotate-180': expandedTools['trig_' + message.id] }" />
     </div>
     <div v-if="expandedTools['trig_' + message.id] && message.triggerContent" class="px-3 py-2 border-t border-amber/10 dark:border-amber/15 text-xs max-h-32 overflow-y-auto">
-      <MarkdownRenderer :content="message.triggerContent" :origin="markdownOrigin" />
+      <div v-if="message.fromPage" class="whitespace-pre-wrap break-words">{{ message.triggerContent }}</div>
+      <MarkdownRenderer v-else :content="message.triggerContent" :origin="markdownOrigin" />
     </div>
   </div>
 

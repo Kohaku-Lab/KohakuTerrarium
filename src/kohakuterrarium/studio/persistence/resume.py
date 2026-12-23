@@ -12,6 +12,7 @@ from typing import Any
 from weakref import WeakValueDictionary
 
 from kohakuterrarium.errors import SessionNotFoundError
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
@@ -28,7 +29,6 @@ from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
-from kohakuterrarium.studio.sessions.live.registry import path_key
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_run_classes,
@@ -118,7 +118,7 @@ async def resume_on_node(
         progress(phase=phase, done=done, total=total)
 
     file = Path(request["path"])
-    turn = _resuming.setdefault(path_key(file), asyncio.Lock())
+    turn = _resuming.setdefault(session_key(file), asyncio.Lock())
     with progress_sink(report):
         async with turn:
             running = running_here(service, file)
@@ -184,13 +184,14 @@ async def _resume(
         "has_root": kind == "terrarium" and _graph_has_recipe_root(engine, sid),
         "resumed_from": str(file),
     }
+    # Before the row of the list, which is made of what this writes.
+    _live.track(engine)
     if store is not None:
         stores_for(service)[sid] = store
         index_dir = Path(store.path).parent
         if index_dir.name == "mirror":
             index_dir = index_dir.parent
         await asyncio.to_thread(_index_hooks.attach, sid, store, index_dir)
-    _live.track(engine)
     _summary.track(engine)
     if classes or inputs:
         await apply_run_classes(

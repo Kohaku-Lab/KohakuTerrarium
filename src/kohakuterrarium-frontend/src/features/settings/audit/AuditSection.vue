@@ -96,7 +96,7 @@ async function inviteOnly() {
 const FIXES = {
   ask: (finding) => auditAPI.ask(finding.node),
   invite_only: inviteOnly,
-  library: () => tabs.openTab({ kind: "catalog", id: "catalog" }),
+  library: () => tabs.openTab({ kind: "catalog", id: "catalog", view: "installed" }),
   guide: () => openGuide("authentication"),
   lab_guide: () => openGuide("laboratory", ENCRYPTION),
   remote: () => openSettingsSection("remote"),

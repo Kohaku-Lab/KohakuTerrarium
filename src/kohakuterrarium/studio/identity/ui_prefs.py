@@ -13,8 +13,6 @@ from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 # Retain the legacy display constants; live reads and writes resolve through
 # :func:`ui_prefs_path` so configuration-directory changes remain visible.
-KT_DIR = Path.home() / ".kohakuterrarium"
-UI_PREFS_PATH = KT_DIR / "ui_prefs.json"
 
 # When each value was last set for every browser, by key. A browser that has not taken
 # such a value yet takes it over its own.

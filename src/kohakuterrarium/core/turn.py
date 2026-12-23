@@ -96,6 +96,9 @@ class TurnCapture(BaseOutputModule):
             Activity(kind=activity_type, detail=detail, metadata=metadata or {})
         )
 
+    def on_assistant_image(self, url: str, **details: Any) -> None:
+        self._record(Activity(kind="assistant_image", metadata={"url": url, **details}))
+
     async def on_processing_start(self) -> None:
         self._record(Activity(kind="processing_start"))
 

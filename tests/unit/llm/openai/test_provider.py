@@ -14,7 +14,9 @@ from PIL import Image
 
 from kohakuterrarium.errors import LLMError
 from kohakuterrarium.llm.openai import provider as provider_module
+from kohakuterrarium.llm.openai.provider import OPENROUTER_BASE_URL as OPENROUTER
 from kohakuterrarium.llm.openai.provider import OpenAIProvider
+from kohakuterrarium.llm.presets.catalog import PRESETS
 from kohakuterrarium.llm.recovery.errors import RetryPolicy
 
 pytestmark = pytest.mark.real_llm_provider
@@ -31,10 +33,10 @@ async def _attach_transport(provider, respond):
     await previous.close()
 
 
-async def _turn(provider, streaming):
+async def _turn(provider, streaming, messages=MESSAGES):
     if streaming:
-        return "".join([chunk async for chunk in provider.chat(MESSAGES)])
-    return (await provider.chat_complete(MESSAGES)).content
+        return "".join([chunk async for chunk in provider.chat(messages)])
+    return (await provider.chat_complete(messages)).content
 
 
 def _error(status, message):
@@ -158,6 +160,53 @@ async def test_anthropic_cache_markers_follow_dialect(url, dialect, disabled, ma
     ) as provider:
         await _attach_transport(provider, respond)
         assert await _turn(provider, False) == "ok"
+
+
+CACHED = {"cache_control": {"type": "ephemeral"}}
+
+
+@pytest.mark.parametrize("streaming", [False, True])
+@pytest.mark.parametrize(
+    "url,dialect,extra_body,kept",
+    [
+        (OPENROUTER, None, PRESETS["claude-haiku-5.5-or"]["extra_body"], True),
+        (OPENROUTER, None, PRESETS["gpt-5.5-or"]["extra_body"], False),
+        ("https://compatible.example/v1", None, {}, False),
+        (OPENROUTER, None, {**CACHED, "disable_prompt_caching": True}, False),
+        # This dialect places its own marks, and an endpoint takes only four.
+        ("https://gateway.test", "anthropic", CACHED, False),
+    ],
+)
+async def test_own_cache_mark_reaches_only_models_that_cache_by_marks(
+    url, dialect, extra_body, kept, streaming
+):
+    """A caller marks the end of a fixed text inside a message."""
+    mark = {"type": "ephemeral", "ttl": "1h"}
+    fixed = {"type": "text", "text": "fixed", "cache_control": mark, "meta": 1}
+    messages = [
+        {"role": "system", "content": [fixed, {"type": "text", "text": "new"}]},
+        {"role": "user", "content": "hello"},
+    ]
+    sent = []
+
+    async def respond(request):
+        sent.extend(json.loads(request.content)["messages"])
+        return _success(streaming)
+
+    async with OpenAIProvider(
+        api_key="k",
+        model="test",
+        base_url=url,
+        api_dialect=dialect,
+        extra_body=extra_body,
+    ) as provider:
+        await _attach_transport(provider, respond)
+        assert await _turn(provider, streaming, messages) == "ok"
+    plain = {"type": "text", "text": "fixed"}
+    assert sent[0]["content"][0] == (
+        {**plain, "cache_control": mark} if kept else plain
+    )
+    assert fixed["cache_control"] == mark
 
 
 class TestContentRejection:

@@ -13,6 +13,22 @@ export const source = (kind, extra = {}) => ({
   ...extra,
 })
 
+/** A key can be pasted; the pages where one is made are listed below the field. */
+export const keySource = () =>
+  source("key", { pages: [{ id: "openrouter", name: "OpenRouter", url: "https://or/keys" }] })
+
+/** An own address, with the kinds of API it can have. */
+export const addressSource = () =>
+  source("address", {
+    apis: {
+      title: "Kind?",
+      options: [
+        { id: "", title: "By address" },
+        { id: "anthropic", title: "Anthropic" },
+      ],
+    },
+  })
+
 const option = (id) => ({ id, title: said(`${id} title`), detail: said(`${id} detail`) })
 
 export function ownerView(extra = {}) {
@@ -37,7 +53,7 @@ export function ownerView(extra = {}) {
     model: "",
     searched: true,
     found: [],
-    other: [source("key"), source("address")],
+    other: [keySource(), addressSource()],
     start: { title: said("How to begin"), options: [option("ready"), option("own")] },
     approvals: {
       answered: false,

@@ -17,6 +17,7 @@ from kohakuterrarium.builtins.ktui.format import (
     delivered_line,
     one_line,
     parse_detail,
+    page_line,
     trigger_line,
 )
 from kohakuterrarium.builtins.ktui.replay import (
@@ -392,6 +393,8 @@ class KtuiOutput(BaseOutputModule):
                 view.render("inbound", inbound_of(md))
             case "trigger_fired":
                 view.render("notice", trigger_line(md, name), "attention", None)
+            case "page_message":
+                view.render("notice", page_line(md), "attention", None)
             case "drive_turn":
                 label = f"⟳ drive turn · {md.get('drive_kind') or 'drive'} {md.get('drive_id', '')}"
                 view.render(

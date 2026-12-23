@@ -4,24 +4,32 @@ Every case damages the bytes of a real file and then uses the session the way a 
 does: open it, write, close it, open it again.
 """
 
+import asyncio
 import os
 import sqlite3
 import time
 from contextlib import closing, contextmanager
+from functools import partial
 
 import pytest
 
 from kohakuterrarium import Terrarium
+from kohakuterrarium.api.routes.persistence.resume.opening import when_open
 from kohakuterrarium.session.migrations import ensure_latest_version
 import kohakuterrarium.session.migrations.v4.migrate as migrate_module
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair import mend
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.typed_inputs import left_waiting, take
 from kohakuterrarium.studio.persistence.import_file import import_session_file
+from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.store import delete_session_files
+from kohakuterrarium.terrarium.creature.kept_inputs import send_unsent
+from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.waiting import wait_until
 
 FIRST = ["the first question", "the second question"]
 
@@ -330,3 +338,30 @@ async def test_a_file_of_a_newer_format_can_be_brought_in(tmp_path, broken):
     had, notes = await _write(tmp_path / "to" / f"{name}.kohakutr", "a new question")
     assert [note["kind"] for note in notes] == (["damaged"] if broken else [])
     assert broken or had == FIRST
+
+
+async def test_a_message_that_waited_in_the_old_file_gets_its_turn_once(tmp_path):
+    """Two clients open the session, the second while the first converts it."""
+    path = await _new_session(tmp_path, 3)
+    with _store(path) as store:
+        take(store, "alice", {"id": "typed", "content": "never sent"})
+    new = path.with_name("s.kohakutr.v4")
+
+    async with Terrarium(session_dir=str(tmp_path)) as engine:
+        service = LocalTerrariumService(engine)
+        first = asyncio.create_task(resume_session(service, path))
+        await wait_until(new.exists)
+        second = await when_open(partial(resume_session, service, path))
+        assert (await first).session_id == second.session_id
+
+        [creature] = engine.list_creatures()
+        store = engine._session_stores[creature.graph_id]
+        await wait_until(lambda: send_unsent(engine, creature, ["typed"]))
+        conversation = creature.agent.controller.conversation
+        await wait_until(
+            lambda: _words(conversation.get_messages())[-1] == "never sent"
+        )
+        await wait_until(lambda: not left_waiting(store, "alice"))
+
+    had, _ = await _write(path, "the last question")
+    assert had == [*FIRST, "never sent"]

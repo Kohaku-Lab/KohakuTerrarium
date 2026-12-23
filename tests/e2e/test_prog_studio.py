@@ -93,8 +93,7 @@ def isolated_paths(tmp_path, monkeypatch):
     session_dir.mkdir()
     monkeypatch.setenv("KT_SESSION_DIR", str(session_dir))
     # Identity stores resolve through ``config_dir()`` / ``KT_CONFIG_DIR``
-    # every call — the ``PROFILES_PATH`` / ``KEYS_PATH`` / … constants
-    # are display-only.  Override via env so saves land in tmp.
+    # every call.
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     monkeypatch.setattr(
         _persistence_store_mod, "_SESSION_DIR", session_dir, raising=False

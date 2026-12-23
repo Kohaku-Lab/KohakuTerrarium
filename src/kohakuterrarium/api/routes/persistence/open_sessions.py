@@ -38,6 +38,7 @@ from kohakuterrarium.studio.persistence.store import resolve_session_path_in
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
+from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
@@ -45,6 +46,14 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()
+
+
+def _comes_back(session: Session, fact: dict[str, Any]) -> bool:
+    """Whether a session is still being resumed; until then its saved row stands for it."""
+    return not fact.get("path") and (
+        fact.get("comes_back", False)
+        or not any(creature.get("running") for creature in session.creatures)
+    )
 
 
 def _live_rows(
@@ -63,6 +72,9 @@ def _live_rows(
         except KeyError:
             continue
         fact = facts.get(listing.session_id) or {}
+        own = not normalize_node(listing.node_id)
+        if own and _comes_back(session, fact):
+            continue
         meta: dict[str, Any] = {}
         saved_name: str | None = None
         if fact.get("path"):
@@ -122,11 +134,7 @@ def _live_rows(
                 "status": "running",
                 "is_live": True,
                 "pwd": pwd,
-                "pwd_exists": (
-                    (not pwd or is_dir(pwd))
-                    if not normalize_node(listing.node_id)
-                    else None
-                ),
+                "pwd_exists": ((not pwd or is_dir(pwd)) if own else None),
                 "pwd_change_pending": bool(movement and movement["pending"]),
                 "pwd_change_error": movement["error"] if movement else None,
                 "node_id": listing.node_id,

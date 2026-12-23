@@ -23,6 +23,7 @@ vi.mock("@/features/setup/screen/SetupScreen.vue", () => ({
 }))
 
 import SetupSection from "./SetupSection.vue"
+import { end, point } from "@/features/pointing/pointing"
 import { connectModel, connecting, setup } from "@/features/setup/state"
 
 const view = (extra = {}) =>
@@ -65,7 +66,11 @@ describe("SetupSection", () => {
     expect(at(section, "setup-screen").exists()).toBe(true)
     await click(section, "setup-section-back")
     expect(section.text()).not.toContain("Creature: general")
-    connectModel()
+    // so does a guide that points at something there
+    point([{ control: "setup.way:codex", text: "Here", done: "click" }])
+    await flushPromises()
+    expect(at(section, "setup-screen").exists()).toBe(true)
+    end()
     section.unmount()
     expect(connecting.value).toBe(false)
   })

@@ -123,6 +123,7 @@ class SessionActivityMixin:
         canvas_preview = metadata.get("canvas_preview")
         if canvas_preview:
             event_data["canvas_preview"] = canvas_preview
+        event_data.update(_change_of(metadata))
         tool_metadata = metadata.get("tool_metadata")
         if isinstance(tool_metadata, dict):
             event_data["tool_metadata"] = dict(tool_metadata)
@@ -140,6 +141,7 @@ class SessionActivityMixin:
                 "interrupted": bool(metadata.get("interrupted", False)),
                 "cancelled": bool(metadata.get("cancelled", False)),
                 "final_state": metadata.get("final_state", "error"),
+                **_change_of(metadata),
             },
         )
 
@@ -433,6 +435,7 @@ class SessionActivityMixin:
                 "activity": activity_type.replace("subagent_", ""),
                 "detail": metadata.get("detail", detail),
                 "job_id": metadata.get("job_id", ""),
+                **_change_of(metadata),
             },
         )
 
@@ -637,6 +640,12 @@ def _token_metadata(metadata: dict) -> dict[str, Any]:
         "cached_tokens": cached or 0,
         **cost_fields(metadata),
     }
+
+
+def _change_of(metadata: dict) -> dict[str, Any]:
+    """The lines a tool changed in a file, when it changed some."""
+    change = metadata.get("change")
+    return {"change": change} if isinstance(change, dict) else {}
 
 
 def _written_by(metadata: dict) -> dict[str, Any]:

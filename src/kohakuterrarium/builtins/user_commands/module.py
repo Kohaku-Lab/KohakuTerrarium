@@ -3,9 +3,8 @@
 import json
 import os
 import shlex
-import subprocess
-import sys
 import tempfile
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -21,6 +20,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
+from kohakuterrarium.utils.editor import chosen_editor, open_file
 
 
 @register_user_command("module")
@@ -462,7 +462,7 @@ def _do_edit(say: Say, agent: Any, rest: list[str]) -> UserCommandResult:
                 name=f"{m['type']}/{m['name']}",
             )
         )
-    editor = _resolve_editor()
+    editor = chosen_editor()
     if not editor:
         return UserCommandResult(
             error=say(
@@ -539,12 +539,8 @@ def _parse_value(raw: str) -> Any:
     return s
 
 
-def _resolve_editor() -> str:
-    return os.environ.get("VISUAL") or os.environ.get("EDITOR") or ""
-
-
 def _spawn_editor_with_yaml(
-    editor: str, m: dict[str, Any], schema: dict[str, Any]
+    editor: list[str], m: dict[str, Any], schema: dict[str, Any]
 ) -> dict[str, Any] | None:
     """Open ``$EDITOR`` with the module's options as YAML.
 
@@ -559,10 +555,10 @@ def _spawn_editor_with_yaml(
             f.write(content)
         before_mtime = os.stat(path).st_mtime_ns
 
-        argv = shlex.split(editor) + [path]
-        rc = subprocess.call(
-            argv, stdin=sys.stdin, stdout=sys.stdout, stderr=sys.stderr
-        )
+        try:
+            rc = open_file(Path(path), editor)
+        except OSError as exc:
+            raise RuntimeError(f"Cannot start the editor {editor[0]}: {exc}") from exc
         if rc != 0:
             raise RuntimeError(f"Editor exited non-zero: {rc}")
 

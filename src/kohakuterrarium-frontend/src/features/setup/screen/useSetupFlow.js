@@ -88,7 +88,10 @@ export function useSetupFlow({ again = false } = {}) {
   /** A creature that came with the connection is the one to begin with. */
   const asksHowToBegin = () => view.value.fresh && view.value.model && !creature
 
-  const pick = (source, value) => attempt.run(requestFor(source, { value, same }))
+  const pick = (source, typed) => attempt.run(requestFor(source, { ...typed, same }))
+
+  /** The kinds of API an own address can have. */
+  const apis = computed(() => view.value.other.find((way) => way.kind === "address")?.apis)
 
   function act(action, value) {
     if (action === "other_way") return attemptOver()
@@ -169,6 +172,7 @@ export function useSetupFlow({ again = false } = {}) {
     open,
     search,
     pick,
+    apis,
     act,
     attemptOver,
     byCode,

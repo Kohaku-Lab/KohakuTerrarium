@@ -25,6 +25,7 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     LegacyWidgetsMixin,
     nobody_answered,
 )
+from kohakuterrarium.modules.output.widgets.page_notice import page_notice
 from kohakuterrarium.modules.output.widgets.question import summarize_question
 from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.utils.logging import get_logger
@@ -555,17 +556,24 @@ class WidgetService(LegacyWidgetsMixin):
         record.recent.append(now)
 
         routed_to = "drop"
+        notice = page_notice(record.title, msg.name, msg.data, msg.origin)
         for consumer in record.consumers:
             if consumer.accepts(msg.name):
                 consumer.queue.put_nowait(msg)
                 if consumer.once:
                     record.consumers.remove(consumer)
                 routed_to = "waiter"
+                if notice is not None:
+                    self._router.notify_activity(
+                        notice.activity, notice.detail, metadata=dict(notice.metadata)
+                    )
                 break
         else:
             inject = getattr(self.agent, "inject_event", None)
             if record.routing == "agent" and inject is not None:
-                self._schedule(inject(self._trigger_for(record, msg)))
+                trigger = self._trigger_for(record, msg)
+                trigger.notice = notice
+                self._schedule(inject(trigger))
                 routed_to = "agent"
         self._schedule(
             self._router.emit_widget(

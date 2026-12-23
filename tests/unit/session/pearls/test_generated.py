@@ -44,7 +44,7 @@ async def test_a_picture_made_from_one_of_a_pearl_is_its_next_version(agent):
     assert made["size"] == 3 and made["artifact"].endswith("pic one.png")
 
 
-async def test_a_picture_made_from_one_on_the_canvas_leaves_it_there(agent):
+async def test_a_picture_made_from_one_on_the_canvas_is_its_next_version(agent):
     store = agent.session_store
     digest, url = _picture(store, b"one")
     rel = url.split("/artifacts/")[1].replace("%20", " ")
@@ -52,7 +52,7 @@ async def test_a_picture_made_from_one_on_the_canvas_leaves_it_there(agent):
     await publish_version(agent, made)
     await keep_generated(agent, [_picture(store, b"two")[1]], "blue", [digest])
     (pearl,) = await _pearls(agent)
-    assert pearl["surface"] == "canvas" and len(pearl["versions"]) == 2
+    assert len(pearl["versions"]) == 2
 
 
 async def test_several_sources_or_results_and_unknown_ones_are_new_pearls(agent):

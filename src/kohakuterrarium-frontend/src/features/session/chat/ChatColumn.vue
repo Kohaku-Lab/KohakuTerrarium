@@ -51,6 +51,7 @@ import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
+import TurnChanges from "@/features/session/chat/TurnChanges.vue"
 import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
@@ -61,6 +62,7 @@ import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
+import { provideChanges } from "@/features/session/model/changes/provideChanges"
 import { creatureOfTab } from "@/features/session/model/sessionModel"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -70,7 +72,7 @@ import TurnFiles from "@/features/session/touch/files/TurnFiles.vue"
 import { endsTurn } from "@/features/session/touch/files/changes"
 import WaitsBelow from "@/features/session/touch/ask/WaitsBelow.vue"
 import { approvalOf } from "@/features/shell/waiting/approval"
-import { isOpenPrompt } from "@/features/shell/waiting/model"
+import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
@@ -86,7 +88,7 @@ import { addressClosed } from "@/platform/ws/addressClosed"
  * conversation chips above it where no rail lists them. On a phone the
  * `above` slot (props `atEnd`, `find(messageId)`) lies on the composer, which
  * stays at the bottom, an approval it shows is only noted in the transcript, and
- * a turn that wrote files ends with a card of them. While the session's machine
+ * the card at the end of a turn that wrote files leads to their pages. While the session's machine
  * is missing, the notice above says so and the reconnect line stays away.
  */
 const props = defineProps({
@@ -107,6 +109,8 @@ const tabKey = computed(() => (props.second ? chat.secondTab : chat.activeTab) |
 const column = props.second ? ctx.secondColumn : ctx.column
 const instanceId = computed(() => ctx.instance.value?.id || chat._instanceId || null)
 provideConversationFiles(ctx, () => tabKey.value)
+const writer = () => fileScope(ctx, tabKey.value).creature
+provideChanges(writer)
 provideScreenLink(() => ctx.openSide("screen", { creature: fileScope(ctx, tabKey.value).creature }))
 
 watch(
@@ -170,7 +174,10 @@ const runningJobs = computed(() => chat.runningJobCountForTab(tabKey.value))
 const recovery = computed(() => chat.modelRecoveryForTab?.(tabKey.value))
 const toolArgs = computed(() => chat.toolArgsProgressForTab?.(tabKey.value) || null)
 const streaming = computed(() => viewport.processing.value && chat.viewsRunningBranch(tabKey.value))
-const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || runningJobs.value > 0 || streaming.value)
+const asked = computed(() => !room.channel.value && (viewport.messages.value || []).some(holdsTurn))
+// On a phone an approval has its own line in the transcript.
+const askedBelow = computed(() => !!slots.above && (viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message)))
+const showProcessing = computed(() => !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value)))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   const n = runningJobs.value
@@ -178,7 +185,7 @@ const processingLabel = computed(() => {
     const key = recovery.value === "waiting" ? "chat.processingRetry" : "chat.processingRecovery"
     return it(n ? `${key}Bg` : key, { n })
   }
-  if ((viewport.messages.value || []).some((message) => isOpenPrompt(message) && approvalOf(message))) return it("chat.processingAsk")
+  if (asked.value) return it("chat.processingAsk")
   const writing = toolArgsProgressLabel(toolArgs.value, it)
   if (writing) return writing
   if (streaming.value && n) return it("chat.processingStreamingBg", { n })
@@ -238,7 +245,7 @@ function renderMessage(message, context) {
   )
   const details = message._historyDetails || []
   const messages = viewport.messages.value
-  const written = slots.above && endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(TurnFiles, { messages, index: context.absoluteIndex }) : null
+  const written = endsTurn(messages, context.absoluteIndex, viewport.processing.value) ? h(slots.above ? TurnFiles : TurnChanges, { messages, index: context.absoluteIndex, creature: writer() }) : null
   if (!details.length && !written) return row
   return h("div", { class: "flex flex-col" }, [
     ...details.map((key) =>

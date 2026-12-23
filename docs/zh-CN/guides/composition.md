@@ -45,12 +45,22 @@ Agent 系统时，用 [生态瓶](terrariums.md)。
 - `.contramap(fn)`：前置变换输入（`pure(fn) >> self`）。
 - `.fails_when(pred)`：输出命中谓词时抛 `ValueError`
   （可与 `|` 组合）。
+- `.each(limit=None)`：列表里每一项都运行一次，同时最多 `limit` 个；
+  按原来的顺序返回 list。
+- `.until(done, limit=None)`：一直重复，每次的输出就是下一次的输入，
+  直到 `done(输出)` 成立。跑满 `limit` 轮还没好就抛 `NotDoneError`，
+  它的 `last` 是最后一次的输出。
+- `first(a, b, ...)`：同时问，谁先答好就用谁，其他的停下。
+- `.within(seconds)`：超过时间就停下并抛 `TurnTimeoutError`。
+  等人回答问题的时间不算。
+- `.returns(type)`：把生物的答案读成 pydantic 模型或其他类型，而不是文本。
+- `.trace(x)` / `.stream(x)`：运行结束时，或边运行边拿到每一步的记录。
 - `pipeline.iterate(initial_input)`：异步迭代器，把每次输出回喂为
   下一次输入；`it.feed(value)` 可覆盖下一次输入。
 
-## `agent` 与 `factory`
+## `agent`、`factory` 与 `step`
 
-两个 Agent 包装器，接受同样的关键字参数：
+前两个会为流水线生成一只生物，接受同样的关键字参数：
 
 ```python
 await agent(config, *, engine=None, pwd=None, llm=None, io="none")   # -> AgentRunnable
@@ -90,9 +100,27 @@ r2 = await coder("Task 2")                    # another fresh agent
 `LLMNotConfiguredError`；这些都在 `agent()` / 第一次调用 `factory` 时就抛，
 而不是稍后变成一个空回复。
 
+第三个 `step(creature)` 用的是已经住在生态瓶里的生物。它保有自己的对话、
+会话和在生态瓶里的位置，流水线只决定什么时候问它：
+
+```python
+from kohakuterrarium import Terrarium
+from kohakuterrarium.compose import step
+
+async with Terrarium(session_dir="sessions") as engine:
+    await engine.apply_recipe("my-team")
+    draft = step(engine["writer"]) >> step(engine["reviewer"])
+    print(await draft("Write a label for the fern."))
+```
+
+这个团队的两只生物存在同一个会话里，之后可以在网页、ktui 或用
+`kt resume` 打开。流水线本身不会保存：再运行一次就是从第一步开始。
+
+一步就是生物的一个回合。生物留在后台运行的工作，下一步不会等。
+
 ## 作者 ↔ 评审循环
 
-迭代一条双 Agent 流水线，直到评审通过：
+重复运行一条双 Agent 流水线，直到评审通过：
 
 ```python
 import asyncio
@@ -110,17 +138,51 @@ async def main():
                await agent(make("reviewer", "Strict reviewer. Say APPROVED when good.")) as reviewer:
 
         pipeline = writer >> (lambda text: f"Review this:\n{text}") >> reviewer
-
-        async for feedback in pipeline.iterate("Write a haiku about coding."):
-            print(f"Reviewer: {feedback[:120]}")
-            if "APPROVED" in feedback:
-                break
+        done = pipeline.until(lambda feedback: "APPROVED" in feedback, limit=5)
+        print(await done("Write a haiku about coding."))
 
 asyncio.run(main())
 ```
 
-`.iterate()` 把流水线的输出回喂为下一次输入，产生一个可以用原生
-`async for` 循环的异步流。
+`.until()` 把输出回喂为下一次输入。每一轮还想多做点事时，用 `.iterate()`
+把同样的循环交给 `async for`：
+
+```python
+async for feedback in pipeline.iterate("Write a haiku about coding."):
+    print(f"Reviewer: {feedback[:120]}")
+    if "APPROVED" in feedback:
+        break
+```
+
+## 列表里每一项都做
+
+```python
+from pydantic import BaseModel
+from kohakuterrarium.compose import factory
+
+class Files(BaseModel):
+    names: list[str]
+
+def ask(what):
+    return lambda text: f"{what}\n\n{text}"
+
+creature = factory("@kt-biome/creatures/general", io="headless")
+
+find = ask("Which files should be checked?") >> creature.returns(Files) >> (lambda found: found.names)
+check = ask("Find the mistakes in this file.") >> creature
+short = ask("Sum this up in three points.") >> creature
+
+audit = find >> check.within(300).each(limit=8) >> "\n\n".join >> short
+print(await audit("src/"))
+```
+
+第一只生物用列表回答，接着同时最多八只各看一个文件，最后一只读所有答案。
+有一项失败时，其他的会停下，整步算失败；想略过它继续，写成
+`(check | (lambda name: "没有检查")).each()`。`(check * 2).each()` 只重试失败的那一项。
+
+`.returns()` 会告诉生物答案要用什么格式。格式不对时，会连同原因请同一只生物重答，
+总共最多三次（`tries=`）。除了模型，也可以用 `list[str]` 或
+`Literal["bug", "wish"]` 这类类型，后者很适合用在路由。
 
 ## 并行集成 + 择优
 
@@ -141,6 +203,15 @@ best = await ensemble("What is recursion?")
 积的结果是元组，按分支顺序排列。某个分支抛错时，其他分支会先被
 取消（并 await 完毕），异常才向外传播，不会留下脱缰的 Agent 继续
 烧 LLM 轮次。
+
+只要有一个好答案就行时，用最先答好的：
+
+```python
+from kohakuterrarium.compose import first
+
+quick = first(factory(config, llm="fast"), factory(config, llm="other"))
+answer = await quick("What is recursion?")
+```
 
 ## 重试 + 回退链
 
@@ -184,6 +255,50 @@ router = classifier >> {
 名为 `key` 的分支；其他值则同时作为键和载荷。没有匹配分支也没有
 `_default` 时抛 `KeyError`。
 
+## 看看发生了什么
+
+```python
+trace = await audit.trace("src/")
+print(trace.value, trace.tokens)
+print(trace)                       # 每一步一行
+
+for at in trace.steps:             # 函数和生物都在，按开始的顺序
+    print(at.name, at.input, at.output, at.error, at.turns)
+```
+
+流水线失败时 `trace` 不会抛错：`trace.ok` 是 false，`trace.error` 是原因，
+读 `trace.value` 才会抛出来，走到那里为止的每一步都在记录里。`at.turns` 是每个
+回合的 `TurnResult`，有工具、图片和 token。
+
+`stream` 边运行边给同样的内容，用的是 `run_stream` 的事件：
+
+```python
+from kohakuterrarium import TextChunk
+from kohakuterrarium.compose import FlowEnded, StepEvent
+
+async for event in audit.stream("src/"):
+    match event:
+        case StepEvent(at, TextChunk(text)):
+            print(at.name, text)
+        case FlowEnded(trace):
+            print(trace.value)
+```
+
+要提早离开循环时，用 `contextlib.aclosing` 包起来，生物就会马上停下。
+
+## 下一只生物读到什么
+
+- **文本**照原样。**好几个答案**（`&` 的元组、`.each()` 的列表）变成分段的文本。
+  **模型、dataclass 和 dict** 变成 JSON。你自己的函数拿到的是原本的值，所以要用列表拼出
+  文本时先接起来，就像上面的 `"\n\n".join`。
+- **斜杠命令**只在你自己交进去的内容里有效：`await swe("/clear")` 会清空对话。
+  前面的步骤写出同样的字，就只是字。
+
+## 有人停下一只生物时
+
+停止按钮调用的是 `creature.agent.interrupt()`；这时整条流水线会以 `FlowStoppedError` 停下。
+`|` 不会换人，`*` 不会重试，同时在做的其他生物也会停。
+
 ## Agent 与函数混搭
 
 普通可调用对象自动包成 `Pure`：
@@ -194,7 +309,7 @@ pipeline = (
     >> str.strip                      # plain callable on the output
     >> (lambda t: f"Review:\n{t}")    # lambda
     >> reviewer
-    >> json.loads                     # parse reviewer's JSON response
+    >> save_review                    # 你自己的异步函数
 )
 ```
 
@@ -214,8 +329,8 @@ pipeline = (
 - 流水线是短命的（请求级，不是长驻的）。
 - 你想要原生 Python 控制流（`for`、`if`、`try`、`gather`）。
 
-两者可以混用：给 `agent()` / `factory()` 传 `engine=`，compose 流水线
-的生物就会生成到你长驻生态瓶用的那个引擎里。
+两者可以混用：`step()` 用的是运行中生态瓶里的生物；给 `agent()` /
+`factory()` 传 `engine=`，它们的生物就会加进同一个引擎。
 
 ## 故障排查
 
@@ -223,6 +338,8 @@ pipeline = (
   所有调用都放在 `async with` 里。
 - **流水线莫名其妙返回元组。** 你某处用了 `&`；结果是元组。加
   `>> (lambda results: ...)` 来收拢。
+- **`each() needs a list of items`。** 前一步返回的是文本或模型。用
+  `.returns(list[str])`，或用函数把列表拿出来。
 - **重试不重试。**`* N` 只在异常时触发；Agent 这一步的回合失败时
   会抛出 `TurnError`。用
   `.fails_when(pred)` 把“看着不对的成功”变成异常。
@@ -234,4 +351,4 @@ pipeline = (
 - [编程式用法](programmatic-usage.md)：底层的 `Agent` / `Terrarium` / `Creature` API。
 - [概念 / 组合代数](../concepts/python-native/composition-algebra.md)：设计动机。
 - [参考 / Python API](../reference/python.md#compose)：导出与运算符签名。
-- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：`review_loop.py`、`ensemble_voting.py`、`debate_arena.py`、`smart_router.py`、`pipeline_transforms.py`。
+- [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：`review_loop.py`、`ensemble_voting.py`、`debate_arena.py`、`smart_router.py`、`pipeline_transforms.py`、`terrarium_flow.py`。

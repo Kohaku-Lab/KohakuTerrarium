@@ -13,11 +13,16 @@ from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import legacy_fallback
 from kohakuterrarium.modules.tool.base import has_interactive_responder
 from kohakuterrarium.terrarium.engine.cli.terminal_input import replace_input
+from kohakuterrarium.utils.deferred import deferred
 
 if TYPE_CHECKING:
     from kohakuterrarium.core.agent import Agent
     from kohakuterrarium.terrarium.creature.host import Creature
     from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+open_engine_commands = deferred(
+    "kohakuterrarium.terrarium.engine.cli.commands:open_engine_commands"
+)
 
 _POLL_S = 0.2
 # How long a message between two creatures may be on its way.
@@ -100,6 +105,7 @@ class PipedRun:
         agent = self._focus.agent
         before = agent.input
         read_lines(agent)
+        open_engine_commands(self._engine, self._focus)
         await agent.input.start()
         await before.stop()
 

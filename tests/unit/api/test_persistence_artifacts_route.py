@@ -4,7 +4,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from kohakuterrarium.api import deps
-from kohakuterrarium.api.app import kt_error_handler
+from kohakuterrarium.api.errors import kt_error_handler
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_optional_user
 from kohakuterrarium.api.routes.persistence import artifacts as art_mod

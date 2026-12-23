@@ -25,6 +25,7 @@ import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /** Whether creatures run in the server or in a process of their own, from its next start on. */
 const { t } = useI18n()
@@ -50,11 +51,14 @@ async function restart() {
   }
 }
 
-onMounted(async () => {
+async function load() {
   try {
     settings.value = await settingsAPI.getNode()
   } catch {
     /* A server without the setting shows none. */
   }
-})
+}
+
+onMounted(load)
+useServerChanged(["settings"], load)
 </script>

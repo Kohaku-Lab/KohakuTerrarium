@@ -258,12 +258,14 @@ def _deferred_imports(tree: ast.AST, from_mod: str, file: str) -> list[dict]:
     ]
 
 
-def collect_facts() -> tuple[list[dict], list[tuple[str, str]], set[str]]:
-    """Walk src/. Return (facts, parse_errors, all_modules)."""
+def collect_facts(
+    under: Path = ROOT,
+) -> tuple[list[dict], list[tuple[str, str]], set[str]]:
+    """Walk ``under``, a folder of src/. Return (facts, parse_errors, all_modules)."""
     facts: list[dict] = []
     parse_errors: list[tuple[str, str]] = []
     all_modules: set[str] = set()
-    for path in sorted(ROOT.rglob("*.py")):
+    for path in sorted(under.rglob("*.py")):
         if "__pycache__" in str(path):
             continue
         all_modules.add(_module_name(path))

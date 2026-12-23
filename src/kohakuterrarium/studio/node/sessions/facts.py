@@ -8,6 +8,7 @@ from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.vault.io import read_values
 from kohakuterrarium.studio.persistence import workspace_move as _move
 from kohakuterrarium.studio.sessions.registry import stores_for
+from kohakuterrarium.terrarium.creature.naming import graph_members
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
 # What the lists show of a session's metadata, and what a host keeps of one.
@@ -47,7 +48,10 @@ def _key_of(store: Any) -> str:
 
 def _fact(engine: Any, graph_id: str, store: Any) -> dict[str, Any]:
     fact: dict[str, Any] = {"path": None, "key": None, "meta": {}, "move": None}
-    if store is not None:
+    if store is None:
+        members = graph_members(engine, graph_id)
+        fact["comes_back"] = not any(creature.is_running for creature in members)
+    else:
         fact["path"] = str(store.path)
         fact["key"] = _key_of(store)
         try:
@@ -78,7 +82,10 @@ async def bridges(service: Any) -> list[dict[str, Any]]:
 
 @node_op("sessions.live_facts")
 async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
-    """Per graph: the session file, its metadata and a workspace move under way."""
+    """Per graph: the session file, its metadata and a workspace move under way.
+
+    ``comes_back`` says that a session without a file is still being resumed.
+    """
     engine = service.engine
     graph_ids = [graph.graph_id for graph in engine.list_graphs()]
     return await asyncio.to_thread(_facts, engine, graph_ids)

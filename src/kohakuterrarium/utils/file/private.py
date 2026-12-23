@@ -8,6 +8,7 @@ import os
 import stat
 from pathlib import Path
 
+from kohakuterrarium.utils.file.atomic import write_atomic
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,7 +46,8 @@ def ensure_private_file(path: Path) -> None:
 
 
 def write_private_text(path: Path, text: str) -> None:
-    """Replace a secret file's text; other users can at no point read it."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    ensure_private_file(path)
-    path.write_text(text, encoding="utf-8")
+    """Replace a secret file's text as a whole; other users can at no point read it.
+
+    A link stays one: the file that it names is replaced.
+    """
+    write_atomic(path.resolve(), text.encode("utf-8"))

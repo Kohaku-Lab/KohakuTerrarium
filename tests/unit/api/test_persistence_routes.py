@@ -322,9 +322,15 @@ class TestReconcileSingleFlight:
 
         # Explicit reread-everything intent never dedupes, even though a
         # scan for the same directory is in flight right now.
-        self._call(refresh=True, full_rescan=True)
+        full = threading.Thread(
+            target=lambda: self._call(refresh=True, full_rescan=True)
+        )
+        full.start()
+        time.sleep(0.2)
+        assert len(calls) == 1, "the rescan did not wait for the running scan"
         release.set()
         first.join(timeout=5)
+        full.join(timeout=5)
 
         assert len(calls) == 2
         assert calls[1]["full"] is True

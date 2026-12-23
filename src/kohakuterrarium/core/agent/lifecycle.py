@@ -24,7 +24,8 @@ from kohakuterrarium.core.agent.shutdown import (
     log_late_failure,
     spawn_stage,
 )
-from kohakuterrarium.core.jobs.job import JobState, JobType
+from kohakuterrarium.core.agent.turn.input import stop_input
+from kohakuterrarium.core.jobs.job import AGENT_STOPPED, JobState, JobType
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -313,6 +314,7 @@ class AgentLifecycleMixin:
     async def _stop_inner(self, state: ShutdownState) -> None:
         logger.info("Stopping agent", agent_name=self.config.name)
 
+        await self._end_background_subagents(state)
         if self.plugins:
             await self._run_stage(
                 state, "plugin_stop_notify", self.plugins.notify("on_agent_stop")
@@ -382,7 +384,7 @@ class AgentLifecycleMixin:
         if jobs is not None:
             jobs.discard_outputs()
         await self._run_stage(state, "triggers", self.trigger_manager.stop_all())
-        await self._run_stage(state, "input", self.input.stop())
+        await self._run_stage(state, "input", stop_input(self, current))
         if self.compact_manager:
             await self._run_stage(state, "compact", self.compact_manager.cancel())
         await self._run_stage(state, "output", self.output_router.stop())
@@ -436,17 +438,48 @@ class AgentLifecycleMixin:
                 state.errors.append(exc)
         self._retired_llms = failed
 
+    def _awaited_jobs(self) -> list[str]:
+        """The jobs whose results the running turn waits for."""
+        handles = getattr(self, "_active_handles", {})
+        return [
+            job_id
+            for job_id, meta in getattr(self, "_direct_job_meta", {}).items()
+            if not meta.get("background")
+            and not getattr(handles.get(job_id), "promoted", False)
+        ]
+
+    async def _end_background_subagents(self, state: ShutdownState) -> None:
+        """Cancel the sub-agents no turn waits for and see their end recorded.
+
+        They start no turn any more: their jobs count as cleared.
+        """
+        request_all = getattr(self.subagent_manager, "request_cancel_all", None)
+        if not callable(request_all):
+            return
+        handles = dict(getattr(self, "_active_handles", {}))
+        tasks = request_all(AGENT_STOPPED, skip=self._awaited_jobs())
+        if not tasks:
+            return
+        self._cleared_job_ids.update(tasks)
+        await self._join_work(
+            state, {task: f"subagent:{one}" for one, task in tasks.items()}, "subagents"
+        )
+        reports = {
+            report: f"subagent_report:{one}"
+            for one in tasks
+            if (report := getattr(handles.get(one), "report", None)) is not None
+        }
+        if reports:
+            await self._join_work(state, reports, "subagents")
+        self._cleared_job_ids.difference_update(tasks)
+
     def _finalize_inflight_jobs_for_stop(self) -> bool:
         """Finalize each running job as interrupted exactly once during shutdown."""
         direct_jobs = getattr(self, "_direct_job_meta", {})
         active_direct_jobs = [
             job_id
-            for job_id, meta in direct_jobs.items()
-            if not meta.get("background")
-            and meta.get("interruptible", True)
-            and not getattr(
-                getattr(self, "_active_handles", {}).get(job_id), "promoted", False
-            )
+            for job_id in self._awaited_jobs()
+            if direct_jobs[job_id].get("interruptible", True)
         ]
         for job_id in active_direct_jobs:
             meta = direct_jobs[job_id]
@@ -475,7 +508,7 @@ class AgentLifecycleMixin:
             seen.add(job_id)
             is_subagent = getattr(status, "job_type", None) == JobType.SUBAGENT
             name = getattr(status, "type_name", "") or job_id
-            error = "Agent stopped while this job was still running."
+            error = AGENT_STOPPED
             if store is not None and hasattr(store, "update_status"):
                 store.update_status(job_id, state=JobState.CANCELLED, error=error)
             metadata: dict[str, Any] = {
@@ -562,7 +595,8 @@ class AgentLifecycleMixin:
             await self._run_stage(state, "subagents", manager.cancel_all())
             return
         labelled = {
-            task: f"subagent:{job_id}" for job_id, task in request_all().items()
+            task: f"subagent:{job_id}"
+            for job_id, task in request_all(AGENT_STOPPED).items()
         }
         if labelled:
             await self._join_work(state, labelled, "subagents")

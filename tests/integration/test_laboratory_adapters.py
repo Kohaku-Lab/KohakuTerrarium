@@ -114,6 +114,7 @@ from kohakuterrarium.terrarium.tools.status import GroupStatusTool
 from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.testing.terrarium import TestTerrariumBuilder
 from tests.helpers.team_journey import exercise_team_on_two_machines
+from tests.helpers.two_workers import read_by
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
@@ -733,7 +734,8 @@ class TestWorkerSessionResume:
             said = f"{sender.name} {len(heard)}"
             heard.append(said)
             await service.send_channel_message(sender.graph_id, channel, said)
-            env = engines["w2"]._environments[listener.graph_id]
+            node = "w1" if listener.name in ("one", "two") else "w2"
+            env = engines[node]._environments[listener.graph_id]
             there = env.shared_channels.get(channel)
 
             def count():
@@ -766,6 +768,44 @@ class TestWorkerSessionResume:
             }
             await hears(one, west, "to-west")
             await hears(two, east, "to-east")
+
+        # The same by w1 alone while it is away, and its process ends before it is back.
+        async def new_process():
+            """What the sessions of w1 were, resumed in the next process of w1."""
+            ran = dict.fromkeys(engines["w1"].get_creature(c).graph_id for c in here)
+            await cluster.stop_worker("w1")
+            await cluster.start_worker("w1")
+            engines["w1"] = cluster.workers["w1"][1]
+            await wait_until(lambda: "w1" in service.connected_nodes())
+            await service.list_creatures()
+            transport = httpx.ASGITransport(app=cluster.app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://kt"
+            ) as http:
+                for graph_id in ran:
+                    resumed = await http.post(
+                        f"/sessions/{graph_id}/resume", json={"on_node": "w1"}
+                    )
+                    assert resumed.status_code == 200, resumed.text
+                    await service.list_creatures()
+                    await service.group.kin.settled()
+            return [engines["w1"].get_creature(c) for c in here]
+
+        here = (one.creature_id, two.creature_id)
+        for joins in (True, False):
+            service.drop_remote("w1")
+            if joins:
+                await engines["w1"].connect(one, two, channel="between")
+            else:
+                await engines["w1"].disconnect(one, two, channel="between")
+            one, two = await new_process()
+            assert (one.graph_id == two.graph_id) is joins
+            pairs = [{one.graph_id, west.graph_id}, {two.graph_id, east.graph_id}]
+            wanted = [set().union(*pairs)] if joins else pairs
+            assert teams() == {frozenset(team) for team in wanted}
+            for near, far, channel in ((one, west, "to-west"), (two, east, "to-east")):
+                await hears(near, far, channel)
+                await hears(far, near, channel)
 
     async def _resume_again(self, cluster, tmp_path, monkeypatch):
         sessions, service, app = cluster.sessions, cluster.service, cluster.app
@@ -1057,7 +1097,10 @@ class TestWorkerSessionResume:
         assert back.session_id == here.session_id
         await service.list_creatures()
         assert cluster_groups(service) == {min(places): set(places)}
-        assert service._cross_subs == heard and not service._record.unheard
+        assert heard.items() <= service._cross_subs.items()
+        assert not service._record.unheard
+        # A copy goes to the other machine; who only sends there does not read it.
+        await service.send_channel_message(there.session_id, "news", "not for ann")
         for source, target, name in ((here, there, "news"), (there, here, "back")):
             sid, other = source.session_id, target.session_id
             await service.send_channel_message(sid, name, f"again by {name}")
@@ -1068,6 +1111,11 @@ class TestWorkerSessionResume:
                 timeout=5,
                 what=f"the message on {name} at the other machine",
             )
+        ann = engines["_host"].get_creature(ids["ann"])
+        await wait_until(lambda: "again by back" in read_by(ann), timeout=5)
+        news = engines["_host"]._environments[ann.graph_id].shared_channels.get("news")
+        assert "not for ann" in [m.content for m in news.history]
+        assert "not for ann" not in read_by(ann)
 
         # The same through the page. Each half that runs is the answer as it is.
         primary = min(places)
@@ -1094,7 +1142,7 @@ class TestWorkerSessionResume:
             answer = await resume(sid)
             assert answer.get("already_running", False) is already
         assert cluster_groups(service) == {primary: set(places)}
-        assert service._cross_subs == heard
+        assert heard.items() <= service._cross_subs.items()
         assert engines["w1"].get_creature(ids["bob"]) is ran_on
 
         # Stopped as one and resumed as one, each where it was.
@@ -1256,12 +1304,12 @@ class TestWorkerSessionResume:
             shown = [c["creature_id"] for c in one.json().get("creatures", ())]
             return listed, one.status_code, sorted(shown)
 
-        # A short absence changes nothing, for the team neither.
+        # A short absence changes nothing, for the team neither; it goes on meanwhile.
         before = await active()
         assert before[1:] == (200, sorted([alpha, bravo]))
         service.drop_remote("w1")
         assert cluster_groups(service) == {}
-        assert await active() == ({stays.session_id: "w3"}, 404, [])
+        assert await active() == ({stays.session_id: "w3"}, *before[1:])
         service.add_remote("w1")
         await service.list_creatures()
         assert cluster_groups(service) == team

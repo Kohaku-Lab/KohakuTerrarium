@@ -32,6 +32,10 @@ function isCommonHighlight(id) {
   return !file.startsWith("languages/") || commonLanguages.includes(`'./${file}'`)
 }
 
+// What is needed before the editor stays out of its chunk: its worker and its words.
+const isEditor = (id) =>
+  id.includes("monaco-editor") && !/\?worker|esm[\\/]nls\.messages\./.test(id)
+
 // A module goes to the first matching group by priority, together with what it imports.
 // Vite's dynamic-import helper comes first: every entry uses it, so whichever
 // library chunk held it would load on every page.
@@ -46,7 +50,7 @@ const CHUNK_GROUPS = [
   },
   { name: "highlight", test: isCommonHighlight, priority: 5 },
   { name: "vue-flow", test: /vue-flow/, priority: 5 },
-  { name: "monaco-editor", test: /monaco-editor/, priority: 5 },
+  { name: "monaco-editor", test: isEditor, priority: 5 },
   ...views.groups,
 ]
 

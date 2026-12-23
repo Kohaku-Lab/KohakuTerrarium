@@ -1,0 +1,141 @@
+"""The HTTP answers to the typed errors of the framework."""
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from kohakuterrarium.errors import (
+    ConflictError,
+    KTError,
+    NotFoundError,
+    WorkspaceFileError,
+    WorkspaceMoveError,
+)
+from kohakuterrarium.laboratory._internal.client import (
+    RequestEndedError,
+    RequestTimeoutError,
+)
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
+from kohakuterrarium.terrarium.drive.errors import (
+    DriveBackpressureError,
+    DriveError,
+    DrivePermissionError,
+    DriveRegistrationDisabledError,
+    DriveRegistrationIncompatibleError,
+    DriveRegistrationNotFoundError,
+    DriveStorageError,
+    DriveTransitionError,
+)
+from kohakuterrarium.terrarium.service.node.link import NodeLostError
+
+_FILE_ERROR_STATUS = {
+    "outside": 403,
+    "denied": 403,
+    "missing": 404,
+    "not_running": 404,
+    "away": 503,
+    "exists": 409,
+    "remote": 409,
+    "too_large": 413,
+    "binary": 415,
+    "failed": 500,
+    "no_space": 507,
+}
+
+
+def kt_error_status(exc: KTError) -> int:
+    """Map framework errors to HTTP while keeping Studio transport-agnostic.
+
+    Not-found checks must precede value checks because some configuration errors
+    inherit from both families.
+    """
+    if isinstance(exc, (NotFoundError, FileNotFoundError)):
+        return 404
+    if isinstance(exc, NodeLostError):
+        return 502
+    if isinstance(exc, NodeStoppedError):
+        return 503
+    if isinstance(exc, WorkspaceFileError):
+        return _FILE_ERROR_STATUS.get(exc.code, 400)
+    if isinstance(exc, ConflictError):
+        return 409
+    if isinstance(exc, ValueError):
+        return 400
+    return 500
+
+
+async def kt_error_handler(request: Request, exc: KTError) -> JSONResponse:
+    """Return a :class:`KTError` using the API's stable ``detail`` body shape."""
+    _ = request
+    content = (
+        exc.payload()
+        if isinstance(exc, (WorkspaceFileError, WorkspaceMoveError))
+        else {"detail": str(exc)}
+    )
+    return JSONResponse(status_code=kt_error_status(exc), content=content)
+
+
+def drive_error_status(exc: DriveError) -> int:
+    """Map Drive-specific failure semantics onto HTTP statuses.
+
+    Invalid registration state and transitions are unprocessable, permission
+    failures are forbidden, backpressure requests a retry, and all remaining
+    cases retain the generic framework mapping.
+    """
+    if isinstance(exc, DrivePermissionError):
+        return 403
+    if isinstance(
+        exc,
+        (
+            DriveTransitionError,
+            DriveRegistrationNotFoundError,
+            DriveRegistrationDisabledError,
+            DriveRegistrationIncompatibleError,
+        ),
+    ):
+        return 422
+    if isinstance(exc, DriveBackpressureError):
+        return 429
+    if isinstance(exc, DriveStorageError):
+        return 503
+    return kt_error_status(exc)
+
+
+async def drive_error_handler(request: Request, exc: DriveError) -> JSONResponse:
+    """Drive-specific ``KTError`` → HTTP status (403/422/429 beyond the generic
+    table), same ``{"detail": ...}`` body shape as :func:`kt_error_handler`."""
+    _ = request
+    return JSONResponse(
+        status_code=drive_error_status(exc), content={"detail": str(exc)}
+    )
+
+
+async def lab_transport_error_handler(
+    request: Request, exc: TimeoutError
+) -> JSONResponse:
+    """Map Laboratory transport failures onto gateway statuses: a
+    request known to get no result is 502, a deadline expiry 504 —
+    neither is an internal server error."""
+    _ = request
+    status = 502 if isinstance(exc, RequestEndedError) else 504
+    return JSONResponse(
+        status_code=status,
+        content={"detail": str(exc) or type(exc).__name__},
+    )
+
+
+def add_error_handlers(app: FastAPI) -> None:
+    """Answer the typed errors of routes of ``app`` with their HTTP status."""
+    app.add_exception_handler(KTError, kt_error_handler)
+    app.add_exception_handler(DriveError, drive_error_handler)
+    # Also for RequestEndedError, which is one of them.
+    app.add_exception_handler(RequestTimeoutError, lab_transport_error_handler)
+
+
+__all__ = [
+    "add_error_handlers",
+    "drive_error_handler",
+    "drive_error_status",
+    "kt_error_handler",
+    "kt_error_status",
+    "lab_transport_error_handler",
+]

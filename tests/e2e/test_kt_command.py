@@ -89,6 +89,9 @@ def test_a_person_works_with_the_kt_command(tmp_path, market):
     assert said("run", helper, "--no-session", lines=asked) == answers
     assert said("run", helper, "--no-session") == ""
     assert said("resume", saved.stem, lines="Which day?\n") == "Friday, as I said.\n"
+    # Stopped there, it answers no more.
+    for begin in (("run", helper, "--no-session"), ("resume", saved.stem)):
+        assert "Friday" not in said(*begin, lines="/stop\nWhich day?\n")
 
     # A server in the background goes on with it.
     port = free_port()

@@ -40,7 +40,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
-const statuses = ["busy", "idle", "paused", "stopped", "error"]
+const statuses = ["busy", "idle", "paused", "stopped", "away", "error"]
 
 const LINES = {
   membership: { color: EDGE_COLOR.channel, width: 2 },

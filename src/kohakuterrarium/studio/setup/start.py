@@ -15,11 +15,14 @@ ensure = deferred("kohakuterrarium.packages.install:ensure")
 scaffold_creature = deferred(
     "kohakuterrarium.studio.editors.creatures_crud:scaffold_creature"
 )
+save_creature = deferred("kohakuterrarium.studio.editors.creatures_crud:save_creature")
 
 STARTER_PACKAGE = "kt-biome"
 READY_CREATURE = f"@{STARTER_PACKAGE}/creatures/general"
 OWN_NAME = "my-creature"
 OWN_CREATURE = f"@/creatures/{OWN_NAME}"
+# Enough to look around in a folder; it changes nothing.
+OWN_TOOLS = ("read", "glob", "grep", "tree")
 
 
 def practice_folder() -> Path:
@@ -56,6 +59,8 @@ def prepare_own() -> str:
     if not (folder / OWN_NAME).exists():
         folder.mkdir(parents=True, exist_ok=True)
         scaffold_creature(folder, OWN_NAME, None)
+        tools = [{"name": name} for name in OWN_TOOLS]
+        save_creature(folder, OWN_NAME, {"config": {"tools": tools}})
     return OWN_CREATURE
 
 

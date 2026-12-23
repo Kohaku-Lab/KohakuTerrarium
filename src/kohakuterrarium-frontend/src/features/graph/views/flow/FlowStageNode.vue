@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-lg border bg-white dark:bg-warm-900 flex overflow-hidden transition-opacity" :class="[frameClass, data.dimmed ? 'opacity-25' : '']">
+  <div class="kt-graph-creature group relative h-full w-full rounded-lg border bg-white dark:bg-warm-900 flex overflow-hidden transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '']">
     <Handle id="in" type="target" :position="Position.Left" class="kt-graph-port kt-graph-port--in" />
     <Handle id="send" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--send" :style="{ top: '32%' }" :title="t('graph.legend.sendPort')" />
     <Handle id="wire" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--wire" :style="{ top: '70%' }" :title="t('graph.legend.wirePort')" />
@@ -14,7 +14,7 @@
       </div>
       <div class="flex items-center gap-1.5 text-[11px]">
         <span class="min-w-0 truncate"
-          ><span :class="status.text">{{ t(`graph.status.${c.status}`) }}</span
+          ><span :class="status.text">{{ statusText(c) }}</span
           ><span class="text-warm-400"> · {{ c.model || c.configName }}</span></span
         >
         <FullBadge :creature="c" class="ml-auto" />
@@ -40,6 +40,7 @@ import { Handle, Position } from "@vue-flow/core"
 import GuestMark from "@/design/GuestMark.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { statusStyle } from "@/features/graph/graphTheme"
+import { useStatusText } from "@/features/graph/useStatusText"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -52,6 +53,7 @@ const props = defineProps({
 const { t } = useI18n()
 const openMenu = inject("ktGraphMenu", () => {})
 const c = computed(() => props.data.creature)
+const statusText = useStatusText()
 const status = computed(() => statusStyle(c.value.status))
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40"

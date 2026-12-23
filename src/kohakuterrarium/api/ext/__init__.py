@@ -38,18 +38,13 @@ from kohakuterrarium.modules.ui_owner import (
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.terrarium import LocalTerrariumService, TerrariumService
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.studio import Studio
 
 _studio = deferred("kohakuterrarium.studio.studio:Studio")
 
-logger = get_logger(__name__)
-
 EXT_PACKAGE_SCOPE_KEY = "kt.ext.package"
-# The packages that were told about ``current_service``.
-_warned: set[str] = set()
 
 
 def caller_is_admin(conn: HTTPConnection, user: User | None) -> bool:
@@ -108,12 +103,11 @@ def current_engine(
 ) -> Any:
     """The engine of this computer behind :func:`current_service`.
 
-    It knows neither the creatures of connected machines nor, when the creatures run
-    in a process of their own, those of this computer: then it refuses. Code in the
-    ``ui.node`` module of a package gets the engine in both cases.
+    A router with a route that depends on it runs in the process of the creatures. It
+    does not know the creatures of connected machines.
     """
-    package = package_name(conn) or "an extension"
     if directory_of(service) is not None:
+        package = package_name(conn) or "an extension"
         raise HTTPException(
             status_code=501,
             detail={
@@ -125,13 +119,6 @@ def current_engine(
                     "uses the engine to the module that ui.node names."
                 ),
             },
-        )
-    if package not in _warned:
-        _warned.add(package)
-        logger.warning(
-            "A page uses current_engine, which only works while creatures run in "
-            "the server; ui.node also works when they run in a process of their own",
-            package=package,
         )
     return service.engine
 
