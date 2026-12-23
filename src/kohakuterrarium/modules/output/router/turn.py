@@ -21,11 +21,14 @@ class TurnObserver(BaseOutputModule):
     started_at: str | None = None
     ended_at: str | None = None
     outcome: str = "completed"
+    # How many turns have begun; two of them may carry the same times.
+    number: int = 0
 
     async def write(self, content: str) -> None:
         pass
 
     async def on_processing_start(self) -> None:
+        self.number += 1
         self.started_at = utc_now()
         self.ended_at = None
         self.outcome = "completed"
@@ -52,7 +55,7 @@ class TurnObserver(BaseOutputModule):
             self.outcome = "interrupted"
 
     def read(self, agent: Any, *, input_failed_at: str | None = None) -> dict[str, Any]:
-        """The turn's state and times, the ``job`` it runs now, by name, and
+        """The turn's ``number``, state and times, the ``job`` it runs now, by name, and
         the ``ask`` it waits with (``WidgetService.pending_question``)."""
         started_at, ended_at = self.started_at, self.ended_at
         job_name = ask = None
@@ -85,6 +88,7 @@ class TurnObserver(BaseOutputModule):
                     ]
                 )
         return {
+            "number": self.number,
             "state": state,
             "started_at": started_at,
             "ended_at": ended_at,
