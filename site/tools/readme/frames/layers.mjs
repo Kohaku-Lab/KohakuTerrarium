@@ -18,6 +18,8 @@ const WORDS = {
   ],
 }
 const SIDE = 170
+/** Empty space below the picture. */
+const FOOT = 20
 
 export function layers({ theme, lang, tall }) {
   const { write, box, line, dot, creature, page } = ink(theme, lang)
@@ -46,14 +48,14 @@ export function layers({ theme, lang, tall }) {
   if (tall) {
     const step = 206
     const sides = [[[22, 88, 6, 14], [148, 88, 164, 14]], [[63, 124, 25, 25], [107, 124, 145, 25]], [[30, 149, 2, 2], [140, 149, 168, 2]]]
-    return page(324, 3 * step + SIDE, t('title'), [
+    return page(324, 3 * step + SIDE + FOOT, t('title'), [
       sides.map((pair, n) => pair.map(([x, y, to, down]) => line(`M${x} ${n * step + y}L${to} ${(n + 1) * step + down}`, { colour: 'trace', dashed: true }))),
       drawn.map((draw, n) => draw(0, n * step)),
       names.map((name, n) => [write(196, n * step + 82, t(name), { size: 17, bold: true }), write(196, n * step + 104, t(`${name}.p`), { size: 14, colour: 'quiet' })]),
     ])
   }
   const step = 220
-  return page(830, 226, t('title'), [
+  return page(830, 226 + FOOT, t('title'), [
     line(`M148 72L${step + 12} 12`, { colour: 'trace', dashed: true }), line(`M148 98L${step + 12} 158`, { colour: 'trace', dashed: true }),
     line(`M${step + 143} 37L${2 * step + 60} 5`, { colour: 'trace', dashed: true }), line(`M${step + 143} 71L${2 * step + 34} 152`, { colour: 'trace', dashed: true }),
     line(`M${2 * step + 128} 12L${3 * step} 2`, { colour: 'trace', dashed: true }), line(`M${2 * step + 128} 158L${3 * step} 168`, { colour: 'trace', dashed: true }),

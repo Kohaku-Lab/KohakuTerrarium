@@ -19,7 +19,10 @@ const LEAD = { tools: 3, privileged: true }
 const PACE = 1.15
 const WORKER = { tools: 18, triggers: 2 }
 
-const size = (w, h) => {
+/** Empty space below a graph, so that the text after it stands clear of its names. */
+const FOOT = 20
+const size = (w, h, foot = 0) => {
+  document.body.style.setProperty('--foot', `${foot}px`)
   document.body.style.setProperty('--w', `${w}px`)
   document.body.style.setProperty('--h', `${h}px`)
 }
@@ -49,6 +52,7 @@ function film(world, scenes) {
       caption: () => caption.textContent,
       width: document.body.clientWidth,
       height: document.body.clientHeight,
+      foot: FOOT,
       css: await (await fetch('../../../art/creatures/creatures.css')).text(),
     })
   return { step, file }
@@ -70,7 +74,7 @@ const NARROW = {
 }
 
 function story() {
-  size(tall ? 324 : 830, tall ? 560 : 300)
+  size(tall ? 324 : 830, tall ? 560 : 300, FOOT)
   caption.hidden = false
   stage.className = 'captioned'
   const { alone, grown, beside, bends } = tall ? NARROW : WIDE
@@ -131,7 +135,7 @@ function story() {
 
 /** A creature of a team spawns one more. */
 function spawn() {
-  size(tall ? 324 : 830, tall ? 408 : 270)
+  size(tall ? 324 : 830, tall ? 408 : 270, FOOT)
   const world = plant({ r: tall ? 40 : 52, glassPad: 20, level: tall ? 0.46 : 0.56 })
   world.jump(() => {
     world.creature('root', tall ? [0.2, 0.36] : [0.1, 0.57], { body: LEAD, land: true })
@@ -149,7 +153,7 @@ function spawn() {
 
 /** Two terrariums in the moment in which they become one. */
 function join() {
-  size(tall ? 324 : 830, tall ? 430 : 270)
+  size(tall ? 324 : 830, tall ? 430 : 270, FOOT)
   const world = plant({ r: tall ? 40 : 52, glassPad: 20, level: tall ? 0.42 : 0.56 })
   const at = tall
     ? { clerk: [0.22, 0.32], orders: [0.74, 0.29], care: [0.4, 0.59], gardener: [0.76, 0.76] }

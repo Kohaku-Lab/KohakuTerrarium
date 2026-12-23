@@ -8,24 +8,24 @@ body {
 body {
   position: relative;
   width: var(--w);
-  height: var(--h);
+  height: calc(var(--h) + var(--foot));
   overflow: hidden;
   color: var(--kg-text);
 }
 
 #stage {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--foot);
 }
 
 #stage.captioned {
-  bottom: 34px;
+  bottom: calc(34px + var(--foot));
 }
 
 #caption {
   position: absolute;
   right: 0;
-  bottom: 0;
+  bottom: var(--foot);
   left: 0;
   margin: 0;
   font-size: 16px;

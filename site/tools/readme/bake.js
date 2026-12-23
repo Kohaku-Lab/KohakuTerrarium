@@ -82,7 +82,7 @@ const outline = (v) => {
 }
 
 /** Plays `advance` for `length` seconds and returns the file. */
-export function bake({ world, length, advance, caption, width, height, css }) {
+export function bake({ world, length, advance, caption, width, height, foot, css }) {
   const frames = Math.round(length * RATE)
   const seconds = frames / RATE
   const nodes = new Map()
@@ -247,7 +247,7 @@ export function bake({ world, length, advance, caption, width, height, css }) {
       ? rows.map(([t, s, o, at]) => `<text x="${n1(mid)}" y="${n1(at)}" font-size="${s}" fill="${c.canvas}" opacity="${o}">${escape(t)}</text>`).join('')
       : `<text x="${n1(mid)}" y="${n1(y + h / 2 + 5)}" font-size="14.5" fill="${c.canvas}">${one.who ? `<tspan font-size="13.5" opacity=".75">${escape(one.who)}</tspan><tspan dx="7">${escape(one.text)}</tspan>` : escape(one.text)}</text>`}</g>`
   }
-  const titles = captions.map((one) => `<text x="${width / 2}" y="${height - 9}" font-size="16" font-weight="600" fill="${c.text}">${shown(one)}${escape(one.text)}</text>`).join('')
+  const titles = captions.map((one) => `<text x="${width / 2}" y="${height - foot - 9}" font-size="16" font-weight="600" fill="${c.text}">${shown(one)}${escape(one.text)}</text>`).join('')
   const sea = `<g id="sea"><path d="${world.water.getAttribute('d')}" fill="${c.water}"/>${land}</g>`
   const names = [...new Set(css.match(/var\(--kg-[a-z-]+/g).map((v) => v.slice(4)))]
   const style = `svg{${names.map((name) => `${name}:${colour(`var(${name})`)}`).join(';')}}${css.replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ')}`

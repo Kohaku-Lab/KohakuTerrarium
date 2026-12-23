@@ -31,6 +31,13 @@ KohakuTerrarium（KT）养一队一队的 AI agent，也是你盖自己东西的
 
 要认识的只有三样：[生物](#生物creature)是一个 agent，[生态瓶](#生态瓶terrarium)是一队生物，[laboratory](#laboratory) 是它们住的那几台电脑。
 
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/layers-tall-dark-zh-CN.svg">
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/layers-tall-light-zh-CN.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="images/readme/layers-wide-dark-zh-CN.svg">
+  <img src="images/readme/layers-wide-light-zh-CN.svg" width="100%" alt="laboratory 里有生态瓶，生态瓶里有生物，生物的内部是提示词、模型、工具、插件、记忆、触发器、子代理和输入输出">
+</picture>
+
 ## 安装
 
 ```bash
@@ -44,13 +51,6 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 ```
 
 装好会带你接上模型，打开第一个 session。
-
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="images/readme/layers-tall-dark-zh-CN.svg">
-  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="images/readme/layers-tall-light-zh-CN.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="images/readme/layers-wide-dark-zh-CN.svg">
-  <img src="images/readme/layers-wide-light-zh-CN.svg" width="100%" alt="laboratory 里有生态瓶，生态瓶里有生物，生物的内部是提示词、模型、工具、插件、记忆、触发器、子代理和输入输出">
-</picture>
 
 不想碰终端？[桌面应用](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest)有自己的窗口：`.exe` 或 `.msi`、`.dmg`、`.AppImage`、`.deb`、`.rpm`。
 

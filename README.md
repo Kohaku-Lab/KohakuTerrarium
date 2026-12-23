@@ -31,6 +31,13 @@ KohakuTerrarium (KT) runs teams of AI agents, and it is the ground to build your
 
 There are three things to know: a [creature](#a-creature) is one agent, a [terrarium](#a-terrarium) is a team of them, and a [laboratory](#a-laboratory) is the computers they live on.
 
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-dark-en.svg">
+  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-light-en.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-dark-en.svg">
+  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-light-en.svg" width="100%" alt="A laboratory holds terrariums, a terrarium holds creatures, and inside a creature are its prompt, model, tools, plugins, memory, triggers, sub-agents, input and output">
+</picture>
+
 ## Install
 
 ```bash
@@ -44,13 +51,6 @@ irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-st
 ```
 
 It helps you connect a model and opens your first session.
-
-<picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-dark-en.svg">
-  <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-tall-light-en.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-dark-en.svg">
-  <img src="https://raw.githubusercontent.com/Kohaku-Lab/KohakuTerrarium/main/images/readme/layers-wide-light-en.svg" width="100%" alt="A laboratory holds terrariums, a terrarium holds creatures, and inside a creature are its prompt, model, tools, plugins, memory, triggers, sub-agents, input and output">
-</picture>
 
 Rather not use a terminal? The [desktop app](https://github.com/Kohaku-Lab/KohakuTerrarium/releases/latest) has a window of its own: `.exe` or `.msi`, `.dmg`, `.AppImage`, `.deb` or `.rpm`.
 
