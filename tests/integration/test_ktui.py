@@ -51,7 +51,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import Creature
-from kohakuterrarium.terrarium.engine.cli.ktui_remote import redraw
+from kohakuterrarium.terrarium.engine.cli.ktui_remote import draw
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.studio.setup import approvals
@@ -1772,7 +1772,7 @@ class TestKtuiWorkflow:
     def test_attached_to_a_session_in_a_server(self, monkeypatch, tmp_path):
         """``kt attach``: a session running in a KT server, over its REST routes and chat
         socket. A reply, a tool, a remote command, a question answered here, then a dropped
-        connection: reconnected, the transcript is drawn again from history and talk goes on.
+        connection: reconnected, what was said meanwhile is drawn and talk goes on.
         """
         script = [
             ScriptEntry("served answer", match="hello"),
@@ -1780,7 +1780,10 @@ class TestKtuiWorkflow:
             ScriptEntry(
                 "[/ask_user]\n@@question=Favourite colour?\n[ask_user/]", match="ask"
             ),
+            ScriptEntry("one moment " * 12, delay_per_chunk=0.3),
+            ScriptEntry("all of it"),
             ScriptEntry("you said blue"),
+            ScriptEntry("said while away", match="meanwhile"),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
             ScriptEntry("it was stopped"),
@@ -1869,19 +1872,23 @@ class TestKtuiWorkflow:
         redrawn = []
 
         async def reconnected() -> None:
-            await redraw(session, shell)
+            await draw(session, shell)
             redrawn.append(True)
 
-        session.on_reconnect = reconnected
+        session.on_connect = reconnected
+        session.on_refused = shell.give_back
         link = asyncio.create_task(session.run())
         run = asyncio.create_task(shell.run())
         screen = lambda: "\n".join(app.screen())  # noqa: E731
-        await _until(
-            lambda: shell.composer is not None and session.connected, "the link"
-        )
+        await _until(lambda: shell.composer is not None and bool(redrawn), "the link")
+        redrawn.clear()
 
         await _type(app, "hello")
         await _until(lambda: "served answer" in screen(), "the served reply")
+
+        def said() -> list[str]:
+            shown = shell.focused.view.messages.values()
+            return [m.text for m in shown if m.kind == "user"]
 
         # a re-run made in the server: the transcript shows the new version
         def replies() -> list[int]:
@@ -1900,6 +1907,16 @@ class TestKtuiWorkflow:
         await _type(app, "ask me")
         # the question is only announced; F2 opens it and the draft waits meanwhile
         await _until(lambda: "F2 to answer" in screen(), "the question")
+        # what is sent while the question waits joins at once, what is sent into a reply
+        # waits for its end; the same words three times stand there three times
+        await _type(app, "hurry please")
+        await _until(lambda: "hurry please" in screen(), "the first taken")
+        await _type(app, "hurry please")
+        await _type(app, "hurry please")
+        assert screen().count("queued · hurry please") == 2
+        await _until(lambda: "all of it" in screen(), "the reply to the others")
+        assert said().count("hurry please") == screen().count("hurry please") == 3
+        assert "queued" not in screen()
         app.inject({"text": "red then"})
         await _until(lambda: "red then" in screen(), "the draft")
         await asyncio.sleep(0.5)
@@ -1924,12 +1941,40 @@ class TestKtuiWorkflow:
         assert "served answer" in body and "you said blue" in body
         assert "served again" not in body
 
+        # what another client says while the connection is gone is all that is drawn after it
+        shown = shell.focused.view.doc
         await session.drop()
+        chat = f"/api/sessions/{session_id}/creatures/{focus.creature_id}/chat"
+        await session.post(chat, {"message": "meanwhile"}, timeout=30)
         await _until(lambda: bool(redrawn) and session.connected, "the reconnect")
-        await _until(
-            lambda: "served answer" in screen() or "ask me" in screen(), "history"
+        await _until(lambda: "said while away" in screen(), "what it missed")
+        once = [said().count(w) for w in ("ask me", "meanwhile", "hurry please")]
+        assert once == [1, 1, 3]
+        assert shell.focused.view.doc is shown and "served again" not in screen()
+
+        # nor is anything drawn twice when a creature joins; one that is gone cannot be
+        # written to, and what was typed stands in the input box again
+        bob = tmp_path / "bob"
+        bob.mkdir()
+        alone = (tmp_path / "alice" / "config.yaml").read_text(encoding="utf-8")
+        (bob / "config.yaml").write_text(
+            alone.replace("alice", "bob"), encoding="utf-8"
         )
-        assert "served again" not in screen(), "the chosen version is kept"
+        redrawn.clear()
+        members = f"/api/sessions/active/{session_id}/creatures"
+        await session.post(members, {"name": "bob", "config_path": str(bob)})
+        await _until(lambda: "bob" in _left(app), "bob")
+        await _until(lambda: bool(redrawn) and session.connected, "the new members")
+        assert shell.focused.view.doc is shown
+        (gone,) = [cid for cid in shell.entries if cid != focus.creature_id]
+        await session.delete(f"{members}/{gone}")
+        await _type(app, "@bob are you there")
+        await _until(lambda: "not found in this session" in screen(), "the refusal")
+        await _until(lambda: "> @bob are you there" in screen(), "it in the input box")
+        await _until(lambda: len(shell.entries) == 1, "bob left")
+        app.inject({"key": "ctrl+u"})
+        # the server logs into this process too: its lines would fill the log page
+        shell.chrome.logs.lines.clear()
         await _type(app, "here again")
         await _until(lambda: "back again" in screen(), "talk after the reconnect")
 

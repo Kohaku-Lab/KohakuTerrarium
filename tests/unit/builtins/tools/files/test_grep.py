@@ -113,10 +113,10 @@ async def test_line_numbers_unicode_crlf_and_long_lines_across_batches(tmp_path)
     )
 
     assert result.success
-    assert ".:20001: 你好 needle" in result.output
-    assert f".:20002: {'x' * 2000} ... (truncated)" in result.output
-    assert ".:20003: needle" in result.output
-    assert result.output.endswith("(3 matches in 1 files)")
+    assert result.output.startswith("20001: 你好 needle\n")
+    assert f"\n20002: {'x' * 2000} ... (truncated)" in result.output
+    assert "\n20003: needle" in result.output
+    assert result.output.endswith("(3 matches in text.txt)")
 
 
 async def test_directory_cap_and_filters_preserve_results(tmp_path):
@@ -163,7 +163,7 @@ async def test_validation_and_path_guard(tmp_path):
     context = _context(tmp_path)
     assert (await tool.execute({}, context=context)).error == "No pattern provided"
     missing = await tool.execute({"pattern": "x", "path": "missing"}, context=context)
-    assert missing.error == "Path not found: missing"
+    assert missing.error.startswith("Path not found: missing. There is no file")
     invalid = await tool.execute({"pattern": "["}, context=context)
     assert invalid.error.startswith("Invalid regex:")
     context.path_guard = PathBoundaryGuard(cwd=tmp_path, mode="block")

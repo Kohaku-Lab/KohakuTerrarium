@@ -72,6 +72,7 @@ tools:
 | 11 | `## Calling functions` | `tool_format != "native"` |
 | 12 | `## Output format` | `include_hints_in_prompt` 且 `tool_format != "native"` |
 | 13 | `## Execution model` | `include_hints_in_prompt`，且有可见的工具或子代理；见下文 |
+| 14 | 工作目录，一行 | `include_hints_in_prompt`，有在其中工作的可见工具，且基础提示词没有写出它 |
 
 第 8 与第 9 区段由 `terrarium/runtime_prompt.py` 生成，放在有标记包围的块里，并在每次拓扑改变时刷新，因此不会过时。单独的生物在这两段花费零字节；一接上线，块就会出现。
 

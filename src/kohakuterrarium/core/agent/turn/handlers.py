@@ -568,6 +568,8 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         _, label = _make_job_label(job_id)
         subagent = self.subagent_manager.get_live_subagent(job_id)
         provider = getattr(subagent, "llm", None)
+        # With the line about its files, which the card then shows too.
+        full_task = getattr(subagent, "task_text", "") or full_task
         self.output_router.notify_activity(
             "subagent_start",
             f"[{label}] {full_task[:60]}",

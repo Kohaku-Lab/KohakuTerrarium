@@ -5,8 +5,11 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.agent.workspace import WorkspaceController
+from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.modules.plugin.base import PluginLockedError
+from kohakuterrarium.testing.llm import ScriptedLLM
 from kohakuterrarium.utils.file.guard import FileReadState, PathBoundaryGuard
 
 
@@ -77,6 +80,33 @@ class TestSet:
         # Session meta updated + touched.
         assert a.session_store.meta["pwd"] == str(new_dir.resolve())
         assert a.session_store.touched == 1
+
+    async def test_model_hears_of_the_new_folder_and_old_paths_stay(self, tmp_path):
+        """Before its first message in the prompt, later beside its next message."""
+        first, second, third = (tmp_path / name for name in "abc")
+        for folder in (first, second, third):
+            folder.mkdir()
+        (first / "x.py").write_text("", encoding="utf-8")
+        agent = await Agent.build(
+            AgentConfig(
+                name="alice", system_prompt="Hi.", tools=[ToolConfigItem(name="read")]
+            ),
+            llm=ScriptedLLM(["ok"]),
+            pwd=str(first),
+            io="headless",
+        )
+        assert f"Working folder: {first.as_posix()}." in agent.get_system_prompt()
+        agent.workspace.set(second)
+        assert f"Working folder: {second.as_posix()}." in agent.get_system_prompt()
+        agent.workspace.set(first)
+        prompt = agent.get_system_prompt()
+        agent.controller.conversation.append("user", "see sub/../x.py")
+        agent.workspace.set(third)
+        assert agent.get_system_prompt() == prompt
+        slip = agent.waiting_slip("workspace", "folder")
+        assert f"Working folder: {third.as_posix()}." in slip.text
+        assert agent.known_files.with_name("x.py") == [str(first / "x.py")]
+        await agent.stop()
 
     def test_switch_preserves_live_session_attachment_paths(self, tmp_path):
         new_dir = tmp_path / "subdir"

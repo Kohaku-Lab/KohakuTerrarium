@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.files.missing import folder_not_found
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -13,6 +14,7 @@ from kohakuterrarium.modules.tool.base import (
     resolve_tool_path,
 )
 from kohakuterrarium.utils.file.guard import PathBoundaryGuard
+from kohakuterrarium.utils.file.listing import fold_paths, shown_folder, shown_path
 from kohakuterrarium.utils.file.walk import iter_matching_files_stat
 from kohakuterrarium.utils.logging import get_logger
 
@@ -58,7 +60,7 @@ class GlobTool(BaseTool):
                 return ToolResult(error=msg)
 
         if not base.exists():
-            return ToolResult(error=f"Path not found: {base_path}")
+            return ToolResult(error=folder_not_found(base_path, context))
 
         limit = int(args.get("limit", 100))
         follow_gitignore = str(args.get("gitignore", "true")).lower() not in (
@@ -75,6 +77,7 @@ class GlobTool(BaseTool):
                 limit,
                 follow_gitignore,
                 context.path_guard if context else None,
+                context.working_dir if context else None,
             )
             return result
 
@@ -89,6 +92,7 @@ class GlobTool(BaseTool):
         limit: int,
         follow_gitignore: bool,
         guard: PathBoundaryGuard | None = None,
+        folder: Path | None = None,
     ) -> ToolResult:
         """Collect and order matching files without blocking the event loop."""
         # Collection exceeds the display limit to preserve useful recency sorting,
@@ -119,15 +123,9 @@ class GlobTool(BaseTool):
         if limit > 0 and total > limit:
             entries = entries[:limit]
 
-        output_lines = []
-        for match, _stat in entries:
-            try:
-                rel_path = match.relative_to(base)
-            except ValueError:
-                rel_path = match
-            output_lines.append(str(rel_path))
-
-        output = "\n".join(output_lines)
+        folder = folder.resolve() if folder else None
+        first, lines = fold_paths([shown_path(match, folder) for match, _ in entries])
+        output = "\n".join([first, *lines] if first else lines)
 
         if hit_cap:
             output += (
@@ -143,4 +141,5 @@ class GlobTool(BaseTool):
             matches=len(entries),
         )
 
-        return ToolResult(output=output or "(no matches)", exit_code=0)
+        nothing = f"(no matches below {shown_folder(base, folder)})"
+        return ToolResult(output=output or nothing, exit_code=0)

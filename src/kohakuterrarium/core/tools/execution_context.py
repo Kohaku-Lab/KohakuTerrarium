@@ -1,6 +1,7 @@
 """Explicit tool execution bindings shared by agents and tool-only hosts."""
 
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, Callable
 
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -157,6 +158,11 @@ class ExecutorContextMixin:
             default = self.binding.tool_doc_mode
         return resolve_doc_mode(tool, default) == DOC_MODE_BRIEF
 
+    @property
+    def working_folder(self) -> Path:
+        """Where the tools of a call that starts now work."""
+        return self.binding.context.working_dir if self.binding else self._working_dir
+
     def _build_tool_context(self) -> ToolContext:
         """Build ToolContext for context-aware tools."""
         if self.binding is not None:
@@ -179,6 +185,7 @@ class ExecutorContextMixin:
             agent=self._agent,
             file_read_state=self._file_read_state,
             path_guard=self._path_guard,
+            known_files=getattr(self._agent, "known_files", None),
         )
         plugins = self._execution_plugins
         if plugins is not None and hasattr(plugins, "collect_runtime_services"):

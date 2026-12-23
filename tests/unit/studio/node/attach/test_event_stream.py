@@ -838,6 +838,7 @@ class TestOpenTextOnAttach:
 
             frames = [queue.get_nowait() for _ in range(queue.qsize())]
             assert [f["content"] for f in frames] == ["Hello, wor", "ld"]
+            assert [f.get("restated", False) for f in frames] == [True, False]
             assert (frames[0]["turn_index"], frames[0]["branch_id"]) == (3, 2)
             assert frames[0]["source"] == "alice"
             assert frames[0]["log_position"] == output.position
