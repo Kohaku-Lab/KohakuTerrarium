@@ -125,13 +125,15 @@ def test_without_documentation_it_says_so(tmp_path, monkeypatch):
         ("install a package", "packages"),
         ("what does it cost", "cost"),
         ("turn a tool off", "plugins"),
+        ("make my own creature", "creatures"),
+        ("how long are log files kept", "settings"),
         ("費用", "cost"),
         ("手機", "use-from-outside"),
     ],
 )
 def test_the_documentation_answers_what_newcomers_ask(asked, page):
     language = "en" if asked.isascii() else "zh-TW"
-    first = guide.search(language, asked)[0].splitlines()[1:5]
+    first = guide.search(language, asked)[0].splitlines()[1:4]
     assert any(line[2:].split(":")[0].split("#")[0] == page for line in first), first
 
 

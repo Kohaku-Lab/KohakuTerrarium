@@ -1,6 +1,7 @@
 """``kt_look`` at 'guide': the documentation of this version of KT."""
 
 import re
+from collections.abc import Collection, Container, Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 from math import log
@@ -33,8 +34,9 @@ _FIELD = re.compile(r"^(title|summary):[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 _TERM = re.compile(r"[a-z0-9][a-z0-9_.+-]*|[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]+")
 # Words of a question that say nothing about its subject.
 _ASKING = frozenset(
-    "an and are at be can do doe for from have how in is it kt me my of or that the "
-    "there this thi to use using want what when where which why with you".split()
+    "an and any are at be can do doe for from have how in is it kt long many me much my "
+    "of or other own same some that the there this thi to use using want what when where "
+    "which why with you your".split()
 )
 
 
@@ -164,8 +166,7 @@ def where_to_set(language: str, name: str) -> str:
 
 def search(language: str, words: str) -> tuple[str, str]:
     """The sections that fit best, each under the name it is read by; and the best page."""
-    terms = _terms(words)
-    terms = [term for term in terms if term not in _ASKING] or terms
+    terms = subjects(words)
     best: dict[str, tuple[float, Section]] = {}
     for each in dict.fromkeys((language, ENGLISH)):
         for score, section in _ranked(each, terms):
@@ -250,8 +251,8 @@ def _page(path: str, text: str) -> Page:
 
 
 @lru_cache(maxsize=4)
-def _indexed(root: Path, language: str, changed: int) -> list[tuple[Section, dict]]:
-    """Every section with the weight of its words."""
+def _indexed(root: Path, language: str, changed: int) -> list[tuple]:
+    """Every section with the words of its page's title and the weight of all others."""
     found = []
     for page in _read(root, language, changed).values():
         if page.path.endswith("README"):
@@ -260,7 +261,6 @@ def _indexed(root: Path, language: str, changed: int) -> list[tuple[Section, dic
         for section in sections_of(page):
             weights: dict[str, float] = {}
             for terms, weight in (
-                (about[0], 4.0),
                 (about[1], 2.0),
                 (_terms(section.heading), 4.0),
             ):
@@ -270,7 +270,7 @@ def _indexed(root: Path, language: str, changed: int) -> list[tuple[Section, dic
             for term in set(body):
                 often = min(body.count(term), 4) / 4
                 weights[term] = weights.get(term, 0) + 1 + often
-            found.append((section, weights))
+            found.append((section, set(about[0]), weights))
     return found
 
 
@@ -280,21 +280,35 @@ def _ranked(language: str, terms: list[str]) -> list[tuple[float, Section]]:
         raise NotFoundError("This installation of KT came without its documentation")
     indexed = _indexed(root, language, _changed(root, language))
     wanted = set(terms)
-    rare = {
-        term: log(len(indexed) / (1 + sum(term in w for _, w in indexed)))
-        for term in wanted
-    }
+    rare = _rarity(wanted, [weights for _, _, weights in indexed])
+    titles = {section.page.path: title for section, title, _ in indexed}
+    telling = _rarity(wanted, titles.values())
     ranked = []
-    for section, weights in indexed:
-        hit = [term for term in wanted if term in weights]
+    for section, title, weights in indexed:
+        hit = [term for term in wanted if term in weights or term in title]
         if hit:
-            score = sum(max(rare[term], 0.4) * weights[term] for term in hit)
+            score = sum(rare[term] * weights.get(term, 0) for term in hit)
+            score += sum(4 * telling[term] for term in hit if term in title)
             if section.page.path.startswith("guides/"):
                 score *= 1.3
             if not section.heading or section.heading in WHERE.values():
                 score *= 1.5
             ranked.append((score * len(hit) / len(wanted), section))
     return ranked
+
+
+def subjects(question: str) -> list[str]:
+    """The words of a question that say what it is about."""
+    terms = _terms(question)
+    return [term for term in terms if term not in _ASKING] or terms
+
+
+def _rarity(terms: Iterable[str], places: Collection[Container[str]]) -> dict:
+    """How much each term tells: more, the fewer places have it."""
+    return {
+        term: max(log(len(places) / (1 + sum(term in p for p in places))), 0.4)
+        for term in terms
+    }
 
 
 def _terms(text: str) -> list[str]:
@@ -342,6 +356,7 @@ __all__ = [
     "pages",
     "read",
     "search",
+    "subjects",
     "sections_of",
     "where_to_set",
 ]
