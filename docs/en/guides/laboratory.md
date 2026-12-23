@@ -437,6 +437,27 @@ worker's `config://resume/` scope, then calls the worker's
 graph and reattaches the session store. Subsequent events flow
 back to the host mirror as normal.
 
+## Files and pictures
+
+The page asks the host only; the host fetches a file from the machine that has it,
+over the connection the worker opened. No port has to be opened on a worker.
+
+- Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
+  the host with the session's record. They stay visible while the worker is away.
+- A picture that a message names by its path is read on the machine of its
+  conversation, never from the host's disk. While that machine is away it says so.
+- When a session goes on on another machine, its pictures are there before its
+  creatures start. Files over 8 MB follow once it runs.
+- A picture in a channel message goes along to creatures on other machines, made
+  smaller above 2 MB.
+- Other files stay where they are until you open or download them. Downloads have
+  no size limit, videos can jump, and an interrupted download can go on as long as
+  the file has not changed.
+- Files go in small pieces, fewer at a time on a slow line, so that chat text keeps
+  arriving meanwhile. When the connection ends, the transfer ends with an error, and
+  an unfinished upload leaves no file.
+- With accounts, an account's folder limits hold on every machine.
+
 ## When a worker is away
 
 A worker that loses its connection keeps running its creatures and joins
