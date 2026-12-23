@@ -38,9 +38,9 @@ stderr, truncated to a cap. Direct execution.
   under an outside agent or in `kt mcp-serve`: there such a command ends after
   60 seconds.
 - One `bash`, `write`, `edit`, `multi_edit` or `notebook_edit` call runs at a
-  time, and a command in the background still counts. A call without `timeout`
-  that waits 60 seconds for its turn does not start; it answers with the job it
-  waited for, so the creature can wait, use `stop_task`, or repeat the call with
+  time, and a command in the background still counts. A call that waits 60
+  seconds for its turn does not start (the wait takes nothing from its
+  `timeout`); it answers with the job it waited for, so the creature can wait, use `stop_task`, or repeat the call with
   `allow_concurrent=true`. The page and the terminal UI show "waiting for" with
   that job meanwhile.
 

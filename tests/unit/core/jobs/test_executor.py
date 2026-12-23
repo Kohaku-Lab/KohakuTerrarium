@@ -811,43 +811,30 @@ class TestSerialLock:
 
         assert len(tool.starts) == 2
 
-    async def test_bash_timeout_includes_lock_wait(self):
+    @pytest.mark.parametrize("args", [{}, {"timeout": 0.01}, {"timeout": 0}])
+    async def test_a_command_waits_for_the_lock_as_long_whatever_its_timeout(
+        self, args
+    ):
         ex = Executor()
-        tool = _UnsafeTool(hold_seconds=0.08, timeout=0.02, name="bash")
-        ex.register_tool(tool)
-        await ex.submit("bash", {})
-        await asyncio.sleep(0)
-        blocked = await ex.submit("bash", {"timeout": 0.01})
-        result = await ex.wait_for(blocked, timeout=1.0)
-
-        assert result is not None
-        assert result.metadata["blocked"] is True
-        assert result.metadata["command_started"] is False
-        assert len(tool.starts) == 1
-
-    @pytest.mark.parametrize("holder", ["bash", "unsafe"])
-    async def test_lock_wait_leaves_out_the_holders_question(self, holder):
-        class _Asking(_UnsafeTool):
-            async def _execute(self, args, **kwargs):
-                with waiting_for_person():
-                    return await super()._execute(args, **kwargs)
-
-        ex = Executor()
-        answered = asyncio.Event()
-        ex.register_tool(_Asking(name=holder, gate=answered))
-        first = await ex.submit(holder, {})
+        ex.lock_wait_seconds = 0.3
+        gate = asyncio.Event()
+        ex.register_tool(_UnsafeTool(name="write", gate=gate))
+        bash = _UnsafeTool(hold_seconds=0, name="bash")
+        ex.register_tool(bash)
+        holder = await ex.submit("write", {})
         await asyncio.sleep(0.01)
-        waiting = _UnsafeTool(hold_seconds=0, name="bash")
-        ex.register_tool(waiting)
-        blocked = await ex.submit("bash", {"timeout": 0.3})
-        assert await ex.wait_for(blocked, timeout=0.5) is None, "gave up on the lock"
-        answered.set()
-        result = await ex.wait_for(blocked, timeout=5.0)
-        assert result.error is None and result.output == "ok"
-        assert (await ex.wait_for(first, timeout=5.0)).error is None
-        assert not ex._serial_lock.locked()
+        late = await ex.wait_for(await ex.submit("bash", dict(args)), timeout=5.0)
+        assert late.metadata["waited_for"] == holder
+        assert bash.calls == []
 
-    async def test_a_call_without_a_limit_stops_waiting_and_names_the_holder(self):
+        patient = await ex.submit("bash", dict(args))
+        await asyncio.sleep(0.1)
+        gate.set()
+        assert (await ex.wait_for(patient, timeout=5.0)).output == "ok"
+        # The wait took nothing from the limit; approval cards show it as asked.
+        assert bash.calls == [args]
+
+    async def test_a_call_stops_waiting_and_names_the_holder(self):
         ex = Executor()
         ex.lock_wait_seconds = 0.05
         gate = asyncio.Event()
@@ -865,12 +852,8 @@ class TestSerialLock:
         assert result.metadata["command_started"] is False
         assert result.metadata["waited_for"] == server
 
-        # A limit of 0 is asked for: that call waits as long as it takes.
-        ex.register_tool(_UnsafeTool(hold_seconds=0, name="bash"))
-        patient = await ex.submit("bash", {"timeout": 0})
-        assert await ex.wait_for(patient, timeout=0.2) is None
         gate.set()
-        assert (await ex.wait_for(patient, timeout=5.0)).output == "ok"
+        assert (await ex.wait_for(server, timeout=5.0)).output == "ok"
         after = await ex.submit("edit", {"path": "a"})
         assert (await ex.wait_for(after, timeout=5.0)).output == "ok"
         assert not ex._serial_lock.locked()
@@ -953,19 +936,6 @@ class TestSerialLock:
         await ex.wait_for(await ex.submit("bash", dict(args)), timeout=1.0)
 
         assert tool.calls == [args]
-
-    async def test_bash_timeout_after_a_wait_is_a_round_number(self):
-        ex = Executor()
-        tool = _UnsafeTool(hold_seconds=0.25, name="bash")
-        ex.register_tool(tool)
-        await ex.submit("bash", {})
-        await asyncio.sleep(0)
-        blocked = await ex.submit("bash", {"timeout": 60})
-        await ex.wait_for(blocked, timeout=5.0)
-
-        passed = tool.calls[1]["timeout"]
-        assert 55 < passed < 60
-        assert passed == round(passed, 1)
 
     async def test_bash_timeout_rejects_negative_values(self):
         ex = Executor()

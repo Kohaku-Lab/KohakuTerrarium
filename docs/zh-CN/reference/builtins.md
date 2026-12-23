@@ -29,7 +29,7 @@ KohakuTerrarium 随附的所有内置工具、子代理、输入、输出、用�
   `timeout` 则到时结束。子代理、`background_jobs: false`、外部 agent 与 `kt mcp-serve`
   没有后台可转，这种命令在 60 秒后结束。
 - `bash`、`write`、`edit`、`multi_edit`、`notebook_edit` 一次只执行一个，在后台的命令也算。
-  没给 `timeout` 的调用等了 60 秒还轮不到就不会开始，并回答它在等哪个任务；Creature 可以继续等、用
+  等了 60 秒还轮不到的调用不会开始（等待不计入它的 `timeout`），并回答它在等哪个任务；Creature 可以继续等、用
   `stop_task` 停掉它，或加上 `allow_concurrent=true` 重来。等待期间，网页与终端界面会显示在等哪个任务。
 
  **`python`**：执行 Python 子进程。在 Creature 的工作目录执行。直接执行。
