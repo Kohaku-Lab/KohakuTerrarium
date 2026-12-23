@@ -6,6 +6,7 @@ import { computed, ref } from "vue"
 import { watchRuntimeScope } from "@/stores/runtimeScope"
 import { apiErrorDetail } from "@/utils/apiErrors"
 import { remoteAccessAPI } from "@/utils/remote/api"
+import { reasonOf } from "@/utils/remote/refusals"
 import { createChangePoller } from "@/utils/serverChanges/poller"
 
 const POLL_MS = 4000
@@ -76,7 +77,7 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
       take(next)
       return true
     } catch (err) {
-      error.value = apiErrorDetail(err)
+      error.value = reasonOf(err) || apiErrorDetail(err)
       refresh()
       return false
     } finally {
@@ -96,6 +97,9 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     refresh,
     open: (way) => act(() => remoteAccessAPI.open(way)),
     download: (way) => act(() => remoteAccessAPI.download(way)),
+    logIn: (way) => act(() => remoteAccessAPI.logIn(way)),
+    setUp: (way, values) => act(() => remoteAccessAPI.setUp(way, values)),
+    forgetSetup: (way) => act(() => remoteAccessAPI.forgetSetup(way)),
     close: () => act(() => remoteAccessAPI.close()),
     newCode: () => act(() => remoteAccessAPI.newCode()),
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),

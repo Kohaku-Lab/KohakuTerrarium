@@ -23,19 +23,19 @@ class ProgramDownload:
 
     def __init__(self, program: CloudflaredProgram) -> None:
         self.on_change: Callable[[], None] = lambda: None
-        self._program = program
+        self.program = program
         self._running = False
         self._done = 0
         self._reason: str | None = None
 
     def status(self) -> dict[str, Any] | None:
         """What to ask the user about; None when nothing has to be downloaded."""
-        if self._program.present or not self._program.available:
+        if self.program.present or not self.program.available:
             return None
         return {
             "name": f"cloudflared {RELEASE}",
             "source": SOURCE,
-            "size": self._program.size,
+            "size": self.program.size,
             "done": self._done if self._running else None,
             "reason": self._reason,
         }
@@ -57,14 +57,14 @@ class ProgramDownload:
 
         def progress(done: int, _total: int) -> None:
             nonlocal shown
-            step = done * _STEPS // max(self._program.size, 1)
+            step = done * _STEPS // max(self.program.size, 1)
             if step != shown:
                 shown = step
                 _tell(loop, self._advance, done)
 
         reason = None
         try:
-            self._program.download(progress)
+            self.program.download(progress)
         except ProgramError as exc:
             logger.warning("Program not downloaded", reason=exc.reason, error=str(exc))
             reason = exc.reason

@@ -1,6 +1,7 @@
 """``kt serve tunnel``: use this computer's KT from a phone, managed in the terminal."""
 
 import argparse
+import getpass
 import sys
 import time
 from typing import Any
@@ -15,15 +16,22 @@ from kohakuterrarium.utils.remote_control_key import sign_request
 _BASE = "/api/remote-access"
 _POLL_SECONDS = 1.0
 DEFAULT_WAY = "home"
-WAYS = ("home", "cloudflare-quick")
+WAYS = ("home", "cloudflare-quick", "cloudflare-fixed", "ngrok")
 
 # What the server reports, in words.
 REASONS = {
     "download_failed": "the program could not be downloaded",
     "failed": "it failed; see `kt serve logs`",
     "fingerprint_wrong": "the program is not the published one, so it was deleted",
+    "key_invalid": "this does not look like an ngrok key",
+    "key_refused": "ngrok did not accept the key; run `kt serve tunnel forget ngrok`",
+    "login_failed": "the login at Cloudflare was not finished",
+    "name_invalid": "this is not a name like kt.example.com",
+    "name_taken": "your domain already uses this name; choose another one",
     "network_changed": "this computer has another network address now",
     "only_at_computer": "the server does not listen on this computer's 127.0.0.1",
+    "ngrok_missing": "ngrok is not installed; get it from https://ngrok.com/download",
+    "ngrok_refused": "ngrok refused; see the code at https://ngrok.com/docs/errors",
     "no_network": "this computer is not on a network",
     "not_open": "it is not open; run `kt serve tunnel` first",
     "not_supported": "there is no cloudflared for this computer",
@@ -31,10 +39,12 @@ REASONS = {
     "entrance_stopped": "the entrance stopped",
     "program_missing": "its program is not on this computer",
     "request_over": "the device no longer waits",
+    "setup_failed": "the setup failed; see `kt serve logs`",
     "tunnel_ended": "the tunnel program ended",
-    "tunnel_failed": "Cloudflare gave no address; see `kt serve logs`",
+    "tunnel_failed": "the tunnel gave no address; see `kt serve logs`",
     "unreachable": "KT could not reach its own address",
     "unused": "no device used it for 12 hours",
+    "wrong_domain": "the login at Cloudflare is for another domain",
 }
 
 
@@ -98,11 +108,15 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
             case "close":
                 server.ask("POST", "/close")
                 print("Closed. No other device can reach this computer's KT now.")
+            case "forget":
+                way = _way_id(args.forgotten_way)
+                server.ask("DELETE", f"/ways/{way}/setup")
+                print("Forgotten here. The address stays in your account there.")
             case "remove":
                 server.ask("DELETE", f"/devices/{args.device}")
                 print("Removed. That device has to pair again.")
             case _:
-                return _open_and_pair(server, status, args.way.replace("-", "_"))
+                return _open_and_pair(server, status, _way_id(args.way))
     except _Refused as exc:
         print(f"Not done: {exc}.")
         return 1
@@ -116,7 +130,7 @@ def serve_tunnel_cli(args: argparse.Namespace, url: str | None) -> int:
 
 def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
     if status["state"] == "closed" or status["way"] != way:
-        if not _have_program(server, status, way):
+        if not _have_program(server, status, way) or not _set_up(server, way):
             return 1
         if way == "cloudflare_quick":
             print("Experimental. Everything passes through Cloudflare, which can read")
@@ -128,7 +142,8 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
         status = server.ask("GET")
     if status["state"] == "closed":
         reason = status["reason"]
-        print(f"Not open: {REASONS.get(reason, reason or 'it was closed')}.")
+        said = _reason(reason, status["reason_detail"]) if reason else "it was closed"
+        print(f"Not open: {said}.")
         return 1
     if status["code"] is None and status["request"] is None:
         status = server.ask("POST", "/code")
@@ -141,7 +156,11 @@ def _open_and_pair(server: _Server, status: dict[str, Any], way: str) -> int:
 
 def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
     """Whether the way's program is there, after asking to download it if not."""
-    download = _download_of(status, way)
+    download = _part(status, way, "download")
+    missing = _part(status, way, "missing")
+    if download is None and missing in ("ngrok_missing", "not_supported"):
+        print(f"Not open: {REASONS[missing]}.")
+        return False
     if download is None:
         return True
     size = download["size"] / 1e6
@@ -154,11 +173,12 @@ def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
     if input("Download it? [y/N] ").strip().lower() not in ("y", "yes"):
         print("Not downloaded.")
         return False
-    download = _download_of(server.ask("POST", f"/ways/{way}/download"), way)
+    status = server.ask("POST", f"/ways/{way}/download")
+    download = _part(status, way, "download")
     while download is not None and download["done"] is not None:
         print(f"\r  {download['done'] / 1e6:.0f} of {size:.0f} MB", end="", flush=True)
         time.sleep(_POLL_SECONDS)
-        download = _download_of(server.ask("GET"), way)
+        download = _part(server.ask("GET"), way, "download")
     print()
     if download is not None:
         reason = download["reason"]
@@ -166,9 +186,58 @@ def _have_program(server: _Server, status: dict[str, Any], way: str) -> bool:
     return download is None
 
 
-def _download_of(status: dict[str, Any], way: str) -> dict[str, Any] | None:
+def _set_up(server: _Server, way: str) -> bool:
+    """Whether the way's fixed address is ready, after asking for what is missing."""
+    while (setup := _part(server.ask("GET"), way, "setup")) is not None:
+        if setup["reason"]:
+            print(f"Not done: {_reason(setup['reason'], setup['detail'])}.")
+        if not sys.stdin.isatty():
+            print("Not set up: run this in a terminal to answer.")
+            return False
+        match setup["step"]:
+            case "login":
+                input("Press Enter to log in at Cloudflare and choose a domain. ")
+                server.ask("POST", f"/ways/{way}/login")
+            case "name":
+                print("The address needs a name of your domain that is still free.")
+                name = input("Name, for example kt.example.com: ")
+                server.ask("POST", f"/ways/{way}/setup", {"name": name})
+            case _:
+                print(
+                    "Copy the key: https://dashboard.ngrok.com/get-started/your-authtoken"
+                )
+                key = getpass.getpass("Key (it is not shown): ")
+                name = input("Address of a paid plan, or Enter for your own free one: ")
+                server.ask("POST", f"/ways/{way}/setup", {"key": key, "name": name})
+        _wait_for_setup(server, way)
+    return True
+
+
+def _wait_for_setup(server: _Server, way: str) -> None:
+    """Wait until the running step is over."""
+    link = None
+    while True:
+        setup = _part(server.ask("GET"), way, "setup")
+        if setup is None or not setup["busy"]:
+            return
+        if setup["link"] and setup["link"] != link:
+            link = setup["link"]
+            print(f"If no browser opened, open this page: {link}")
+        time.sleep(_POLL_SECONDS)
+
+
+def _part(status: dict[str, Any], way: str, part: str) -> Any:
     ways = [entry for entry in status["ways"] if entry["id"] == way]
-    return ways[0]["download"] if ways else None
+    return ways[0][part] if ways else None
+
+
+def _way_id(name: str) -> str:
+    return name.replace("-", "_")
+
+
+def _reason(reason: str, detail: str) -> str:
+    said = REASONS.get(reason, reason)
+    return f"{said} ({detail})" if detail else said
 
 
 def _print_code(code: dict[str, Any]) -> None:
@@ -206,7 +275,8 @@ def _print_status(status: dict[str, Any]) -> None:
     if status["address"]:
         print(f"  address: {status['address']}")
     if status["reason"]:
-        print(f"  closed because {REASONS.get(status['reason'], status['reason'])}")
+        said = _reason(status["reason"], status["reason_detail"])
+        print(f"  closed because {said}")
     for device in status["devices"]:
         used = time.strftime("%Y-%m-%d %H:%M", time.localtime(device["used_at"]))
         now = "connected" if device["connected"] else f"last used {used}"
@@ -226,12 +296,17 @@ def add_tunnel_subparser(serve_sub: Any) -> None:
         choices=WAYS,
         default=DEFAULT_WAY,
         help="home: the home network; cloudflare-quick: a temporary address on the "
-        "internet through Cloudflare (experimental)",
+        "internet through Cloudflare (experimental); cloudflare-fixed: a name of your "
+        "own domain at Cloudflare; ngrok: the address of your ngrok account",
     )
     parser.add_argument("--home-dir", default="", help="config home of the server")
     actions = parser.add_subparsers(dest="tunnel_action")
     actions.add_parser("status", help="Show the address and the paired devices")
     actions.add_parser("close", help="Close it; no other device gets in")
+    forget = actions.add_parser("forget", help="Set a fixed address up again")
+    forget.add_argument(
+        "forgotten_way", metavar="way", choices=("cloudflare-fixed", "ngrok")
+    )
     remove = actions.add_parser("remove", help="Remove a paired device")
     remove.add_argument("device", help="its id, as shown by status")
 

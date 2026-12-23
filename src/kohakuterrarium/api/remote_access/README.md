@@ -17,7 +17,8 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
 | `entrance/connections.py` | what a device has open, so removing it ends that |
 | `pairing/` | code, number and answer (`desk.py`), stored devices (`devices.py`), the page an unpaired device gets |
 | `check/outside.py` | KT asks its own address unpaired; the gate signs its refusal |
-| `ways/` | how an address leads to the entrance: `home.py`, `cloudflare_quick.py`; `download.py` gets a way's program after the user agreed |
+| `ways/` | how an address leads to the entrance: `home.py`, `cloudflare/`, `ngrok.py`, listed in `all.py`; `tunneled.py` is what the tunnels share, `download.py` gets a way's program after the user agreed |
+| `ways/setup/` | what a fixed address needs once: log in and choose a name, or paste a key |
 | `serving/tunnel/` (outside this package) | the tunnel programs: fingerprints, start, end with KT |
 | `routes.py` | `/api/remote-access`, answered at the computer only |
 | `control.py` | the same routes for `kt serve tunnel`, signed with a key file in the config folder |
@@ -34,6 +35,8 @@ device --> address --> entrance (own port) --> gate --> the app object, called d
 - A tunnel program ends when KT does, also when KT crashes: `serving/tunnel/owner.py` holds
   a pipe to KT and, on Windows, a job object. It gets a short list of environment names.
 - A downloaded program is started only when its fingerprint is the one in `release.py`.
+- A user's key or login is never returned by a route, put on a command line or logged.
+  An existing DNS entry at Cloudflare is never replaced.
 - A device secret is stored as a hash and is removed from the request before KT sees it.
 
 A newer cloudflared: change version, sizes and fingerprints in

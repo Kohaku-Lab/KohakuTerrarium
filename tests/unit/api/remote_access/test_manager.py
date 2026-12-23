@@ -29,7 +29,7 @@ class _Way:
 
     id = "fake"
     experimental = True
-    download = None
+    download = setup = None
 
     def __init__(self, target=None, temporary=True):
         self.temporary = temporary
@@ -254,6 +254,9 @@ async def test_a_way_that_cannot_open_says_why(remote_of, tmp_path):
             "experimental": False,
             "missing": "no_network",
             "download": None,
+            "fixed": False,
+            "setup": None,
+            "address": None,
         }
     ]
     for way, reason in (("home", "nothing_to_download"), ("nothing", "unknown_way")):

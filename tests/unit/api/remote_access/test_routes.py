@@ -31,7 +31,12 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
     status = client.get(BASE).json()
     assert status["state"] == "closed" and status["devices"] == []
     ways = {way["id"]: way["experimental"] for way in status["ways"]}
-    assert ways == {"home": False, "cloudflare_quick": True}
+    assert ways == {
+        "home": False,
+        "cloudflare_quick": True,
+        "cloudflare_fixed": False,
+        "ngrok": False,
+    }
     own_page = {"Origin": "http://localhost:5173"}
     refused = client.post(f"{BASE}/open", json={"way": "x"}, headers=own_page)
     assert refused.status_code == 409
@@ -42,6 +47,18 @@ def test_the_page_at_the_computer_sees_and_changes_the_switch(app):
     assert client.delete(f"{BASE}/devices/x").status_code == 404
     nothing = client.post(f"{BASE}/ways/home/download")
     assert nothing.json()["detail"]["error"] == "nothing_to_download"
+    wrong = [
+        client.post(f"{BASE}/ways/home/login"),
+        client.post(f"{BASE}/ways/ngrok/login"),
+        client.delete(f"{BASE}/ways/home/setup"),
+    ]
+    assert {w.json()["detail"]["error"] for w in wrong} == {"wrong_step"}
+    typed = client.post(f"{BASE}/ways/ngrok/setup", json={"key": "short"})
+    assert typed.json()["detail"]["error"] == "key_invalid"
+    secret = "2abcDEF_" * 5
+    kept = client.post(f"{BASE}/ways/ngrok/setup", json={"key": f"ngrok {secret}"})
+    assert kept.status_code == 200 and secret not in kept.text
+    assert client.delete(f"{BASE}/ways/ngrok/setup").status_code == 200
     assert client.post(f"{BASE}/close").json()["state"] == "closed"
 
 
@@ -65,6 +82,9 @@ def test_nobody_else_can_open_pair_or_read_the_code(app, caller, headers):
         client.post(f"{BASE}/open", json={"way": "home"}, headers=headers),
         client.post(f"{BASE}/requests/x", json={"allow": True}, headers=headers),
         client.post(f"{BASE}/ways/cloudflare_quick/download", headers=headers),
+        client.post(f"{BASE}/ways/cloudflare_fixed/login", headers=headers),
+        client.post(f"{BASE}/ways/ngrok/setup", json={"key": "k"}, headers=headers),
+        client.delete(f"{BASE}/ways/ngrok/setup", headers=headers),
     ]
     for answer in asked:
         assert answer.status_code == 403

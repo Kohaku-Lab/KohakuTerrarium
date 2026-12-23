@@ -320,7 +320,7 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        await app.state.remote_access.close()
+        await app.state.remote_access.shut_down()
         if restore_task is not None and not restore_task.done():
             restore_task.cancel()
             await asyncio.gather(restore_task, return_exceptions=True)

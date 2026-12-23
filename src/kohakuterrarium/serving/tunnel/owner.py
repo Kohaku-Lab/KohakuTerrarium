@@ -11,6 +11,10 @@ from ctypes import wintypes
 
 from kohakuterrarium.utils.owned_child import run_owned
 
+OWNER = "kohakuterrarium.serving.tunnel.owner"
+# First argument for a program whose own children, such as a browser, stay.
+ALONE = "--alone"
+
 _KILL_ON_CLOSE = 0x2000
 _EXTENDED_LIMITS = 9
 # What a tunnel program may know of KT's environment, which can hold keys.
@@ -18,6 +22,9 @@ _PASSED = frozenset(
     {
         "ALL_PROXY",
         "APPDATA",
+        "COMSPEC",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "DISPLAY",
         "HOME",
         "HTTPS_PROXY",
         "HTTP_PROXY",
@@ -25,7 +32,10 @@ _PASSED = frozenset(
         "LOCALAPPDATA",
         "NO_PROXY",
         "PATH",
+        "PATHEXT",
         "PROGRAMDATA",
+        "PROGRAMFILES",
+        "PROGRAMFILES(X86)",
         "SSL_CERT_DIR",
         "SSL_CERT_FILE",
         "SYSTEMROOT",
@@ -33,7 +43,12 @@ _PASSED = frozenset(
         "TMP",
         "TMPDIR",
         "USERPROFILE",
+        "WAYLAND_DISPLAY",
         "WINDIR",
+        "XAUTHORITY",
+        "XDG_CURRENT_DESKTOP",
+        "XDG_DATA_DIRS",
+        "XDG_RUNTIME_DIR",
     }
 )
 
@@ -97,10 +112,12 @@ def passed_environment(env: dict[str, str]) -> dict[str, str]:
 def main() -> int:
     """Run the command in ``argv`` until it ends or KT does."""
     command = sys.argv[1:]
+    alone = command[:1] == [ALONE]
+    command = command[1:] if alone else command
     if not command:
         return 2
     try:
-        if os.name == "nt":
+        if os.name == "nt" and not alone:
             _join_own_job()
         return run_owned(
             command, sys.stdin.buffer, env=passed_environment(dict(os.environ))

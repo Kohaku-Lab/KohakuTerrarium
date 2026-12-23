@@ -26,6 +26,7 @@ kt serve tunnel                  # 開啟、印出 QR code、詢問是否允許�
 kt serve tunnel status           # 網址與已配對的裝置
 kt serve tunnel remove <id>      # 移除裝置
 kt serve tunnel close            # 關閉
+kt serve tunnel --way ngrok      # 用家中網路以外的方式開啟
 ```
 
 KT 必須正在執行（`kt serve start` 或桌面應用程式）。KT 需要登入時這些指令也能用：它們使用設定資料夾中只有你能讀取的金鑰檔。
@@ -38,6 +39,8 @@ QR code 的有效時間是 5 分鐘，只能用於一台裝置。輸入錯誤五
 |---|---|---|
 | 家中網路 | `http://<電腦的位址>:8031` | 否 |
 | Cloudflare 臨時網址（實驗功能） | `https://<隨機的字>.trycloudflare.com` | 是，到 Cloudflare 為止 |
+| Cloudflare 上你自己的網域 | `https://<你取的名稱>` | 是，到 Cloudflare 為止 |
+| ngrok | 你的 ngrok 帳號的固定網址 | 是，到 ngrok 為止 |
 
 **家中網路** 給同一個 Wi-Fi 或有線網路上的裝置使用。連線沒有加密：同一個網路上的其他人可能看到內容，並複製配對資訊。請只在信任的網路上使用。如果手機連不到電腦，請確認電腦的防火牆允許 Python 在私人網路上接受連線。
 
@@ -51,6 +54,24 @@ QR code 的有效時間是 5 分鐘，只能用於一台裝置。輸入錯誤五
 - 所有內容都會經過 Cloudflare，它看得到。
 - Cloudflare 提供這種網址是為了測試，不保證一直能用，同時最多 200 個請求，並適用
   [它的條款](https://www.cloudflare.com/website-terms/)。
+
+**Cloudflare 上你自己的網域**網址不會變，配對過的裝置不用重新配對。需要 Cloudflare 帳號（免費的就可以），你的網域由它管理，也需要上面說的 `cloudflared`。在終端機中：`kt serve tunnel --way cloudflare-fixed`。
+
+1. 按 **設定**，再按 **登入**。電腦的瀏覽器會打開 Cloudflare 的頁面，在那裡選擇你的網域。`cloudflared` 會把登入資料存在你使用者的 `.cloudflared` 資料夾。已經有的登入資料會直接使用。
+2. 輸入還沒用過的名稱，例如 `kt.example.com`。KT 會在你的帳號裡建立通道和 DNS 記錄，不會取代已經存在的記錄。
+
+**ngrok** 的網址也不會變。請自己[安裝 ngrok](https://ngrok.com/download)，KT 不會下載它。在終端機中：`kt serve tunnel --way ngrok`。
+
+1. 按 **設定**，貼上[你帳號的金鑰](https://dashboard.ngrok.com/get-started/your-authtoken)。KT 把它存在設定資料夾，不會再顯示。
+2. 網址留空就使用帳號的免費網址，也可以輸入付費方案的網址。
+
+ngrok 的免費方案每月有上限（20,000 個請求和 1 GB），第一次開啟前會先顯示提醒頁。如果 `kt mcp-serve` 已經在用同一個 ngrok 網址，兩者只能開一個。
+
+兩種固定網址都一樣：
+
+- 只有按 **開啟** 才會打開，KT 重新啟動後也是。沒有裝置使用時不會自動關閉。
+- 所有內容都會經過該公司，它看得到。
+- **重新設定**（`kt serve tunnel forget <way>`）會關閉網址，並從 KT 移除它的設定和裝置。通道和 DNS 記錄會留在你的 Cloudflare 帳號，登入資料會留在 `.cloudflared`。KT 下次會再使用同一個通道，不再需要的東西請在那裡刪除。
 
 ## 配對過的裝置能做什麼
 

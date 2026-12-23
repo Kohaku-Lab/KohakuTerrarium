@@ -15,11 +15,17 @@ from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.remote_access.control import ControlMiddleware
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
-from kohakuterrarium.api.remote_access.ways.cloudflare_quick import CloudflareQuickWay
+from kohakuterrarium.api.remote_access.ways.cloudflare.fixed import CloudflareFixedWay
+from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
+from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
+from kohakuterrarium.api.remote_access.ways.ngrok import NgrokWay
 from kohakuterrarium.cli import serve_tunnel
 from kohakuterrarium.cli.serve_tunnel import add_tunnel_subparser, serve_tunnel_cli
 from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
+
+from tests.helpers.fake_internet import FakeInternet, name_known
+from tests.helpers.fake_tunnel_programs import launcher
 
 
 @pytest.fixture
@@ -55,7 +61,7 @@ class _Program:
         self._fails = fails
 
     def path(self):
-        return "cloudflared"
+        return self.place
 
     def download(self, progress):
         self.asked = True
@@ -116,7 +122,7 @@ def test_open_ask_about_the_phone_and_close(served, monkeypatch, answer, paired)
     [
         ([""], None, "Not downloaded."),
         (["y"], "fingerprint_wrong", "not the published one"),
-        (["y"], None, "Cloudflare gave no address"),
+        (["y"], None, "the tunnel gave no address"),
     ],
 )
 def test_the_program_of_a_way_is_downloaded_only_after_a_yes(
@@ -124,25 +130,69 @@ def test_the_program_of_a_way_is_downloaded_only_after_a_yes(
 ):
     url, remote = served
     program = _Program(fails)
-    way = CloudflareQuickWay(
-        remote.folder,
-        program,
-        command=lambda *_: [sys.executable, "-c", "raise SystemExit(1)"],
-    )
+    way = CloudflareQuickWay(remote.folder, ProgramDownload(program))
+    (remote.folder / "fake").mkdir(parents=True, exist_ok=True)
+    (remote.folder / "fake" / "refuse").touch()
+    program.place = launcher(remote.folder / "fake", "cloudflared")
     way.download.on_change = remote._note_change
     remote._ways[way.id] = way
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
     monkeypatch.setattr(builtins, "input", lambda _: answers.pop(0))
     assert _run(url, "--way", "cloudflare-quick") == 1
     assert said in capsys.readouterr().out and answers == []
-    assert program.present == (said == "Cloudflare gave no address")
+    assert program.present == (said == "the tunnel gave no address")
     assert program.asked == (said != "Not downloaded.")
+
+
+def test_a_fixed_address_is_set_up_by_answering(served, monkeypatch, capsys):
+    url, remote = served
+    folder = remote.folder / "fake"
+    program = _Program(None)
+    program.present, program.place = True, launcher(folder, "cloudflared")
+    way = CloudflareFixedWay(
+        remote.folder, ProgramDownload(program), name_known, folder / "home"
+    )
+    way.setup.on_change = remote._note_change
+    remote._ways[way.id] = way
+    remote._check = FakeInternet(folder).check
+    answers = ["", "taken.example.com", "kt.example.com"]
+
+    def answer(question):
+        if "Enter" in question:
+            (folder / "logged_in").touch()
+        return answers.pop(0)
+
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: bool(answers), raising=False)
+    monkeypatch.setattr(builtins, "input", answer)
+    assert _run(url, "--way", "cloudflare-fixed") == 0
+    said = capsys.readouterr().out
+    assert "already uses this name" in said and "https://kt.example.com/#pair=" in said
+    assert _run(url, "forget", "cloudflare-fixed") == 0
+    assert not remote.is_open and way.setup.address() is None
+
+
+def test_an_ngrok_key_is_asked_for_without_showing_it(served, monkeypatch, capsys):
+    url, remote = served
+    folder = remote.folder / "fake"
+    found = {}
+    way = NgrokWay(remote.folder, name_known, found.get)
+    remote._ways[way.id] = way
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    assert _run(url, "--way", "ngrok") == 1
+    assert "https://ngrok.com/download" in capsys.readouterr().out
+    found["ngrok"] = str(launcher(folder, "ngrok"))
+    key = "wrong" + "2abcDEF_" * 5
+    monkeypatch.setattr(serve_tunnel.getpass, "getpass", lambda _: key)
+    monkeypatch.setattr(builtins, "input", lambda _: "")
+    assert _run(url, "--way", "ngrok") == 1
+    said = capsys.readouterr().out
+    assert "ERR_NGROK_105" in said and key not in said
 
 
 def test_a_script_is_never_taken_for_a_yes(served, monkeypatch, capsys):
     url, remote = served
     program = _Program(None)
-    way = CloudflareQuickWay(remote.folder, program)
+    way = CloudflareQuickWay(remote.folder, ProgramDownload(program))
     remote._ways[way.id] = way
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
     assert _run(url, "--way", "cloudflare-quick") == 1

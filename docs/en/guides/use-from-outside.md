@@ -28,6 +28,7 @@ kt serve tunnel                  # open, print the QR code, ask about the phone
 kt serve tunnel status           # address and paired devices
 kt serve tunnel remove <id>      # remove a device
 kt serve tunnel close            # close it
+kt serve tunnel --way ngrok      # open another way than the home network
 ```
 
 KT has to be running (`kt serve start` or the desktop app). The commands work when KT asks
@@ -41,6 +42,8 @@ A code is valid for 5 minutes and for one device. After five wrong codes it is v
 |---|---|---|
 | Home network | `http://<address of the computer>:8031` | No |
 | Temporary Cloudflare address (experimental) | `https://<random words>.trycloudflare.com` | Yes, up to Cloudflare |
+| Your own domain at Cloudflare | `https://<name you choose>` | Yes, up to Cloudflare |
+| ngrok | the fixed address of your ngrok account | Yes, up to ngrok |
 
 **Home network** is for devices on the same Wi-Fi or cable network. The connection is not
 encrypted: somebody else on that network could read along and copy the pairing. Use it only
@@ -60,6 +63,38 @@ the computer lets Python accept connections on private networks.
 - Cloudflare offers such addresses for testing, does not promise that they keep working, and
   allows 200 requests at a time. [Its terms](https://www.cloudflare.com/website-terms/)
   apply.
+
+**Your own domain at Cloudflare** keeps its address, so paired devices stay paired. You need
+a Cloudflare account (the free one is enough) that manages a domain of yours, and
+`cloudflared` as above. In a terminal: `kt serve tunnel --way cloudflare-fixed`.
+
+1. Press **Set up**, then **Log in**. Cloudflare's page opens in the browser of the computer;
+   choose your domain there. `cloudflared` keeps the login in the `.cloudflared` folder of
+   your user. A login that is already there is used.
+2. Enter a name that is still free, for example `kt.example.com`. KT creates a tunnel and the
+   DNS entry in your account. It never replaces an entry that exists.
+
+**ngrok** also keeps its address. [Install ngrok](https://ngrok.com/download) yourself; KT
+does not download it. In a terminal: `kt serve tunnel --way ngrok`.
+
+1. Press **Set up** and paste the
+   [key of your account](https://dashboard.ngrok.com/get-started/your-authtoken). KT keeps it
+   in its config folder and does not show it again.
+2. Leave the address empty to use the free one of your account, or enter one of a paid plan.
+
+The free plan of ngrok has a monthly limit (20,000 requests and 1 GB) and shows a notice
+before the first visit. If `kt mcp-serve` already uses the same ngrok address, only one of
+the two can be open.
+
+For both fixed addresses:
+
+- They open only when you press **Open**, also after a restart of KT. They stay open when no
+  device uses them.
+- Everything passes through the company, which can read it.
+- **Set up again** (`kt serve tunnel forget <way>`) closes the address and removes its setup
+  and devices from KT. The tunnel and the DNS entry stay in your Cloudflare account, and the
+  login stays in `.cloudflared`. KT uses that tunnel again for the next name; delete what you
+  do not need any more there.
 
 ## What a paired device can do
 

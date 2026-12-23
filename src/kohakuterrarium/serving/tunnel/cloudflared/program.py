@@ -14,6 +14,7 @@ from kohakuterrarium.serving.tunnel.cloudflared.release import (
     ReleaseFile,
     file_for_this_computer,
 )
+from kohakuterrarium.serving.tunnel.installed import installed_program
 
 _CHUNK = 1024 * 1024
 
@@ -34,17 +35,6 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def installed_program() -> str | None:
-    """A cloudflared on the PATH; never one in the current folder, as Windows would."""
-    folders = os.environ.get("PATH", "").split(os.pathsep)
-    found = (
-        shutil.which(os.path.join(folder, "cloudflared"))
-        for folder in folders
-        if os.path.isabs(folder)
-    )
-    return next((path for path in found if path), None)
-
-
 class CloudflaredProgram:
     """KT's own checked copy in ``folder``, or one the user installed."""
 
@@ -61,7 +51,7 @@ class CloudflaredProgram:
 
     @property
     def present(self) -> bool:
-        return self._own.is_file() or installed_program() is not None
+        return self._own.is_file() or installed_program("cloudflared") is not None
 
     @property
     def size(self) -> int:
@@ -76,7 +66,7 @@ class CloudflaredProgram:
                 self._own.unlink()
                 raise ProgramError("fingerprint_wrong")
             return self._own
-        found = installed_program()
+        found = installed_program("cloudflared")
         if found is None:
             raise ProgramError("program_missing")
         return Path(found)

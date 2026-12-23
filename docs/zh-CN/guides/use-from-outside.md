@@ -26,6 +26,7 @@ kt serve tunnel                  # 打开、打印二维码、询问是否允许
 kt serve tunnel status           # 网址与已配对的设备
 kt serve tunnel remove <id>      # 移除设备
 kt serve tunnel close            # 关闭
+kt serve tunnel --way ngrok      # 用家庭网络以外的方式打开
 ```
 
 KT 必须正在运行（`kt serve start` 或桌面应用）。KT 需要登录时这些命令也能用：它们使用配置文件夹中只有你能读取的密钥文件。
@@ -38,6 +39,8 @@ KT 必须正在运行（`kt serve start` 或桌面应用）。KT 需要登录时
 |---|---|---|
 | 家庭网络 | `http://<电脑的地址>:8031` | 否 |
 | Cloudflare 临时网址（实验功能） | `https://<随机的词>.trycloudflare.com` | 是，到 Cloudflare 为止 |
+| Cloudflare 上你自己的域名 | `https://<你取的名称>` | 是，到 Cloudflare 为止 |
+| ngrok | 你的 ngrok 账号的固定网址 | 是，到 ngrok 为止 |
 
 **家庭网络** 给同一个 Wi-Fi 或有线网络上的设备使用。连接没有加密：同一个网络上的其他人可能看到内容，并复制配对信息。请只在信任的网络上使用。如果手机连不到电脑，请确认电脑的防火墙允许 Python 在专用网络上接受连接。
 
@@ -51,6 +54,24 @@ KT 必须正在运行（`kt serve start` 或桌面应用）。KT 需要登录时
 - 所有内容都会经过 Cloudflare，它看得到。
 - Cloudflare 提供这种网址是为了测试，不保证一直能用，同时最多 200 个请求，并适用
   [它的条款](https://www.cloudflare.com/website-terms/)。
+
+**Cloudflare 上你自己的域名**网址不会变，配对过的设备不用重新配对。需要 Cloudflare 账号（免费的就可以），你的域名由它管理，也需要上面说的 `cloudflared`。在终端中：`kt serve tunnel --way cloudflare-fixed`。
+
+1. 按 **设置**，再按 **登录**。电脑的浏览器会打开 Cloudflare 的页面，在那里选择你的域名。`cloudflared` 会把登录信息存在你用户的 `.cloudflared` 文件夹。已经有的登录信息会直接使用。
+2. 输入还没用过的名称，例如 `kt.example.com`。KT 会在你的账号里创建隧道和 DNS 记录，不会取代已经存在的记录。
+
+**ngrok** 的网址也不会变。请自己[安装 ngrok](https://ngrok.com/download)，KT 不会下载它。在终端中：`kt serve tunnel --way ngrok`。
+
+1. 按 **设置**，粘贴[你账号的密钥](https://dashboard.ngrok.com/get-started/your-authtoken)。KT 把它存在配置文件夹，不会再显示。
+2. 网址留空就使用账号的免费网址，也可以输入付费方案的网址。
+
+ngrok 的免费方案每月有上限（20,000 个请求和 1 GB），第一次打开前会先显示提醒页。如果 `kt mcp-serve` 已经在用同一个 ngrok 网址，两者只能开一个。
+
+两种固定网址都一样：
+
+- 只有按 **打开** 才会打开，KT 重新启动后也是。没有设备使用时不会自动关闭。
+- 所有内容都会经过该公司，它看得到。
+- **重新设置**（`kt serve tunnel forget <way>`）会关闭网址，并从 KT 移除它的设置和设备。隧道和 DNS 记录会留在你的 Cloudflare 账号，登录信息会留在 `.cloudflared`。KT 下次会再使用同一个隧道，不再需要的东西请在那里删除。
 
 ## 配对过的设备能做什么
 

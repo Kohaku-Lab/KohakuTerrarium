@@ -40,6 +40,7 @@ composition; unit tier covers each cell independently.
 import asyncio
 import base64
 import os
+import socket
 import time
 from functools import partial
 from pathlib import Path
@@ -49,7 +50,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect
 
 from kohakuterrarium.api.app import create_app
@@ -63,6 +64,8 @@ from kohakuterrarium.api.auth.db import (
 from kohakuterrarium.api.auth.tokens import create_token
 from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
+from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
+from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 from kohakuterrarium.api.remote_access.ways.home import HomeWay
 from kohakuterrarium.api.routes.catalog import _deps as catalog_deps
 from kohakuterrarium.laboratory._internal.client import ClientConnector
@@ -91,6 +94,8 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.testing.terrarium import _FakeAgent
 
+from tests.helpers.fake_internet import FakeInternet, name_known
+from tests.helpers.fake_tunnel_programs import about, launcher
 from tests.helpers.git_tree import Tree
 from tests.helpers.pet_archive import pet_archive
 
@@ -1011,6 +1016,51 @@ def _a_phone_uses_this_computer(app, folder):
             httpx.get(address, trust_env=False)
 
 
+def _the_same_phone_through_a_tunnel(app, folder):
+    """A public address leads to the entrance only, and a paired phone works there."""
+    base, fake = "/api/remote-access", folder / "fake-tunnel"
+    program = SimpleNamespace(present=True, available=True)
+    program.path = lambda: launcher(fake, "cloudflared")
+    remote = app.state.remote_access
+    way = CloudflareQuickWay(folder, ProgramDownload(program), name_known)
+    remote._ways[way.id] = way
+    remote._check = FakeInternet(fake).check
+    here = {"base_url": "http://127.0.0.1:8001", "client": ("127.0.0.1", 5000)}
+    with TestClient(app, **here) as computer:
+        computer.post(f"{base}/open", json={"way": way.id})
+        link = _eventually(lambda: computer.get(base).json()["code"])["link"]
+        address, _, code = link.partition("/#pair=")
+        public = {"Host": address.removeprefix("https://")}
+        tunnel = f"http://127.0.0.1:{about(fake)['port']}"
+        with httpx.Client(base_url=tunnel, headers=public, trust_env=False) as phone:
+            assert phone.get("/api/sessions/active").status_code == 401
+            started = phone.post("/pair/start", json={"code": code}).json()
+            asked = computer.get(base).json()["request"]["id"]
+            computer.post(f"{base}/requests/{asked}", json={"allow": True})
+            allowed = phone.post("/pair/wait", json={"ticket": started["ticket"]})
+            cookie = {"Cookie": allowed.headers["set-cookie"].partition(";")[0]}
+            assert phone.get("/api/sessions/active", headers=cookie).status_code == 200
+            assert phone.get(base, headers=cookie).status_code == 403
+            url = f"ws://{public['Host']}/ws/changes"
+            port = about(fake)["port"]
+
+            def from_page(origin):
+                sock = socket.create_connection(("127.0.0.1", port), 20)
+                return connect(
+                    url, sock=sock, origin=origin, additional_headers=cookie, proxy=None
+                )
+
+            with from_page(address) as changes:
+                changes.send('{"watch": ["active_sessions"]}')
+                assert "watching" in changes.recv(timeout=20)
+            with pytest.raises(InvalidStatus):
+                from_page("https://evil.example")
+        closed = computer.post(f"{base}/close").json()
+        assert closed["state"] == "closed" and closed["devices"] == []
+        with pytest.raises(httpx.ConnectError):
+            httpx.get(tunnel, trust_env=False)
+
+
 class TestAuthIntegrationOffMode:
     """A second workflow — all auth off → behaviour preserves the
     pre-1.5.0 single-user open-host contract.  This pins the
@@ -1048,6 +1098,7 @@ class TestAuthIntegrationOffMode:
                 refused = client.get("/api/auth/capabilities", headers=public)
                 assert refused.json()["detail"]["error"] == "public_without_login"
             _a_phone_uses_this_computer(app, tmp_path)
+            _the_same_phone_through_a_tunnel(app, tmp_path)
         finally:
             set_service(None)
             _reset_migration_state_for_tests()

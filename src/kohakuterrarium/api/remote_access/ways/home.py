@@ -38,6 +38,7 @@ class HomeWay:
     experimental = False
     temporary = False
     download = None
+    setup = None
 
     def __init__(
         self, folder: Path, find_address: Callable[[], str | None] = lan_address

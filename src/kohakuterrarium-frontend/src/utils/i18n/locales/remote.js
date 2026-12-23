@@ -18,6 +18,28 @@ export default {
     "remote.download.confirm":
       "KT downloads {name}, a program by Cloudflare, from {source} ({size} MB) and checks its fingerprint. Cloudflare's terms apply: cloudflare.com/website-terms",
     "remote.download.progress": "Downloading… {done} of {size} MB",
+    "remote.way.cloudflare_fixed": "Your own domain at Cloudflare",
+    "remote.way.cloudflare_fixed.hint":
+      "From anywhere, at an address you choose once. Needs a free Cloudflare account that manages a domain of yours. Everything passes through Cloudflare, which can read it.",
+    "remote.way.ngrok": "ngrok",
+    "remote.way.ngrok.hint":
+      "From anywhere, at the fixed address of your free ngrok account. The free plan has 20,000 requests and 1 GB a month and shows a notice on the first visit. Everything passes through ngrok, which can read it.",
+    "remote.setup.start": "Set up",
+    "remote.setup.busy": "Working…",
+    "remote.setup.again": "Set up again",
+    "remote.setup.againConfirm":
+      "The address is closed and its devices are removed here. What was created stays in your account at the company.",
+    "remote.setup.login.hint":
+      "Log in at Cloudflare in the browser and choose your domain. The login is kept in the .cloudflared folder of your user.",
+    "remote.setup.login.link": "No browser window?",
+    "remote.setup.login.page": "Open the login page",
+    "remote.setup.login.do": "Log in",
+    "remote.setup.name.label": "Name for this computer, still free on your domain",
+    "remote.setup.name.do": "Create address",
+    "remote.setup.key.hint": "Copy the key (authtoken) from your ngrok account:",
+    "remote.setup.key.label": "Key",
+    "remote.setup.key.name": "Address of a paid plan; leave empty for your free one",
+    "remote.setup.key.do": "Save",
     "remote.experimental": "Experimental",
     "remote.open": "Open",
     "remote.close": "Close",
@@ -39,10 +61,23 @@ export default {
       "The program is not the one Cloudflare published, so it was deleted. Do not use it from another source.",
     "remote.reason.download_failed":
       "The program could not be downloaded. Check the connection and try again.",
-    "remote.reason.tunnel_failed":
-      "Closed: Cloudflare gave no address. Try again later; the log says more.",
     "remote.reason.tunnel_ended":
       "Closed: the tunnel program ended. Open it again for a new address.",
+    "remote.reason.setup_needed": "Has to be set up once.",
+    "remote.reason.ngrok_missing":
+      "ngrok is not installed on this computer. Get it from ngrok.com/download.",
+    "remote.reason.login_failed": "The login at Cloudflare was not finished.",
+    "remote.reason.name_invalid": "This is not a name like kt.example.com.",
+    "remote.reason.name_taken": "Your domain already uses this name. Choose another one.",
+    "remote.reason.wrong_domain":
+      "The login is for another domain: {detail}. Use a name of that domain, or delete cert.pem in the .cloudflared folder and log in again.",
+    "remote.reason.setup_failed": "The setup failed. The log says why.",
+    "remote.reason.key_invalid": "This does not look like an ngrok key.",
+    "remote.reason.key_refused": "ngrok did not accept the key ({detail}). Set it up again.",
+    "remote.reason.ngrok_refused":
+      "ngrok refused: {detail}. The code is explained at ngrok.com/docs/errors.",
+    "remote.reason.tunnel_failed":
+      "Closed: the tunnel gave no address. Try again later; the log says more.",
     "remote.reason.failed": "Could not open. The log says why.",
     "remote.pair.title": "Add a device",
     "remote.pair.qr": "QR code for the device",
@@ -91,6 +126,28 @@ export default {
     "remote.download.confirm":
       "KT 會從 {source} 下載 Cloudflare 的程式 {name}（{size} MB），並核對它的指紋。使用時適用 Cloudflare 的條款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下載… {done} / {size} MB",
+    "remote.way.cloudflare_fixed": "Cloudflare 上你自己的網域",
+    "remote.way.cloudflare_fixed.hint":
+      "在任何地方都能用，網址自己取一次就好。需要免費的 Cloudflare 帳號，而且你的網域由它管理。所有內容都會經過 Cloudflare，它看得到。",
+    "remote.way.ngrok": "ngrok",
+    "remote.way.ngrok.hint":
+      "在任何地方都能用，網址是你免費 ngrok 帳號的固定網址。免費方案每月 20,000 個請求、1 GB，第一次開啟會先看到提醒頁。所有內容都會經過 ngrok，它看得到。",
+    "remote.setup.start": "設定",
+    "remote.setup.busy": "處理中…",
+    "remote.setup.again": "重新設定",
+    "remote.setup.againConfirm":
+      "網址會關閉，它的裝置會從這裡移除。已經建立的東西會留在你在該公司的帳號裡。",
+    "remote.setup.login.hint":
+      "在瀏覽器登入 Cloudflare，並選擇你的網域。登入資料會存在你使用者的 .cloudflared 資料夾。",
+    "remote.setup.login.link": "沒有出現瀏覽器視窗？",
+    "remote.setup.login.page": "開啟登入頁面",
+    "remote.setup.login.do": "登入",
+    "remote.setup.name.label": "給這台電腦的名稱，要是你的網域上還沒用過的",
+    "remote.setup.name.do": "建立網址",
+    "remote.setup.key.hint": "從你的 ngrok 帳號複製金鑰（authtoken）：",
+    "remote.setup.key.label": "金鑰",
+    "remote.setup.key.name": "付費方案的網址；用免費網址就留空",
+    "remote.setup.key.do": "儲存",
     "remote.experimental": "實驗功能",
     "remote.open": "開啟",
     "remote.close": "關閉",
@@ -108,8 +165,19 @@ export default {
     "remote.reason.fingerprint_wrong":
       "這個程式和 Cloudflare 公布的不同，已經刪除。請不要從其他來源取得。",
     "remote.reason.download_failed": "無法下載程式，請檢查網路後再試一次。",
-    "remote.reason.tunnel_failed": "已關閉：Cloudflare 沒有給網址。請稍後再試，詳情請看日誌。",
     "remote.reason.tunnel_ended": "已關閉：通道程式結束了。重新開啟會得到新的網址。",
+    "remote.reason.setup_needed": "需要先設定一次。",
+    "remote.reason.ngrok_missing": "這台電腦沒有安裝 ngrok，請到 ngrok.com/download 下載。",
+    "remote.reason.login_failed": "Cloudflare 的登入沒有完成。",
+    "remote.reason.name_invalid": "這不是像 kt.example.com 這樣的名稱。",
+    "remote.reason.name_taken": "你的網域已經用了這個名稱，請換一個。",
+    "remote.reason.wrong_domain":
+      "登入的是另一個網域：{detail}。請用那個網域的名稱，或刪除 .cloudflared 資料夾裡的 cert.pem 再重新登入。",
+    "remote.reason.setup_failed": "設定失敗，原因請看日誌。",
+    "remote.reason.key_invalid": "這看起來不是 ngrok 的金鑰。",
+    "remote.reason.key_refused": "ngrok 不接受這個金鑰（{detail}），請重新設定。",
+    "remote.reason.ngrok_refused": "ngrok 拒絕了：{detail}。代碼的說明在 ngrok.com/docs/errors。",
+    "remote.reason.tunnel_failed": "已關閉：通道沒有給網址。請稍後再試，詳情請看日誌。",
     "remote.reason.failed": "無法開啟，原因請看日誌。",
     "remote.pair.title": "加入裝置",
     "remote.pair.qr": "給裝置掃描的 QR code",
@@ -157,6 +225,28 @@ export default {
     "remote.download.confirm":
       "KT 会从 {source} 下载 Cloudflare 的程序 {name}（{size} MB），并核对它的指纹。使用时适用 Cloudflare 的条款：cloudflare.com/website-terms",
     "remote.download.progress": "正在下载… {done} / {size} MB",
+    "remote.way.cloudflare_fixed": "Cloudflare 上你自己的域名",
+    "remote.way.cloudflare_fixed.hint":
+      "在任何地方都能用，网址自己取一次就好。需要免费的 Cloudflare 账号，而且你的域名由它管理。所有内容都会经过 Cloudflare，它看得到。",
+    "remote.way.ngrok": "ngrok",
+    "remote.way.ngrok.hint":
+      "在任何地方都能用，网址是你免费 ngrok 账号的固定网址。免费方案每月 20,000 个请求、1 GB，第一次打开会先看到提醒页。所有内容都会经过 ngrok，它看得到。",
+    "remote.setup.start": "设置",
+    "remote.setup.busy": "处理中…",
+    "remote.setup.again": "重新设置",
+    "remote.setup.againConfirm":
+      "网址会关闭，它的设备会从这里移除。已经创建的东西会留在你在该公司的账号里。",
+    "remote.setup.login.hint":
+      "在浏览器登录 Cloudflare，并选择你的域名。登录信息会存在你用户的 .cloudflared 文件夹。",
+    "remote.setup.login.link": "没有出现浏览器窗口？",
+    "remote.setup.login.page": "打开登录页面",
+    "remote.setup.login.do": "登录",
+    "remote.setup.name.label": "给这台电脑的名称，要是你的域名上还没用过的",
+    "remote.setup.name.do": "创建网址",
+    "remote.setup.key.hint": "从你的 ngrok 账号复制密钥（authtoken）：",
+    "remote.setup.key.label": "密钥",
+    "remote.setup.key.name": "付费方案的网址；用免费网址就留空",
+    "remote.setup.key.do": "保存",
     "remote.experimental": "实验功能",
     "remote.open": "打开",
     "remote.close": "关闭",
@@ -174,8 +264,19 @@ export default {
     "remote.reason.fingerprint_wrong":
       "这个程序和 Cloudflare 公布的不同，已经删除。请不要从其他来源获取。",
     "remote.reason.download_failed": "无法下载程序，请检查网络后再试一次。",
-    "remote.reason.tunnel_failed": "已关闭：Cloudflare 没有给网址。请稍后再试，详情请看日志。",
     "remote.reason.tunnel_ended": "已关闭：隧道程序结束了。重新打开会得到新的网址。",
+    "remote.reason.setup_needed": "需要先设置一次。",
+    "remote.reason.ngrok_missing": "这台电脑没有安装 ngrok，请到 ngrok.com/download 下载。",
+    "remote.reason.login_failed": "Cloudflare 的登录没有完成。",
+    "remote.reason.name_invalid": "这不是像 kt.example.com 这样的名称。",
+    "remote.reason.name_taken": "你的域名已经用了这个名称，请换一个。",
+    "remote.reason.wrong_domain":
+      "登录的是另一个域名：{detail}。请用那个域名的名称，或删除 .cloudflared 文件夹里的 cert.pem 再重新登录。",
+    "remote.reason.setup_failed": "设置失败，原因请看日志。",
+    "remote.reason.key_invalid": "这看起来不是 ngrok 的密钥。",
+    "remote.reason.key_refused": "ngrok 不接受这个密钥（{detail}），请重新设置。",
+    "remote.reason.ngrok_refused": "ngrok 拒绝了：{detail}。代码的说明在 ngrok.com/docs/errors。",
+    "remote.reason.tunnel_failed": "已关闭：隧道没有给网址。请稍后再试，详情请看日志。",
     "remote.reason.failed": "无法打开，原因请看日志。",
     "remote.pair.title": "添加设备",
     "remote.pair.qr": "给设备扫描的二维码",
@@ -224,6 +325,28 @@ export default {
     "remote.download.confirm":
       "KT は Cloudflare のプログラム {name} を {source} からダウンロードし（{size} MB）、フィンガープリントを確認します。Cloudflare の規約が適用されます：cloudflare.com/website-terms",
     "remote.download.progress": "ダウンロード中… {done} / {size} MB",
+    "remote.way.cloudflare_fixed": "Cloudflare の自分のドメイン",
+    "remote.way.cloudflare_fixed.hint":
+      "どこからでも、一度決めたアドレスで使えます。自分のドメインを管理している無料の Cloudflare アカウントが必要です。通信はすべて Cloudflare を通り、Cloudflare はその内容を読めます。",
+    "remote.way.ngrok": "ngrok",
+    "remote.way.ngrok.hint":
+      "どこからでも、無料の ngrok アカウントの固定アドレスで使えます。無料プランは月 20,000 リクエストと 1 GB までで、最初に開くときに注意のページが出ます。通信はすべて ngrok を通り、ngrok はその内容を読めます。",
+    "remote.setup.start": "設定",
+    "remote.setup.busy": "処理中…",
+    "remote.setup.again": "設定し直す",
+    "remote.setup.againConfirm":
+      "アドレスは閉じられ、その端末はここから削除されます。作成したものは、その会社のアカウントに残ります。",
+    "remote.setup.login.hint":
+      "ブラウザーで Cloudflare にログインし、ドメインを選んでください。ログイン情報はユーザーの .cloudflared フォルダーに保存されます。",
+    "remote.setup.login.link": "ブラウザーが開かない場合：",
+    "remote.setup.login.page": "ログインページを開く",
+    "remote.setup.login.do": "ログイン",
+    "remote.setup.name.label": "このパソコンの名前（ドメインでまだ使っていないもの）",
+    "remote.setup.name.do": "アドレスを作成",
+    "remote.setup.key.hint": "ngrok アカウントからキー（authtoken）をコピーしてください：",
+    "remote.setup.key.label": "キー",
+    "remote.setup.key.name": "有料プランのアドレス。無料のアドレスを使う場合は空欄",
+    "remote.setup.key.do": "保存",
     "remote.experimental": "実験的機能",
     "remote.open": "開く",
     "remote.close": "閉じる",
@@ -245,10 +368,25 @@ export default {
       "Cloudflare が公開したプログラムと一致しないため、削除しました。ほかの場所から入手しないでください。",
     "remote.reason.download_failed":
       "プログラムをダウンロードできませんでした。接続を確認して、もう一度試してください。",
-    "remote.reason.tunnel_failed":
-      "閉じました：Cloudflare からアドレスを取得できませんでした。後でもう一度試してください。詳細はログにあります。",
     "remote.reason.tunnel_ended":
       "閉じました：トンネルのプログラムが終了しました。開き直すと新しいアドレスになります。",
+    "remote.reason.setup_needed": "最初に一度だけ設定が必要です。",
+    "remote.reason.ngrok_missing":
+      "このパソコンに ngrok がありません。ngrok.com/download から入手してください。",
+    "remote.reason.login_failed": "Cloudflare のログインが完了しませんでした。",
+    "remote.reason.name_invalid": "kt.example.com のような名前ではありません。",
+    "remote.reason.name_taken":
+      "この名前はドメインですでに使われています。別の名前にしてください。",
+    "remote.reason.wrong_domain":
+      "別のドメインでログインしています：{detail}。そのドメインの名前を使うか、.cloudflared フォルダーの cert.pem を削除してログインし直してください。",
+    "remote.reason.setup_failed": "設定できませんでした。理由はログにあります。",
+    "remote.reason.key_invalid": "ngrok のキーではないようです。",
+    "remote.reason.key_refused":
+      "ngrok がキーを受け付けませんでした（{detail}）。設定し直してください。",
+    "remote.reason.ngrok_refused":
+      "ngrok に拒否されました：{detail}。コードの説明は ngrok.com/docs/errors にあります。",
+    "remote.reason.tunnel_failed":
+      "閉じました：トンネルからアドレスを取得できませんでした。後でもう一度試してください。詳細はログにあります。",
     "remote.reason.failed": "開けませんでした。理由はログにあります。",
     "remote.pair.title": "端末を追加",
     "remote.pair.qr": "端末で読み取る QR コード",
@@ -299,6 +437,28 @@ export default {
     "remote.download.confirm":
       "KT가 Cloudflare의 프로그램 {name}을(를) {source}에서 다운로드하고({size} MB) 지문을 확인합니다. Cloudflare 약관이 적용됩니다: cloudflare.com/website-terms",
     "remote.download.progress": "다운로드 중… {done} / {size} MB",
+    "remote.way.cloudflare_fixed": "Cloudflare의 내 도메인",
+    "remote.way.cloudflare_fixed.hint":
+      "어디서나 한 번 정한 주소로 쓸 수 있습니다. 내 도메인을 관리하는 무료 Cloudflare 계정이 필요합니다. 모든 내용이 Cloudflare를 거치며 Cloudflare가 읽을 수 있습니다.",
+    "remote.way.ngrok": "ngrok",
+    "remote.way.ngrok.hint":
+      "어디서나 무료 ngrok 계정의 고정 주소로 쓸 수 있습니다. 무료 요금제는 한 달에 요청 20,000개와 1 GB이며 처음 열 때 안내 페이지가 나옵니다. 모든 내용이 ngrok을 거치며 ngrok이 읽을 수 있습니다.",
+    "remote.setup.start": "설정",
+    "remote.setup.busy": "처리 중…",
+    "remote.setup.again": "다시 설정",
+    "remote.setup.againConfirm":
+      "주소를 닫고 그 기기를 여기서 제거합니다. 만들어진 것은 해당 회사의 계정에 남습니다.",
+    "remote.setup.login.hint":
+      "브라우저에서 Cloudflare에 로그인하고 도메인을 선택하세요. 로그인 정보는 사용자의 .cloudflared 폴더에 저장됩니다.",
+    "remote.setup.login.link": "브라우저 창이 없나요?",
+    "remote.setup.login.page": "로그인 페이지 열기",
+    "remote.setup.login.do": "로그인",
+    "remote.setup.name.label": "이 컴퓨터의 이름(도메인에서 아직 쓰지 않은 것)",
+    "remote.setup.name.do": "주소 만들기",
+    "remote.setup.key.hint": "ngrok 계정에서 키(authtoken)를 복사하세요:",
+    "remote.setup.key.label": "키",
+    "remote.setup.key.name": "유료 요금제의 주소. 무료 주소를 쓰려면 비워 두세요",
+    "remote.setup.key.do": "저장",
     "remote.experimental": "실험 기능",
     "remote.open": "열기",
     "remote.close": "닫기",
@@ -319,10 +479,22 @@ export default {
       "Cloudflare가 공개한 프로그램과 달라서 삭제했습니다. 다른 곳에서 받지 마세요.",
     "remote.reason.download_failed":
       "프로그램을 다운로드할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
-    "remote.reason.tunnel_failed":
-      "닫혔습니다: Cloudflare가 주소를 주지 않았습니다. 나중에 다시 시도하세요. 자세한 내용은 로그에 있습니다.",
     "remote.reason.tunnel_ended":
       "닫혔습니다: 터널 프로그램이 끝났습니다. 다시 열면 새 주소를 받습니다.",
+    "remote.reason.setup_needed": "처음에 한 번 설정해야 합니다.",
+    "remote.reason.ngrok_missing": "이 컴퓨터에 ngrok이 없습니다. ngrok.com/download에서 받으세요.",
+    "remote.reason.login_failed": "Cloudflare 로그인을 마치지 않았습니다.",
+    "remote.reason.name_invalid": "kt.example.com 같은 이름이 아닙니다.",
+    "remote.reason.name_taken": "도메인에서 이미 쓰는 이름입니다. 다른 이름을 고르세요.",
+    "remote.reason.wrong_domain":
+      "다른 도메인으로 로그인했습니다: {detail}. 그 도메인의 이름을 쓰거나 .cloudflared 폴더의 cert.pem을 삭제하고 다시 로그인하세요.",
+    "remote.reason.setup_failed": "설정하지 못했습니다. 이유는 로그에 있습니다.",
+    "remote.reason.key_invalid": "ngrok 키가 아닌 것 같습니다.",
+    "remote.reason.key_refused": "ngrok이 키를 받아들이지 않았습니다({detail}). 다시 설정하세요.",
+    "remote.reason.ngrok_refused":
+      "ngrok이 거부했습니다: {detail}. 코드 설명은 ngrok.com/docs/errors에 있습니다.",
+    "remote.reason.tunnel_failed":
+      "닫혔습니다: 터널이 주소를 주지 않았습니다. 나중에 다시 시도하세요. 자세한 내용은 로그에 있습니다.",
     "remote.reason.failed": "열 수 없습니다. 이유는 로그에 있습니다.",
     "remote.pair.title": "기기 추가",
     "remote.pair.qr": "기기로 스캔할 QR 코드",
@@ -373,6 +545,28 @@ export default {
     "remote.download.confirm":
       "KT lädt {name}, ein Programm von Cloudflare, von {source} herunter ({size} MB) und prüft den Fingerabdruck. Es gelten die Bedingungen von Cloudflare: cloudflare.com/website-terms",
     "remote.download.progress": "Wird heruntergeladen… {done} von {size} MB",
+    "remote.way.cloudflare_fixed": "Eigene Domain bei Cloudflare",
+    "remote.way.cloudflare_fixed.hint":
+      "Von überall, unter einer Adresse, die du einmal wählst. Braucht ein kostenloses Cloudflare-Konto, das eine Domain von dir verwaltet. Alles läuft über Cloudflare, das mitlesen kann.",
+    "remote.way.ngrok": "ngrok",
+    "remote.way.ngrok.hint":
+      "Von überall, unter der festen Adresse deines kostenlosen ngrok-Kontos. Der kostenlose Tarif hat 20.000 Anfragen und 1 GB im Monat und zeigt beim ersten Besuch einen Hinweis. Alles läuft über ngrok, das mitlesen kann.",
+    "remote.setup.start": "Einrichten",
+    "remote.setup.busy": "Wird ausgeführt…",
+    "remote.setup.again": "Neu einrichten",
+    "remote.setup.againConfirm":
+      "Die Adresse wird geschlossen und ihre Geräte werden hier entfernt. Was angelegt wurde, bleibt in deinem Konto beim Anbieter.",
+    "remote.setup.login.hint":
+      "Melde dich im Browser bei Cloudflare an und wähle deine Domain. Die Anmeldung wird im Ordner .cloudflared deines Benutzers gespeichert.",
+    "remote.setup.login.link": "Kein Browserfenster?",
+    "remote.setup.login.page": "Anmeldeseite öffnen",
+    "remote.setup.login.do": "Anmelden",
+    "remote.setup.name.label": "Name für diesen Computer, der auf deiner Domain noch frei ist",
+    "remote.setup.name.do": "Adresse anlegen",
+    "remote.setup.key.hint": "Kopiere den Schlüssel (authtoken) aus deinem ngrok-Konto:",
+    "remote.setup.key.label": "Schlüssel",
+    "remote.setup.key.name": "Adresse eines bezahlten Tarifs; leer lassen für die kostenlose",
+    "remote.setup.key.do": "Speichern",
     "remote.experimental": "Experimentell",
     "remote.open": "Öffnen",
     "remote.close": "Schließen",
@@ -395,10 +589,25 @@ export default {
       "Das Programm ist nicht das von Cloudflare veröffentlichte und wurde gelöscht. Hole es nicht aus einer anderen Quelle.",
     "remote.reason.download_failed":
       "Das Programm konnte nicht heruntergeladen werden. Prüfe die Verbindung und versuche es erneut.",
-    "remote.reason.tunnel_failed":
-      "Geschlossen: Cloudflare hat keine Adresse vergeben. Versuche es später erneut; mehr steht im Protokoll.",
     "remote.reason.tunnel_ended":
       "Geschlossen: Das Tunnelprogramm wurde beendet. Öffne erneut für eine neue Adresse.",
+    "remote.reason.setup_needed": "Muss einmal eingerichtet werden.",
+    "remote.reason.ngrok_missing":
+      "ngrok ist auf diesem Computer nicht installiert. Du bekommst es unter ngrok.com/download.",
+    "remote.reason.login_failed": "Die Anmeldung bei Cloudflare wurde nicht abgeschlossen.",
+    "remote.reason.name_invalid": "Das ist kein Name wie kt.example.com.",
+    "remote.reason.name_taken": "Deine Domain verwendet diesen Namen schon. Wähle einen anderen.",
+    "remote.reason.wrong_domain":
+      "Die Anmeldung gilt für eine andere Domain: {detail}. Nimm einen Namen dieser Domain oder lösche cert.pem im Ordner .cloudflared und melde dich neu an.",
+    "remote.reason.setup_failed":
+      "Die Einrichtung ist fehlgeschlagen. Der Grund steht im Protokoll.",
+    "remote.reason.key_invalid": "Das sieht nicht wie ein ngrok-Schlüssel aus.",
+    "remote.reason.key_refused":
+      "ngrok hat den Schlüssel nicht angenommen ({detail}). Richte es neu ein.",
+    "remote.reason.ngrok_refused":
+      "ngrok hat abgelehnt: {detail}. Der Code wird unter ngrok.com/docs/errors erklärt.",
+    "remote.reason.tunnel_failed":
+      "Geschlossen: Der Tunnel hat keine Adresse geliefert. Versuche es später erneut; mehr steht im Protokoll.",
     "remote.reason.failed": "Konnte nicht geöffnet werden. Der Grund steht im Protokoll.",
     "remote.pair.title": "Gerät hinzufügen",
     "remote.pair.qr": "QR-Code für das Gerät",

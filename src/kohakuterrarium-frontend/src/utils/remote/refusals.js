@@ -9,6 +9,14 @@ const TEXTS = {
   foreign_page: "remote.refused.foreignPage",
 }
 
+/** Why a way did not open or was not set up, in the words of the page; "" for other errors. */
+export function reasonOf(error) {
+  const code = error?.response?.data?.detail?.error
+  const key = `remote.reason.${code}`
+  const text = code ? translate(useLocaleStore().locale, key, { detail: "" }) : key
+  return text === key ? "" : text
+}
+
 /** Goes to the pairing page, which the entrance answers a device it no longer knows. */
 export const toPairing = { go: () => window.location.reload() }
 

@@ -19,6 +19,9 @@ vi.mock("@/utils/remote/api", () => {
       status: act("status"),
       open: act("open"),
       download: act("download"),
+      logIn: act("logIn"),
+      setUp: act("setUp"),
+      forgetSetup: act("forgetSetup"),
       close: act("close"),
       newCode: act("newCode"),
       answer: act("answer"),
@@ -84,6 +87,12 @@ const OPEN = {
 const REQUEST = { id: "r1", number: "4821", device: "iPhone, Safari", seconds_left: 100 }
 
 const stubs = {
+  "el-input": {
+    props: ["modelValue"],
+    emits: ["update:modelValue"],
+    template:
+      '<input :value="modelValue" @input="$emit(`update:modelValue`, $event.target.value)" />',
+  },
   "el-dialog": {
     props: ["modelValue", "title"],
     template: '<div v-if="modelValue"><h1>{{ title }}</h1><slot /><slot name="footer" /></div>',
@@ -207,6 +216,81 @@ describe("at the computer", () => {
     await flushPromises()
     await button(section, "open").trigger("click")
     expect(server.asked.at(-1)).toEqual(["open", "cloudflare_quick"])
+  })
+
+  it("sets a fixed address up step by step, and starts over after asking", async () => {
+    const way = { id: "cloudflare_fixed", fixed: true, missing: "setup_needed", address: null }
+    const at = (setup) => ({
+      ...CLOSED,
+      ways: [{ ...way, setup: { busy: false, link: null, reason: null, detail: "", ...setup } }],
+    })
+    server.status = at({ step: "login" })
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    expect(section.find("[data-setup]").exists()).toBe(false)
+    await button(section, "set-up").trigger("click")
+    server.status = at({ step: "login", busy: true, link: "https://login.example/x" })
+    await section.get("[data-setup]").trigger("submit")
+    await flushPromises()
+    expect(server.asked.at(-1)).toEqual(["logIn", "cloudflare_fixed"])
+    expect(section.get("[data-login-link]").attributes("href")).toBe("https://login.example/x")
+    expect(button(section, "setup").attributes("disabled")).toBeDefined()
+
+    const wrong = { reason: "wrong_domain", detail: "mine.example" }
+    server.status = at({ step: "name", ...wrong })
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-setup-problem]").text()).toContain("mine.example")
+    expect(button(section, "setup").attributes("disabled")).toBeDefined()
+    await section.get('[data-field="name"]').setValue("kt.mine.example")
+    const address = "https://kt.mine.example"
+    server.status = { ...CLOSED, ways: [{ ...way, missing: null, setup: null, address }] }
+    await section.get("[data-setup]").trigger("submit")
+    await flushPromises()
+    expect(server.asked.at(-1)[2]).toMatchObject({ name: "kt.mine.example" })
+    expect(section.get("[data-address]").text()).toBe(address)
+
+    ElMessageBox.confirm.mockRejectedValueOnce("cancel")
+    await button(section, "forget").trigger("click")
+    await flushPromises()
+    expect(server.asked.some(([name]) => name === "forgetSetup")).toBe(false)
+    await button(section, "forget").trigger("click")
+    await flushPromises()
+    expect(server.asked).toContainEqual(["forgetSetup", "cloudflare_fixed"])
+  })
+
+  it("takes an ngrok key once and says in words what is wrong with it", async () => {
+    const setup = { step: "key", busy: false, link: null, reason: null, detail: "" }
+    const way = { id: "ngrok", fixed: true, missing: "setup_needed", address: null, setup }
+    server.status = { ...CLOSED, ways: [way] }
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    await button(section, "set-up").trigger("click")
+    const key = section.get('[data-field="key"]')
+    expect(key.attributes("type")).toBe("password")
+    await key.setValue("abc")
+    const detail = { error: "key_invalid", message: "key_invalid" }
+    server.fail = { response: { data: { detail } } }
+    await section.get("[data-setup]").trigger("submit")
+    await flushPromises()
+    expect(section.get('[role="alert"]').text()).toBe("This does not look like an ngrok key.")
+    expect(key.element.value).toBe("abc")
+    server.fail = null
+    await section.get("[data-setup]").trigger("submit")
+    await flushPromises()
+    expect(key.element.value).toBe("")
+
+    const refused = { way: "ngrok", reason: "key_refused", reason_detail: "ERR_NGROK_105" }
+    const ready = { ...way, missing: null, setup: null }
+    server.status = { ...CLOSED, ...refused, ways: [ready] }
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-row-status]").text()).toContain("ERR_NGROK_105")
+    server.status = { ...CLOSED, ways: [{ ...way, missing: "ngrok_missing", setup: null }] }
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-row-status]").text()).toContain("ngrok.com/download")
+    expect(button(section, "open").attributes("disabled")).toBeDefined()
   })
 
   it("lists devices and removes one after asking", async () => {

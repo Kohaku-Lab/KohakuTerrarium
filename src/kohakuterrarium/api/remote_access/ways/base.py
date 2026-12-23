@@ -1,19 +1,25 @@
 """What a way to reach the entrance from another device has to offer."""
 
 import asyncio
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
 
+if TYPE_CHECKING:
+    from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
+
 
 class WayError(Exception):
-    """A way that cannot be opened; ``reason`` is a short code the pages translate."""
+    """A way that cannot be opened; ``reason`` is a short code the pages translate.
 
-    def __init__(self, reason: str, detail: str = "") -> None:
+    ``detail`` is for the log, ``shown`` a name or code the translated text mentions.
+    """
+
+    def __init__(self, reason: str, detail: str = "", shown: str = "") -> None:
         super().__init__(detail or reason)
         self.reason = reason
-        self.detail = detail
+        self.shown = shown
 
 
 class Line:
@@ -49,6 +55,8 @@ class Way(Protocol):
     temporary: bool
     # Gets the program the way needs, when it needs one.
     download: ProgramDownload | None
+    # What a fixed address needs once.
+    setup: "WaySetup | None"
 
     def missing(self) -> str | None:
         """A short code for what has to be set up first, or None when it can open."""

@@ -1,26 +1,22 @@
 """The whole switch over a stand-in of cloudflared that leads back to this computer."""
 
 import asyncio
-import json
-import sys
 
 import httpx
 import pytest
 
-from kohakuterrarium.api.remote_access.check.outside import try_to_get_in
 from kohakuterrarium.api.remote_access.manager import RemoteAccess, Timing
-from kohakuterrarium.api.remote_access.ways import cloudflare_quick
-from kohakuterrarium.api.remote_access.ways.cloudflare_quick import (
-    CloudflareQuickWay,
-    wait_for_name,
-)
+from kohakuterrarium.api.remote_access.ways import tunneled
 from kohakuterrarium.api.remote_access.ways.base import WayError
+from kohakuterrarium.api.remote_access.ways.cloudflare.quick import CloudflareQuickWay
+from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
+from kohakuterrarium.api.remote_access.ways.tunneled import wait_for_name
 from kohakuterrarium.serving.tunnel.cloudflared.program import ProgramError
-from kohakuterrarium.serving.tunnel.cloudflared.quick import quick_command
 
-from tests.helpers import fake_cloudflared
+from tests.helpers.fake_internet import FakeInternet
+from tests.helpers.fake_tunnel_programs import NAME, about, launcher
 
-ORIGIN = f"https://{fake_cloudflared.NAME}.trycloudflare.com"
+ORIGIN = f"https://{NAME}.trycloudflare.com"
 TIMING = Timing(first_answer=2, retry=0.05, longest_retry=0.1)
 
 
@@ -29,54 +25,37 @@ class _Program:
     size = 0
     broken = None
 
+    def __init__(self, folder):
+        self._path = launcher(folder, "cloudflared")
+
     def path(self):
         if self.broken:
             raise ProgramError(self.broken)
-        return "cloudflared"
-
-
-class _Internet(httpx.AsyncBaseTransport):
-    """Leads the public name to the stand-in, the way Cloudflare would."""
-
-    def __init__(self, folder):
-        self._folder = folder
-        self._inner = httpx.AsyncHTTPTransport()
-
-    async def handle_async_request(self, request):
-        port = json.loads((self._folder / "about.json").read_text())["port"]
-        assert request.headers["host"] == ORIGIN.removeprefix("https://")
-        here = request.url.copy_with(scheme="http", host="127.0.0.1", port=port)
-        sent = httpx.Request(
-            request.method, here, headers=request.headers, stream=request.stream
-        )
-        return await self._inner.handle_async_request(sent)
+        return self._path
 
 
 @pytest.fixture
 async def opened(tmp_path, monkeypatch):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
-    names = []
+    monkeypatch.setattr(tunneled, "_SETTLE_SECONDS", 0.05)
+    names, checks = [], []
 
     async def name_known(name):
         names.append(name)
 
-    def command(program, port, config):
-        given = quick_command(program, port, config)[1:]
-        return [sys.executable, fake_cloudflared.__file__, str(tmp_path), *given]
-
-    checks = []
-
     async def check(origin, proof):
-        checks.append(await try_to_get_in(origin, proof, _Internet(tmp_path)))
+        checks.append(await FakeInternet(tmp_path).check(origin, proof))
         return checks[-1]
 
     async def kt(scope, receive, send):
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"kt"})
 
-    way = CloudflareQuickWay(tmp_path, _Program(), name_known, command)
+    program = _Program(tmp_path)
+    way = CloudflareQuickWay(tmp_path, ProgramDownload(program), name_known)
     remote = RemoteAccess(kt, ways=[way], timing=TIMING, check=check)
     remote.checks, remote.names, remote.way = checks, names, way
+    remote.program = program
     yield remote
     await remote.close()
 
@@ -95,7 +74,7 @@ async def test_open_pair_lose_the_connection_and_close(opened, tmp_path):
     assert opened.names == [ORIGIN.removeprefix("https://")]
     code = status["code"]["link"].partition("#pair=")[2]
     async with httpx.AsyncClient(
-        base_url=ORIGIN, transport=_Internet(tmp_path)
+        base_url=ORIGIN, transport=FakeInternet(tmp_path)
     ) as phone:
         assert (await phone.get("/")).status_code == 401
         started = (await phone.post("/pair/start", json={"code": code})).json()
@@ -115,7 +94,7 @@ async def test_open_pair_lose_the_connection_and_close(opened, tmp_path):
     await opened.close()
     assert opened.status()["devices"] == []
     with pytest.raises(OSError):
-        port = json.loads((tmp_path / "about.json").read_text())["port"]
+        port = about(tmp_path)["port"]
         await asyncio.open_connection("127.0.0.1", port)
 
 
@@ -143,7 +122,7 @@ async def test_a_tunnel_that_leads_past_the_entrance_is_closed(opened, tmp_path)
 
 
 async def test_without_the_program_it_offers_a_download_and_does_not_open(opened):
-    program = opened.way.program
+    program = opened.program
     program.present = False
     before = opened.version
     offered = opened.status()["ways"][0]
@@ -165,7 +144,7 @@ async def test_what_can_go_wrong_before_the_address(opened, tmp_path):
     (tmp_path / "refuse").touch()
     await opened.open("cloudflare_quick")
     assert (await _until(opened, "closed"))["reason"] == "tunnel_failed"
-    opened.way.program.broken = "fingerprint_wrong"
+    opened.program.broken = "fingerprint_wrong"
     await opened.open("cloudflare_quick")
     assert (await _until(opened, "closed"))["reason"] == "fingerprint_wrong"
 
@@ -181,7 +160,7 @@ async def test_closing_while_it_connects_leaves_no_program(opened, tmp_path):
     await opened.open("cloudflare_quick")
     await asyncio.wait_for(waiting.wait(), 20)
     await opened.close()
-    port = json.loads((tmp_path / "about.json").read_text())["port"]
+    port = about(tmp_path)["port"]
     with pytest.raises(OSError):
         await asyncio.open_connection("127.0.0.1", port)
 
@@ -196,14 +175,14 @@ async def test_a_new_name_is_waited_for_and_then_given_up(monkeypatch):
 
     client = httpx.AsyncClient
     monkeypatch.setattr(
-        cloudflare_quick.httpx,
+        tunneled.httpx,
         "AsyncClient",
         lambda **_: client(transport=httpx.MockTransport(handle)),
     )
     real = asyncio.sleep
-    monkeypatch.setattr(cloudflare_quick.asyncio, "sleep", lambda _: real(0))
+    monkeypatch.setattr(tunneled.asyncio, "sleep", lambda _: real(0))
     await wait_for_name("a.trycloudflare.com")
     assert asked == ["a.trycloudflare.com"] * 2
     answers[1] = "not what was asked for"
-    monkeypatch.setattr(cloudflare_quick, "_NAME_SECONDS", 0.05)
+    monkeypatch.setattr(tunneled, "_NAME_SECONDS", 0.05)
     await wait_for_name("b.trycloudflare.com")

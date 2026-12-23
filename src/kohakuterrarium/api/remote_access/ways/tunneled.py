@@ -1,4 +1,4 @@
-"""A temporary public address from Cloudflare. Experimental: Cloudflare promises nothing."""
+"""What all ways through a tunnel program share."""
 
 import asyncio
 from collections.abc import Awaitable, Callable
@@ -10,19 +10,12 @@ import httpx
 
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.ways.base import Line, WayError
-from kohakuterrarium.api.remote_access.ways.download import ProgramDownload
-from kohakuterrarium.serving.tunnel.cloudflared.program import (
-    CloudflaredProgram,
-    ProgramError,
-)
-from kohakuterrarium.serving.tunnel.cloudflared.quick import (
-    QuickTunnel,
-    TunnelError,
-    quick_command,
-)
+from kohakuterrarium.serving.tunnel.running import Reader, Tunnel, TunnelError
 
 _NAME_SERVICE = "https://1.1.1.1/dns-query"
 _NAME_SECONDS = 20
+# A program that connects several times in a row makes KT look once.
+_SETTLE_SECONDS = 3
 
 
 async def wait_for_name(name: str) -> None:
@@ -42,14 +35,13 @@ async def wait_for_name(name: str) -> None:
             await asyncio.sleep(1)
 
 
-class _QuickLine(Line):
-    def __init__(self, origin: str, tunnel: QuickTunnel) -> None:
+class _TunnelLine(Line):
+    def __init__(self, origin: str, tunnel: Tunnel) -> None:
         super().__init__(origin, origin)
         self._tunnel = tunnel
         self._watcher = asyncio.create_task(self._watch())
 
     async def _watch(self) -> None:
-        # A program that is started again would get another address.
         await self._tunnel.wait_ended()
         self.end("tunnel_ended")
 
@@ -58,57 +50,64 @@ class _QuickLine(Line):
         await self._watcher
 
 
-class CloudflareQuickWay:
-    """Reach KT from anywhere through an address that lasts until it is closed."""
+class TunneledWay:
+    """A way whose address a tunnel program leads to the entrance."""
 
-    id = "cloudflare_quick"
-    experimental = True
-    temporary = True
+    id: str
+    experimental = False
+    temporary = False
+    download = None
+    setup = None
 
     def __init__(
-        self,
-        folder: Path,
-        program: CloudflaredProgram | None = None,
-        name_known: Callable[[str], Awaitable[None]] = wait_for_name,
-        command: Callable[[Path, int, Path], list[str]] = quick_command,
+        self, name_known: Callable[[str], Awaitable[None]] = wait_for_name
     ) -> None:
-        self.program = program or CloudflaredProgram(folder / "programs")
-        self.download = ProgramDownload(self.program)
-        self._config = folder / "cloudflared-quick.json"
         self._name_known = name_known
-        self._command = command
 
     def missing(self) -> str | None:
-        if self.program.present:
-            return None
-        return "program_missing" if self.program.available else "not_supported"
+        raise NotImplementedError
+
+    def program(self) -> Path:
+        """The program to start; raises when it is not there or not the right one."""
+        raise NotImplementedError
+
+    def command(self, program: Path, port: int) -> list[str]:
+        """How to start the program so that it leads to ``port``."""
+        raise NotImplementedError
+
+    def reader(self) -> Reader:
+        raise NotImplementedError
+
+    def opened(self, origin: str) -> None:
+        """Note the address the program gave."""
 
     def listen_at(self) -> tuple[str, int]:
         return "127.0.0.1", 0
 
     async def connect(self, listener: Listener) -> Line:
-        line: _QuickLine | None = None
+        line: Line | None = None
+        loop = asyncio.get_running_loop()
+        settling: asyncio.TimerHandle | None = None
 
         def connected_again() -> None:
-            if line is not None:
-                line.changed.set()
+            nonlocal settling
+            if line is not None and (settling is None or settling.when() < loop.time()):
+                settling = loop.call_later(_SETTLE_SECONDS, line.changed.set)
 
-        try:
-            program = await asyncio.to_thread(self.program.path)
-        except ProgramError as exc:
-            raise WayError(exc.reason, str(exc)) from exc
-        command = self._command(program, listener.port, self._config)
-        tunnel = QuickTunnel(command, connected_again)
+        program = await asyncio.to_thread(self.program)
+        command = await asyncio.to_thread(self.command, program, listener.port)
+        tunnel = Tunnel(command, self.reader(), connected_again)
         try:
             origin = await tunnel.address()
             await self._name_known(urlsplit(origin).hostname or "")
+            await asyncio.to_thread(self.opened, origin)
         except BaseException as exc:
             await tunnel.stop()
             if isinstance(exc, TunnelError):
-                raise WayError("tunnel_failed", str(exc)) from exc
+                raise WayError(exc.reason, str(exc), exc.shown) from exc
             raise
-        line = _QuickLine(origin, tunnel)
+        line = _TunnelLine(origin, tunnel)
         return line
 
 
-__all__ = ["CloudflareQuickWay", "wait_for_name"]
+__all__ = ["TunneledWay", "wait_for_name"]

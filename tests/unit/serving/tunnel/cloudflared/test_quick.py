@@ -1,31 +1,31 @@
 import asyncio
 import json
-import sys
 
 import pytest
 
 from kohakuterrarium.serving.tunnel.cloudflared.quick import (
     _ADDRESS,
-    QuickTunnel,
-    TunnelError,
+    QuickReader,
     quick_command,
 )
+from kohakuterrarium.serving.tunnel.running import Tunnel, TunnelError
 
-from tests.helpers import fake_cloudflared
+from tests.helpers.fake_tunnel_programs import NAME, launcher
 
 
-def _command(folder):
-    given = quick_command("unused", 8123, folder / "config.json")
-    return [sys.executable, fake_cloudflared.__file__, str(folder), *given[1:]]
+def _tunnel(folder, on_connected=lambda: None):
+    program = launcher(folder, "cloudflared")
+    command = quick_command(program, 8123, folder / "config.json")
+    return Tunnel(command, QuickReader(), on_connected)
 
 
 async def test_the_address_comes_once_connected_and_later_connections_are_told(
     tmp_path,
 ):
     again = []
-    tunnel = QuickTunnel(_command(tmp_path), lambda: again.append(1))
+    tunnel = _tunnel(tmp_path, lambda: again.append(1))
     address = await tunnel.address()
-    assert address == f"https://{fake_cloudflared.NAME}.trycloudflare.com"
+    assert address == f"https://{NAME}.trycloudflare.com"
     assert again == []
     (tmp_path / "again").touch()
     for _ in range(500):
@@ -44,7 +44,7 @@ async def test_the_address_comes_once_connected_and_later_connections_are_told(
 
 async def test_a_refusal_of_the_service_is_an_error_with_its_words(tmp_path):
     (tmp_path / "refuse").touch()
-    tunnel = QuickTunnel(_command(tmp_path), lambda: None)
+    tunnel = _tunnel(tmp_path)
     with pytest.raises(TunnelError, match="failed to request quick Tunnel"):
         await tunnel.address()
     await tunnel.stop()

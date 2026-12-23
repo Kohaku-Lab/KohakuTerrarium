@@ -17,9 +17,9 @@ from kohakuterrarium.api.remote_access.entrance.gate import EntranceGate
 from kohakuterrarium.api.remote_access.entrance.listener import Listener
 from kohakuterrarium.api.remote_access.pairing.desk import PairingDesk
 from kohakuterrarium.api.remote_access.pairing.devices import DeviceStore
+from kohakuterrarium.api.remote_access.ways.all import all_ways
 from kohakuterrarium.api.remote_access.ways.base import Line, Way, WayError
-from kohakuterrarium.api.remote_access.ways.cloudflare_quick import CloudflareQuickWay
-from kohakuterrarium.api.remote_access.ways.home import HomeWay
+from kohakuterrarium.api.remote_access.ways.setup.base import WaySetup
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -57,11 +57,10 @@ class RemoteAccess:
         self.devices = DeviceStore(folder / "devices.json")
         self.connections = Connections(self._note_change)
         self._app = app
-        ways = ways or (HomeWay(folder), CloudflareQuickWay(folder))
-        self._ways = {way.id: way for way in ways}
+        self._ways = {way.id: way for way in ways or all_ways(folder)}
         for way in self._ways.values():
-            if way.download is not None:
-                way.download.on_change = self._note_change
+            for part in filter(None, (way.download, way.setup)):
+                part.on_change = self._note_change
         self._timing = timing
         self._check = check
         self._lock = asyncio.Lock()
@@ -71,6 +70,7 @@ class RemoteAccess:
         self._origin: str | None = None
         # Why it is closed, when nobody asked for that.
         self._reason: str | None = None
+        self._reason_detail = ""
         self._last_use = 0.0
         self._qr: tuple[str, dict[str, Any]] | None = None
         # Counts what a page shows, so that it can tell when to ask again.
@@ -88,7 +88,7 @@ class RemoteAccess:
             raise WayError(missing)
         async with self._lock:
             await self._stop()
-            self._way, self._reason = way.id, None
+            self._way, self._reason, self._reason_detail = way.id, None, ""
             self._set_state("opening")
             self._running = asyncio.create_task(self._run(way))
 
@@ -105,6 +105,36 @@ class RemoteAccess:
         if way.download is None:
             raise WayError("nothing_to_download", way_id)
         way.download.start()
+
+    def log_in(self, way_id: str) -> None:
+        """Start the login a fixed address needs."""
+        self._setup_of(way_id).log_in()
+
+    def set_up(self, way_id: str, values: dict[str, str]) -> None:
+        """Hand what the user typed to the setup of a fixed address."""
+        self._setup_of(way_id).submit(values)
+        self._note_change()
+
+    async def forget_setup(self, way_id: str) -> None:
+        """Start the setup over; the address is closed and its devices are forgotten."""
+        setup = self._setup_of(way_id)
+        async with self._lock:
+            if self._way == way_id:
+                await self._stop()
+                self._reason, self._reason_detail = None, ""
+            await setup.stop()
+            address = setup.address()
+            setup.forget()
+        if address:
+            await run_in_io_executor(self.devices.remove_place, address)
+        self._note_change()
+
+    async def shut_down(self) -> None:
+        """End everything; the server stops."""
+        await self.close()
+        for way in self._ways.values():
+            if way.setup is not None:
+                await way.setup.stop()
 
     def new_code(self) -> None:
         """Show a code for one more device."""
@@ -128,6 +158,7 @@ class RemoteAccess:
             "way": self._way,
             "address": self._origin,
             "reason": self._reason,
+            "reason_detail": self._reason_detail,
             "code": self._shown_code(),
             "code_voided": self.desk.voided,
             "request": (
@@ -157,6 +188,9 @@ class RemoteAccess:
                     "experimental": way.experimental,
                     "missing": way.missing(),
                     "download": way.download.status() if way.download else None,
+                    "fixed": way.setup is not None,
+                    "setup": way.setup.status() if way.setup else None,
+                    "address": way.setup.address() if way.setup else None,
                 }
                 for way in self._ways.values()
             ],
@@ -167,6 +201,12 @@ class RemoteAccess:
         if way is None:
             raise WayError("unknown_way", way_id)
         return way
+
+    def _setup_of(self, way_id: str) -> WaySetup:
+        setup = self._find_way(way_id).setup
+        if setup is None:
+            raise WayError("wrong_step", way_id)
+        return setup
 
     def _shown_code(self) -> dict[str, Any] | None:
         code = self.desk.code
@@ -198,7 +238,7 @@ class RemoteAccess:
             reason = await self._watch(gate, listener, line, way)
         except WayError as exc:
             logger.warning("Way not opened", way=way.id, error=str(exc))
-            reason = exc.reason
+            reason, self._reason_detail = exc.reason, exc.shown
         except Exception:
             logger.exception("Use from outside failed", way=way.id)
             reason = "failed"

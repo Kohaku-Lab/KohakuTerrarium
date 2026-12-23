@@ -10,7 +10,7 @@ from fastapi import (
     HTTPException,
     Request,
 )
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.dependencies import (
@@ -31,6 +31,13 @@ _PROXY_HEADERS = ("forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip
 
 class OpenRequest(BaseModel):
     way: str
+
+
+class SetupRequest(BaseModel):
+    """What the user typed for the open step: ``name`` or ``key``."""
+
+    name: str = Field(default="", max_length=300)
+    key: str = Field(default="", max_length=1000, repr=False)
 
 
 class AnswerRequest(BaseModel):
@@ -95,6 +102,42 @@ async def download_program(
     """Get the program a way needs; asked for only after the user agreed."""
     try:
         remote.download(way_id)
+    except WayError as exc:
+        raise _refused(exc) from exc
+    return remote.status()
+
+
+@router.post("/ways/{way_id}/login", dependencies=_MANAGE)
+async def log_in(
+    way_id: str, remote: RemoteAccess = Depends(_remote_access)
+) -> dict[str, Any]:
+    """Open the login page of the company a fixed address belongs to."""
+    try:
+        remote.log_in(way_id)
+    except WayError as exc:
+        raise _refused(exc) from exc
+    return remote.status()
+
+
+@router.post("/ways/{way_id}/setup", dependencies=_MANAGE)
+async def set_up(
+    way_id: str, body: SetupRequest, remote: RemoteAccess = Depends(_remote_access)
+) -> dict[str, Any]:
+    """Take what the user typed for a fixed address; a key is never returned."""
+    try:
+        remote.set_up(way_id, body.model_dump())
+    except WayError as exc:
+        raise _refused(exc) from exc
+    return remote.status()
+
+
+@router.delete("/ways/{way_id}/setup", dependencies=_MANAGE)
+async def forget_setup(
+    way_id: str, remote: RemoteAccess = Depends(_remote_access)
+) -> dict[str, Any]:
+    """Forget a fixed address here; it stays in the user's account."""
+    try:
+        await remote.forget_setup(way_id)
     except WayError as exc:
         raise _refused(exc) from exc
     return remote.status()

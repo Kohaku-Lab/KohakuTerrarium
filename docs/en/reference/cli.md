@@ -746,7 +746,7 @@ Use the running server from a phone; see [Use from outside](../guides/use-from-o
 Without an action it opens the address, prints a QR code and asks whether to allow the device.
 
 ```
-kt serve tunnel [--way home | cloudflare-quick] [--home-dir PATH] [status | close | remove <id>]
+kt serve tunnel [--way <way>] [--home-dir PATH] [status | close | remove <id> | forget <way>]
 ```
 
 | Argument | Description |
@@ -754,7 +754,8 @@ kt serve tunnel [--way home | cloudflare-quick] [--home-dir PATH] [status | clos
 | `status` | Address and paired devices. |
 | `close` | Close the address. Devices paired at home stay in the list; those of a temporary address are removed. |
 | `remove <id>` | Remove a paired device and disconnect it. |
-| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. |
+| `forget <way>` | Forget the setup of `cloudflare-fixed` or `ngrok` and its devices. What was created in your account at the company stays there. |
+| `--way` | How devices reach this computer. `home`: the home network. `cloudflare-quick`: a temporary address on the internet through Cloudflare (experimental); asks before it downloads `cloudflared`. `cloudflare-fixed`: a name of your own domain at Cloudflare. `ngrok`: the address of your ngrok account. The last two ask for their setup the first time. |
 | `--home-dir` | Config folder of the server, when it was started with `--home-dir`. |
 
 ---
