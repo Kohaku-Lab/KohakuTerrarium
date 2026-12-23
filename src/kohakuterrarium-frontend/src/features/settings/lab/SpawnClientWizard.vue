@@ -6,6 +6,7 @@
       <div>
         <label class="block text-[11px] text-warm-400 mb-1">{{ t("cluster.wizard.hostUrl") }}</label>
         <el-input v-model="hostUrl" size="small" placeholder="ws://10.0.0.1:8100" />
+        <p v-if="encryption" class="text-[11px] text-warm-400 mt-1">{{ t(`cluster.wizard.${encryption}`) }}</p>
       </div>
 
       <div>
@@ -53,7 +54,7 @@ import { useHostsStore } from "@/platform/hosts/hosts"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { nodesAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
-import { labJoinAddress } from "@/features/cluster/joinAddress"
+import { joinEncryption, labJoinAddress } from "@/features/cluster/joinAddress"
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } })
 const emit = defineEmits(["update:modelValue"])
@@ -70,6 +71,7 @@ const hostUrl = ref("")
 const token = ref("")
 const workerName = ref("worker-1")
 const atLogin = ref(false)
+const encryption = computed(() => joinEncryption(hostUrl.value))
 
 async function fillAddress() {
   const page = hosts.activeHost?.url || window.location.href

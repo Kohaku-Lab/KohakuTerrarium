@@ -14,6 +14,8 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 上的生物。本指南是實用 how-to。設計理由請見
 [概念 → Laboratory](../concepts/laboratory.md)。
 
+只是要在另一台電腦的瀏覽器打開這個 KT、生物仍在這裡執行，請看[在外面使用](use-from-outside.md)。
+
 ## 在哪裡設定
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |

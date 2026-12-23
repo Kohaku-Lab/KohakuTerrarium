@@ -466,6 +466,7 @@ export default {
   "chat.subagent.sendFailed": "메시지를 보내지 못했습니다.",
 
   "chat.processing": "KohakUwUing...",
+  "chat.processingAsk": "답변을 기다리는 중",
   "chat.bgResultTool": "백그라운드 도구 결과 도착: {label}",
   "chat.bgResultSubagent": "백그라운드 하위 에이전트 결과 도착: {label}",
   "chat.bgResultMany": "백그라운드 결과 {count}건 도착",
@@ -1360,8 +1361,10 @@ export default {
   "cluster.wizard.hostUrl": "호스트 URL (ws://…)",
   "cluster.wizard.token": "페어링 토큰",
   "cluster.wizard.tokenPlaceholder": "방금 교체한 토큰 붙여넣기",
-  "cluster.wizard.tokenHint":
-    "토큰은 TLS로 전송됩니다. 채팅에 붙여 넣거나 저장소에 커밋하지 마세요.",
+  "cluster.wizard.tokenHint": "채팅에 붙여 넣거나 저장소에 커밋하지 마세요.",
+  "cluster.wizard.encrypted": "이 연결은 암호화됩니다.",
+  "cluster.wizard.unencrypted":
+    "이 연결은 암호화되지 않습니다. 중간 네트워크에 있는 다른 사람이 토큰, 대화, 모델 로그인 정보를 읽을 수 있습니다. 자신의 네트워크나 VPN 안에서는 괜찮지만, 그 밖에는 wss:// 주소를 사용하세요.",
   "cluster.wizard.workerName": "워커 이름",
   "cluster.wizard.command": "명령",
   "cluster.wizard.copy": "복사",

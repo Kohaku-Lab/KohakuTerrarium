@@ -2,11 +2,11 @@
   <div class="flex flex-col gap-6" data-test="setup-section">
     <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
     <template v-else-if="view.audience === 'guest' || connecting">
-      <button v-if="view.audience !== 'guest'" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="connecting = false"><span class="i-carbon-chevron-left" />{{ t("setup.section") }}</button>
+      <button v-if="view.audience !== 'guest'" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="connecting = false"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
       <SetupScreen again class="!mx-0" />
     </template>
     <template v-else>
-      <SettingsGroup :title="t('setup.model')">
+      <SettingsGroup data-place="first-model" :title="t('setup.model')">
         <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.connected ? view.model || creatureName : ''">
           <KButton data-test="setup-again" @click="connecting = true">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
         </SettingsRow>
@@ -15,14 +15,14 @@
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup :title="view.approvals.title.text" :description="view.approvals.detail.text">
+      <SettingsGroup data-place="approvals" :title="view.approvals.title.text" :description="view.approvals.detail.text">
         <SettingsRow v-for="option in view.approvals.options" :key="option.id" :title="option.title.text" :hint="option.detail.text" inline>
           <span v-if="view.approvals.chosen === option.id" class="flex items-center gap-1.5 text-sm text-iolite" :data-test="`setup-asks-${option.id}`"><span class="i-carbon-checkmark-filled" />{{ t("setup.now") }}</span>
           <KButton v-else :data-test="`setup-choose-${option.id}`" :disabled="busy" @click="run(() => setupAPI.approvals(option.id))">{{ t("setup.choose") }}</KButton>
         </SettingsRow>
       </SettingsGroup>
 
-      <SettingsGroup :title="t('setup.learn')">
+      <SettingsGroup data-place="learn" :title="t('setup.learn')">
         <SettingsRow :title="view.texts.tutorial_title.text" :hint="view.texts.tutorial.text">
           <KButton data-test="setup-tutorial" :disabled="busy" @click="run(() => openTutorial())">{{ t("setup.startTutorial") }}</KButton>
         </SettingsRow>

@@ -29,6 +29,7 @@ from kohakuterrarium.studio.sessions.creature import ctl as _session_ctl
 from kohakuterrarium.studio.sessions.drives import drives as _session_drives
 from kohakuterrarium.studio.sessions.search import search as _session_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.utils.language import DEFAULT
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.studio import Studio
@@ -452,10 +453,21 @@ class _SessionsCommand:
         self._studio = studio
 
     async def execute(
-        self, session_id: str, creature_id: str, command: str, args: str = ""
+        self,
+        session_id: str,
+        creature_id: str,
+        command: str,
+        args: str = "",
+        *,
+        language: str = DEFAULT,
     ) -> dict:
         return await _session_command.execute_command(
-            self._studio._service, session_id, creature_id, command, args
+            self._studio._service,
+            session_id,
+            creature_id,
+            command,
+            args,
+            language=language,
         )
 
 

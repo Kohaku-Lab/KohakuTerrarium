@@ -1,3 +1,4 @@
+const { hostLanguage } = require('./language.cjs')
 const { validateEndpoint } = require('./protocol.cjs')
 
 function encode(value) {
@@ -258,7 +259,7 @@ function createClient({ endpoint, token, fetchImpl = fetch }) {
         await request(`/api/sessions/${encode(session)}/creatures/${encode(creature)}/command`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ command, args }),
+          body: JSON.stringify({ command, args, language: hostLanguage() }),
           signal,
         })
       ).json()

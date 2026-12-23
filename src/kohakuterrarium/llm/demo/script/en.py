@@ -56,7 +56,7 @@ WORDS: dict[str, Any] = {
     ),
     "answered": ("I checked the list and answered in #review."),
     "heard": (
-        "reviewer found a task I missed, and two different days for the meeting. Tell me which day is right and I'll correct the list."
+        "reviewer found a task I missed, and noticed that the notes name two different days for the meeting. A second pair of eyes helps."
     ),
     "send_check": ("Run the long check in the background"),
     "checking": (

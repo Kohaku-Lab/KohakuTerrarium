@@ -1754,9 +1754,17 @@ class TestApiIntegration:
         assert resp.status_code == 200
         assert resp.json() == {"status": "not_found"}
 
-        # 4f. Slash-command execution — ``status`` is a real builtin.
-        resp = client.post(f"{base}/command", json={"command": "status", "args": ""})
-        assert resp.status_code == 200
+        # 4f. Slash-command execution, answered in the language of the page.
+        for body, label in (
+            ({"command": "status", "args": ""}, "Messages"),
+            ({"command": "status", "args": "", "language": "zh-TW"}, "訊息"),
+        ):
+            resp = client.post(f"{base}/command", json=body)
+            assert resp.status_code == 200
+            assert label in resp.json()["output"]
+        inventory = client.get(f"{base}/command-inventory").json()["commands"]
+        status = next(entry for entry in inventory if entry["name"] == "status")
+        assert status["description_i18n"]["ja"] != status["description"]
 
         # Every chat-mutation + control route 404s on an unknown
         # creature — the resolver can't find it, so every verb 404s.

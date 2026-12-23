@@ -69,14 +69,19 @@ export function gemMonacoData(dark) {
   }
   return {
     base: dark ? "vs-dark" : "vs",
-    inherit: true,
+    inherit: false,
     rules: [
       ...words("text", ["", "identifier", "delimiter", "variable"]),
       ...words("muted", ["comment", "delimiter.html", "delimiter.xml", "metatag"]),
       ...words("mark-iolite", ["keyword", "tag", "type"]),
       ...words("ink-sage", ["string", "attribute.value", "regexp"]),
       ...words("ink-amber", ["number", "constant", "string.escape", "attribute.value.number"]),
-      ...words("ink-sapphire", ["attribute.name", "annotation", "string.key", "type.yaml"]),
+      ...words("ink-amber", ["keyword.json"]),
+      ...words("ink-sapphire", ["attribute.name", "annotation", "key", "string.key", "type.yaml"]),
+      ...words("ink-sapphire", ["predefined", "variable.predefined"]),
+      ...words("ink-coral", ["invalid"]),
+      { token: "emphasis", fontStyle: "italic" },
+      { token: "strong", fontStyle: "bold" },
     ],
     colors: Object.fromEntries(Object.entries(colors).map(([key, color]) => [key, hex(color)])),
   }

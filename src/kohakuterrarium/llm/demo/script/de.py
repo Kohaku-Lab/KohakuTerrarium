@@ -51,7 +51,7 @@ WORDS: dict[str, Any] = {
     "asked": "Ich habe reviewer in #review gefragt. Die Antwort kommt dort an.",
     "found": "Eine Aufgabe fehlt: die Fotos bis Freitag abgeben. Und die Notizen nennen zwei Tage für die nächste Besprechung, Mittwoch und Donnerstag.",
     "answered": "Ich habe die Liste geprüft und in #review geantwortet.",
-    "heard": "reviewer hat eine Aufgabe gefunden, die ich übersehen habe, und zwei verschiedene Tage für die Besprechung. Sag mir, welcher Tag stimmt, dann berichtige ich die Liste.",
+    "heard": "reviewer hat eine Aufgabe gefunden, die ich übersehen habe, und bemerkt, dass die Notizen zwei verschiedene Tage für die Besprechung nennen. Ein zweites Paar Augen hilft.",
     "send_check": "Starte die lange Prüfung im Hintergrund",
     "checking": "Die Prüfung läuft im Hintergrund und dauert eine Minute. Du kannst einfach weiter mit mir reden.",
     "send_meanwhile": "Während sie läuft: Was soll ich heute zuerst tun?",
