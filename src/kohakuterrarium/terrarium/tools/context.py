@@ -44,16 +44,12 @@ class GroupContext:
 
 
 def resolve_group_context(
-    ctx: ToolContext | None, *, require_privileged: bool = True
+    ctx: ToolContext | None, *, require_privileged: bool = False
 ) -> GroupContext:
     """Resolve the calling creature in the live engine.
 
-    ``require_privileged=True`` (default) rejects non-privileged callers even
-    if configuration accidentally grants them a graph-mutating tool.
-
-    ``require_privileged=False`` — accepts any engine creature. Used by the
-    tools registered on every engine creature, which gate themselves per
-    call (send edge, parent link, or :func:`outside_team_error`).
+    ``require_privileged=True`` rejects every other caller. The group tools
+    accept any engine creature and ask :mod:`.permission` what it may do.
 
     Raises :class:`GroupToolError` with a model-shaped message when
     the caller cannot be reached or fails the privilege check.
@@ -85,33 +81,6 @@ def resolve_group_context(
         error = CallerGraphNotFoundError(caller_id, graph_id)
         raise GroupToolError(str(error)) from error
     return GroupContext(engine=engine, caller=caller, graph=graph)
-
-
-def team_ids(gctx: GroupContext) -> set[str]:
-    """IDs of every creature the caller spawned, directly or through a child."""
-    links = getattr(gctx.graph, "parent_links", None) or {}
-    team: set[str] = set()
-    frontier = {gctx.caller.creature_id}
-    while frontier:
-        frontier = {c for c, p in links.items() if p in frontier and c not in team}
-        team |= frontier
-    team.discard(gctx.caller.creature_id)
-    return team
-
-
-def outside_team_error(gctx: GroupContext, target: "Creature", verb: str) -> str:
-    """Why the caller may not ``verb`` ``target``; empty when it may.
-
-    A privileged caller acts on the whole graph, any other only on its team.
-    """
-    if getattr(gctx.caller, "is_privileged", False):
-        return ""
-    if target.creature_id in team_ids(gctx):
-        return ""
-    return (
-        f"you can only {verb} creatures you spawned, or that they spawned; "
-        f"{target.name!r} is not one of them"
-    )
 
 
 def compute_group(ctx: GroupContext) -> dict[str, "Creature"]:
@@ -163,18 +132,16 @@ def engine_is_in_cluster(engine: "Terrarium") -> bool:
 
 
 def cross_cluster_target_error(engine: "Terrarium", identifier: str) -> str:
-    """Build the standard ``cross-cluster`` error string used by every
-    ``group_*`` tool when ``resolve_group_target`` returns ``None`` on a
-    cluster member's engine.  Cluster-wide ``group_*`` routing is not yet
-    wired, so surface the cause to distinguish
-    a typo from a "lives on another worker" miss.
+    """What a ``group_*`` tool answers for a target its graph does not hold.
+
+    On a cluster member it says that the target may live on another worker,
+    which the group tools do not reach.
     """
     if engine_is_in_cluster(engine):
         return (
             f"cross-cluster: target {identifier!r} is not on this worker; "
             "cluster-wide group_* routing is not yet wired (CF-7). The "
-            "privileged tool surface only mutates the caller's local "
-            "engine; ask the user (Studio) to perform cluster topology "
+            "group tools only change the caller's local engine; ask the user (Studio) to perform cluster topology "
             "ops for now."
         )
     return f"creature {identifier!r} not in your group"

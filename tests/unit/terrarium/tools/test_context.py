@@ -125,13 +125,13 @@ class TestResolveGroupContext:
         env = _Env({TERRARIUM_ENGINE_KEY: eng})
         ctx = _ctx(env=env)
         with pytest.raises(gtc.GroupToolError, match="privileged"):
-            gtc.resolve_group_context(ctx)
+            gtc.resolve_group_context(ctx, require_privileged=True)
 
     def test_require_privileged_false_accepts_anyone(self):
         eng = _engine_with_graph(privileged=False)
         env = _Env({TERRARIUM_ENGINE_KEY: eng})
         ctx = _ctx(env=env)
-        out = gtc.resolve_group_context(ctx, require_privileged=False)
+        out = gtc.resolve_group_context(ctx)
         assert out.caller.creature_id == "caller"
 
     def test_missing_graph_raises(self):
