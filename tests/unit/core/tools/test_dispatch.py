@@ -8,6 +8,7 @@ from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.jobs.job import JobResult, JobStore
 from kohakuterrarium.core.tools.dispatch import tool_background_handle
 from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+from tests.helpers.waiting import DEFAULT_TIMEOUT
 
 
 class _GatedTool(BaseTool):
@@ -50,12 +51,12 @@ class TestToolBackgroundHandle:
         handle = tool_background_handle(task, jid, True, True, on_complete)
         try:
             if outcome != "cancel_before_start":
-                await asyncio.wait_for(tool.started.wait(), 3)
+                await asyncio.wait_for(tool.started.wait(), DEFAULT_TIMEOUT)
             if outcome.startswith("cancel"):
                 assert await ex.cancel(jid)
             else:
                 tool.release.set()
-            delivered_id, result = await asyncio.wait_for(delivered, 3)
+            delivered_id, result = await asyncio.wait_for(delivered, DEFAULT_TIMEOUT)
             assert delivered_id == jid
             assert isinstance(result, JobResult)
             assert result.cancelled is outcome.startswith("cancel")

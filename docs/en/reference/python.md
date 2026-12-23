@@ -756,7 +756,8 @@ on the first problem; `kt doctor` is the CLI wrapper.
 - `validate.creature(path, *, llm_binding=None) -> ValidationReport`:
   full dry-run build (`strict=True`, headless IO, never started).
   `ValidationReport`: `name`, `config_path`, `model_identifier`,
-  `tools`, `plugins`, `subagents`.
+  `tools`, `plugins`, `subagents`, `warnings` (sub-agent settings that mean
+  nothing).
 - `await validate.ping(selector_or_provider=None, *, timeout=30.0) -> str`:
   the only validator that touches the network. It makes one minimal
   LLM round-trip and returns the reply text.

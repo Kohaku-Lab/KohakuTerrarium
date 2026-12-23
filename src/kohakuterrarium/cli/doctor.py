@@ -2,8 +2,8 @@
 
 Thin CLI wrapper over :mod:`kohakuterrarium.validate`: same checks,
 raise-instead-of-warn semantics, rendered as a ✓/✗ report.  Exit code
-is 0 only when every executed check passed; what is open is listed after
-the checks and changes nothing about it.
+is 0 only when every executed check passed; warnings about the creature's
+config and what is open are listed after the checks and change nothing about it.
 """
 
 import asyncio
@@ -92,6 +92,7 @@ def doctor_cli(
         ping: Also make one real LLM round-trip (network).
     """
     results: list[tuple[str, bool, str]] = []
+    warnings: list[str] = []
 
     def run(label: str, fn) -> bool:
         """Execute and record one doctor check."""
@@ -139,6 +140,7 @@ def doctor_cli(
         def _build():
             """Validate and summarize the requested creature."""
             report = validate.creature(target)
+            warnings.extend(report.warnings)
             return (
                 f"{report.name} [model={report.model_identifier}, "
                 f"{len(report.tools)} tools, {len(report.plugins)} plugins]"
@@ -161,6 +163,8 @@ def doctor_cli(
             line += f"  {detail}"
         print(line)
         all_ok = all_ok and ok
+    for warning in warnings:
+        print(f" ! {warning}")
 
     print()
     print("\n".join(open_things_lines()))

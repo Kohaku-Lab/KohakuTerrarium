@@ -2,6 +2,9 @@
 Resolve and register configured sub-agents.
 """
 
+import copy
+import difflib
+from dataclasses import fields
 from typing import Any
 
 from kohakuterrarium.bootstrap.problems import config_problem
@@ -11,35 +14,110 @@ from kohakuterrarium.core.loader import CodeLeftOutError, ModuleLoader, ModuleLo
 from kohakuterrarium.modules.subagent import SubAgentManager
 from kohakuterrarium.modules.subagent.config import (
     SubAgentConfig,
-    warn_interactive_ignored,
-    warn_output_to_ignored,
-    warn_return_as_context_ignored,
+    interactive_ignored,
+    output_to_ignored,
+    return_as_context_ignored,
 )
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-def _apply_option_overrides(config: SubAgentConfig, options: dict[str, Any]) -> None:
-    """Apply creature-level overrides regardless of the config's source."""
-    if options.get("extra_prompt"):
-        config.extra_prompt = options["extra_prompt"]
-    if options.get("extra_prompt_file"):
-        config.extra_prompt_file = options["extra_prompt_file"]
-    for field_name in (
-        "default_plugins",
-        "plugins",
-        "compact",
-        "model",
-        "max_turns",
-        "timeout",
+_SETTINGS = {f.name: f for f in fields(SubAgentConfig) if f.name != "name"}
+# Accepted by SubAgentConfig, read by nothing.
+_ACCEPTED_ONLY = {
+    "interactive",
+    "context_mode",
+    "output_to",
+    "output_module",
+    "return_as_context",
+}
+
+
+def _given(item: Any) -> dict[str, Any]:
+    """The entry's settings as SubAgentConfig fields, without the empty ones.
+
+    An empty value counts only where None is the field's own default, as in
+    ``model``.
+    """
+    stated = {
+        "description": item.description,
+        "tools": item.tools,
+        "can_modify": item.can_modify,
+    }
+    stated |= {key: v for key, v in item.options.items() if key in _SETTINGS}
+    given = {
+        key: value
+        for key, value in stated.items()
+        if value not in (None, "") or _SETTINGS[key].default is None
+    }
+    if isinstance(given.get("modifying_tools"), list):
+        given["modifying_tools"] = set(given["modifying_tools"])
+    return copy.deepcopy(given)
+
+
+def _with_entry(config: SubAgentConfig, item: Any) -> SubAgentConfig:
+    """A copy of a preset or module config with the entry's settings in it."""
+    config = copy.deepcopy(config)
+    given = _given(item)
+    if given.get("prompt_file"):
+        config.system_prompt = ""
+    for key, value in given.items():
+        setattr(config, key, value)
+    return config
+
+
+def unused_settings(item: Any) -> list[str]:
+    """One sentence for each key of a sub-agent entry that changes nothing."""
+    name, options = item.name, item.options
+    notes = []
+    if item.interactive:
+        notes.append(interactive_ignored(name))
+    if any(options.get(key) is not None for key in ("output_to", "output_module")):
+        notes.append(output_to_ignored(name))
+    if options.get("return_as_context"):
+        notes.append(return_as_context_ignored(name))
+
+    def note(key: str, why: str) -> None:
+        notes.append(f"Sub-agent {name!r} sets `{key}`, which {why}.")
+
+    if options.get("context_mode") is not None and not item.interactive:
+        note("context_mode", "has no effect")
+    if options.get("temperature") is not None:
+        note("temperature", "has no effect: set it on the model it uses")
+    if options.get("stateless") is False:
+        note("stateless", "has no effect: every run starts afresh")
+    if options.get("modifying_tools") is not None:
+        note("modifying_tools", "has no effect")
+    if options.get("system_prompt") and options.get("prompt_file"):
+        note("prompt_file", "has no effect beside `system_prompt`")
+    for key, value, other in (
+        ("module", item.module, item.config_name),
+        ("config", item.config_name, item.module),
     ):
-        if field_name in options:
-            setattr(config, field_name, options[field_name])
-    if "notify_controller_on_background_complete" in options:
-        config.notify_controller_on_background_complete = bool(
-            options["notify_controller_on_background_complete"]
+        if value and item.type == "builtin":
+            note(key, "has no effect on a built-in one: add `type: custom` for it")
+        elif value and not other:
+            missing = "config" if key == "module" else "module"
+            note(key, f"has no effect without `{missing}`")
+    for key, value in options.items():
+        if value is None or key in _SETTINGS or key in _ACCEPTED_ONLY:
+            continue
+        meant = _meant(str(key))
+        hint = f"; did you mean `{meant}`?" if meant else "."
+        notes.append(
+            f"Sub-agent {name!r} sets `{key}`, which KT does not know and does not "
+            f"use{hint}"
         )
+    return notes
+
+
+def _meant(key: str) -> str:
+    """The setting an unknown key was probably meant to be, or ``""``."""
+    if key == "prompt":
+        return "system_prompt"
+    close = difflib.get_close_matches(key, _SETTINGS, n=1, cutoff=0.75)
+    return close[0] if close else ""
 
 
 def _own_definition(item: Any) -> str:
@@ -64,16 +142,8 @@ def create_subagent_config(
     An entry that cannot be used raises :class:`ConfigError` in strict mode and
     is None otherwise. The bare name of an unknown builtin is None in both.
     """
-    if item.interactive:
-        warn_interactive_ignored(item.name)
-    # An inline entry passes its options to SubAgentConfig, which reports them.
-    inline = item.type != "builtin" and not (item.module and item.config_name)
-    if not inline and any(
-        item.options.get(key) is not None for key in ("output_to", "output_module")
-    ):
-        warn_output_to_ignored(item.name)
-    if not inline and item.options.get("return_as_context"):
-        warn_return_as_context_ignored(item.name)
+    for note in unused_settings(item):
+        logger.warning(note, subagent_name=item.name)
     match item.type:
         case "builtin":
             config = get_builtin_subagent_config(item.name)
@@ -95,9 +165,7 @@ def create_subagent_config(
                 )
                 return None
 
-            _apply_option_overrides(config, item.options)
-
-            return config
+            return _with_entry(config, item)
 
         case "custom" | "package":
             # Module-backed entries use their named config object as the base.
@@ -129,19 +197,20 @@ def create_subagent_config(
                         subagent_name=item.name,
                     )
                     return None
-                # Inline options override module defaults just as they do built-ins.
-                _apply_option_overrides(config, item.options)
-                return config
+                return _with_entry(config, item)
 
             # A custom entry without a module is a self-contained YAML config.
-            config_dict = {
-                "name": item.name,
-                "description": item.description or f"{item.name} sub-agent",
-                "tools": item.tools,
-                "can_modify": item.can_modify,
-                **item.options,
+            unknown = {
+                key: value
+                for key, value in item.options.items()
+                if key not in _SETTINGS and key not in _ACCEPTED_ONLY
             }
-            return SubAgentConfig.from_dict(config_dict)
+            config_dict = {
+                "description": f"{item.name} sub-agent",
+                **unknown,
+                **_given(item),
+            }
+            return SubAgentConfig.from_dict({"name": item.name, **config_dict})
 
         case _:
             config_problem(

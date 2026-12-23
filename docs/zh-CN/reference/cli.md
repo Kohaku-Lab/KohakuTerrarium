@@ -212,7 +212,7 @@ kt setup --check [--json]
 kt doctor [target] [--llm NAME] [--ping]
 ```
 
-- `target`：要以严格检查构建的 Creature 目录或套件参照。
+- `target`：要以严格检查构建的 Creature 目录或套件参照。没有意义的子代理字段以 `!` 列出，不算失败。
 - `--llm`：改检查这个模型，而不是默认模型。
 - `--ping`：另外进行一次真实（会计费）的模型调用。
 
