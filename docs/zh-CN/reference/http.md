@@ -470,6 +470,17 @@ Side effect：未建索引的事件会索引起来 (幂等)；代理执行中会
 
 读取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。没有运行时选项的工具，其 `schema` 为空。
 
+### 运行中 creature 的 job
+
+#### `GET /api/sessions/{session_id}/creatures/{creature_id}/jobs/{job_id}/output`
+
+一个运行中或已结束的 job 写出的内容：
+`{"job_id", "text", "start", "cursor", "live", "running", "state", "error", "duration"}`。
+不带 `after` 时最多返回最后 2,000 行；把上一次的 `cursor` 作为 `after` 就能接着读。
+`start` 和 `cursor` 是字节位置；`start` 大于 `after` 表示中间有内容被略过。
+输出只在结束时才出现的 job（在 sandbox 中执行的命令、不是命令的工具），`live` 为 false。
+job 不存在时返回 404。
+
 ---
 
 ### 珍珠：creature 做出来的东西，带版本

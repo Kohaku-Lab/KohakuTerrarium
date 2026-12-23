@@ -1,6 +1,6 @@
 """The ktui shell: one kohakutui app driving every creature of a running engine.
 
-The shell owns the app, the composer, the active-items row and the footer, and consumes the
+The shell owns the app, the composer and the active-items row, and consumes the
 app's events on KT's own asyncio loop, so outputs, input and dialogs never need locks. Every
 creature gets a :class:`KtuiOutput` and a :class:`CreatureView`; one creature holds the inline
 view at a time (the others buffer, see ``view.py``). Messages typed while the agent works are
@@ -10,36 +10,44 @@ context for ``needs_engine`` commands.
 """
 
 import asyncio
+import shutil
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 from kohakutui import App, Event
-from kohakutui.ui import Button, Component, Composer, Footer, Node
+from kohakutui.ui import Button, Component, Composer, Node
 
 from kohakuterrarium.builtins.ktui.attach import ComposerHelper
 from kohakuterrarium.builtins.ktui.board import Board
-from kohakuterrarium.builtins.ktui.chrome import Chrome
-from kohakuterrarium.builtins.ktui.commands import command_list, run_command
+from kohakuterrarium.builtins.ktui.frame.chrome import Chrome
+from kohakuterrarium.builtins.ktui.commands import run_command
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
-from kohakuterrarium.builtins.ktui.format import tokens
 from kohakuterrarium.builtins.ktui.config_edit import ConfigEdit
 from kohakuterrarium.builtins.ktui.forms import Forms
+from kohakuterrarium.builtins.ktui.frame.look import paint
+from kohakuterrarium.builtins.ktui.frame.widths import is_narrow
 from kohakuterrarium.builtins.ktui.interactions import Interactions
-from kohakuterrarium.builtins.ktui.models import model_id
+from kohakuterrarium.builtins.ktui.keys.driver import Keys
+from kohakuterrarium.builtins.ktui.keys.stack import CHAT
+from kohakuterrarium.builtins.ktui.models.book import ModelBook
+from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.output import KtuiOutput
-from kohakuterrarium.builtins.ktui.page_settings import estimate
+from kohakuterrarium.builtins.ktui.palette.palette import Palette
+from kohakuterrarium.builtins.ktui.prompt_history import PromptHistory
 from kohakuterrarium.builtins.ktui.onboarding import first_run
 from kohakuterrarium.builtins.ktui.updates import notice as update_notice
 from kohakuterrarium.builtins.ktui.sessions import Sessions
+from kohakuterrarium.builtins.ktui.sign_in import SignIn
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
 from kohakuterrarium.builtins.ktui.settings import Settings
 from kohakuterrarium.builtins.ktui.shell_input import ShellInput
 from kohakuterrarium.builtins.ktui.shell_extras import Attention
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE
-from kohakuterrarium.builtins.ktui.ui_block import UiContext, UiHost
-from kohakuterrarium.builtins.ktui.tool_widgets import ToolWidgets
+from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
+from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.utils.logging import get_logger
 
@@ -47,22 +55,6 @@ logger = get_logger(__name__)
 
 # a paste longer than this many lines shows as one "[Pasted text …]" token in the input
 FOLD_PASTE_LINES = 12
-
-BINDINGS = {
-    "ctrl+b": "jobs",
-    "alt+j": "next_approval",
-    "ctrl+k": "approve",
-    "ctrl+x": "unqueue",
-    "alt+v": "paste_image",
-    "f1": "help",
-    # full screen: show or hide the conversation rail and the side panel, pick a page,
-    # step through the conversations
-    "alt+r": "toggle_rail",
-    "alt+s": "toggle_side",
-    "ctrl+pagedown": "next_chat",
-    "ctrl+pageup": "prev_chat",
-    **{f"alt+{n}": f"page_{n}" for n in range(1, 6)},
-}
 
 
 @dataclass
@@ -79,14 +71,8 @@ class Entry:
         return self.creature.agent
 
 
-def _cost(usage: Any) -> str:
-    """The estimated spend of this conversation (models with a known price)."""
-    cost = estimate(usage.model, usage.tokens_in, usage.cached, usage.tokens_out)
-    return f"~${cost:.3f}" if cost else ""
-
-
 class KtuiShell(ShellInput):
-    """Runs until ``/exit``, a double ctrl+c on an idle prompt, or the app stopping."""
+    """Runs until ``/exit``, a second ctrl+c with nothing to stop, or the app stopping."""
 
     def __init__(
         self, engine: Any, focus_id: str, config: KtuiConfig, app: App | None = None
@@ -94,13 +80,11 @@ class KtuiShell(ShellInput):
         self.engine = engine
         self.config = config
         mode = "fullscreen" if config.renderer == "fullscreen" else "inline"
-        self.app = app or App(
-            mode=mode, interrupt="event", theme=config.theme, links=config.links
-        )
+        self.app = app or App(mode=mode, interrupt="event", links=config.links)
         self.mode = mode
         self.entries: dict[str, Entry] = {}
         self.focus_id = focus_id
-        self.interactions = Interactions(self.app, self.refresh)
+        self.interactions = Interactions(self)
         self.ui_host = UiHost()
         self.tool_widgets = ToolWidgets(self.app)
         self.board = Board(self)
@@ -111,19 +95,33 @@ class KtuiShell(ShellInput):
         self.sessions = Sessions(self)
         self.forms = Forms(self)
         self.config_edit = ConfigEdit(self)
+        self.sign_in = SignIn(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
         self.attention = Attention(self)
+        # what was typed in earlier runs, by the creature ktui starts on
+        self.history: PromptHistory | None = None
         self.composer: Node | None = None
-        self.footer: Node | None = None
         self.active: Node | None = None
-        self._shown: tuple[str, str, str] = ("", "", "")
+        self._shown: tuple[str, str] = ("", "")
+        self._active: list[str] = []
         self._tasks: set[asyncio.Task] = set()
         # turns started from here run to completion or interrupt, never get cancelled by us
         self._turns: set[asyncio.Task] = set()
         self._sending: dict[str, int] = {}
         self._picker_open = False
+        # the dialogs open now
+        self._dialogs: list[asyncio.Task] = []
+        self.keys = Keys(self)
+        self.palette = Palette(self)
+        self.models = ModelBook(self, self._models_read)
+        # columns and rows, as the app last reported them
+        self.size: tuple[int, int] = tuple(shutil.get_terminal_size((100, 30)))
         self._done = asyncio.Event()
+
+    def _models_read(self) -> None:
+        self.chrome.pages.settings.models_changed()
+        self.palette.reread()
 
     # -- creatures ------------------------------------------------------
 
@@ -139,9 +137,11 @@ class KtuiShell(ShellInput):
             batch_size=0 if self.config.verbosity == "high" else BATCH_SIZE,
             ui=self._ui_context(creature),
             focused=cid == self.focus_id,
+            row=self.chrome.live,
         )
         view.usage.model = model_id(creature.agent)
         store = getattr(creature.agent, "session_store", None)
+        view.saved = store is not None
         remote = getattr(self.engine, "keeps_running", False)
         view.media = MediaPlace(
             session_path=None if remote else getattr(store, "path", None),
@@ -174,7 +174,17 @@ class KtuiShell(ShellInput):
             turn=turn,
             states=getattr(agent.output_router, "inline_ui", None),
             copy=self.app.copy,
+            open=self.app.open_url,
+            web=self._web_page,
         )
+
+    def _web_page(self) -> str | None:
+        """This session in the browser, when it runs in a KT server."""
+        if not getattr(self.engine, "keeps_running", False):
+            return None
+        session = self.engine.session
+        tab = quote(f"attach:{session.session_id}", safe="")
+        return f"{session.base_url}/?tabs={tab}&active=0"
 
     def sync_creatures(self) -> None:
         """Follows the focus creature's graph: creatures that joined it are attached, creatures
@@ -199,6 +209,8 @@ class KtuiShell(ShellInput):
             self.chrome.leave_channel()
         for cid in [c for c in self.entries if c not in alive]:
             entry = self.entries.pop(cid)
+            # its rows leave the shared live region with it
+            entry.view.set_focused(False)
             entry.view.doc.remove()
             self.app.notify(f"{entry.creature.name} left", "info")
         if self.focus_id not in self.entries and self.entries:
@@ -207,7 +219,6 @@ class KtuiShell(ShellInput):
             view = self.focused.view
             view.focused = False
             view.set_focused(True, f"── {view.name} ──")
-        self._update_commands()
         self.refresh()
 
     async def _tick(self) -> None:
@@ -215,7 +226,7 @@ class KtuiShell(ShellInput):
         while True:
             await asyncio.sleep(1.0)
             if self.mode == "fullscreen":
-                self.chrome.refresh()
+                self.refresh()
 
     async def _watch_engine(self) -> None:
         """Re-syncs the creatures on every structural change of the engine."""
@@ -251,7 +262,6 @@ class KtuiShell(ShellInput):
         if self.chrome.leave_channel() and cid == self.focus_id:
             view = self.focused.view
             view.set_focused(True, f"── {view.name} ──")
-            self._update_commands()
             self.refresh()
             return
         if cid == self.focus_id:
@@ -260,20 +270,22 @@ class KtuiShell(ShellInput):
         self.focus_id = cid
         view = self.focused.view
         view.set_focused(True, f"── {view.name} ──")
-        self._update_commands()
         self.refresh()
 
     def turn_finished(self, view: CreatureView) -> None:
         self.attention.turn_done(view.name)
         if not view.focused:
-            where = "the rail" if self.mode == "fullscreen" else "↓"
+            where = "alt+↑↓" if self.mode == "fullscreen" else "↓"
             self.app.notify(f"{view.name} finished · {where} to switch to it", "info")
+        elif self.chrome.page != CHAT:
+            self.app.notify(f"{view.name} finished", "info")
 
     # -- lifecycle ------------------------------------------------------
 
     async def run(self, resume_events: list[dict] | None = None) -> None:
         """Takes the terminal, replays ``resume_events`` into the focus view, serves events."""
         self.app.start()
+        paint(self.app, self.config.theme)
         try:
             # nothing may print over the UI from here on: it goes to the Logs tab
             self.chrome.capture()
@@ -297,10 +309,13 @@ class KtuiShell(ShellInput):
                         entry.agent.interrupt()
             for task in list(self._tasks - self._turns):
                 task.cancel()
-            self.interactions.hide()
+            self.interactions.close()
             self.tool_widgets.close_all()
             self.detach_all()
             self.attention.close()
+            if self.mode == "fullscreen":
+                # stopping writes what the shown document holds: an empty one, so nothing
+                self.app.show_document(self.app.transcript)
             self.app.stop()
             # last: until the terminal is given back, stray output still goes to the Logs tab
             self.chrome.close()
@@ -308,24 +323,31 @@ class KtuiShell(ShellInput):
     def exit(self) -> None:
         self._done.set()
 
+    def set_mode(self, mode: str) -> None:
+        """Full screen or inline; going inline writes the recent part of the conversation."""
+        with self.app.batch():
+            if mode == "inline" and self.mode == "fullscreen":
+                self.chrome.to_chat()
+                (self.chrome.channel or self.focused.view).catch_up()
+            self.app.set_mode(mode)
+
     def _mount(self) -> None:
         app = self.app
+        self.history = PromptHistory(self.focused.creature.name)
         self.composer = app.bottom.add(
             Composer(
-                placeholder="message · / commands · @ files and agents · ? keys",
+                placeholder=self.placeholder(),
                 boxed=True,
                 rich_submit=True,
                 triggers=["@"],
                 fold_paste=FOLD_PASTE_LINES,
                 report_draft=True,
+                history=self.history.load(),
                 modes=[{"prefix": "!", "label": "shell command"}],
             )
         )
-        self.footer = app.bottom.add(Footer())
-        for chord, action in BINDINGS.items():
-            app.bind(chord, action)
+        self.keys.build()
         self.chrome.build()
-        self._update_commands()
         self.refresh()
         self.composer.focus()
 
@@ -353,13 +375,23 @@ class KtuiShell(ShellInput):
         self.exit()
 
     async def _handle(self, ev: Event) -> None:
-        if self.forms.handle(ev) or self.ui_host.handle(ev):
-            return
-        if self.chrome.handle(ev):
-            return
-        match ev.kind:
-            case "submit" if self.composer is not None and ev.id == self.composer.id:
+        # what one key changes lands in one frame
+        with self.app.batch():
+            self.keys.pressed(ev)
+            taken = (
+                self.palette.handle(ev)
+                or self.forms.handle(ev)
+                or self.ui_host.handle(ev)
+                or self.chrome.handle(ev)
+            )
+            if not taken:
+                self._handle_own(ev)
+        if not taken and ev.kind == "submit" and self.composer is not None:
+            if ev.id == self.composer.id:
                 await self._submit(ev.value)
+
+    def _handle_own(self, ev: Event) -> None:
+        match ev.kind:
             case "change" if self.composer is not None and ev.id == self.composer.id:
                 self.composing.handle_change(ev.value)
             case "select" if self.active is not None and ev.id == self.active.id:
@@ -367,16 +399,24 @@ class KtuiShell(ShellInput):
             case "action":
                 name = str(ev.data.get("name", ""))
                 if not self.messages.handle(name, ev.data.get("focus")):
-                    self._action(name)
+                    self.act(name, ev.data.get("focus"))
             case "interrupt":
-                self._ctrl_c(int(ev.data.get("count", 1) or 1))
+                self.keys.ctrl_c(int(ev.data.get("count", 1) or 1))
+            case "ready" | "resize":
+                self.size = (int(ev.data["cols"]), int(ev.data["rows"]))
+                self.palette.resized()
+                self.chrome.resized()
+                self.refresh()
             case "mode_changed":
                 self.mode = ev.data.get("mode", self.mode)
                 if self.mode == "inline":
                     # pages are full screen only: inline is always the conversation
                     self.chrome.to_chat()
+                if self.chrome.channel is not None:
+                    self.chrome.channel.doc.set_printing(self.mode == "inline")
                 for entry in self.entries.values():
                     entry.view.mode_changed(self.mode == "inline")
+                self.interactions.redraw()
                 # the chrome is kept up to date only while drawn
                 self.refresh()
             case "focus":
@@ -384,48 +424,49 @@ class KtuiShell(ShellInput):
             case "error":
                 logger.debug("ktui engine error", message=ev.data.get("message"))
 
-    def _action(self, name: str) -> None:
+    def act(self, name: str, focus: Any = None) -> None:
+        """What a bound key does (the actions of the key table), and esc. ``focus``: the id of
+        the control that had the keys."""
+        if name.startswith("pick_"):
+            self.palette.key(name.removeprefix("pick_"))
+            return
+        page, _, key = name.partition("_")
+        if page in self.chrome.pages.all:
+            self.chrome.pages.key(page, key)
+            return
+        if name not in ("escape", "palette"):
+            self.palette.close()
         match name:
-            case "escape" if self.messages.cancel_edit():
-                pass
+            case "palette":
+                self.palette.toggle(focus)
             case "escape":
-                view = self.focused.view
-                if self.is_busy(self.focused):
-                    self.focused.agent.interrupt()
-                elif view.has_live_blocks and self.mode == "inline":
-                    # idle: esc lets the live <ui> blocks go to scrollback (D26)
-                    view.freeze_blocks()
-                    self.refresh()
+                self.keys.escape()
             case "jobs":
                 self.spawn(self.board.open(jobs_only=True))
+            case "answer":
+                self.interactions.open_current()
             case "next_approval":
-                self.interactions.show_next()
-            case "approve":
-                self.interactions.approve_oldest()
+                self.interactions.next()
             case "unqueue":
                 self._unqueue()
             case "paste_image":
                 self.composing.paste_image()
             case "help":
                 self.spawn(self.show_help())
+            case "toggle_mode":
+                self.set_mode("inline" if self.mode == "fullscreen" else "fullscreen")
             case "toggle_rail" | "toggle_side" | "next_chat" | "prev_chat":
                 self.chrome.action(name)
             case _ if name.startswith("page_"):
                 self.chrome.action(name)
 
-    def _ctrl_c(self, count: int) -> None:
-        if self.is_busy(self.focused):
-            self.focused.agent.interrupt()
-        elif count >= 2:
-            self.exit()
-        else:
-            self.app.notify("press ctrl+c again to exit", "info")
-
     # -- commands -------------------------------------------------------
 
-    def _update_commands(self) -> None:
-        if self.composer is not None:
-            self.composer.update(commands=command_list(self.focused))
+    def placeholder(self) -> str:
+        channel = self.chrome.channel
+        if channel is not None:
+            return f"say something on #{channel.name}"
+        return f"message {self.focused.view.name}"
 
     async def command(self, text: str) -> None:
         """Runs a slash command for the focused creature and shows its result."""
@@ -442,51 +483,88 @@ class KtuiShell(ShellInput):
         spec.dock = "input"
         self._picker_open = True
         try:
-            return await self.app.run_dialog_async(spec, on_open=on_open)
+            return await self.dialog(spec, on_open)
         finally:
             self._picker_open = False
 
-    # -- footer and active row ------------------------------------------
+    async def dialog(
+        self, spec: Component, on_open: Callable[[Node], Any] | None = None
+    ) -> Any:
+        """Opens a dialog and waits for its answer; the key line knows what is open."""
+        self.palette.close(refocus=False)
+        task = asyncio.create_task(self.app.run_dialog_async(spec, on_open=on_open))
+        self._dialogs.append(task)
+        self.refresh()
+        try:
+            return await task
+        except asyncio.CancelledError:
+            if task in self._dialogs:
+                raise
+            return None
+        finally:
+            if task in self._dialogs:
+                self._dialogs.remove(task)
+            self.refresh()
+
+    @property
+    def dialogs(self) -> int:
+        """How many are open."""
+        return len(self._dialogs)
+
+    async def close_dialogs(self) -> None:
+        """Closes what is open as esc would; one that opens another in answer is closed too."""
+        for _ in range(8):
+            if not self._dialogs:
+                return
+            closing, self._dialogs = self._dialogs, []
+            for task in closing:
+                task.cancel()
+            await asyncio.wait(closing)
+            # the callers go on from here
+            await asyncio.sleep(0)
+
+    # -- the input's border and the active row --------------------------
+
+    def _border(self) -> tuple[str, str]:
+        """Whose conversation the input is in, and what answers there."""
+        view, channel = self.focused.view, self.chrome.channel
+        name = f"#{channel.name}" if channel is not None else view.name
+        if self.mode == "fullscreen" and is_narrow(self.size[0]):
+            # the tabs above the input name it
+            name = ""
+        if channel is not None:
+            return name, "you send as human"
+        pct = view.usage.context_pct()
+        model = view.usage.model.rpartition("/")[2]
+        parts = (model, f"ctx {pct}%" if pct is not None else "")
+        return name, " · ".join(p for p in parts if p)
 
     def refresh(self) -> None:
-        """Redraws the footer, the active-items row and the full-screen chrome when changed."""
-        if self.footer is None or not self.entries:
+        """Redraws the input's border, the active-items row and the full-screen chrome when
+        changed."""
+        if self.composer is None or not self.entries:
             return
         self.composing.follow_conversation()
         self.chrome.refresh()
+        self.keys.refresh()
         self.attention.update()
-        view = self.focused.view
-        usage = view.usage
-        left = f"{view.name} · {usage.model}" if usage.model else view.name
-        channel = self.chrome.channel
-        if channel is not None:
-            left = f"#{channel.name} · you send as human"
-        pct = usage.context_pct()
-        right = " · ".join(
-            part
-            for part in (
-                f"ctx {pct}%" if pct is not None else "",
-                (
-                    f"in {tokens(usage.tokens_in)} (cache {tokens(usage.cached)}) out {tokens(usage.tokens_out)}"
-                    if usage.tokens_in or usage.tokens_out
-                    else ""
-                ),
-                _cost(usage),
-            )
-            if part
-        )
-        segments = self.board.segments()
-        active = " · ".join(seg["label"] for seg in segments)
-        if (left, right, active) == self._shown:
+        border = self._border()
+        if border != self._shown:
+            self._shown = border
+            self.composer.update(title=border[0] or None, title_right=border[1] or None)
+        # full screen has the rail and the Work page for these
+        segments = self.board.segments() if self.mode == "inline" else []
+        active = [seg["label"] for seg in segments]
+        if active == self._active:
             return
-        self._shown = (left, right, active)
-        self.footer.update(left=left, right=right)
-
+        self._active = active
         hint = "  ←→ choose · enter opens · ↑ back to the input"
         if segments and self.active is None:
             self.active = self.app.bottom.add(
-                Button(segments=segments, focused_hint=hint), index=1
+                Button(segments=segments, focused_hint=hint), index=2
             )
+            hidden = self.chrome.page != "chat" or self.palette.is_open
+            self.active.update(hidden=hidden)
         elif segments and self.active is not None:
             self.active.update(segments=segments)
         elif self.active is not None:

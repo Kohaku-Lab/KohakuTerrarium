@@ -8,6 +8,10 @@ from contextlib import closing
 import pytest
 
 import kohakuterrarium.session.readonly.live as live
+from kohakuterrarium.core.conversation.continuation import (
+    load_persisted_branch_view,
+    persist_branch_view,
+)
 from kohakuterrarium.session.errors import EventRowsRemovedError, SessionViewClosedError
 from kohakuterrarium.session.readonly.live import LiveReadView, read_beside
 from kohakuterrarium.session.store import SessionStore
@@ -45,6 +49,15 @@ def _texts(source, agent="alice"):
 
 
 class TestLiveReadView:
+    async def test_the_chosen_versions_are_the_stores(self, store):
+        persist_branch_view(store, "alice", {1: 1, 2: 1})
+        store.state["alice:scratchpad"] = {"kept": "elsewhere"}
+        view = LiveReadView(store)
+        persist_branch_view(store, "alice", {1: 2})
+        assert load_persisted_branch_view(view, "alice") == {1: 1, 2: 1}
+        assert load_persisted_branch_view(view, "bob") is None
+        assert list(view.state) == ["alice:branch_view"]
+
     async def test_reads_match_the_store(self, store, one_chunk_slices):
         def read(source):
             meta = source.load_meta()

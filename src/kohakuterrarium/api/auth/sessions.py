@@ -11,9 +11,18 @@ from datetime import datetime, timedelta, timezone
 from kohakuterrarium.api.auth.crypto import generate_session_id
 from kohakuterrarium.api.auth.models import User, user_from_row
 
+# A last use is written again only once the stored one is this old.
+LAST_USE_SECONDS = 10
+
 
 def _iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def iso_last_use_due() -> str:
+    """The time before which a stored last use is out of date."""
+    due = datetime.now(timezone.utc) - timedelta(seconds=LAST_USE_SECONDS)
+    return due.isoformat()
 
 
 def _iso_in(hours: int) -> str:
@@ -81,13 +90,14 @@ def get_session_user(
 
 
 def touch_last_seen(conn: sqlite3.Connection, session_id: str) -> None:
-    """Refresh observational activity metadata without failing authentication."""
+    """Refresh ``last_seen`` when it is out of date, without failing authentication."""
     if not session_id:
         return
     try:
         conn.execute(
-            "UPDATE sessions SET last_seen = ? WHERE session_id = ?",
-            (_iso_now(), session_id),
+            "UPDATE sessions SET last_seen = ? WHERE session_id = ? "
+            "AND (last_seen IS NULL OR last_seen < ?)",
+            (_iso_now(), session_id, iso_last_use_due()),
         )
         conn.commit()
     except sqlite3.Error:
@@ -123,5 +133,6 @@ __all__ = [
     "delete_user_sessions",
     "gc_expired",
     "get_session_user",
+    "iso_last_use_due",
     "touch_last_seen",
 ]

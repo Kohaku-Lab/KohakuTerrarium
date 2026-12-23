@@ -16,7 +16,8 @@
     <div class="shrink-0 flex items-start gap-1 pl-1.5 pr-3 min-w-0" :style="{ height: `${TILE.summary}px` }" data-test="lab-tile-summary">
       <button v-if="session.savedName" type="button" class="shrink-0 w-5 h-[18px] flex items-center justify-center rounded text-warm-400 hover:text-iolite hover:bg-iolite/10" :aria-expanded="open" :title="open ? t('lab.history.hideQuote') : t('lab.history.showQuote')" data-test="lab-tile-expand" @click.stop="open = !open"><span :class="open ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right'" /></button>
       <span v-else class="shrink-0 w-5" />
-      <p v-if="digest?.summary" class="m-0 min-w-0 text-[13px] leading-[18px] text-warm-800 dark:text-warm-100 break-words line-clamp-2" :title="digest.summary" data-test="lab-tile-text">{{ digest.summary }}</p>
+      <WaitingLine v-if="asks.length" :asks="asks" :name="name" class="text-[13px] leading-[18px]" @pick="waiting.show" />
+      <p v-else-if="digest?.summary" class="m-0 min-w-0 text-[13px] leading-[18px] text-warm-800 dark:text-warm-100 break-words line-clamp-2" :title="digest.summary" data-test="lab-tile-text">{{ digest.summary }}</p>
       <p v-else class="m-0 text-[12px] leading-[18px] text-warm-400">{{ t("lab.session.noSummary") }}</p>
     </div>
     <div v-if="open" class="kt-v2-line shrink-0 border-t px-3 py-2.5 cursor-auto" data-test="lab-tile-quote" @click.stop>
@@ -34,17 +35,21 @@ import { computed, ref, toRef } from "vue"
 import { statusStyle } from "@/components/graph/graphTheme"
 import { TILE } from "@/components/lab/model/labSessions"
 import LabMiniGraph from "@/components/lab/shared/LabMiniGraph.vue"
+import { asksOf } from "@/components/session-v2/touch/model/asks"
+import WaitingLine from "@/components/shell/WaitingLine.vue"
 import HistoryQuote from "@/components/shell/history/HistoryQuote.vue"
+import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/composables/useFloatingMenu"
 import { useNearView } from "@/composables/useNearView"
 import { useI18n } from "@/utils/i18n"
 
 /**
  * One running session: its name, status and counts in the head; what it is
- * about (its saved summary) under it, with a chevron that quotes its latest
- * messages; its graph in miniature, `graphHeight` px high (0 shows none) and
- * drawn only near the visible part of `scroller`. Click or Enter looks
- * inside; Chat opens its chat tab; ⋯ or right-click opens its menu.
+ * about (its saved summary), or who waits for the user, under it, with a
+ * chevron that quotes its latest messages; its graph in miniature,
+ * `graphHeight` px high (0 shows none) and drawn only near the visible part of
+ * `scroller`. Click or Enter looks inside; Chat opens its chat tab; ⋯ or
+ * right-click opens its menu.
  */
 const props = defineProps({
   session: { type: Object, required: true },
@@ -60,6 +65,8 @@ const open = ref(false)
 const graphEl = ref(null)
 const near = useNearView(graphEl, toRef(props, "scroller"))
 const name = computed(() => props.digest?.title || props.session.name)
+const waiting = useWaiting()
+const asks = computed(() => asksOf(waiting.items.value, props.session.id))
 const countsTitle = computed(() => [t("lab.count.creatures", { n: props.session.size }), props.session.counts.busy ? t("lab.count.working", { n: props.session.counts.busy }) : "", props.session.hosts.length > 1 ? t("lab.count.machines", { n: props.session.hosts.length }) : ""].filter(Boolean).join(" · "))
 
 function openMenu(anchor) {

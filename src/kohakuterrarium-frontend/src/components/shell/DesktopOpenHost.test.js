@@ -7,17 +7,18 @@ vi.mock("@/utils/appOpenApi", () => ({ appOpenAPI: { openSession: vi.fn() } }))
 import DesktopOpenHost from "@/components/shell/DesktopOpenHost.vue"
 import { OPEN_WORKSPACE_EVENT } from "@/composables/useDesktopOpen"
 
-const NewSessionDialog = {
-  props: ["initialPwd"],
-  emits: ["close"],
-  template:
-    '<div data-test="dialog" :data-pwd="initialPwd"><button @click="$emit(\'close\')" /></div>',
-}
+const { NewSessionDialog } = vi.hoisted(() => ({
+  NewSessionDialog: {
+    props: ["initialPwd"],
+    emits: ["close"],
+    template:
+      '<div data-test="dialog" :data-pwd="initialPwd"><button @click="$emit(\'close\')" /></div>',
+  },
+}))
+vi.mock("@/components/shell/newSession/lazyDialog", () => ({ NewSessionDialog }))
 
 function mountHost() {
-  return mount(DesktopOpenHost, {
-    global: { stubs: { NewSessionDialog } },
-  })
+  return mount(DesktopOpenHost)
 }
 
 describe("DesktopOpenHost", () => {

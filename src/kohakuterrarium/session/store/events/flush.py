@@ -2,7 +2,8 @@
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from kohakuterrarium.utils.logging import get_logger
@@ -54,6 +55,7 @@ class EventFlushPipeline:
         self._last_flush = time.monotonic()
         self._timer: threading.Timer | None = None
         self._closed = False
+        self._together = 0
 
     @property
     def lock(self) -> threading.RLock:
@@ -70,11 +72,28 @@ class EventFlushPipeline:
             self._fts_rows.append((text, meta))
             self._arm_timer()
 
+    @contextmanager
+    def together(self) -> Iterator[None]:
+        """Hold back the count gate until the events appended inside are all buffered."""
+        with self._lock:
+            self._together += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._together -= 1
+                if self._unflushed:
+                    self._run_gate()
+
     def appended(self) -> None:
         """Count one buffered event and run the gate."""
         with self._lock:
             self._unflushed += 1
-            n_gate = self._every_n > 0 and self._unflushed >= self._every_n
+            self._run_gate()
+
+    def _run_gate(self) -> None:
+        with self._lock:
+            n_gate = 0 < self._every_n <= self._unflushed and not self._together
             t_gate = (
                 self._every_seconds > 0
                 and time.monotonic() - self._last_flush >= self._every_seconds

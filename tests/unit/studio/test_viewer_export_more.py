@@ -28,7 +28,7 @@ class TestRenderMarkdownRoles:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [{"role": "system", "content": "you are X"}],
+            lambda e, **_: [{"role": "system", "content": "you are X"}],
         )
         out = ex_mod._render_markdown(store, "s", agent=None)
         assert "**System:**" in out
@@ -39,7 +39,7 @@ class TestRenderMarkdownRoles:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [{"role": "system", "content": ""}],
+            lambda e, **_: [{"role": "system", "content": ""}],
         )
         out = ex_mod._render_markdown(store, "s", agent=None)
         assert "**System:**" in out
@@ -49,7 +49,7 @@ class TestRenderMarkdownRoles:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [{"role": "user", "content": "hi"}],
+            lambda e, **_: [{"role": "user", "content": "hi"}],
         )
         out = ex_mod._render_markdown(store, "s", agent=None)
         assert "**User:**" in out
@@ -59,7 +59,7 @@ class TestRenderMarkdownRoles:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [
+            lambda e, **_: [
                 {
                     "role": "assistant",
                     "content": "thinking",
@@ -83,7 +83,7 @@ class TestRenderMarkdownRoles:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [
+            lambda e, **_: [
                 {
                     "role": "assistant",
                     "content": "",
@@ -99,7 +99,7 @@ class TestRenderMarkdownRoles:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [{"role": "tool", "name": "bash", "content": "ls output"}],
+            lambda e, **_: [{"role": "tool", "name": "bash", "content": "ls output"}],
         )
         out = ex_mod._render_markdown(store, "s", agent=None)
         assert "bash" in out
@@ -110,7 +110,7 @@ class TestRenderMarkdownRoles:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [{"role": "tool", "name": "bash", "content": ""}],
+            lambda e, **_: [{"role": "tool", "name": "bash", "content": ""}],
         )
         out = ex_mod._render_markdown(store, "s", agent=None)
         assert "bash" in out
@@ -125,7 +125,7 @@ class TestRenderHtmlBranches:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [
+            lambda e, **_: [
                 {
                     "role": "assistant",
                     "content": "thinking",
@@ -150,7 +150,7 @@ class TestRenderHtmlBranches:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [
+            lambda e, **_: [
                 {
                     "role": "assistant",
                     "content": "",
@@ -174,7 +174,7 @@ class TestRenderHtmlBranches:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [
+            lambda e, **_: [
                 {"role": "system", "content": "you are X"},
                 {"role": "tool", "name": "bash", "content": "output"},
             ],
@@ -198,7 +198,7 @@ class TestBuildExportWithAgentFilter:
         monkeypatch.setattr(
             ex_mod,
             "replay_conversation",
-            lambda e: [{"role": "user", "content": "hi"}],
+            lambda e, **_: [{"role": "user", "content": "hi"}],
         )
         out = ex_mod._render_markdown(store, "s", agent="alice")
         assert "alice" in out

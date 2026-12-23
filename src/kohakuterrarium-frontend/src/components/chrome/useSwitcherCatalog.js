@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, watch } from "vue"
 
+import { useSharedT } from "../../utils/i18n/sharedT.js"
 import {
   bindProviderPresets,
   loadProviderModels,
@@ -11,6 +12,7 @@ import {
 // Catalogs come from the shared provider-models cache: cached rows show at
 // once and a stale list revalidates in the background.
 export function useSwitcherCatalog(inventory, open, provider) {
+  const t = useSharedT()
   const { catalog: api, models: presets, hasLoaded } = inventory
   const providers = ref([])
   const entry = shallowRef(null)
@@ -25,7 +27,7 @@ export function useSwitcherCatalog(inventory, open, provider) {
   const busy = computed(() => Boolean(entry.value?.loading.value && !entry.value.hasLoaded.value))
   const error = computed(() =>
     entry.value?.failed.value
-      ? entry.value.errorDetail.value || "Could not load provider models."
+      ? entry.value.errorDetail.value || t("switcher.providerModelsFailed")
       : "",
   )
   const fetchedAt = computed(() => entry.value?.fetchedAt.value || "")
@@ -66,8 +68,7 @@ export function useSwitcherCatalog(inventory, open, provider) {
         if (current) providers.value = backends.filter((b) => b.model_discovery)
       } catch (cause) {
         if (current)
-          providersError.value =
-            cause?.response?.data?.detail || "Could not load provider catalogs."
+          providersError.value = cause?.response?.data?.detail || t("switcher.catalogsFailed")
       }
     },
     { flush: "sync" },

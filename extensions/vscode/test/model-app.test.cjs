@@ -170,7 +170,8 @@ async function boot({ holdSwitch = false, holdMetadata = false, metadataError = 
 
 const text = (node) => (node ? node.textContent : '')
 const pill = (document) => document.querySelector('.model-pill')
-const clickSwitch = (document) => [...document.querySelectorAll('button')].find((node) => node.textContent.trim() === 'Switch')
+const clickSwitch = (document) =>
+  [...document.querySelectorAll('button')].find((node) => ['Switch', '切换'].includes(node.textContent.trim()))
 const warning = (document) => document.querySelector('.kt-notification-warning')
 
 async function switchToOther(app) {

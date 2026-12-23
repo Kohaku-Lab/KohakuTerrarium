@@ -566,6 +566,7 @@ describe("RailProjects: actions", () => {
     await flushPromises()
     let menu = await openMenu(w, "busy")
     await menu.find('[data-test="project-action-new-session"]').trigger("click")
+    await vi.dynamicImportSettled()
     expect(w.find('[data-test="new-dialog"]').attributes("data-pwd")).toBe("/work/busy")
     await w.find('[data-test="new-dialog"]').trigger("click")
     expect(w.find('[data-test="new-dialog"]').exists()).toBe(false)

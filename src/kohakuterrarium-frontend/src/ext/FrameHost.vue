@@ -2,14 +2,14 @@
   <div v-if="error" class="kt-ext-notice !text-coral" data-test="ext-frame-error">
     <span class="i-carbon-warning-alt" />
     <div class="min-w-0">
-      <div class="font-medium">{{ contribution.label }} ({{ pkg }}) failed</div>
+      <div class="font-medium">{{ t("extensions.partFailed", { name: contribution.label, pkg }) }}</div>
       <pre class="text-[11px] whitespace-pre-wrap break-words">{{ error }}</pre>
     </div>
   </div>
   <iframe v-else-if="srcdoc" ref="frameEl" :sandbox="FRAME_SANDBOX" :srcdoc="srcdoc" referrerpolicy="no-referrer" :title="contribution.label" class="kt-ext-frame" :style="{ height: inline ? `${frameHeight}px` : '100%' }" data-test="ext-frame" />
   <div v-else class="kt-ext-notice" data-test="ext-frame-loading">
     <span class="i-carbon-renew kohaku-pulse" />
-    <span>Loading {{ contribution.label }}…</span>
+    <span>{{ t("extensions.partLoading", { name: contribution.label }) }}</span>
   </div>
 </template>
 
@@ -26,6 +26,7 @@ import { useLocaleStore } from "@/stores/locale"
 import { useTabsStore } from "@/stores/tabs"
 import { useThemeStore } from "@/stores/theme"
 import api from "@/utils/api"
+import { useI18n } from "@/utils/i18n"
 
 /**
  * Draws an `isolation: frame` contribution: the package's page in a sandboxed
@@ -51,6 +52,7 @@ const error = ref("")
 const frameHeight = ref(DEFAULT_HEIGHT)
 const theme = useThemeStore()
 const locale = useLocaleStore()
+const { t } = useI18n()
 const block = inject(MESSAGE_BLOCK_INJECT_KEY, null)
 const message = inject(MESSAGE_CONTEXT_INJECT_KEY, null)
 const file = inject(FILE_VIEW_INJECT_KEY, null)

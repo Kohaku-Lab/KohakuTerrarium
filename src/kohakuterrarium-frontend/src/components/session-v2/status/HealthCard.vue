@@ -8,7 +8,7 @@
       <dt class="text-warm-400">{{ t("status.connection") }}</dt>
       <dd class="flex items-center gap-1.5 justify-end">
         <span class="w-1.5 h-1.5 rounded-full" :class="connectionDot" />
-        <span class="font-mono text-warm-700 dark:text-warm-300">{{ chat.wsStatus || "—" }}</span>
+        <span class="font-mono text-warm-700 dark:text-warm-300">{{ connection }}</span>
       </dd>
       <dt class="text-warm-400">{{ t("status.recovering") }}</dt>
       <dd class="font-mono text-right" :class="recovering ? 'text-amber' : 'text-warm-500'">{{ recovering }}</dd>
@@ -28,10 +28,12 @@ import { computed } from "vue"
 import { useSessionV2 } from "@/components/session-v2/model/sessionContext"
 import { creatureStatus } from "@/components/session-v2/model/sessionModel"
 import { useV2T } from "@/components/session-v2/model/v2Strings"
+import { useI18n } from "@/utils/i18n"
 
 /** Connection and trouble counters: recovering models, stopped agents, running jobs, unread. */
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: appT } = useI18n()
 const chat = ctx.chat
 
 const connectionDot = computed(() => {
@@ -39,6 +41,7 @@ const connectionDot = computed(() => {
   if (chat.wsStatus === "reconnecting" || chat.wsStatus === "connecting") return "bg-amber"
   return "bg-coral"
 })
+const connection = computed(() => (chat.wsStatus ? appT(`graph.ws.${chat.wsStatus}`) : "—"))
 const recovering = computed(() => Object.values(chat.modelRecoveryByTab || {}).filter((s) => s?.phase).length)
 const stopped = computed(() => (ctx.instance.value?.creatures || []).filter((c) => creatureStatus(c) === "stopped").length)
 const jobs = computed(() => Object.keys(chat.runningJobs || {}).length)

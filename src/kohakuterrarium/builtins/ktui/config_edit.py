@@ -2,7 +2,7 @@
 same functions as ``kt config``, kt-cli's settings and the web settings page:
 
 * **Providers**: add (name, backend type, base URL, key variable), edit, delete (built-in
-  ones are read only); ``/login <provider>`` signs in (Codex OAuth, or the API key).
+  ones are read only); signing in is ``sign_in.py``.
 * **Models**: add or edit a preset (name, provider, model id, context and output sizes,
   temperature, reasoning effort), delete one of yours, make one the default.
 * **MCP servers**: add, edit, delete.
@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
-from kohakuterrarium.cli.auth import login_cli
+from kohakuterrarium.builtins.ktui.models.offers import model_label
 from kohakuterrarium.llm.discovery import discover_models, supports_discovery
 from kohakuterrarium.llm.profiles.backends import is_builtin_backend
 from kohakuterrarium.llm.profiles.resolve import (
@@ -30,13 +30,10 @@ from kohakuterrarium.llm.profiles.resolve import (
 )
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.mcp.transports import MCP_TRANSPORT_CHOICES, choice_for_transport
+from kohakuterrarium.studio.identity.api_keys import get_existing_key
 from kohakuterrarium.studio.identity.llm.default import resolve_and_set_default
 from kohakuterrarium.studio.identity.llm.profiles import save_discovered_model
 from kohakuterrarium.studio.identity.mcp.servers import load_servers, save_servers
-from kohakuterrarium.terrarium.drive.goal import build_goal_spec
-from kohakuterrarium.terrarium.drive.models import ActorRef
-from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
-from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -105,6 +102,33 @@ def mcp_rows() -> list[dict]:
     return rows
 
 
+def _number(text: str) -> float | None:
+    """An optional number; raises ``ValueError`` for what is none."""
+    return float(text) if text.strip() else None
+
+
+async def _check_model(values: dict[str, str]) -> dict[str, str]:
+    """Why the answers of the model form are not taken, by field."""
+    wrong = {k: "is needed" for k in ("name", "model") if not values[k].strip()}
+    for size in ("max_context", "max_output"):
+        if not values[size].strip().isdecimal():
+            wrong[size] = "takes a whole number"
+    return wrong | _check_number(values, "temperature", "takes a number")
+
+
+async def _check_server(values: dict[str, str]) -> dict[str, str]:
+    wrong = {} if values["name"].strip() else {"name": "is needed"}
+    return wrong | _check_number(values, "connect_timeout", "takes seconds")
+
+
+def _check_number(values: dict[str, str], name: str, why: str) -> dict[str, str]:
+    try:
+        _number(values[name])
+    except ValueError:
+        return {name: why}
+    return {}
+
+
 class ConfigEdit:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
@@ -123,7 +147,7 @@ class ConfigEdit:
                 case "mcp":
                     await self.mcp(name)
                 case "goal":
-                    await self.goal()
+                    await self.shell.chrome.pages.work.new_goal()
         except Exception as exc:
             logger.warning("ktui config edit failed", kind=kind, error=str(exc))
             self.shell.app.notify(f"{kind}: {one_line(str(exc), 90)}", "error")
@@ -135,7 +159,8 @@ class ConfigEdit:
 
     # -- providers ------------------------------------------------------
 
-    async def provider(self, name: str) -> None:
+    async def provider(self, name: str) -> str | None:
+        """Edits ``name``, or adds one and asks for its key; the name saved."""
         shell = self.shell
         backend = load_backends().get(name) if name else None
         if backend is not None:
@@ -145,15 +170,27 @@ class ConfigEdit:
                 actions += [("edit", "edit"), ("delete", "delete")]
             choice = await self._menu(f"Provider {name}", actions)
             if choice == "login":
-                await self.login(name)
-                return
+                await shell.sign_in.provider(name)
+                return None
             if choice == "delete":
                 if await shell.panel(Confirm(question=f"Delete provider {name}?")):
                     delete_backend(name)
                     shell.app.notify(f"provider {name} deleted", "success")
-                return
+                return None
             if choice != "edit":
-                return
+                return None
+
+        async def check(values: dict[str, str]) -> dict[str, str]:
+            new = values["name"].strip()
+            why = ""
+            if not new or " " in new:
+                why = "needs a name without spaces"
+            elif backend is None and new in load_backends():
+                why = "is taken by another provider"
+            elif backend is not None and new != name:
+                why = "stays as it is: delete the provider and add a new one"
+            return {"name": why} if why else {}
+
         values = await shell.forms.ask(
             "Edit provider" if backend else "Add provider",
             [
@@ -183,21 +220,11 @@ class ConfigEdit:
                     "hint": "optional, e.g. MY_API_KEY",
                 },
             ],
+            check,
         )
         if not values:
-            return
+            return None
         new = values["name"].strip()
-        if not new or " " in new:
-            shell.app.notify("a provider needs a name without spaces", "error")
-            return
-        if backend is None and new in load_backends():
-            shell.app.notify(f"provider {new} already exists", "error")
-            return
-        if backend is not None and new != name:
-            shell.app.notify(
-                "renaming is not supported: delete it and add a new one", "warning"
-            )
-            return
         save_backend(
             LLMBackend(
                 name=new,
@@ -208,33 +235,9 @@ class ConfigEdit:
             preserve_api_dialect=True,
         )
         shell.app.notify(f"provider {new} saved", "success")
-
-    async def login(self, provider: str) -> None:
-        """Signs in to ``provider`` as ``kt login`` does, with the terminal given back for it."""
-        shell = self.shell
-        logs = shell.chrome.logs
-        logs.release()
-        try:
-            code = await asyncio.to_thread(self._login_blocking, provider)
-        finally:
-            logs.capture()
-        level = "success" if code == 0 else "warning"
-        shell.app.notify(
-            f"{provider}: {'signed in' if code == 0 else 'not signed in'}", level
-        )
-
-    def _login_blocking(self, provider: str) -> int:
-        app = self.shell.app
-        app.suspend()
-        try:
-            print(
-                f"\n— sign in to {provider} (ktui comes back when done) —\n", flush=True
-            )
-            return login_cli(provider)
-        except (EOFError, KeyboardInterrupt):
-            return 1
-        finally:
-            app.resume()
+        if backend is None and not get_existing_key(new):
+            await shell.sign_in.key(new)
+        return new
 
     # -- models ---------------------------------------------------------
 
@@ -256,7 +259,7 @@ class ConfigEdit:
         by_id = {model.id: model for model in models}
         items = [
             {
-                "label": f"{m.name} · {m.id}" if m.name and m.name != m.id else m.id,
+                "label": model_label(m.name, m.id),
                 "value": m.id,
             }
             for m in models
@@ -354,28 +357,17 @@ class ConfigEdit:
                     "value": preset.reasoning_effort if preset else "",
                 },
             ],
+            _check_model,
         )
         if not values:
-            return
-        if not values["name"].strip() or not values["model"].strip():
-            shell.app.notify("a model needs a name and a model id", "error")
-            return
-        try:
-            temperature = (
-                float(values["temperature"]) if values["temperature"].strip() else None
-            )
-            max_context = int(values["max_context"])
-            max_output = int(values["max_output"])
-        except ValueError:
-            shell.app.notify("sizes are whole numbers, temperature a number", "error")
             return
         updated = LLMPreset(
             name=values["name"].strip(),
             model=values["model"].strip(),
             provider=values["provider"],
-            max_context=max_context,
-            max_output=max_output,
-            temperature=temperature,
+            max_context=int(values["max_context"]),
+            max_output=int(values["max_output"]),
+            temperature=_number(values["temperature"]),
             reasoning_effort=values["reasoning_effort"],
         )
         if preset is not None:
@@ -445,19 +437,11 @@ class ConfigEdit:
                     "value": str(server.get("connect_timeout") or ""),
                 },
             ],
+            _check_server,
         )
-        if not values or not values["name"].strip():
+        if not values:
             return
         new = values["name"].strip()
-        try:
-            timeout = (
-                float(values["connect_timeout"])
-                if values["connect_timeout"].strip()
-                else None
-            )
-        except ValueError:
-            shell.app.notify("the timeout is a number of seconds", "error")
-            return
         kept = [s for s in servers if s.get("name") not in {new, name}]
         kept.append(
             {
@@ -465,7 +449,7 @@ class ConfigEdit:
                 "transport": values["transport"],
                 "command": values["command"].strip(),
                 "url": values["url"].strip(),
-                "connect_timeout": timeout,
+                "connect_timeout": _number(values["connect_timeout"]),
                 "args": server.get("args", []),
                 "env": server.get("env", {}),
                 "headers": server.get("headers", {}),
@@ -473,46 +457,3 @@ class ConfigEdit:
         )
         save_servers(kept)
         shell.app.notify(f"MCP server {new} saved · new sessions use it", "success")
-
-    # -- goals ----------------------------------------------------------
-
-    async def goal(self) -> None:
-        shell = self.shell
-        if getattr(shell.engine, "drives", None) is None:
-            shell.app.notify("this session has no drive runtime", "warning")
-            return
-        remote = getattr(shell.engine, "remote_drives", None)
-        values = await shell.forms.ask(
-            f"New goal for {shell.focused.view.name}",
-            [
-                {
-                    "name": "objective",
-                    "label": "Objective",
-                    "hint": "what should be achieved",
-                }
-            ],
-        )
-        objective = (values or {}).get("objective", "").strip()
-        if not objective:
-            return
-        if remote is not None:
-            view = await remote.create_goal(objective, shell.focus_id)
-            shell.app.notify(f"goal created: {view.record.drive_id}", "success")
-            return
-        actor = ActorRef("user", "local")
-        graph_id = shell.focused.creature.graph_id
-        request = CreateDriveRequest(
-            kind="goal",
-            title=objective[:120],
-            scope_type="graph",
-            scope_id=graph_id or "",
-            owner=actor,
-            owner_scope="actor",
-            created_by=actor,
-            spec=build_goal_spec(objective),
-            assignee_creature_id=shell.focus_id,
-        )
-        view = await LocalTerrariumService(shell.engine).create_drive(
-            request, graph_id=graph_id, actor=actor, operator=True
-        )
-        shell.app.notify(f"goal created: {view.record.drive_id}", "success")

@@ -39,6 +39,7 @@ class StopCommand(BaseUserCommand):
     aliases = []
     description = "Stop the focused (or named) creature"
     layer = CommandLayer.AGENT
+    needs_engine = True
 
     async def _execute(
         self, args: str, context: UserCommandContext

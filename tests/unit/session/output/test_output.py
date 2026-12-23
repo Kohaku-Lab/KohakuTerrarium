@@ -1297,7 +1297,7 @@ class TestActivityHandlers:
                 e for e in store.get_events("alice") if e["type"] == "processing_error"
             )
             assert evt["error_type"] == "RuntimeError"
-            assert "stopped" not in evt
+            assert "stopped" not in evt and "stop_parts" not in evt
         finally:
             store.close()
 
