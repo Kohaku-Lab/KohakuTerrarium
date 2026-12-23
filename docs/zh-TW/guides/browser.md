@@ -122,7 +122,7 @@ agent = await Agent.build(
   頁面，也能發出請求（經過和頁面相同的過濾代理）。它不是唯讀工具。
 
 必須填滿每個參數的模型（嚴格模式的函式呼叫）可以對用不到的參數傳空值：`""`、
-`0`、`false` 或 `[]` 都代表「沒有提供」。
+`0`、`false`、`[]` 或 `{}` 都代表「沒有提供」。
 
 ### 一批動作
 
@@ -130,21 +130,42 @@ agent = await Agent.build(
 
 | kind | 欄位 |
 |---|---|
-| `click` | `ref`，或 viewport 像素座標 `x` / `y`；`button`、`double`、`modifiers` |
-| `type` | `ref`；`text`，或 `secret`（已設定的密鑰名稱）；`submit`；`slowly`（僅搭配 `text`） |
-| `select` | `ref`、`values`（選項標籤） |
-| `check` | `ref`、`checked`（預設 true） |
-| `press` | `key`，例如 `Enter` 或 `Control+A`；可選 `ref` |
-| `hover` | `ref`，或 `x` / `y` |
-| `scroll` | `ref`（捲動到可見範圍），或 `dx` / `dy` 像素 |
+| `click` | 目標，或 viewport 像素座標 `x` / `y`；`button`、`double`、`modifiers` |
+| `type` | 目標；`text`，或 `secret`（已設定的密鑰名稱）；`submit`；`slowly`（僅搭配 `text`） |
+| `select` | 目標、`values`（選項標籤） |
+| `check` | 目標、`checked`（預設 true） |
+| `press` | `key`，例如 `Enter` 或 `Control+A`；可選目標 |
+| `hover` | 目標，或 `x` / `y` |
+| `scroll` | 目標（捲動到可見範圍），或 `dx` / `dy` 像素 |
 | `drag` | 起點 `ref` 或 `x` / `y`；終點 `to`（一個 ref）或 `to_x` / `to_y` |
-| `upload` | `ref`、`files`（指向該次呼叫 `files` 清單的索引） |
-| `wait` | `text`、`text_gone`、`seconds` 擇一 |
+| `upload` | 目標、`files`（指向該次呼叫 `files` 清單的索引） |
+| `wait` | `until` 加一個條件，可帶 `timeout` 秒數；或 `seconds` |
+| `repeat` | `steps`；`times`（預設 100）、`until` 加一個條件 |
 | `dialog` | `accept`（預設 true），prompt 對話框用 `text` |
 
-動作用不到的欄位可以傳空值。兩個欄位都可能生效時：非空的 `ref` 優先於 `x` / `y`
-（`0, 0` 表示沒有座標），`secret` 優先於 `text`（空的 `text` 會清空欄位），`wait`
-依序採用 `text`、`text_gone`、大於 0 的 `seconds`。在屬於別種動作的欄位上給實際
+目標可以是快照裡的 `ref`，也可以是控制項在快照裡的 `role` 與 `name`。名稱在生物
+還沒看過的頁面上也能用，所以一串動作可以跨好幾個頁面繼續下去：
+
+```json
+[{"kind": "repeat", "times": 50,
+  "steps": [{"kind": "click", "role": "button", "name": "More"}],
+  "until": {"control_gone": {"role": "button", "name": "More"}}},
+ {"kind": "click", "role": "link", "name": "Export"},
+ {"kind": "wait", "until": {"text": "Ready"}, "timeout": 60}]
+```
+
+- 名稱必須整個相同，不分大小寫。找不到時會等，最多等 `action_timeout_s`。
+- 有好幾個控制項都叫這個名稱時，什麼都不會按：結果會列出它們的 ref 與所在的頁面
+  區域，再用 `nth` 選一個（1 是頁面上的第一個）。一個都沒有時，會列出名稱相近的
+  控制項。
+- 條件是 `text`、`text_gone`、`control`、`control_gone` 之一。被停用的控制項算作
+  不在。frame 裡的文字不看。
+- `repeat` 的條件在每一輪之後檢查。所有輪數用完而條件仍不成立時，動作失敗並說明
+  原因。中途失敗時會指出是第幾輪的第幾步，例如 `at 1.3.2`。
+
+動作用不到的欄位可以傳空值。兩個欄位都可能生效時：非空的 `ref` 優先於 `role` /
+`name`，它們又優先於 `x` / `y`（`0, 0` 表示沒有座標），`secret` 優先於 `text`
+（空的 `text` 會清空欄位），`until` 優先於 `seconds`。在屬於別種動作的欄位上給實際
 的值會被拒絕。
 
 在文字型的工具呼叫格式裡，所有參數都是字串，所以 `actions` 也可以是 JSON 字串
@@ -170,7 +191,7 @@ agent = await Agent.build(
    勾選方塊、按儲存，再 `wait` 確認訊息出現。動作依序執行，遇到第一個失敗就停，
    其餘的會標成未執行。導覽被網路政策擋下的動作也算失敗；這批動作到達時間上限時
    正在執行的動作同樣算失敗，上限是 60 秒，若（`action_timeout_s` + 10 秒）的
-   三倍更長則取後者。之所以一個意圖一次呼叫，是因為同一回合裡的工具呼叫會並行
+   三倍更長則取後者，再加上每個 `wait` 的 `timeout`；帶 `repeat` 時為 10 分鐘。之所以一個意圖一次呼叫，是因為同一回合裡的工具呼叫會並行
    執行，分開的呼叫無法表達「先點，再輸入，點失敗就停」；而且每次來回模型，正是
    瀏覽任務裡最慢的部分。
 4. **讀結果。** 同一頁面上的一批動作，結果是變化：相對於這批動作前的快照，有哪些
@@ -540,8 +561,9 @@ async def summarize_page(url: str, context) -> str:
 
 ## 限制與已知缺口
 
-- 每個 `browser_act` 最多 20 個動作；`wait` 最多 10 秒，一批最多 60 秒
-  （`action_timeout_s` 較長時更多）。
+- 每個 `browser_act` 最多 20 個動作，`repeat` 裡的動作只算一次；`wait` 的 `seconds`
+  最多 10 秒。一批最多 60 秒（`action_timeout_s` 或 `timeout` 較長時更多），帶
+  `repeat` 時為 10 分鐘。
 - 最多 20 個開著的分頁；`browser_tabs` 會拒絕再開新的，頁面超出上限開的分頁
   （或恢復的 profile 帶來的分頁）會被關閉並回報。
 - `browser_eval` 的結果在 10000 個字元處截斷，指令碼必須在 `action_timeout_s`
