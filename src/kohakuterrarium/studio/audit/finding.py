@@ -10,6 +10,8 @@ OTHERS = "others"
 OWNER = "owner"
 # Nothing is open: something that is good to know. No page counts it as new.
 NOTE = "note"
+# Open to others because the settings say so. No page counts it as new or warns of it.
+CHOSEN = "chosen"
 
 
 @dataclass(frozen=True)
@@ -41,4 +43,4 @@ class Finding:
         }
 
 
-__all__ = ["NOTE", "OTHERS", "OWNER", "Finding"]
+__all__ = ["CHOSEN", "NOTE", "OTHERS", "OWNER", "Finding"]

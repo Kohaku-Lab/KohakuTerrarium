@@ -198,7 +198,7 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
 
     shell = _Shell("start" if answers else "connect")
     lessons = Lessons(shell, SetupFlow(), "en", left.append, connect)
-    await lessons._after({"after": [], "texts": {"title": {"text": "Tutorial"}}})
+    await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
     offered = [action["id"] for action in shell.panels[0].actions]
     assert offered == ["start" if answers else "connect", "stay"]
     assert bool(left) is answers and bool(opened) is not answers
@@ -206,16 +206,11 @@ async def test_after_the_lessons_a_model_is_offered_where_none_answers(
 
 async def test_after_the_lessons_the_terminal_names_its_own_ways():
     shell = _Shell("stay")
-    after = [
-        {"id": name, "title": {"text": name}, "detail": {"text": f"web {name}"}}
-        for name in ("own_folder", "phone", "more")
-    ]
     lessons = Lessons(shell, SetupFlow(), "en", None, None)
-    await lessons._after({"after": after, "texts": {"title": {"text": "Tutorial"}}})
+    await lessons._after({"texts": {"title": {"text": "Tutorial"}}})
     body = shell.panels[0].body
-    assert "web own_folder" in body
-    assert "web phone" not in body and "`kt serve tunnel`" in body
-    assert "web more" not in body and "`kt marketplace search`" in body
+    assert "**Work in a folder of your own**" in body
+    assert "`kt serve tunnel`" in body and "`kt marketplace search`" in body
 
 
 async def test_a_step_that_fails_is_said_and_the_lesson_stays(monkeypatch):
