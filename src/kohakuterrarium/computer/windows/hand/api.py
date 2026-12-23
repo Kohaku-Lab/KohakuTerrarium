@@ -128,7 +128,7 @@ class WindowsApi:
 
     def title(self, window: int) -> str:
         text = ctypes.create_unicode_buffer(512)
-        self._user.InternalGetWindowTextW(window, text, len(text))
+        self._user.InternalGetWindowText(window, text, len(text))
         return text.value
 
     def frame(self, window: int) -> Box:
