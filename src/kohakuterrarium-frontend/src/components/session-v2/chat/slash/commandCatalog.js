@@ -58,7 +58,7 @@ const GROUPS = [
 const BUILTIN = new Map(
   GROUPS.flatMap(({ id, commands }) =>
     Object.entries(commands).map(([name, takes]) => ({ id, name, takes })),
-  ).map(({ id, name, takes }, order) => [name, { group: id, takes, order }]),
+  ).map(({ id, name, takes }, order) => [name, { group: id, name, takes, order }]),
 )
 const GROUP_ORDER = ["used", ...GROUPS.map((group) => group.id), "more", "skills"]
 const LAST = BUILTIN.size
@@ -84,15 +84,22 @@ function rank({ name, aliases = [] }, needle) {
   return own.includes(needle) || others.some((alias) => alias.includes(needle)) ? 4 : null
 }
 
+/** What the catalog knows of a built-in command, under its name or an older one. */
+function lookUp(entry) {
+  if (entry.type !== "command" || !isBuiltin(entry)) return null
+  const name = [entry.name, ...(entry.aliases || [])].find((known) => BUILTIN.has(known))
+  return BUILTIN.get(name) || null
+}
+
 function placed(entry, opens) {
-  const known = entry.type === "command" && isBuiltin(entry) ? BUILTIN.get(entry.name) : null
+  const known = lookUp(entry)
   const group = entry.type === "skill" ? "skills" : known?.group || "more"
   return {
     ...entry,
     group,
     takes: known?.takes || "more",
     order: known?.order ?? LAST,
-    opens: Boolean(known) && opens(entry.name),
+    opens: known && opens(known.name) ? known.name : null,
   }
 }
 
@@ -110,8 +117,8 @@ function topOf(entries, used) {
 }
 
 /**
- * The menu's entries in display order, each with its `group`, whether it
- * `opens` a page and what it `takes`. Without `needle` the most used ones stand
+ * The menu's entries in display order, each with its `group`, the page it
+ * `opens` (or null) and what it `takes`. Without `needle` the most used ones stand
  * in a group of their own; with it the groups go by their best match, so the
  * first entry is the best one.
  *

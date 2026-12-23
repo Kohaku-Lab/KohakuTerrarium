@@ -49,6 +49,15 @@ describe("arrangeCommands", () => {
     ])
   })
 
+  it("keeps the place and page of a command that got a new name", () => {
+    const renamed = command("memory", { aliases: ["pad", "scratchpad"] })
+    const [entry] = arrangeCommands(
+      { commands: [renamed], skills: [] },
+      { opens: (name) => name === "scratchpad" },
+    )
+    expect(entry).toMatchObject({ group: "session", opens: "scratchpad", takes: "nothing" })
+  })
+
   it("puts what the user uses most first, whatever it is", () => {
     const used = { "command:stop": 2, "skill:review": 7, "command:gone": 9 }
     expect(shown("", { used }).slice(0, 5)).toEqual([
@@ -73,7 +82,7 @@ describe("arrangeCommands", () => {
   it("keeps a package's command of a built-in name away from the page of the built-in one", () => {
     const own = command("status", { source: "package", origin: "demo" })
     const [entry] = arrangeCommands({ commands: [own], skills: [], needle: "status" }, { opens })
-    expect(entry).toMatchObject({ group: "more", opens: false })
+    expect(entry).toMatchObject({ group: "more", opens: null })
     expect(pickOutcome(entry, "/st")).toBe("fill")
   })
 })

@@ -73,7 +73,7 @@ describe("SlashCommandMenu", () => {
         selectedIndex: 1,
         entries: [
           { type: "skill", name: "review", group: "used" },
-          { type: "command", name: "status", group: "session", opens: true },
+          { type: "command", name: "status", group: "session", opens: "status" },
           { type: "command", name: "stop", group: "session" },
           { type: "skill", name: "plan", group: "skills" },
         ],

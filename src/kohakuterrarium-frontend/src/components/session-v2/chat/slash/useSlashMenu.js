@@ -33,7 +33,7 @@ export function useSlashMenu({ chat, inputText, tabKey, pages = {}, onPage }) {
     slash.clearTarget()
     inputText.value = ""
     onPage?.()
-    pages[entry.name]()
+    pages[entry.opens]()
     return false
   }
 
