@@ -81,6 +81,7 @@ import { renameSession } from "@/components/shell/history/sessionLabelActions"
 import { useWaiting } from "@/components/shell/touch/waiting/useWaiting"
 import { useSessionTitle } from "@/composables/useSessionTitle"
 import { dockPanelList } from "@/ext/dockPanels"
+import { useAccessStore } from "@/stores/access"
 import { useConversationsStore } from "@/stores/conversations"
 import { useGraphLiveStore } from "@/stores/graph/live"
 import { useI18n } from "@/utils/i18n"
@@ -102,6 +103,7 @@ const ctx = useSessionV2()
 const chat = ctx.chat
 const vt = useV2T()
 const { t } = useI18n()
+const access = useAccessStore()
 const waiting = useWaiting()
 const canvas = useSessionCanvas()
 const live = useGraphLiveStore()
@@ -126,7 +128,7 @@ const tiles = computed(() => {
 })
 
 const toolKey = ({ open, id }) => (open === "tab" ? `tab.${id}` : `${open}.${id}.title`)
-const tools = computed(() => [...INSIDE_TOOLS.map((tool) => ({ ...tool, label: tool.label ? t(tool.label) : vt(toolKey(tool)), count: tool.id === "canvas" ? canvas.entries.value.length : 0 })), ...dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: panel.label, open: "widget" }))])
+const tools = computed(() => [...INSIDE_TOOLS.filter((tool) => access.isOpen(tool.id)).map((tool) => ({ ...tool, label: tool.label ? t(tool.label) : vt(toolKey(tool)), count: tool.id === "canvas" ? canvas.entries.value.length : 0 })), ...dockPanelList().map((panel) => ({ id: panel.key, icon: panel.icon, label: panel.label, open: "widget" }))])
 
 const savedName = computed(() => conversations.liveRows.find((row) => row.runtime_id === ctx.instanceId.value)?.saved_name || "")
 const actions = computed(() => [{ id: "compact", icon: "i-carbon-collapse-all", label: vt("phone.compact"), disabled: !ctx.column.actions.value, run: () => runInChat("compact") }, { id: "clear", icon: "i-carbon-clean", label: vt("phone.clear"), disabled: !ctx.column.actions.value, run: () => runInChat("clear") }, ...(savedName.value ? [{ id: "rename", icon: "i-carbon-edit", label: t("lab.history.rename"), run: () => renameSession(t, savedName.value, title.label.value) }] : []), { id: "stop", icon: "i-carbon-stop-filled-alt", label: t("touch.session.stop"), danger: true, run: stop }])

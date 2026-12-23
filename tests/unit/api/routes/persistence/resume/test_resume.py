@@ -596,6 +596,7 @@ class TestHostResume:
         assert events[1][2] == {
             "pwd": None,
             "workspace_overrides": {"bob-id": str(tmp_path)},
+            "closed_members": [],
         }
         assert events[3][1:] == (
             service,

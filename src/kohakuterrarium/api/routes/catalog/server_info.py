@@ -13,10 +13,11 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from kohakuterrarium.api.account_folder import get_account_folder
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.launcher.migration import is_launcher_install
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.logging import get_logger
@@ -45,10 +46,23 @@ def _install_kind() -> str:
         return "user"
 
 
+async def _open_defaults(work: WorkFolders, service: Any, node: str) -> dict[str, str]:
+    try:
+        cwd = await work.start_in(None, service=service, node=node)
+    except HTTPException:
+        cwd = ""
+    system = sys.platform
+    if node != "_host":
+        info = await service.default_workdir(node)
+        system = info.get("platform") or system
+    return {"cwd": cwd or "", "workdir": cwd or "", "platform": system}
+
+
 @router.get("")
 async def server_info(
     on_node: str | None = None,
     service: Any = Depends(get_service),
+    work: WorkFolders = Depends(get_work_folders),
     folder: Path | None = Depends(get_account_folder),
 ) -> dict[str, str]:
     """Return server environment info (cwd, platform, etc.).
@@ -59,8 +73,11 @@ async def server_info(
     With ``on_node`` set to a connected worker's name, asks that
     worker for its default working directory via the
     ``terrarium.files`` adapter and returns the worker-side path
-    instead of the host's cwd.
+    instead of the host's cwd. A limited account gets the first folder open to it
+    there, or an empty text.
     """
+    if work.limited:
+        return await _open_defaults(work, service, on_node or "_host")
     if on_node and on_node != "_host" and hasattr(service, "default_workdir"):
         try:
             info = await service.default_workdir(on_node)

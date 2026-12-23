@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.routes.catalog._deps import get_workspace
+from kohakuterrarium.api.routes.catalog._deps import get_workspace_to_read
 from kohakuterrarium.studio.catalog.introspect import (
     builtin_schema,
     custom_schema,
@@ -58,7 +58,7 @@ def _resolve_custom_schema_sync(
 @router.post("")
 async def module_schema(
     req: ModuleSchemaRequest,
-    ws: Workspace = Depends(get_workspace),
+    ws: Workspace = Depends(get_workspace_to_read),
     paths: HostPaths = Depends(get_host_paths),
 ) -> dict:
     # Trigger tools expose no editable options because runtime add_* calls supply them.

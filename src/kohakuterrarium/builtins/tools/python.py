@@ -33,6 +33,7 @@ logger = get_logger(__name__)
 class PythonTool(BaseTool):
     """Execute Python code and capture its combined output and exit status."""
 
+    runs_code = True
     supports_background = True
 
     needs_context = True

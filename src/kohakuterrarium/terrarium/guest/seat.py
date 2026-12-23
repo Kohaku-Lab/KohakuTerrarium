@@ -16,6 +16,7 @@ from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import wire_creature_on_engine
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
 from kohakuterrarium.terrarium.guest.record import GuestRecord, MemoryRows
+from kohakuterrarium.utils.limits import under
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -63,7 +64,8 @@ async def take_seat(
         graph = engine.get_graph(graph_id)
         neighbour = engine.get_creature(graph.resident_ids[0])
         free = guest_name(engine, name, avoid or [])
-        creature = _build(guest_id, free, neighbour.build_pwd)
+        with under(engine.limits_for_new(neighbour.creature_id)):
+            creature = _build(guest_id, free, neighbour.build_pwd)
         await engine.add_creature(
             creature, graph=graph_id, session=False, is_privileged=privileged
         )

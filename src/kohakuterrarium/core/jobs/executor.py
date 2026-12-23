@@ -27,6 +27,7 @@ from kohakuterrarium.llm.media.reference import store_media_scope
 from kohakuterrarium.modules.plugin.base import PluginBlockError
 from kohakuterrarium.modules.tool.base import BaseTool, Tool, ToolContext, ToolResult
 from kohakuterrarium.parsing.events import ToolCallEvent
+from kohakuterrarium.utils.limits import current_limits, runs_code, under
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 from kohakuterrarium.utils.timeouts import resolve_timeout_arg
@@ -52,6 +53,7 @@ class Executor(ExecutorContextMixin):
         Agent-owned executors disable the queue and use callback delivery only.
         """
         self.binding = binding
+        self.limits = current_limits()
         self.job_store = job_store or JobStore()
         self._tools: dict[str, Tool] = {}
         self._tasks: dict[str, asyncio.Task[JobResult]] = {}
@@ -79,7 +81,9 @@ class Executor(ExecutorContextMixin):
         self._path_guard: Any = None  # PathBoundaryGuard, set by agent
 
     def register_tool(self, tool: Tool) -> None:
-        """Register a tool for execution."""
+        """Register a tool for execution; under limits, not one that runs code."""
+        if self.limits is not None and runs_code(tool):
+            return
         self._tools[tool.tool_name] = tool
         logger.debug("Registered tool", tool_name=tool.tool_name)
 
@@ -266,7 +270,7 @@ class Executor(ExecutorContextMixin):
             )
             # Session images a tool reads are in the folder of the agent's own session.
             store = getattr(context.agent, "session_store", None)
-            with store_media_scope(store):
+            with store_media_scope(store), under(self.limits):
                 if tool.tool_name == "bash":
                     result = await self._run_bash(
                         tool,

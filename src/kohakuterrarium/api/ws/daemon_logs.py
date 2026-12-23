@@ -22,8 +22,9 @@ import json
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 
+from kohakuterrarium.api.auth.host_paths import require_unlimited
 from kohakuterrarium.api.auth.ws_auth import accept_with_auth_echo
 
 from kohakuterrarium.utils.config_dir import server_run_dir
@@ -133,7 +134,7 @@ async def _tail(path: Path, send) -> None:
         return
 
 
-@router.websocket("/ws/daemon/logs")
+@router.websocket("/ws/daemon/logs", dependencies=[Depends(require_unlimited)])
 async def ws_daemon_logs(ws: WebSocket) -> None:
     """Send a filtered log backlog and optionally follow new entries."""
     await accept_with_auth_echo(ws)

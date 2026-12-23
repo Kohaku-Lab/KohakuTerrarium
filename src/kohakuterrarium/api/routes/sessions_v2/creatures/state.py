@@ -11,10 +11,19 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.auth.host_paths import (
+    HostPaths,
+    get_host_paths,
+    refusal_detail,
+    require_unlimited,
+)
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.errors import KTError, WorkspaceMoveError
-from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    machine_of,
+    resolve_creature_id,
+)
+from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.modules.plugin.base import PluginLockedError
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
@@ -76,12 +85,16 @@ async def list_triggers(
         raise HTTPException(404, f"creature {creature_id!r} not found")
 
 
-@router.get("/{session_id}/creatures/{creature_id}/env")
+@router.get(
+    "/{session_id}/creatures/{creature_id}/env",
+    dependencies=[Depends(require_unlimited)],
+)
 async def get_env(
     session_id: str,
     creature_id: str,
     service: TerrariumService = Depends(get_service),
 ):
+    """The environment of the creature's machine; not for limited accounts."""
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
         return await service.get_env(cid)
@@ -122,10 +135,13 @@ async def set_working_dir(
     creature_id: str,
     req: WorkingDirRequest,
     service: TerrariumService = Depends(get_service),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     cid = await resolve_creature_id(service, creature_id, session_id)
+    node = await machine_of(service, cid)
+    folder = await work.check(req.path, service=service, node=node)
     try:
-        applied = await service.set_working_dir(cid, req.path)
+        applied = await service.set_working_dir(cid, folder)
     except WorkspaceMoveError:
         raise
     except KeyError:
@@ -155,6 +171,37 @@ def _allowed_changes(answer: dict[str, Any], paths: HostPaths) -> dict[str, Any]
     return answer
 
 
+async def _open_changes(
+    answer: dict[str, Any], work: WorkFolders, service: TerrariumService, node: str
+) -> dict[str, Any]:
+    """``answer`` without files and repositories not open to a limited account.
+
+    A repository above an open folder stays, with the files inside that folder.
+    """
+    root = answer.get("root")
+    if not root:
+        return answer
+    files, repos = answer.get("files") or [], answer.get("repos") or []
+    judged = await work.judge(
+        [root, *(repo["root"] for repo in repos), *(row["path"] for row in files)],
+        service=service,
+        node=node,
+        base=root,
+        access="read",
+    )
+    if judged.refusals[0] == "private":
+        raise HTTPException(403, refusal_detail("private"))
+    of_repos = judged.refusals[1 : 1 + len(repos)]
+    of_files = judged.refusals[1 + len(repos) :]
+    return {
+        **answer,
+        "files": [row for row, no in zip(files, of_files, strict=True) if not no],
+        "repos": [
+            repo for repo, no in zip(repos, of_repos, strict=True) if no != "private"
+        ],
+    }
+
+
 @router.get("/{session_id}/creatures/{creature_id}/changes")
 async def get_changes(
     session_id: str,
@@ -162,6 +209,7 @@ async def get_changes(
     root: str | None = None,
     service: TerrariumService = Depends(get_service),
     paths: HostPaths = Depends(get_host_paths),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     """List the files that differ from the last commit where the creature works.
 
@@ -170,7 +218,10 @@ async def get_changes(
     cid = await resolve_creature_id(service, creature_id, session_id)
     try:
         answer = await service.workspace_changes(cid, root)
-        return await asyncio.to_thread(_allowed_changes, answer, paths)
+        if not work.limited:
+            return await asyncio.to_thread(_allowed_changes, answer, paths)
+        node = await machine_of(service, cid)
+        return await _open_changes(answer, work, service, node)
     except KTError:
         raise
     except KeyError:
@@ -187,6 +238,7 @@ async def get_diff(
     context: int = Query(3, ge=0, le=100_000),
     service: TerrariumService = Depends(get_service),
     paths: HostPaths = Depends(get_host_paths),
+    work: WorkFolders = Depends(get_work_folders),
 ):
     """Return one changed file's hunks; ``path`` is relative to the repository."""
     cid = await resolve_creature_id(service, creature_id, session_id)
@@ -194,10 +246,15 @@ async def get_diff(
         answer = await service.workspace_diff(
             cid, path, old_path=old_path, root=root, context=context
         )
-        if answer.get("root"):
-            for name in (path, old_path):
-                if name:
-                    await asyncio.to_thread(paths.check, Path(answer["root"]) / name)
+        root = answer.get("root")
+        for name in filter(None, (path, old_path)) if root else ():
+            if work.limited:
+                node = await machine_of(service, cid)
+                await work.check(
+                    name, service=service, node=node, base=root, access="read"
+                )
+            else:
+                await asyncio.to_thread(paths.check, Path(root) / name)
         return answer
     except KTError:
         raise

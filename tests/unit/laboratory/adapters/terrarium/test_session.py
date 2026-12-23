@@ -298,6 +298,36 @@ class TestResumeOp:
         assert out["ready"] is True
         assert _engine._adopt_calls == []
 
+    def test_a_folder_that_is_not_open_asks_for_another(self, _adapter, tmp_path):
+        creature = {
+            "creature_id": "c1",
+            "name": "worker",
+            "config_snapshot": {"name": "worker"},
+            "source_ref": None,
+            "pwd": str(tmp_path),
+            "is_privileged": False,
+            "parent_creature_id": None,
+        }
+        manifest = {
+            "kind": "kohakuterrarium.live_graph",
+            "version": 1,
+            "graph_id": "graph",
+            "revision": 1,
+            "creatures": [creature],
+            "channels": [],
+            "listen": [],
+            "send": [],
+        }
+        ask = _adapter._op_workspace_preflight
+        assert ask({"manifest": manifest})["ready"] is True
+        closed = {"manifest": manifest, "closed_members": ["c1"]}
+        out = ask(closed)
+        assert out["ready"] is False
+        assert [gap["status"] for gap in out["gaps"]] == ["not_open"]
+        (tmp_path / "other").mkdir()
+        moved = {"workspace_overrides": {"c1": str(tmp_path / "other")}}
+        assert ask({**closed, **moved})["ready"] is True
+
     async def test_resume_reports_worker_side_pwd_exists(
         self, _adapter, _engine, tmp_path
     ):

@@ -8,8 +8,10 @@ from typing import Any, TypeVar
 
 from kohakuterrarium.packages.resolve import (
     ensure_module_importable,
+    package_for_module,
     resolve_package_path,
 )
+from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -23,12 +25,21 @@ class ModuleLoadError(Exception):
     pass
 
 
+class CodeLeftOutError(ModuleLoadError):
+    """Raised for a part that a creature without commands does not get."""
+
+
 class ModuleLoader:
-    """Resolve configured classes and objects from agent files or packages."""
+    """Resolve configured classes and objects from agent files or packages.
+
+    Under limits it loads nothing from files, and from installed packages only what
+    is known to run no code.
+    """
 
     def __init__(self, agent_path: Path | None = None):
         """Initialize with the base directory for relative custom modules."""
         self.agent_path = agent_path
+        self._limited = current_limits() is not None
         self._loaded_modules: dict[str, Any] = {}
         self._module_counter = 0
 
@@ -39,12 +50,18 @@ class ModuleLoader:
         module_type: str = "custom",
     ) -> type[T]:
         """Load a named class from a custom file or package module."""
+        self._require_known(module_path, module_type)
         try:
             match module_type:
                 case "custom":
                     return self._load_from_file(module_path, class_name)
                 case "package":
-                    return self._load_from_package(module_path, class_name)
+                    cls = self._load_from_package(module_path, class_name)
+                    if self._limited and not (
+                        isinstance(cls, type) and not runs_code(cls)
+                    ):
+                        raise CodeLeftOutError(f"{class_name} may run code")
+                    return cls
                 case _:
                     raise ModuleLoadError(f"Unknown module type: {module_type}")
         except ModuleLoadError:
@@ -73,6 +90,7 @@ class ModuleLoader:
         module_type: str = "custom",
     ) -> Any:
         """Load a named module-level configuration object."""
+        self._require_known(module_path, module_type)
         try:
             match module_type:
                 case "custom":
@@ -95,6 +113,14 @@ class ModuleLoader:
             raise ModuleLoadError(
                 f"Failed to load {object_name} from {module_path}: {e}"
             ) from e
+
+    def _require_known(self, module_path: str, module_type: str) -> None:
+        """Under limits, refuse a module no administrator installed before it is run."""
+        if not self._limited or module_type not in ("custom", "package"):
+            return
+        ours = module_path.split(".", 1)[0] == "kohakuterrarium"
+        if module_type == "custom" or not (ours or package_for_module(module_path)):
+            raise CodeLeftOutError(f"{module_path} may run code")
 
     def _load_from_file(self, rel_path: str, class_name: str) -> type:
         """Load class from Python file in agent folder."""

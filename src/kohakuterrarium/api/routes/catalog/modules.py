@@ -5,7 +5,10 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from kohakuterrarium.api.routes.catalog._deps import get_workspace
+from kohakuterrarium.api.routes.catalog._deps import (
+    get_workspace,
+    get_workspace_to_read,
+)
 from kohakuterrarium.studio.editors.codegen.init import RoundTripError
 from kohakuterrarium.studio.editors.module_check import check_module
 from kohakuterrarium.studio.editors.starters import UnknownStarterError
@@ -132,7 +135,9 @@ async def _edit_wiring(kind: str, name: str, body: PlugBody, ws, plug: bool) -> 
 
 
 @router.post("/{kind}/{name}/check")
-async def check(kind: str, name: str, ws: Workspace = Depends(get_workspace)) -> dict:
+async def check(
+    kind: str, name: str, ws: Workspace = Depends(get_workspace_to_read)
+) -> dict:
     """Compile and load the saved module as a creature would; ``{ok, errors, loaded}``."""
     _check_kind(kind)
     try:

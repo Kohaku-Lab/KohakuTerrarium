@@ -61,7 +61,7 @@ class WriteTool(BaseTool):
         file_path = resolve_tool_path(path, context)
 
         if context and context.path_guard:
-            msg = context.path_guard.check(str(file_path))
+            msg = context.path_guard.check(str(file_path), "write")
             if msg:
                 return ToolResult(error=msg)
 

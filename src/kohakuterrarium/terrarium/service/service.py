@@ -94,6 +94,7 @@ from kohakuterrarium.terrarium.service.guests import (
     GuestServiceProtocol,
     LocalGuestServiceMixin,
 )
+from kohakuterrarium.terrarium.service.open_folders import OpenFolders
 from kohakuterrarium.terrarium.service.pearls import (
     LocalPearlServiceMixin,
     PearlServiceProtocol,
@@ -480,6 +481,7 @@ class TerrariumService(
         *,
         principal: str = "user:local",
         is_operator: bool = False,
+        folders: OpenFolders | None = None,
     ) -> dict[str, Any]: ...
 
     async def wire_creature(

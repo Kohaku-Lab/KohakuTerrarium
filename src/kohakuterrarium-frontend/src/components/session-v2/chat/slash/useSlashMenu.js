@@ -1,7 +1,8 @@
 /**
  * The "/" menu of the session chat: every command and skill of the creature the
  * conversation belongs to. A command with a place of its own in `pages`
- * ({name: open}) opens that; another one runs or goes into the draft.
+ * ({name: open}) opens that unless the place is closed to the account; another one
+ * runs or goes into the draft.
  *
  * `choose(entry, { complete })` returns whether the draft now holds a command to
  * send; with `complete` it only writes the name. `noteSent(target)` counts what
@@ -15,11 +16,13 @@ import {
 } from "@/components/session-v2/chat/slash/commandCatalog"
 import { useCommandUse } from "@/components/session-v2/chat/slash/commandUse"
 import { useSlashCommandCompletion } from "@/composables/useSlashCommandCompletion"
+import { useAccessStore } from "@/stores/access"
 
 export function useSlashMenu({ chat, inputText, tabKey, pages = {}, onPage }) {
   const { used, note } = useCommandUse()
-  const arrange = (inventory) =>
-    arrangeCommands(inventory, { used: used.value, opens: (name) => Object.hasOwn(pages, name) })
+  const access = useAccessStore()
+  const opens = (name) => Object.hasOwn(pages, name) && access.isOpen(name)
+  const arrange = (inventory) => arrangeCommands(inventory, { used: used.value, opens })
   const slash = useSlashCommandCompletion({ chat, inputText, activeTabKey: tabKey, arrange })
 
   function choose(entry, { complete = false } = {}) {

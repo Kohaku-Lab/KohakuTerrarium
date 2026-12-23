@@ -16,6 +16,8 @@ from kohakuterrarium.terrarium.guest.seat import (
     seats,
     take_seat,
 )
+from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.limits import Limits
 
 from tests.unit.terrarium.guest.conftest import creature_config, until
 
@@ -54,6 +56,16 @@ class TestTakeSeat:
         assert bob.creature_id in engine._creatures
         await remove_bob(lead)
         assert bob.creature_id not in engine._creatures
+
+    async def test_limits_of_the_session_hold_for_the_guest(self, graph):
+        engine, ada, _bob = graph
+        assert (await seat(engine, ada)).agent.limits is None
+        limits = Limits(FolderScope)
+        # A host shared by accounts has no limits of its own; its creatures do.
+        ada.agent.limits = limits
+        assert (await seat(engine, ada, "guest_2")).agent.limits is limits
+        engine.set_limits(whole := Limits(FolderScope))
+        assert (await seat(engine, ada, "guest_3")).agent.limits is whole
 
     async def test_second_request_for_the_same_guest_keeps_its_seat(self, graph):
         engine, ada, _bob = graph

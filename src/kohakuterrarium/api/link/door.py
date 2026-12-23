@@ -1,13 +1,17 @@
 """Find the session a guest was invited to, seat it there and pass its requests on."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from starlette.requests import HTTPConnection
 
 from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.host_paths import user_paths
 from kohakuterrarium.api.auth.users import get_user_by_id
+from kohakuterrarium.api.caller_limits import limits_of_account
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.errors import ConflictError, NotFoundError
@@ -83,9 +87,14 @@ def _owner(user_id: int | None) -> "User | None":
     return user
 
 
-async def _service_of(conn: HTTPConnection, link: Link) -> "TerrariumService":
-    """The service of the account that invited the guest."""
-    return get_service(conn, await asyncio.to_thread(_owner, link.user_id))
+@asynccontextmanager
+async def _as_inviter(
+    conn: HTTPConnection, link: Link
+) -> "AsyncIterator[TerrariumService]":
+    """The service of the account that invited the guest, with its limits in force."""
+    owner = await asyncio.to_thread(_owner, link.user_id)
+    with limits_of_account(user_paths(conn.app, owner), owner):
+        yield get_service(conn, owner)
 
 
 async def _seat(
@@ -125,7 +134,8 @@ async def join(conn: HTTPConnection, code: str, name: str) -> dict[str, Any]:
         raise GuestRefusedError(_NO_CODE)
     key, link = accepted
     try:
-        seat = await _seat(await _service_of(conn, link), keys, link, name)
+        async with _as_inviter(conn, link) as service:
+            seat = await _seat(service, keys, link, name)
     except BaseException:
         await asyncio.to_thread(keys.give_back, code, link)
         raise
@@ -148,9 +158,20 @@ async def call(
     """
     keys = LinkKeys()
     link = await _holder(keys, key)
-    service = await _service_of(conn, link)
     if verb == "leave":
         await asyncio.to_thread(keys.forget, link.guest_id)
+    async with _as_inviter(conn, link) as service:
+        return await _request(service, keys, key, link, verb, body)
+
+
+async def _request(
+    service: "TerrariumService",
+    keys: LinkKeys,
+    key: str,
+    link: Link,
+    verb: str,
+    body: dict[str, Any],
+) -> dict[str, Any]:
     while True:
         try:
             return await service.guest_request(link.guest_id, verb=verb, body=body)

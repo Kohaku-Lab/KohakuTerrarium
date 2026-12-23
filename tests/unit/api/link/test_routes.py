@@ -15,6 +15,7 @@ from kohakuterrarium.api.auth.users import create_user
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.utils.limits import current_limits
 
 from tests.helpers.one_loop_client import one_loop_client
 
@@ -230,6 +231,28 @@ class TestGates:
         with connection() as conn:
             conn.execute("UPDATE users SET is_active = 0")
         assert call(client, seat["key"], "who").status_code == 403
+
+    def test_the_limits_of_that_account_hold_while_its_guest_acts(
+        self, server, accounts, monkeypatch
+    ):
+        client = server[0]
+        login, sid, _own = accounts
+        in_force = []
+        served = LocalTerrariumService.guest_request
+
+        async def watched(self, creature_id, **kwargs):
+            in_force.append(current_limits())
+            return await served(self, creature_id, **kwargs)
+
+        monkeypatch.setattr(LocalTerrariumService, "guest_request", watched)
+        path = f"/api/sessions/{sid}/guests/invitations"
+        code = client.post(path, json={}, headers=login).json()["code"]
+        key = join(client, code).json()["key"]
+        assert call(client, key, "who").status_code == 200
+        with connection() as conn:
+            conn.execute("UPDATE users SET kind = 'limited'")
+        call(client, key, "who")
+        assert in_force[0] is None and in_force[1] is not None
 
     def test_a_host_token_does_not_stop_a_guest(self, server):
         client, _engine, _run, session = server

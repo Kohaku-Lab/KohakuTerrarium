@@ -60,7 +60,7 @@ def get_token_user(conn: sqlite3.Connection, plaintext: str) -> User | None:
     row = conn.execute(
         """
         SELECT u.id, u.username, u.role, u.is_active,
-               u.created_at, u.last_login_at, t.id AS token_id
+               u.created_at, u.last_login_at, u.kind, u.folders, t.id AS token_id
         FROM api_tokens t
         JOIN users u ON u.id = t.user_id
         WHERE t.token_hash = ?
