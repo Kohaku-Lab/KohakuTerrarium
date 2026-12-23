@@ -217,27 +217,27 @@ class TestAlwaysOnSections:
 
 class TestTurnedOffToolsGate:
     def test_absent_while_every_tool_is_on(self):
-        reg = _registry(_tool("read", "Read"), _tool("search_memory", "Search"))
+        reg = _registry(_tool("read", "Read"), _tool("search_history", "Search"))
         out = aggregate_system_prompt("base", reg, tool_format="native")
         assert "## Tools turned off" not in out
 
     def test_names_only_the_tools_that_are_off(self):
         reg = _registry(
-            _tool("read", "Read"), _tool("search_memory", "Search"), _tool("grep", "G")
+            _tool("read", "Read"), _tool("search_history", "Search"), _tool("grep", "G")
         )
-        reg.set_tool_enabled("search_memory", False)
+        reg.set_tool_enabled("search_history", False)
         out = aggregate_system_prompt(
             "base", reg, tool_format="native", visibility=enabled_visibility(reg)
         )
         block = out.split("## Tools turned off", 1)[1].split("\n## ", 1)[0]
-        assert "`search_memory`" in block
+        assert "`search_history`" in block
         assert "`read`" not in block and "`grep`" not in block
         assert "/module enable" in block
 
     def test_gone_again_once_the_tool_is_back_on(self):
-        reg = _registry(_tool("search_memory", "Search"))
-        reg.set_tool_enabled("search_memory", False)
-        reg.set_tool_enabled("search_memory", True)
+        reg = _registry(_tool("search_history", "Search"))
+        reg.set_tool_enabled("search_history", False)
+        reg.set_tool_enabled("search_history", True)
         out = aggregate_system_prompt("base", reg, tool_format="native")
         assert "## Tools turned off" not in out
 
@@ -248,8 +248,8 @@ class TestTurnedOffToolsGate:
         assert "## Tools turned off" not in out
 
     def test_absent_when_tools_are_left_out_of_the_prompt(self):
-        reg = _registry(_tool("search_memory", "Search"))
-        reg.set_tool_enabled("search_memory", False)
+        reg = _registry(_tool("search_history", "Search"))
+        reg.set_tool_enabled("search_history", False)
         out = aggregate_system_prompt(
             "base", reg, tool_format="native", include_tools=False
         )

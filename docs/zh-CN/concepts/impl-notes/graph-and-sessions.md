@@ -198,7 +198,7 @@ Creature 本身。为运行中的 Creature 改名只改变显示名称，图 man
 `meta.config_path`（session 建立时记下的 recipe 路径），并在新的引擎
 上重新套用 recipe：宣告频道、加入 Creature、接 listen / send 边、注
 册输出接线、若 recipe 宣告 root 则呼叫 `assign_root_to`。每一只重建
-的 Creature 之上接著由 `session.resume.resume_agent` 注入保存的状态
+的 Creature 之上接著由 `session.resume.async_flow.inject_saved_state_async` 注入保存的状态
 （对话、scratchpad、触发器）。
 
 一个推论：如果保存当下 session 处于*分裂状态*，resume 会从 recipe 重

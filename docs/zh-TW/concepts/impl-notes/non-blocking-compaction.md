@@ -83,6 +83,6 @@ prompt 會超出模型的上下文預算。標準解法是進行壓縮：
 
 ## 另請參閱
 
-- [記憶與壓縮](../modules/memory-and-compaction.md)：概念層面的說明。
+- [歷史與壓縮](../modules/history-and-compaction.md)：概念層面的說明。
 - [reference/configuration.md：`compact`](../../reference/configuration.md)：
   各生物可調整的設定項目。

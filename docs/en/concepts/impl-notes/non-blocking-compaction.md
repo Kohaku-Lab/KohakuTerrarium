@@ -110,7 +110,7 @@ new task or emitting `compact_start`.
 
 ## See also
 
-- [Memory and compaction](../modules/memory-and-compaction.md): the
+- [History and compaction](../modules/history-and-compaction.md): the
   conceptual picture.
 - [`compact` in reference/configuration.md](../../reference/configuration.md):
   per-creature config knobs.

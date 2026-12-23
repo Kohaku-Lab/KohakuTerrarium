@@ -1,11 +1,12 @@
 """Per-agent registration of tools, commands, and sub-agents."""
 
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 from kohakuterrarium.modules.tool.base import Tool, ToolInfo
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
 from kohakuterrarium.utils.limits import current_limits, runs_code
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.tool_names import RENAMED_TOOLS, current_tool_name
 
 logger = get_logger(__name__)
 
@@ -18,6 +19,7 @@ class Registry:
     Each tool carries a :class:`ToolOrigin`. Turned-off tool names are kept
     by name, so a tool that is unregistered and registered again stays off.
     Built under limits, it takes no tool that runs code and names it in ``left_out``.
+    Every lookup also accepts the former name of a renamed tool.
     """
 
     def __init__(self):
@@ -28,7 +30,6 @@ class Registry:
         self._tool_origins: dict[str, ToolOrigin] = {}
         self._disabled_tools: set[str] = set()
         self._subagents: dict[str, Any] = {}  # SubAgent type defined later
-        self._commands: dict[str, Any] = {}  # Command handlers
 
     def register_tool(self, tool: Tool, origin: ToolOrigin | None = None) -> None:
         """Register a tool instance; ``origin`` defaults to ``builtin``."""
@@ -42,8 +43,20 @@ class Registry:
         self._tool_origins[tool_name] = origin or BUILTIN_ORIGIN
         logger.debug("Registered tool", tool_name=tool_name)
 
+    def current_name(self, tool_name: str) -> str:
+        """The name a tool is registered under, given that or a former name."""
+        if tool_name in self._tools:
+            return tool_name
+        return current_tool_name(tool_name)
+
+    def callable_names(self) -> set[str]:
+        """Every name a call may use: the registered ones and their former names."""
+        former = {old for old, new in RENAMED_TOOLS.items() if new in self._tools}
+        return former.union(self._tools)
+
     def unregister_tool(self, tool_name: str) -> bool:
         """Remove a tool and report whether it was registered."""
+        tool_name = self.current_name(tool_name)
         existed = tool_name in self._tools
         self._tools.pop(tool_name, None)
         self._tool_infos.pop(tool_name, None)
@@ -54,33 +67,35 @@ class Registry:
 
     def get_origin(self, tool_name: str) -> ToolOrigin | None:
         """The origin of a registered tool, or None when it is not registered."""
-        return self._tool_origins.get(tool_name)
+        return self._tool_origins.get(self.current_name(tool_name))
 
     def set_tool_enabled(self, tool_name: str, enabled: bool) -> bool:
         """Turn a tool name on or off; return whether the state changed."""
-        was_enabled = tool_name not in self._disabled_tools
-        if enabled:
-            self._disabled_tools.discard(tool_name)
-        else:
-            self._disabled_tools.add(tool_name)
+        was_enabled = self.is_tool_enabled(tool_name)
+        name = self.current_name(tool_name)
+        self._disabled_tools = {
+            other for other in self._disabled_tools if self.current_name(other) != name
+        }
+        if not enabled:
+            self._disabled_tools.add(name)
         return was_enabled != bool(enabled)
 
     def is_tool_enabled(self, tool_name: str) -> bool:
         """Whether a tool name is on (names never turned off are on)."""
-        return tool_name not in self._disabled_tools
+        return self.current_name(tool_name) not in self.disabled_tools
 
     @property
     def disabled_tools(self) -> frozenset[str]:
         """Every turned-off tool name, registered or not."""
-        return frozenset(self._disabled_tools)
+        return frozenset(map(self.current_name, self._disabled_tools))
 
     def get_tool(self, tool_name: str) -> Tool | None:
         """Get a registered tool by name."""
-        return self._tools.get(tool_name)
+        return self._tools.get(self.current_name(tool_name))
 
     def get_tool_info(self, tool_name: str) -> ToolInfo | None:
         """Get tool info by name."""
-        return self._tool_infos.get(tool_name)
+        return self._tool_infos.get(self.current_name(tool_name))
 
     def list_tools(self) -> list[str]:
         """List all registered tool names."""
@@ -95,23 +110,6 @@ class Registry:
         for info in self._tool_infos.values():
             lines.append(info.to_prompt_line())
         return "\n".join(lines)
-
-    def register_command(
-        self,
-        command_name: str,
-        handler: Callable[..., Any],
-    ) -> None:
-        """Register a framework command handler."""
-        self._commands[command_name] = handler
-        logger.debug("Registered command", command_name=command_name)
-
-    def get_command(self, command_name: str) -> Callable[..., Any] | None:
-        """Get command handler by name."""
-        return self._commands.get(command_name)
-
-    def list_commands(self) -> list[str]:
-        """List all registered command names."""
-        return list(self._commands.keys())
 
     def register_subagent(self, subagent_name: str, subagent: Any) -> None:
         """Register a sub-agent."""
@@ -137,4 +135,3 @@ class Registry:
         self._tool_origins.clear()
         self._disabled_tools.clear()
         self._subagents.clear()
-        self._commands.clear()

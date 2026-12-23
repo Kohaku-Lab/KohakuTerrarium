@@ -16,7 +16,7 @@ The ONLY seam is the LLM. Both bootstrap import sites
 ``core.agent_model`` are part of that same seam (no live provider, no
 network). Everything else — the engine, the real ``Agent``, the real
 ``SessionStore`` on ``tmp_path``, the ``write`` builtin tool, the
-``SubAgentManager``, the ``budget`` catalog plugin, ``SessionMemory``
+``SubAgentManager``, the ``budget`` catalog plugin, ``HistoryIndex``
 over a deterministic embedder — is the production collaborator.
 """
 
@@ -29,7 +29,7 @@ import pytest
 
 from kohakuterrarium.bootstrap import agent_init as _agent_init_mod
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm_mod
-from kohakuterrarium.builtins.tools import search_memory as _search_memory_mod
+from kohakuterrarium.builtins.tools import search_history as _search_history_mod
 from kohakuterrarium.core.agent import model as _agent_model_mod
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -43,8 +43,8 @@ from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.session.resume import branch as _resume_branch_mod
-from kohakuterrarium.session.memory.embedding import BaseEmbedder
-from kohakuterrarium.session.memory.index import SessionMemory
+from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.resume.resume import resume_agent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.studio import Studio
@@ -715,7 +715,10 @@ class TestProgCreatureJourney:
             tracing.setattr(
                 _resume_branch_mod, "replay_with_settled_tools", observe_replay
             )
-            resumed_agent, resumed_store = resume_agent(session_path)
+            # Without the image check, which reads the history once more.
+            resumed_agent, resumed_store = resume_agent(
+                session_path, missing_images="ignore"
+            )
         assert replayed_histories == [len(resumed_store.get_events("pilot"))]
         await resumed_agent.start()
         try:
@@ -784,7 +787,7 @@ class TestProgCreatureJourney:
             await resumed_agent.stop()
 
         # ---- milestone 11: memory search over the session -----------
-        # SessionMemory opens its own handles on the file (the old
+        # HistoryIndex opens its own handles on the file (the old
         # ``store=`` sharing param is gone) — read the events out and
         # close the resume handle FIRST so there is a single owner.
         events = resumed_store.get_events("pilot")
@@ -848,7 +851,7 @@ class TestProgCreatureJourney:
             verified.close(update_status=False)
 
         # FTS keyword search finds the EXACT recorded user turn.
-        fts_memory = SessionMemory(str(session_path), embedder=None)
+        fts_memory = HistoryIndex(str(session_path), embedder=None)
         assert fts_memory.index_events("pilot", events) > 0
         fts_hits = fts_memory.search("recorded", mode="fts", k=5)
         assert fts_hits, "FTS search returned nothing"
@@ -859,7 +862,7 @@ class TestProgCreatureJourney:
 
         # Semantic search over the deterministic embedder: the exact
         # phrase embeds to the exact stored vector → top hit is itself.
-        sem_memory = SessionMemory(str(session_path), embedder=_HashEmbedder())
+        sem_memory = HistoryIndex(str(session_path), embedder=_HashEmbedder())
         sem_memory.index_events("pilot", events)
         assert sem_memory.has_vectors
         sem_hits = sem_memory.search("first recorded question", mode="semantic", k=5)
@@ -874,7 +877,7 @@ class TestProgCreatureJourney:
             assert release.wait(15), "embedding gate was not released"
             return _HashEmbedder()
 
-        monkeypatch.setattr(_search_memory_mod, "create_embedder", blocked_embedding)
+        monkeypatch.setattr(_search_history_mod, "create_embedder", blocked_embedding)
         memory_script = ["[/search_memory]\n@@query=needle\n[search_memory/]", "done"]
         patched_llm["script"] = memory_script
         memory_config = _write_config(tmp_path / "memory-creature", name="pilot")

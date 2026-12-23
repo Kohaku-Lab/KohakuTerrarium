@@ -1,1 +1,1 @@
-"""Session memory search: indexing, embeddings, async search, extraction blocks."""
+"""Former place of :mod:`kohakuterrarium.session.search`."""

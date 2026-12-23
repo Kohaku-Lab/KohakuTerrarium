@@ -11,6 +11,7 @@ import time
 
 import pytest
 
+import kohakuterrarium.session.resume.async_flow as async_flow_mod
 import kohakuterrarium.session.resume.resume as resume_mod
 import kohakuterrarium.session.resume.branch as resume_branch_mod
 from kohakuterrarium.bootstrap import agent_init as _agent_init
@@ -3197,9 +3198,7 @@ class TestResumeAgent:
         finally:
             store.close()
 
-        import kohakuterrarium.session.resume.resume as resume_mod
-
-        real_open = resume_mod._open_store_with_migration
+        real_open = async_flow_mod._open_store_with_migration
         writer_calls = []
 
         def tracking_open(session_path, *, writer_lock=False):
@@ -3207,7 +3206,7 @@ class TestResumeAgent:
                 writer_calls.append(str(session_path))
             return real_open(session_path, writer_lock=writer_lock)
 
-        monkeypatch.setattr(resume_mod, "_open_store_with_migration", tracking_open)
+        monkeypatch.setattr(async_flow_mod, "_open_store_with_migration", tracking_open)
         with pytest.raises(
             SessionNotResumableError, match="Choose a replacement directory"
         ):
@@ -3310,8 +3309,6 @@ class TestResumeAgent:
         # with no config_path/snapshot) must close it, releasing the
         # writer lock — otherwise the .kohakutr can never be re-opened by
         # a fresh writer (and on Windows the file itself can't be removed).
-        import kohakuterrarium.session.resume.resume as resume_mod
-
         path = tmp_path / "sess.kohakutr.v2"
         s = SessionStore(str(path))
         try:
@@ -3323,14 +3320,14 @@ class TestResumeAgent:
         # GC-collected before the assertion (that would release the OS
         # lock and mask the bug).
         opened = {}
-        real_open = resume_mod._open_store_with_migration
+        real_open = async_flow_mod._open_store_with_migration
 
         def _capture_open(p, **kw):
             store = real_open(p, **kw)
             opened["store"] = store
             return store
 
-        monkeypatch.setattr(resume_mod, "_open_store_with_migration", _capture_open)
+        monkeypatch.setattr(async_flow_mod, "_open_store_with_migration", _capture_open)
         with pytest.raises(ValueError, match="no config_path"):
             resume_agent(path)
         # The store was closed → its writer lock released.

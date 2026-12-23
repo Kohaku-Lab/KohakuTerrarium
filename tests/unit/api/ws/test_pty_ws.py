@@ -166,6 +166,7 @@ class TestFileWatch:
         stream = _Stream({"node": "w1", "root": "/w"}, _change("/w/a.py"))
         socket = await self._watch(_Service(stream), HostPaths(limited=limited))
         assert socket.sent == [_change("/w/a.py")]
+        assert stream.left
 
     async def test_a_closed_folder_is_refused_with_the_reason_of_the_node(self):
         service = _Service(error=WorkspaceFileError("denied", "not available"))
