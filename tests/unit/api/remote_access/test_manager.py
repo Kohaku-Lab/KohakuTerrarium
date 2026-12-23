@@ -65,8 +65,8 @@ async def remote_of(app, monkeypatch, tmp_path):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
     made = []
 
-    def make(way, timing=QUICK, **options):
-        remote = RemoteAccess(app, ways=[way], timing=timing, **options)
+    def make(way, timing=QUICK, more=(), **options):
+        remote = RemoteAccess(app, ways=[way, *more], timing=timing, **options)
         made.append(remote)
         return remote
 
@@ -381,3 +381,26 @@ async def test_opening_again_closes_the_first(remote_of):
     assert not first.running
     await _until(remote, "open")
     assert way.listener is not first
+
+
+async def test_a_device_can_switch_the_way_it_came_in_through(app, remote_of):
+    """The switch cuts off the very request that asked for it, and still finishes."""
+    first, second = _Way(temporary=False), _Way(temporary=False)
+    second.id = "second"
+    remote = remote_of(first, more=[second])
+
+    @app.post("/switch")
+    async def switch():
+        await remote.open("second")
+
+    await remote.open("fake")
+    await _until(remote, "open")
+    address, cookie = await _pair(remote)
+    async with httpx.AsyncClient(base_url=address, trust_env=False) as phone:
+        with pytest.raises(httpx.HTTPError):
+            (await phone.post("/switch", headers=cookie)).raise_for_status()
+    async with asyncio.timeout(5):
+        while remote.status()["way"] != "second":
+            await asyncio.sleep(0.01)
+    await _until(remote, "open")
+    assert second.listener.running and not first.listener.running

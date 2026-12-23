@@ -1,7 +1,7 @@
 """The switch: opens one way to the entrance, watches it, and closes it."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Coroutine, Iterable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -88,6 +88,7 @@ class RemoteAccess:
         self._check = check
         self._lock = asyncio.Lock()
         self._running: asyncio.Task[None] | None = None
+        self._works: set[asyncio.Task[None]] = set()
         self._state: State = "closed"
         self._way: str | None = None
         self._origin: str | None = None
@@ -111,6 +112,9 @@ class RemoteAccess:
         missing = way.missing()
         if missing:
             raise WayError(missing)
+        await self._to_its_end(self._switch_to(way))
+
+    async def _switch_to(self, way: Way) -> None:
         async with self._lock:
             await self._stop()
             if self._remembered.get() != way.id:
@@ -139,6 +143,9 @@ class RemoteAccess:
 
     async def close(self) -> None:
         """Close the tunnel and the entrance; nothing opens by itself any more."""
+        await self._to_its_end(self._close())
+
+    async def _close(self) -> None:
         async with self._lock:
             self._remembered.forget()
             await self._stop()
@@ -163,7 +170,9 @@ class RemoteAccess:
 
     async def forget_setup(self, way_id: str) -> None:
         """Start the setup over; the address is closed and its devices are forgotten."""
-        setup = self._setup_of(way_id)
+        await self._to_its_end(self._forget_setup(way_id, self._setup_of(way_id)))
+
+    async def _forget_setup(self, way_id: str, setup: WaySetup) -> None:
         async with self._lock:
             if self._way == way_id:
                 self._remembered.forget()
@@ -175,6 +184,13 @@ class RemoteAccess:
         if address:
             await run_in_io_executor(self.devices.remove_place, address)
         self._note_change()
+
+    async def _to_its_end(self, work: Coroutine[Any, Any, None]) -> None:
+        """Do work that may cut off the very device that asked for it."""
+        task = asyncio.create_task(work)
+        self._works.add(task)
+        task.add_done_callback(self._works.discard)
+        await asyncio.shield(task)
 
     async def shut_down(self) -> None:
         """End everything; the server stops, and may open the same address again."""

@@ -7,6 +7,7 @@ export default {
     "remote.ways.title": "How other devices reach this computer",
     "remote.ways.hint":
       "Closed until you open it. Your own domain and ngrok open again by themselves when KT restarts; the others do not.",
+    "remote.cutOff": "This device is cut off now, until the address is opened again.",
     "remote.state.openHere":
       "Open, and this device came in here. If you close it or open another way, this device is cut off until somebody opens it again.",
     "remote.state.waiting": "Not reachable at the moment. KT tries again by itself.",
@@ -130,6 +131,7 @@ export default {
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
       "要自己開啟才會開啟。KT 重新啟動後，你自己的網域和 ngrok 會自動再開啟，其他的不會。",
+    "remote.cutOff": "這個裝置已經斷線，直到網址再次開啟。",
     "remote.state.openHere":
       "已開啟，這個裝置就是從這裡進來的。關閉它或改用其他方式後，這個裝置會斷線，直到有人再開啟。",
     "remote.state.waiting": "目前連不到，KT 會自己再試。",
@@ -243,6 +245,7 @@ export default {
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
       "要自己打开才会打开。KT 重新启动后，你自己的域名和 ngrok 会自动再打开，其他的不会。",
+    "remote.cutOff": "这个设备已经断开，直到网址再次打开。",
     "remote.state.openHere":
       "已打开，这个设备就是从这里进来的。关闭它或改用其他方式后，这个设备会断开，直到有人再打开。",
     "remote.state.waiting": "目前连不到，KT 会自己再试。",
@@ -356,6 +359,7 @@ export default {
     "remote.ways.title": "ほかの端末からの接続方法",
     "remote.ways.hint":
       "開くまでは閉じています。KT を再起動すると、自分のドメインと ngrok は自動でまた開きます。ほかは開きません。",
+    "remote.cutOff": "この端末は切断されました。アドレスがまた開かれるまで使えません。",
     "remote.state.openHere":
       "開いています。この端末はここから入っています。閉じるか別の方法を開くと、誰かがまた開くまでこの端末は切断されます。",
     "remote.state.waiting": "今は接続できません。KT が自動でもう一度試します。",
@@ -483,6 +487,7 @@ export default {
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
     "remote.ways.hint":
       "직접 열기 전에는 닫혀 있습니다. KT를 다시 시작하면 내 도메인과 ngrok은 저절로 다시 열리고 나머지는 열리지 않습니다.",
+    "remote.cutOff": "이 기기의 연결이 끊겼습니다. 주소가 다시 열릴 때까지 사용할 수 없습니다.",
     "remote.state.openHere":
       "열려 있으며 이 기기가 여기로 들어왔습니다. 닫거나 다른 방법을 열면 누군가 다시 열 때까지 이 기기의 연결이 끊깁니다.",
     "remote.state.waiting": "지금은 연결할 수 없습니다. KT가 스스로 다시 시도합니다.",
@@ -604,6 +609,7 @@ export default {
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
     "remote.ways.hint":
       "Geschlossen, bis du es öffnest. Deine eigene Domain und ngrok öffnen sich nach einem Neustart von KT von selbst wieder, die anderen nicht.",
+    "remote.cutOff": "Dieses Gerät ist jetzt getrennt, bis die Adresse wieder geöffnet wird.",
     "remote.state.openHere":
       "Offen, und dieses Gerät kam hier herein. Wenn du es schließt oder einen anderen Weg öffnest, ist dieses Gerät getrennt, bis jemand wieder öffnet.",
     "remote.state.waiting": "Gerade nicht erreichbar. KT versucht es von selbst erneut.",

@@ -3,8 +3,10 @@
 import { defineStore } from "pinia"
 import { computed, ref } from "vue"
 
+import { useLocaleStore } from "@/stores/locale"
 import { watchRuntimeScope } from "@/stores/runtimeScope"
 import { apiErrorDetail } from "@/utils/apiErrors"
+import { translate } from "@/utils/i18n"
 import { remoteAccessAPI } from "@/utils/remote/api"
 import { reasonOf } from "@/utils/remote/refusals"
 import { createChangePoller } from "@/utils/serverChanges/poller"
@@ -36,10 +38,12 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     const mine = ++asked
     try {
       const next = await remoteAccessAPI.status()
-      if (mine === asked) take(next)
+      if (mine !== asked) return true
+      if (!status.value) error.value = ""
+      take(next)
       return true
     } catch (err) {
-      if (mine === asked && !status.value) error.value = apiErrorDetail(err)
+      if (mine === asked && !status.value && !error.value) error.value = apiErrorDetail(err)
       return false
     }
   }
@@ -87,6 +91,24 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     }
   }
 
+  /** Close or change the address; a device that came in through it hears no answer. */
+  async function actOnAddress(call) {
+    const cutsOff = self.value.device && status.value?.state === "open"
+    let refused = ""
+    const done = await act(() =>
+      call().catch((err) => {
+        refused = reasonOf(err)
+        throw err
+      }),
+    )
+    if (!done && cutsOff && !refused) {
+      asked++
+      status.value = null
+      error.value = translate(useLocaleStore().locale, "remote.cutOff")
+    }
+    return done
+  }
+
   return {
     self,
     status,
@@ -97,12 +119,12 @@ export const useRemoteAccessStore = defineStore("remoteAccess", () => {
     start,
     stop,
     refresh,
-    open: (way) => act(() => remoteAccessAPI.open(way)),
+    open: (way) => actOnAddress(() => remoteAccessAPI.open(way)),
     download: (way) => act(() => remoteAccessAPI.download(way)),
     logIn: (way) => act(() => remoteAccessAPI.logIn(way)),
     setUp: (way, values) => act(() => remoteAccessAPI.setUp(way, values)),
-    forgetSetup: (way) => act(() => remoteAccessAPI.forgetSetup(way)),
-    close: () => act(() => remoteAccessAPI.close()),
+    forgetSetup: (way) => actOnAddress(() => remoteAccessAPI.forgetSetup(way)),
+    close: () => actOnAddress(() => remoteAccessAPI.close()),
     newCode: () => act(() => remoteAccessAPI.newCode()),
     answer: (id, allow) => act(() => remoteAccessAPI.answer(id, allow)),
     setPublic: (allow) => act(() => remoteAccessAPI.setPublic(allow)),

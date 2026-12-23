@@ -386,11 +386,36 @@ describe("who sees it", () => {
     expect(section.get("[data-row-status]").text()).toContain("this device is cut off")
     expect(section.get("[data-test=remote-pairing]").text()).toContain("allow the device there")
     expect(button(section, "close").exists()).toBe(true)
+    server.status = { ...OPEN, request: REQUEST, code: null }
+    await poller.callback()
+    await flushPromises()
+    expect(section.get("[data-waits-there]").text()).toContain("allow the device there")
+    expect(button(section, "code").exists()).toBe(false)
     const go = vi.spyOn(toPairing, "go").mockImplementation(() => {})
     await button(section, "leave").trigger("click")
     await flushPromises()
     expect(server.asked.at(-1)).toEqual(["leave"])
     expect(go).toHaveBeenCalledOnce()
+  })
+
+  it("a paired device that closes its own way in is told that it is cut off", async () => {
+    server.self = PHONE
+    server.status = OPEN
+    await show(DeviceRequest)
+    const section = await show(RemoteSection)
+    server.fail = new Error("Network Error")
+    await button(section, "close").trigger("click")
+    await flushPromises()
+    expect(section.text()).toContain("This device is cut off now")
+    expect(section.find("[data-test=remote-switch]").exists()).toBe(false)
+    await poller.callback()
+    await flushPromises()
+    expect(section.text()).toContain("This device is cut off now")
+    server.fail = null
+    await poller.callback()
+    await flushPromises()
+    expect(section.text()).not.toContain("cut off now")
+    expect(section.find("[data-test=remote-switch]").exists()).toBe(true)
   })
 
   it("an account that may not manage this KT only leaves", async () => {

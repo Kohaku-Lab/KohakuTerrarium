@@ -17,6 +17,7 @@
           </div>
           <p class="kt-text-caption text-warm-500" data-left>{{ t("remote.pair.left", { time }) }}</p>
         </template>
+        <p v-else-if="waitsThere" class="kt-text-body text-warm-600 dark:text-warm-300" data-waits-there>{{ t("remote.pair.compareThere") }}</p>
         <template v-else>
           <p v-if="remote.status.code_voided" class="kt-text-body text-coral" role="alert">{{ t("remote.pair.voided") }}</p>
           <p v-else class="kt-text-body text-warm-600 dark:text-warm-300">{{ t("remote.pair.another") }}</p>
@@ -43,6 +44,8 @@ const { t } = useI18n()
 const remote = useRemoteAccessStore()
 
 const code = computed(() => remote.status.code)
+/** A device waits for its answer, which only somebody at the computer can give. */
+const waitsThere = computed(() => remote.status.request && !remote.self.at_computer)
 const left = useSecondsLeft((status) => status?.code?.seconds_left)
 const time = computed(() => `${Math.floor((left.value || 0) / 60)}:${String((left.value || 0) % 60).padStart(2, "0")}`)
 </script>
