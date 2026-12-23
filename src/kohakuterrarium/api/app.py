@@ -201,6 +201,7 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.studio.persistence.session_index import close_session_index
+from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
 from kohakuterrarium.api.ws import files as ws_files
@@ -560,16 +561,34 @@ async def _watch_membership(
     Lifecycle cancellation propagates, while subscriber failures are contained so
     they do not terminate the FastAPI application.
     """
+    learning: dict[str, asyncio.Task] = {}
     try:
         async for event, node_id in host_engine.membership.subscribe():
             if event == MembershipEvent.JOINED:
                 service.add_remote(node_id)
+                learning[node_id] = asyncio.create_task(
+                    _learn_sessions(service, node_id)
+                )
             elif event in (MembershipEvent.LEFT, MembershipEvent.LOST):
                 service.drop_remote(node_id)
+                if node_id in learning:
+                    learning.pop(node_id).cancel()
     except asyncio.CancelledError:
         raise
     except Exception:  # pragma: no cover - defensive
         logger.exception("membership watcher crashed; multi-node routing stale")
+    finally:
+        for task in learning.values():
+            task.cancel()
+        await asyncio.gather(*learning.values(), return_exceptions=True)
+
+
+async def _learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> None:
+    """Take in the sessions of a worker that joined; a failure is only logged."""
+    try:
+        await learn_sessions(service, node_id)
+    except Exception:
+        logger.exception("sessions of worker %s not read", node_id)
 
 
 class PollingAccessLogFilter(logging.Filter):
