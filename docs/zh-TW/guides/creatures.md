@@ -15,6 +15,15 @@ tags:
 
 概念預習：[什麼是 agent](../concepts/foundations/what-is-an-agent.md)、[組合 agent](../concepts/foundations/composing-an-agent.md)、[模組索引](../concepts/modules/README.md)。
 
+## 在哪裡設定
+
+| 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
+|---|---|---|---|
+| 做一隻新生物 | **Studio** → **新增生物** | | `kt setup --start own`，或一個有 `config.yaml` 的資料夾 |
+| 改它的提示詞、工具與外掛 | **Studio** → 那隻生物 | | 文字編輯器；套件裡的用 `kt edit @<package>/creatures/<name>` |
+| 啟動它 | **新工作階段** → **由設定** | 在工作階段裡 `/spawn <資料夾>` | `kt-ui <資料夾>` |
+| 只改執行中的這一隻 | 工作階段的**設定** | Settings（`alt+5`）的 **This session** 部分 | |
+
 ## 結構
 
 一隻生物存在於一個資料夾中：
@@ -145,10 +154,18 @@ prompt_context_files:
 
 ## Skill mode：dynamic 與 static
 
-- `tool_doc_mode: standard`（預設）：工具會以單行描述出現在提示詞中。控制器會在需要時透過 `info` 框架指令載入完整文件。
-- `tool_doc_mode: full`：所有工具文件都會預先內嵌（system prompt 較大，但 round-trip 較少）。
+- `tool_doc_mode: standard`（預設）：模型看到每個工具的名稱、一行說明與參數 schema；需要時由控制器用 `info` 工具載入完整文件。
+- `tool_doc_mode: full`：每個工具的用法都先放進提示詞（提示詞較大，來回較少）。只想對一個工具這樣做時，在那個 `tools:` 條目寫 `doc_mode: full`。
 
-除非你需要固定、可稽核的提示詞，否則建議使用 `dynamic`。
+除非你要把每個工具的說明都寫在提示詞裡，否則用 `standard`。
+
+程序性的 skill 和工具文件是分開的。找到的套件 skill 預設停用，由生物用 `skills:` 打開；提示詞只得到一份有位元組上限的 skill 索引，不會放入每份 `SKILL.md` 的全文。
+
+用 `skill`、`info` 或 `/<skill-name>` 載入從檔案讀取的 skill 時，會附上它的絕對目錄。它附帶的參考資料、腳本與素材以那個目錄為準，工具呼叫請用絕對路徑。明確寫出的專案相對路徑仍指專案；載入 skill 不會改變工作目錄。`/skill show <name>` 顯示同樣的說明。附帶檔案只在需要時讀取。
+
+`skill` 工具也能不載入內文就找 skill。`skill()` 瀏覽已啟用且模型看得到的 skill；`skill(query="...")` 要求每個以空白分開的字都出現在完整名稱或說明裡（不分大小寫，名稱完全相同的排最前）。隱藏與停用的 skill 不列出；每個條目一行，完整名稱加上截短的說明，並附總數與下一頁的呼叫；`offset`（預設 0）與 `limit`（預設 10，最多 50）分頁。加上 `name` 與選用的 `arguments` 就是使用一個 skill。提示詞裡的索引放不下時，會提示改用瀏覽與搜尋。
+
+`paths` 條件符合的 skill 還會加入一段簡短的工作目錄提示。這段提示在使用者這一輪的工具呼叫與背景完成之間保持不變，所以增量的 Responses 請求能沿用歷史前綴；下一次使用者輸入時更新，符合的 skill 改變或停用時，那一次可能需要送出完整歷史。這段提示屬於請求的上下文，不是存下的對話訊息。
 
 ### 技能的按語言描述
 
@@ -191,19 +208,19 @@ description_i18n:
 
 ```yaml
 tools:
-  - read                              # shorthand = builtin
+  - read                              # 簡寫 = 內建
   - bash
-  - name: my_tool                     # custom / package tool
+  - name: my_tool                     # 自訂 / 套件工具
     type: custom
     module: ./tools/my_tool.py
     class: MyTool
   - name: web_search
     options:
       max_results: 5
-  # 把通用 trigger 暴露成 setup tool：LLM 可以在執行期
-  # 呼叫這個工具名稱來安裝它。框架會以 `CallableTriggerTool`
-  # 包裝 trigger 類別；簡短描述前面會加上「**Trigger**: 」
-  # 讓 LLM 知道這是在安裝長期副作用，而不是立即執行一次行為。
+  # 把通用觸發器暴露成 setup 工具：LLM 可以在執行中呼叫這個
+  # 工具名稱來安裝它。框架用 `CallableTriggerTool` 包裝觸發器
+  # 類別；說明前面會加上「**Trigger**: 」，讓 LLM 知道這是安裝
+  # 長期存在的東西，而不是立即做一件事。
   - { name: add_timer, type: trigger }
   - { name: watch_channel, type: trigger }
   - { name: add_schedule, type: trigger }
@@ -216,11 +233,15 @@ subagents:
     module: ./subagents/specialist.py
     config: SPECIALIST_CONFIG
     can_modify: true
+    options:
+      budget_inherit: true
 ```
 
-可安裝型 trigger 是逐生物 opt-in 的：沒有任何 `type: trigger` 項目的生物，無法在執行期安裝 trigger。每個通用 `BaseTrigger` 子類別都會宣告自己的 `setup_tool_name`（例如 `add_timer`）、`setup_description` 與 `setup_param_schema`。若要自己撰寫，請見[自訂模組：Triggers](custom-modules.md)。
+可安裝的觸發器由每隻生物自己打開：沒有任何 `type: trigger` 項目的生物，無法在執行中安裝觸發器。每個通用 `BaseTrigger` 子類別都宣告自己的 `setup_tool_name`（例如 `add_timer`）、`setup_description` 與 `setup_param_schema`。要自己寫，見[自訂模組](custom-modules.md)的觸發器一節。
 
-完整的工具與子代理目錄請見 [reference/builtins](../reference/builtins.md)；撰寫自訂內容請見[自訂模組](custom-modules.md)。
+完整的工具與子代理目錄見 [reference/builtins](../reference/builtins.md)；自己寫見[自訂模組](custom-modules.md)。
+
+提供者有原生工具時，有些工具不列在這裡也會出現。例如使用 Codex 的生物會自動得到 `image_gen`，除非用 `disable_provider_tools` 關掉。
 
 ## 觸發器
 
@@ -256,11 +277,13 @@ startup_trigger:
 termination:
   max_turns: 20
   max_duration: 300          # 秒
-  idle_timeout: 60           # 無事件多久後視為超時（秒）
+  idle_timeout: 60           # 多少秒沒有事件
   keywords: ["DONE", "SHUTDOWN"]
 ```
 
-只要任一條件達成，agent 就會停止。`keywords` 會對控制器輸出做子字串比對。
+只要任一條件達成，代理就會停止。`keywords` 會對控制器輸出做子字串比對。
+
+如果要的不是停止條件，而是父代理與子代理共用的輪次上限，在生物上用 `max_iterations`，在子代理上用 `budget_*` 選項。
 
 ## Session key
 
@@ -274,22 +297,23 @@ session_key: shared_workspace
 
 ## 框架指令
 
-控制器可以輸出內嵌指令直接與框架溝通（不需工具 round-trip）。這些指令會記錄在提示詞中的 framework-hints 區塊。
+控制器可以輸出內嵌指令直接與框架溝通（不需工具來回）。這些指令寫在提示詞的 framework-hints 區塊。
 
-框架指令與工具呼叫共用同一語法家族，也就是你設定的 `tool_format`（bracket、XML、native）是什麼，它就用什麼。以下為預設 bracket 例子，placeholder 以裸識別字表示：
+框架指令與工具呼叫共用同一語法家族：你設定的 `tool_format`（bracket、XML、native）是什麼，它就用什麼。以下是預設的 bracket 例子，佔位處以裸識別字表示：
 
-- `[/info]tool_or_subagent[info/]`：按需載入完整文件。
-- `[/read_job]job_id[read_job/]`：讀取背景作業輸出（在 body 中接受 `--lines N` 與 `--offset M`）。
+- `[/info]tool_or_subagent[info/]`：需要時載入完整文件。
+- `[/read_job]job_id[read_job/]`：讀取背景作業的輸出（內文接受 `--lines N` 與 `--offset M`）。
 - `[/jobs][jobs/]`：列出執行中的作業與其 ID。
-- `[/wait]job_id[wait/]`：阻塞目前這一輪，直到背景作業完成。
+- `[/wait]job_id[wait/]`：這一輪等到背景作業完成。
+- `[/skill]skill_name [args][skill/]`：明確使用一個 skill。
 
-指令名稱與工具名稱共享同一個命名空間；讀取作業輸出的指令之所以叫 `read_job`，就是為了避免與 `read` 檔案讀取工具衝突。
+指令名稱與工具名稱共用同一個命名空間；讀取作業輸出的指令叫 `read_job`，就是為了不和讀檔工具 `read` 衝突。
 
-這些機制讓 agent 能讀取串流工具輸出、查詢自己沒記住的文件，以及與自己的背景工作同步。
+代理用這些指令讀取串流的工具輸出、查詢沒記住的文件，以及和自己的背景工作同步。
 
 ## 使用者指令
 
-由**使用者**在 CLI/TUI 提示字元輸入的斜線指令。內建如下：
+由**使用者**在 CLI/TUI 提示字元輸入的斜線指令。最常用的（[全部](../reference/builtins.md)）：
 
 | 指令 | 別名 | 效果 |
 |---|---|---|
@@ -298,11 +322,15 @@ session_key: shared_workspace
 | `/clear` | | 清除對話 |
 | `/model [name]` | `/llm` | 列出或切換 LLM 設定檔 |
 | `/compact` | | 手動壓縮 |
-| `/regen` | `/regenerate` | 重新執行上一輪 assistant 回應 |
+| `/regen` | `/regenerate`, `/retry` | 重新執行上一輪 assistant 回應 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 管理生命週期外掛 |
-| `/exit` | `/quit`, `/q` | 優雅退出 |
+| `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 管理 skill |
+| `/<skill-name> [args]` | （無） | 使用者直接使用一個已啟用的 skill |
+| `/exit` | `/quit`, `/q` | 正常結束 |
 
 自訂使用者指令可放在 `builtins/user_commands/`，也可封裝在套件中發佈。撰寫方式請見[自訂模組](custom-modules.md)。
+
+`/model` 接受帶提供者的名稱，例如 `codex/gpt-6-sol` 或 `openai/gpt-5.4`；設定了多個提供者時，這樣寫最明確。
 
 ## 輸入與輸出
 
@@ -323,3 +351,95 @@ output:
 ```
 
 `named_outputs` 讓工具或子代理能路由到特定輸出端（例如 Discord webhook、TTS、檔案）。詳見 [concepts/modules/output](../concepts/modules/output.md)。
+
+## 每隻生物的 MCP server
+
+```yaml
+mcp_servers:
+  - name: sqlite
+    transport: stdio
+    command: mcp-server-sqlite
+    args: ["/var/db/my.db"]
+  - name: docs_api
+    transport: streamable_http
+    url: https://mcp.example.com/mcp
+```
+
+控制器透過 meta-tool（`mcp_list`、`mcp_call`）使用 MCP 工具。完整說明見 [MCP](mcp.md)。
+
+## 壓縮
+
+```yaml
+compact:
+  enabled: true
+  threshold: 0.8             # 達到 max_tokens 的這個比例時觸發
+  target: 0.5                # 壓縮後的目標
+  keep_recent_turns: 5
+  compact_model: gpt-4o-mini  # 摘要用的模型
+```
+
+壓縮在背景執行，不會擋住控制器。見[工作階段](sessions.md)與 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)。
+
+## 外掛
+
+只為這隻生物加上外掛：
+
+```yaml
+plugins:
+  - name: tool_timer
+    type: custom
+    module: ./plugins/tool_timer.py
+    class: ToolTimer
+  - name: project_rules
+    type: package             # 來自已安裝套件的 manifest
+```
+
+見[外掛](plugins.md)。
+
+## 封裝生物給別人用
+
+把生物資料夾放進一個套件：
+
+```
+my-creatures/
+  kohaku.yaml
+  creatures/
+    my-agent/
+      config.yaml
+      prompts/...
+```
+
+`kohaku.yaml`：
+
+```yaml
+name: my-creatures
+version: "0.1.0"
+description: "My shared creatures"
+creatures:
+  - name: my-agent
+```
+
+安裝在本機（可編輯），或用 git 發佈：
+
+```bash
+kt install ./my-creatures -e
+# 然後：
+kt run @my-creatures/creatures/my-agent
+```
+
+把儲存庫推上 git 之後，任何人都能 `kt install <url>`。完整流程見[套件](packages.md)。
+
+## 疑難排解
+
+- **代理不理會工具呼叫語法。** 檢查 `tool_format`。設成 `native` 時，底層提供者必須支援。
+- **system prompt 裡有兩份工具清單。** 你在 `system.md` 裡寫了一份。刪掉它；聚合器會自動加入。
+- **繼承後子層蓋掉了全部。** 純量就是這樣。要保留父層的清單，就不要在子層重新宣告。
+- **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 確認套件已安裝；套件參照位於 `~/.kohakuterrarium/packages/`。
+
+## 延伸閱讀
+
+- [設定](configuration.md)：依任務整理的做法。
+- [自訂模組](custom-modules.md)：自己寫工具、輸入、輸出、觸發器與子代理。
+- [外掛](plugins.md)：不 fork 模組就能加上行為。
+- [套件](packages.md)：發佈生物給別人用。
+- [Reference / configuration](../reference/configuration.md)：每個欄位。

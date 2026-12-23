@@ -15,6 +15,19 @@ A session records a run's conversation, events, sub-agent conversations, channel
 
 Concept primer: [history and compaction](../concepts/modules/history-and-compaction.md), [session and environment](../concepts/modules/session-and-environment.md).
 
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Go on with an old session | **History** → the session → **Resume** | `/resume`, or the launcher (`kt-ui`) | `kt resume`, `kt resume --last` |
+| Search what was said | **History** → the session → **Find** | | `kt search <session> <words>` |
+| Copy it into a new one | | `/fork` | |
+| Write the conversation to a file | **History** → the session → **Export** | `/export` | |
+| Delete it | **History** → the session → **Delete** | The launcher | |
+| Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
+| Do not save this one | | | `--no-session` |
+| Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
+
 ## The `.kohakutr` file
 
 `.kohakutr` is a SQLite database (via KohakuVault) with nine tables:
@@ -50,17 +63,17 @@ Generated artifacts live beside the session file in `<session>.artifacts/` (`gen
 New `read` image results capture the validated bytes at read time. They use
 session artifacts when storage is available and retain inline bytes otherwise.
 Deleting or overwriting the source image does not alter an earlier result;
-reading the path again captures the new contents. Existing saved `file://`
-references are unchanged and remain live references.
+reading the path again captures the new contents. Saved `file://`
+references are live references.
 
-Known limits in this release:
+Limits:
 
 - Studio rejects inline edit of user messages that contain part types other than text, image, and file.
 - A user message with more than one text part can still be rerun, but Studio does not rewrite those texts as a single merged field.
-- Actual history switching, edit/regenerate, and rewind are rejected while a turn or compaction is active, or background work has not settled. Ordinary same-branch input keeps its existing queueing behavior; it does not become a history switch.
+- Actual history switching, edit/regenerate, and rewind are rejected while a turn or compaction is active, or background work has not settled. Ordinary same-branch input is queued; it is not a history switch.
 - `/branch <turn> <branch_id>` and `/branch latest` are history switches too. The selected branch is saved with the session: the next message continues it, and reopening the session shows and restores it. Context removed by `/clear` stays removed.
 - Snapshots restore stored messages and references, not missing artifact files, processes, or external side effects. Archive the session file together with its artifacts directory. Required missing local images fail request preparation instead of silently disappearing; remote URL availability is not guaranteed.
-- These guarantees cover the framework's existing text/image/file representations and the selected provider's capabilities. They do not promise lossless visual summaries or cross-provider history migration.
+- These guarantees cover the framework's text/image/file representations and the selected provider's capabilities. They do not promise lossless visual summaries or cross-provider history migration.
 
 ### Stable multimodal history with compaction and checkpoints
 
@@ -80,11 +93,10 @@ saved text conversation and settled synchronous tool output, then continues
 through the ordinary request and event-writing APIs. It does not execute saved
 tools again.
 
-The initial scope excludes compaction/context cutoffs, pending work, multimodal
-messages, configured plugins, resumable triggers, MCP servers, and terrarium
-sessions. Those cases, older writers, and checkpoints with unsupported or
-inconsistent metadata use the existing restoration path. There is no promise
-that an arbitrary older file's first resume becomes faster.
+Sessions with compaction or context cutoffs, pending work, multimodal messages,
+configured plugins, resumable triggers, MCP servers, or a terrarium, files of
+older writers, and checkpoints with unsupported or inconsistent metadata use the
+general restoration path.
 
 The writer stages a small continuation record alongside the existing checkpoint
 and publishes it only after clean event-counter persistence on close. The record
@@ -94,7 +106,7 @@ may follow a checkpoint without changing its conversation. Semantic appends,
 historical snapshot replacement, and event-index invalidation prevent reuse.
 Every writable open consumes the disk record before subsequent mutations;
 read-only inspection preserves it. A writable inspection that does not produce a
-new supported checkpoint therefore makes the next resume use the existing path.
+new supported checkpoint therefore makes the next resume use the general path.
 
 This optimization skips historical event **payload** reads through the first
 ordinary continuation. Store opening may still scan event keys, and the current
@@ -129,8 +141,7 @@ session file that owns the run — including a custom `session=` path or a
 `Terrarium(session_dir=...)` run — not under a global `KT_SESSION_DIR` when
 those differ. Predictable sibling paths: `generated_images/` for
 provider-generated images and `generated_videos/` for videos. Generic binary
-tool output remains under `tool_outputs/`. Existing artifact paths remain
-readable and are not migrated. Deleting a session
+tool output remains under `tool_outputs/`. Deleting a session
 does not delete its artifacts unless you choose that: the question has a box for
 its pictures, videos and other files, not ticked at first, with their number and
 size. Even then they stay when another saved session may show them: a fork, a
@@ -154,7 +165,7 @@ forking, and session deletion. Ordinary unrelated project-file editing is unaffe
 The metadata-read coordination described below covers supported framework operations
 in one process on one machine. It does not coordinate external processes or arbitrary
 custom code that bypasses those operations, and it does not redesign concurrency
-between existing legacy readers and writers.
+between legacy readers and writers.
 
 ### Inspecting an offline session from a checkout
 
@@ -168,7 +179,7 @@ python scripts/inspect_session.py /path/to/saved.kohakutr --all --search "query"
 The inspector owns a `SessionStore.open_readonly()` handle and closes only that
 handle, including when output fails or is interrupted. It does not change session
 status or recency and does not persist reconstructed event counters on close.
-It uses the existing Store resource enrollment: an in-process fast reader delays
+It uses the Store resource enrollment: an in-process fast reader delays
 opening, and source-release uncertainty prevents opening.
 
 This is **business-read-only**, not SQLite `mode=ro`: native table initialization
@@ -226,7 +237,7 @@ Best effort means **admission-controlled optimization**, not silent error recove
 
 - If related enrolled legacy resources (for example, a live Store or Memory index)
   occupy the source, or another fast reader wins admission, the local read uses the
-  existing copy-based path. The earlier path-resolution phase can itself wait for an
+  copy-based path. The earlier path-resolution phase can itself wait for an
   active fast reader before reaching this decision.
 - Once candidate source SQL has started, a read or decode failure is reported, not
   retried through a copy. Local candidate SQL/decode failures return HTTP 500 with
@@ -354,8 +365,8 @@ attached. The persisted conversation lifecycle remains a separate concern:
 Closing a Chat or Inspector tab only detaches that view. It never stops or ends
 the conversation, so a still-live runtime remains in the rail. After the backend
 reports a stopped or disconnected creature as inactive, the row disappears on
-the next refresh. The Sessions history page remains read-only and keeps its
-existing **View** and **Resume** actions.
+the next refresh. The Sessions history page is read-only and has the actions
+**View** and **Resume**.
 
 Every newly persisted conversation has a stable `conversation_id`. Runtime graph
 IDs may change after restart or resume, and filenames may be moved or renamed,
@@ -365,8 +376,8 @@ live row win; the rail renders only rows with `is_live: true`. Session indexes
 and lookups are scoped to the authenticated session directory, so one user's
 index cannot supply another user's rows.
 
-The saved lifecycle marker is explicit. Sessions created before this marker was
-introduced are still available in history. A normal runtime stop preserves the
+The saved lifecycle marker is explicit. Sessions without one are available in
+history. A normal runtime stop preserves the
 open marker and records a paused/dormant state. Explicit **End** clears the
 marker and records a terminal state. Local, remote, and clustered operations
 synchronize this marker with the saved store before the rail refreshes.
@@ -383,7 +394,7 @@ degraded partial cluster.
 
 The recent-session list, Sessions page, and Resume dialog display the saved
 terrarium name or primary creature name, with the storage key as a secondary
-label. File keys remain unchanged for resume, history, and deletion. Open chat
+label. Resume, history, and deletion use the file key. Open chat
 and inspector tabs refresh their names when runtime metadata arrives, without
 closing the tab.
 
@@ -391,8 +402,7 @@ Listing previews use the latest nonempty user message in the primary creature's
 saved active conversation, excluding tool feedback. Legacy sessions without a
 readable snapshot fall back to their first user-input event. An empty saved
 conversation has an empty preview. This is a short text preview, not an AI summary;
-compacted snapshots may no longer contain older user messages. The derived index
-rebuilds on upgrade; session files are not rewritten for this change.
+compacted snapshots may not contain older user messages.
 
 Use search, session type, and last-active or creation-time sorting on the Sessions
 page. The Resume dialog searches the server index and pages through results, so
@@ -422,8 +432,8 @@ endpoints and the `project` filter of `GET /api/sessions`.
 ## HTTP history pagination
 
 History target endpoints return one bounded page, with a default and maximum
-`limit` of 400 records. Clients upgrading from full-history responses must
-retain `history_page` alongside the records; a response is not the complete log.
+`limit` of 400 records. Keep `history_page` alongside the records; a response is
+not the complete log.
 Pages leave out `plugin_hook_timing` records; the trace viewer's
 `GET /api/sessions/{session_name}/events` returns them.
 
@@ -445,9 +455,8 @@ be URL-encoded, not parsed or replaced with numeric event IDs. Never send both
 `has_newer` is true. If `reset_required` is true, discard that stream's cached
 range and restart without a cursor or history ID.
 
-`paged=false` and non-positive limits, including `limit=0`, now return HTTP 400.
-The live endpoint also rejects `since_event_id`; replace it with the opaque
-`after` cursor. A snapshot-only session may return `stream=snapshot` even when
+`paged=false` and non-positive limits, including `limit=0`, return HTTP 400.
+The live endpoint also rejects `since_event_id`; send the opaque `after` cursor. A snapshot-only session may return `stream=snapshot` even when
 an initial events page was requested; always inspect the response stream.
 
 Every event names the branch of each earlier turn in `parent_branch_path`, so
@@ -518,7 +527,7 @@ await engine.apply_recipe("@kt-biome/terrariums/swe_team", session="runs/team.ko
 ```
 
 `await engine.shutdown()` (or leaving the `async with` block) closes
-every store the engine minted, so files no longer get stuck at
+every store the engine minted; until then a file says
 `status: "running"`.
 
 ### Resuming

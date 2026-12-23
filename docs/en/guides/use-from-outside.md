@@ -9,11 +9,22 @@ tags:
 
 # Use from outside
 
+This page is for using your KT on a phone, a tablet or another computer, and for ending that again.
+
 A switch at the computer opens an address for other devices. You scan a QR code with the
 phone, compare a number, and allow the phone. No password is involved.
 
 The switch is off by default. After a restart of KT, only a [fixed address](#the-ways-in) that
 was open opens again by itself.
+
+## Where to set it
+
+| To do | Web page, desktop app | ktui | Command line |
+|---|---|---|---|
+| Open or close it | Settings → **Use from outside** | | `kt serve tunnel`, `kt serve tunnel close` |
+| Choose another way in | Settings → **Use from outside** | | `kt serve tunnel --way <way>` |
+| Allow a new device | The question on the computer | | The question of `kt serve tunnel` |
+| See and remove devices | Settings → **Use from outside** → **Paired devices** | | `kt serve tunnel status`, `kt serve tunnel remove <id>` |
 
 ## Turn it on
 

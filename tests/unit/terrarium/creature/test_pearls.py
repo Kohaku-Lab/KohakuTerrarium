@@ -149,6 +149,37 @@ async def test_the_users_own_version_stands_against_a_late_edit(
     assert len(await _versions(creature, store)) == 3
 
 
+async def test_the_next_message_tells_what_the_user_changed_since_the_creatures_version(
+    creature, store, tmp_path
+):
+    agent = creature.agent
+    ctx = ToolContext(agent_name="a", session=None, working_dir=tmp_path, agent=agent)
+    doc = {"action": "make", "kind": "doc", "title": "Plan", "content": "# Plan\none"}
+    made = await CanvasTool()._execute(doc, ctx)
+    pearl = made.output.split()[1]
+    (first,) = await _versions(creature, store)
+
+    async def change(text, title=None):
+        newest = (await _versions(creature, store))[-1]["version_id"]
+        await save_pearl(creature, store, pearl, newest, text, title)
+        return agent.waiting_slip("canvas", pearl)
+
+    await change("# Plan\ntwo")
+    slip = await change("# Plan\ntwo\nthree", "Our plan")
+    said, _, diff = slip.text.partition("\n")
+    assert said == (
+        f'[canvas] The user changed doc {pearl} "Our plan": version 1 -> version 3, '
+        'renamed from "Plan" (+2 -1 lines)'
+    )
+    assert "-one" in diff and "+two" in diff and "+three" in diff
+    assert len(agent._waiting_slips) == 1
+
+    long = await change("line\n" * 2000)
+    assert len(long.text) < 300 and "read it before you change it" in long.text
+    await restore_pearl(creature, store, pearl, first["version_id"])
+    assert agent.waiting_slip("canvas", pearl) is None
+
+
 async def test_the_user_keeps_text_code_pages_and_pictures(creature, store, tmp_path):
     made = await make_pearl(creature, store, "code", " a.py ", "print(1)\n")
     version = made["pearls"][0]["versions"][0]

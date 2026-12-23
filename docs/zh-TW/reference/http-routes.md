@@ -635,3 +635,9 @@ tags:
 | `POST /api/studio/workspace/manifest/sync` |  | `{kind*, name*}` |
 | `POST /api/studio/workspace/open` |  | `{path*}` |
 | `GET /api/studio/workspace/project` |  |  |
+
+## `/api/pearls`
+
+| Route | Purpose | Takes |
+|---|---|---|
+| `GET /api/pearls` | The newest version of each pearl, those changed last first. | `?search, kind, limit, offset, refresh` |

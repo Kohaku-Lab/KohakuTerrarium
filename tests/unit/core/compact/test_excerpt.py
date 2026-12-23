@@ -54,6 +54,21 @@ def test_a_text_without_a_pattern_shows_its_beginning_and_its_end():
     assert len(short) < 400
 
 
+def test_common_lines_of_many_forms_are_no_pattern():
+    dots = ["." * n + "s" + "." * (70 - n) + f" [{n:3}%]" for n in range(60)]
+    text = "\n".join([*dots, "== warnings summary ==", "59 passed, 1 failed"])
+    short = excerpt(text, 500)
+    assert "differ from the rest" not in short
+    assert short.startswith(dots[0]) and "59 passed, 1 failed" in short
+
+
+def test_a_log_of_three_kinds_of_lines_is_a_pattern():
+    kinds = ("INFO job {0} done in {0} ms", "DEBUG hit key=user:{0}", "GET /health {0}")
+    rows = [kinds[n % 3].format(n) for n in range(300)]
+    rows[222] = "ERROR worker lost its lease"
+    assert "ERROR worker lost its lease" in excerpt("\n".join(rows), 500)
+
+
 def test_one_endless_line_is_cut_too():
     short = excerpt("a" * 100_000, 500)
     assert len(short) < 600 and "(100000 chars total)" in short

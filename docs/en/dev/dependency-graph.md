@@ -32,7 +32,7 @@ From leaf (bottom) to transport (top):
 ```
   cli/, api/                    <- user/API adapters
   studio/                       <- management facade and policies
-  serving/                      <- launch helpers + legacy compatibility wrappers
+  serving/                      <- launch helpers
   terrarium/                    <- creature graph runtime engine
   bootstrap/, builtins/         <- assembly + implementations
   core/                         <- creature runtime
@@ -65,8 +65,8 @@ Per-tier detail:
 - **`studio/`**: management facade for catalog, identity, active sessions,
   saved-session persistence, attach policy, and editors. Depends on
   `terrarium/` and lower layers.
-- **`serving/`**: web/desktop launch helpers plus legacy compatibility
-  wrappers. New management code should live in `studio/`.
+- **`serving/`**: web/desktop launch helpers. Management code lives in
+  `studio/`.
 - **`cli/`, `api/`**: top layer. One is an argparse entry point, the
   other a FastAPI app. They delegate management to `studio/` and runtime
   mechanics to `terrarium/`.
@@ -87,14 +87,9 @@ The rules serve three goals:
    rebuilds. When you modify `cli/`, nothing else does. Tiers give
    you a predictable blast radius.
 
-Historical note: there used to be a cycle
-`builtins.tools.registry → terrarium.runtime → core.agent →
-builtins.tools.registry`. It was broken by introducing catalog/helper
-modules and moving terrarium root-tool implementations under
-`terrarium/`. `core/__init__.py` still uses module-level `__getattr__`
-for lazy public exports, but new function-local imports should be
-justified by the dep-graph allowlist rather than used as a cycle
-workaround. A module that needs something heavy on only one of its paths
+`core/__init__.py` uses module-level `__getattr__` for lazy public exports.
+A function-local import is justified in the dep-graph allowlist, never used
+to work around a cycle. A module that needs something heavy on only one of its paths
 names the function at its top with `deferred("package.module:name")`
 (`utils/deferred.py`): it is imported at the first call, and the graph and
 its cycle check still see the edge.
@@ -110,7 +105,7 @@ edges as:
   runtime graph.
 - **in-function**: import inside a function body. The default/cycle view
   includes these so hidden cycles are still visible; `--module-only`
-  restores the older top-level-only graph.
+  shows top-level imports only.
 
 Import-hygiene linting classifies in-function imports against stdlib,
 required deps, optional deps, platform-only modules, and
@@ -148,8 +143,8 @@ python scripts/dep_graph.py --all
 Key outputs:
 
 - **Top fan-out**: modules that import the most. Usually assembly
-  code (`bootstrap/`, `core/agent.py`).
-- **Top fan-in**: modules imported the most. `utils/`, `modules/base`,
+  code (`bootstrap/`, `core/agent/`).
+- **Top fan-in**: modules imported the most. `utils/`, `modules/` and
   `core/events.py` should dominate.
 - **Cross-group edges**: a bar-chart-style readout of how many edges
   cross package boundaries. If a new edge appears from `core/` into

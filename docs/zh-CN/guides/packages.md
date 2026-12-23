@@ -9,7 +9,7 @@ tags:
 
 # 包
 
-写给想在项目之间共享生物 (creature)、生态瓶、工具或插件的读者。
+这一页说明怎么安装别人做的生物、工具与插件，以及怎么做自己的包。
 
 KohakuTerrarium 的包就是一个带 `kohaku.yaml` 清单的目录。它可以包含
 生物、生态瓶、自定义工具、插件、触发器、I/O 模块、过程性技能、
@@ -19,6 +19,18 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 
 概念入门：[边界](../concepts/boundaries.md)。包是框架把“共享可复用
 组件”这件事做便宜的方式。
+
+## 在哪里设置
+
+| 要做的事 | 网页、桌面应用 | ktui | 命令行 |
+|---|---|---|---|
+| 寻找并安装 | **资源库** → **浏览** | | `kt marketplace search`、`kt install @<name>` |
+| 从网址或文件夹安装 | **资源库** → **从来源安装** | | `kt install <网址或文件夹>` |
+| 看装了什么 | **资源库** → **已安装** | Settings（`alt+5`）→ **Packages** | `kt list` |
+| 更新 | **资源库** → **已安装** → **更新** | | `kt update <name>`、`kt update --all` |
+| 卸载 | **资源库** → **已安装** → **卸载** | | `kt uninstall <name>` |
+| 修改包的文件 | **资源库** → **已安装** → **编辑文件** | | `kt edit @<package>/creatures/<name>` |
+| 加入另一个市场 | **资源库** → **浏览** → **市场来源** | | `kt marketplace add` |
 
 ## 官方包：`kt-biome`
 
@@ -135,7 +147,7 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
 除了 `tools`、`plugins` 和 `llm_presets`，包现在还可以提供：
 
 - `io:`：经包解析的输入/输出模块类
-- `chat_apps:`：用来联系 Gem 的聊天应用（[自定义模块](custom-modules.md#聊天应用)，3.0 新增）
+- `chat_apps:`：用来联系 Gem 的聊天应用（[自定义模块](custom-modules.md#聊天应用)）
 - `triggers:`：经包解析的触发器类
 - `skills:`：可被生物发现的过程性技能包（`SKILL.md`）
 - `commands:`：控制器的 `##name##` 命令
@@ -149,6 +161,10 @@ KohakuTerrarium 自己运行的环境。在 launcher 管理的安装（桌面应
   冲突按错误处理或要求显式覆盖；
 - 过程性技能是例外：后到者赢，作用域更窄的
   （项目/用户/生物）覆盖包里自带的副本。
+
+### 网页界面的 UI（`ui:`）
+
+包可以为网页界面加入设置分区、标签页、侧栏分组、插件侧边面板，以及聊天中的工具 / 触发器渲染器。每一项贡献都指明它的所有者模块，它的组件用 `useOwner()` 与那个所有者通讯。schema 见 [UI 扩展](ui-extensions.md)；`kt extension new <name> --ui` 会生成一个可以运行的示例。
 
 ### 自定义 LLM 后端（`llm_backends:`）
 

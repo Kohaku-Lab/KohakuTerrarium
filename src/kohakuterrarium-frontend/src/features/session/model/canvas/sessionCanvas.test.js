@@ -11,6 +11,7 @@ import { useCodePin } from "@/features/chat/markdown/codePin"
 import { provideSessionCanvas } from "./sessionCanvas.js"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
+import { useWantedPearl } from "@/features/canvas/store/wantedPearl"
 
 const pearl = (id, count = 1) => ({
   pearl_id: id,
@@ -81,6 +82,29 @@ async function open({ phone = false, creatures = [{ name: "lead", creature_id: "
 }
 
 describe("session canvas", () => {
+  it("shows the pearl chosen elsewhere once its lists are there, on a phone too", async () => {
+    const creatures = [
+      { name: "lead", creature_id: "c1" },
+      { name: "scout", creature_id: "c2" },
+    ]
+    listed = { c1: [pearl("img"), pearl("w1")], c2: [pearl("img")] }
+    const wanted = useWantedPearl()
+    wanted.want("g1", { pearlId: "img", creature: "scout" })
+    wanted.want("g2", { pearlId: "w1", creature: "lead" })
+    const { ctx, canvas } = await open({ phone: true, creatures })
+    expect(ctx.side.value.kind).toBe("canvas")
+    expect(canvas.active.value.key).toBe("pearl:scout:img")
+    expect(Object.keys(wanted.bySession)).toEqual(["g2"])
+
+    wanted.want("g1", { pearlId: "w1", creature: "renamed" })
+    await flushPromises()
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    wanted.want("g1", { pearlId: "gone", creature: "lead" })
+    await flushPromises()
+    expect(canvas.active.value.key).toBe("pearl:lead:w1")
+    expect(Object.keys(wanted.bySession)).toEqual(["g2"])
+  })
+
   it("opens for the first pearl only, and only while the side is free", async () => {
     const { ctx, canvas, made } = await open()
     expect(ctx.side.value).toBe(null)

@@ -28,6 +28,9 @@ const sidebarStructure = {
   guides: [
     "guides/README.md",
     "guides/getting-started.md",
+    "guides/models-and-keys.md",
+    "guides/asking-before-changes.md",
+    "guides/cost.md",
     "guides/configuration.md",
     "guides/creatures.md",
     "guides/terrariums.md",
