@@ -218,3 +218,7 @@ async def test_the_view_can_be_drawn_in_every_language(lang, monkeypatch):
     assert ids[0] == "env:openai" and len(ids) == len(set(ids))
     assert {"codex:codex", "openrouter:openrouter", "key", "address"} <= set(ids)
     assert SECRET not in json.dumps(view)
+    monkeypatch.delenv("OPENAI_API_KEY")
+    alone = await SetupFlow().view(lang, search=True)
+    assert not alone["found"]
+    assert alone["texts"]["other"]["text"] != view["texts"]["other"]["text"]
