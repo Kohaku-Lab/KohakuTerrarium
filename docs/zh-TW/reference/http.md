@@ -468,6 +468,18 @@ Side effect：未建索引的事件會索引起來 (冪等)；代理執行中會
 
 讀取 `{"type", "name", "schema", "options"}`，或套用 `{"values": {...}}`。沒有執行時選項的工具，其 `schema` 為空。
 
+#### 由誰建立，以及生成上限
+
+生物帶有 `parent_creature_id`、`generations_left`（`null`：不限）與 `spawn`
+（`{"child_generations", "total"}`，新孩子的起始代數與底下最多幾隻）；頻道帶有
+`creator` 與 `closed`。
+
+| 方法 + 路徑 | 用途 |
+|---|---|
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}` | 移除一隻生物。它的孩子與頻道交給它的創建者；加上 `?subtree=true` 會把它底下的全部一起移除。 |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/spawn` | 變更它的上限：body 為 `generations` 與／或 `total`，從 0 起的整數或 `"unlimited"`。回傳 `{"generations_left", "spawn"}`。 |
+| `PATCH /api/sessions/{session_id}/channels/{channel}` | 變更頻道：body 為 `description` 與／或 `closed`。回傳該頻道。 |
+
 ---
 
 ### 珍珠：creature 做出來的東西，帶版本

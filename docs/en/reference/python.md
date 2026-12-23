@@ -319,7 +319,7 @@ Construction:
 
 Creature CRUD:
 
-- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=False, parent_creature_id=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
+- `await engine.add_creature(config, *, graph=None, creature_id=None, llm=None, pwd=None, start=True, is_privileged=None, parent_creature_id=None, generations=None, io=None, strict=True, session=None, name=None, tools=None, plugins=None) -> Creature`
   - `config`: path / `@pkg/...` ref, `AgentConfig`, `CreatureConfig`,
     or a pre-built `Creature` (build-time kwargs raise on a pre-built one).
   - `session`: persistence control: a path mints a store at exactly
@@ -327,21 +327,33 @@ Creature CRUD:
     disables persistence even under autosession; a `SessionStore`
     attaches as-is; `None` (default) follows the engine (autosession /
     graph's existing store / nothing).
-  - `is_privileged`: grants the `group_*` graph-mutation tool surface
-    (elevate-only; never demotes a pre-built creature).
+  - `is_privileged`: the creature changes the whole graph with the `group_*`
+    tools, not only its own team. `None` (default) means yes, unless
+    `parent_creature_id` names the creature that spawned it. Never demotes a
+    pre-built creature.
+  - `generations`: how many generations it may still spawn; only lowers what
+    its creator and its config give.
   - `io`: by default `"config"` (the declared input and output run) for a path
     or an `AgentConfig`, and `"none"` for a `CreatureConfig`, which then uses its
     declared input only with `io="config"`.
   - `llm` / `strict` / `tools` / `plugins`: same contract as `Agent.build`.
   - `name`: spawn-time display-name override.
-- `await engine.remove_creature(creature)`: stop + remove; may auto-split the graph.
+- `await engine.remove_creature(creature, *, subtree=False)`: stop + remove; may
+  auto-split the graph. Its children and channels go to its creator;
+  `subtree=True` removes everything below it too.
+- `await engine.set_spawn_budget(creature, *, generations=..., total=...)`: change
+  how far its team may grow; a number or `"unlimited"`. Lowering `generations`
+  also lowers the creatures below it.
 - `engine.get_creature(creature_id) -> Creature` / `engine.list_creatures() -> list[Creature]`
 - Pythonic accessors: `engine[id]`, `id in engine`, `for c in engine`, `len(engine)`.
 
 Channels and topology (all graph channels are broadcast: every
 listener receives every send):
 
-- `await engine.add_channel(graph, name, description="") -> ChannelInfo`
+- `await engine.add_channel(graph, name, description="", *, direct=False, creator=None, closed=None) -> ChannelInfo`
+- `await engine.update_channel(graph, name, *, description=None, closed=None) -> ChannelInfo`:
+  `None` keeps a field. Into a closed channel only its creator's side and
+  privileged creatures add members.
 - `await engine.remove_channel(graph, name) -> TopologyDelta`: may auto-split.
 - `await engine.connect(sender, receiver, *, channel=None) -> ConnectionResult`:
   cross-graph connect auto-merges (environments union, session stores merge).

@@ -546,6 +546,18 @@ exists (a provider-native tool must use `native_tool`).
 Read `{"type", "name", "schema", "options"}`, or apply
 `{"values": {...}}`. A tool without runtime options has an empty `schema`.
 
+#### Who made what, and spawn limits
+
+Creatures carry `parent_creature_id`, `generations_left` (`null`: unlimited)
+and `spawn` (`{"child_generations", "total"}`, what a new child starts with and
+how many may live below); channels carry `creator` and `closed`.
+
+| Method + path | Purpose |
+|---|---|
+| `DELETE /api/sessions/{session_id}/creatures/{creature_id}` | Remove a creature. Its children and channels go to its creator; with `?subtree=true` everything below it is removed too. |
+| `PUT /api/sessions/{session_id}/creatures/{creature_id}/spawn` | Change its limits: body `generations` and/or `total`, a number from 0 or `"unlimited"`. Returns `{"generations_left", "spawn"}`. |
+| `PATCH /api/sessions/{session_id}/channels/{channel}` | Change a channel: body `description` and/or `closed`. Returns the channel. |
+
 ---
 
 ### Pearls: what a creature made, with versions

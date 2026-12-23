@@ -101,7 +101,7 @@ plugins:
   目錄後跟著變）；在沒有 agent 的宿主（例如 MCP 工具伺服器）裡，以外掛
   載入時的目錄解析。audit 模式下記錄後允許；每次呼叫都跟隨外掛當下的選項。
 - **衍生的 creature**：由帶沙箱的 creature 衍生出來的 creature
-  （`group_add_node`、`group_spawn_child`）執行同一個沙箱。它以衍生者的
+  （`group_add_node`）執行同一個沙箱。它以衍生者的
   選項為起點（包括 `locked` 與 `fs_write_allow`），即使自身設定沒有啟用
   沙箱也會被開啟。子 creature 自身設定裡的項目只能收緊：`fs_read`、
   `fs_write`、`network`、`syscall`、`backend`、`os_enforce` 取兩者中較嚴格
@@ -370,8 +370,7 @@ host-loop 檢查，因此仍需 `compact.auto` 才能自動壓縮。兩種情況
 父 agent 沒有 output router 時會拒絕該呼叫。見
 [父代理的策略](../guides/sub-agents.md#父代理的策略)。
 
-由帶 permgate 的 creature 衍生出來的 creature（`group_add_node`、
-`group_spawn_child`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
+由帶 permgate 的 creature 衍生出來的 creature（`group_add_node`）也執行 permgate，它再衍生的也一樣。它以衍生當下衍生者的
 選項為起點，即使自身設定沒有啟用 permgate。自身設定只能更嚴格：只有兩邊都放行
 的工具才不詢問，`timeout_s` 取較短的一方。「Always allow」不會傳下去。問題出現在
 衍生的 creature 自己的輸出上，creature 清單會顯示它在等待。沒有人能回答時，呼叫
