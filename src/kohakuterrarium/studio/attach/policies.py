@@ -9,6 +9,11 @@ from enum import Enum
 from typing import Any
 
 from kohakuterrarium.studio._runtime import local_service
+from kohakuterrarium.studio.node.sessions.here import (
+    directory_of,
+    is_session_here,
+    session_of_creature,
+)
 from kohakuterrarium.terrarium.creature.ops import (
     attach_policies_for,
     session_attach_policies_for,
@@ -86,6 +91,9 @@ def get_creature_policies(service: TerrariumService, creature_id: str) -> list[P
     here = local_service(service)
     if here is not None and creature_id in here.engine:
         return [Policy(p) for p in attach_policies_for(here.engine, creature_id)]
+    if (session_id := session_of_creature(service, creature_id)) is not None:
+        known = directory_of(service).facts(session_id)["policies"]
+        return [Policy(name) for name in known[creature_id]]
     return [Policy.LOG, Policy.TRACE]
 
 
@@ -102,4 +110,7 @@ def get_session_policies(service: TerrariumService, session_id: str) -> list[Pol
             pass
         else:
             return [Policy(name) for name in names]
+    elif is_session_here(service, session_id):
+        known = directory_of(service).facts(session_id)["policies"]
+        return [Policy(name) for name in known[""]]
     return [Policy.LOG, Policy.OBSERVER, Policy.TRACE]

@@ -507,6 +507,26 @@ job 不存在时返回 404。
 
 ---
 
+## 节点进程
+
+进程启动期间，关于生物的请求会等待；进程停下时返回 `503`。
+
+### `GET /api/node`
+
+生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
+`starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
+`exit_code` 和 `left_out`（没有重新打开的会话）。`WS /ws/changes` 以 `node` 这一类通知变化。
+
+### `POST /api/node/start`、`POST /api/node/restart`
+
+启动停下的进程，或关闭它的会话并在新进程里打开。两者的回应与 `GET /api/node` 相同；生物
+在服务器里运行时为 `409`。
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
+
+让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
+`{"going": bool}`，没有这样的回合时为 `false`。
+
 ## Gem
 
 调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401。
@@ -853,6 +873,13 @@ Response：`{"status": "deleted", "name"}`。
 
 整个 KT 的[生成上限](configuration.md#生成上限)：`{"first": 16, "ratio": 0.5}`。body 放要变更
 的值；`null` 恢复默认。变更立刻对运行中的生物生效。设有管理令牌时，`PUT` 需要它。
+
+#### `GET /api/settings/node`、`PUT /api/settings/node`
+
+[生物在哪里运行](configuration.md#节点进程-nodejson)：`{"process": "same" | "separate",
+"can_separate", "from_environment"}`。`from_environment` 是优先于设置的 `KT_NODE_PROCESS`
+的值，没有则为 `null`。`PUT` 的 body 是 `{"process"}`；`null` 恢复默认。下次启动服务器时生效。
+设有管理令牌时，`PUT` 需要它。
 
 #### `GET /api/settings/module-defaults`
 

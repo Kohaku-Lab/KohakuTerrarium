@@ -18,6 +18,8 @@ from tests.helpers.waiting import wait_until
 class _Messenger:
     def __init__(self, node_id: str, *, response=None):
         self.node_id = node_id
+        # Only a worker has a name of its own.
+        self.client_id = None if node_id == "_host" else node_id
         self.response = response or {"delivered": True}
         self.request = AsyncMock(return_value=self.response)
         self.handlers = {}

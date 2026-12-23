@@ -8,7 +8,7 @@ import sys
 from collections.abc import Awaitable, Callable, Coroutine
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from kohakuterrarium.studio.node.attach.pty.console_host import console_host_of
 from kohakuterrarium.studio.node.attach.pty.router import _find_shell

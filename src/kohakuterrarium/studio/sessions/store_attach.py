@@ -33,6 +33,8 @@ def session_dir() -> str:
 
 def mirror_dir(service: "TerrariumService") -> Path:
     """Where the copies of the sessions that workers of ``service`` run are kept."""
+    if (mirror := getattr(service, "mirror", None)) is not None:
+        return mirror.folder
     engine = host_engine_or_none(service)
     own = getattr(engine, "_session_dir", None)
     return Path(own or session_dir()) / "mirror"

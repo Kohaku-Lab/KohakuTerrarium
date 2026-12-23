@@ -161,6 +161,7 @@
             <div class="kt-v2-card p-5 max-md:p-3">
               <SpawnSettingsPanel />
             </div>
+            <div class="kt-v2-card p-5 max-md:p-3 empty:hidden"><NodeSettingsPanel /></div>
             <div class="kt-v2-card p-5 max-md:p-3">
               <DriveSettingsPanel @open-drives="onOpenDrives" />
             </div>
@@ -220,6 +221,7 @@ import SitesPane from "@/features/settings/sections/SitesPane.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import RemoteSection from "@/features/settings/remote/RemoteSection.vue"
 import SessionSummaryPanel from "@/features/settings/sections/SessionSummaryPanel.vue"
+import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
 import SpawnSettingsPanel from "@/features/settings/SpawnSettingsPanel.vue"
 import SoftwareSection from "@/features/settings/software/SoftwareSection.vue"
 import { useDensity } from "@/platform/device/useDensity"

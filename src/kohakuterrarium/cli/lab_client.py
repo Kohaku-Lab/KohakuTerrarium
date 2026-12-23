@@ -25,23 +25,14 @@ from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
-    StudioDeployAdapter,
     StudioIdentityAdapter,
-    StudioSettingsAdapter,
-    TeamNotesLink,
-    TerrariumBroadcastAdapter,
-    TerrariumEventsAdapter,
-    TerrariumFilesAdapter,
-    TerrariumGroupAdapter,
-    TerrariumNodeAdapter,
-    TerrariumOutputWireAdapter,
-    TerrariumRuntimeAdapter,
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.laboratory.adapters._worker_session import (
     WorkerSessionAttacher,
 )
 from kohakuterrarium.laboratory.identity_cache import IdentityCache
+from kohakuterrarium.laboratory.node.parts import NodeParts
 from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
@@ -171,49 +162,30 @@ async def running_worker(
     # intentionally isolated OAuth store.
     register_codex_resolver(identity_cache.sync_codex_tokens)
     register_codex_lender(identity_cache.renew_codex_tokens)
-    runtime_adapter = TerrariumRuntimeAdapter(
+    # Preserve the host-local attach event shape across the Lab boundary.
+    operations.load()
+    parts = NodeParts(
         engine,
         client,
         session_attacher=session_attacher,
         identity_cache=identity_cache,
     )
-    TerrariumEventsAdapter(engine, client)
-    # Preserve the host-local attach event shape across the Lab boundary.
-    operations.load()
-    node_adapter = TerrariumNodeAdapter(engine, client)
-    # The engine reference lets channel persistence find the cross-node
-    # forwarder without importing Laboratory code into Terrarium channels.
-    channels = TerrariumBroadcastAdapter(engine, client)
-    # Workers receive forwarded output events; the controller owns cluster-wide
-    # target resolution. The engine reference avoids an import cycle.
-    wires = TerrariumOutputWireAdapter(engine, client)
-    TeamNotesLink(engine, client)
-    # The group tools ask the controller for the parts of a graph on other workers.
-    group = TerrariumGroupAdapter(engine, client)
-    # Deploy and file operations must share one adapter to avoid registering the
-    # ``terrarium.files`` namespace twice.
-    files_adapter = TerrariumFilesAdapter(engine, client)
-    StudioDeployAdapter(engine, client, files_adapter=files_adapter)
     TerrariumSessionAdapter(
         engine,
         client,
         session_attacher=session_attacher,
-        prepare_model=runtime_adapter.prepare_model,
+        prepare_model=parts.runtime.prepare_model,
     )
     StudioCatalogAdapter(client)
     # Identity remains node-local because OAuth tokens and provider credentials
     # may be process- or machine-specific.
     StudioIdentityAdapter(client)
-    # Settings operations target this worker's config home; authorization is
-    # enforced by the host before requests reach the authenticated Lab peer.
-    StudioSettingsAdapter(engine, client)
 
     try:
         await client.start()
         session_attacher.catch_up()
         # What creatures here sent to a machine that is away outlives this process.
-        for sender in (channels, wires, group):
-            sender.keep_on(session_attacher.shelf)
+        parts.keep_on(session_attacher.shelf)
         yield RunningWorker(client, engine, identity_cache)
     finally:
         # Session tees finish before the client, which sends their last events.
@@ -231,10 +203,9 @@ async def running_worker(
             clear_codex_lender()
         except Exception:  # pragma: no cover - defensive
             pass
-        await node_adapter.adetach()
+        await parts.end_streams()
         await client.stop()
-        for sender in (channels, wires, group):
-            sender.detach()
+        parts.close()
         session_attacher.shelf.close()
         await engine.shutdown()
 

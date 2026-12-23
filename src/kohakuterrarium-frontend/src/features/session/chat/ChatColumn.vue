@@ -17,6 +17,7 @@
             <span class="flex-1 min-w-0 truncate">{{ historyError }}</span>
             <button class="i-carbon-close shrink-0 hover:text-coral-shadow" :title="it('common.close')" @click="historyError = ''" />
           </div>
+          <TurnNotices :instance="ctx.instance.value" :tab-key="tabKey" :root-name="chat._rootSourceName" :processing="viewport.processing.value" />
           <ChatComposerBar :composer="composer" :chat="chat" :tab-key="tabKey" :move-pending="movePending" @show-pending="viewport.scrollToMessage" @pick-file="ctx.openSide('files', { pick: true })" />
         </div>
       </div>
@@ -38,6 +39,7 @@ import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import ChatComposerBar from "@/features/session/chat/ChatComposerBar.vue"
 import ChatEmptyHero from "@/features/session/chat/ChatEmptyHero.vue"
 import ConversationStrip from "@/features/session/chat/ConversationStrip.vue"
+import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { commandPages } from "@/features/session/chat/slash/commandPages"
 import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"

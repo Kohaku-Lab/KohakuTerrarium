@@ -111,6 +111,13 @@ def service_of(state: Any, user: User | None) -> TerrariumService:
     return node_of(state, user).service
 
 
+def live_services(state: Any) -> list[TerrariumService]:
+    """The services that run now, without making one."""
+    if has_accounts(state):
+        return state.scopes.live_services()
+    return [] if _service is None else [_service]
+
+
 def get_service(
     conn_info: HTTPConnection,
     user: User | None = Depends(get_optional_user),
@@ -121,6 +128,17 @@ def get_service(
     """
     refuse_anonymous(conn_info, user)
     return service_of(conn_info.app.state, user)
+
+
+def get_node(
+    conn_info: HTTPConnection,
+    user: User | None = Depends(get_optional_user),
+) -> HostNode | None:
+    """The node behind :func:`get_service`; None when only a service was given."""
+    service = get_service(conn_info, user)
+    if has_accounts(conn_info.app.state):
+        return node_of(conn_info.app.state, user)
+    return _node if _node is not None and _node.service is service else None
 
 
 def get_command_authority(
@@ -180,6 +198,10 @@ def get_service_legacy() -> TerrariumService:
     return _service if _service is not None else shared_node().service
 
 
-def keep_prompts() -> None:
-    """Keep the group prompts of a server without accounts up to date from now on."""
-    get_service_legacy().engine._runtime_prompt.attach()
+async def open_shared() -> None:
+    """Have the creatures of a server without accounts run from now on."""
+    service = get_service_legacy()
+    if _node is not None and _node.service is service:
+        await _node.begin()
+    else:
+        service.engine._runtime_prompt.attach()

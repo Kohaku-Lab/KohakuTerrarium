@@ -6,8 +6,9 @@ layer adds lifecycle metadata and returns a ``Session`` handle.
 
 import asyncio
 import os
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.errors import SessionNotFoundError
 from kohakuterrarium.session.migrations import discover_versions
@@ -17,9 +18,11 @@ from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.node.sessions.handles import session_handle
+from kohakuterrarium.studio.node.sessions.here import job_here
 from kohakuterrarium.studio.persistence.running import running_session
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
-from kohakuterrarium.studio.sessions.handles import Session
+from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
@@ -27,18 +30,16 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_run_classes,
 )
-from kohakuterrarium.studio.sessions.lifecycle import (
-    _build_session_handle,
-    now_iso as _now_iso,
-)
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import progress_sink
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.multi_node.bridges import hear_again
-from kohakuterrarium.terrarium.multi_node.claims import ids_apart
+from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.record import resumed_on
 from kohakuterrarium.terrarium.multi_node.service import HOST_NODE
+from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.studio._runtime import as_engine
 
 logger = get_logger(__name__)
@@ -65,7 +66,6 @@ async def resume_session(
     before belongs to this computer from then on, under the same id. One that runs
     already, here or on a worker, stays as it is and is the answer.
     """
-    engine = as_engine(service)
     path = Path(path)
     # Reject missing paths before the resume layer can create an empty SQLite
     # file as a side effect of opening it.
@@ -74,19 +74,70 @@ async def resume_session(
     path = await asyncio.to_thread(resolve_resume_path, path)
     if (running := await running_session(service, path)) is not None:
         return running
-    classes = (
-        await asyncio.to_thread(_read_classes_or_empty, path) if restore_runs else {}
-    )
-    saved_id = normalize_session_stem(path)
     from_worker = await asyncio.to_thread(_is_of_worker, path)
-    options = {"closed_members": closed_members} if closed_members else {}
-    known = None
+    known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
+    resumed = await job_here(
+        service,
+        "sessions.resume",
+        path=str(path),
+        pwd_override=pwd_override,
+        workspace_overrides=workspace_overrides,
+        llm=llm,
+        restore_runs=restore_runs,
+        missing_images=missing_images,
+        image_repair_confirmation=image_repair_confirmation,
+        closed_members=list(closed_members),
+        from_worker=from_worker,
+        apart=ids_taken(service, resumes=normalize_session_stem(path)),
+    )
+    session = Session(**resumed)
     if from_worker:
-        options["graph_id"] = saved_id
-        known = await asyncio.to_thread(saved_event_ends, path)
-    with ids_apart(service, resumes=saved_id):
+        resumed_on(service, session.session_id, HOST_NODE, known)
+    await hear_again(service)
+    return session
+
+
+@node_op("sessions.resume", job=True)
+async def resume_on_node(
+    service: Any, *, progress: Callable[..., None], **request: Any
+) -> dict[str, Any]:
+    """The part of :func:`resume_session` for the engine, as a job."""
+
+    def report(phase: str, done: int | None, total: int | None) -> None:
+        progress(phase=phase, done=done, total=total)
+
+    with progress_sink(report):
+        return await _resume(service, **request)
+
+
+async def _resume(
+    service: Any,
+    *,
+    path: str,
+    pwd_override: str | None = None,
+    workspace_overrides: dict[str, str] | None = None,
+    llm: str | None = None,
+    restore_runs: bool = True,
+    missing_images: MissingImagesPolicy = "warn",
+    image_repair_confirmation: str | None = None,
+    closed_members: Collection[str] = (),
+    from_worker: bool = False,
+    apart: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Adopt a saved session; no id that it gives is one of ``apart``."""
+    engine = as_engine(service)
+    file = Path(path)
+    classes = (
+        await asyncio.to_thread(_read_classes_or_empty, file) if restore_runs else {}
+    )
+    options: dict[str, Any] = {}
+    if closed_members:
+        options["closed_members"] = closed_members
+    if from_worker:
+        options["graph_id"] = normalize_session_stem(file)
+    with engine._recipe_identities.apart_from(apart):
         sid = await engine.adopt_session(
-            path,
+            file,
             pwd=pwd_override,
             workspace_overrides=workspace_overrides,
             llm=llm,
@@ -101,7 +152,6 @@ async def resume_session(
     store = engine._session_stores.get(sid)
     if from_worker and store is not None:
         await store.run(_take_from_worker, store)
-        resumed_on(service, sid, HOST_NODE, known)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
@@ -111,7 +161,7 @@ async def resume_session(
         "pwd": meta.get("pwd", os.getcwd()),
         "created_at": _now_iso(),
         "has_root": kind == "terrarium" and _graph_has_recipe_root(engine, sid),
-        "resumed_from": str(path),
+        "resumed_from": str(file),
     }
     if store is not None:
         stores_for(service)[sid] = store
@@ -123,15 +173,14 @@ async def resume_session(
     _summary.track(engine)
     if classes:
         await apply_run_classes(engine, sid, classes, nudge=False)
-    await hear_again(service)
 
     logger.info(
         "Resumed session registered with studio",
         session_id=sid,
         kind=kind,
-        path=str(path),
+        path=path,
     )
-    return _build_session_handle(engine, sid, meta_for(service))
+    return session_handle(engine, sid).to_dict()
 
 
 def _is_of_worker(path: Path) -> bool:

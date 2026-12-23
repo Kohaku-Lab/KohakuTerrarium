@@ -37,6 +37,7 @@ Legend:
 | `kt config mcp list/add/delete` | Settings → **MCP servers** | ✅ |
 | `kt config mcp edit` | Settings → MCP servers → row **Edit** button → modal | ✅ |
 | `kt config spawn show/set` | Settings → **Creature runtime** → Room for spawned creatures | ✅ |
+| `kt config node show/set` | Settings → **Creature runtime** → Where creatures run | ✅ |
 | `kt config show / path` | Settings → **Storage** → file table | ✅ |
 | `kt config edit <name>` | Settings → Storage → **Edit** on a file row | ✅ |
 

@@ -2,10 +2,10 @@
 
 Runs once per app start as a background task, so startup never waits on it. Each
 live-session row maps to the node that hosted it: the only one, or that of an account.
-``KT_AUTO_RESUME=0`` (``kt serve --no-resume``) turns it off; on by default.
+A node process brings its sessions back itself; here it is only asked how that went.
 """
 
-import os
+import asyncio
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -17,17 +17,13 @@ from kohakuterrarium.api.auth.scopes import user_id_for_session_dir
 from kohakuterrarium.api.auth.db import connection
 from kohakuterrarium.api.auth.host_paths import user_paths
 from kohakuterrarium.api.auth.users import get_user_by_id
-from kohakuterrarium.api.routes.persistence.resume.limits import saved_folders
-from kohakuterrarium.studio.sessions.live import path_key
+from kohakuterrarium.laboratory.node.settings import runs_separate
+from kohakuterrarium.studio.node.sessions.here import ask_here
+from kohakuterrarium.studio.persistence.saved_folders import saved_folders
+from kohakuterrarium.studio.sessions.live import live_sessions, path_key
 from kohakuterrarium.studio.sessions.live.restore import restore_live_sessions
 
 logger = get_logger(__name__)
-
-_OFF = {"0", "false", "off", "no"}
-
-
-def auto_resume_enabled() -> bool:
-    return os.environ.get("KT_AUTO_RESUME", "1").strip().lower() not in _OFF
 
 
 def service_resolver(app: Any):
@@ -68,12 +64,36 @@ def folder_refusal(app: Any, session_dir: str, target: Path) -> str:
     return judged.message if any(judged.refusals) else ""
 
 
+async def _brought_back(app: Any) -> list[dict]:
+    """Start the node process of every session that ran, and wait for their answers."""
+    resolve = service_resolver(app)
+    services = {}
+    for row in await asyncio.to_thread(live_sessions().rows):
+        service = await asyncio.to_thread(resolve, row.get("session_dir") or "")
+        if service is not None:
+            services[id(service)] = service
+    answers = await asyncio.gather(
+        *(ask_here(service, "sessions.brought_back") for service in services.values()),
+        return_exceptions=True,
+    )
+    outcomes = []
+    for answer in answers:
+        if isinstance(answer, BaseException):
+            logger.error("a node did not bring its sessions back", error=str(answer))
+        else:
+            outcomes += answer
+    return outcomes
+
+
 async def restore_on_boot(app: Any) -> list[dict]:
     """Restore every live-session row an earlier boot left; outcomes go on ``app.state``."""
     try:
-        outcomes = await restore_live_sessions(
-            service_resolver(app), partial(folder_refusal, app)
-        )
+        if runs_separate():
+            outcomes = await _brought_back(app)
+        else:
+            outcomes = await restore_live_sessions(
+                service_resolver(app), partial(folder_refusal, app)
+            )
     except Exception:  # noqa: BLE001 - boot restore must never take the server down
         logger.exception("boot session restore failed")
         outcomes = []

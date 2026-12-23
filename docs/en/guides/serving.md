@@ -127,6 +127,18 @@ Records contain file names, line numbers, function names, thread names and durat
 
 `KT_LOOP_STALL_MS` sets the threshold (`0` turns the watch off) and `KT_LOOP_STALL_LOG_SECONDS` the shortest time between records. The watch uses about 0.2% of one CPU core.
 
+## Creatures in a process of their own
+
+With [`node.process: separate`](../reference/configuration.md#node-process-nodejson) the server only answers pages, and the creatures of each account run in a process beside it:
+
+- **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
+- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message).
+- **It ends three times in a row while the same session works.** That session stays closed until you open it; the others come back.
+- **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
+- **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
+
+`~/.kohakuterrarium/logs/kt.log` has the exit code of a process that ended.
+
 ## Troubleshooting
 
 - **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.

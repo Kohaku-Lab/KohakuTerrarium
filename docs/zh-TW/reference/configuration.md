@@ -476,6 +476,26 @@ spawn:
 
 ---
 
+## 節點程序 (`node.json`)
+
+伺服器（`kt web`、`kt serve`、`kt app`）可以在自己的程序裡執行生物，也可以另開一個程序。
+在設定（生物執行 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
+或在 `~/.kohakuterrarium/node.json` 裡選擇：
+
+```json
+{ "process": "separate" }
+```
+
+- `same`（預設）：一個程序做所有事。
+- `separate`：生物卡住自己的程序時頁面仍然有反應；那個程序結束時，KT 會重新啟動它並開啟
+  它的工作階段。每個帳號一個程序，各約 115 MB。
+
+伺服器在啟動時讀取；環境變數 `KT_NODE_PROCESS` 優先於檔案。Android 上一切都在同一個程序裡。
+`kt run` 不使用它。程序結束時會發生什麼，見
+[Serving](../guides/serving.md#讓生物在自己的程序裡執行)。
+
+---
+
 ## 生態瓶設定 (`terrarium.yaml`)
 
 由 `kohakuterrarium.terrarium.config.load_terrarium_config` 載入。

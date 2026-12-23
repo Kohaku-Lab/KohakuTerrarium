@@ -9,6 +9,7 @@ from kohakuterrarium.studio.node.sessions import recipe as recipe_merge
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.registry import meta_for
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.recipe.identity import RecipeIdentityReservations
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
 from kohakuterrarium.utils.ordered_set import OrderedSet
 from tests.helpers.node_link import remote_service
@@ -56,6 +57,7 @@ class _FakeEngine:
         }
         self.fail_start = fail_start
         self.calls = []
+        self._recipe_identities = RecipeIdentityReservations()
 
     def list_graphs(self):
         return [self.graph]
