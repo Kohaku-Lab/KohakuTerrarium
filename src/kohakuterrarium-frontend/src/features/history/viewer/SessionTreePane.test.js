@@ -15,11 +15,12 @@ it("opens the session it came from, and one that came from it, as a tab of their
     nodes: [
       { id: "before", is_parent_stub: true },
       { id: "here", is_focus: true },
-      { id: "after", is_child_stub: true },
+      { id: "after", is_child_stub: true, fork_point: 9, fork_turn: 2 },
     ],
   }
   const open = vi.spyOn(useTabsStore(), "openTab").mockReturnValue()
   const [parent, child] = mount(SessionTreePane).findAll("button")
+  expect(child.text()).toContain("at turn 2")
   await parent.trigger("click")
   await child.trigger("click")
   expect(open.mock.calls.map(([tab]) => [tab.kind, tab.id, tab.name])).toEqual([

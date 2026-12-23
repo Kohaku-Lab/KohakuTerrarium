@@ -3,8 +3,11 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it } from "vitest"
+import { nextTick } from "vue"
 
+import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import FindTab from "@/features/history/viewer/tabs/FindTab.vue"
+import OverviewTab from "@/features/history/viewer/tabs/OverviewTab.vue"
 import TraceFilters from "@/features/history/viewer/trace/TraceFilters.vue"
 import { loadLocale } from "@/platform/i18n/locales"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -38,4 +41,17 @@ it("names the types of events in the language of the page", async () => {
     expect(page.text()).toContain("Sub-Agent")
     expect(page.text()).not.toContain("sessionViewer.")
   }
+})
+
+it("says the turn a session was forked at, where the file knows it", async () => {
+  const detail = useSessionDetailStore()
+  const global = { stubs: { SessionIdentityCard: true } }
+  const fork = { parent_session_id: "before", fork_point: 9 }
+  detail.summary = { lineage: { fork: { ...fork, fork_turn: 2 } }, totals: { turns: 3 } }
+  const page = mount(OverviewTab, { global })
+  expect(page.text()).toContain("Forked from before at turn 2")
+  detail.summary = { lineage: { fork }, totals: { turns: 3 } }
+  await nextTick()
+  expect(page.text()).toContain("Forked from before")
+  expect(page.text()).not.toMatch(/at turn/)
 })
