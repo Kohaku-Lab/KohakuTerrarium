@@ -73,7 +73,7 @@ export default {
   "sessions.noSaved": "保存済みセッションはありません",
   "sessions.noSavedHint":
     "KT はセッションを自動で保存します。「新しいセッション」から始められます。",
-  "sessions.searchPlaceholder": "名前、設定、クリーチャー、プレビュー内容でセッションを検索...",
+  "sessions.searchPlaceholder": "タイトル、要約、フォルダー、クリーチャー、発言",
   "sessions.noMatch": '"{query}" に一致するセッションはありません',
   "sessions.agentCount": ({ count }) => `${count} 体のクリーチャー`,
   "sessions.resuming": "再開中...",

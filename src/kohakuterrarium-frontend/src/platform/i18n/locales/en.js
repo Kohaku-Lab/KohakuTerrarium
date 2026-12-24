@@ -101,7 +101,7 @@ export default {
   "sessions.failedTitle": "Failed to load sessions",
   "sessions.noSaved": "No saved sessions",
   "sessions.noSavedHint": "KT saves every session by itself. Start one with “New session”.",
-  "sessions.searchPlaceholder": "Search sessions by name, config, creatures, preview...",
+  "sessions.searchPlaceholder": "Title, summary, folder, creatures and what was said",
   "sessions.noMatch": 'No sessions match "{query}"',
   "sessions.agentCount": ({ count }) => `${count} creature${count === 1 ? "" : "s"}`,
   "sessions.resuming": "Resuming...",

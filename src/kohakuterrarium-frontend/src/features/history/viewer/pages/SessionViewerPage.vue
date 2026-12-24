@@ -69,6 +69,7 @@ import { SAVED_SESSION_TITLE, useSavedSessionTitle } from "@/features/shell/stor
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { openPlace } from "@/features/shell/places/places"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { dateText } from "@/platform/time/dateText"
 import { machineName } from "@/features/cluster/machineName"
@@ -169,6 +170,11 @@ const tabs = computed(() => {
   return base
 })
 
+const openTabs = useTabsStore()
+/** What the page was opened to look for in the session; the search tab takes it. */
+const lookFor = computed(() => (props.live ? "" : openTabs.byId[`session:${sessionName.value}`]?.search || ""))
+watch(lookFor, (words) => words && detail.setTab("find"))
+
 // Bumped on every probe so a slow response for a previously-selected
 // session cannot commit to the shared ``hasDrives`` after the user has
 // switched tabs (mirrors the chat store's request-generation idiom).
@@ -208,7 +214,8 @@ watch(
     if (!name) return
     detail.live = live
     // On a touch screen a session opens at what was said.
-    const tab = touch.value && !detail.name ? "conv" : detail.activeTab
+    const first = touch.value && !detail.name ? "conv" : detail.activeTab
+    const tab = lookFor.value ? "find" : first
     detail.load(name, { tab })
     probeDrives(name)
   },

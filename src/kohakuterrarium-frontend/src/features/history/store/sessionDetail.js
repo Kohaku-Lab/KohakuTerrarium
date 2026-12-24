@@ -18,7 +18,7 @@ import { getCurrentInstance } from "vue"
 
 import { injectScope, disposeScopeStore, registerScopeDisposer } from "@/platform/scope/useScope"
 import { sessionAPI } from "@/platform/api/api"
-import { sessionStatus } from "@/features/history/list/historyRows"
+import { originNode, sessionStatus } from "@/features/history/list/historyRows"
 import { useSessionRenameStore } from "@/features/shell/store/sessionRename"
 
 const VALID_TABS = new Set(["overview", "trace", "conv", "cost", "find", "diff", "drives"])
@@ -59,6 +59,8 @@ const _sessionDetailOptions = {
     parts: [],
     /** How the list says it stands: `running`, `away`, … or "" (see `sessionStatus`). */
     standing: "",
+    /** The machine it last ran on, "" for this computer. */
+    origin: "",
     viewerAgents: [],
     unfilteredSummary: null,
     tree: null,
@@ -193,6 +195,7 @@ const _sessionDetailOptions = {
         this.targets = []
         this.parts = []
         this.standing = ""
+        this.origin = ""
         this.viewerAgents = []
         this.tree = null
         this.summary = null
@@ -222,6 +225,7 @@ const _sessionDetailOptions = {
         this.targets = data.targets || []
         this.parts = data.parts || []
         this.standing = sessionStatus(data)
+        this.origin = originNode(data.meta)
         this.viewerAgents = agentNames(data.viewer_agents || [])
         this.metaStatus = "success"
       } catch (err) {
