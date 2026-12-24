@@ -132,6 +132,15 @@ class CanvasTool(BaseTool):
             frozenset() if self.always_offered else frozenset({RENDERER})
         )
 
+    def configure(self, given: dict[str, Any]) -> None:
+        """Work with the options in ``given`` instead of those of before."""
+        before, self._given = self._given, dict(given)
+        try:
+            self._apply()
+        except ValueError:
+            self._given = before
+            raise
+
     def join(self, other: "CanvasTool") -> None:
         """Also stand for ``other``: its options where this tool has none of its own."""
         self.always_offered = self.always_offered or other.always_offered

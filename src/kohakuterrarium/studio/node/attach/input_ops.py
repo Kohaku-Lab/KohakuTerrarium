@@ -18,6 +18,7 @@ from kohakuterrarium.terrarium.creature.kept_inputs import (
 )
 from kohakuterrarium.terrarium.creature.typed_input import typed_text
 from kohakuterrarium.terrarium.graph.identity import creature_name_aliases
+from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -81,11 +82,12 @@ def _with_pictures(content: Any, session_path: str) -> Any:
 
 
 async def _give_back(
-    kept: KeptInput, content: Any, store: Any, ack: dict[str, Any], queue: asyncio.Queue
+    kept: KeptInput, content: Any, agent: Any, ack: dict[str, Any], queue: asyncio.Queue
 ) -> None:
     """Answer with what the withdrawn input said, then forget it and its pictures."""
-    path = getattr(store, "path", "")
-    given = await asyncio.to_thread(_with_pictures, content, path)
+    path = getattr(getattr(agent, "session_store", None), "path", "")
+    with under(limits_of(agent)):
+        given = await asyncio.to_thread(_with_pictures, content, path)
     queue.put_nowait({**ack, "content": given})
     await kept.withdraw()
 
@@ -144,8 +146,7 @@ def _handle_pending_op(
     if msg_type == "input_cancel" and committed:
         kept = KeptInput(target, event_id)
         if content is not None:
-            store = getattr(target.agent, "session_store", None)
-            run_detached(_give_back(kept, content, store, ack, queue))
+            run_detached(_give_back(kept, content, target.agent, ack, queue))
             return
         run_detached(kept.withdraw())
     queue.put_nowait(ack)

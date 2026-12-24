@@ -10,7 +10,12 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.llm.openai import reshape
+from kohakuterrarium.llm.openai.text_calls import with_calls_in_text
 from kohakuterrarium.llm.recovery.errors import complaint_of, told_room
+from kohakuterrarium.llm.recovery.refusal import NO_TOOLS
+
+# It takes no tools: they are told, called and answered in the text.
+CALLS_IN_TEXT = "calls_in_text"
 
 # Fields that KT adds and a request can do without.
 _OPTIONAL = ("prompt_cache_key", "stream_options", "temperature")
@@ -98,6 +103,9 @@ class Manners:
         if "completion_tokens" in self.traits and "max_tokens" in shaped:
             limit = shaped.pop("max_tokens")
             shaped["max_completion_tokens"] = limit
+        if CALLS_IN_TEXT in self.traits:
+            tools = shaped.pop("tools", None) or []
+            shaped["messages"] = with_calls_in_text(shaped["messages"], tools)
         for trait, change in _CHANGES:
             if trait in self.traits:
                 shaped["messages"] = change(shaped["messages"])
@@ -166,6 +174,8 @@ class Manners:
             found.add("images_apart")
         if not request.get("stream") and _STREAM_ONLY.search(said):
             found.add("stream_only")
+        if request.get("tools") and _has(said, NO_TOOLS):
+            found.add(CALLS_IN_TEXT)
         found -= self.traits
         self.traits |= found
         return sorted(found)
@@ -183,4 +193,4 @@ def _has(said: str, words: tuple[str, ...]) -> bool:
     return any(word in said for word in words)
 
 
-__all__ = ["Manners", "manners_of"]
+__all__ = ["CALLS_IN_TEXT", "Manners", "manners_of"]

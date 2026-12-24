@@ -111,6 +111,8 @@ import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
 const RECONNECT_MS = 500
+// Why a connection is over while the server speaks on others.
+const SERVER_ANSWERS = "server answers"
 // Why the server ends a chat connection whose session got or lost a part on another machine.
 const TEAM_CHANGED = "team changed"
 // A connection that stayed open this long, or brought a frame, works.
@@ -2575,7 +2577,7 @@ const _chatStoreOptions = {
      * creature — before this map existed, every display surface read
      * the global object, so switching to another creature's tab kept
      * showing the primary's model.
-     * @type {Object<string, {model: string, llmName: string, configName: string, configRef: string, maxContext: number, contextWindow: number | null, compactThreshold: number}>}
+     * @type {Object<string, {model: string, llmName: string, configName: string, configRef: string, maxContext: number, contextWindow: number | null, compactThreshold: number, given: object | null}>}
      */
     modelByTab: {},
     /** Per-creature backend capability flags, keyed by tab/source
@@ -3598,7 +3600,7 @@ const _chatStoreOptions = {
           lost: (doubted) => {
             if (!autoReconnect || ws !== this._ws) return
             if (doubted) doubtServer({ now: true })
-            ws.onclose()
+            ws.onclose(doubted ? undefined : { reason: SERVER_ANSWERS })
           },
         }),
       )
@@ -3630,7 +3632,8 @@ const _chatStoreOptions = {
         }
         // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
         if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
-        const delay = event?.reason === TEAM_CHANGED ? 0 : this._reconnectDelay
+        const atOnce = [TEAM_CHANGED, SERVER_ANSWERS].includes(event?.reason)
+        const delay = atOnce ? 0 : this._reconnectDelay
         this._reconnectDelay = Math.min(this._reconnectDelay * 2, 10000)
         const again = () => {
           this._cancelReconnect()
@@ -4588,6 +4591,7 @@ const _chatStoreOptions = {
         if (data.context_window !== undefined) info.contextWindow = data.context_window
         if (data.compact_threshold != null) info.compactThreshold = data.compact_threshold
         if (data.max_context != null) info.contextLimit = data.context_limit || data.max_context
+        if (data.given) info.given = data.given
         const tab = source || data.agent_name || ""
         if (tab && data.branch_view) this._adoptAuthoritativeBranchView(tab, data.branch_view)
         if (tab && data.token_usage)

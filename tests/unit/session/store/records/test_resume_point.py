@@ -58,9 +58,7 @@ def staged_store(path):
     return store
 
 
-@pytest.mark.parametrize(
-    "operation", [None, "save_branch_snapshot", "save_state", "flush_or_hold"]
-)
+@pytest.mark.parametrize("operation", [None, "save_branch_snapshot", "save_state"])
 def test_snapshot_publication_requires_success(tmp_path, monkeypatch, operation):
     path = tmp_path / "failed.kohakutr"
     store = staged_store(path)

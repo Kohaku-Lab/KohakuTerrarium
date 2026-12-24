@@ -1,8 +1,10 @@
 /**
  * When a figure plays which loop. A run begins with the strong loop, goes on
- * with the quiet one and shows the strong one now and then; an idle creature
- * stands still for long and moves once; one that waits calls at once and each time later;
- * one that sleeps goes on slowly. An idle one that is greeted moves soon.
+ * with the quiet one and shows the strong one now and then. In the quiet one the
+ * hands go on and rest, and the little event of the loop happens only sometimes.
+ * An idle creature stands still for long and moves once; one that waits calls at
+ * once and each time later; one that sleeps goes on slowly. An idle one that is
+ * greeted moves soon. A loop of one picture does not move and needs no place.
  *
  * `at(now)` gives `{action, frame}`, or null for the still picture; `next(now)` when that may change.
  */
@@ -11,6 +13,10 @@ const SECOND = 1000
 const STRONG_AGAIN = [20 * SECOND, 40 * SECOND]
 // A look without a quiet loop shows the strong one more often.
 const STRONG_ALONE = [2 * SECOND, 5 * SECOND]
+// How often the event of the quiet loop happens, and how long her hands may rest.
+const EVENT_AGAIN = [8 * SECOND, 18 * SECOND]
+const HANDS_REST = [0.8 * SECOND, 3 * SECOND]
+const RESTS = 0.35
 const IDLE_REST = [15 * SECOND, 40 * SECOND]
 const CALL_AGAIN = 20 * SECOND
 const SLEEP_SPEED = 0.7
@@ -28,7 +34,8 @@ const TURN = SECOND
 const LATER = 30 * SECOND
 
 /**
- * `loops` by name as `{ms: [...]}`; `ready(name)` says whether its picture is
+ * `loops` by name as `{ms: [...]}`, with `again: [last, first]` when after the frame `last`
+ * the hands may go on with `first`; `ready(name)` says whether its picture is
  * here; `may(name, greeted)` asks for a place among those that move at once and
  * `done()` gives it back; `greets` are the loops that answer a greeting.
  */
@@ -43,9 +50,7 @@ export function createTempo(
   } = {},
 ) {
   const between = ([from, to]) => from + random() * (to - from)
-  const lasts = Object.fromEntries(
-    Object.entries(loops).map(([name, { ms }]) => [name, ms.reduce((a, b) => a + b, 0)]),
-  )
+  const length = (steps) => steps.reduce((sum, [, ms]) => sum + ms, 0)
   let situation = ""
   let playing = null
   let rest = 0
@@ -56,6 +61,30 @@ export function createTempo(
   let answer = null
   let last = ""
   let refused = false
+  let event = 0
+  // Whether her hands stand at the frame from where they may go on.
+  let working = false
+  let rested = false
+
+  /** The frames of the loop `name` from now on, as `[frame, ms]`. */
+  function stepsOf(name, now) {
+    const { ms, again } = loops[name]
+    const part = (from, to) => ms.slice(from, to).map((lasting, at) => [from + at, lasting])
+    if (name !== "work" || !again || answer) return part(0, ms.length)
+    const [end, first] = again
+    const back = () => part(0, end + 1)
+    if (!working) {
+      event = now + between(EVENT_AGAIN)
+      return back()
+    }
+    if (now >= event) {
+      event = now + between(EVENT_AGAIN)
+      return [...part(end + 1, ms.length), ...back()]
+    }
+    rested = !rested && random() < RESTS
+    if (rested) return [[end, between(HANDS_REST)]]
+    return first > end ? [...part(first, ms.length), ...back()] : part(first, end + 1)
+  }
 
   /** The loop to begin at `now`, "" for none. */
   function pick(now) {
@@ -71,11 +100,20 @@ export function createTempo(
   }
 
   function begin(name, now) {
-    playing = { name, from: now, speed: name === "sleep" ? SLEEP_SPEED : 1, greets: !!answer }
+    const steps = stepsOf(name, now)
+    working = name === "work" && !answer
+    playing = {
+      name,
+      steps,
+      lasts: length(steps),
+      from: now,
+      speed: name === "sleep" ? SLEEP_SPEED : 1,
+      greets: !!answer,
+    }
     answer = null
     last = name
     if (name === "busy")
-      strong = now + (loops.work ? between(STRONG_AGAIN) : lasts.busy + between(STRONG_ALONE))
+      strong = now + (loops.work ? between(STRONG_AGAIN) : playing.lasts + between(STRONG_ALONE))
   }
 
   function ended(now) {
@@ -110,39 +148,43 @@ export function createTempo(
       strong = calls = 0
       rest = next === "idle" ? now + between(IDLE_REST) : 0
       if (playing && !fits()) {
-        const left = lasts[playing.name] - (now - playing.from) * playing.speed
+        const left = playing.lasts - (now - playing.from) * playing.speed
         if (left > SOON || next === "wait") playing = null
+        working = false
       }
     },
 
     at(now) {
       if (playing) {
         const through = (now - playing.from) * playing.speed
-        if (through < lasts[playing.name]) {
-          const { ms } = loops[playing.name]
-          let frame = 0
-          for (let sum = ms[0]; sum <= through; sum += ms[++frame]);
-          return { action: playing.name, frame }
+        if (through < playing.lasts) {
+          const { name, steps } = playing
+          let at = 0
+          for (let sum = steps[0][1]; sum <= through; sum += steps[++at][1]);
+          return { action: name, frame: steps[at][0] }
         }
         // After a hidden time the clock has run on; what was missed is not made up for.
         ended(now)
       }
       const name = pick(now)
-      if (!name) done()
-      refused = !!name && !may(name, !!answer)
-      if (!name || refused) return null
+      const moves = !!name && loops[name].ms.length > 1
+      if (!moves) done()
+      refused = moves && !may(name, !!answer)
+      if (!name || refused) {
+        working = false
+        return null
+      }
       begin(name, now)
-      return { action: name, frame: 0 }
+      return { action: name, frame: playing.steps[0][0] }
     },
 
     /** When `at` may give something else after `now`, as long as nobody greets or wants anything. */
     next(now) {
       const pause = quiet && now < quiet + PAUSE ? quiet + PAUSE : Infinity
       if (playing) {
-        const { ms } = loops[playing.name]
         const through = (now - playing.from) * playing.speed
         let sum = 0
-        for (const lasting of ms) if (sum <= through) sum += lasting
+        for (const [, lasting] of playing.steps) if (sum <= through) sum += lasting
         return Math.min(pause, playing.from + sum / playing.speed)
       }
       if (refused) return Math.min(pause, (Math.floor(now / TURN) + 1) * TURN)

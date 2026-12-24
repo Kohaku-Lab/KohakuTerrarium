@@ -17,6 +17,7 @@ httpx = deferred_module("httpx")
 WAIT_S, CONNECT_S = 60.0, 20.0
 # Seconds before each new try of a file that may be continued.
 PAUSES = (1.0, 2.0, 5.0, 10.0, 20.0)
+_LEADS_OUT = "the archive has a link that leads out: {}"
 # Called with the bytes that are there.
 Progress = Callable[[int], None]
 
@@ -131,24 +132,35 @@ def _size_of(file: Path) -> int:
 
 
 def unpack(archive: Path, folder: Path) -> None:
-    """Unpack ``archive`` into ``folder`` with the rights and links it holds (blocking)."""
+    """Unpack ``archive`` into ``folder`` with the rights and links it holds (blocking).
+
+    The links come last, so that nothing is written through them; none leads out.
+    """
     folder.mkdir(parents=True, exist_ok=True)
     root = folder.resolve()
+    links = {}
     with zipfile.ZipFile(archive) as packed:
         for entry in packed.infolist():
             mode = entry.external_attr >> 16
             if stat.S_ISLNK(mode):
-                _link(root, entry.filename, packed.read(entry).decode("utf-8"))
+                links[entry.filename] = packed.read(entry).decode("utf-8")
                 continue
             written = Path(packed.extract(entry, folder))
             if mode and os.name != "nt" and written.is_file():
                 written.chmod(mode & 0o777)
+    for name, target in links.items():
+        _link(root, name, target)
+    # A link may lead out only by way of one that was made after it.
+    for name in links:
+        if not (root / name).resolve().is_relative_to(root):
+            raise FetchError(_LEADS_OUT.format(name))
 
 
 def _link(root: Path, name: str, target: str) -> None:
     place = root / name
-    if root not in (place.parent / target).resolve().parents:
-        raise FetchError(f"the archive has a link that leads out: {name}")
+    inside = place.parent.resolve().is_relative_to(root)
+    if not inside or root not in (place.parent / target).resolve().parents:
+        raise FetchError(_LEADS_OUT.format(name))
     place.parent.mkdir(parents=True, exist_ok=True)
     place.unlink(missing_ok=True)
     try:

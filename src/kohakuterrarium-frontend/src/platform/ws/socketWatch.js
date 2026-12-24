@@ -7,12 +7,20 @@
 
 import { effectScope, watch } from "vue"
 
-import { heardServer, linkChecks, serverSilent } from "@/platform/ws/serverSilent"
+import {
+  heardServer,
+  linkChecks,
+  newerAnswers,
+  serverSilent,
+  wayDied,
+} from "@/platform/ws/serverSilent"
 
 const PING = JSON.stringify({ type: "ping" })
 /** After something was sent, its answer comes before this. */
 export const ANSWER_MS = 2000
 export const PONG_MS = 4000
+/** What is left for it once a newer connection has been answered. */
+export const OVERTAKEN_MS = 1000
 /** One that never spoke may belong to a server that is still busy with opening it. */
 export const FIRST_WORD_MS = 30000
 /** While something is expected, this much silence is looked into. */
@@ -58,6 +66,18 @@ export function watchSocket(socket, { lost, busy }) {
     )
   }
 
+  /** The server answers elsewhere: this one is late, or its way is gone. */
+  function overtaken() {
+    if (!pong || !heardAt) return
+    clearTimeout(pong)
+    pong = setTimeout(() => {
+      pong = null
+      if (!seen()) return
+      wayDied()
+      end(false)
+    }, OVERTAKEN_MS)
+  }
+
   function review() {
     const late = Date.now() - since >= OPENING_MS
     if (socket.readyState === CONNECTING) late && seen() && end(true)
@@ -87,6 +107,7 @@ export function watchSocket(socket, { lost, busy }) {
   }, BUSY_MS)
   scope.run(() => {
     watch(linkChecks, review)
+    watch(newerAnswers, overtaken)
     // One that outlived a silence of the server may be dead without telling.
     watch(serverSilent, (silent) => silent || end(false))
   })

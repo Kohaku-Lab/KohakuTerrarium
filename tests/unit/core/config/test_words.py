@@ -7,7 +7,10 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium
+from kohakuterrarium.bootstrap.tools import removed_tools
+from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.web.missing import DEEPSEEK_KEY
+from kohakuterrarium.core.config.types import AgentConfig, ToolConfigItem
 from kohakuterrarium.core.config.words import (
     LANGUAGES,
     PIECES,
@@ -15,7 +18,9 @@ from kohakuterrarium.core.config.words import (
     in_all_languages,
     translated,
 )
+from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.utils.config_dir import speaks_from
+from kohakuterrarium.utils.tool_names import REMOVED_TOOLS
 
 SOURCE = Path(kohakuterrarium.__file__).parent
 # Where a config file is read and what it names is built.
@@ -68,6 +73,17 @@ def test_no_sentence_about_a_config_is_only_in_english(file):
     assert [
         one for one in said if one and " " in one and not in_all_languages(one)
     ] == []
+
+
+@pytest.mark.parametrize("others", [[], ["ask"]])
+def test_a_tool_that_is_gone_is_told_in_every_language(others):
+    named = [ToolConfigItem(name=name) for name in REMOVED_TOOLS]
+    registry = Registry()
+    for name in others:
+        registry.register_tool(get_builtin_tool(name))
+    said = removed_tools(AgentConfig(name="old", tools=named), registry)
+    assert len(said) == len(REMOVED_TOOLS)
+    assert all(len(in_all_languages(one)) == len(LANGUAGES) for one in said), said
 
 
 def test_what_nobody_translated_stays_as_it_is():

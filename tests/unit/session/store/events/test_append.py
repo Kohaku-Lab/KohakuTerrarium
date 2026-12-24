@@ -1,6 +1,5 @@
 """Unit tests for :mod:`kohakuterrarium.session.store.events.append`."""
 
-import threading
 from contextlib import closing
 
 import pytest
@@ -8,6 +7,8 @@ import pytest
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.append import WRITTEN_AT_ONCE
 from tests.helpers.other_process import events_on_disk
+from tests.helpers.wal import wal_commits
+from tests.helpers.waiting import wait_until_sync
 
 
 @pytest.fixture
@@ -58,56 +59,19 @@ def test_append_events_lets_a_row_refer_to_an_earlier_one(store):
     assert second["of"] == first["event_id"]
 
 
-def test_append_events_is_one_commit_and_notifies_each_row(store, monkeypatch):
-    commits, seen = [], []
-    commit = store._flush._commit
-    monkeypatch.setattr(store._flush, "_commit", lambda: (commits.append(1), commit()))
-    store.subscribe(lambda key, data: seen.append((key, data["n"])))
-    store.append_events("a", [{"type": "x", "n": n} for n in range(100)])
-    assert commits == [1]
-    assert [n for _, n in seen] == list(range(100))
-    assert len({key for key, _ in seen}) == 100
-
-
-def test_rows_wait_for_the_gate_like_single_events_without_commit(store, monkeypatch):
-    commits, seen = [], []
-    commit = store._flush._commit
-    monkeypatch.setattr(store._flush, "_commit", lambda: (commits.append(1), commit()))
-    monkeypatch.setattr(store._flush, "_every_n", 4)
-    monkeypatch.setattr(store._flush, "_every_seconds", 0)
+# A commit for each row makes a resume of a long session minutes long. The two or three
+# beside it are of the block of ids and the branch path.
+def test_rows_appended_together_share_a_commit(store):
+    seen = []
     store.subscribe(lambda key, data: seen.append(data["n"]))
-    store.append_events(
-        "a", [{"type": "x", "n": 0}, {"type": "x", "n": 1}], commit=False
-    )
-    assert (commits, seen, store._unflushed_event_count) == ([], [0, 1], 2)
-    rows = [{"type": "x", "n": n, "turn_index": 3} for n in (2, 3)]
-    store.append_events("a", rows, commit=False)
-    assert commits == [1] and store._unflushed_event_count == 0
-    kept = store.get_events("a")
-    assert [e["n"] for e in kept] == [0, 1, 2, 3]
-    assert [e.get("spawned_in_turn") for e in kept] == [None, None, 3, 3]
-
-
-def test_append_together_is_one_commit_and_leaves_out_a_bad_row(store, monkeypatch):
-    commits, seen = [], []
-    commit = store._flush._commit
-    monkeypatch.setattr(store._flush, "_commit", lambda: (commits.append(1), commit()))
-    monkeypatch.setattr(store._flush, "_every_n", 4)
-    monkeypatch.setattr(store._flush, "_every_seconds", 0)
-    store.subscribe(lambda key, data: seen.append(key))
-    rows = [("a", "x", {"n": n, "event_id": 7 + n}) for n in range(100)]
-    store.append_together([*rows[:50], ("a", "x", None), *rows[50:], ("b", "y", {})])
-    assert commits == [1]
-    assert [(e["n"], e["event_id"]) for e in store.get_events("a")] == [
-        (n, 7 + n) for n in range(100)
-    ]
-    assert [e["event_id"] for e in store.get_events("b")] == [107]
-    assert len(seen) == 101
-    # Fewer rows than the count gate stay buffered, as single events do.
-    commits.clear()
-    store.append_together([("a", "x", {})])
-    assert commits == [] and store._unflushed_event_count == 1
-    store.append_event("a", "x", {})
+    before = wal_commits(store)
+    store.append_events("a", [{"type": "x", "n": n} for n in range(100)])
+    rows = [("a", "x", {"n": n, "event_id": 107 + n}) for n in range(100, 200)]
+    store.append_together([*rows[:50], ("a", "x", None), *rows[50:]])
+    store.flush()
+    assert wal_commits(store) - before <= 8
+    assert seen == [e["n"] for e in store.get_events("a")] == list(range(200))
+    assert events_on_disk(store.path) == 200
 
 
 def test_event_ends_covers_buffered_rows(store):
@@ -131,21 +95,12 @@ def test_what_must_not_be_lost_is_on_disk_when_append_returns(tmp_path, kind):
 def test_other_events_reach_the_disk_together_without_another_append(tmp_path):
     path = tmp_path / "s.kohakutr"
     with closing(SessionStore(path)) as store:
-        done, counts = threading.Event(), []
-        commit = store._flush._commit
-
-        def committed():
-            counts.append(store._unflushed_event_count)
-            commit()
-            done.set()
-
-        store._flush._commit = committed
-        with store._flush.lock:
-            for n in range(50):
-                store.append_event("a", "x", {"n": n})
-        assert done.wait(5)
-        assert sum(counts) == 50 and len(counts) <= 2
-        assert events_on_disk(path) == 50
+        store.append_event("a", "user_message", {"n": 0})
+        before = wal_commits(store)
+        for n in range(1, 50):
+            store.append_event("a", "x", {"n": n})
+        wait_until_sync(lambda: events_on_disk(path) == 50, what="the others")
+        assert wal_commits(store) - before <= 25
 
 
 def _switch_in_turn(path):

@@ -181,6 +181,26 @@ function setupPearlStore(scope, alone = null) {
         select("")
     }
 
+    /** Keep everything of the creature `from`, which is called `to` now. */
+    function renameCreature(from, to) {
+      const moved = (key) => {
+        if (key === draftKey(from)) return draftKey(to)
+        const pearl = key.startsWith("pearl:") && parsePearlKey(key)
+        return pearl?.creature === from ? pearlKey(to, pearl.pearlId) : key
+      }
+      requests.set(from, (requests.get(from) || 0) + 1)
+      const { [from]: list, ...others } = lists.value
+      if (list) lists.value = { ...others, [to]: list }
+      hidden.value = new Set([...hidden.value].map(moved))
+      for (const [key, draft] of Object.entries(drafts.value)) {
+        if (moved(key) === key) continue
+        setDraft(moved(key), draft)
+        setDraft(key, null)
+      }
+      if (moved(activeKey.value) !== activeKey.value)
+        select(moved(activeKey.value), activeVersion.value)
+    }
+
     /** Forget creatures that left the session. */
     function keepOnly(names) {
       const kept = Object.entries(lists.value).filter(([name]) => names.includes(name))
@@ -323,6 +343,7 @@ function setupPearlStore(scope, alone = null) {
       load,
       loadSession,
       forget,
+      renameCreature,
       keepOnly,
       select,
       setOpen,

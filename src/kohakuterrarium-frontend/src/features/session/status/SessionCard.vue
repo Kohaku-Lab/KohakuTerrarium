@@ -25,7 +25,7 @@
 </template>
 
 <script setup>
-import { computed, onActivated, onBeforeUnmount, onDeactivated, ref } from "vue"
+import { computed, ref } from "vue"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { savedSessionName } from "@/features/session/model/savedSession"
@@ -33,6 +33,7 @@ import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { formatUptime } from "@/design/format/usage"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { createVisibilityInterval } from "@/platform/time/useVisibilityInterval"
+import { useWhileShown } from "@/platform/time/useWhileShown"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -47,14 +48,20 @@ const now = ref(Date.now())
 const ticker = createVisibilityInterval(() => {
   now.value = Date.now()
 }, 30_000)
-onActivated(() => {
-  now.value = Date.now()
-  ticker.start()
-})
-onDeactivated(() => ticker.stop())
-onBeforeUnmount(() => ticker.stop())
+useWhileShown(
+  () => {
+    now.value = Date.now()
+    ticker.start()
+  },
+  () => ticker.stop(),
+)
 
-const uptime = computed(() => (instance.value?.status === "away" ? "—" : formatUptime(instance.value?.created_at, now.value)))
+/** Since when a creature of it has been running, counted from its last start. */
+const startedAt = computed(() => {
+  const starts = (instance.value?.creatures || []).map((one) => Date.parse(one.running_since || "")).filter(Number.isFinite)
+  return starts.length ? Math.min(...starts) : null
+})
+const uptime = computed(() => (instance.value?.status === "away" ? "—" : formatUptime(startedAt.value, now.value)))
 const homeNode = computed(() => chat.sessionInfo?.homeNode || instance.value?.home_node || "_host")
 const model = computed(() => chat.sessionInfo?.llmName || chat.sessionInfo?.model || instance.value?.llm_name || instance.value?.model || "")
 const provider = computed(() => {

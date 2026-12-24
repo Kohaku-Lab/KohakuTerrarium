@@ -4,20 +4,25 @@ import { watchKind } from "@/platform/ws/serverChanges/feed"
 
 /**
  * Call `reload` when one of `kinds` changed on the server, whoever changed it, and when
- * changes may have gone unseen. The component reads its values itself at first. `settings`
- * are those of the whole KT, `packages` the installed ones.
+ * changes may have gone unseen. Returns the function that stops it. `settings` are those of
+ * the whole KT, `packages` the installed ones, `saved_sessions` what the lists tell of them.
  */
-export function useServerChanged(kinds, reload) {
+export function followKinds(kinds, reload) {
   const stops = kinds.map((kind) => {
     let missed = false
     return watchKind(kind, {
-      watching() {
-        if (missed) reload()
+      watching(same) {
+        if (missed && !same) reload()
         missed = false
       },
       changed: () => reload(),
       down: () => (missed = true),
     })
   })
-  onBeforeUnmount(() => stops.forEach((stop) => stop()))
+  return () => stops.forEach((stop) => stop())
+}
+
+/** `followKinds` for as long as the component is there, which reads its values itself at first. */
+export function useServerChanged(kinds, reload) {
+  onBeforeUnmount(followKinds(kinds, reload))
 }

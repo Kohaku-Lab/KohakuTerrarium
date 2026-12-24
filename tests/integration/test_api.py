@@ -1420,7 +1420,13 @@ class TestApiIntegration:
             address = shown[0]["image_url"]["url"]
             assert client.get(address).content == b"a"
             kept = {**parts[0]["image_url"], "url": address}
-            assert shown == [{**parts[0], "image_url": kept}, *parts[1:]]
+            assert shown[:2] == [{**parts[0], "image_url": kept}, parts[1]]
+            files = [part["file"] for part in shown[2:]]
+            assert [client.get(one["path"]).content for one in files] == [
+                b"FILE-A",
+                b"FILE-B",
+            ]
+            assert {one["name"] for one in files} == {"duplicate.txt"}
         after_edit = client.get(f"{base}/history").json()["events"]
         assert after_edit[: len(original_events)] == original_events
         edited_root = next(
@@ -1435,11 +1441,14 @@ class TestApiIntegration:
             for message in reversed(scripted_llm.call_log[-1])
             if message["role"] == "user"
         )
-        assert prepared[0] == parts[0]
-        assert prepared[1] == parts[1]
+        place = prepared[0]["text"].removeprefix(
+            "Attached picture: original.png\nPath: "
+        )
+        assert Path(place).read_bytes() == b"a"
+        assert prepared[1:3] == parts[:2]
         attachment_paths = [
             Path(part["text"].split("Path: ", 1)[1])
-            for part in prepared[2:]
+            for part in prepared[3:]
             if part.get("type") == "text" and part["text"].startswith("Attached file:")
         ]
         assert len(attachment_paths) == 2, prepared
@@ -3583,9 +3592,12 @@ terrarium:
         monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 0.2)
         monkeypatch.setattr(ws_changes, "SETTLE_SECONDS", 30.0)
         kinds = ["active_sessions", "open_sessions", f"session:{session_id}"]
+        kinds.append("saved_sessions")
         with client.websocket_connect("/ws/changes") as ws:
             ws.send_json({"watch": kinds})
-            assert ws.receive_json() == {"type": "watching", "kinds": kinds}
+            frame = ws.receive_json()
+            assert (frame["type"], frame["kinds"]) == ("watching", kinds)
+            stamps = frame["stamps"]
             resp = client.post(
                 f"/api/sessions/active/terrariums/{session_id}/rename",
                 json={"name": "renamed team"},
@@ -3595,8 +3607,14 @@ terrarium:
             while heard != set(kinds):
                 frame = ws.receive_json()
                 assert frame["type"] == "changed"
-                assert set(frame) == {"type", "kinds"}
+                assert "renamed team" not in str(frame)
                 heard |= set(frame["kinds"])
+                assert all(stamps[k] != new for k, new in frame["stamps"].items())
+                stamps |= frame["stamps"]
+        # Back after a gap in which nothing happened, it need not read them again.
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": kinds})
+            assert ws.receive_json()["stamps"] == stamps
         assert "renamed team" in client.get("/api/sessions/active").text
 
         # Channel-observer WS: subscribing to a real session opens the
@@ -4096,6 +4114,22 @@ def test_drive_record_http_lifecycle(monkeypatch, tmp_path) -> None:
                 json={"target_status": "paused", "expected_revision": new_rev},
             )
             assert paused.status_code == 200 and paused.json()["status"] == "paused"
+
+            # Its open view hears of a report, which leaves the revision as it was.
+            with c.websocket_connect("/ws/changes") as ws:
+                ws.send_json({"watch": [f"drive:{gid}/{did}", f"drive:{gid}"]})
+                shown = ws.receive_json()
+                assert shown["kinds"] == [f"drive:{gid}/{did}", f"drive:{gid}"]
+                reported = c.post(
+                    f"/api/sessions/{gid}/drives/{did}/progress",
+                    json={"summary": "half of it"},
+                )
+                assert reported.status_code == 200, reported.text
+                told = ws.receive_json()
+                assert (told["type"], told["kinds"]) == (
+                    "changed",
+                    [f"drive:{gid}/{did}"],
+                )
 
             assert c.get(f"/api/sessions/{gid}/drives/ghost").status_code == 404
             # R1-02: the same Drive addressed through a different graph URL is

@@ -231,7 +231,8 @@ export function useTranscriptViewport({
     const shorter = lastMaxTop - (el.scrollHeight - el.clientHeight)
     const up = lastScrollTop - el.scrollTop
     // A search in the page makes no gesture; it brings what it found to the middle of the view.
-    return shorter >= up || (arriving && shorter !== 0 && up < el.clientHeight / 2)
+    // The offset may be a fraction of a point, the heights are whole.
+    return shorter > up - 1 || (arriving && shorter !== 0 && up < el.clientHeight / 2)
   }
 
   const historyExpander = createChatHistoryExpander({
@@ -329,6 +330,14 @@ export function useTranscriptViewport({
       if (!isHistoryMode.value) historyExpander.startInitialFill()
     })
   }
+
+  // Above the end the browser keeps the line that is read where it is while rows around it change.
+  // A view at the end goes with the end instead: moved by the browser it would look scrolled up.
+  watch(
+    () => [viewportEl.value, isNearBottom.value && !isHistoryMode.value],
+    ([el, follows]) => el && (el.style.overflowAnchor = follows ? "none" : ""),
+    { flush: "sync" },
+  )
 
   const around = createRowsAround({
     messages,

@@ -106,10 +106,9 @@ def test_no_op_transition_rejected():
 @pytest.mark.parametrize(
     "current,target",
     [
-        # completed/failed reachable only from active; keeps the graph closed
+        # failed is reachable only from active, completed also from blocked; keeps the graph closed
         # around the newly-generic suspended exits
         (S.WAITING, S.COMPLETED),
-        (S.BLOCKED, S.COMPLETED),
         (S.WAITING, S.FAILED),
         (S.PAUSED, S.COMPLETED),
         # paused/draft have no generic edge into waiting/blocked/paused
