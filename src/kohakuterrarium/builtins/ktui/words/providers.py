@@ -268,12 +268,12 @@ WORDS = {
         "세션 요약의 모델",
         "Das Modell der Sitzungszusammenfassungen",
     ),
-    "The model of the Gem {name}": (
-        "Gem {name} 的模型",
-        "Gem {name} 的模型",
-        "Gem {name} のモデル",
-        "Gem {name}의 모델",
-        "Das Modell des Gem {name}",
+    "The model of {name} (Gems)": (
+        "{name}（Gems）的模型",
+        "{name}（Gems）的模型",
+        "{name}（Gems）のモデル",
+        "{name}(Gems)의 모델",
+        "Das Modell von {name} (Gems)",
     ),
     "A model of the plugin {name}": (
         "外掛 {name} 的一個模型",

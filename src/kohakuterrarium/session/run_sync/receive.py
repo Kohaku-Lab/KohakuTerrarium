@@ -53,7 +53,8 @@ class RunReceiver:
             return {"kept": True}
         partial = _partial(store, key, body)
         data = base64.b64decode(body["data"], validate=True)
-        held = await asyncio.to_thread(_gather, partial, body["offset"], data)
+        # Through the store, which takes nothing once its session is being deleted.
+        held = await store.run(_gather, partial, body["offset"], data)
         if held < body["size"]:
             return {"held": held}
         if "meta" not in body:

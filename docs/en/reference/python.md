@@ -825,8 +825,8 @@ Module: `kohakuterrarium.testing`.
   `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10)`.
 - `OutputRecorder` (`testing.output`): captures `chunks`, `writes`,
   `activities`, `all_text`.
-- `EventRecorder` (`testing.events`): `record`, `get_all`,
-  `get_by_type`, `clear`.
+- `EventRecorder` (`testing.events`): `record`, `of_type`,
+  `of_source`, `types_in_order`, `count`, `clear`, `assert_order`, `assert_before`.
 - `TestAgentBuilder` (`testing.agent`): fluent harness for unit-style
   agent tests (`with_llm_script`, `with_builtin_tools`, `build()`).
 

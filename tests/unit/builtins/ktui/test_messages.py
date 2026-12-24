@@ -1,5 +1,6 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.messages`."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -53,6 +54,7 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         shell = SimpleNamespace(
             entries={creature.creature_id: entry},
             mode="fullscreen",
+            app=SimpleNamespace(batch=nullcontext),
             refresh=lambda: None,
             composing=SimpleNamespace(end_edit=lambda: None),
             chrome=SimpleNamespace(chatting=True),
@@ -122,19 +124,18 @@ async def test_a_retry_shows_and_sends_what_joined_the_turn(tmp_path):
         await agent.inject_event(event)
         await creature.run("go on", timeout=8)
 
-        screens = []
         view = _View()
-        view.reset = lambda *_: (screens.append(view.rendered), _View.reset(view))
         entry = SimpleNamespace(creature=creature, agent=agent, view=view)
         shell = SimpleNamespace(
             entries={creature.creature_id: entry},
             mode="fullscreen",
+            app=SimpleNamespace(batch=nullcontext),
             refresh=lambda: None,
             chrome=SimpleNamespace(chatting=True),
             _sending={},
         )
         await MessageActions(shell).retry(entry, 2)
-        [_, while_it_ran] = screens
+        while_it_ran = view.rendered
         drawn = [row for row in while_it_ran if row[0] in ("user_message", "inbound")]
         assert [row[0] for row in drawn] == ["user_message", "user_message", "inbound"]
         assert "a note" in str(drawn[-1])

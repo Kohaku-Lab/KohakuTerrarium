@@ -56,7 +56,7 @@ Agent factories：
 
 - `agent(config)`：把持久型 agent 包成 runnable。對話上下文會跨呼叫累積。
 - `factory(config)`：每次呼叫都新建 agent。每次 invocation 都 spawn 一隻新的 agent；不保留持久狀態。
-- `step(creature)`：已經住在生態瓶裡的生物。牠保有自己的對話和 session，pipeline 只決定現在輪到誰。
+- `step(creature)`：已經住在生態瓶裡的生物。它保有自己的對話和 session，pipeline 只決定現在輪到誰。
 
 Pipeline 不會被翻譯成頻道。頻道是廣播，聽到的生物自己決定做什麼，所以表達不了「等兩個都好」或「失敗就問另一隻」。
 

@@ -10,16 +10,11 @@ from kohakuterrarium.llm.profiles.resolve import choose_login_of
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.studio.node.sessions.handles import session_handle
-from kohakuterrarium.studio.node.sessions.stopping import stop_session
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
 from kohakuterrarium.studio.sessions.handles import Session, now_iso
-from kohakuterrarium.studio.sessions.live.starting import clear_start, unfinished_start
-from kohakuterrarium.studio.sessions.module_defaults import (
-    initialize_modules,
-    session_defaults,
-)
+from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.studio.sessions.naming import persist_session_name
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.store_attach import (
@@ -69,7 +64,7 @@ async def start_creature(
     ``comes_back`` as in :func:`~kohakuterrarium.studio.sessions.live.starting.starting`.
     """
     _live.track(service.engine)
-    with _live.starting(watched=watched, comes_back=comes_back):
+    with _live.starting(comes_back=comes_back):
         return await _start_creature(
             service,
             config_path=config_path,
@@ -110,6 +105,7 @@ async def _start_creature(
         name=name,
         io="hosted",
         start=False,
+        settings={"defaults": defaults},
     )
     cid = creature.creature_id
     try:
@@ -118,7 +114,7 @@ async def _start_creature(
         )
         if name and name.strip():
             persist_session_name(service, creature.graph_id, creature.name)
-        await initialize_modules(service, cid, defaults)
+        await engine.settle(cid)
         await engine.start(cid)
     except BaseException:
         await _undo_start(service, engine, [creature])
@@ -147,7 +143,7 @@ async def start_terrarium(
 ) -> Session:
     """Apply a recipe into a fresh graph and start every creature."""
     _live.track(service.engine)
-    with _live.starting(watched=watched):
+    with _live.starting():
         return await _start_terrarium(
             service,
             config_path=config_path,
@@ -192,6 +188,7 @@ async def _start_terrarium(
         session=False,
         start=False,
         io="hosted",
+        settings={"defaults": defaults},
     )
     sid = graph.graph_id
     # In the order the recipe added them: a root starts last.
@@ -219,7 +216,7 @@ async def _start_terrarium(
         stores_for(service)[sid] = store
         _index_hooks.attach(sid, store, sess_dir)
         for cid in graph.creature_ids:
-            await initialize_modules(service, cid, defaults)
+            await engine.settle(cid)
     except Exception as exc:
         if defaults:
             await _undo_start(service, engine, members, created)
@@ -322,26 +319,6 @@ async def _undo_start(
         if hook is not None:
             await asyncio.to_thread(hook.detach)
         await end_failed_session(engine, sid, files - {None}, names)
-
-
-async def finish_start(service: Any, session_id: str) -> None:
-    """Set up the creatures of a session that was just opened, if its start was cut off.
-
-    One that cannot be set up is stopped again.
-    """
-    engine = service.engine
-    store = engine._session_stores.get(session_id)
-    start = unfinished_start(store) if store is not None else None
-    if start is None:
-        return
-    try:
-        defaults = session_defaults(bool(start.get("watched")))
-        for cid in list(engine.get_graph(session_id).creature_ids):
-            await initialize_modules(service, cid, defaults)
-        await asyncio.to_thread(clear_start, store)
-    except BaseException:
-        await stop_session(service, session_id=session_id)
-        raise
 
 
 @node_op("sessions.start_creature")

@@ -181,7 +181,7 @@ Every topology mutation emits an `EngineEvent`:
 - `PARENT_LINK_CHANGED`
 - `TOPOLOGY_CHANGED` (merge / split / nothing, with old + new graph
   ids and affected creatures)
-- `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
+- `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 A subscriber filters with an `EventFilter` over kinds, creature ids,
 graph ids, and channels. The web dashboard uses this stream for live

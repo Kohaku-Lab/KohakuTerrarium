@@ -262,13 +262,13 @@ export default {
   "settings.desktop.summonUnavailable":
     "이 단축키를 사용할 수 없습니다. 다른 앱이 이미 사용 중일 수 있습니다.",
   "settings.desktop.trayTitle": "트레이에서 계속 실행",
-  "settings.desktop.trayGem": "여기에 Gem이 살고 있어서, 이 설정을 꺼도 KT는 트레이에 남습니다.",
-  "settings.desktop.stayTitle": "여기에 Gem이 살고 있습니다",
+  "settings.desktop.trayGem": "여기에 Gems가 살고 있어서, 이 설정을 꺼도 KT는 트레이에 남습니다.",
+  "settings.desktop.stayTitle": "여기에 Gems가 살고 있습니다",
   "settings.desktop.stayHint":
-    "창을 닫아도 KT는 계속 실행됩니다. KT를 종료하면 다시 열 때까지 Gem을 포함한 모든 것이 멈춥니다.",
+    "창을 닫아도 KT는 계속 실행됩니다. KT를 종료하면 다시 열 때까지 Gems를 포함한 모든 것이 멈춥니다.",
   "settings.desktop.stayQuit": "KT 종료",
   "settings.desktop.stayAsk":
-    "KT가 종료되고, 다시 KT를 열 때까지 여기의 Gem은 잠듭니다. 종료할까요?",
+    "KT가 종료되고, 다시 KT를 열 때까지 여기의 Gems는 잠듭니다. 종료할까요?",
   "settings.desktop.trayHint":
     "창을 닫아도 종료하지 않고 숨겨지므로 크리처가 계속 동작합니다. 트레이 아이콘에 대기 중인 항목이 표시되며, 종료는 트레이 메뉴에서 합니다.",
   "settings.desktop.updateTitle": "앱 업데이트",

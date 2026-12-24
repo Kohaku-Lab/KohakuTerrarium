@@ -66,7 +66,7 @@ with tables:
 2. Load the saved conversation of the agent → rebuild the agent's
    `Conversation` object.
 3. Load `state[agent]:*` → restore the memory.
-4. Load events with `type == "trigger_state"` → re-create triggers via
+4. Load `state[agent:triggers]` → re-create triggers via
    `from_resume_dict`.
 5. Replay events to the output module's `on_resume` → paints
    scrollback for TTY users.

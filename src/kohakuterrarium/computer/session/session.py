@@ -6,7 +6,12 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from kohakuterrarium.computer.desks import note_owner, note_used, remove_desk
+from kohakuterrarium.computer.desks import (
+    has_owner,
+    note_owner,
+    note_used,
+    remove_desk,
+)
 from kohakuterrarium.computer.errors import (
     ComputerError,
     PlaceUnavailableError,
@@ -45,6 +50,7 @@ STARTS_AGAIN = (
     "the next call starts the desktop again, with its files but without the programs "
     "that were open"
 )
+STARTS_NEW = "the user has deleted this desktop; the next call starts a new, empty one"
 
 USER_HOLDS = "you have the control of the screen"
 
@@ -196,7 +202,8 @@ class ComputerSession:
                     yield screen
                 except ScreenLostError as exc:
                     await self._forget(screen)
-                    raise ScreenLostError(f"{exc}; {STARTS_AGAIN}") from exc
+                    then = STARTS_AGAIN if has_owner(self.desk) else STARTS_NEW
+                    raise ScreenLostError(f"{exc}; {then}") from exc
 
     @contextmanager
     def _held(self):

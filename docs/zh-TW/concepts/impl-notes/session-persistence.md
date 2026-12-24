@@ -59,7 +59,7 @@ tags:
 2. 載入該 agent 儲存的對話 → 重建 agent 的
    `Conversation` 物件。
 3. 載入 `state[agent]:*` → 還原記憶。
-4. 載入 `type == "trigger_state"` 的 events → 透過
+4. 載入 `state[agent:triggers]` → 透過
    `from_resume_dict` 重新建立 triggers。
 5. 將事件重播給 output module 的 `on_resume` → 為 TTY 使用者
    重繪 scrollback。

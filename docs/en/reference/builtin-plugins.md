@@ -32,7 +32,7 @@ of the sandbox plugin, see
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
 | [`computer`](#computer) | 0 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
 | `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Goal](../guides/goal.md). |
-| `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gem](../guides/gems.md). The KT server switches it on for a Gem; in any other creature it adds nothing. |
+| `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gems](../guides/gems.md). The KT server switches it on for a Gems; in any other creature it adds nothing. |
 
 Lower priority runs earlier on `pre_*` hooks. The order above is the
 default registration order.
@@ -291,8 +291,6 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
-| `subagent_turn_budget` | `[soft, hard]` ints or null | null | Per-sub-agent run turn cap. |
-| `inject_alert` | bool | true | Inject a soft-limit alert into the next system / user message when the soft threshold is crossed. |
 
 When the hard threshold is crossed on any axis, the next
 `pre_tool_execute` / `pre_llm_call` / `pre_subagent_run` raises

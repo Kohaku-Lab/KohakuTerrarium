@@ -68,7 +68,7 @@ def _managers(session_dir: str | Path | None) -> list[str]:
     if not session_dir:
         return []
     folder = Path(session_dir)
-    found = ["a Gem"] if saved_gems(gems_folder(folder)) else []
+    found = ["a Gems"] if saved_gems(gems_folder(folder)) else []
     if present_symbionts(symbionts_folder(folder)):
         found.append("a Symbiont")
     return found

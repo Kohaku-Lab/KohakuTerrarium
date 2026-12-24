@@ -8,14 +8,10 @@ from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.errors import ClosedPathError
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.spawn.budget import Place
-from kohakuterrarium.terrarium.tools.inherit import take_options
 from kohakuterrarium.utils.limits import current_limits
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
-
-# Prepares an added creature before it starts.
-Prepare = Callable[[Creature], Awaitable[None]]
 
 
 async def spawn_creature(
@@ -24,7 +20,7 @@ async def spawn_creature(
     *,
     prepare_model: Callable[[str], Awaitable[None]],
     prewarm: Callable[[Any], Awaitable[None]],
-    start: Callable[[Creature, Prepare], Awaitable[None]],
+    start: Callable[[Creature], Awaitable[None]],
 ) -> Creature:
     """Build, add and start the creature that ``body`` describes, or leave nothing.
 
@@ -59,16 +55,14 @@ async def spawn_creature(
             io="hosted",
             strict=True,
             session=False,
+            settings={"plugins": body["plugins"]},
             _creator=Place.from_dict(body["creator"]),
         )
     except BaseException:
         _drop_empty(engine, graph_id)
         raise
 
-    async def take_policies(child: Creature) -> None:
-        await take_options(child.agent, body["plugins"])
-
-    await start(creature, take_policies)
+    await start(creature)
     return creature
 
 
@@ -80,4 +74,4 @@ def _drop_empty(engine: "Terrarium", graph_id: str) -> None:
         engine._environments.pop(graph_id, None)
 
 
-__all__ = ["Prepare", "spawn_creature"]
+__all__ = ["spawn_creature"]

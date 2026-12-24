@@ -266,13 +266,13 @@ export default {
     "このショートカットは使用できません。他のアプリが使用している可能性があります。",
   "settings.desktop.trayTitle": "トレイで実行を続ける",
   "settings.desktop.trayGem":
-    "ここには Gem が住んでいるので、これをオフにしても KT はトレイに残ります。",
-  "settings.desktop.stayTitle": "ここには Gem が住んでいます",
+    "ここには Gems が住んでいるので、これをオフにしても KT はトレイに残ります。",
+  "settings.desktop.stayTitle": "ここには Gems が住んでいます",
   "settings.desktop.stayHint":
-    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gem も含めてすべて止まります。",
+    "ウィンドウを閉じても KT は動き続けます。KT を終了すると、次に開くまで Gems も含めてすべて止まります。",
   "settings.desktop.stayQuit": "KT を終了",
   "settings.desktop.stayAsk":
-    "KT は終了し、次に KT を開くまでここの Gem は眠ります。終了しますか？",
+    "KT は終了し、次に KT を開くまでここの Gems は眠ります。終了しますか？",
   "settings.desktop.trayHint":
     "ウィンドウを閉じても終了せず非表示になるので、クリーチャーは動き続けます。トレイアイコンに待機中の項目が表示されます。終了はトレイのメニューから行います。",
   "settings.desktop.updateTitle": "アプリの更新",

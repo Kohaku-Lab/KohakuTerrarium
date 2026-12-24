@@ -147,7 +147,7 @@ recipe 放進同一個會話的生物）。圖是以下這些事情的單位：
 - `PARENT_LINK_CHANGED`
 - `TOPOLOGY_CHANGED`（merge / split / nothing，附帶新舊 graph id 與
   受影響的生物）
-- `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
+- `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 訂閱者用 `EventFilter` 在 kind、生物 id、graph id、channel 上過
 濾。網頁 dashboard 用這條流來驅動 live 面板；執行期提示詞訂閱器用它

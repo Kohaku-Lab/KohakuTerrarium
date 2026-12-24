@@ -34,7 +34,7 @@ tags:
 - [Studio](studio.md)：目錄、身分、工作階段、儲存與編輯器的管理層。
 - [Goal](goal.md)：`/goal`：生物會跨越許多輪持續進行、直到達成的事。
 - [Drive 身分恢復](drive-identity-recovery.md)：停止工作階段時 Drive 保留什麼，以及逾時後怎麼再停止一次。
-- [Gem](gems.md)：照看你整個 KT、會自己醒來的生物。
+- [Gems](gems.md)：照看你整個 KT、會自己醒來的生物。
 
 ## 存續
 

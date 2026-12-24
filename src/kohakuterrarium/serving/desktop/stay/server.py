@@ -63,7 +63,7 @@ class StayingServer:
         self._path.unlink(missing_ok=True)
 
     def _wait_for_window(self) -> None:
-        logger.info("The window closed; a Gem lives here, so the server goes on")
+        logger.info("The window closed; a Gems lives here, so the server goes on")
         self._window = None
         self._state.launch_gate.shut()
         write_record(self._path, {**self._about, "status": WAITING})

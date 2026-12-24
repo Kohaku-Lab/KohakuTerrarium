@@ -3,6 +3,7 @@
 import os
 import shutil
 from collections.abc import Iterable, Iterator
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -75,7 +76,7 @@ def shown_elsewhere(targets: list[Path]) -> bool:
     Forks, merged, split and team sessions may name files of each other. The
     answer is also True when that cannot be told.
     """
-    if not any(_has_files(artifacts_folder(path)) for path in targets):
+    if not any(has_files(artifacts_folder(path)) for path in targets):
         return False
     return is_shared(targets)
 
@@ -148,8 +149,21 @@ def remove_gone_on(older: Path, files: Iterable[Path]) -> None:
         shutil.rmtree(older)
 
 
-def _has_files(folder: Path) -> bool:
-    return any(files for _root, _folders, files in os.walk(folder))
+def has_files(folder: Path) -> bool:
+    """Whether an artifact folder holds more than what is still on its way in."""
+    return any(
+        files and not is_incoming(Path(root).relative_to(folder).as_posix())
+        for root, _folders, files in os.walk(folder)
+    )
+
+
+def remove_incoming(folder: Path) -> None:
+    """Remove from an artifact folder what is still on its way in."""
+    for item in list(folder.iterdir()) if folder.is_dir() else ():
+        if is_incoming(item.name):
+            shutil.rmtree(item, ignore_errors=True)
+    with suppress(OSError):  # It holds something else, or is not there.
+        folder.rmdir()
 
 
 def _is_related(targets: list[Path]) -> bool:
@@ -180,8 +194,10 @@ __all__ = [
     "Relations",
     "count_files",
     "files_gone_on",
+    "has_files",
     "is_shared",
     "remove_gone_on",
+    "remove_incoming",
     "session_files_in",
     "shown_elsewhere",
 ]

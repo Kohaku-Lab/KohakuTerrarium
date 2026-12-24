@@ -94,7 +94,7 @@ class GemHost:
         if gem is None:
             if path not in self._broken:
                 self._broken.add(path)
-                logger.error("The file of a Gem cannot be read", path=str(path))
+                logger.error("The file of a Gems cannot be read", path=str(path))
             return None
         try:
             folder.lock.acquire()
@@ -108,7 +108,7 @@ class GemHost:
         self._living[gem.id] = living
         living.session.claim()
         living.start()
-        logger.info("A Gem lives", gem=gem.name)
+        logger.info("A Gems lives", gem=gem.name)
         return living
 
     # Asking
@@ -159,7 +159,7 @@ class GemHost:
             try:
                 await living.session.leave()
             except Exception:  # noqa: BLE001 - the Gem goes all the same
-                logger.exception("The session of a Gem was not unloaded")
+                logger.exception("The session of a Gems was not unloaded")
             await living.places.delete()
             living.folder.lock.release()
             await asyncio.to_thread(living.folder.delete)

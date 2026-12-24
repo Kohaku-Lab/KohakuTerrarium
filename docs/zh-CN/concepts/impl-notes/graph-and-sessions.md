@@ -96,9 +96,8 @@ delta 报告 `kind="split"` 与受影响的生物。
    `merged_at: <timestamp>` 写入新 store 的 meta。
 5. 发出 `TOPOLOGY_CHANGED(kind="merge", ...)`。
 
-新合并 store 立即撑住存活 environment 中每一个频道的持久化 callback
-（因为第 2 步重新注入触发器，而 callback 会闭包
-`engine.session_store_for(graph_id)`，现在解析到合并 store）。
+新合并 store 立即撑住存活 environment 中每一个频道的持久化 callback：
+callback 在每条消息时才查所属图的 store。
 
 `EventCopy` 为每个 agent 回报每个复制事件的新 id
 （`event_ids.EventIdMap`），凡以 id 指向事件的字段都用它转换：压缩范围

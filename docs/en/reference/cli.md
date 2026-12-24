@@ -307,7 +307,7 @@ kt link remove NAME [--session NAME | --kt] [--url URL]
 - `--privileged`: the agent may change the whole graph, like a creature you add.
 - `--at`: the address the agent reaches this server at, when it is on another machine.
 - `--session`: id or name of the session; `invite` needs it when several are open.
-- `--kt`: the whole KT instead of a session: the agent manages it, as a Gem does.
+- `--kt`: the whole KT instead of a session: the agent manages it, as a Gems does.
 - `--url`: the KT server to ask; default: the one `kt serve` started here.
 
 The agent itself uses `kt-link` (`kt link` followed by `join`, `who`, `send`, `ask`, `wait`,
@@ -473,7 +473,7 @@ kt config provider delete <name> [--presets | --no-presets]
 `--presets` deletes the provider's presets too; `--no-presets` keeps them. Without
 either, a terminal shows their names and asks, and a script keeps them. Kept
 presets work again when a provider of that name is added. The command says which
-settings, for example the default model or a Gem, have no working model now.
+settings, for example the default model or a Gems, have no working model now.
 
 ### `kt config llm` (aliases: `kt config model`, `kt config preset`)
 
@@ -753,32 +753,32 @@ this top-level automation CLI.
 
 ---
 
-## Gems: `kt gem`
+## Gems: `kt gems`
 
-A [Gem](../guides/gems.md) is a creature that looks after your whole KT and
+A [Gems](../guides/gems.md) is a creature that looks after your whole KT and
 wakes by itself. Gems live in the KT server: every command talks to the running
 one and starts one in the background when there is none.
 
 ```
-kt gem [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
+kt gems [--json] {list | new | show | open | wake | rest | diary | work | connect | chat | set | remove}
 ```
 
-- `--json`: print what the server answers. `<gem>` is a name or an id.
+- `--json`: print what the server answers. `<name>` is a name or an id.
 
 | Subcommand | Form | Notes |
 |---|---|---|
 | `list` | `list` | All Gems and when each wakes next. The default. |
 | `new` | `new <name> [--for TEXT] [--folder PATH] [--model M] [--creature C] [--rhythm day\|patrol\|steady]` | Set one up; it wakes at once. It sees the whole KT; `--folder` names a folder to pay special attention to and can be given several times. |
-| `show` | `show <gem>` | Its state and every setting. |
-| `open` | `open <gem>` | Talk to it in the terminal UI. |
-| `wake` | `wake <gem>` | Wake it now, also out of a rest. |
-| `rest` | `rest <gem> [--end]` | Rest until the next morning; `--end` ends the rest. |
-| `diary` | `diary <gem> [-n N]` | What it did, newest first (default 10 entries). |
-| `work` | `work <gem> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
-| `connect` | `connect <gem> [--app APP]` | Connect a bot of a chat app such as Discord, step by step. In a terminal it asks which app; `--app` names it. See [the guide](../guides/gems.md#in-discord). |
-| `chat` | `chat <gem> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | Where it is connected and who is heard there; with flags, change it. |
-| `set` | `set <gem> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
-| `remove` | `remove <gem>` | Remove it with its list and diary. Its sessions stay. |
+| `show` | `show <name>` | Its state and every setting. |
+| `open` | `open <name>` | Talk to it in the terminal UI. |
+| `wake` | `wake <name>` | Wake it now, also out of a rest. |
+| `rest` | `rest <name> [--end]` | Rest until the next morning; `--end` ends the rest. |
+| `diary` | `diary <name> [-n N]` | What it did, newest first (default 10 entries). |
+| `work` | `work <name> [words ...] [--wake WHEN]` | Its open list; with words, a new entry. |
+| `connect` | `connect <name> [--app APP]` | Connect a bot of a chat app such as Discord, step by step. In a terminal it asks which app; `--app` names it. See [the guide](../guides/gems.md#in-discord). |
+| `chat` | `chat <name> [--place NAME [--kind mine\|group] [--everybody on\|off] [--collect SECONDS] [--typing on\|off] [--hear NAME] [--ignore NAME] [--forget]] [--check] [--disconnect BOT]` | Where it is connected and who is heard there; with flags, change it. |
+| `set` | `set <name> <key=value ...>` | Change settings, see [the guide](../guides/gems.md#settings). |
+| `remove` | `remove <name>` | Remove it with its list and diary. Its sessions stay. |
 
 ---
 
@@ -808,8 +808,8 @@ kt app [--port 8001] [--log-level ...]
 kt app --quit
 ```
 
-- While a Gem lives in it, KT keeps running after the window is closed; the next `kt app`
-  opens a window on it. See [the guide](../guides/desktop-app.md#kt-app-and-a-gem).
+- While a Gems lives in it, KT keeps running after the window is closed; the next `kt app`
+  opens a window on it. See [the guide](../guides/desktop-app.md#kt-app-and-a-gems).
 - `--quit`: end a KT that runs without a window. While a window is open it changes
   nothing and exits with 1; quit it there.
 
@@ -833,7 +833,7 @@ kt serve start [flags]
 | `--port` | int | `8001` | Bind port. |
 | `--dev` | flag | (none) | API only, as `kt web`. |
 | `--log-level` | as `kt run` | | |
-| `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. |
+| `-f`, `--foreground` | flag | (none) | Run in this terminal instead of detaching. `status` and `stop` find it there too. |
 | `--no-resume` | flag | (none) | Do not restore the sessions that were running when the server last stopped. |
 | `--mode` | `standalone\|lab-host` | `standalone` | `lab-host` also accepts workers on other machines; see [Several machines](#several-machines). |
 | `--lab-bind` | host:port | `127.0.0.1:8100` | `lab-host`: where workers connect. |

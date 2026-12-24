@@ -34,7 +34,7 @@ _WHAT = {
     CHILD: "The model of child creatures ({name})",
     COMPACT: "The model for compactions",
     SUMMARY: "The model of the session summaries",
-    GEM: "The model of the Gem {name}",
+    GEM: "The model of {name} (Gems)",
     PLUGIN: "A model of the plugin {name}",
     TOOL: "A model of the tool {name}",
 }

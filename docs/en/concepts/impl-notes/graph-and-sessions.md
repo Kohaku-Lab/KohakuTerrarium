@@ -110,9 +110,8 @@ layer and the result is `kind="merge"`, the engine:
 5. Emits `TOPOLOGY_CHANGED(kind="merge", ...)`.
 
 The new merged store immediately backs every channel persistence
-callback in the surviving environment, because step 2 re-injected the
-triggers (the callback closes over `engine.session_store_for(graph_id)`,
-which now resolves to the merged store).
+callback in the surviving environment: the callback looks the store of its
+graph up at each message.
 
 When stores share an initial event sequence for an agent, `EventCopy`
 skips that shared prefix and appends only the remaining source events. It

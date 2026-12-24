@@ -67,7 +67,7 @@ const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean
 const parts = computed(() => {
   const { keptFrom, startedBy, gemId, projectName, pwdName } = props.row
   const machine = machineOf(props.row)
-  return [props.when, machine && t("lab.rail.projects.onNode", { node: machine }), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gem", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
+  return [props.when, machine && t("lab.rail.projects.onNode", { node: machine }), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
 })
 
 let held = false

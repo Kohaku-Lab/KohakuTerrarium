@@ -175,7 +175,7 @@ ENTRIES = (
     Entry(
         "chat-apps",
         "gems",
-        "Talking to a Gem from a chat app such as Discord.",
+        "Talking to Gems from a chat app such as Discord.",
         _chat_apps,
         "gems",
         more=_links,

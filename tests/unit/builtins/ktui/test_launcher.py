@@ -6,7 +6,7 @@ import pytest
 from kohakutui import App
 
 import kohakuterrarium.builtins.ktui.launcher as mod
-from kohakuterrarium.builtins.ktui import servers
+from kohakuterrarium.builtins.ktui import servers, starting
 from kohakuterrarium.cli.select.select import Runnable, RunnableGroup
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
@@ -142,7 +142,7 @@ async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch)
 
     monkeypatch.setattr(mod, "running_sessions", none_running)
     monkeypatch.setattr(mod, "recent_sessions", list)
-    monkeypatch.setattr(mod, "enumerate_runnables", lambda: ready)
+    monkeypatch.setattr(starting, "enumerate_runnables", lambda: ready)
     app = App(backend="test", size=(100, 24), interrupt="event")
     task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
     await wait_until(lambda: "swe" in "\n".join(app.screen()))

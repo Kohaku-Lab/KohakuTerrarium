@@ -3,7 +3,7 @@
     <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
     <template v-else-if="view.audience === 'guest' || connecting">
       <button v-if="view.audience !== 'guest' && !isCompact" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="leave"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
-      <SetupScreen again class="!mx-0" />
+      <SetupScreen ref="screen" again class="!mx-0" />
     </template>
     <template v-else>
       <SettingsGroup data-place="first-model" :title="t('setup.model')">
@@ -72,9 +72,11 @@ function again() {
   leaveConnecting()
   connecting.value = true
 }
-const leave = () => backToBefore() || leaveConnecting()
+const screen = ref(null)
+const trying = computed(() => Boolean(screen.value?.trying))
+const leave = () => (trying.value ? screen.value.back() : backToBefore() || leaveConnecting())
 
-useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value })
+useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value, levels: () => (trying.value ? 2 : 1) })
 onBeforeUnmount(leaveConnecting)
 
 // A guide to a model points at what stands on that page.

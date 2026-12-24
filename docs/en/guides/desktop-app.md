@@ -75,7 +75,7 @@ diagnostics...**.
 
 **Settings → Desktop → Keep running in the tray** (off by default) makes closing the
 window hide it instead of quitting, so agents keep working. Quit from the tray menu.
-While a [Gem](gems.md) lives in the app, the window is hidden even with this off.
+While a [Gems](gems.md) lives in the app, the window is hidden even with this off.
 **Start in the tray** (with start at login on) opens no window when the system starts
 the app at login. **Keep the computer awake** stops sleep while agents work (never,
 while agents work, or only on mains power). Settings are stored in
@@ -209,18 +209,18 @@ ignored.
 
 On Windows 11 the title bar and window border take the page's colours.
 
-## `kt app` and a Gem
+## `kt app` and a Gems
 
-`kt app` has no tray icon. While a [Gem](gems.md) lives in it, closing the window
+`kt app` has no tray icon. While a [Gems](gems.md) lives in it, closing the window
 leaves KT running without one, and the closing question says so. The next `kt app`
 opens a window on the same KT, with the sessions as they are. After an update of KT it
 ends the old one first and starts the new one.
 
-Such a KT ends when its last Gem is gone and no session is working any more. To end it
-yourself, use **Quit KT** in the settings of the Gem or in **Settings → Desktop**, or
+Such a KT ends when its last Gems is gone and no session is working any more. To end it
+yourself, use **Quit KT** in the settings of your Gems or in **Settings → Desktop**, or
 run `kt app --quit`. Your other sessions keep working after the window closes too, and
 a device paired with this KT reaches it as long as it runs. After a restart of the
-computer, open KT once and the Gem wakes again.
+computer, open KT once and your Gems wakes again.
 
 ## How the local server is protected
 

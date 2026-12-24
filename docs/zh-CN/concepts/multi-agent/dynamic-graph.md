@@ -147,7 +147,7 @@ recipe 里特殊处理。
 - `PARENT_LINK_CHANGED`
 - `TOPOLOGY_CHANGED`（merge / split / nothing，附带新旧 graph id 与
   受影响的生物）
-- `SESSION_FORKED` / `CREATURE_SESSION_ATTACHED`
+- `CREATURE_ADDED` / `CREATURE_TURN` / `CHANNEL_MESSAGE`
 
 订阅者用 `EventFilter` 在 kind、生物 id、graph id、channel 上过
 滤。网页 dashboard 用这条流来驱动 live 面板；运行时提示词订阅器用它

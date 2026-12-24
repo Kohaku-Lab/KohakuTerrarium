@@ -65,7 +65,7 @@ kt serve start --mode lab-host \
 旗標：
 
 - `--mode lab-host`：在正常 web stack 之外接受 worker 連線。
-  生物照常在主機上執行，除非你為牠選擇一個 worker。
+  生物照常在主機上執行，除非你為它選擇一個 worker。
 - `--lab-bind host:port`：worker 連線到的 WebSocket 端點。
   使用 worker 可達的 bind 位址；生產環境請放在 nginx /
   Cloudflare 後面做 TLS 終結。

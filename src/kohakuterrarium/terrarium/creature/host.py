@@ -135,6 +135,8 @@ class Creature:
     config_ref: str | None = None
     build_pwd: str = ""
     injected_runtime: tuple[str, ...] = ()
+    # What it still has to be given before it may work (``creature.settling``).
+    unsettled: dict[str, Any] | None = None
     listen_channels: list[str] = field(default_factory=list)
     send_channels: list[str] = field(default_factory=list)
     output_log: OutputLogCapture | None = None

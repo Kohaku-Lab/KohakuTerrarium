@@ -138,17 +138,12 @@ export const useClusterStore = defineStore("cluster", () => {
     silent.value = isCluster.value ? nodeIds : []
   }
 
-  /** Ask which machines are connected and which are away. Keeps the last answer on a failure. */
-  async function refreshAway() {
+  /** The lab's status; who is connected and who is away is kept from the newest answer. */
+  async function askStatus() {
     const mine = ++statusRequest
     const scope = getRuntimeScope()
-    let status
-    try {
-      status = await nodesAPI.labStatus()
-    } catch {
-      return
-    }
-    if (mine !== statusRequest || scope !== getRuntimeScope()) return
+    const status = await nodesAPI.labStatus()
+    if (mine !== statusRequest || scope !== getRuntimeScope()) return status
     connected.value = (status?.clients || []).map((client) => client.node_id)
     away.value = (status?.away || [])
       .filter((machine) => !connected.value.includes(machine.node_id))
@@ -160,7 +155,11 @@ export const useClusterStore = defineStore("cluster", () => {
         creatures: machine.creatures || null,
         stopping: machine.stopping || {},
       }))
+    return status
   }
+
+  /** Ask which machines are connected and which are away. Keeps the last answer on a failure. */
+  const refreshAway = () => askStatus().catch(() => {})
 
   function forgetAway() {
     statusRequest += 1
@@ -178,27 +177,29 @@ export const useClusterStore = defineStore("cluster", () => {
     return siteById.value[nodeId] || null
   }
 
+  /** No other machine can connect here. */
+  function alone() {
+    mode.value = "standalone"
+    sites.value = []
+    forgetAway()
+    lastHydratedAt.value = Date.now()
+  }
+
   async function hydrate() {
     error.value = ""
-    // The status is a cheap answer; the node list waits for silent machines.
-    const known = isCluster.value ? refreshAway() : null
-    // Mode discovery: ``/api/nodes`` is lab-host-only — backend
-    // returns 404 in standalone mode (see api/routes/nodes.py:34).  A
-    // successful response with at least one site is the cluster
-    // signal.  This keeps the cluster store isolated from the studio
-    // API surface.
+    let known = null
     let resp
     try {
+      if (isCluster.value) {
+        // The status is a cheap answer; the node list waits for silent machines.
+        known = refreshAway()
+      } else if ((await askStatus())?.mode !== "lab-host") {
+        return alone()
+      }
       resp = await nodesAPI.list()
     } catch (e) {
-      const status = e?.response?.status
-      if (status === 404) {
-        mode.value = "standalone"
-        sites.value = []
-        forgetAway()
-        lastHydratedAt.value = Date.now()
-        return
-      }
+      // Without a lab there is no node list any more.
+      if (e?.response?.status === 404) return alone()
       // Other failures (5xx / network): leave previous mode + sites
       // in place so a transient hiccup doesn't flap the UI.
       error.value = e?.message || String(e)
@@ -215,7 +216,7 @@ export const useClusterStore = defineStore("cluster", () => {
     silent.value = sites.value
       .filter((site) => site.status === "unreachable")
       .map((site) => site.nodeId)
-    await (known || refreshAway())
+    await known
     lastHydratedAt.value = Date.now()
   }
 

@@ -29,7 +29,7 @@ async def test_the_log_names_what_was_brought_back_or_awake(
     life.minds.hold = asyncio.Event()
     ruby.wake_now()
     await wait_until(lambda: life.minds.held)
-    assert was_doing(where, run_state.BOOT_ID) == ["a wake of the Gem Ruby"]
+    assert was_doing(where, run_state.BOOT_ID) == ["a wake of Ruby (Gems)"]
     # Another process that ended before had nothing to do with it.
     assert was_doing(where, "before") == []
     life.minds.release()
@@ -39,7 +39,7 @@ async def test_the_log_names_what_was_brought_back_or_awake(
     await life.end()
     await life.begin()
     await life.pass_time(HOUR)
-    assert told.pop(gem_session.__name__) == ["brought back the Gem Ruby"]
+    assert told.pop(gem_session.__name__) == ["brought back Ruby (Gems)"]
     assert was_doing(where, run_state.BOOT_ID) == []
 
     looks_while(restore)

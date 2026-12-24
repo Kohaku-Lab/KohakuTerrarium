@@ -140,7 +140,7 @@ async def test_a_gem_and_an_agent_that_manages_kt(world, tmp_path):
     left.delete()
     # A Gem counts while it rests too: only its file is looked at.
     write_json(account / "gems" / "ruby" / "gem.json", {"id": "ruby"})
-    assert await why() == ["a Gem"]
+    assert await why() == ["a Gems"]
 
 
 async def test_a_drive_that_runs_but_not_one_that_ended(world):

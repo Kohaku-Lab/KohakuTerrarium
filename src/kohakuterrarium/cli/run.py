@@ -44,6 +44,7 @@ from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
     configure_utf8_stdio,
+    disable_stderr_logging,
     enable_stderr_logging,
     get_logger,
     set_level,
@@ -179,6 +180,9 @@ def run_agent_cli(
         return 0
     except Exception as exc:
         _print_error(exc, sys.stderr if task is not None else sys.stdout)
+        if log_stderr != "on":
+            # it is on the terminal already; the log file gets the traceback too
+            disable_stderr_logging()
         logger.warning("kt run failed", error=str(exc), exc_info=True)
         return 1
 

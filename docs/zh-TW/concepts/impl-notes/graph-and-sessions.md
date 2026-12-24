@@ -96,9 +96,8 @@ delta 報告 `kind="split"` 與受影響的生物。
    `merged_at: <timestamp>` 寫入新 store 的 meta。
 5. 發出 `TOPOLOGY_CHANGED(kind="merge", ...)`。
 
-新合併 store 立即撐住存活 environment 中每一個頻道的持久化 callback
-（因為第 2 步重新注入觸發器，而 callback 會閉包
-`engine.session_store_for(graph_id)`，現在解析到合併 store）。
+新合併 store 立即撐住存活 environment 中每一個頻道的持久化 callback：
+callback 在每則訊息時才查所屬圖的 store。
 
 `EventCopy` 為每個 agent 回報每個複製事件的新 id
 （`event_ids.EventIdMap`），凡以 id 指向事件的欄位都用它轉換：壓縮範圍
@@ -106,7 +105,7 @@ delta 報告 `kind="split"` 與受影響的生物。
 assistant 回合錨點、檢查點水位與 context cutoff，以及已存訊息的
 metadata。接著 `record_copy.RecordCopy` 複製 store 在事件之外保存的
 內容：agent、外掛與執行狀態，檢查點與對話，頻道訊息，子代理執行，
-job，回合彙總與 artifact 檔案。每隻生物的資料以牠當時所在的 store
+job，回合彙總與 artifact 檔案。每隻生物的資料以它當時所在的 store
 為準，其他 store 裡的舊副本只補空缺。`handoff.hand_off_agent` 移動
 執行中的 agent：未結束的回合、壓縮、子代理執行與附加的 agent 都以新
 id 在新 store 繼續。

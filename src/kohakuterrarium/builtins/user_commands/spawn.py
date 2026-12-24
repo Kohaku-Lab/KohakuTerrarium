@@ -8,7 +8,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandContext,
     UserCommandResult,
 )
-from kohakuterrarium.terrarium.tools.inherit import inherit_plugin_options
+from kohakuterrarium.terrarium.tools.inherit import inherited_settings
 
 
 @register_user_command("spawn")
@@ -41,10 +41,12 @@ class SpawnCommand(BaseUserCommand):
             )
         try:
             spawned = await engine.add_creature(
-                recipe, graph=focus.graph_id, io="hosted"
-            )
-            await inherit_plugin_options(
-                focus.agent, spawned.agent, "", only=("permgate",)
+                recipe,
+                graph=focus.graph_id,
+                io="hosted",
+                settings=lambda built: inherited_settings(
+                    focus.agent, built.agent, "", only=("permgate",)
+                ),
             )
         except Exception as e:  # pragma: no cover
             return UserCommandResult(error=say("spawn failed: {error}", error=e))

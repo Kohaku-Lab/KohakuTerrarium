@@ -30,7 +30,7 @@ KohakuTerrarium 附帶以下執行期外掛。它們在框架裡沒有任何特�
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六個 `browser_*` 工具驅動的互動式 Chromium。 |
 | [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 與 `computer_do` 操作。 |
 | `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物會跨越許多輪持續進行的事。見 [Goal](../guides/goal.md)。 |
-| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gem 開啟；在其他生物裡不增加任何東西。 |
+| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）與提示詞。由 KT server 為 Gems 開啟；在其他生物裡不增加任何東西。 |
 
 `pre_*` hook 由 priority 低的先執行。上面的順序是預設的註冊順序。
 
@@ -195,8 +195,6 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合數上限。soft = 警告；hard = 阻擋。hard 為 `0` 時不阻擋，每 `soft` 個回合再警告一次；其他軸也一樣。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 總工具呼叫數上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型呼叫所花秒數的上限；不含工具與等待審批的時間。 |
-| `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 單一子代理執行的回合數上限。 |
-| `inject_alert` | bool | true | 越過 soft 閾值時把警告注入下一則 system / user 訊息。 |
 
 任何軸跨越 hard 閾值時，下一個 `pre_tool_execute` /
 `pre_llm_call` / `pre_subagent_run` 會拋 `PluginBlockError`，錯誤訊息

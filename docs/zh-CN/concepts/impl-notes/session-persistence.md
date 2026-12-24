@@ -59,7 +59,7 @@ tags:
 2. 加载该 Agent 保存的对话 → 重建 Agent 的
   `Conversation` 对象。
 3. 加载 `state[agent]:*` → 还原记忆。
-4. 加载 `type == "trigger_state"` 的 events → 透过
+4. 加载 `state[agent:triggers]` → 透过
   `from_resume_dict` 重新建立 triggers。
 5. 将事件重播给 output module 的 `on_resume` → 为 TTY 用户
   重绘 scrollback。

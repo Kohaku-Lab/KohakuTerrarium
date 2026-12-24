@@ -279,7 +279,8 @@ worker 在掛上 store 的當下，也會安裝一個
    的 APP 訊息（snapshot 是 type `meta`、每次 append 是
    type `event`）泵送給主機。
 4. 每次圖檢查點之後，傳送有變動的 `meta` key，這樣之後加入的
-   成員和頻道在 resume 時也會回來。
+   成員和頻道在 resume 時也會回來。為生物選擇的內容（模型、插件、
+   工具及其選項、提示詞修改、所顯示的分支）一儲存就會送出。
 5. 送出每一則頻道訊息（type `channel`），編號與 worker 檔案裡的相
    同。送出前先詢問鏡像已有什麼。
 6. 送出每個已結束的子代理的對話（type `runs` 和 `run_piece`），一次
@@ -453,36 +454,10 @@ w2 生 bravo、在兩者之間形成一條跨節點頻道、把 chat 流量推�
 這座橋、刪掉兩個 active session、然後透過 members API resume，
 驗證 `_cluster_links` 被重新填回、chat 仍然正確路由。
 
-### 執行期拓樸變更：快照 + replay
+### 執行期的拓樸變更
 
-Recipe（`terrarium.yaml`）描述圖一開始的拓樸。recipe 載入
-**之後**由使用者（或特權工具）追加的所有東西（透過
-`service.add_channel` 加的頻道、透過 `service.connect` 加的
-接線、透過 `disconnect` / `unwire` 做的移除）只存在於引
-擎記憶體中的 `GraphTopology`。沒有持久化的話，每一次 close
-+ resume 都會遺失。
-
-引擎在每一次變更（`add_channel`、`remove_channel`、
-`connect`、`disconnect`、`wire_creature`、`unwire_creature`）
-之後，把目前拓樸的*完整快照*寫進
-`store.meta["runtime_topology"]`。形狀是：
-
-```
-{
-    "channels":     [{"name": str, "description": str}, ...],
-    "listen_edges": {creature_id: [channel_name, ...]},
-    "send_edges":   {creature_id: [channel_name, ...]}
-}
-```
-
-Resume 時，`_resume_terrarium_into_engine` 先重建 recipe 描
-述的拓樸，再呼叫 `topology_snapshot.replay(engine, sid)`，
-把儲存的快照中尚未出現在圖裡的每一個頻道 + 接線都加進去。
-因為快照是*完整*的（不是 delta log），使用者的移除也會被
-反映出來：任何被使用者移除的東西就是不在快照裡。
-
-實作：`src/kohakuterrarium/terrarium/graph/snapshot.py`。
-測試：`tests/integration/test_runtime_topology_resume.py`。
+套用 recipe 之後，使用者或特權工具加入或移除的東西，會在每次變更後連同整張圖一起寫進工作階段的
+圖清單，恢復時照它重建。見[即時圖清單](impl-notes/graph-and-sessions.md)。
 
 ### 目前的已知限制
 
@@ -498,7 +473,7 @@ Resume 時，`_resume_terrarium_into_engine` 先重建 recipe 描
 
 ## Identity：local-first
 
-LLM 憑證是 per-process，不是 per-cluster。1.5.x 的預設是
+LLM 憑證是 per-process，不是 per-cluster。預設是
 **local-first**：
 
 1. Worker 的 `IdentityCache.sync_api_key(provider)` 首先讀

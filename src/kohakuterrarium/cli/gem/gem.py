@@ -1,4 +1,4 @@
-"""``kt gem``: the Gems of this computer, through the running KT server.
+"""``kt gems``: the Gems of this computer, through the running KT server.
 
 A Gem lives in the server, so every command starts one in the background when none
 runs. It stays up as long as a Gem lives in it.
@@ -30,7 +30,7 @@ _SWITCH = {"on": True, "true": True, "off": False, "false": False}
 
 
 def gem_cli(args: argparse.Namespace) -> int:
-    """Run one ``kt gem`` command."""
+    """Run one ``kt gems`` command."""
     command = getattr(args, "gem_command", None) or "list"
     if getattr(args, "gem", None):
         args.gem = quote(args.gem, safe="")
@@ -187,14 +187,14 @@ def _without_model(name: str) -> list[str]:
     return [
         say("It cannot work yet: no model is connected. Connect one, then wake it:"),
         "  kt setup",
-        f"  kt gem wake {typed(name)}",
+        f"  kt gems wake {typed(name)}",
     ]
 
 
 def _say_wake(gem: dict) -> str:
     if not (gem["model"] or gem["creature"] or usable_model()):
         return "\n".join(_without_model(gem["name"]))
-    command = f"kt gem diary {typed(gem['name'])}"
+    command = f"kt gems diary {typed(gem['name'])}"
     return "\n".join(
         [
             say("{name} is waking up now.", name=gem["name"]),
@@ -210,8 +210,8 @@ def _say_new(gem: dict) -> str:
     if not (gem["model"] or gem["creature"] or usable_model()):
         lines += [*_without_model(gem["name"]), ""]
     lines += [
-        say("Talk with it: {command}", command=f"kt gem open {name}"),
-        say("In Discord or Telegram too: {command}", command=f"kt gem connect {name}"),
+        say("Talk with it: {command}", command=f"kt gems open {name}"),
+        say("In Discord or Telegram too: {command}", command=f"kt gems connect {name}"),
         say("It lives in the KT server, which runs in the background now."),
     ]
     if starts_at_login():
@@ -226,8 +226,8 @@ def _say_new(gem: dict) -> str:
 
 
 def _say_list(gems: list[dict]) -> str:
-    empty = "No Gem yet. Set one up: {command}"
-    return "\n".join(map(_say_gem, gems)) or say(empty, command="kt gem new")
+    empty = "No Gems yet. Set one up: {command}"
+    return "\n".join(map(_say_gem, gems)) or say(empty, command="kt gems new")
 
 
 def _say_whole(gem: dict) -> str:
@@ -235,7 +235,7 @@ def _say_whole(gem: dict) -> str:
     everything = say("(the whole KT alike)")
     shown["looks_after"] = ",".join(gem["looks_after"]) or everything
     shown |= {key: _typed(value) for key, value in gem["settings"].items()}
-    how = f"kt gem set {typed(gem['name'])} key=value"
+    how = f"kt gems set {typed(gem['name'])} key=value"
     return "\n".join(
         [
             _say_gem(gem),
@@ -246,7 +246,7 @@ def _say_whole(gem: dict) -> str:
 
 
 def _typed(value: Any) -> str:
-    """A setting as ``kt gem set`` takes it."""
+    """A setting as ``kt gems set`` takes it."""
     if value in (None, "", []):
         return say("(default)")
     if isinstance(value, bool):
