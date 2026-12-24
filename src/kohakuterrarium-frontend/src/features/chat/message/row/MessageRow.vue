@@ -91,7 +91,7 @@
               <span class="i-carbon-image kt-text-body sm:kt-text-body" />
             </button>
           </div>
-          <textarea ref="editTextareaEl" v-model="editText" class="message-edit-textarea message-edit-inline" :rows="Math.min(16, Math.max(6, editText.split('\n').length))" :disabled="editSaving" :readonly="editTextRestricted" @keydown.meta.enter="confirmEdit" @keydown.ctrl.enter="confirmEdit" @keydown.esc="cancelEdit" />
+          <textarea ref="editTextareaEl" v-model="editText" :aria-label="t('common.edit')" class="message-edit-textarea message-edit-inline" :rows="Math.min(16, Math.max(6, editText.split('\n').length))" :disabled="editSaving" :readonly="editTextRestricted" @keydown.meta.enter="confirmEdit" @keydown.ctrl.enter="confirmEdit" @keydown.esc="cancelEdit" />
         </div>
         <div class="flex flex-wrap items-center gap-2 kt-text-caption">
           <span v-if="awayAt" class="text-warm-500 mr-auto" data-test="edit-away">{{ t("machine.rerunThen", { machine: awayAt }) }}</span>

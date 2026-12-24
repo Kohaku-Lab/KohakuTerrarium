@@ -1,7 +1,7 @@
 <template>
   <div ref="rootEl" class="relative flex flex-col items-end gap-2" data-test="v2-dock">
-    <div v-if="moreOpen" class="kt-v2-float kt-v2-edge absolute bottom-full right-0 z-10 mb-2 rounded-lg border shadow-lg py-1 w-52 overflow-y-auto" :style="{ maxHeight: `${room}px` }" data-test="v2-dock-more-menu">
-      <button v-for="item in more" :key="item.id" class="w-full flex items-center gap-2 px-3 py-1.5 kt-text-body text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || titleOf(item) }}</button>
+    <div v-if="moreOpen" ref="menuEl" role="menu" :aria-label="t('dock.more')" class="kt-v2-float kt-v2-edge absolute bottom-full right-0 z-10 mb-2 rounded-lg border shadow-lg py-1 w-52 overflow-y-auto" :style="{ maxHeight: `${room}px` }" data-test="v2-dock-more-menu">
+      <button v-for="item in more" :key="item.id" role="menuitem" class="w-full flex items-center gap-2 px-3 py-1.5 kt-text-body text-left text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :data-test="`v2-more-${item.id}`" @click="openMore(item)"><span :class="item.icon" />{{ item.title || titleOf(item) }}</button>
     </div>
 
     <div class="kt-v2-float kt-v2-edge flex items-center gap-0.5 rounded-full border shadow-sm p-0.5">
@@ -10,7 +10,7 @@
           <span :class="item.icon" /><span v-if="item.target === 'side'">{{ titleOf(item) }}</span
           ><span v-else class="font-mono">{{ item.label ?? item.count }}</span>
         </button>
-        <button class="h-7 px-2 rounded-full flex items-center kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" ref="moreEl" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
+        <button class="h-7 px-2 rounded-full flex items-center kt-text-body hover:bg-warm-100 dark:hover:bg-warm-800" :class="moreOpen ? 'text-iolite' : 'text-warm-500'" :title="t('dock.more')" aria-haspopup="menu" :aria-expanded="moreOpen" ref="moreEl" data-test="v2-dock-more" @click="toggleMore"><span class="i-carbon-overflow-menu-horizontal" /></button>
         <button class="h-7 w-7 rounded-full flex items-center justify-center text-warm-400 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('dock.collapse')" @click="setExpanded(false)"><span class="i-carbon-chevron-right" /></button>
       </template>
       <button v-else class="h-7 px-2 rounded-full flex items-center gap-1.5 kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" :title="t('dock.expand')" data-test="v2-dock-pill" @click="onPill">
@@ -25,6 +25,7 @@
 <script setup>
 import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import { useSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { dockItems, moreItems, screensOf } from "@/features/session/model/sessionModel"
@@ -58,6 +59,8 @@ const rootEl = ref(null)
 const expanded = ref(readLocalPref(EXPANDED_KEY) !== "0")
 const moreOpen = ref(false)
 const moreEl = ref(null)
+const menuEl = ref(null)
+useLayer(menuEl, { close: () => (moreOpen.value = false), menu: true })
 // The height between the dock and the top of the column: the menu scrolls where it needs more.
 const room = ref(0)
 
@@ -130,10 +133,9 @@ function openMore(item) {
 const OWNS_ESC = "input, textarea, select, [contenteditable='true'], [role='dialog'], .el-overlay, .el-popper"
 
 function onKeydown(e) {
-  if (e.key !== "Escape" || (!ctx.widget.value && !moreOpen.value) || !ctx.focused.value) return
+  if (e.key !== "Escape" || !ctx.widget.value || !ctx.focused.value) return
   if (e.target?.closest?.(OWNS_ESC) || ctx.addKind.value) return
   e.preventDefault()
-  moreOpen.value = false
   ctx.closeWidget()
 }
 

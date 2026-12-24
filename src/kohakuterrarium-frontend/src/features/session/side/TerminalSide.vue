@@ -2,7 +2,7 @@
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-terminal">
     <div class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line kt-text-caption text-warm-500">
       <span class="i-carbon-terminal" />
-      <el-select v-if="targets.length > 1" v-model="target" size="small" class="!w-40" :teleported="true">
+      <el-select :aria-label="t('side.terminal.title')" v-if="targets.length > 1" v-model="target" size="small" class="!w-40" :teleported="true">
         <el-option v-for="name in targets" :key="name" :label="name" :value="name" />
       </el-select>
       <span v-else class="font-medium text-warm-700 dark:text-warm-200">{{ target }}</span>

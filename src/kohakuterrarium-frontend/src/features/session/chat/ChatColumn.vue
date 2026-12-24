@@ -73,7 +73,7 @@ import { AFTER_REFUSAL } from "@/features/chat/message/row/refusal"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
-import { popupOpen } from "@/design/openPopup"
+import { popupOpen } from "@/platform/keyboard/focus/popups"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
@@ -82,6 +82,7 @@ import { useComposerSend } from "@/features/session/chat/useComposerSend"
 import { composerFiles } from "@/features/session/model/composerFiles"
 import { useFileDropHint } from "@/features/session/chat/useFileDropHint"
 import { carriesFile, droppedFile, handedOverAs } from "@/features/session/model/files/reference/fileDrag"
+import { useSpokenChat } from "@/features/session/chat/useSpokenChat"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { SenderFiles, fileScope, provideConversationFiles } from "@/features/session/model/files/conversationFiles"
 import { provideChanges } from "@/features/session/model/changes/provideChanges"
@@ -98,6 +99,8 @@ import { holdsTurn, isOpenPrompt } from "@/features/shell/waiting/model"
 import { insertDroppedPaths, useDesktopFileDrop } from "@/platform/desktop/useDesktopFileDrop"
 import { ChatTranscriptSection } from "@kohakuterrarium/chat-ui"
 import { useDensity } from "@/platform/device/useDensity"
+import { scopeOfStoreId } from "@/platform/scope/useScope"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useI18n } from "@/platform/i18n/i18n"
 import { textSize, textZoom } from "@/platform/textSize/sizes"
 import { vTextPlace } from "@/platform/textSize/textPlace"
@@ -241,6 +244,16 @@ const processingLabel = computed(() => {
   if (streaming.value) return it("chat.processingStreaming")
   if (n) return it("chat.processingWaitingBg", { n })
   return it("chat.processing")
+})
+
+useSpokenChat({
+  scope: () => scopeOfStoreId(chat.$id) || "default",
+  tabKey: () => tabKey.value,
+  name: () => creatureNameFor(tabKey.value, chat._rootSourceName),
+  rows: () => viewport.messages.value || [],
+  working: () => streaming.value,
+  isChannel: () => Boolean(room.channel.value),
+  t: it,
 })
 
 // What is being written for the canvas can be watched there.
@@ -387,7 +400,10 @@ useDesktopFileDrop(columnEl, {
 })
 
 function onGlobalKeydown(e) {
-  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
+  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) {
+    e.preventDefault()
+    chat.interrupt(tabKey.value)
+  }
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.

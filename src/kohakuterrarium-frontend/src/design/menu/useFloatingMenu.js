@@ -1,5 +1,7 @@
 import { nextTick, onMounted, watch } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
+
 export function contextMenuAnchor(event) {
   const { clientX: x, clientY: y, detail, pointerType } = event ?? {}
   if (Number.isFinite(x) && Number.isFinite(y) && (x !== 0 || y !== 0 || detail || pointerType)) {
@@ -29,6 +31,9 @@ function backdropScale(rendered, layout, zoom) {
   return zoom
 }
 
+const isMenu = (el) => el.getAttribute("role") === "menu"
+
+/** Keeps the element `menuEl` in view at `anchor()`, and the keys in it (`useLayer`). */
 export function useFloatingMenu({
   backdropEl,
   menuEl,
@@ -66,13 +71,6 @@ export function useFloatingMenu({
     menu.style.top = `${top}px`
   }
 
-  function onKeydown(event) {
-    if (event.key !== "Escape") return
-    event.preventDefault()
-    event.stopPropagation()
-    onClose()
-  }
-
   watch(
     () => {
       const a = anchor()
@@ -87,7 +85,6 @@ export function useFloatingMenu({
     updatePosition()
     nextTick(updatePosition)
     window.addEventListener("resize", updatePosition)
-    window.addEventListener("keydown", onKeydown, true)
     const observer =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(updatePosition) : null
     observer?.observe(menu, { box: "border-box" })
@@ -95,10 +92,10 @@ export function useFloatingMenu({
     onCleanup(() => {
       observer?.disconnect()
       window.removeEventListener("resize", updatePosition)
-      window.removeEventListener("keydown", onKeydown, true)
     })
   }
 
+  useLayer(menuEl, { close: onClose, menu: isMenu, active })
   onMounted(() =>
     watch([active, menuEl, backdropEl], trackMenu, { flush: "sync", immediate: true }),
   )

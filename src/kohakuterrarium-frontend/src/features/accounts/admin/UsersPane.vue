@@ -36,7 +36,7 @@
       </el-table-column>
       <el-table-column :label="t('admin.users.role')" width="130">
         <template #default="{ row }">
-          <el-select :model-value="row.role" size="small" @change="(v) => onRole(row, v)">
+          <el-select :aria-label="`${t('admin.users.role')}: ${row.username}`" :model-value="row.role" size="small" @change="(v) => onRole(row, v)">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
@@ -53,7 +53,7 @@
       </el-table-column>
       <el-table-column :label="t('admin.users.active')" width="70">
         <template #default="{ row }">
-          <el-switch :model-value="row.is_active" @change="(v) => onActive(row, v)" />
+          <el-switch :aria-label="`${t('admin.users.active')}: ${row.username}`" :model-value="row.is_active" @change="(v) => onActive(row, v)" />
         </template>
       </el-table-column>
       <el-table-column :label="t('admin.users.created')" width="180">
@@ -80,15 +80,15 @@
       <div class="flex flex-col gap-2 kt-text-body">
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.username") }}</label>
-          <input v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" data-control="account.name" />
+          <input :aria-label="t('admin.users.username')" v-model="form.username" type="text" autocomplete="off" class="input-field font-mono" data-control="account.name" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.password") }}</label>
-          <input v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" data-control="account.password" />
+          <input :aria-label="t('admin.users.password')" v-model="form.password" type="password" autocomplete="new-password" class="input-field font-mono" data-control="account.password" />
         </div>
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.users.role") }}</label>
-          <el-select v-model="form.role" size="small" class="w-full">
+          <el-select :aria-label="t('admin.users.role')" v-model="form.role" size="small" class="w-full">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>

@@ -20,7 +20,7 @@
       </UiImage>
       <figcaption v-if="img.caption">{{ img.caption }}</figcaption>
     </figure>
-    <div v-if="zoomed" class="ktui-gallery-zoom" role="dialog" :aria-label="zoomed.caption || zoomed.alt" data-test="ktui-gallery-zoom" @click="zoomed = null">
+    <div v-if="zoomed" ref="zoomEl" class="ktui-gallery-zoom" role="dialog" aria-modal="true" :aria-label="zoomed.caption || zoomed.alt" data-test="ktui-gallery-zoom" @click="zoomed = null">
       <img :src="zoomed.url" :alt="zoomed.alt" />
       <button type="button" class="ktui-gallery-close" :title="t('chat.inlineUi.closeImage')"><span class="i-carbon-close" /></button>
     </div>
@@ -84,6 +84,7 @@ import katex from "katex/dist/katex.js"
 
 import { translate, useI18n } from "@/platform/i18n/i18n"
 
+import { useLayer } from "@/design/layer/useLayer"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { useCopy } from "@/platform/clipboard/useCopy"
 import { findWidgetRenderer } from "@/ext/kinds/widgets.js"
@@ -107,6 +108,8 @@ const props = defineProps({
 const t = getActivePinia() ? useI18n().t : (key, args) => translate("en", key, args)
 const ctx = useKtUi()
 const zoomed = ref(null)
+const zoomEl = ref(null)
+useLayer(zoomEl, { close: () => (zoomed.value = null) })
 const groupName = `ktui-quiz-${++instances}`
 const { copied, copy } = useCopy()
 

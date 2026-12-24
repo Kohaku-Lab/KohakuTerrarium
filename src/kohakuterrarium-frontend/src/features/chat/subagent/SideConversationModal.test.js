@@ -96,7 +96,8 @@ it.each([false, true])("traps focus and restores the composer on phone=%s", asyn
   const buttons = wrapper.findAll("button:not(:disabled), textarea:not(:disabled), a[href]")
   const first = buttons[0].element
   const last = buttons.at(-1).element
-  expect(document.activeElement).toBe(first)
+  expect(wrapper.element.contains(document.activeElement)).toBe(true)
+  first.focus()
   first.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }),
   )

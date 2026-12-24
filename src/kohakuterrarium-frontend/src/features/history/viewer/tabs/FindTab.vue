@@ -5,13 +5,13 @@
       <el-input v-model="query" :placeholder="t('sessionViewer.find.placeholder')" size="small" clearable style="flex: 1; min-width: 180px" @keydown.enter="runSearch" @clear="onClear">
         <template #prefix><div class="i-carbon-search" /></template>
       </el-input>
-      <el-select v-model="mode" size="small" style="width: 120px">
+      <el-select v-model="mode" :aria-label="t('sessionViewer.find.search')" size="small" style="width: 120px">
         <el-option value="auto" :label="t('sessionViewer.find.mode.auto')" />
         <el-option value="fts" :label="t('sessionViewer.find.mode.fts')" />
         <el-option value="semantic" :label="t('sessionViewer.find.mode.semantic')" />
         <el-option value="hybrid" :label="t('sessionViewer.find.mode.hybrid')" />
       </el-select>
-      <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px" :placeholder="t('sessionViewer.find.allAgents')">
+      <el-select v-if="agents.length > 1" v-model="agent" :aria-label="t('sessionViewer.find.allAgents')" size="small" clearable style="width: 140px" :placeholder="t('sessionViewer.find.allAgents')">
         <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
       </el-select>
       <el-button size="small" type="primary" :loading="loading" :disabled="!query.trim()" @click="runSearch">{{ t("sessionViewer.find.search") }}</el-button>

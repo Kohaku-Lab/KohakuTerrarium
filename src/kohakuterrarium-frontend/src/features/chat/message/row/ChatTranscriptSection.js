@@ -297,8 +297,6 @@ export default defineComponent({
             {
               key: "sentinel:processing",
               class: ["kt-transcript-processing", { "is-still": props.processingStill }],
-              role: "status",
-              "aria-live": "polite",
             },
             [
               h("span", { class: "kt-transcript-processing__dot", "aria-hidden": "true" }),

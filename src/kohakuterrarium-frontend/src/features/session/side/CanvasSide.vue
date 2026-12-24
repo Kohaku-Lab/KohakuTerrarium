@@ -33,7 +33,7 @@
       <button v-if="!alone" type="button" class="canvas-btn" :title="t('pearl.close')" :aria-label="t('pearl.close')" data-test="v2-side-close" @click="canvas.ctx.closeSide()"><span class="i-carbon-close" /></button>
       <template v-if="menu">
         <div class="fixed inset-0 z-20" data-test="canvas-menu-backdrop" @click="menu = ''" />
-        <div class="kt-v2-float kt-v2-edge canvas-pop" :class="menu === 'more' ? 'right-2' : 'left-2'"><CanvasLists v-bind="lists" v-on="listEvents" /></div>
+        <div ref="popEl" class="kt-v2-float kt-v2-edge canvas-pop" :class="menu === 'more' ? 'right-2' : 'left-2'"><CanvasLists v-bind="lists" v-on="listEvents" /></div>
       </template>
     </header>
     <p v-if="alone?.away.value" class="canvas-away" role="status" data-test="canvas-away">{{ t("pearl.awayCopy", { machine: alone.away.value }) }}</p>
@@ -55,8 +55,9 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted } from "vue"
+import { ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -82,13 +83,8 @@ const { canvas, viewer, menu, source, comparing, restoring, active, version, old
 // What a page of its own adds, or null beside a conversation.
 const { alone } = canvas
 
-function onKeydown(event) {
-  if (event.key !== "Escape" || !menu.value) return
-  event.stopPropagation()
-  menu.value = ""
-}
-onMounted(() => window.addEventListener("keydown", onKeydown, true))
-onBeforeUnmount(() => window.removeEventListener("keydown", onKeydown, true))
+const popEl = ref(null)
+useLayer(popEl, { close: () => (menu.value = "") })
 </script>
 
 <style scoped>

@@ -60,7 +60,7 @@
       </div>
       <div v-else class="kt-text-micro text-warm-400 italic">{{ t("chat.subagent.readOnly") }}</div>
     </template>
-    <div v-if="sideProcessing" data-test="side-processing" class="kt-transcript-processing shrink-0" role="status" aria-live="polite">
+    <div v-if="sideProcessing" data-test="side-processing" class="kt-transcript-processing shrink-0" role="status">
       <span class="kt-transcript-processing__dot" aria-hidden="true" />
       <span class="kt-transcript-processing__label">{{ t("chat.processing") }}</span>
     </div>

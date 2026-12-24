@@ -37,6 +37,14 @@ html.dark .kt-graph-surface {
   box-shadow: none;
   outline: none;
 }
+.kt-graph-surface .kt-graph-canvas:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: -2px;
+}
+.kt-graph-surface .vue-flow__node:focus-visible > :first-child {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: 3px;
+}
 
 .kt-graph-surface .vue-flow__controls {
   box-shadow: none;

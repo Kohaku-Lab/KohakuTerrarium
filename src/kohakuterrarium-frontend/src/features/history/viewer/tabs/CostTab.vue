@@ -5,7 +5,7 @@
       <el-checkbox v-model="aggregateMode">{{ t("sessionViewer.cost.aggregate") }}</el-checkbox>
       <div v-if="!aggregateMode && agents.length > 1" class="flex items-center gap-2">
         <span class="text-warm-400">{{ t("sessionViewer.trace.filters.agent") }}:</span>
-        <el-select v-model="agent" size="small" style="width: 160px">
+        <el-select :aria-label="t('sessionViewer.trace.filters.agent')" v-model="agent" size="small" style="width: 160px">
           <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
         </el-select>
       </div>

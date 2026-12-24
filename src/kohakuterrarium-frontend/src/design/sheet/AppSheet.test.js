@@ -11,6 +11,7 @@ let w
 
 function open(props = {}) {
   w = mount(AppSheet, {
+    attachTo: document.body,
     props: { title: "T", ...props },
     slots: { default: "<p>body</p>" },
     global: { stubs: { teleport: true } },

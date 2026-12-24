@@ -1,0 +1,179 @@
+"""E2E journey: a person uses KT with the keys alone, and hears what a screen reader says.
+
+``kt serve`` runs a team of three. Without the mouse the person goes from the first page
+past the rail, looks into a dialog and out of it, opens a conversation, hears an answer once
+and as a whole, answers a question, and on the graph goes from node to node, connects two
+and opens the conversation in one.
+
+Needs what ``test_page.py`` needs.
+"""
+
+import random
+
+import pytest
+
+from tests.e2e._kt import Kt
+from tests.e2e.test_graph_page import TEAM, WRITER
+from tests.helpers.waiting import wait_until_sync
+
+pytestmark = pytest.mark.timeout(240)
+
+ARROWS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]
+
+# Keeps every text a screen reader is given to say, with how urgent it is.
+HEAR = """() => {
+  window.heard = []
+  new MutationObserver((changes) => {
+    for (const { target } of changes) {
+      const line = target.parentElement?.closest("[data-test^=said-]") || target
+      const text = line.dataset?.test?.startsWith("said-") && line.textContent
+      if (text) window.heard.push([line.getAttribute("role"), text])
+    }
+  }).observe(document.documentElement, { childList: true, characterData: true, subtree: true })
+}"""
+
+
+def test_a_person_uses_kt_without_a_mouse(tmp_path, browser):
+    for name, text in {
+        "creature/config.yaml": WRITER,
+        "team/terrarium.yaml": TEAM,
+    }.items():
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    kt = Kt(
+        tmp_path / "home",
+        [
+            {
+                "match": "How long",
+                "response": "One page is enough for it.",
+                "chunk_size": 3,
+                "delay_per_chunk": 0.05,
+            },
+            {
+                "match": "Which colour",
+                "response": "[/ask]\n@@title=Red or blue?\n@@wait=true\n[ask/]",
+            },
+            {"response": "Blue it is."},
+        ],
+    )
+    errors = []
+
+    def has_focus(part):
+        return page.evaluate(
+            "(part) => Boolean(document.activeElement?.matches(part))", part
+        )
+
+    def comes_to(part):
+        wait_until_sync(lambda: has_focus(part), what=f"the focus on {part}")
+
+    def go_to(part, key="Tab", most=80):
+        """Press the key until the focus is on what ``part`` names."""
+        for _ in range(most):
+            if has_focus(part):
+                return
+            page.keyboard.press(key)
+        seen = page.evaluate("() => document.activeElement?.outerHTML.slice(0, 200)")
+        raise AssertionError(f"{key} does not come to {part}; it is on {seen}")
+
+    def hears(role, words):
+        def said():
+            return [text for r, text in page.evaluate("() => heard") if r == role]
+
+        wait_until_sync(
+            lambda: any(words in text for text in said()), what=f"{words!r} to be said"
+        )
+        return [text for text in said() if words in text]
+
+    def on_node():
+        found = "() => document.activeElement?.closest('.vue-flow__node')?.dataset.id"
+        return (page.evaluate(found) or "").split(":")[-1]
+
+    def walk_to(name):
+        """Go with the arrows, wherever the nodes lie, to the one of that name."""
+        steps, seen = random.Random(name), []
+        for _ in range(60):
+            if on_node().endswith(name):
+                return
+            page.keyboard.press(steps.choice(ARROWS))
+            page.wait_for_timeout(50)
+            seen.append(on_node())
+        raise AssertionError(f"the arrows do not come to {name}, only to {set(seen)}")
+
+    def creature(name):
+        (graph,) = server.get("/api/runtime/graph")["graphs"]
+        return next(c for c in graph["creatures"] if c["name"] == name)
+
+    with kt.serve() as server:
+        body = {"config_path": str(tmp_path / "team"), "pwd": str(kt.work)}
+        made = server.http.post("/api/sessions/active/terrariums", json=body)
+        assert made.status_code < 300, made.text
+        page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="en-US")
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(server.url)
+        page.locator("[data-test=lab-tile-open]").wait_for(timeout=30_000)
+        page.evaluate(HEAR)
+
+        # A dialog takes the focus in, keeps it, and gives it back.
+        go_to("[data-test=rail-new-session]")
+        page.keyboard.press("Enter")
+        dialog = page.get_by_role("dialog")
+        dialog.wait_for()
+        for _ in range(30):
+            page.keyboard.press("Tab")
+            assert dialog.evaluate("(one) => one.contains(document.activeElement)")
+        page.keyboard.press("Escape")
+        dialog.wait_for(state="hidden")
+        comes_to("[data-test=rail-new-session]")
+
+        # Past the rail to the page, a look inside the session and back, and into it.
+        go_to("[data-test=skip]", "Shift+Tab")
+        page.keyboard.press("Enter")
+        go_to(".kt-lab-tile")
+        page.keyboard.press("Enter")
+        comes_to("[data-test=lab-back]")
+        page.wait_for_timeout(300)
+        assert has_focus("[data-test=lab-back]")
+        page.keyboard.press("Escape")
+        comes_to(".kt-lab-tile")
+        go_to("[data-test=lab-tile-open]")
+        page.keyboard.press("Enter")
+        comes_to("textarea")
+        page.keyboard.type("How long?")
+        page.keyboard.press("Enter")
+        assert len(hears("status", "One page is enough for it.")) == 1
+        assert not [t for _, t in page.evaluate("() => heard") if t.endswith("One")]
+
+        # A question is said at once; answered, it leaves the focus in the message.
+        page.keyboard.type("Which colour?")
+        page.keyboard.press("Enter")
+        hears("alert", "Red or blue?")
+        go_to("[data-test=question-words]", "Shift+Tab")
+        page.keyboard.type("Blue")
+        page.keyboard.press("Enter")
+        hears("status", "Blue it is.")
+        comes_to("[data-test=v2-composer-area] textarea")
+
+        # The graph: from node to node, a line from port to port, a conversation in a node.
+        go_to("[data-test=v2-tab-chat]", "F6")
+        go_to("[data-test=v2-tab-graph]", "ArrowRight")
+        page.keyboard.press("Enter")
+        page.locator(".vue-flow__node").nth(3).wait_for(timeout=30_000)
+        go_to(".kt-graph-canvas")
+        walk_to("Mika")
+        go_to("[data-port=hear]")
+        page.keyboard.press("Enter")
+        walk_to("plan")
+        page.keyboard.press("Enter")
+        wait_until_sync(
+            lambda: "plan" in creature("Mika")["listen_channels"],
+            what="Mika to hear the channel",
+        )
+        walk_to("Otto")
+        page.keyboard.press("Enter")
+        comes_to(".kt-graph-opened textarea")
+        page.keyboard.press("Escape")
+        comes_to(".vue-flow__node")
+        assert (
+            on_node().endswith("Otto") or creature("Otto")["creature_id"] in on_node()
+        )
+    assert errors == []

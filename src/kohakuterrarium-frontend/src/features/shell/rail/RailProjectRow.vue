@@ -4,7 +4,7 @@
     <div class="group relative flex items-center gap-1.5 px-3 py-1 cursor-pointer hover:bg-warm-300/50 dark:hover:bg-warm-700/50" :title="tooltip" data-test="project-row" :draggable="!editingName" @dragstart="emit('drag-project', $event)" @dragover.stop="emit('drag-over', $event, 'header')" @dragleave.stop="emit('drag-leave', $event, 'header')" @drop.stop="emit('drop-on', $event, 'header')" @click="projects.toggleExpanded(project.id)" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
       <span v-if="dropTarget?.zone !== 'project' && lineTarget && !lineTarget.key" :class="lineClass" :data-placement="lineTarget.placement" data-test="project-insertion-line" aria-hidden="true" />
       <span class="shrink-0" :class="[icon, project.exists === false ? 'text-coral' : 'text-warm-600 dark:text-warm-400']" />
-      <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" data-test="project-name" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
+      <InlineName defer-click class="flex-1 min-w-0 truncate kt-text-body" :class="project.hidden ? 'text-warm-500 italic' : 'text-warm-800 dark:text-warm-200'" role="button" tabindex="0" :aria-expanded="expanded" data-test="project-name" @keydown.enter.space.self.prevent="projects.toggleExpanded(project.id)" :value="project.name" :rename="(name) => projects.rename(project.id, name)" @activate="projects.toggleExpanded(project.id)" @editing="editingName = $event" />
       <span v-if="isRemoteProject(project)" class="max-w-[45%] truncate kt-text-caption text-warm-500" data-test="project-machine">{{ project.node }}</span>
       <span v-if="project.pinned" class="i-carbon-pin-filled shrink-0 kt-text-micro text-warm-500" data-test="project-pinned" />
       <span v-if="project.running_count" class="shrink-0 flex items-center gap-1 kt-text-micro text-aquamarine-shadow dark:text-aquamarine-light" :title="t('lab.rail.projects.running', { n: project.running_count })" role="img" :aria-label="t('lab.rail.projects.running', { n: project.running_count })" data-test="project-running"><span class="w-1.5 h-1.5 rounded-full bg-aquamarine" />{{ project.running_count }}</span>
@@ -31,11 +31,11 @@
 
     <Teleport to="body">
       <div v-if="menuAt" ref="backdropEl" class="fixed inset-0 z-[60]" @click.stop="menuAt = null" @contextmenu.prevent.stop="menuAt = null">
-        <div ref="menuEl" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
+        <div ref="menuEl" role="menu" :aria-label="project.name" class="absolute box-border max-w-[calc(100%-8px)] max-h-[calc(100%-8px)] overflow-auto w-52 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body" data-test="project-menu" @click.stop @contextmenu.prevent.stop>
           <div class="px-3 py-1 text-warm-400 truncate kt-text-micro uppercase tracking-wider border-b border-warm-200 dark:border-warm-700 mb-1">{{ project.name }}</div>
           <template v-for="(item, i) in menuItems" :key="item.id || `sep-${i}`">
             <div v-if="item.separator" class="border-t border-warm-200 dark:border-warm-700 my-1" />
-            <button v-else type="button" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50 disabled:cursor-not-allowed" :class="item.id === 'forget' ? 'text-coral' : ''" :disabled="item.enabled === false" :title="item.hint || ''" :data-test="`project-action-${item.id}`" @click="choose(item.id)"><span :class="MENU_ICONS[item.id]" />{{ item.label }}</button>
+            <button v-else type="button" role="menuitem" class="w-full text-left px-3 py-1.5 flex items-center gap-2 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50 disabled:cursor-not-allowed" :class="item.id === 'forget' ? 'text-coral' : ''" :disabled="item.enabled === false" :title="item.hint || ''" :data-test="`project-action-${item.id}`" @click="choose(item.id)"><span :class="MENU_ICONS[item.id]" />{{ item.label }}</button>
           </template>
         </div>
       </div>

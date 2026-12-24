@@ -81,7 +81,7 @@
       <div class="flex flex-col gap-2 kt-text-body">
         <div>
           <label class="kt-text-body text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
-          <el-select v-model="form.role" size="small" class="w-full">
+          <el-select :aria-label="t('admin.invitations.role')" v-model="form.role" size="small" class="w-full">
             <el-option value="user" :label="t('kinds.user')" />
             <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>

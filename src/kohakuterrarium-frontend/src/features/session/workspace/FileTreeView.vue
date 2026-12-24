@@ -6,9 +6,9 @@
     </div>
     <div v-else-if="!tree" class="px-3 py-4 text-warm-500 text-center">{{ root ? t("loading") : t("ws.noRoot") }}</div>
     <div v-else-if="!rows.length" class="px-3 py-4 text-warm-400 text-center">{{ t("ws.empty") }}</div>
-    <div v-else :style="{ height: `${rows.length * ROW}px`, position: 'relative' }">
-      <div :style="{ transform: `translateY(${range[0] * ROW}px)` }">
-        <button v-for="row in slice" :key="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="row.node.type !== 'directory'" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
+    <div v-else role="tree" :aria-label="top.name" :style="{ height: `${rows.length * ROW}px`, position: 'relative' }">
+      <div role="presentation" :style="{ transform: `translateY(${range[0] * ROW}px)` }">
+        <button v-for="row in slice" :key="row.node.path" role="treeitem" :aria-level="row.depth + 1" :aria-posinset="row.at" :aria-setsize="row.of" :aria-expanded="canExpand(row.node) ? expanded.has(row.node.path) : null" :aria-selected="row.node.path === editor.activeFilePath" :tabindex="row.node.path === stop ? 0 : -1" :data-path="row.node.path" class="w-full flex items-center gap-1 pr-2 text-left select-none transition-colors" :class="row.node.path === editor.activeFilePath ? 'bg-iolite/10 text-iolite dark:text-iolite-light' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :style="{ height: `${ROW}px`, paddingLeft: `${row.depth * 14 + 8}px` }" :title="row.node.path" :draggable="row.node.type !== 'directory'" @focus="focused = row.node.path" @keydown="onRowKey($event, row)" @click="onRow(row.node)" @contextmenu.stop="onRowMenu($event, row.node)" @dragstart="onRowDrag($event, row.node)">
           <template v-if="row.node.type === 'directory'">
             <span class="w-3 shrink-0 kt-text-micro text-warm-400" :class="loading.has(row.node.path) ? 'i-carbon-circle-dash animate-spin' : canExpand(row.node) ? (expanded.has(row.node.path) ? 'i-carbon-chevron-down' : 'i-carbon-chevron-right') : ''" />
             <span class="shrink-0" :class="expanded.has(row.node.path) ? 'i-carbon-folder-open text-amber' : 'i-carbon-folder text-amber/70'" />
@@ -31,7 +31,7 @@ const EXPANDED_BY_ROOT = new Map()
 </script>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import GraphContextMenu from "@/features/graph/canvas/GraphContextMenu.vue"
 import { canExpand, flattenTree, visibleRange } from "@/features/session/model/workspace/treeRows"
@@ -157,6 +157,46 @@ function onRowDrag(event, node) {
   event.preventDefault()
   handOverFile(file)
   void startFileDrag([node.path])
+}
+
+// Tab stops at one row: the one that had the focus last, else the open file, else the first in view.
+const focused = ref("")
+const stop = computed(() => {
+  const inView = (path) => slice.value.some((row) => row.node.path === path)
+  return [focused.value, editor.activeFilePath].find(inView) ?? slice.value[0]?.node.path
+})
+
+async function focusRow(at) {
+  const row = rows.value[at]
+  if (!row) return
+  const el = scrollEl.value
+  const above = el.scrollTop - at * ROW
+  const below = (at + 1) * ROW - el.scrollTop - el.clientHeight
+  if (above > 0 || below > 0) el.scrollTop += above > 0 ? -above : below
+  scrollTop.value = el.scrollTop
+  await nextTick()
+  el.querySelector(`[data-path="${CSS.escape(row.node.path)}"]`)?.focus({ preventScroll: true })
+}
+
+/** Up and down along the rows; right opens a folder or goes into it, left closes it or goes to the one it lies in. */
+function onRowKey(event, row) {
+  if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return
+  const at = rows.value.findIndex((one) => one.node.path === row.node.path)
+  const open = expanded.value.has(row.node.path)
+  let to = null
+  if (event.key === "ArrowDown") to = Math.min(at + 1, rows.value.length - 1)
+  else if (event.key === "ArrowUp") to = Math.max(at - 1, 0)
+  else if (event.key === "Home") to = 0
+  else if (event.key === "End") to = rows.value.length - 1
+  else if (event.key === "ArrowRight") {
+    if (canExpand(row.node) && !open) void onRow(row.node)
+    else if (rows.value[at + 1]?.depth > row.depth) to = at + 1
+  } else if (event.key === "ArrowLeft") {
+    if (open) setOpen(row.node.path, false)
+    else to = rows.value.findLastIndex((one, i) => i < at && one.depth < row.depth)
+  } else return
+  event.preventDefault()
+  if (to !== null) void focusRow(to)
 }
 
 function setOpen(path, open) {

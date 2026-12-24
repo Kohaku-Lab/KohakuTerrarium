@@ -4,14 +4,14 @@
       <div class="flex items-center gap-3 kt-text-caption">
         <el-checkbox v-model="follow" @change="reconnect">{{ t("serverLogs.follow") }}</el-checkbox>
         <span>{{ t("serverLogs.level") }}</span>
-        <el-select v-model="level" size="small" style="width: 110px" @change="reconnect">
+        <el-select :aria-label="t('serverLogs.level')" v-model="level" size="small" style="width: 110px" @change="reconnect">
           <el-option value="DEBUG" label="DEBUG" />
           <el-option value="INFO" label="INFO" />
           <el-option value="WARNING" label="WARNING" />
           <el-option value="ERROR" label="ERROR" />
         </el-select>
         <span>{{ t("serverLogs.lines") }}</span>
-        <el-input-number v-model="lines" :min="50" :max="5000" size="small" :controls="false" style="width: 100px" @change="reconnect" />
+        <el-input-number :aria-label="t('serverLogs.lines')" v-model="lines" :min="50" :max="5000" size="small" :controls="false" style="width: 100px" @change="reconnect" />
         <span class="ml-auto kt-text-caption" :class="connected ? 'text-iolite' : 'text-amber-shadow dark:text-amber-light'">
           {{ connected ? t("serverLogs.connected") : t("serverLogs.disconnected") }}
         </span>

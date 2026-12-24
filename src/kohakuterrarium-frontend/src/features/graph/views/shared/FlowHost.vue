@@ -1,6 +1,6 @@
 <template>
-  <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" tabindex="0" @keydown="onKeydown" @dragstart="onNativeDrag" @pointerdown.capture="onPress">
-    <VueFlow :id="flowId" :nodes="shownNodes" :edges="shownEdges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
+  <div ref="rootEl" class="kt-graph-canvas relative h-full w-full outline-none" role="application" tabindex="0" :aria-label="t('keys.graph')" @keydown="onKeydown" @focusin="onFocusin" @dragstart="onNativeDrag" @pointerdown.capture="onPress">
+    <VueFlow :id="flowId" :nodes="shownNodes" :edges="shownEdges" :node-types="nodeTypes" :edge-types="edgeTypes" :min-zoom="ZOOM.min" :max-zoom="ZOOM.max" disable-keyboard-a11y :delete-key-code="null" :selection-key-code="null" :multi-selection-key-code="null" :nodes-connectable="connectable" :only-render-visible-elements="nodes.length > 160" :is-valid-connection="isValidConnection" :connection-radius="28" :node-drag-threshold="STILL / viewport.zoom" :pane-click-distance="STILL" :elevate-edges-on-select="elevate && !anyOpen" :elevate-nodes-on-select="elevate" @node-click="onNodeClick" @node-double-click="onNodeDoubleClick" @node-context-menu="onNodeContextMenu" @node-mouse-enter="({ node }) => point(node.type === 'group' ? null : node.id)" @node-mouse-leave="point(null)" @edge-click="onEdgeClick" @edge-context-menu="onEdgeContextMenu" @edge-mouse-enter="onEdgePoint" @edge-mouse-move="onEdgePoint" @edge-mouse-leave="onEdgePoint(null)" @pane-click="onPaneClick" @pane-context-menu="onPaneContextMenu" @node-drag-start="onNodeDragStart" @node-drag="onNodeDrag" @node-drag-stop="onNodeDragStop" @connect="onConnect" @connect-start="onConnectStart" @connect-end="onConnectEnd">
       <template #zoom-pane><slot name="zoom" /></template>
       <Background :pattern-color="canvasColors.grid" :gap="22" :size="1.2" />
       <Controls position="bottom-left" :class="covered ? 'is-covered' : ''" :show-interactive="false" />
@@ -37,6 +37,7 @@ import { shownStatus } from "@/features/graph/graphTheme"
 import { lineNear } from "@/features/graph/model/layout/route/near"
 import { FIT_MAX, FIT_PAD, fitViewport } from "@/features/graph/model/views/fit"
 import { useElements } from "@/features/graph/views/shared/useElements"
+import { useNodeKeys } from "@/features/graph/views/shared/useNodeKeys"
 import { usePinch } from "@/features/graph/views/shared/usePinch"
 import { useTyping } from "@/features/graph/views/shared/useTyping"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
@@ -65,7 +66,6 @@ const emit = defineEmits(["request-delete", "quick-add", "open-chat", "focus-sea
 const { t } = useI18n()
 const theme = useThemeStore()
 const { findEdge, findNode, fitView, getNodes, getViewport, project, screenToFlowCoordinate, setViewport, viewport } = useVueFlow(props.flowId)
-const { shownNodes, shownEdges } = useElements({ nodes: () => props.nodes, edges: () => props.edges, findNode, findEdge })
 const edgeTypes = { graph: markRaw(GraphEdge) }
 
 // SVG presentation attributes cannot read CSS variables, so the warm-scale values are passed directly.
@@ -77,6 +77,8 @@ const STILL = 4
 const ZOOM = { min: 0.1, max: 2 }
 
 const rootEl = ref(null)
+const { namedNodes, namedLines, onKey, onFocusin } = useNodeKeys({ el: rootEl, view: props.view, nodes: () => props.nodes, edges: () => props.edges, lineWords: (id) => props.lineWords(id), open: (id) => emit("open-chat", id), reveal: (boxOf) => reveal(boxOf), t })
+const { shownNodes, shownEdges } = useElements({ nodes: () => namedNodes.value, edges: () => namedLines.value, findNode, findEdge })
 usePinch({ el: rootEl, getViewport, setViewport, limits: ZOOM, began: () => emit("pinch") })
 // The area of a port for a finger follows the zoom (see graph.css).
 watch([rootEl, () => viewport.value.zoom], ([el, zoom]) => el?.style.setProperty("--kt-graph-zoom", zoom))
@@ -392,6 +394,7 @@ function onPaneContextMenu(event) {
 
 function onKeydown(e) {
   if (["INPUT", "TEXTAREA"].includes(e.target?.tagName) || e.target?.closest?.(".kt-graph-opened, .kt-graph-card")) return
+  if (onKey(e)) return
   switch (e.key) {
     case "Delete":
     case "Backspace":
@@ -406,9 +409,6 @@ function onKeydown(e) {
       break
     case "f":
       emit("fit")
-      break
-    case "Enter":
-      if (props.view.selection) emit("open-chat")
       break
     case "/":
       e.preventDefault()
@@ -445,7 +445,7 @@ async function reveal(boxOf, beside = 0) {
     return Math.max(REVEAL_PAD, Math.min(at, size - REVEAL_PAD - span * zoom)) - start * zoom
   }
   const more = Math.max(0, Math.min(beside, ((canvas.width - 2 * REVEAL_PAD) / zoom - box.width) / 2))
-  setViewport({ x: along(box.x - more, box.width + 2 * more, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
+  return setViewport({ x: along(box.x - more, box.width + 2 * more, now.x, canvas.width), y: along(box.y, box.height, now.y, canvas.height), zoom }, { duration: 200 })
 }
 
 const size = () => ({ width: rootEl.value?.clientWidth || 0, height: rootEl.value?.clientHeight || 0 })

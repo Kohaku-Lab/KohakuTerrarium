@@ -46,6 +46,9 @@ const groups = computed(() => [
     rows: [
       { desc: t("shortcuts.palette"), keys: [mod, "K"] },
       { desc: t("shortcuts.help"), keys: ["?"] },
+      { desc: t("shortcuts.region"), keys: ["F6"] },
+      { desc: t("shortcuts.rename"), keys: ["F2"] },
+      { desc: t("shortcuts.letGo"), keys: ["Ctrl", "Alt"] },
     ],
   },
   ...commandGroups.value,

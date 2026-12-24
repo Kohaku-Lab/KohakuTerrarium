@@ -486,7 +486,10 @@ describe("RailProjects: actions", () => {
   })
 
   it("anchors the keyboard more button above the compact drawer and flips a row menu at the pointer", async () => {
-    const w = mountRail()
+    const w = mount(RailProjects, {
+      attachTo: document.body,
+      global: { stubs: { teleport: true } },
+    })
     await flushPromises()
     document.documentElement.style.zoom = "1.5"
     vi.stubGlobal("innerHeight", 600)

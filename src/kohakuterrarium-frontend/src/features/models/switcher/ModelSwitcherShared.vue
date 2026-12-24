@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-center gap-2 min-w-0">
     <!-- Terrarium target (root vs creature) — only for terrarium instances -->
-    <el-select v-if="isTerrarium" :model-value="selectedTarget" size="small" class="status-select target-select" :disabled="!activeInstanceId" @change="onPickTarget">
+    <el-select v-if="isTerrarium" :model-value="selectedTarget" :aria-label="t('common.agent')" size="small" class="status-select target-select" :disabled="!activeInstanceId" @change="onPickTarget">
       <el-option v-for="target in targetOptions" :key="target.value" :label="target.label" :value="target.value" />
     </el-select>
 

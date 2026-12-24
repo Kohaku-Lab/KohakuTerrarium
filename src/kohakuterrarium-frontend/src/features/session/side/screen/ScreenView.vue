@@ -1,9 +1,10 @@
 <template>
   <div ref="roomEl" class="relative flex-1 min-h-0 flex flex-col items-center p-2 overflow-hidden bg-[var(--kg-code)]">
-    <canvas ref="imgEl" class="shrink-0 select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px`, transform: lifted ? `translateY(${-lifted}px)` : null }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" :data-kt-picture="usable ? null : 'screen'" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
+    <canvas ref="imgEl" class="shrink-0 select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px`, transform: lifted ? `translateY(${-lifted}px)` : null }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" :tabindex="usable ? 0 : null" :role="usable ? 'button' : 'img'" :aria-label="usable ? `${name}. ${t('keys.takes')}` : name" data-region-start data-test="screen-picture" :data-kt-picture="usable ? null : 'screen'" @keydown.self="usable && onFrameKey($event)" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
     <div v-if="$slots.below" ref="belowEl" class="w-full shrink-0 px-1"><slot name="below" /></div>
     <!-- Takes the keys, the text of input methods and what is pasted. -->
-    <textarea ref="keysEl" class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" @focus="typing = true" @blur="typing = false" />
+    <textarea ref="keysEl" tabindex="-1" data-takes-keys class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" @focus="typing = true" @blur="typing = false" />
+    <p v-if="told" class="kt-v2-float kt-v2-edge absolute bottom-3 left-1/2 -translate-x-1/2 m-0 px-3 py-1.5 rounded-lg border shadow-md kt-text-caption text-warm-700 dark:text-warm-200" role="status" data-test="screen-told">{{ t("keys.hasThem") }}</p>
     <slot />
   </div>
 </template>
@@ -14,6 +15,8 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { fingerInput } from "@/features/session/side/screen/fingerInput"
 import { buttonOf, isPaste, keyStep, pointAt, wheelNotches } from "@/features/session/side/screen/screenInput"
 import { useSoftKeyboard } from "@/platform/device/useSoftKeyboard"
+import { useI18n } from "@/platform/i18n/i18n"
+import { useTakesKeys } from "@/platform/keyboard/keys/useTakesKeys"
 
 /**
  * The picture of a creature's screen; while it is `usable`, mouse and keyboard on it are sent
@@ -30,10 +33,13 @@ const props = defineProps({
   usable: { type: Boolean, default: false },
   held: { type: Boolean, default: false },
   touched: { type: Boolean, default: false },
+  /** What the picture shows, and what its keyboard field is called. */
+  name: { type: String, default: "" },
   label: { type: String, default: "" },
 })
 const emit = defineEmits(["step", "fit", "typing"])
 
+const { t } = useI18n()
 const MOVE_MS = 16
 const PADDING = 16
 /** A picture this much smaller than the screen is not worth the loss. */
@@ -194,6 +200,7 @@ function paste(event) {
 }
 
 const focus = () => keysEl.value?.focus({ preventScroll: true })
+const { told, onFrameKey } = useTakesKeys({ area: roomEl, frame: imgEl, take: focus })
 
 onBeforeUnmount(() => {
   clearTimeout(timer)

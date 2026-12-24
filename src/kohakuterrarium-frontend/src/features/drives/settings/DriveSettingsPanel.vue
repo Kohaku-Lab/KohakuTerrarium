@@ -64,7 +64,7 @@
               {{ store.runtimeEnabled ? t("settings.drive.runtimeEnabled") : t("settings.drive.runtimeDisabled") }}
             </div>
           </div>
-          <el-switch :model-value="store.runtimeEnabled" @change="store.setRuntimeEnabled($event)" />
+          <el-switch :aria-label="t('settings.drive.runtimeTitle')" :model-value="store.runtimeEnabled" @change="store.setRuntimeEnabled($event)" />
         </div>
 
         <!-- Running snapshot (saved != running) -->

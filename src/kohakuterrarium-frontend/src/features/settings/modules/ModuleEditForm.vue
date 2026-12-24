@@ -15,24 +15,24 @@
           </label>
 
           <!-- enum -->
-          <el-select :disabled="disabled" v-if="entry.spec?.type === 'enum'" v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')">
+          <el-select :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-if="entry.spec?.type === 'enum'" v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')">
             <el-option v-for="v in entry.spec?.values || []" :key="v" :value="v" :label="enumLabel(entry, v)" :disabled="Boolean(entry.spec?.disabled_values?.[v])" />
           </el-select>
 
           <!-- bool -->
-          <el-switch :disabled="disabled" v-else-if="entry.spec?.type === 'bool'" v-model="draft[entry.key]" />
+          <el-switch :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'bool'" v-model="draft[entry.key]" />
 
           <!-- int / float -->
-          <el-input-number :disabled="disabled" v-else-if="entry.spec?.type === 'int' || entry.spec?.type === 'float'" v-model="draft[entry.key]" :min="entry.spec?.min" :max="entry.spec?.max" :step="entry.spec?.type === 'float' ? 0.1 : 1" :precision="entry.spec?.type === 'float' ? undefined : 0" size="small" controls-position="right" class="!w-full" />
+          <el-input-number :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'int' || entry.spec?.type === 'float'" v-model="draft[entry.key]" :min="entry.spec?.min" :max="entry.spec?.max" :step="entry.spec?.type === 'float' ? 0.1 : 1" :precision="entry.spec?.type === 'float' ? undefined : 0" size="small" controls-position="right" class="!w-full" />
 
           <!-- list of strings (newline-separated textarea) -->
-          <el-input :disabled="disabled" v-else-if="entry.spec?.type === 'list' && (entry.spec?.item_type === 'string' || !entry.spec?.item_type)" :model-value="listToText(draft[entry.key])" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="layout.listPlaceholder || 'One value per line'" @update:model-value="draft[entry.key] = textToList($event)" />
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'list' && (entry.spec?.item_type === 'string' || !entry.spec?.item_type)" :model-value="listToText(draft[entry.key])" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" :placeholder="layout.listPlaceholder || 'One value per line'" @update:model-value="draft[entry.key] = textToList($event)" />
 
           <!-- dict (JSON textarea) -->
-          <el-input :disabled="disabled" v-else-if="entry.spec?.type === 'dict'" :model-value="dictText[entry.key]" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" placeholder='{"soft": 30, "hard": 50}' @update:model-value="onDictInput(entry.key, $event)" />
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else-if="entry.spec?.type === 'dict'" :model-value="dictText[entry.key]" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" size="small" placeholder='{"soft": 30, "hard": 50}' @update:model-value="onDictInput(entry.key, $event)" />
 
           <!-- string (default) -->
-          <el-input :disabled="disabled" v-else v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')" />
+          <el-input :aria-label="entry.ui.label || entry.key" :disabled="disabled" v-else v-model="draft[entry.key]" :size="layout.spacious ? 'default' : 'small'" :placeholder="entry.ui.placeholder || String(entry.spec?.default ?? '')" />
 
           <p v-if="dictErrors[entry.key]" class="kt-text-micro text-coral font-mono">{{ layout.invalidJson || "Invalid JSON" }}: {{ dictErrors[entry.key] }}</p>
           <p v-if="entry.ui.hint || entry.spec?.hint" :class="layout.spacious ? 'kt-text-caption text-warm-500 leading-relaxed' : 'kt-text-micro text-warm-400'">{{ entry.ui.hint || entry.spec.hint }}</p>

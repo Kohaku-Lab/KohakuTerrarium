@@ -125,13 +125,13 @@ html
   font-size: var(--kt-fs-body);
 }
 
-/* The default is 16px; "smaller" is the compact 14px scale. */
+/* Of the size of text set in the browser, 16px in most: "smaller" is the compact scale of 14px. */
 html[data-reading-size="smaller"] {
-  --kt-reading-root-size: 14px;
+  --kt-reading-root-size: 87.5%;
 }
 
 html:not([data-reading-size="smaller"]):not([data-reading-size="larger"]) {
-  --kt-reading-root-size: 16px;
+  --kt-reading-root-size: 100%;
 }
 
 /* On the graph a written size is a size of the drawing, which has a zoom of its own. */
@@ -141,7 +141,7 @@ html:not([data-reading-size="smaller"]):not([data-reading-size="larger"]) {
 }
 
 html[data-reading-size="larger"] {
-  --kt-reading-root-size: 18px;
+  --kt-reading-root-size: 112.5%;
 }
 
 html.dark {
@@ -201,7 +201,7 @@ button {
 html {
   text-align: left;
   font-family: var(--font-sans);
-  font-size: var(--kt-reading-root-size, 16px);
+  font-size: var(--kt-reading-root-size, 100%);
   line-height: 1.6;
   color: var(--color-text);
   background: var(--color-bg);
@@ -1087,4 +1087,35 @@ button.i-carbon-renew:active:enabled {
 html.kt-tab-dragging,
 html.kt-tab-dragging * {
   cursor: grabbing !important;
+}
+
+/* A whole panel or page that got the focus shows no ring; the control in it that gets it next does. */
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.el-dialog__headerbtn:focus-visible {
+  outline: 2px solid var(--kg-mark-iolite);
+  outline-offset: -8px;
+}
+
+/* The way past the rail and the tabs, there while it has the focus. */
+.kt-skip {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--kg-mark-iolite);
+  border-radius: 0.5rem;
+  background: var(--v2-card, var(--kt-color-warm-50));
+  color: var(--kt-color-warm-800);
+}
+html.dark .kt-skip {
+  background: var(--kt-color-warm-900);
+  color: var(--kt-color-warm-100);
+}
+.kt-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
 }

@@ -7,7 +7,7 @@
       <div class="min-w-0 flex-1 flex" :class="strip ? 'machine-strip__body flex-wrap items-start gap-x-4 gap-y-1.5' : 'flex-col items-center gap-3 w-full'">
         <div class="min-w-0" :class="strip ? 'flex-1 basis-60' : ''">
           <p class="m-0 text-warm-800 dark:text-warm-100" :class="strip ? 'kt-text-body leading-5 font-medium' : 'kt-text-emphasis font-semibold'" data-test="machine-sentence">{{ sentence }}</p>
-          <p class="m-0 text-warm-600 dark:text-warm-300" :class="strip ? 'kt-text-caption leading-[18px]' : 'mt-1 kt-text-body'" data-test="machine-hint">{{ hint }}</p>
+          <p class="m-0 text-warm-600 dark:text-warm-300" :class="strip ? 'kt-text-caption leading-[1.125rem]' : 'mt-1 kt-text-body'" data-test="machine-hint">{{ hint }}</p>
         </div>
 
         <p v-if="stopping" class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 kt-text-body text-warm-700 dark:text-warm-200" :class="strip ? 'basis-60' : 'justify-center'" data-test="machine-stops">
@@ -22,7 +22,7 @@
             </select>
             <button type="button" class="h-8 px-3 rounded-lg kt-text-body whitespace-nowrap bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center gap-1.5" :disabled="busy" data-test="machine-resume" @click="resume"><span :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, sessionName) : t("machine.takeover.resumeOn", { machine: target }) }}</button>
           </div>
-          <p class="m-0 kt-text-caption leading-[18px] text-warm-500" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
+          <p class="m-0 kt-text-caption leading-[1.125rem] text-warm-500" :class="strip ? 'min-w-0 flex-1 basis-44' : 'max-w-72 text-center sm:text-left'" data-test="machine-on-return">{{ onReturn(machine) }}</p>
         </div>
 
         <WaitingMessages v-if="!strip && sessionId" :session-id="sessionId" />

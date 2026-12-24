@@ -23,12 +23,12 @@
         </div>
         <div class="flex items-center gap-2">
           <el-button size="small" data-test="overlay-reset" @click="reset(overlay.key)">{{ t("overlays.resetPosition") }}</el-button>
-          <el-switch v-if="!isPetOverlay(overlay)" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
+          <el-switch :aria-label="overlay.label" v-if="!isPetOverlay(overlay)" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
         </div>
       </div>
       <div v-if="canUseWindow(overlay) && !overlay.options.firstParty" class="mt-2 flex items-center justify-between gap-3 kt-text-caption" data-test="overlay-window-row">
         <span>{{ t("overlays.showOnDesktop") }}</span>
-        <el-switch :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => changeWindowAllowed(overlay, on)" />
+        <el-switch :aria-label="t('overlays.showOnDesktop')" :model-value="overlay.options.desktopPet ? windowPreference(overlay.key) !== false : isWindowAllowed(overlay.key)" data-test="overlay-window-switch" @change="(on) => changeWindowAllowed(overlay, on)" />
       </div>
       <p v-if="windowFailure(overlay.key)" class="mt-2 kt-text-caption text-gem-amber" role="status">
         {{ windowFailure(overlay.key) }} <button type="button" class="underline" @click="retryOverlayWindow(overlay.key)">{{ t("overlays.retryDesktop") }}</button>

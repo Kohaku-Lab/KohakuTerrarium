@@ -2,8 +2,8 @@
   <button type="button" class="kt-v2-line w-full min-h-14 flex items-center gap-3 px-4 py-2 border-x-0 border-t-0 border-b text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`waiting-row-${item.key}`">
     <span class="kt-text-title shrink-0" :class="isPatient(item) ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
     <span class="flex-1 min-w-0">
-      <span class="block kt-text-emphasis leading-[21px] text-warm-800 dark:text-warm-100"><PromptTitle :item="item" wrap /></span>
-      <span v-if="line" class="block truncate kt-text-body leading-[18px] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
+      <span class="block kt-text-emphasis leading-[1.3125rem] text-warm-800 dark:text-warm-100"><PromptTitle :item="item" wrap /></span>
+      <span v-if="line" class="block truncate kt-text-body leading-[1.125rem] text-warm-600 dark:text-warm-400" :class="ask?.tool ? 'font-mono !kt-text-body' : ''">{{ line }}</span>
     </span>
     <span v-if="more" class="shrink-0 kt-text-body font-semibold text-amber-shadow dark:text-amber-light" :aria-label="t('touch.waiting.open', { n: more + 1 })" data-test="waiting-more">+{{ more }}</span>
     <span class="i-carbon-chevron-right text-warm-400 shrink-0" />

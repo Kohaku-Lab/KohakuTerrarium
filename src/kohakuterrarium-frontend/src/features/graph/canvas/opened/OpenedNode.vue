@@ -1,5 +1,5 @@
 <template>
-  <section class="kt-graph-opened nodrag nopan nowheel" data-test="graph-opened" @click.stop @dblclick.stop @contextmenu.stop>
+  <section class="kt-graph-opened nodrag nopan nowheel" role="document" tabindex="-1" :aria-label="item.name" data-test="graph-opened" @keydown.esc="leave" @click.stop @dblclick.stop @contextmenu.stop>
     <div class="flex items-center gap-1 h-9 [@media(pointer:coarse)]:h-11 px-2 border-y border-warm-200 dark:border-warm-700 shrink-0" role="tablist">
       <button v-for="entry in TABS" :key="entry.id" role="tab" class="px-2.5 h-7 rounded kt-text-caption flex items-center gap-1.5" :class="tab === entry.id ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :aria-selected="tab === entry.id" :data-test="`graph-opened-${entry.id}`" @click="show(entry.id)"><span :class="entry.icon" />{{ t(`graph.dock.${entry.id}`) }}</button>
       <span class="flex-1" />
@@ -59,6 +59,12 @@ watch(tab, (now) => (chatShown.value ||= now === "chat"), { immediate: true })
 function close(event) {
   toCanvas(event.target)
   view.closeNode(props.nodeId)
+}
+
+/** Esc goes back to the head of the node, unless something in here had a use for it. */
+function leave(event) {
+  const from = event.currentTarget
+  setTimeout(() => event.defaultPrevented || toCanvas(from))
 }
 
 const show = (id) => view.openNode(props.nodeId, props.kind, id)

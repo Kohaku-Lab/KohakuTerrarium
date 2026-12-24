@@ -25,7 +25,7 @@
     <template v-if="seen">
       <p v-for="card in cards" :key="card.program" class="shrink-0 m-0 px-3 py-1.5 kt-text-caption bg-amber/10 text-amber-shadow dark:text-amber-light" role="status" data-test="screen-card">{{ t("side.screen.card", card) }}</p>
     </template>
-    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :touched="screen.place === 'android'" :label="t('side.screen.keyboard')" @step="input" @fit="fit" @typing="typing = $event">
+    <ScreenView v-if="seen" ref="viewEl" :live="live" :size="screen.size" :usable="usable" :held="held" :touched="screen.place === 'android'" :name="t('side.screen.title')" :label="t('side.screen.keyboard')" @step="input" @fit="fit" @typing="typing = $event">
       <PageAsks :dialog="screen.dialog" :field="screen.field" :files="screen.files" :handing="handing" :usable="usable" @step="input" @hand="hand" />
       <template v-if="isCompact && !typing" #below>
         <div class="flex items-center gap-3">

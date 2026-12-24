@@ -48,7 +48,7 @@
             </td>
             <td class="px-2 py-1.5 tight:hidden">
               <span v-if="row.guest" class="text-warm-500">{{ it("guests.mark") }}</span>
-              <el-select v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
+              <el-select :aria-label="t('status.selectModel')" v-else-if="models.length && row.status !== 'away'" :model-value="row.model" size="small" filterable class="w-full" :placeholder="t('status.selectModel')" @change="(m) => switchModel(row, m)">
                 <el-option v-for="m in models" :key="m" :label="m" :value="m" />
               </el-select>
               <span v-else class="font-mono kt-text-caption text-warm-500 truncate">{{ nameOfModel(row.model) || "—" }}</span>

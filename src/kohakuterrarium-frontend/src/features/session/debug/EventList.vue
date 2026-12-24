@@ -1,5 +1,5 @@
 <template>
-  <div ref="viewport" class="h-full overflow-y-auto font-mono kt-text-caption outline-none" tabindex="0" data-test="v2-debug-list" @scroll="onScroll" @keydown="onKeydown">
+  <div ref="viewport" class="h-full overflow-y-auto font-mono kt-text-caption" tabindex="0" data-test="v2-debug-list" @scroll="onScroll" @keydown="onKeydown">
     <div v-if="!rows.length" class="py-10 text-center text-warm-400 font-sans kt-text-caption">{{ emptyLabel }}</div>
     <template v-else>
       <div :style="{ height: `${range.padTop}px` }" />

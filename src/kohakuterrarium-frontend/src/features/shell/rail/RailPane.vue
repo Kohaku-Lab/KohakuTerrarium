@@ -1,6 +1,6 @@
 <template>
-  <div class="relative h-full shrink-0" :style="{ width: (isCollapsed ? COLLAPSED_RAIL_WIDTH : width) + 'px' }">
-    <nav v-if="isCollapsed" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
+  <div class="relative h-full shrink-0" :style="shownWidth">
+    <nav v-if="isCollapsed" data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col items-center gap-1 py-3 border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-x-hidden overflow-y-auto scrollbar-none" data-test="rail-collapsed">
       <button class="shrink-0 rounded-full" :title="t('shell.rail.expand')" @click="toggleCollapsed">
         <BrandMark class="w-7 h-7 rounded-full" />
       </button>
@@ -18,7 +18,7 @@
       <button class="shrink-0 w-8 h-8 flex items-center justify-center rounded-md text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200" :title="theme.dark ? t('shell.rail.themeToLight') : t('shell.rail.themeToDark')" @click="theme.toggle()"><span :class="theme.dark ? 'i-carbon-sun' : 'i-carbon-moon'" /></button>
       <button class="shrink-0 kt-text-micro uppercase tracking-wider text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200 py-1" :title="t('shell.rail.cycleLocale')" @click="cycleLocale">{{ locale.current ?? "en" }}</button>
     </nav>
-    <nav v-else class="kt-rail-pane h-full flex flex-col border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden">
+    <nav v-else data-region :aria-label="t('keys.rail')" class="kt-rail-pane h-full flex flex-col border-r border-warm-200 dark:border-warm-700 bg-[var(--kt-shell-rail)] dark:bg-warm-800/40 overflow-hidden">
       <!-- Brand + cluster pill + command palette trigger -->
       <div class="relative flex shrink-0 items-center gap-2 px-3 py-3">
         <BrandMark class="round-left w-7 h-7 rounded-full shrink-0" />
@@ -121,6 +121,11 @@ const { appMode } = useAppMode()
 const { railView, setRailView } = useRailView()
 const { t } = useI18n()
 const { width, collapsed: isCollapsed, dragging, startDrag, resetWidth, toggleCollapsed } = useRailWidth()
+// Wider with larger text, never narrower than it was dragged to.
+const shownWidth = computed(() => {
+  const px = isCollapsed.value ? COLLAPSED_RAIL_WIDTH : width.value
+  return { width: `${px}px`, minWidth: `${px / 16}rem` }
+})
 const waiting = useWaiting()
 const inStudio = computed(() => appMode.value === "studio")
 const popoverOpen = ref(false)

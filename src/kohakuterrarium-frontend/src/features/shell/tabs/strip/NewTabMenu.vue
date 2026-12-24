@@ -1,30 +1,30 @@
 <template>
-  <div class="absolute top-9 right-2 z-30 w-56 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body">
-    <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!canReopen" @click="reopen">
+  <div ref="menuEl" role="menu" :aria-label="t('newTab.menu')" class="absolute top-9 right-2 z-30 w-56 bg-warm-50 dark:bg-warm-900 border border-solid border-warm-200 dark:border-warm-700 rounded shadow-lg py-1 kt-text-body">
+    <button role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!canReopen" @click="reopen">
       <span class="i-carbon-undo" />
       {{ t("newTab.reopen") }}
       <span v-if="!canReopen" class="ml-auto text-warm-400">{{ t("newTab.empty") }}</span>
     </button>
-    <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="goDashboard">
+    <button role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="goDashboard">
       <span class="i-carbon-home" />
       {{ t("newTab.dashboard") }}
     </button>
     <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
-    <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openCatalog">
+    <button role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openCatalog">
       <span class="i-carbon-catalog" />
       {{ t("newTab.library") }}
     </button>
-    <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openSettings">
+    <button role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openSettings">
       <span class="i-carbon-settings" />
       {{ t("newTab.settings") }}
     </button>
-    <button v-if="auth.isAdmin" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openAdmin">
+    <button v-if="auth.isAdmin" role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="openAdmin">
       <span class="i-carbon-user-admin" />
       {{ t("newTab.admin") }}
     </button>
     <template v-if="extensionTabs.length">
       <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
-      <button v-for="ext in extensionTabs" :key="ext.key" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :data-ext-tab="ext.key" :title="ext.package" @click="openExtension(ext.key)">
+      <button v-for="ext in extensionTabs" :key="ext.key" role="menuitem" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :data-ext-tab="ext.key" :title="ext.package" @click="openExtension(ext.key)">
         <span :class="ext.icon" />
         <span class="truncate">{{ ext.label }}</span>
       </button>
@@ -33,7 +33,9 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+
+import { useLayer } from "@/design/layer/useLayer"
 import { extensionTabLaunchers, openExtensionTab } from "@/ext/host/registry"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useAuthStore } from "@/platform/hosts/auth"
@@ -47,6 +49,16 @@ const props = defineProps({
   groupId: { type: String, default: null },
 })
 const emit = defineEmits(["close"])
+
+const menuEl = ref(null)
+useLayer(menuEl, { close: () => emit("close"), menu: true })
+
+/** A press beside it closes it; the button that opened it does that itself. */
+function onPress({ target }) {
+  if (!menuEl.value?.contains(target) && !target.closest?.("[data-test='new-tab']")) emit("close")
+}
+onMounted(() => document.addEventListener("pointerdown", onPress, true))
+onBeforeUnmount(() => document.removeEventListener("pointerdown", onPress, true))
 
 const canReopen = computed(() => tabs.recentlyClosed.length > 0)
 

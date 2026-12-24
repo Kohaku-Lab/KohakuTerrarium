@@ -35,7 +35,7 @@
       <!-- Version selector (when multiple non-yanked versions exist) -->
       <section v-if="selectableVersions.length > 1">
         <label class="kt-text-micro uppercase tracking-wider text-warm-500 block mb-1">{{ t("library.confirm.version") }}</label>
-        <select v-model="selectedTag" class="input-field !kt-text-body cursor-pointer">
+        <select :aria-label="t('library.confirm.version')" v-model="selectedTag" class="input-field !kt-text-body cursor-pointer">
           <option v-for="v in selectableVersions" :key="v.tag" :value="v.tag">
             {{ v.tag }}<template v-if="v.released"> — {{ v.released }}</template>
           </option>

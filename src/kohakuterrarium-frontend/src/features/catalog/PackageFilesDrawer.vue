@@ -34,7 +34,7 @@
               <PackageNote :pkg="about" :copy-loads="part?.copy_loads">
                 <el-button v-if="part" size="small" :loading="copying" data-test="part-copy" @click="copy">{{ t(copyTexts(about).button) }}</el-button>
               </PackageNote>
-              <el-input v-model="content" type="textarea" :rows="22" class="font-mono" @input="onEdit" />
+              <el-input :aria-label="t('common.edit')" v-model="content" type="textarea" :rows="22" class="font-mono" @input="onEdit" />
               <p v-if="saveError" class="kt-text-caption text-coral">{{ saveError }}</p>
             </template>
           </div>

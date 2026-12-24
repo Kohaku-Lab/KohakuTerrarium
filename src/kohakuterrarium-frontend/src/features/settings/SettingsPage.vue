@@ -103,27 +103,27 @@
               <div class="grid grid-cols-2 tight:grid-cols-1 gap-3">
                 <div>
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
-                  <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
+                  <el-input :aria-label="t('settings.mcp.name')" v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
                   <p v-if="mcpNameTaken" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-1" role="status" data-test="mcp-name-taken">{{ t("settings.mcp.nameTaken") }}</p>
                 </div>
                 <div>
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
-                  <el-select v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
+                  <el-select :aria-label="t('settings.mcp.transport')" v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
                     <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
                   </el-select>
                   <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
-                  <el-input v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
+                  <el-input :aria-label="t('settings.mcp.command')" v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
-                  <el-input v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
+                  <el-input :aria-label="t('settings.mcp.args')" v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
                 <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2 tight:col-span-1" data-test="mcp-add-url">
                   <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
-                  <el-input v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
+                  <el-input :aria-label="t('settings.mcp.url')" v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>
               </div>
               <div class="flex gap-2 mt-3">

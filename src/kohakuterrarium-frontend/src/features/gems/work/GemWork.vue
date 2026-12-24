@@ -9,7 +9,7 @@
       <li v-for="item in open" :key="item.id" class="kt-v2-line group border-b last:border-b-0 py-2 flex items-start gap-2" :data-test="`gem-work-${item.id}`">
         <button type="button" class="kt-tap-around mt-[2px] w-[18px] h-[18px] shrink-0 rounded-full border border-solid border-warm-400 dark:border-warm-500 flex items-center justify-center text-transparent hover:text-sage-ink hover:border-sage" :aria-label="t('gems.work.finish', { what: item.what })" @click="$emit('change', item.id, { state: 'done' })"><span class="i-carbon-checkmark kt-text-caption" /></button>
         <span class="flex-1 min-w-0">
-          <span class="block kt-text-body leading-[19px] text-warm-800 dark:text-warm-100 break-words">{{ item.what }}</span>
+          <span class="block kt-text-body leading-[1.1875rem] text-warm-800 dark:text-warm-100 break-words">{{ item.what }}</span>
           <span class="block kt-text-caption text-warm-600 dark:text-warm-400">{{ about(item) }}</span>
         </span>
         <button type="button" class="kt-tap-around w-6 h-6 shrink-0 flex items-center justify-center rounded text-warm-500 hover:text-warm-800 dark:hover:text-warm-100 md:opacity-0 [@media(pointer:coarse)]:!opacity-100 group-hover:opacity-100 focus-visible:opacity-100" :aria-label="t('gems.work.remove', { what: item.what })" @click="$emit('remove', item.id)"><span class="i-carbon-close" /></button>

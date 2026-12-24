@@ -3,7 +3,7 @@
     <!-- Agent picker -->
     <div class="flex items-center gap-1.5">
       <span class="text-warm-400">{{ t("sessionViewer.trace.filters.agent") }}:</span>
-      <el-select v-model="agentModel" size="small" style="width: 140px" @change="onAgentChange">
+      <el-select :aria-label="t('sessionViewer.trace.filters.agent')" v-model="agentModel" size="small" style="width: 140px" @change="onAgentChange">
         <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
       </el-select>
     </div>

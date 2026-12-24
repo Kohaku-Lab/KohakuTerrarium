@@ -1,7 +1,6 @@
 <template>
   <span class="inline-flex items-center">
     <span class="inline-block w-2 h-2 rounded-full" :class="dotClass" :title="statusLabel" role="img" :aria-label="statusLabel" />
-    <span class="sr-only">{{ statusLabel }}</span>
   </span>
 </template>
 
@@ -39,17 +38,3 @@ const statusLabel = computed(() => {
   return label === key ? props.status : label
 })
 </script>
-
-<style scoped>
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-</style>

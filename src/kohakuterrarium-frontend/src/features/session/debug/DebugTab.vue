@@ -22,7 +22,7 @@
         <div v-if="view !== 'prompt'" class="flex items-center gap-2 kt-text-caption text-warm-400">
           <span class="font-mono">{{ t("debug.count", { shown: filtered.length, total: sourceRows.length }) }}</span>
           <span v-if="view === 'logs'" class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full" :class="logs.connected.value ? 'bg-aquamarine' : 'bg-warm-400'" />{{ logs.connected.value ? t("debug.connected") : t("debug.connecting") }}</span>
-          <el-select v-if="sources.length > 1" v-model="source" size="small" class="!w-32 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
+          <el-select :aria-label="t('debug.allSources')" v-if="sources.length > 1" v-model="source" size="small" class="!w-32 shrink-0" :placeholder="t('debug.allSources')" clearable data-test="v2-debug-source">
             <el-option v-for="s in sources" :key="s" :label="t(`debug.source.${s}`)" :value="s" />
           </el-select>
           <button v-if="view === 'logs'" class="ml-auto h-8 px-2 rounded text-warm-500" @click="logs.clear()">{{ t("debug.clear") }}</button>

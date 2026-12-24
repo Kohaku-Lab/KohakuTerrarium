@@ -8,6 +8,7 @@ import {
   subscribeAttentionEdges,
   totalAttention,
 } from "@/features/attention/store/attention"
+import { isHeard } from "@/features/attention/heard"
 import { showBrowserNotice } from "@/features/attention/store/browserNotice"
 import { claim } from "@/features/attention/store/claim"
 import { useShellSettings } from "@/platform/desktop/useShellSettings"
@@ -24,6 +25,7 @@ import {
   setAttentionState,
   showDesktopNotification,
 } from "@/platform/desktop/hostBridge"
+import { say } from "@/platform/announce/say"
 import { inEditor, onEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { confirmWords } from "@/features/shell/waiting/approval"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -126,7 +128,9 @@ export function useAttentionEffects() {
     const title = waiting
       ? t("attention.notify.waitingTitle")
       : t("attention.notify.completedTitle")
-    const summary = event.summary && prefs.state.notificationPreview ? event.summary : ""
+    // An approval says its question in the language of the page.
+    const words = event.tool ? confirmWords(event, t).prompt : event.summary
+    const summary = (prefs.state.notificationPreview && words) || ""
     const body = waiting
       ? summary
         ? t("attention.notify.waitingBodySummary", { target, summary })
@@ -235,7 +239,7 @@ export function useAttentionEffects() {
   }
 
   function onEdge(event) {
-    const asks = event.kind === "waiting-input" && event.eventId
+    const asks = event.kind === "waiting-input" && Boolean(event.eventId)
     // The list of sessions and the stream of a chat can both report a question.
     if (asks && heard.has(event.eventId)) return
     if (asks) heard.add(event.eventId)
@@ -246,6 +250,10 @@ export function useAttentionEffects() {
       notifyBrowser(event)
       notifyDesktop(event)
       notifyEditor(event)
+    }
+    if (!inactive && (asks || !isHeard(event.scope, event.tab))) {
+      const { title, body } = notificationContent(event)
+      say(event.kind === "told" ? [title, body].filter(Boolean).join(": ") : body, { urgent: asks })
     }
     playSound(event.kind)
   }

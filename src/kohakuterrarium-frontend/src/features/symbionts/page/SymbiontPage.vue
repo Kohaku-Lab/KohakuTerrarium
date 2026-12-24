@@ -3,7 +3,7 @@
     <header class="kt-v2-chrome kt-v2-edge shrink-0 border-b px-4 sm:px-6 py-3 flex items-center gap-3">
       <GuestMark class="kt-text-h2" />
       <div class="flex-1 min-w-0">
-        <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[22px] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</h1>
+        <h1 v-if="!isCompact" class="m-0 truncate kt-text-emphasis leading-[1.375rem] font-semibold text-warm-800 dark:text-warm-100">{{ name }}</h1>
         <p class="m-0 kt-text-body text-warm-600 dark:text-warm-400" data-test="symbiont-state">{{ stateText }}</p>
       </div>
       <button v-if="symbiont?.here && !symbiont.left" type="button" class="shrink-0 h-9 px-3 rounded-lg kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800" :title="t('guests.elsewhere')" data-test="symbiont-stop" @click="act(symbiontsAPI.say(id, t('guests.stopText')))">{{ t("guests.stop") }}</button>
@@ -30,7 +30,7 @@
         </main>
         <form v-if="symbiont && !symbiont.left" class="kt-v2-chrome kt-v2-edge shrink-0 border-t px-4 sm:px-6 py-2.5" @submit.prevent="send">
           <div class="max-w-3xl mx-auto flex items-end gap-2">
-            <textarea v-model="text" rows="1" class="kt-v2-card kt-v2-edge flex-1 min-w-0 min-h-10 max-h-40 px-3 py-2 !rounded-xl border resize-none outline-none focus:!border-iolite font-sans kt-text-body max-sm:kt-text-emphasis leading-[21px] text-warm-800 dark:text-warm-100 placeholder:text-warm-500 [field-sizing:content]" :placeholder="t(symbiont.waiting ? 'symbionts.write' : 'guests.placeholder', { name })" :aria-label="t('symbionts.write', { name })" data-test="symbiont-text" @keydown.enter.exact="enter" />
+            <textarea v-model="text" rows="1" class="kt-v2-card kt-v2-edge flex-1 min-w-0 min-h-10 max-h-40 px-3 py-2 !rounded-xl border resize-none outline-none focus:!border-iolite font-sans kt-text-body max-sm:kt-text-emphasis leading-[1.3125rem] text-warm-800 dark:text-warm-100 placeholder:text-warm-500 [field-sizing:content]" :placeholder="t(symbiont.waiting ? 'symbionts.write' : 'guests.placeholder', { name })" :aria-label="t('symbionts.write', { name })" data-test="symbiont-text" @keydown.enter.exact="enter" />
             <button type="submit" class="w-10 h-10 max-sm:w-11 max-sm:h-11 shrink-0 rounded-xl bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-40 flex items-center justify-center" :disabled="!text.trim() || sending" :aria-label="t('symbionts.write', { name })" data-test="symbiont-send"><span class="i-carbon-arrow-up" /></button>
           </div>
         </form>

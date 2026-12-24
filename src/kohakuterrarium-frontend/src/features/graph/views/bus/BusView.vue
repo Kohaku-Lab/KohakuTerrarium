@@ -16,7 +16,7 @@
           </div>
           <div v-for="(col, i) in bus.columns" :key="col.id" class="kt-bus-col" :class="opened[col.id] ? 'is-open' : ''" :style="{ width: `${widths[i]}px` }">
             <div class="kt-bus-colcard group" :class="[isSelected(col.id) ? 'kt-bus-colcard--selected' : asksUser(col.creature) ? 'kt-bus-colcard--asks' : '', col.creature.status === 'away' ? 'kt-graph-creature--away' : '', dim(col.id)]" :style="opened[col.id] ? { height: `${opened[col.id].height}px` } : null" :data-node="col.id">
-              <div class="kt-graph-head" role="button" tabindex="0" @click="toggle($event, 'creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
+              <div class="kt-graph-head" role="button" tabindex="0" :aria-expanded="!!opened[col.id]" @click="toggle($event, 'creature', col.id)" @keydown.enter.space.self.stop.prevent="byKey('creature', col.id)" @contextmenu.prevent="menu($event, { kind: 'creature', item: col.creature }, col.id)">
                 <div class="flex items-center gap-1 min-w-0">
                   <StatusSign :creature="col.creature" />
                   <span class="kt-bus-colname kt-text-caption font-semibold min-w-0 line-clamp-2" :title="col.creature.name">{{ col.creature.name }}</span>
@@ -39,7 +39,7 @@
         <template v-for="row in bus.channelRows" :key="row.id">
           <div class="kt-bus-row relative flex" :class="[isSelected(row.id) ? 'kt-bus-row--selected' : '', dim(row.id)]">
             <div class="kt-bus-rowhead shrink-0" :style="{ width: `${HEAD}px` }">
-              <div class="kt-graph-channel kt-graph-head group h-7 rounded-full flex items-center gap-1.5 pl-2.5 pr-1 cursor-pointer min-w-0" :class="isSelected(row.id) ? 'kt-graph-channel--selected' : ''" role="button" tabindex="0" :data-node="row.id" @click="toggle($event, 'channel', row.id)" @contextmenu.prevent="menu($event, { kind: 'channel', item: row.channel }, row.id)">
+              <div class="kt-graph-channel kt-graph-head group h-7 rounded-full flex items-center gap-1.5 pl-2.5 pr-1 cursor-pointer min-w-0" :class="isSelected(row.id) ? 'kt-graph-channel--selected' : ''" role="button" tabindex="0" :aria-expanded="!!opened[row.id]" :data-node="row.id" @click="toggle($event, 'channel', row.id)" @keydown.enter.space.self.stop.prevent="byKey('channel', row.id)" @contextmenu.prevent="menu($event, { kind: 'channel', item: row.channel }, row.id)">
                 <span class="i-carbon-flow-stream kt-text-body shrink-0" />
                 <span class="font-mono kt-text-caption font-semibold truncate">{{ row.channel.name }}</span>
                 <span class="flex-1" />
@@ -62,7 +62,7 @@
           <div class="kt-bus-section kt-bus-section--wire" :style="{ width: `${HEAD}px` }">{{ t("graph.bus.wires") }}</div>
           <div v-for="row in bus.wireRows" :key="row.id" class="kt-bus-row relative flex" :class="[isSelected(row.id) ? 'kt-bus-row--selected' : '', dim(row.id)]" :title="wireTitle(row)">
             <div class="kt-bus-rowhead shrink-0" :style="{ width: `${HEAD}px` }">
-              <div class="kt-bus-wirechip group" :class="isSelected(row.id) ? 'kt-bus-wirechip--selected' : ''" role="button" tabindex="0" @click="openLine($event, row.id)" @contextmenu.prevent="menu($event, { kind: 'edge', item: row.edge }, row.id)">
+              <div class="kt-bus-wirechip group" :class="isSelected(row.id) ? 'kt-bus-wirechip--selected' : ''" role="button" tabindex="0" @click="openLine($event, row.id)" @keydown.enter.space.self.stop.prevent="lineByKey($event, row.id)" @contextmenu.prevent="menu($event, { kind: 'edge', item: row.edge }, row.id)">
                 <span class="kt-bus-diamond shrink-0" />
                 <span class="truncate">{{ nameAt(row.from) }} → {{ nameAt(row.to) }}</span>
                 <span v-if="row.edge.withContent === false" class="kt-text-micro opacity-70 shrink-0">{{ t("graph.edge.ping") }}</span>
@@ -99,6 +99,7 @@ import { busModel, nextMembership } from "@/features/graph/model/layout/place/bu
 import { lineWords } from "@/features/graph/model/line"
 import { buttonMenuAnchor, contextMenuAnchor } from "@/design/menu/useFloatingMenu"
 import { useI18n } from "@/platform/i18n/i18n"
+import { enterPage } from "@/platform/keyboard/focus/regions"
 
 const nameOfModel = useModelNames()
 const props = defineProps({
@@ -148,6 +149,21 @@ function toggle(event, kind, id) {
   if (event.detail > 1) return
   if (opened.value[id]) props.view.closeNode(id)
   else openNode(id)
+}
+
+/** Enter on a head: open it and go in, or go into what is open. */
+async function byKey(kind, id) {
+  select(kind, id)
+  if (!opened.value[id]) openNode(id)
+  await nextTick()
+  const parts = [...scrollEl.value.querySelectorAll(".kt-graph-opened")]
+  const own = parts.find((el) => el.closest("[data-node], [data-room]").matches(`[data-node="${CSS.escape(id)}"], [data-room="${CSS.escape(id)}"]`))
+  if (own) enterPage(own)
+}
+
+function lineByKey(event, id) {
+  const { left, bottom } = event.currentTarget.getBoundingClientRect()
+  openLine({ clientX: left, clientY: bottom }, id)
 }
 
 const kindOf = (id) => (bus.value.columns.some((c) => c.id === id) ? "creature" : bus.value.channelRows.some((r) => r.id === id) ? "channel" : null)
@@ -260,7 +276,7 @@ function onKeydown(e) {
     props.view.select(null)
   }
   if ((e.key === "Delete" || e.key === "Backspace") && props.view.selection) emit("request-delete")
-  if (e.key === "Enter" && props.view.selection && !openNode()) showCard(null, { id: props.view.selection.id })
+  if (e.key === "Enter" && e.target === scrollEl.value && props.view.selection && !openNode()) showCard(null, { id: props.view.selection.id })
 }
 
 /** Back to the first column and row; false when they are in view. */

@@ -5,7 +5,7 @@
       {{ label }}
       <span v-if="error" class="text-coral">· {{ t("edit.invalid") }}</span>
     </button>
-    <textarea v-if="!collapsed" class="input-field !kt-text-caption font-mono" :class="{ 'border-coral': error }" rows="3" :value="modelValue" @input="onInput" />
+    <textarea :aria-label="label" v-if="!collapsed" class="input-field !kt-text-caption font-mono" :class="{ 'border-coral': error }" rows="3" :value="modelValue" @input="onInput" />
   </div>
 </template>
 
