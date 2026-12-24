@@ -10,6 +10,10 @@ OPEN_QUESTIONS = "open_questions"
 # How far back a command that proves something is looked for.
 RUNS_LOOKED_AT = 4000
 _REMARK = re.compile(r"\s+#\s.*$")
+# A command, or what joins it to the next one; quoted text belongs to its command.
+_JOINED = re.compile(
+    r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^"'\\;&\n]|&(?!&))+|&&|;|\n"""
+)
 
 
 class QuestionRecordsMixin:
@@ -41,10 +45,11 @@ class QuestionRecordsMixin:
     def runs_worked(self, agent: str, commands: list[str]) -> list[bool | None]:
         """Whether the newest run of each command in ``agent``'s shell worked.
 
-        ``None`` for one that is not among its last ``RUNS_LOOKED_AT`` events.
+        ``None`` for one that is not among its last ``RUNS_LOOKED_AT`` events, or that
+        ran in a chain which does not tell how it ended.
         """
-        wanted = {_bare(one) for one in commands}
-        ended: dict[str, bool] = {}
+        wanted = {_bare(one): _chains(one) for one in commands}
+        ended: dict[str, bool | None] = {}
         worked: dict[str, bool] = {}
         newest = islice(self.iter_events_reversed(agent), RUNS_LOOKED_AT)
         for event in newest:
@@ -55,10 +60,15 @@ class QuestionRecordsMixin:
             elif event.get("type") == "tool_call" and call in worked:
                 args = event.get("args")
                 said = args.get("command") if isinstance(args, dict) else None
-                if said and (command := _bare(str(said))) in wanted:
-                    ended.setdefault(command, worked[call])
-                    if len(ended) == len(wanted):
-                        break
+                said, chains = _bare(str(said or "")), _chains(str(said or ""))
+                for command in wanted.keys() - ended.keys():
+                    if command == said:
+                        ended[command] = worked[call]
+                    elif holds := [_within(wanted[command], one) for one in chains]:
+                        if any(holds):
+                            ended[command] = (worked[call] and holds[-1]) or None
+                if len(ended) == len(wanted):
+                    break
         return [ended.get(_bare(one)) for one in commands]
 
     def forked_at(self) -> float:
@@ -76,6 +86,28 @@ class QuestionRecordsMixin:
 def _bare(command: str) -> str:
     """A command without a remark behind it and without spare spaces."""
     return " ".join(_REMARK.sub("", command.strip()).split())
+
+
+def _chains(said: str) -> list[list[str]]:
+    """The commands of a shell call: those joined by ``&&`` stand together.
+
+    The exit code of the call is that of its last chain.
+    """
+    chains: list[list[str]] = [[]]
+    for part in _JOINED.findall(said):
+        if part in (";", "\n"):
+            chains.append([])
+        elif part != "&&" and (command := _bare(part)):
+            chains[-1].append(command)
+    return [one for one in chains if one]
+
+
+def _within(wanted: list[list[str]], chain: list[str]) -> bool:
+    if len(wanted) != 1:
+        return False
+    size = len(wanted[0])
+    starts = range(len(chain) - size + 1)
+    return any(chain[at : at + size] == wanted[0] for at in starts)
 
 
 def open_questions_in(meta: Mapping[str, Any]) -> list[dict[str, Any]]:

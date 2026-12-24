@@ -52,6 +52,8 @@ tags:
 - `history_blocks`：建立在事件上的 SQLite FTS5 索引（关键字搜索）。
 - `history_vectors`：同一批区块的向量（选用）。
 - `memory_state`：两者各建立到哪里。
+  运行中的会话和 `kt embedding` 把这三张表放在这里。搜索已保存的会话时，索引写在旁边的
+  `.kt-search/<session>.kohakutr.search`，并沿用会话文件里已有的向量。
 
 ### Resume 路径
 

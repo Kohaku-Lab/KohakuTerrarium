@@ -9,6 +9,7 @@ from kohakuterrarium.llm.media.artifacts import (
 )
 from kohakuterrarium.llm.media.artifacts import resolve_message_image_urls
 from kohakuterrarium.llm.responses.messages import MESSAGE_PHASES, part_messages
+from kohakuterrarium.llm.responses.sealed import SEALED_REASONING, with_sealed
 from kohakuterrarium.llm.responses.tools import added_tools_item
 from kohakuterrarium.utils.logging import get_logger
 
@@ -21,11 +22,13 @@ def to_responses_input(
     model: str = "",
     replay_reasoning: bool | None = None,
     phases: bool = False,
+    sealed: bool = False,
 ) -> list[dict[str, Any]]:
     """Convert messages with an optional plaintext-reasoning capability override.
 
     A system message becomes a developer item at its place. With ``phases`` an
-    assistant message is sent as the messages it came in, each with its phase.
+    assistant message is sent as the messages it came in, each with its phase; with
+    ``sealed`` the reasoning that the service handed over sealed goes along.
     """
     if replay_reasoning is None:
         replay_reasoning = model.lower().startswith(("deepseek-", "deepseek/"))
@@ -49,7 +52,8 @@ def to_responses_input(
                 items.append(added_tools_item(tools))
         elif role == "assistant":
             reasoning = msg.get("reasoning_content")
-            if replay_reasoning and isinstance(reasoning, str) and reasoning:
+            plain = replay_reasoning and isinstance(reasoning, str) and reasoning
+            if plain:
                 items.append(
                     {
                         "type": "reasoning",
@@ -58,7 +62,14 @@ def to_responses_input(
                     }
                 )
             marks = msg.get(MESSAGE_PHASES) if phases else None
-            items.extend(_assistant_items(content, msg.get("tool_calls", []), marks))
+            layout = msg.get(SEALED_REASONING) if sealed and not plain else None
+            items.extend(
+                with_sealed(
+                    _said_items(content, marks),
+                    _call_items(msg.get("tool_calls", [])),
+                    layout,
+                )
+            )
         elif role == "tool":
             items.append(_tool_item(content, msg.get("tool_call_id", "")))
     return items
@@ -85,7 +96,7 @@ def extract_instructions(
 
 
 def fix_tool_call_pairing(api_input: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Place matching outputs after each contiguous function-call batch."""
+    """Place matching outputs after the function calls of each answer."""
     output_by_id: dict[str, dict[str, Any]] = {}
     for item in api_input:
         if item.get("type") == "function_call_output":
@@ -94,8 +105,11 @@ def fix_tool_call_pairing(api_input: list[dict[str, Any]]) -> list[dict[str, Any
     result: list[dict[str, Any]] = []
     pending_outputs: list[dict[str, Any]] = []
     used_ids: set[str] = set()
-    for item in api_input:
-        if item.get("type") != "function_call":
+    open_ids: set[str] = set()
+    for item, answers in zip(api_input, _next_outputs(api_input)):
+        # What an answer still says after a call stands before the outputs.
+        if item.get("type") != "function_call" and answers not in open_ids:
+            open_ids.clear()
             result.extend(pending_outputs)
             pending_outputs.clear()
         if item.get("type") == "function_call_output":
@@ -110,6 +124,7 @@ def fix_tool_call_pairing(api_input: list[dict[str, Any]]) -> list[dict[str, Any
             pending_outputs.append(_missing_output_item(item))
             logger.warning("Added missing function_call_output", call_id=call_id)
         used_ids.add(call_id)
+        open_ids.add(call_id)
     result.extend(pending_outputs)
 
     orphan_ids = set(output_by_id) - used_ids
@@ -118,6 +133,19 @@ def fix_tool_call_pairing(api_input: list[dict[str, Any]]) -> list[dict[str, Any
             "Dropped orphan function_call_outputs", orphan_count=len(orphan_ids)
         )
     return result
+
+
+def _next_outputs(api_input: list[dict[str, Any]]) -> list[str | None]:
+    """For each item the call that the next output answers, if no input comes before."""
+    following: list[str | None] = []
+    call_id = None
+    for item in reversed(api_input):
+        if item.get("role") not in (None, "assistant"):
+            call_id = None
+        following.append(call_id)
+        if item.get("type") == "function_call_output":
+            call_id = item["call_id"]
+    return following[::-1]
 
 
 def maybe_capture_stream_rate_limit(
@@ -182,14 +210,17 @@ def _user_item(content: Any) -> dict[str, Any] | None:
     return {"role": "user", "content": input_content} if input_content else None
 
 
-def _assistant_items(
-    content: Any, tool_calls: list[dict[str, Any]], marks: Any = None
-) -> list[dict[str, Any]]:
+def _said_items(content: Any, marks: Any) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     text = _content_text(content, assistant=True)
     for phase, said in part_messages(text, marks) if text else []:
         item = {"role": "assistant", "content": [{"type": "output_text", "text": said}]}
         items.append({**item, "phase": phase} if phase else item)
+    return items
+
+
+def _call_items(tool_calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
     for tc in tool_calls:
         func = tc.get("function", {})
         items.append(

@@ -72,23 +72,25 @@ export const unansweredActions = {
 
   /** Forget the messages to `tab` that its history or its queue at the server has. */
   _settleArrived(tab) {
-    if (!this._unanswered?.size) return
+    const queue = this.queuedMessagesByTab[tab] || []
+    if (!this._unanswered?.size && !queue.some((row) => row.awaitsLink)) return
     const shown = (this.messagesByTab[tab] || []).filter((row) => !row._inputEchoPending)
     const arrived = new Set([
       ...shown.map((row) => row.eventId),
       ...(this.waitingByTab[tab] || []).map((item) => item.id),
     ])
-    for (const [eventId, entry] of [...this._unanswered])
-      if (entry.tab === tab && arrived.has(eventId)) {
-        this._settle(eventId)
-        if (this._queuedRow(tab, eventId)?.awaitsLink) this._dropQueued(tab, eventId)
-      }
+    for (const [eventId, entry] of [...(this._unanswered || [])])
+      if (entry.tab === tab && arrived.has(eventId)) this._settle(eventId)
+    // Also what an ended connection had answered already.
+    for (const { awaitsLink, eventId } of queue)
+      if (awaitsLink && arrived.has(eventId)) this._dropQueued(tab, eventId)
   },
 
   /** Over a new connection whose history is loaded: send what no server answered. */
   _sendUnanswered() {
     if (this._ws?.readyState !== WebSocket.OPEN) return
-    for (const tab of new Set([...(this._unanswered?.values() || [])].map((one) => one.tab)))
+    const tabs = [...(this._unanswered?.values() || [])].map((one) => one.tab)
+    for (const tab of new Set([...tabs, ...Object.keys(this.queuedMessagesByTab)]))
       this._settleArrived(tab)
     for (const [eventId, entry] of [...(this._unanswered || [])]) {
       if (entry.unsent) this._leaveUnsent(eventId, entry)

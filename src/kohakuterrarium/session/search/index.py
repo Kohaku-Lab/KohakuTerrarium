@@ -7,6 +7,7 @@ runs. Indexing advances in short committed steps and goes on where it stopped.
 
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -41,6 +42,7 @@ from kohakuterrarium.session.search.tables.keywords import (
     facet_tokens,
     round_tokens,
 )
+from kohakuterrarium.session.search.tables.inside import VectorsInside
 from kohakuterrarium.session.search.tables.previous import PreviousIndex
 from kohakuterrarium.session.search.tables.state import IndexState
 from kohakuterrarium.session.search.tables.vectors import (
@@ -51,6 +53,7 @@ from kohakuterrarium.session.search.tables.vectors import (
 )
 from kohakuterrarium.session.search.write_lock import IndexWriteLock
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -103,7 +106,8 @@ class HistoryIndex:
     """Search index over session event history.
 
     Manages the keyword and vector indexes kept in the session's own SQLite
-    file. With a caller's open Store, a search follows the same persisted
+    file, or at ``db_path`` beside the session file ``inside``, which is then only
+    read. With a caller's open Store, a search follows the same persisted
     branch view as Resume; without one it uses the default selection. The
     Store remains caller-owned. Every method blocks. Other handles, in this
     process or another one, may extend the same index at the same time.
@@ -115,9 +119,11 @@ class HistoryIndex:
         embedder: BaseEmbedder | None = None,
         *,
         store: Any = None,
+        inside: str | Path | None = None,
     ):
-        require_writable_format(db_path)
+        require_writable_format(inside or db_path)
         self._path = db_path
+        self._inside = inside
         # Borrow the caller's Store for its authoritative branch selection.
         self._store = store
         self._embedder: BaseEmbedder = NullEmbedder()
@@ -142,7 +148,9 @@ class HistoryIndex:
             raise
 
     def _open_indexes(self, db_path: str) -> None:
-        self._state = self._resources.open(KVault, db_path, table=STATE_TABLE)
+        self._state = self._resources.open(
+            KVault, db_path, table=STATE_TABLE, page_size=PAGE_SIZE
+        )
         self._state.enable_auto_pack()
         self._keywords = KeywordTable(
             self._resources.open(
@@ -156,7 +164,11 @@ class HistoryIndex:
             self._resources.open(KVault, db_path, table=VECTORS)
         )
         self._index = IndexState(self._state)
-        self._previous = PreviousIndex(self._resources, db_path, self._state)
+        self._previous = (
+            PreviousIndex(self._resources, db_path, self._state)
+            if self._inside is None
+            else VectorsInside(self._resources, Path(self._inside), STATE_TABLE)
+        )
 
     def close(self) -> None:
         """Release the native SQLite handles this index opened.
@@ -330,6 +342,11 @@ class HistoryIndex:
             self._prepare_tables()
             self._retire(self._index.agent_number(agent))
 
+    def forget_others(self, agents: Sequence[str]) -> None:
+        """Leave out every agent that is none of ``agents``."""
+        for agent in set(self.indexed_agents()).difference(agents):
+            self.reset(agent)
+
     def index_events(
         self, agent: str, events: Sequence[dict], start_from: int = 0
     ) -> int:
@@ -404,7 +421,10 @@ class HistoryIndex:
 
     def prepare_vectors(self) -> bool:
         """Look up vectors that need not be made again; True while more remain."""
-        return self._reuses_previous() and self._previous.prepare_reuse(
+        if not self._reuses_previous():
+            return False
+        done, rows = self.vector_coverage()
+        return done < rows and self._previous.prepare_reuse(
             self._embedder.dimensions, _REUSE_ROWS
         )
 

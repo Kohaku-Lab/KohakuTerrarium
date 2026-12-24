@@ -226,8 +226,13 @@ def alone_while_made(sidecar_path: str) -> Iterator[None]:
     """Let one opener make the tables of a new sidecar while the others wait.
 
     One that is half made looks like the rest of a crash, which is put aside.
+    Nothing is made where the folder is gone, as with a drive that is away.
     """
-    if sidecar_path == ":memory:" or _sidecar_is_complete(sidecar_path):
+    if (
+        sidecar_path == ":memory:"
+        or not Path(sidecar_path).parent.is_dir()
+        or _sidecar_is_complete(sidecar_path)
+    ):
         yield
         return
     with _migration_lock(sidecar_path):

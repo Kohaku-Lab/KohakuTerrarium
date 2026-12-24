@@ -686,7 +686,7 @@ export default {
     "drive.edit.loadServer": "サーバーの内容を読み込む",
     "drive.edit.pickKind": "種類を選ぶ",
     "drive.edit.noKinds":
-      "このマシンで有効なドライブの種類がありません。先に設定 → ふるまい で有効にしてください。",
+      "このマシンで有効なドライブの種類がありません。先に設定 → 動作 で有効にしてください。",
     "drive.edit.objective": "目標",
     "drive.edit.objectiveHint": "クリーチャーに何を追い続けてほしいですか？",
     "drive.edit.autonomy": "自律性",

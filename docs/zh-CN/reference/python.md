@@ -550,7 +550,8 @@ async with kt.Terrarium(session_dir="runs/") as engine:
 - `reader.search(query, *, mode="fts", k=10, agent=None) -> list[SearchResult]`：
   `mode` 是 `"fts"` (文字)、`"semantic"` (向量，建过才有)、`"hybrid"` (两者) 或
   `"auto"`；没有索引的会话不会有结果。
-- `reader.index() -> int`：临时为 `search` 构建 FTS 索引。
+- `reader.index() -> int`：临时为 `search` 构建 FTS 索引，写在会话旁边
+  `.kt-search` 里单独的文件。
 - `reader.close()`：或者用 `with SessionReader(...) as r:`。
 
 ```python

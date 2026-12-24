@@ -932,22 +932,14 @@ export default {
   "studio.creature.identity.reasoningHint":
     "モデルの推論の深さ。継承するとモデルの既定値を使います。",
   "studio.creature.identity.toolFormatHint":
-    "ツール呼び出しのエンコード方法。native はモデルのツール呼び出し API を使います。",
+    "ツール呼び出しの書き方です。現在のモデルは native に対応しています。",
   "studio.creature.identity.temperatureHint": "空欄にするとモデルの既定値を使います。",
   "studio.creature.identity.temperatureDefault": "既定値（モデル定義）",
   "studio.creature.identity.maxMessages": "最大メッセージ数",
   "studio.creature.identity.maxMessagesPlaceholder": "0（無制限）",
-  "studio.creature.identity.modelHint":
-    "モデルは下部のステータスバーで選択します。未設定にすると実行時にユーザーが選択できます。",
 
   // ─── Model picker (status footer) ───────────────────────────
-  "studio.model.pickerTitle": "モデルを選択",
   "studio.model.refresh": "再読み込み",
-  "studio.model.letUserChoose": "ユーザーが選択（既定値を継承）",
-  "studio.model.letUserChooseHint":
-    "モデルを固定しません。実行時にはユーザーの既定値（`kt model default`）を使います。",
-  "studio.model.letUserChooseShort": "ユーザーの既定値",
-  "studio.model.orPick": "または特定のプリセットを選択",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "（利用不可）",
 
@@ -972,44 +964,37 @@ export default {
 
   "studio.common.loading": "読み込み中…",
   "studio.common.error": "エラー",
-  "studio.common.empty": "まだ何もありません。",
   "studio.common.cancel": "キャンセル",
   "studio.common.confirm": "確認",
   "studio.common.delete": "削除",
   "studio.common.close": "閉じる",
 
-  "studio.creature.pool.title": "モジュールプール",
+  "studio.creature.pool.title": "使えるもの",
   "studio.creature.pool.noTools": "カタログにツールはありません。",
   "studio.creature.pool.noSubagents": "カタログにサブエージェントはありません。",
   "studio.creature.pool.noTriggers": "カタログにトリガーはありません。",
   "studio.creature.pool.noPlugins": "カタログにプラグインはありません。",
 
-  "studio.creature.identity.title": "識別情報",
   "studio.creature.identity.name": "名前",
   "studio.creature.identity.version": "バージョン",
-  "studio.creature.identity.baseConfig": "ベース設定",
-  "studio.creature.identity.noBase": "（なし — 独立したクリーチャー）",
+  "studio.creature.identity.baseConfig": "もとにするクリーチャー",
+  "studio.creature.identity.noBase": "（なし、独立したクリーチャー）",
   "studio.creature.identity.description": "説明",
   "studio.creature.identity.noDescription": "（説明なし）",
-  "studio.creature.identity.controller": "コントローラー",
-  "studio.creature.identity.modelDefault": "（`kt model default` の既定値）",
   "studio.creature.identity.reasoning": "推論の強さ",
   "studio.creature.identity.toolFormat": "ツール形式",
   "studio.creature.identity.temperature": "温度",
 
   "studio.creature.systemPrompt.title": "システムプロンプト",
   "studio.creature.systemPrompt.none": "（システムプロンプト未設定）",
-  "studio.creature.systemPrompt.modeConcat": "concat モード — {base} のベースプロンプトの前に追加",
-  "studio.creature.systemPrompt.modeReplace": "replace モード — ベースプロンプトを破棄",
+  "studio.creature.systemPrompt.modeConcat": "{base} のプロンプトの後に続きます",
+  "studio.creature.systemPrompt.modeReplace": "もとのクリーチャーのプロンプトを置き換えます",
 
-  "studio.creature.modules.title": "組み込み済みモジュール",
-  "studio.creature.modules.empty":
-    "組み込まれたモジュールはありません。左側の項目をクリックして追加してください。",
-  "studio.creature.modules.addHint":
-    "プール内の項目をクリックして追加するか、右側の詳細パネルで Add ボタンを使って追加してください。",
+  "studio.creature.modules.title": "使っているもの",
+  "studio.creature.modules.empty": "まだありません。左の項目をクリックすると追加できます。",
   "studio.creature.modules.remove": "削除",
-  "studio.creature.modules.convertOverride": "オーバーライドに変換",
-  "studio.creature.modules.inheritedFrom": "base_config から継承",
+  "studio.creature.modules.convertOverride": "このクリーチャー用に設定",
+  "studio.creature.modules.inheritedFrom": "もとになったクリーチャーから受け継いだものです",
   "studio.creature.modules.expand": "オプションを展開",
   "studio.creature.modules.collapse": "折りたたむ",
 
@@ -1020,24 +1005,8 @@ export default {
   "studio.creature.advanced.mcp": "MCP サーバー",
   "studio.creature.advanced.compact": "圧縮",
 
-  "studio.creature.detail.summary": "概要",
-  "studio.creature.detail.catalog": "カタログ項目",
-  "studio.creature.detail.slot": "組み込み済みスロット",
-  "studio.creature.detail.name": "クリーチャー",
-  "studio.creature.detail.resolvedModel": "解決済みモデル",
-  "studio.creature.detail.inheritance": "継承",
-  "studio.creature.detail.tools": "ツール",
-  "studio.creature.detail.subagents": "サブエージェント",
-  "studio.creature.detail.triggers": "トリガー",
-  "studio.creature.detail.plugins": "プラグイン",
-  "studio.creature.detail.hoverHint":
-    "詳細を見るには、プールまたは組み込みリストの項目にカーソルを合わせてください。",
-  "studio.creature.detail.noDescription": "（説明はありません）",
-  "studio.creature.detail.executionMode": "実行モード",
-  "studio.creature.detail.needsContext": "コンテキストが必要",
   "studio.creature.detail.add": "追加",
   "studio.creature.detail.remove": "削除",
-  "studio.creature.detail.wired": "組み込み済み",
 
   "studio.creature.validation.warnings": ({ count }) => `効果のない設定が ${count} 件あります`,
   "studio.creature.validation.title": ({ count }) =>
@@ -1059,12 +1028,12 @@ export default {
   "studio.picker.makeFolder": "作成",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
-  "studio.module.mode.simple": "Simple",
+  "studio.module.mode.simple": "フォーム",
   "studio.module.mode.simpleHint":
     "フォーム駆動のエディターです。ほとんどのツールで安全に使えます。",
-  "studio.module.mode.raw": "Raw",
+  "studio.module.mode.raw": "ファイル全体",
   "studio.module.mode.rawHint": "Python ソース全体を直接編集します。",
-  "studio.module.raw.auto": "auto-raw",
+  "studio.module.raw.auto": "ファイルとしてのみ編集可",
   "studio.module.refused.body": "{part} の {line} 行目が正しい Python ではありません: {reason}",
   "studio.module.refused.source": "{line} 行目が正しい Python ではありません: {reason}",
   "studio.module.refused.toForm": "このソースはフォームで表示できません: {reason}",
@@ -1073,8 +1042,7 @@ export default {
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
     `${kind} 用のフォームベースエディターはまだ接続されていません。`,
-  "studio.module.simpleNotAvailableHint":
-    "上の Raw モードに切り替えると、Python ソース全体を直接編集できます。",
+  "studio.module.simpleNotAvailableHint": "上の「ファイル全体」に切り替えて編集してください。",
 
   "studio.module.guard.notEditable": ({ kind, name }) =>
     `${kind}/${name} はここでは編集できません。`,
@@ -1085,38 +1053,32 @@ export default {
     `${kind}/${name} のワークスペースファイルがありません。`,
   "studio.module.notFound.hint": "Studio で作成するか、名前を確認してください。",
 
-  "studio.module.preview.title": "利用側プレビュー",
-  "studio.module.preview.hint":
-    "クリーチャーがこのモジュールを組み込んだときに見る内容です。保存するたびに更新されます。",
-  "studio.module.preview.schemaTitle": "オプションフォーム",
-  "studio.module.preview.noParams": "このモジュールに設定可能なオプションはありません。",
+  "studio.module.preview.schemaTitle": "クリーチャーが設定できるオプション",
   "studio.module.preview.usedInTitle": "使用中のクリーチャー",
   "studio.module.preview.renameTitle": "名前変更により既存の組み込みが壊れます",
   "studio.module.preview.renameHint": ({ old, count }) =>
     `${count} 個のクリーチャーが現在 ${old} を組み込んでいます。組み込みを更新せずに名前を変更すると、実行時に失敗します。`,
 
-  "studio.module.peers.empty": "この種類のほかのワークスペースモジュールはまだありません。",
-
-  "studio.module.form.identity": "識別情報",
+  "studio.module.form.identity": "基本",
   "studio.module.form.toolName": "ツール名",
   "studio.module.form.toolNameHint":
-    "スネークケース。ファイル名の本体と、ツール呼び出し時の識別子として使われます。",
+    "モデルが呼び出すときの名前で、ファイル名にもなります。like_this の形で書きます。",
   "studio.module.form.className": "クラス名",
   "studio.module.form.classNameHint": "PascalCase。空欄の場合はツール名から導出されます。",
   "studio.module.form.description": "説明",
-  "studio.module.form.descriptionHint": "コントローラーがツール選択時に見る 1 行の説明です。",
+  "studio.module.form.descriptionHint": "モデルが使うかどうかを決めるときに読む 1 行です。",
   "studio.module.form.descriptionPlaceholder": "このツールの機能。",
   "studio.module.form.behavior": "動作",
   "studio.module.form.executionMode": "実行モード",
   "studio.module.form.executionModeHint":
-    "direct = ブロッキング、background = 投げっぱなし更新、stateful = 複数ターン。",
-  "studio.module.form.flags": "フラグ",
-  "studio.module.form.needsContext": "ToolContext を注入（working_dir、session など）",
-  "studio.module.form.requireManualRead": "使用前に ##info## の読み取りが必要",
+    "direct: クリーチャーは答えを待ちます。background: 先に進み、結果は後で届きます。stateful: 複数のターンにわたります。",
+  "studio.module.form.needsContext": "コードに `context` も渡す（作業フォルダー、セッション）",
+  "studio.module.form.requireManualRead":
+    "クリーチャーは初めて使う前にドキュメントを読む必要がある",
   "studio.module.form.params": "パラメーター",
-  "studio.module.form.executeBody": "_execute 本文",
+  "studio.module.form.executeBody": "コード",
   "studio.module.form.executeBodyHint":
-    "`async def _execute(self, args)` の本文です。ToolResult を返してください。",
+    'Python です。上の引数は args に入っています。return ToolResult(output="…") で答えます。',
 
   "studio.module.params.empty": "パラメーターはまだありません。",
   "studio.module.params.add": "パラメーターを追加",
@@ -1127,12 +1089,11 @@ export default {
   "studio.module.params.moveUp": "上へ移動",
   "studio.module.params.moveDown": "下へ移動",
 
-  "studio.module.doc.sectionTitle": "スキルドキュメント",
+  "studio.module.doc.sectionTitle": "ドキュメント",
   "studio.module.doc.edit": "編集",
-  "studio.module.doc.empty":
-    "対応する .md はまだありません。編集をクリックして作成してください。実行時にはフレームワークが `##info##` 経由で表示します。",
+  "studio.module.doc.empty": "まだ何も書かれていません。",
   "studio.module.doc.hint":
-    "モジュールファイルの隣にある Markdown です。クリーチャーがツールの完全なドキュメントを要求したときに読み取ります。",
+    "クリーチャーが使い方を調べるときに読む内容です。モジュールの隣にある Markdown ファイルです。",
   "studio.module.doc.tabLabel": "ドキュメント",
   "studio.module.doc.headTitle": ({ name }) => `ドキュメント — ${name}`,
   "studio.module.doc.confirmClose": "ドキュメントに未保存の変更があります。保存せずに閉じますか？",
@@ -1296,7 +1257,7 @@ export default {
   "settings.section.appearance": "外観",
   "settings.section.notifications": "通知",
   "settings.section.desktop": "デスクトップ",
-  "settings.section.runtime": "ふるまい",
+  "settings.section.runtime": "動作",
   "settings.section.software": "バージョンと更新",
   "settings.section.storage": "ファイル",
   "settings.desc.appearance": "テーマ、言語、文字サイズ、拡大率。",
@@ -1619,6 +1580,9 @@ export default {
   "lab.rail.projects.running": "{n} 件実行中",
   "lab.rail.projects.sessions": "{n} 件のセッション",
   "lab.new.title": "新しいセッション",
+  "lab.new.run": "{name} を実行",
+  "lab.studio.open": "{name} を Studio で開く",
+  "lab.studio.edit": "Studio で変更",
   "lab.new.mode.creature": "設定から",
   "lab.new.mode.creature.hint": "1 体のクリーチャーで始めます。あとから仲間を増やせます",
   "lab.new.mode.terrarium": "レシピから",
