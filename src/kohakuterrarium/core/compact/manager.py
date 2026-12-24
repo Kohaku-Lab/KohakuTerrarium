@@ -51,6 +51,7 @@ from kohakuterrarium.core.memory.compaction import (
     with_notes,
 )
 from kohakuterrarium.core.token_ledger import count_beside, reset_context_tokens
+from kohakuterrarium.llm.recovery.refusal import refusal_of
 from kohakuterrarium.utils.async_utils import let_loop_run
 from kohakuterrarium.utils.logging import get_logger
 
@@ -762,8 +763,12 @@ class CompactManager:
             also = ""
             if writing.failed:
                 also = " ({model} before it: {error})".format(**writing.failed)
-            self._last_summary_error = (
-                f"Summarization LLM call failed: {e}{also}. Context was NOT modified."
+            refusal = refusal_of(e, self._llm)
+            self._last_summary_error = "\n".join(
+                [
+                    *([refusal.plain()] if refusal else []),
+                    f"Summarization LLM call failed: {e}{also}. Context was NOT modified.",
+                ]
             )
             logger.error(
                 "Summarization LLM call failed",
