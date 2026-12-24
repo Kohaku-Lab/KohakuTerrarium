@@ -68,6 +68,7 @@ import TurnNotices from "@/features/session/chat/TurnNotices.vue"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { addReference } from "@/features/canvas/pointing/fileReference"
 import { DROPPED_REFERENCE } from "@/features/chat/message/messageActions"
+import { popupOpen } from "@/design/openPopup"
 import { openModel } from "@/features/session/chat/slash/commandPages"
 import { useOutage } from "@/features/session/chat/outage/useOutage"
 import { useNamedFiles } from "@/features/session/chat/mention/useNamedFiles"
@@ -370,7 +371,7 @@ useDesktopFileDrop(columnEl, {
 })
 
 function onGlobalKeydown(e) {
-  if (!e.defaultPrevented && e.key === "Escape" && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
+  if (!e.defaultPrevented && e.key === "Escape" && !popupOpen() && ctx.focused.value && ctx.secondFocused.value === props.second && viewport.processing.value) chat.interrupt(tabKey.value)
 }
 
 // The shown column's actions serve the pages and sheets that lie over it.

@@ -279,10 +279,15 @@ def test_a_person_works_in_the_page(tmp_path, browser):
                 page.reload()
             waits.get_by_text(re.compile(r"1 of 20")).wait_for(timeout=SHOWN)
             clock.first.wait_for(timeout=SHOWN)
+        # The list of a provider's models would be asked of the real one.
+        no_models = {"models": [], "fetched_at": None, "stale": False}
+        lists = "**/settings/backends/*/models*"
+        page.route(lists, lambda route: route.fulfill(json=no_models))
         answer("Change model")
-        page.locator(".model-row:visible").first.wait_for(timeout=SHOWN)
+        menu = page.locator(".model-switcher-drawer:visible")
+        menu.wait_for(timeout=SHOWN)
         page.keyboard.press("Escape")
-        page.locator(".model-row:visible").first.wait_for(state="hidden", timeout=SOON)
+        menu.wait_for(state="hidden", timeout=SOON)
         answer("Try now")
         shows("only asleep.")
         waits.wait_for(state="hidden", timeout=SOON)
