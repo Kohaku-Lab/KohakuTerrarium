@@ -415,7 +415,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         tell_clerk("Take your time.")
         turn.get_by_text("Running").wait_for(timeout=SOON)
         doing.wait_for(timeout=SOON)
-        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        turn.get_by_text("Finished").wait_for(timeout=SOON)
         doing.wait_for(state="hidden", timeout=SOON)
         tell_clerk("Save the budget")
         row.locator("[data-test=waiting-line]").wait_for(timeout=SOON)
@@ -431,7 +431,7 @@ def test_a_person_works_in_the_page(tmp_path, browser):
             return not allow.count()
 
         wait_until_sync(allowed, what="the answer on the phone", timeout=20)
-        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        turn.get_by_text("Finished").wait_for(timeout=SOON)
         phone.close()
 
         # From the Lab the search finds the session by what was said in it.
