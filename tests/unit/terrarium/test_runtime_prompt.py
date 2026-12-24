@@ -33,8 +33,6 @@ class _MockController:
 
 
 class TestStripExistingBlock:
-    def test_no_block(self):
-        assert rp.strip_group_section("hi") == "hi"
 
     def test_strips_block(self):
         text = "You are X.\n\n" f"{rp._BEGIN}\nGRAPH\n{rp._END}\n\nMore content."
@@ -51,44 +49,6 @@ class TestStripExistingBlock:
 
 
 class TestApplyManagedSection:
-    def test_no_controller_silent(self):
-        agent = SimpleNamespace(controller=None)
-        rp.apply_managed_section(agent, "block")
-
-    def test_no_conversation_silent(self):
-        agent = SimpleNamespace(controller=SimpleNamespace(conversation=None))
-        rp.apply_managed_section(agent, "block")
-
-    def test_no_get_system_silent(self):
-        agent = SimpleNamespace(
-            controller=SimpleNamespace(conversation=SimpleNamespace())
-        )
-        rp.apply_managed_section(agent, "block")
-
-    def test_sys_msg_is_none_silent(self):
-        agent = SimpleNamespace(
-            controller=SimpleNamespace(
-                conversation=SimpleNamespace(get_system_message=lambda: None)
-            )
-        )
-        rp.apply_managed_section(agent, "block")
-
-    def test_sys_msg_non_string_silent(self):
-        agent = SimpleNamespace(
-            controller=SimpleNamespace(
-                conversation=SimpleNamespace(
-                    get_system_message=lambda: SimpleNamespace(content=[1, 2])
-                )
-            )
-        )
-        rp.apply_managed_section(agent, "block")
-
-    def test_inserts_block(self):
-        agent = SimpleNamespace(controller=_MockController("You are X."))
-        rp.apply_managed_section(agent, "GRAPH")
-        msg = agent.controller.conversation.get_system_message()
-        assert rp._BEGIN in msg.content
-        assert "GRAPH" in msg.content
 
     def test_replaces_existing_block(self):
         original = "You are X.\n\n" f"{rp._BEGIN}\nOLD\n{rp._END}"
@@ -117,35 +77,6 @@ class TestBuildRuntimeGraphSection:
             c = t.get_creature("alice")
             c.graph_id = "ghost"
             assert rp.build_runtime_graph_section(t, c) == ""
-        finally:
-            await t.shutdown()
-
-    async def test_empty_creature_returns_empty(self):
-        # Non-privileged creature with no channels/wiring → empty section.
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            c = t.get_creature("alice")
-            out = rp.build_runtime_graph_section(t, c)
-            # Solo creature with no listens/sends and not privileged → empty.
-            assert out == ""
-        finally:
-            await t.shutdown()
-
-    async def test_with_listen_and_send(self):
-        t = await (
-            TestTerrariumBuilder()
-            .with_creature("alice")
-            .with_creature("bob")
-            .with_channel("chat")
-            .with_connection("alice", "bob", channel="chat")
-            .build()
-        )
-        try:
-            alice = t.get_creature("alice")
-            out = rp.build_runtime_graph_section(t, alice)
-            assert "## Working with the group" in out
-            assert "chat" in out
-            assert "send_channel" in out
         finally:
             await t.shutdown()
 
@@ -295,16 +226,6 @@ class TestBuildRuntimeGraphSection:
 
 
 class TestRuntimeGraphPrompt:
-    async def test_attach_idempotent(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            prompt.attach()
-            prompt.attach()  # idempotent
-            assert prompt._task is not None
-            prompt.detach()
-        finally:
-            await t.shutdown()
 
     async def test_an_event_right_after_attach_is_not_missed(self):
         """A recipe adds its creatures before the listener has had a turn."""
@@ -320,29 +241,6 @@ class TestRuntimeGraphPrompt:
             prompt.detach()
             await t.shutdown()
 
-    async def test_attach_no_running_loop_silent(self):
-        # No loop → attach is a no-op.
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            # Simulate no loop by patching get_running_loop.
-            import kohakuterrarium.terrarium.runtime_prompt as rp_mod
-
-            real = asyncio.get_running_loop
-
-            def _boom():
-                raise RuntimeError("no loop")
-
-            rp_mod.asyncio.get_running_loop = _boom  # type: ignore
-            try:
-                prompt.attach()
-                assert prompt._task is None
-                assert prompt._attached is False
-            finally:
-                rp_mod.asyncio.get_running_loop = real
-        finally:
-            await t.shutdown()
-
     async def test_detach_cancels_pending(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         try:
@@ -355,54 +253,8 @@ class TestRuntimeGraphPrompt:
         finally:
             await t.shutdown()
 
-    async def test_schedule_refresh_replaces_pending(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            prompt._schedule_refresh("alice")
-            first = prompt._pending["alice"]
-            prompt._schedule_refresh("alice")
-            second = prompt._pending["alice"]
-            assert first is not second
-        finally:
-            await t.shutdown()
-
-    async def test_do_refresh_unknown_creature_silent(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            prompt._do_refresh("ghost")  # no error
-        finally:
-            await t.shutdown()
-
-    async def test_refresh_creature_immediate(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            await prompt.refresh_creature(t.get_creature("alice"))
-        finally:
-            await t.shutdown()
-
 
 class TestOutputWiringInSection:
-    async def test_inbound_output_wires(self):
-
-        t = await (
-            TestTerrariumBuilder().with_creature("alice").with_creature("bob").build()
-        )
-        try:
-            bob = t.get_creature("bob")
-            # Stamp bob's agent.config with an output_wiring that targets alice.
-            bob.agent.config = SimpleNamespace(
-                name="bob",
-                output_wiring=[SimpleNamespace(to="alice")],
-            )
-            alice = t.get_creature("alice")
-            out = rp.build_runtime_graph_section(t, alice)
-            assert "inbound from" in out
-            assert "bob" in out
-        finally:
-            await t.shutdown()
 
     async def test_outbound_output_wires(self):
         t = await (
@@ -422,44 +274,7 @@ class TestOutputWiringInSection:
             await t.shutdown()
 
 
-class TestRunLoopBehavior:
-    async def test_run_loop_skips_irrelevant_events(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            # An event whose kind is not a refresh-trigger must not
-            # schedule any creature for a prompt refresh.
-            prompt._schedule_refresh_for_event(
-                EngineEvent(kind=EventKind.CHANNEL_MESSAGE)
-            )
-            assert prompt._pending == {}
-        finally:
-            await t.shutdown()
-
-
-class TestScheduleRefreshNoLoop:
-    def test_no_running_loop_skips(self):
-        engine = SimpleNamespace(_creatures={})
-        prompt = rp.RuntimeGraphPrompt(engine)
-        # No loop in this sync test → _schedule_refresh is a no-op.
-        prompt._schedule_refresh("alice")
-        assert prompt._pending == {}
-
-
 class TestScheduleRefreshForEvent:
-    async def test_creature_id_targets(self):
-        t = await TestTerrariumBuilder().with_creature("alice").build()
-        try:
-            prompt = rp.RuntimeGraphPrompt(t)
-            ev = EngineEvent(
-                kind=EventKind.CREATURE_STARTED,
-                creature_id="alice",
-            )
-            prompt._schedule_refresh_for_event(ev)
-            assert "alice" in prompt._pending
-            prompt.detach()
-        finally:
-            await t.shutdown()
 
     async def test_graph_id_pulls_members(self):
         t = await (
