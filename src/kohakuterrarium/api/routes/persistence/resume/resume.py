@@ -19,7 +19,6 @@ from kohakuterrarium.api.deps import (
 from kohakuterrarium.api.routes.persistence.resume.absent import (
     by_presence,
     expect_members,
-    one_resume_at_a_time,
     one_team_at_a_time,
     rejoins_teams,
     who_returns,
@@ -584,34 +583,32 @@ async def _resume_present(
     # A resume of one session here allocates no engine before its folders are checked.
     service = None if on_node == HOST_NODE and not members else service_factory()
     asked = present if service is None else service
+    if asked is not None and is_together(asked, members, running):
+        answer = await answer_running(asked, path)
+        if answer is not None:
+            return answer
     try:
-        # One that comes back by itself is not resumed again by who asks for it.
-        async with one_resume_at_a_time(path):
-            if asked is not None and is_together(asked, members, running):
-                answer = await answer_running(asked, path)
-                if answer is not None:
-                    return answer
-            if on_node != HOST_NODE or len(members or ()) > 1:
-                with claim_ids(service) as claim:
-                    answer = await _resume_with_workers(
-                        service,
-                        claim,
-                        members,
-                        primary_sid,
-                        session_name,
-                        request,
-                        req,
-                        path,
-                        session_dir,
-                        on_node,
-                        work,
-                        running,
-                    )
-                    await hear_again(service)
-                    return answer
-        chosen = await _folders_here(work, path, req)
-        service = service_factory()
-        return await _resume_alone_here(service, request, req, path, chosen, work)
+        if on_node == HOST_NODE and len(members or ()) < 2:
+            chosen = await _folders_here(work, path, req)
+            service = service_factory()
+            return await _resume_alone_here(service, request, req, path, chosen, work)
+        with claim_ids(service) as claim:
+            answer = await _resume_with_workers(
+                service,
+                claim,
+                members,
+                primary_sid,
+                session_name,
+                request,
+                req,
+                path,
+                session_dir,
+                on_node,
+                work,
+                running,
+            )
+            await hear_again(service)
+            return answer
     finally:
         # The files name their machines from now on.
         if (mirror := getattr(service, "mirror", None)) is not None:
