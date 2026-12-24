@@ -40,6 +40,7 @@ from kohakuterrarium.api.session_folders import get_session_owner
 from kohakuterrarium.api.work_folders import WorkFolders, get_work_folders
 from kohakuterrarium.errors import NotFoundError, error_text
 from kohakuterrarium.looks.made import MadeLooks
+from kohakuterrarium.studio.node.sessions.here import ask_here, runs_here
 from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import home_member
@@ -52,6 +53,9 @@ from kohakuterrarium.terrarium.multi_node.service import (
     MultiNodeTerrariumService,
 )
 from kohakuterrarium.terrarium.service.service import TerrariumService
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 router = Router()
 
@@ -112,6 +116,18 @@ async def _run_lifecycle_action(
         raise
 
 
+async def _put_practice_away(service: TerrariumService) -> dict[str, str]:
+    """End a practice session that is over, now that there is a real one: ``put_away``, its id."""
+    if not runs_here(service):
+        return {}
+    try:
+        ended = await ask_here(service, "tutorial.put_away")
+    except Exception as error:  # noqa: BLE001 - the session that was asked for runs
+        logger.warning("The practice session was not ended", error=str(error))
+        ended = ""
+    return {"put_away": ended} if ended else {}
+
+
 @router.post("/creature")
 @detachable
 async def create_creature_session(
@@ -141,7 +157,8 @@ async def create_creature_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, error_text(e))
 
@@ -171,7 +188,8 @@ async def create_terrarium_session(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {**session.to_dict(), "status": "running"}
+        away = await _put_practice_away(service)
+        return {**session.to_dict(), "status": "running", **away}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, error_text(e))
 
@@ -212,6 +230,7 @@ async def create_agent_compat(
             "agent_id": creature_id,
             "session_id": session.session_id,
             "status": "running",
+            **await _put_practice_away(service),
         }
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, error_text(e))
@@ -241,7 +260,8 @@ async def create_terrarium_compat(
             watched=req.watched,
         )
         await record_owner(service, session, owner)
-        return {"terrarium_id": session.session_id, "status": "running"}
+        away = await _put_practice_away(service)
+        return {"terrarium_id": session.session_id, "status": "running", **away}
     except (ValueError, KeyError, FileNotFoundError) as e:
         raise HTTPException(400, error_text(e))
 

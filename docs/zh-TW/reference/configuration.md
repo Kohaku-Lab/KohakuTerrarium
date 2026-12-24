@@ -1246,7 +1246,8 @@ python_dependencies:
 |---|---|---|
 | `name` | str | 套件名稱；會裝在 `~/.kohakuterrarium/packages/<name>/`。 |
 | `version` | str | Semver。 |
-| `description` | str | 自由格式。 |
+| `description` | str | 這個套件的用途。 |
+| `description_i18n` | dict[str,str] | 其他語言的 `description`，以介面語言為鍵：`zh-TW`、`zh-CN`、`ja`、`ko`、`de`。下面各清單的每一項也可以在自己的 `description` 旁邊寫一份。網頁和 `kt-ui` 會顯示它；沒有那個語言時顯示 `description`。 |
 | `framework` | str | 作者測試過這個套件的 KT 版本。 |
 | `creatures` | list | `[{name, path?, description?}]`：生物 config，沒寫 `path` 時在 `creatures/<name>/` 下。 |
 | `terrariums` | list | `[{name, path?, description?}]`：生態瓶 config，沒寫 `path` 時在 `terrariums/<name>/` 下。 |

@@ -36,6 +36,7 @@ from kohakuterrarium.packages.marketplace.types import (
 )
 from kohakuterrarium.utils.config_dir import config_dir, config_subdir
 from kohakuterrarium.utils.deferred import deferred, deferred_module
+from kohakuterrarium.utils.language import other_languages
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.secrets import hide_logins
 
@@ -376,6 +377,7 @@ def _parse_entries(
                 name=name,
                 repo=str(item.get("repo", "")),
                 description=str(item.get("description", "")),
+                description_i18n=other_languages(item),
                 tags=tags,
                 author=str(item.get("author", "")),
                 license=str(item.get("license", "")),

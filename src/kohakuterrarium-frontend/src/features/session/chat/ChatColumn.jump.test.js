@@ -115,18 +115,20 @@ describe("ChatColumn jump to latest", () => {
       uiEventType: "confirm",
       payload: { tool: "write", args: [], options: [{ id: "allow_once" }, { id: "deny" }] },
     }
-    show({ messages: [approval], slots: { above: "<p />" } })
+    const second = { ...approval, id: 2 }
+    show({ messages: [approval, second], slots: { above: "<p />" } })
     state.ctx.chat.awayName = ""
     state.ctx.chat.machineAwayAt = () => state.ctx.chat.awayName
     state.ctx.chat.viewsRunningBranch = () => true
     state.viewport.processing.value = true
     const section = () => wrapper.findComponent({ name: "ChatTranscriptSection" })
-    const drawn = () => section().props("renderMessage")(approval, {}).type.__name
+    const row = (message) => section().props("renderMessage")(message, {})
     await flushPromises()
-    expect(drawn()).toBe("WaitsBelow")
+    expect([row(second).type.__name, row(second).props.count]).toEqual(["WaitsBelow", 2])
+    expect(row(approval).props).toEqual({ hidden: true })
     state.ctx.chat.awayName = "desk"
     await flushPromises()
-    expect(drawn()).toBe("ChatMessage")
+    expect(row(approval).type.__name).toBe("ChatMessage")
     expect(section().props("processingLabel")).not.toBe("chat.processingAsk")
   })
 

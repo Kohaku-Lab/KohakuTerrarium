@@ -13,11 +13,13 @@ from pathlib import Path
 import pytest
 import yaml
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.outage import GO_ON_TEXT
 from kohakuterrarium.core.output_wiring import OutputWiringEntry
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.modules.output.questions.deeds import approval_question
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
@@ -395,6 +397,48 @@ async def test_a_refused_turn_is_still_known_after_a_restart_and_goes_on(
         )
         assert "write the plan" in _texts(server.chats[-1])
         await engine.shutdown()
+
+
+def _locale(name: str, language: str) -> dict[str, str]:
+    """The texts of one file of the page's locales in one language."""
+    page = Path(__file__).parents[2] / (
+        f"src/kohakuterrarium-frontend/src/platform/i18n/locales/{name}.js"
+    )
+    after = re.split(rf'\n  "?{language}"?: \{{\n', page.read_text("utf-8"))[1]
+    return dict(re.findall(r'"([\w.-]+)":\s+"(.+?)",\n', after.split("\n  }")[0]))
+
+
+@pytest.mark.parametrize("language", ["en", "zh-TW", "zh-CN", "ja", "ko", "de"])
+@pytest.mark.parametrize(
+    ("tool", "args", "deed", "what"),
+    [
+        ("write", {"path": "a/list.md"}, "write", "list.md"),
+        ("multi_edit", {"path": "C:\\b\\list.md"}, "change", "list.md"),
+        ("bash", {"command": "ls"}, "command", ""),
+        ("group_add_node", {"name": "scout"}, "addCreature", "scout"),
+        (
+            "group_channel",
+            {"action": "create", "channel": "tips"},
+            "addChannel",
+            "tips",
+        ),
+        ("group_channel", {"action": "close", "channel": "tips"}, "", ""),
+        ("glob", {"pattern": "*"}, "", ""),
+    ],
+)
+def test_the_terminal_asks_in_the_words_of_the_page(
+    monkeypatch, language, tool, args, deed, what
+):
+    monkeypatch.setenv("LC_ALL", language.replace("-", "_"))
+    sentences, deeds = _locale("widgets", language), _locale("touch", language)
+    done = deeds[f"touch.ask.do.{deed}"].replace("{what}", what) if deed else ""
+    shown = [{"name": name, "value": value} for name, value in args.items()]
+    for who in ("", "helper"):
+        key = f"chat.widget.allow{'That' if deed else 'Tool'}{'Sub' if who else ''}"
+        expected = sentences[key].replace("{what}", done)
+        expected = expected.replace("{tool}", tool).replace("{name}", who)
+        payload = {"tool": tool, "subagent": who, "args": shown}
+        assert approval_question(payload, say) == expected
 
 
 def test_what_a_model_reads_is_found_again_by_the_page_and_the_terminals():

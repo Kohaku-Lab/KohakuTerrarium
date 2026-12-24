@@ -142,6 +142,17 @@ my-pack/
     user_commands/deploy.py
 ```
 
+包或其中一项的 `description`，可以用 `description_i18n` 写成其他语言；网页和 `kt-ui` 显示用户的那一种：
+
+```yaml
+creatures:
+  - name: researcher
+    description: Looks things up and names its sources
+    description_i18n:
+      zh-CN: 查资料并附上来源
+      de: Schlägt nach und nennt Quellen
+```
+
 Python 模块按点路径解析（`my_pack.tools.my_tool:MyTool`）。配置经
 `@my-pack/creatures/researcher` 解析。
 

@@ -27,7 +27,7 @@ import { useI18n } from "@/platform/i18n/i18n"
 import ModuleSlotRow from "./ModuleSlotRow.vue"
 import SectionCard from "./SectionCard.vue"
 
-const { t } = useI18n()
+const { t, describe } = useI18n()
 const catalog = useStudioCatalogStore()
 const ws = useStudioWorkspaceStore()
 
@@ -130,6 +130,6 @@ function ownOf(slot) {
 
 function descriptionOf(slot) {
   const known = { tool: catalog.toolByName, subagent: catalog.subagentByName, trigger: catalog.triggerByName }[slot.kind]
-  return ownOf(slot)?.description || known?.(slot.name)?.description || ""
+  return ownOf(slot)?.description || describe(known?.(slot.name))
 }
 </script>

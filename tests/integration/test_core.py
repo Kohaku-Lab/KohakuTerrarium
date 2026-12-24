@@ -2269,7 +2269,7 @@ class TestCoreIntegration:
             await _drain_chat(creature, "please have it written")
             await _settle(lambda: "scribe finished" in _assistant_text(agent))
             assert [e.payload["prompt"] for e in asked] == [
-                "Allow tool: write? (sub-agent scribe)"
+                f"Allow it to write {target.name}? (sub-agent scribe)"
             ]
             assert not target.exists()
 

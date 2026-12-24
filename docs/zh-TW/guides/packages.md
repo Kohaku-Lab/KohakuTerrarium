@@ -134,6 +134,17 @@ my-pack/
     user_commands/deploy.py
 ```
 
+套件或其中一項的 `description`，可以用 `description_i18n` 寫成其他語言；網頁和 `kt-ui` 顯示使用者的那一種：
+
+```yaml
+creatures:
+  - name: researcher
+    description: Looks things up and names its sources
+    description_i18n:
+      zh-TW: 查資料並附上來源
+      de: Schlägt nach und nennt Quellen
+```
+
 Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔用 `@my-pack/creatures/researcher` 解析。
 
 這個套件或別的套件裡的生物，用 `name` 加上 `type: package` 使用 manifest 列出的東西：

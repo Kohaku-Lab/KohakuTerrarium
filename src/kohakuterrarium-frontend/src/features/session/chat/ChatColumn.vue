@@ -224,7 +224,7 @@ const away = computed(() => !!chat.machineAwayAt?.(tabKey.value))
 const asked = computed(() => !room.channel.value && !away.value && (viewport.messages.value || []).some(holdsTurn))
 // On a phone an approval has its own line in the transcript.
 const answeredBelow = (message) => !!slots.above && !away.value && isOpenPrompt(message) && !!approvalOf(message)
-const askedBelow = computed(() => (viewport.messages.value || []).some(answeredBelow))
+const waitingBelow = computed(() => (viewport.messages.value || []).filter(answeredBelow))
 const outage = useOutage(
   ctx.instance,
   tabKey,
@@ -233,7 +233,7 @@ const outage = useOutage(
 )
 // Nothing is known of the work while the server does not answer.
 const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
-const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value))))
+const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!waitingBelow.value.length && (runningJobs.value > 0 || streaming.value))))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value
   if (outage.line.value) return outage.line.value
@@ -332,7 +332,8 @@ const lastTurnAt = computed(() => (viewport.messages.value || []).findLastIndex(
 const isWritten = (index) => !streaming.value || index < lastTurnAt.value
 
 function renderMessage(message, context) {
-  if (answeredBelow(message)) return h(WaitsBelow)
+  // One line stands for all that are answered there.
+  if (answeredBelow(message)) return message === waitingBelow.value.at(-1) ? h(WaitsBelow, { count: waitingBelow.value.length }) : h("span", { hidden: true })
   const row = withSenderFiles(
     message,
     h(ChatMessage, {
