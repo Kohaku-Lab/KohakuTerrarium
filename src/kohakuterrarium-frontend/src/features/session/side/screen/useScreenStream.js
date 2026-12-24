@@ -7,6 +7,13 @@ import { openSocket } from "@/platform/ws/wsUrl"
 const AGAIN_MS = 2000
 const MISSED_MS = 6000
 
+/** The address of the screen of a creature in `place`, or its first; empty without a creature. */
+export function screenPath(session, creature, place = "") {
+  if (!session || !creature) return ""
+  const query = place ? `?place=${encodeURIComponent(place)}` : ""
+  return `/ws/sessions/${encodeURIComponent(session)}/creatures/${encodeURIComponent(creature)}/screen${query}`
+}
+
 /**
  * Follow the socket at `path` (a ref; empty closes it).
  *
@@ -16,8 +23,9 @@ const MISSED_MS = 6000
  * `link` is "connecting", "open", "none" (the creature has no computer) or
  * "closed"; a connection that was open is made again by itself. `missed` is
  * "notSent" or "unsure" for a while after an input of the user got lost.
+ * With `every`, no more than one picture in so many ms comes.
  */
-export function useScreenStream(path) {
+export function useScreenStream(path, { every = 0 } = {}) {
   const link = ref("closed")
   const places = ref([])
   const screen = ref(null)
@@ -28,9 +36,12 @@ export function useScreenStream(path) {
   let socket = null
   let timer = 0
   let missedTimer = 0
+  let saying = 0
   let wanted = null
   let newest = null
   let decoding = false
+  let answered = null
+  let pause = 0
 
   function send(message) {
     if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
@@ -43,7 +54,8 @@ export function useScreenStream(path) {
       send({ type: "view", fit: wanted })
     } else if (message.type === "state") {
       if (!message.running) put(null)
-      error.value = message.error || (message.running ? "" : error.value)
+      if (message.error) say(message.error, message.running)
+      else if (message.running && !saying) error.value = ""
       screen.value = message
     } else if (message.type === "missed") {
       missed.value = message.sent ? "unsure" : "notSent"
@@ -52,6 +64,13 @@ export function useScreenStream(path) {
     } else if (message.type === "error") {
       error.value = message.data
     }
+  }
+
+  /** An `error` of a screen that runs is about one input and goes after a while. */
+  function say(text, passing) {
+    clearTimeout(saying)
+    saying = passing ? setTimeout(() => ((error.value = ""), (saying = 0)), MISSED_MS) : 0
+    error.value = text
   }
 
   function fit(size) {
@@ -79,9 +98,17 @@ export function useScreenStream(path) {
       if (socket !== from) break
       if (bitmap) put(bitmap)
       await nextTick()
-      requestAnimationFrame(() => socket === from && send({ type: "shown" }))
+      requestAnimationFrame(() =>
+        every ? later(from) : socket === from && send({ type: "shown" }),
+      )
     }
     decoding = false
+  }
+
+  /** Two pictures may be on the way; the first is never answered, so that it is one at a time. */
+  function later(from) {
+    if (from === answered) pause = setTimeout(() => send({ type: "shown" }), every)
+    answered = from
   }
 
   function connect() {
@@ -106,8 +133,8 @@ export function useScreenStream(path) {
   }
 
   function close() {
-    clearTimeout(timer)
-    clearTimeout(missedTimer)
+    for (const one of [timer, missedTimer, saying, pause]) clearTimeout(one)
+    saying = 0
     const old = socket
     socket = null
     old?.close()
@@ -120,5 +147,5 @@ export function useScreenStream(path) {
 
   watch(path, connect, { immediate: true })
   onBeforeUnmount(close)
-  return { link, places, screen, picture, seen, error, missed, send, fit, connect }
+  return { path, link, places, screen, picture, seen, error, missed, send, fit, connect }
 }

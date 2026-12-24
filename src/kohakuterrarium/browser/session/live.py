@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.browser.dialogs import DialogManager
 from kohakuterrarium.browser.errors import (
+    BrowserError,
     BrowserTimeoutError,
     DialogOpenedError,
     DriverError,
@@ -23,6 +24,9 @@ from kohakuterrarium.browser.tabs import Tab, TabRegistry
 from kohakuterrarium.screen.control import USER, Control
 from kohakuterrarium.screen.errors import InputLeftOutError
 from kohakuterrarium.screen.steps import Steps
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 USED = (
     "The user has worked in this browser since your last call; pages and the active "
@@ -110,7 +114,8 @@ class SessionLiveMixin:
         return LiveView(self)
 
     def read_titles_soon(self) -> None:
-        if not self._reading_titles:
+        # a page behind its dialog does not answer
+        if not self._reading_titles and self._dialogs.pending is None:
             self._reading_titles = True
             self._spawn(self._read_titles())
 
@@ -139,9 +144,10 @@ class SessionLiveMixin:
             case "go":
                 url = self._check_url(step["url"])
                 tab = self._tabs.active or await self._open_tab()
-                await self._load_by_hand(tab, url, None)
+                self._spawn(self._load_by_hand(tab, url, None))
             case "history":
-                await self._load_by_hand(self._tabs.get(), None, step["step"])
+                tab = self._tabs.get()
+                self._spawn(self._load_by_hand(tab, None, step["step"]))
             case "choose":
                 await self._choose(self._tabs.get(), step["index"])
             case _:
@@ -160,15 +166,15 @@ class SessionLiveMixin:
             return None
 
     async def _load_by_hand(self, tab: Tab, url: str | None, step: str | None) -> None:
-        """Open a page for the user, who sees in the picture what came of it."""
+        """Open a page for the user, who sees what came of it and may go elsewhere meanwhile."""
         timeout = self.options.nav_timeout_s
         try:
             if url is not None:
                 await self._on_page(tab, lambda: tab.page.goto(url, timeout))
             else:
                 await self._on_page(tab, lambda: tab.page.history(step, timeout))
-        except (DriverError, BrowserTimeoutError):
-            return
+        except BrowserError as exc:
+            logger.debug("A page was not opened", error=str(exc))
 
     async def _to_front(self, tab: Tab) -> None:
         timeout = self.options.action_timeout_s

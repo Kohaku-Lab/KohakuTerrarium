@@ -22,9 +22,9 @@ old ones. While something moves they are of quality 55, and once it rests a shar
 follows. Without a panel nothing is taken.
 
 A Linux desktop hears of changes from XDamage, a browser from Chromium's screencast.
-Chromium drops a change for good when pictures wait to be acknowledged, so
-`browser/live/playwright.py` starts the screencast anew when two have piled up: the
-first picture of a screencast is the page as it is then.
+Chromium drops a change for good while two pictures are not acknowledged. After it may
+have, `browser/live/playwright.py` starts the screencast anew: the first picture of a
+screencast is the page as it is then.
 
 ## Who has it
 

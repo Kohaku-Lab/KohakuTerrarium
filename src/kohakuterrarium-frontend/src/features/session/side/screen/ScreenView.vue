@@ -1,5 +1,5 @@
 <template>
-  <div ref="roomEl" class="relative flex-1 min-h-0 flex items-center max-md:items-start justify-center p-2 bg-[var(--kg-code)]">
+  <div ref="roomEl" class="relative flex-1 min-h-0 flex justify-center p-2 bg-[var(--kg-code)]" :class="top ? 'items-start' : 'items-center max-md:items-start'">
     <canvas ref="imgEl" class="select-none rounded-sm" :style="{ width: `${drawn[0]}px`, height: `${drawn[1]}px` }" :class="[usable && 'touch-none', held ? 'ring-2 ring-amber' : 'ring-1 ring-warm-300 dark:ring-warm-700']" data-test="screen-picture" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @wheel="wheel" @contextmenu="usable && $event.preventDefault()" />
     <!-- Takes the keys, the text of input methods and what is pasted. -->
     <textarea ref="keysEl" class="absolute left-2 bottom-2 w-px h-px opacity-0 resize-none" autocapitalize="off" autocomplete="off" spellcheck="false" :aria-label="label" data-test="screen-keys" @keydown="keydown" @keyup.stop @beforeinput="beforeInput" @input="input" @compositionend="typed" @paste="paste" />
@@ -24,6 +24,8 @@ const props = defineProps({
   usable: { type: Boolean, default: false },
   held: { type: Boolean, default: false },
   label: { type: String, default: "" },
+  // At the top of its room instead of in the middle.
+  top: { type: Boolean, default: false },
 })
 const emit = defineEmits(["step", "fit"])
 

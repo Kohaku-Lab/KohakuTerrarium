@@ -8,6 +8,8 @@ from typing import Any
 
 # Chromium holds this many pictures back before it leaves out new ones for good.
 HELD_BACK = 2
+# When it may have left one out, and none came after this long, the page is asked anew.
+DOUBT_S = 0.05
 FIRST_PICTURE_S = 1.0
 DOUBLE_CLICK_S = 0.5
 DOUBLE_CLICK_PX = 5
@@ -31,6 +33,8 @@ class PageCast:
         self._came = asyncio.Event()
         self._on = False
         self._look: tuple[tuple[int, int] | None, int] = (None, 0)
+        self._open = 0
+        self._doubt = False
         cdp.on("Page.screencastFrame", self._take)
 
     @property
@@ -39,6 +43,8 @@ class PageCast:
 
     def _take(self, frame: dict[str, Any]) -> None:
         self._waiting.append(frame)
+        self._open += 1
+        self._doubt = self._doubt or self._open >= HELD_BACK
         self._came.set()
 
     async def start(self, fit: tuple[int, int] | None, quality: int) -> bytes | None:
@@ -55,11 +61,12 @@ class PageCast:
         """The newest picture, once there is one within ``wait`` seconds."""
         if not self._waiting:
             try:
-                await asyncio.wait_for(self._came.wait(), wait)
+                await asyncio.wait_for(
+                    self._came.wait(), min(wait, DOUBT_S) if self._doubt else wait
+                )
             except asyncio.TimeoutError:
-                return None
+                return await self.start(*self._look) if self._doubt else None
         if len(self._waiting) >= HELD_BACK:
-            # a later change may have been left out
             return await self.start(*self._look)
         frames, self._waiting = self._waiting, []
         self._came.clear()
@@ -67,6 +74,7 @@ class PageCast:
             await self._send(
                 "Page.screencastFrameAck", {"sessionId": frame["sessionId"]}
             )
+            self._open = max(0, self._open - 1)
         return base64.b64decode(frames[-1]["data"])
 
     async def close(self) -> None:
@@ -81,6 +89,7 @@ class PageCast:
             self._on = False
             await self._send("Page.stopScreencast")
         self._waiting = []
+        self._open, self._doubt = 0, False
         self._came.clear()
 
 
