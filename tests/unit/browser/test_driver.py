@@ -1192,7 +1192,7 @@ async def test_a_cut_short_launch_cancelled_again_in_its_cleanup_leaves_nothing(
     monkeypatch.setattr(
         lifecycle_module,
         "plan_launch",
-        lambda *a, **k: dataclasses.replace(real_plan(*a, **k), timeout_s=10.0),
+        lambda *a, **k: dataclasses.replace(real_plan(*a, **k), timeout_s=5.0),
     )
     options = {"allow_loopback": True, "action_timeout_s": 5}
     if profile:
