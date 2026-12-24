@@ -595,6 +595,7 @@ async def _resume_who_is_there(
             answer["instance_id"],
             absent,
             session_dir,
+            resumed=[one["sid"] for one in answer.get("cluster_members", ())],
         )
     teams = getattr(service, "saved_teams", None)
     if teams is not None and len(there) + len(absent) < len(members):

@@ -23,7 +23,7 @@ from kohakuterrarium.mcp_server.endpoint import EndpointStore
 from kohakuterrarium.mcp_server.service import is_running, status
 from kohakuterrarium.mcp_server.workspaces import WorkspaceRegistry
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
-from tests.helpers.waiting import wait_until_sync
+from tests.helpers.waiting import wait_until, wait_until_sync
 
 
 def _held_code(release: str, then: str) -> str:
@@ -723,11 +723,7 @@ class TestMCPServer:
                             "delegate", {"target": "blocked", "prompt": "task"}
                         )
                         try:
-                            for _ in range(300):
-                                if (tmp_path / "startup-entered").exists():
-                                    break
-                                await asyncio.sleep(0.01)
-                            assert (tmp_path / "startup-entered").exists()
+                            await wait_until((tmp_path / "startup-entered").exists)
                             _, cancellation = await asyncio.wait_for(
                                 call("job_cancel", {"job_id": starting["job_id"]}), 5
                             )

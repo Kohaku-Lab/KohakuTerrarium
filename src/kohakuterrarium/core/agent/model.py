@@ -269,11 +269,8 @@ class AgentModelMixin:
         # A fresh provider needs the boot provider's recovery sync, or a drop or
         # repair after the switch leaves the controller holding refused content.
         attach_recovery_hooks(self, new_llm)
-        # Sub-agents resolve their LLM from the manager's ``llm`` at spawn
-        # time — ``resolve_llm(self.subagent_manager.llm, config)`` for
-        # task sub-agents, and ``llm=self.llm`` directly for interactive
-        # ones. Without this propagation a sub-agent dispatched AFTER a
-        # model switch still runs on the model the agent booted with.
+        # Sub-agents take their model from the manager's when they start and
+        # while they wait for a silent service.
         subagent_manager = getattr(self, "subagent_manager", None)
         if subagent_manager is not None:
             subagent_manager.llm = new_llm

@@ -146,7 +146,10 @@ _BUILTIN_SCHEMAS: dict[str, dict] = {
     "notebook_edit": {
         "type": "object",
         "properties": {
-            "path": {"type": "string", "description": "Jupyter .ipynb file path"},
+            "path": {
+                "type": "string",
+                "description": "Jupyter .ipynb file path; inserts alone may name a new file",
+            },
             "cell_id": {
                 "type": "string",
                 "description": "Cell id for single replace/delete or insertion anchor",

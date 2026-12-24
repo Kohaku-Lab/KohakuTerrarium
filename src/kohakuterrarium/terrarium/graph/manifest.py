@@ -5,6 +5,7 @@ from dataclasses import asdict, astuple, dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.core.config.saved import saved_agent_config
 from kohakuterrarium.core.config.secrets.fields import Place
 from kohakuterrarium.core.config.secrets.home import filled_config
 from kohakuterrarium.core.config.secrets.marks import put_back
@@ -79,7 +80,7 @@ class ManifestCreature:
 
     def unpack_config(self) -> AgentConfig:
         """The agent config stored in this record, with its secrets (blocking)."""
-        return unpack_agent_config(self.filled_config()[0])
+        return saved_agent_config(self.filled_config()[0])
 
     def filled_config(self) -> tuple[dict[str, Any], dict[Place, str]]:
         """The stored config with its secrets, and the marks of those that are
@@ -669,7 +670,7 @@ def _raw_from_store(store: Any) -> tuple[bool, object]:
 
 def unpack_creature_config(creature: ManifestCreature) -> AgentConfig:
     """One manifest creature's config as it is saved: with marks for its secrets."""
-    return unpack_agent_config(creature.config_snapshot)
+    return saved_agent_config(creature.config_snapshot)
 
 
 def load_manifest(store: "SessionStore") -> GraphManifest | None:

@@ -28,6 +28,8 @@ structure.
 ## Behavior
 
 - Requires a prior `notebook_read`; re-read after any external change.
+- A path without a file becomes a new Python notebook when every edit is an
+  insert.
 - Edits apply in order, and each sees the notebook the previous one left.
 - Replacing a code cell clears its outputs and execution count unless you
   say otherwise, so stale results never outlive the code that made them.

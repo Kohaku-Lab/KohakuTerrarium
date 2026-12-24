@@ -2,7 +2,10 @@
 
 from textual.widgets import Markdown
 
-from kohakuterrarium.builtins.tui.resume import _build_turn_widgets, _group_into_turns
+from kohakuterrarium.builtins.tui.resume import (
+    _build_resume_widgets,
+    _group_into_turns,
+)
 from kohakuterrarium.builtins.tui.widgets import SystemNotice
 
 
@@ -53,7 +56,7 @@ def test_resumed_text_with_a_ui_block_shows_its_text_form():
         "input": "split",
         "steps": [("text", 'Here:\n<ui><stat label="Each">40</stat></ui>')],
     }
-    widgets, _, _ = _build_turn_widgets(turn, None, {}, {})
+    widgets = _build_resume_widgets([turn])
     (markdown,) = [w for w in widgets if isinstance(w, Markdown)]
     text = markdown._initial_markdown
     assert "Each: 40" in text and "<ui" not in text
@@ -70,7 +73,7 @@ def test_resumed_history_shows_how_a_turn_failed():
         },
         {"type": "processing_end"},
     ]
-    widgets, _, _ = _build_turn_widgets(_group_into_turns(events)[0], None, {}, {})
+    widgets = _build_resume_widgets(_group_into_turns(events))
     assert isinstance(widgets[-1], SystemNotice)
     assert "Stopped: refused [10] times" in str(widgets[-1].content)
     assert widgets[-1].has_class("--error")

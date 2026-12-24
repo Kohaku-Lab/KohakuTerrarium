@@ -32,6 +32,7 @@ class Step:
     detail: str = ""
     status: str = "running"
     summary: str = ""
+    call: str = ""
 
 
 @dataclass
@@ -88,18 +89,18 @@ class Traces:
         self._prune()
         self._changed(self.items[job_id])
 
-    def tool(self, job_id: str, activity: str, tool: str, detail: str) -> None:
+    def tool(
+        self, job_id: str, activity: str, tool: str, detail: str, call: str = ""
+    ) -> None:
+        """A call of a sub-agent started or ended; an older KT gives no ``call``."""
         trace = self.items.get(job_id)
         if trace is None:
             return
         if activity == "start":
-            trace.steps.append(Step(tool, detail))
+            trace.steps.append(Step(tool, detail, call=call))
         else:
-            # the oldest running call of that name (KT gives no call id)
-            step = next(
-                (s for s in trace.steps if s.tool == tool and s.status == "running"),
-                None,
-            )
+            running = (s for s in trace.steps if s.status == "running")
+            step = next((s for s in running if (s.call, s.tool) == (call, tool)), None)
             if step is None:
                 return
             step.status = "error" if activity == "error" else "ok"

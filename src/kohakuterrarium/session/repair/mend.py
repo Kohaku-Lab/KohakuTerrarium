@@ -7,8 +7,6 @@ from collections.abc import Mapping
 from contextlib import ExitStack
 from pathlib import Path
 
-from kohakuvault import KVault
-
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.building import (
     building_name,
@@ -56,6 +54,7 @@ from kohakuterrarium.session.store.records.snapshot import forget_checkpoints
 from kohakuterrarium.session.vault.apart.process import run_apart
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
+from kohakuterrarium.session.vault.library import KVault
 from kohakuterrarium.session.vault.read import wal_path
 from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.file.lock import FileLock

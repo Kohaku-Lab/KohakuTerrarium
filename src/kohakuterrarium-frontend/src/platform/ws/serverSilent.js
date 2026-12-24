@@ -14,6 +14,11 @@ export const serverSilent = ref(false)
 /** Goes up when the way to the server may be another one than before: each open socket shows that it still works. */
 export const linkChecks = ref(0)
 
+/** Goes up when a connection that is newer than others was answered: these should have been, too. */
+export const newerAnswers = ref(0)
+/** Goes up when a connection is dead although the server answers: what was sent before may hang. */
+export const deadWays = ref(0)
+
 let timer = null
 let heardAt = 0
 
@@ -21,6 +26,10 @@ export const checkLinks = () => void (linkChecks.value += 1)
 
 /** Something of the server arrived. */
 export const heardServer = () => void (heardAt = Date.now())
+export const saidSince = (time) => heardAt > time
+/** The first word on a connection that was opened just now. */
+export const newerAnswered = () => void (newerAnswers.value += 1)
+export const wayDied = () => void (deadWays.value += 1)
 
 /** A connection or the network was lost: look whether the server still answers, until it does. */
 export function doubtServer({ now = false } = {}) {

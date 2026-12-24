@@ -10,6 +10,7 @@ from kohakuterrarium.builtin_skills import (
 )
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.commands.read import _render_skill_info
+from kohakuterrarium.core.tools.output import with_note
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -46,6 +47,18 @@ class InfoTool(BaseTool):
         return ExecutionMode.DIRECT
 
     async def _execute(
+        self, args: dict[str, Any], context: ToolContext | None = None
+    ) -> ToolResult:
+        """Load documentation; a tool that was put aside comes into the tool list."""
+        result = await self._documentation(args, context)
+        name = args.get("name", args.get("content", "")).strip()
+        registry = getattr(getattr(context, "agent", None), "registry", None)
+        ask_for = getattr(registry, "ask_for", None)
+        if result.error is None and callable(ask_for) and ask_for(name):
+            result.output = with_note(result.output, f"`{name}` is in your list now.")
+        return result
+
+    async def _documentation(
         self, args: dict[str, Any], context: ToolContext | None = None
     ) -> ToolResult:
         """Load documentation for the named tool or sub-agent."""

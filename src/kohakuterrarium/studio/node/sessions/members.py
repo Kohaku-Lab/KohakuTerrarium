@@ -7,6 +7,7 @@ from typing import Any
 import kohakuterrarium.studio.sessions.naming as _naming
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.handles import has_session, session_handle
+from kohakuterrarium.studio.node.sessions.listed import show_in_lists
 from kohakuterrarium.studio.node.sessions.names import file_meta
 from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
@@ -139,6 +140,7 @@ async def rename_session_op(
     """Rename a session; ``in_team`` is what a host with an older KT may add."""
     renamed = await asyncio.to_thread(rename_session, service, session_id, name)
     service.engine._runtime_prompt.name_changed(session_id)
+    await show_in_lists(session_id)
     return renamed.to_dict()
 
 
@@ -150,7 +152,9 @@ async def rename_creature_op(
         rename_creature, service, creature_id, name, in_team=in_team
     )
     engine = service.engine
-    engine._runtime_prompt.name_changed(engine.get_creature(creature_id).graph_id)
+    graph_id = engine.get_creature(creature_id).graph_id
+    engine._runtime_prompt.name_changed(graph_id)
+    await show_in_lists(graph_id)
     return status
 
 
