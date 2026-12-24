@@ -54,7 +54,8 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 | 成員 | 給什麼 |
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`：生物目前分支上發生的事，由舊到新。session 沒有儲存時為空。 |
-| `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用，沒有就是設定的名字）、`project_key`、`working_dir`、`called`（現在的名字）。 |
+| `creature` | `CreatureInfo`：`name`（建立時的名字，改名不會變）、`config_ref`（建立時用的引用；路徑會寫成完整的，KT 知道資料夾搬過家時也不變；沒有就是設定的名字）、`project_key`、`working_dir`、`called`（現在的名字）。 |
+| `await memory()` | `list[MemoryNote]`：生物現在有的筆記，包括工作階段的、團隊的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 為 `False` 表示在工作階段開始和壓縮之後，生物只拿到筆記的名字或開頭。 |
 | `data_dir()` | 外掛放檔案的資料夾，比 session 活得久：`<帳號資料>/plugins/<外掛名>`，不存在就建立。沒有帳號時在設定目錄裡。UI owner 用 `context.data_dir` 拿到同一個資料夾。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物沒有可用的模型時為 `None`。由呼叫者關閉 `llm`。 |
 | `record_usage(role, usage, llm=None)` | 把一次請求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名義算進 session 總量，不算作生物的上下文。`llm` 是所問的模型：給了它，這些 token 才有費用。 |
@@ -78,7 +79,7 @@ Hook 丟出例外，或回傳的型別和表格所列不同，就算失敗：結
 
 把使用者在選項裡選的 `provider/model` 交給 `background_model()`，它就用那一個，不能用時會拋出錯誤。沒有給的時候只用生物自己的供應商，所以內容不會送給還沒看過它的人。順序是：你標了 `background: true` 的模型（[設定](configuration.md)）、KT 所知該供應商與廠商的小模型、生物自己的模型並用最少的推理（`is_own`）。`parallel` 為 `False` 表示伺服器不該同時收到另一個請求，請等回合結束。
 
-`examples/plugins/turn_journal.py` 用到全部五項。
+`examples/plugins/turn_journal.py` 用到 `memory()` 以外的全部。
 
 ---
 

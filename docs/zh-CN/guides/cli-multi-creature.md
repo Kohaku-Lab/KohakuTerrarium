@@ -113,7 +113,7 @@ working 与 waiting 的生物始终以名字可见（它们是需要你注意的
 | `/spawn <creature>` | 从文件夹或 `@package/creatures/…` 名称启动一个新生物（仅特权焦点） |
 | `/jobs` | 列出焦点生物正在运行的 jobs |
 | `/channels` | 列出焦点生物参与的 channels |
-| `/memory` | 显示焦点生物记忆里的笔记；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看与修改，`share <name>` 分享给整个 graph，`keep <name>` 让以后的会话也有这条笔记，`from <project>` 接过文件夹改名前的长期笔记 |
+| `/memory` | 显示焦点生物记忆里的笔记，最新的在最后；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看与修改，`share <name>` 分享给整个 graph，`keep <name>` 让以后的会话也有这条笔记，`from <project>` 接过文件夹改名前的长期笔记 |
 
 ## Ctrl+A：生物总览
 

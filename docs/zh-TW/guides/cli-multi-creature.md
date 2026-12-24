@@ -113,7 +113,7 @@ CLI 裡最慢的互動動作。
 | `/spawn <creature>` | 從資料夾或 `@package/creatures/…` 名稱啟動一個新生物（僅特權焦點） |
 | `/jobs` | 列出焦點生物正在執行的 jobs |
 | `/channels` | 列出焦點生物參與的 channels |
-| `/memory` | 顯示焦點生物記憶裡的筆記；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看與修改，`share <name>` 分享給整個 graph，`keep <name>` 讓以後的工作階段也有這則筆記，`from <project>` 接過資料夾改名前的長期筆記 |
+| `/memory` | 顯示焦點生物記憶裡的筆記，最新的在最後；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 可查看與修改，`share <name>` 分享給整個 graph，`keep <name>` 讓以後的工作階段也有這則筆記，`from <project>` 接過資料夾改名前的長期筆記 |
 
 ## Ctrl+A：生物總覽
 

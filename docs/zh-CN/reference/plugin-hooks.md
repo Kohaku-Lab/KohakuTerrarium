@@ -54,7 +54,8 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 | 成员 | 给什么 |
 |---|---|
 | `await conversation()` | `list[ConversationRecord]`：生物当前分支上发生的事，由旧到新。session 没有保存时为空。 |
-| `creature` | `CreatureInfo`：`name`（创建时的名字，改名不会变）、`config_ref`（创建时用的引用，没有就是设置的名字）、`project_key`、`working_dir`、`called`（现在的名字）。 |
+| `creature` | `CreatureInfo`：`name`（创建时的名字，改名不会变）、`config_ref`（创建时用的引用；路径会写成完整的，KT 知道文件夹搬过家时也不变；没有就是设置的名字）、`project_key`、`working_dir`、`called`（现在的名字）。 |
+| `await memory()` | `list[MemoryNote]`：生物现在有的笔记，包括会话的、团队的和保留的，各有 `name`、`text`、`where`、`changed`、`whole`。`whole` 为 `False` 表示在会话开始和压缩之后，生物只拿到笔记的名字或开头。 |
 | `data_dir()` | 插件放文件的文件夹，比 session 活得久：`<账户数据>/plugins/<插件名>`，不存在就创建。没有账户时在设置目录里。UI owner 用 `context.data_dir` 拿到同一个文件夹。 |
 | `background_model(selector="")` | `BackgroundModel`：`llm`、`name`、`is_own`、`parallel`；生物没有可用的模型时为 `None`。由调用者关闭 `llm`。 |
 | `record_usage(role, usage, llm=None)` | 把一次请求的 `prompt_tokens`、`completion_tokens`、`cached_tokens`、`total_tokens` 以 `role` 的名义算进 session 总量，不算作生物的上下文。`llm` 是所问的模型：给了它，这些 token 才有费用。 |
@@ -78,7 +79,7 @@ Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结
 
 把用户在选项里选的 `provider/model` 交给 `background_model()`，它就用那一个，不能用时会抛出错误。没有给的时候只用生物自己的供应商，所以内容不会送给还没看过它的人。顺序是：你标了 `background: true` 的模型（[设置](configuration.md)）、KT 所知该供应商与厂商的小模型、生物自己的模型并用最少的推理（`is_own`）。`parallel` 为 `False` 表示服务器不该同时收到另一个请求，请等回合结束。
 
-`examples/plugins/turn_journal.py` 用到全部五项。
+`examples/plugins/turn_journal.py` 用到 `memory()` 以外的全部。
 
 ---
 
