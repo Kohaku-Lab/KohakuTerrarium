@@ -543,6 +543,14 @@ kt config node {show | set process <same|separate|default> | set idle_minutes <�
 kt config logs {show | set keep_days <天数|default>}
 ```
 
+### `kt config moved`
+
+告诉 KT 一个搬走的文件夹现在在哪里，让提到旧位置的会话、项目、保存的记忆、链接的包和 MCP 服务器都找得到它（[备份与搬家](../guides/back-up-and-move.md)）。旧位置可以是另一种系统的路径。不带参数会列出告诉过的；两次都写旧位置就会忘记它。运行中的 KT 会立刻跟上。
+
+```
+kt config moved [<旧文件夹> <新文件夹>]
+```
+
 ### `kt config drive`
 
 经 Studio 设置门面管理 [Drive 运行时设置](configuration.md#drive-设置-drive-settingsyaml)
@@ -1018,8 +1026,8 @@ kt mcp logout <name> [--agent <path>]
 | 指令 | 说明 |
 |---|---|
 | `kt mcp-serve setup [flags]` | 问答式配置，或用 `--non-interactive` 搭配下列旗标。 |
-| `kt mcp-serve start [--temporary] [--download] [--wait 30]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（1 到 120；默认 30，临时地址为 120）。 |
-| `kt mcp-serve restart [--download] [--wait 30]` | 应用变更后的配置。临时网址会换成新的。 |
+| `kt mcp-serve start [--temporary] [--download] [--wait SECONDS]` | 把当前目录注册为工作区，并以已保存的配置启动；没有配置或加上 `--temporary` 时，使用 Cloudflare 的临时网址。`--download`：不询问就下载它需要的 `cloudflared`。`--wait`：等待公开地址响应的秒数（1 到 120）。不加时，固定地址几次检查失败后就不再等待，最多 30 秒；临时地址为 120 秒。地址没有响应时退出码为 1，即使服务已在本机运行。 |
+| `kt mcp-serve restart [--download] [--wait SECONDS]` | 应用变更后的配置。临时网址会换成新的。 |
 | `kt mcp-serve stop` | |
 | `kt mcp-serve status` | |
 | `kt mcp-serve url [--configured]` | 连接 URL。`--configured`：下次启动会使用的 URL。`openai` 模式下显示要在 ChatGPT 中选择的隧道。 |

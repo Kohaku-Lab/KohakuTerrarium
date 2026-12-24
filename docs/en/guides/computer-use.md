@@ -90,36 +90,41 @@ the programs are downloaded after you accept it.
 
 ### Windows programs in the background
 
-The creature opens programs of your Windows. Their windows open behind yours, and the driver [cua-driver](https://github.com/trycua/cua) sends them clicks and
-keys directly. Your mouse, your keyboard and the window you are in stay yours.
+The creature opens programs of your Windows. Their windows open behind yours, and
+KohakuTerrarium sends them clicks and keys directly, partly through
+[cua-driver](https://github.com/trycua/cua). Your mouse, your keyboard and the window you
+are in stay yours.
 
-| Works | Mostly does not work |
+| Works | Does not work |
 | --- | --- |
-| Clicks, straight drags, typing, single keys | Shortcuts that no menu names |
-| In programs with an ordinary Windows menu bar: its menus and the shortcuts written in them | Menus a program draws itself, except by clicks |
-| Scrolling in ordinary lists and text fields | The mouse wheel in other programs |
-| Dialogs, buttons, tool bars | Curved drags in one stroke |
+| Clicks, straight drags, typing, keys and shortcuts of a program | Shortcuts of Windows itself, such as Win+R |
+| Menus, dialogs, buttons, tool bars | Curved drags in one stroke |
+| The mouse wheel in most programs | Keys in some apps from the Store, such as Calculator |
 | Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
 
-VS Code, Obsidian and other programs that are a browser underneath have an entrance for
-developers. When the creature starts such a program, KohakuTerrarium opens that entrance
-for itself alone, and everything in the program then works. What was tried:
+What was tried:
 
 | Program | What works |
 | --- | --- |
-| VS Code, Obsidian, started by the creature | clicks, typing, shortcuts, wheel, menus |
-| The same, already running | clicks and menus; typing and shortcuts do not |
-| Notepad, Notepad++ | clicks, typing, menus and their shortcuts, wheel |
-| Paint, Calculator, File Explorer | clicks; in Paint also drawing and menus |
-| LibreOffice | clicks, typing, wheel; saving by its button; no menus and no shortcuts |
-| Chrome, Edge | clicks only; for websites use the [browser](browser.md) |
-| Windows Terminal | no typing; a creature runs commands with its own tools |
+| Notepad, Notepad++, LibreOffice Writer | clicks, typing, shortcuts, wheel, menus |
+| VS Code, Obsidian | the same, also when they were already running |
+| Chrome, Edge | the same, and page dialogs in KohakuTerrarium's own browser |
+| Paint | clicks, drawing, shortcuts, wheel, menus |
+| File Explorer | clicks, shortcuts, renaming |
+| Windows Terminal | typing, Enter, arrow keys, Ctrl+C |
+| Calculator | its buttons; no keys |
 | Discord, Slack, Microsoft Office | not tested |
 
-If VS Code or Obsidian is already running, a file the creature opens lands there. It then
-asks you to close the program, or changes the file with a script. When the session stops,
-VS Code closes and shows unsaved text again at its next start. When KohakuTerrarium is cut
-off in the middle of its work, the program goes on with everything in it.
+**Websites** open in KohakuTerrarium's own browser when the creature has the
+[browser](browser.md). You sign in there yourself with **Sign in to websites** in
+**Settings > Computer and browser**. When the creature has no browser, or KohakuTerrarium's
+own cannot open, your browser opens instead, with your logins; so does it when you ask for
+a window you have open.
+
+If VS Code or Obsidian is already running, a file the creature opens lands there. When the
+session stops, VS Code closes and shows unsaved text again at its next start. When
+KohakuTerrarium is cut off in the middle of its work, the program goes on with everything
+in it.
 
 Reading words needs Microsoft's Visual C++ runtime, which most computers have. Where it is
 missing, the row in the settings links to Microsoft's installer; all else works without it.
@@ -203,7 +208,8 @@ plugins:
 As soon as a creature of the session has a computer, the chat has **Screen** at its
 bottom right, and a phone has it at the end of the strip above the composer. It opens
 the screen beside the chat and starts the desktop if it does not run. The button with a
-screen on a `computer_do` or `computer_look` row leads there too. Several screens are tabs.
+screen on a `computer_do` or `computer_look` row leads there too. Several screens are tabs;
+the one used last in the conversation is shown first.
 
 While the creature works there, the conversation shows a card with the screen as it is and
 what the creature does; a click opens the view. When the turn is over, the last picture
@@ -215,15 +221,19 @@ always the present one.
 
 Click or type in the picture and it goes to the desktop at once. Until five seconds
 after your last input the creature leaves the screen to you, and it is told that you
-worked there.
+worked there. A list of steps it wrote without having seen what you did is not done: the creature
+gets the screen as you left it and decides anew. On a touch screen, tap to click and move the
+finger to scroll. Hold it still for a moment and lift it for a right click, or move it then to
+drag. On an Android phone your finger is a finger there too.
 
 What the creature did last is one line below the picture, without the text it typed.
 
-While the creature is in the middle of a list of steps, the picture says what it does now and
-has a button **Take over**. It ends that list and gives you mouse and keyboard; the creature
-is told so and its next list waits until you press **Give back**. After three minutes
-without input the panel offers the return, after five it happens by itself. When you close the panel it
-happens after ten seconds.
+From the moment the creature works there until its turn ends, the picture says what it does
+now and has a button **Take over**. It ends the list of steps that runs and gives you mouse
+and keyboard; the creature is told so and its next list waits until you press **Give back**.
+After three minutes without input the panel offers the return, after five it happens by
+itself. When you close the panel it happens after ten seconds. When the creature ended its
+turn while you had the screen, **Give back** wakes it with one line on what you did.
 
 When you stop a creature while a script of its runs, or the script runs out of time, the
 script ends and the programs it opened stay open, with what is not saved in them.

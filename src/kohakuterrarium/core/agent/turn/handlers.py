@@ -1,6 +1,7 @@
 """Agent event handling, tool dispatch, and result collection."""
 
 import asyncio
+import json
 
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
@@ -52,6 +53,7 @@ from kohakuterrarium.parsing import (
 )
 from kohakuterrarium.session.pearls.generated import keep_generated
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.text import says_yes
 
 _BG_PLACEHOLDER = (
     "Running in background — task delegated. "
@@ -331,7 +333,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 round_result.native_tool_call_ids,
                 round_result.native_mode,
             )
-            if not should_continue:
+            if not should_continue and not controller.has_pending_events():
                 break
 
             # Mid-turn auto-compact: fire between loop iterations so
@@ -389,9 +391,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         native_tool_call_ids: dict[str, str] = {}
 
         fault: Exception | None = None
+        self.executor.begin_answer()
         try:
             async for parse_event in controller.run_once():
                 if self._interrupt_requested:
+                    controller.keep_stopped_answer()
                     break
 
                 if isinstance(parse_event, (ToolCallEvent, SubAgentCallEvent)):
@@ -426,6 +430,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     if isinstance(parse_event, AssistantImageEvent):
                         title = parse_event.revised_prompt or ""
                         await keep_generated(self, [parse_event.url], title)
+        except asyncio.CancelledError:
+            controller.keep_stopped_answer()
+            raise
         except Exception as exc:
             if exc is not controller.model_fault:
                 raise
@@ -458,15 +465,16 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
     ) -> None:
         """Handle a ToolCallEvent: wrap in backgroundify and track."""
         # Plugins may rewrite or veto the call before any execution is scheduled.
-        vetoed = None
+        vetoed = parse_event.fault or None
         try:
-            parse_event = await run_pre_tool_dispatch(self, parse_event)
+            if vetoed is None:
+                parse_event = await run_pre_tool_dispatch(self, parse_event)
         except ToolDispatchBlocked as block:
             parse_event = block.event
             vetoed = f"[{block.plugin_name}] {block}"
 
         tool_call_id = parse_event.args.pop("_tool_call_id", None)
-        run_bg = parse_event.args.pop("run_in_background", False)
+        run_bg = says_yes(parse_event.args.pop("run_in_background", False))
         if vetoed is not None or not self.config.background_jobs:
             run_bg = False
 
@@ -522,6 +530,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             native_tool_call_ids[job_id] = tool_call_id
 
         if handle.promoted:
+            self.executor.let_go(job_id)
             if not executor_delivers_completion:
                 self._active_handles[job_id] = handle
             # A deliverable background tool defers this turn's output wire
@@ -584,13 +593,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Handle a SubAgentCallEvent: wrap in backgroundify and track."""
         if not self.config.background_jobs:
             parse_event.args["run_in_background"] = False
-        vetoed = None
+        vetoed = parse_event.fault or None
         try:
-            parse_event = await run_pre_subagent_dispatch(self, parse_event)
+            if vetoed is None:
+                parse_event = await run_pre_subagent_dispatch(self, parse_event)
         except PluginBlockError as block:
             vetoed = str(block) or "blocked by a plugin"
         sa_tool_call_id = parse_event.args.pop("_tool_call_id", None)
         full_task = parse_event.args.get("task", "")
+        if not isinstance(full_task, str):
+            full_task = "" if full_task is None else json.dumps(full_task)
+            parse_event.args["task"] = full_task
         # Announced below without yielding, as for a tool.
         await self._flush_output()
         job_id, is_bg = (

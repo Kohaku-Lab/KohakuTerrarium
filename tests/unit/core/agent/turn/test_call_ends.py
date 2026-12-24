@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from collections import deque
 
 import pytest
 
@@ -155,7 +154,7 @@ async def test_every_kind_of_refusal_ends_the_turn_and_not_the_agent(
     observer = TurnObserver()
     agent.output_router.add_secondary(observer)
     frames = asyncio.Queue()
-    agent.output_router.add_secondary(StreamOutput("host", frames, deque()))
+    agent.output_router.add_secondary(StreamOutput("host", frames))
     if kind == "failed start":
 
         def refuse(config):

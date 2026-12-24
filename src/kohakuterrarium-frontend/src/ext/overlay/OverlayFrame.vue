@@ -76,6 +76,7 @@ const style = computed(() => {
 .kt-overlay__title {
   overflow: hidden;
   text-overflow: ellipsis;
+  unicode-bidi: plaintext;
   white-space: nowrap;
 }
 .kt-overlay__close {

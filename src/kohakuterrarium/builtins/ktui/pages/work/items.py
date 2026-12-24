@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
     from kohakuterrarium.builtins.ktui.view_state import Job
 
-NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "goals"
+NEEDS_YOU, RUNNING, GOALS = "needs you", "running", "drives"
 MEMORY = "memory"
 TEAM_MEMORY = "memory, shared with the team"
 KEPT_MEMORY = "memory, kept for later sessions"
@@ -101,7 +101,7 @@ def running(shell: "KtuiShell", of: str = "") -> list[Entry]:
 def finished(
     shell: "KtuiShell", drives: list[dict], at: str = "", read: "Job | None" = None
 ) -> list[Entry]:
-    """Tool calls that took a while, sub-agents and goals, the newest first, with the one
+    """Tool calls that took a while, sub-agents and drives, the newest first, with the one
     the list is on (see :func:`groups`)."""
     found = []
     for cid, entry in shell.entries.items():
@@ -146,7 +146,7 @@ def _goal(shell: "KtuiShell", drive: dict[str, Any]) -> Entry:
 
 
 def changed(change: dict[str, Any], names: dict[str, str]) -> str:
-    """What happened to a goal last and who did it."""
+    """What happened to a drive last and who did it."""
     text, who = change_text(change, names), actor_text(change["by"], names)
     if text.endswith(f" by {who}"):
         return say(text.removesuffix(who) + "{who}", who=say(who))

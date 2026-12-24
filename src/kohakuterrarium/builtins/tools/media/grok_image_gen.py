@@ -11,7 +11,11 @@ from kohakuterrarium.llm.grok.image_gen import (
     GrokImageClient,
 )
 from kohakuterrarium.llm.grok.media import GrokMediaError, said_no
-from kohakuterrarium.modules.tool.base import BaseTool, ToolResult
+from kohakuterrarium.modules.tool.base import (
+    BaseTool,
+    ExecutionMode,
+    ToolResult,
+)
 from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
 
 
@@ -19,6 +23,7 @@ from kohakuterrarium.session.pearls.generated import MADE_OF, content_digest
 class GrokImageGenTool(BaseTool):
     """Use a selectable xAI image model without treating it as a chat model."""
 
+    execution_mode = ExecutionMode.BACKGROUND
     network_hosts = (XAI_HOST,)
 
     def __init__(self, config=None, *, client: GrokImageClient | None = None):

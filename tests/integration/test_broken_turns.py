@@ -1,0 +1,389 @@
+"""Integration tests for turns that go wrong in every way a model or a tool can.
+
+A conversation may never lose a message, hang, or hold something its provider
+refuses from then on.
+"""
+
+import asyncio
+import json
+import re
+import sys
+
+import pytest
+import yaml
+
+from kohakuterrarium import tool as kt_tool
+from kohakuterrarium.core.agent.tools import dispatch
+from kohakuterrarium.core.events import EventType, TriggerEvent
+from kohakuterrarium.llm.message import FilePart, TextPart
+from kohakuterrarium.llm.profiles.api_keys import save_api_key
+from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
+from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
+from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.testing.llm_seam import real_llm_providers
+from tests.helpers.fake_model_server import Answer, fake_model_server
+from tests.helpers.fed_llm import FedLLM
+from tests.helpers.session_formats import store_whole
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(120)
+_NAME = re.compile(r"[a-zA-Z0-9_-]{1,64}")
+
+
+def _check_strictly(messages: list[dict]) -> dict[str, str]:
+    """Look at a request as the strictest provider does; the results by call id."""
+    seen: set[str] = set()
+    open_ids: list[str] = []
+    results: dict[str, str] = {}
+    for message in messages:
+        if message["role"] == "tool":
+            open_ids.remove(message["tool_call_id"])
+            results[message["tool_call_id"]] = message["content"]
+            continue
+        assert not open_ids, "calls without a result"
+        calls = message.get("tool_calls") or []
+        if message["role"] == "assistant":
+            assert calls or message["content"].strip(), "an answer without anything"
+        for call in calls:
+            assert call["id"] and call["id"] not in seen
+            seen.add(call["id"])
+            open_ids.append(call["id"])
+            assert _NAME.fullmatch(call["function"]["name"])
+            assert isinstance(json.loads(call["function"]["arguments"]), dict)
+    assert not open_ids, "calls without a result"
+    return results
+
+
+def _write_config(root, **controller) -> str:
+    config = {
+        "name": "alice",
+        "system_prompt": "You are alice.",
+        "controller": controller,
+        "input": {"type": "none"},
+        "output": {"type": "none"},
+    }
+    (root / "alice").mkdir(exist_ok=True)
+    (root / "alice" / "config.yaml").write_text(yaml.safe_dump(config), "utf-8")
+    return str(root / "alice")
+
+
+async def test_nonsense_of_a_model_never_spoils_the_conversation(tmp_path):
+    ran: list[str] = []
+
+    @kt_tool
+    async def echo(msg: str = "nothing") -> str:
+        """Say it again."""
+        ran.append(msg)
+        return f"echo:{msg}"
+
+    @kt_tool
+    async def loud() -> str:
+        """Fail with a very long error."""
+        raise RuntimeError("y" * 3_000_000)
+
+    @kt_tool
+    def leave() -> str:
+        """End the program."""
+        sys.exit(3)
+
+    @kt_tool
+    async def odd() -> str:
+        """Name a file whose name is not text."""
+        return "file \udc80 here"
+
+    def say(msg: str) -> str:
+        return json.dumps({"msg": msg})
+
+    with real_llm_providers(), fake_model_server() as server:
+        save_backend(
+            LLMBackend(name="relay", backend_type="openai", base_url=server.base_url)
+        )
+        save_api_key("relay", "any")
+        save_profile(LLMPreset(name="one", provider="relay", model="one-model"))
+        config = _write_config(
+            tmp_path, llm="relay/one", tool_format="native", max_messages=12
+        )
+        async with Terrarium() as engine:
+            creature = await engine.add_creature(config, pwd=str(tmp_path))
+            agent = creature.agent
+            for tool in (echo, loud, leave, odd):
+                agent.add_tool(tool)
+
+            async def turn(content, *answers: Answer) -> dict[str, str]:
+                """Drive one turn; the results its last request carries."""
+                server.script += answers
+                result = await agent.run(content, timeout=60)
+                assert result.status == "ok" and not server.script
+                return _check_strictly(server.chats[-1]["messages"])
+
+            # No id, one id for two calls, half an object, no object, no such name.
+            calls = (
+                ("", "echo", say("A")),
+                ("x", "echo", say("B")),
+                ("x", "echo", say("C")),
+                ("h", "echo", '{"msg": "ha'),
+                ("l", "echo", '["D"]'),
+                ("n", "echo", "null"),
+                ("o", "functions.read:0 <|x|>", "{}"),
+                ("e", "echo", ""),
+            )
+            results = await turn("first", Answer(raw_calls=calls), Answer(""))
+            assert sorted(ran) == ["A", "B", "C", "nothing", "nothing"]
+            given = list(results.values())
+            assert given[:3] == ["echo:A", "echo:B", "echo:C"]
+            assert (given[5], given[7]) == ("echo:nothing", "echo:nothing")
+            assert len(given) == 8
+
+            # The same id a turn later, after an answer that said nothing.
+            again = Answer(raw_calls=(("x", "echo", say("E")),))
+            results = await turn("second", again, Answer("fine"))
+            assert "echo:E" in results.values()
+
+            # More calls in one answer than the conversation keeps messages.
+            many = tuple((f"m{n}", "echo", say(str(n))) for n in range(40))
+            results = await turn("third", Answer(raw_calls=many), Answer("fine"))
+            assert list(results.values()) == [f"echo:{n}" for n in range(40)]
+
+            # Tools that fail loudly, end the program and answer what is no text.
+            tools = tuple((name, name, "{}") for name in ("loud", "leave", "odd"))
+            results = await turn("fourth", Answer(raw_calls=tools), Answer("fine"))
+            assert len(results["loud"]) < 300_000
+            assert "3" in results["leave"]
+            assert results["odd"].startswith("file ")
+
+            # Attachments that cannot be told apart or read, and half a character.
+            files = [
+                TextPart(text="see [[file:a.txt]] \ud83d"),
+                FilePart(name="a.txt", content="one"),
+                FilePart(name="a.txt", content="two"),
+                FilePart(name="b.bin", data_base64="A"),
+            ]
+            await turn(files, Answer("fine"))
+            sent = json.dumps(server.chats[-1]["messages"][-1])
+            assert "one" in sent and "two" in sent and "b.bin" in sent
+            await turn("last", Answer("fine"))
+
+
+def _as_an_older_kt_kept_them(messages: list[dict]) -> list[dict]:
+    """Calls of four rounds with one id, and without a name or an object."""
+    broken = [
+        {"name": "echo", "arguments": '{"msg": "A"}'},
+        {"name": "functions.echo:0 <|x|>", "arguments": '{"msg": "B"}'},
+        {"name": "", "arguments": '{"msg": "C"}{"msg": "D"}'},
+        {"name": "echo", "arguments": '["D"]'},
+    ]
+    kept = []
+    for message in messages:
+        if message.get("tool_calls") and broken:
+            call = {"id": "x", "type": "function", "function": broken.pop(0)}
+            message = {**message, "tool_calls": [call]}
+        elif message["role"] == "tool":
+            message = {**message, "tool_call_id": "x"}
+        kept.append(message)
+    return kept
+
+
+@pytest.mark.parametrize("version", [2, 3])
+async def test_a_session_saved_with_broken_calls_goes_on(tmp_path, version):
+    @kt_tool
+    async def echo(msg: str) -> str:
+        """Say it again."""
+        return f"echo:{msg}"
+
+    path = tmp_path / "saved.kohakutr"
+    with real_llm_providers(), fake_model_server() as server:
+        save_backend(
+            LLMBackend(name="relay", backend_type="openai", base_url=server.base_url)
+        )
+        save_api_key("relay", "any")
+        save_profile(LLMPreset(name="one", provider="relay", model="one-model"))
+        config = _write_config(tmp_path, llm="relay/one", tool_format="native")
+        async with Terrarium() as engine:
+            creature = await engine.add_creature(
+                config, pwd=str(tmp_path), session=str(path)
+            )
+            creature.agent.add_tool(echo)
+            for msg in "ABCD":
+                call = (f"c{msg}", "echo", json.dumps({"msg": msg}))
+                server.script += [Answer(raw_calls=(call,)), Answer("fine")]
+                await creature.agent.run(msg, timeout=60)
+        store_whole(path, version, _as_an_older_kt_kept_them)
+        saved = path.read_bytes()
+
+        async with await Terrarium.resume(str(path), pwd=str(tmp_path)) as engine:
+            [creature] = engine.list_creatures()
+            requests = []
+            for text in ("again", "and again"):
+                await creature.agent.run(text, timeout=60)
+                requests.append(server.chats[-1]["messages"])
+        # Every result still follows its call, and the next request says the same.
+        assert list(_check_strictly(requests[0]).values()) == [
+            f"echo:{msg}" for msg in "ABCD"
+        ]
+        assert requests[1][: len(requests[0])] == requests[0]
+        assert path.read_bytes() == saved
+
+
+class _StopsAtOpening(BasePlugin):
+    """Presses stop while the turn of one event opens."""
+
+    name = "stops_at_opening"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.agent = None
+        self.at = ""
+
+    async def on_event(self, event=None, **kwargs) -> None:
+        if self.at and event.content == self.at:
+            self.agent.interrupt()
+
+
+class _FailingOutput(BaseOutputModule):
+    """An output that breaks once: as a turn starts, or after a tool has started."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.breaks_at = ""
+        self.tool_started = False
+        self.shown: list[str] = []
+
+    async def write(self, content: str) -> None:
+        self.shown.append(content)
+
+    async def write_stream(self, chunk: str) -> None:
+        self.shown.append(chunk)
+
+    async def flush(self) -> None:
+        if self.tool_started:
+            self._break("tool")
+
+    async def on_processing_start(self) -> None:
+        self.tool_started = False
+        self._break("start")
+
+    def on_activity(self, activity_type: str, detail: str) -> None:
+        self.tool_started = self.tool_started or activity_type == "tool_start"
+
+    def _break(self, where: str) -> None:
+        if self.breaks_at == where:
+            self.breaks_at = ""
+            raise OSError("the screen is gone")
+
+
+async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(dispatch, "STOP_WAIT_S", 0.05)
+    release, begun, marked = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    @kt_tool
+    async def deaf() -> str:
+        """Go on whatever one says."""
+        begun.set()
+        while not release.is_set():
+            try:
+                await release.wait()
+            except asyncio.CancelledError:
+                pass
+        return "at last"
+
+    @kt_tool
+    async def mark() -> str:
+        """Change something."""
+        marked.set()
+        return "marked"
+
+    deaf.is_concurrency_safe = mark.is_concurrency_safe = False
+
+    @kt_tool
+    async def look() -> str:
+        """Look around."""
+        return "all quiet"
+
+    llm, output, plugin = FedLLM(), _FailingOutput(), _StopsAtOpening()
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(
+            _write_config(tmp_path, tool_format="bracket"),
+            pwd=str(tmp_path),
+            llm=llm,
+        )
+        agent = plugin.agent = creature.agent
+        agent.add_tool(deaf)
+        agent.add_tool(look)
+        agent.add_tool(mark)
+        agent.plugins.register(plugin)
+        agent.output_router.default_output = output
+
+        def told() -> list[tuple[str, str]]:
+            """Everything but the system prompt in the newest request."""
+            return [(m["role"], m["content"]) for m in llm.call_log[-1][1:]]
+
+        async def answered(text: str) -> None:
+            result = await agent.run(text, timeout=20)
+            assert result.text == f"<{llm.requests[-1]}>" and text in result.text
+
+        # Stopped while it writes: what was said so far stays.
+        feed = llm.feed("first")
+        turn = asyncio.create_task(agent.run("first", raise_on_error=False))
+        feed.put_nowait("Half an answer")
+        await wait_until(lambda: "Half an answer" in "".join(output.shown), timeout=10)
+        agent.interrupt()
+        assert (await turn).status == "interrupted"
+        await answered("second")
+        assert [t for _, t in told()][:2] == ["first", "Half an answer"]
+
+        # Stopped while its turn opens, for an event that shares no turn.
+        plugin.at = "wake up"
+        await agent.inject_event(
+            TriggerEvent(type=EventType.TIMER, content="wake up", stackable=False)
+        )
+        plugin.at = ""
+        await answered("third")
+        assert any("wake up" in text for role, text in told() if role == "user")
+
+        # A tool that does not end when it is stopped holds up nobody.
+        llm.replies["fourth"] = "[/deaf][deaf/]"
+        turn = asyncio.create_task(agent.run("fourth", raise_on_error=False))
+        await asyncio.wait_for(begun.wait(), 10)
+        agent.interrupt()
+        await turn
+        await answered("fifth")
+        assert [job.type_name for job in agent.executor.get_running_jobs()] == ["deaf"]
+
+        # Nor does one that is stopped alone, for the call behind it.
+        before = {job.job_id for job in agent.executor.get_running_jobs()}
+        begun.clear()
+        llm.replies["once more"] = "[/deaf][deaf/]\n[/mark][mark/]"
+        turn = asyncio.create_task(agent.run("once more"))
+        await asyncio.wait_for(begun.wait(), 10)
+        (alone,) = [
+            job.job_id
+            for job in agent.executor.get_running_jobs()
+            if job.type_name == "deaf" and job.job_id not in before
+        ]
+        assert not marked.is_set()
+        agent._cancel_job(alone, "deaf")
+        await asyncio.wait_for(marked.wait(), 10)
+        release.set()
+        await turn
+        await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
+
+        # An output that breaks while a tool runs: its result is not lost.
+        output.breaks_at = "tool"
+        llm.replies["sixth"] = "[/look][look/]"
+        result = await agent.run("sixth", raise_on_error=False)
+        assert result.status == "error" and "the screen is gone" in result.error
+        await answered("seventh")
+        assert any("all quiet" in text for _, text in told())
+
+        # An output that breaks while a turn opens: the sender hears of it.
+        output.breaks_at = "start"
+        result = await agent.run("eighth", raise_on_error=False)
+        assert result.status == "error" and "the screen is gone" in result.error
+        await answered("ninth")
+        wanted = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh")
+        said = "\n".join(text for role, text in told() if role == "user")
+        assert all(word in said for word in (*wanted, "eighth", "ninth"))

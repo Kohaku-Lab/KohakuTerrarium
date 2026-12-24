@@ -39,9 +39,9 @@ from kohakuterrarium.laboratory._internal.app.rights import (
 from kohakuterrarium.laboratory._internal.auth import TokenAuth
 from kohakuterrarium.laboratory._internal.client import (
     NodeStartingError,
+    OperationUnknownError,
     RequestAbortedError,
     RequestTimeoutError,
-    ServiceNotAvailableError,
     checked_reply,
 )
 from kohakuterrarium.laboratory._internal.backpressure import (
@@ -61,6 +61,7 @@ from kohakuterrarium.laboratory._internal.envelope import (
 from kohakuterrarium.laboratory._internal.handshake import (
     read_hello,
     refuse,
+    refuse_newer,
     refuse_token,
 )
 from kohakuterrarium.laboratory._internal.membership import Membership
@@ -70,8 +71,10 @@ from kohakuterrarium.laboratory._internal.protocol import (
     HelloPayload,
     WelcomePayload,
     build_welcome,
+    host_can_serve,
     is_node_name,
     may_answer,
+    too_old,
 )
 from kohakuterrarium.laboratory._internal.transport.base import (
     Connection,
@@ -146,6 +149,8 @@ class HostEngine:
         )
         self._addressing = AddressDirectory()
         self._clients: dict[str, ConnectedClient] = {}
+        # Machines whose laboratory is newer, by name, with their KohakuTerrarium version.
+        self._newer: dict[str, str] = {}
         # Names in a handshake that is not finished.
         self._joining: set[str] = set()
         # Connections their process replaced, on their way to be closed.
@@ -295,6 +300,10 @@ class HostEngine:
         """The laboratory and KohakuTerrarium version of a client, empty when unknown."""
         client = self._clients.get(node_id)
         return (client.lab_version, client.kt_version) if client else ("", "")
+
+    def newer_machines(self) -> dict[str, str]:
+        """The machines that cannot join until this one is updated, with their version."""
+        return dict(self._newer)
 
     def unencrypted_clients(self) -> list[str]:
         """The connected clients whose messages others on the network can read."""
@@ -472,10 +481,7 @@ class HostEngine:
         if to_node not in self._clients:
             raise KeyError(f"unknown client {to_node!r}")
         if not may_answer(self.lab_version_of(to_node), namespace):
-            raise ServiceNotAvailableError(
-                f"{to_node!r} runs an older KohakuTerrarium that cannot do this yet;"
-                " update KohakuTerrarium on that machine"
-            )
+            raise OperationUnknownError(too_old(to_node))
         request_id = new_request_id()
         loop = asyncio.get_event_loop()
         future: asyncio.Future = loop.create_future()
@@ -606,7 +612,7 @@ class HostEngine:
             self._joining.discard(hello.client_name)
 
     async def _may_join(self, conn: Connection, hello: HelloPayload) -> bool:
-        """Whether the name of a client is free here; refuses it otherwise.
+        """Whether a client fits this host and its name is free; refuses it otherwise.
 
         Nothing is awaited between the last check and the return, so the caller
         can take the name before another connection does.
@@ -632,6 +638,10 @@ class HostEngine:
                 reason="blocked",
                 detail=f"the machine of {client_id!r} is blocked by operator policy",
             )
+            return False
+        if not host_can_serve(hello.protocol_version):
+            self._newer[client_id] = hello.framework_version
+            await refuse_newer(conn, hello)
             return False
         # The process that has the name connects again: its old connection is dead.
         while (
@@ -689,6 +699,7 @@ class HostEngine:
         if hello.instance:
             client.instance = hello.instance
         self._clients[client.client_id] = client
+        self._newer.pop(client_id, None)
         if client_id == HOST_NODE_ID:
             self._own_node_joined.set()
         is_new = client_id != HOST_NODE_ID and self._membership.join(

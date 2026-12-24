@@ -101,7 +101,7 @@ export default {
   "sessions.loading": "正在加载会话...",
   "sessions.failedTitle": "加载会话失败",
   "sessions.noSaved": "没有已保存的会话",
-  "sessions.noSavedHint": "实例运行时会自动保存会话。",
+  "sessions.noSavedHint": "KT 会自动保存每个会话。用“新会话”开始一个。",
   "sessions.searchPlaceholder": "按名称、设置、生物、预览内容搜索会话...",
   "sessions.noMatch": '找不到符合 "{query}" 的会话',
   "sessions.agentCount": ({ count }) => `${count} 个生物`,
@@ -618,7 +618,7 @@ export default {
   "chat.queued": "排队中",
   "chat.waitingResult": "{name} 的结果",
   "chat.waitingTrigger": "触发器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驱力",
   "chat.queueSendNow": "立即发送（中断当前回复）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 个待处理请求等待回复" : `有 ${count} 个待处理请求等待回复`,

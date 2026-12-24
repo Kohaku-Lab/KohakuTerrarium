@@ -165,6 +165,9 @@ function focusAfterTrap() {
   }
 }
 @media (pointer: coarse) {
+  .find-dialog .kt-find-list {
+    max-height: calc(100dvh - var(--kt-keyboard, 0px) - 90px);
+  }
   .find-dialog .kt-find-close {
     width: 44px;
     height: 44px;

@@ -1,5 +1,6 @@
-"""Point what names saved sessions by their files at where these were moved to."""
+"""Point what names files by their paths at where these were moved to."""
 
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -9,10 +10,26 @@ from kohakuterrarium.session.files import (
     lasting_path,
     session_key,
 )
-from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
+from kohakuterrarium.studio.gems.saved import GEM_FILE, gems_folder, saved_gems
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.moved import (
+    Place,
+    follow,
+    has_moved,
+    here,
+    note_place,
+    now_at,
+    pure_path,
+)
+
+logger = get_logger(__name__)
+
+# Below a config folder: a session of everybody, and one of an account.
+_SESSION_DEPTHS = (4, 2)
 
 
 def follow_moved(moved: Mapping[Path, Path]) -> None:
@@ -35,6 +52,73 @@ def follow_moved(moved: Mapping[Path, Path]) -> None:
         ):
             for record in home.glob("*.json"):
                 _follow_in(record, places)
+
+
+def note_home() -> None:
+    """Note where KT is, and where it was before it noted that by itself (blocking)."""
+    note_place(*(_places_before() if config_path().is_dir() else ()))
+
+
+def follow_home() -> None:
+    """Note where KT is; after it was moved, what ran and its Gems are here too (blocking).
+
+    Saved sessions and settings stay as they are: their paths are followed when they
+    are read.
+    """
+    note_home()
+    if not has_moved():
+        return
+    live_sessions().follow(_file_now)
+    for record in _records():
+        known = read_json(record)
+        if (now := follow(known)) != known:
+            write_json(record, now)
+            logger.info("Followed to its new place", record=str(record))
+
+
+def _file_now(session: str) -> Path | None:
+    now = now_at(session)
+    return Path(now) if now != session and os.path.isfile(now) else None
+
+
+def _records() -> list[Path]:
+    """The records of every Gems and Symbiont, also those of accounts."""
+    home = config_path()
+    sessions = [Path(here().sessions), *home.glob("users/*/sessions")]
+    kept = [
+        folder
+        for one in sessions
+        for folder in (
+            *saved_gems(gems_folder(one)),
+            *saved_symbionts(symbionts_folder(one)),
+        )
+    ]
+    return [record for folder in kept for record in folder.glob("*.json")]
+
+
+def _places_before() -> list[Place]:
+    """Places KT was at before it noted them, known by sessions that are here now."""
+    named = [row["path"] for row in live_sessions().rows()]
+    for record in _records():
+        if record.name == GEM_FILE and isinstance(gem := read_json(record), dict):
+            named.append(str(gem.get("session_path") or ""))
+    found = {place: None for path in named if path and (place := _place_of(path))}
+    return list(found)
+
+
+def _place_of(session: str) -> Place | None:
+    """The place whose session file ``session`` was, if this KT has that file now."""
+    path = pure_path(session)
+    home = config_path()
+    for depth in _SESSION_DEPTHS:
+        folder = path.parents[depth - 1] if len(path.parts) > depth else None
+        if folder is None or not home.joinpath(*path.parts[-depth:]).is_file():
+            continue
+        if now_at(session) != session or Path(session).exists():
+            return None
+        user = str(folder.parent) if folder.name == ".kohakuterrarium" else ""
+        return Place(str(folder), user, str(path.parent))
+    return None
 
 
 def _follow_in(record: Path, places: Mapping[str, Path]) -> None:
@@ -61,4 +145,4 @@ def _pointed(value: Any, places: Mapping[str, Path]) -> Any:
     return value
 
 
-__all__ = ["follow_moved"]
+__all__ = ["follow_home", "follow_moved", "note_home"]

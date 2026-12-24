@@ -13,6 +13,7 @@ from kohakuterrarium.core.controller.plugins import (
     run_post_llm_call_chain,
 )
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.parsing.patterns import ParserConfig
 
 # ── stubs ────────────────────────────────────────────────────────
@@ -80,10 +81,11 @@ class _StubPlugin(BasePlugin):
         return self.replacement if self.replacement is not None else text
 
 
-class _StubPluginManager:
+class _StubPluginManager(PluginManager):
     """Mimics PluginManager._applicable_plugins / collect_commands."""
 
     def __init__(self, plugins=None, commands_map=None):
+        super().__init__()
         self._plugins = list(plugins or [])
         self._commands = commands_map or []
 

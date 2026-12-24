@@ -7,6 +7,8 @@ and prompt bookkeeping needed to make an extension immediately usable.
 
 from typing import Any
 
+from kohakuterrarium.core.agent.given import check_plugins, check_tools
+from kohakuterrarium.core.agent.observability import wire_plugin_failures
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
 from kohakuterrarium.modules.tool.origin import RUNTIME_ORIGIN, ToolOrigin
@@ -27,6 +29,7 @@ class AgentExtensionsMixin:
         system prompt's tool list is recomputed so the controller sees
         the new tool.
         """
+        check_tools([tool])
         self.registry.register_tool(tool, origin=origin or RUNTIME_ORIGIN)
         self.executor.register_tool(tool)
         self.refresh_system_prompt()
@@ -43,9 +46,11 @@ class AgentExtensionsMixin:
         contribution enters the live prompt at once (it previously only
         appeared on the next unrelated refresh).
         """
+        check_plugins([plugin])
         if self.plugins is None:
             self.plugins = PluginManager()
             self.plugins.bind_host(self)
+            wire_plugin_failures(self)
             if hasattr(self, "controller") and self.controller is not None:
                 self.controller.plugins = self.plugins
         name = getattr(plugin, "name", "")

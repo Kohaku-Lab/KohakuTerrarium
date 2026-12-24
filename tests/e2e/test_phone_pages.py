@@ -258,5 +258,12 @@ def test_the_pages_of_the_phone(tmp_path, browser):
         headlines.first.wait_for(timeout=SHOWN)
         assert headlines.all_inner_texts() == [SAVED[-1]]
         assert page.locator("[data-test=touch-main] textarea").is_visible()
+        # A tap on a model opens it, and never the buttons a mouse finds on its row.
+        page.goto(f"{server.url}/?open=settings/models")
+        page.locator("[data-model-row]").first.wait_for(timeout=SHOWN)
+        assert not page.locator("[data-row-default]:visible").count()
+        page.locator("[data-model-row]").first.tap()
+        page.locator("[data-models-scroll]").wait_for(state="hidden", timeout=SHOWN)
+        assert not page.locator("[data-models-back]").count()
         context.close()
     market.close()

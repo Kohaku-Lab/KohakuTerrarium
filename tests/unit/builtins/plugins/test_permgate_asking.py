@@ -11,6 +11,10 @@ import kohakuterrarium.builtins.plugins.permgate.remembered as remembered
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.builtins.tools.bash.bash import BashTool
+from kohakuterrarium.builtins.tools.browser.act import BrowserActTool
+from kohakuterrarium.builtins.tools.browser.tabs import BrowserTabsTool
+from kohakuterrarium.builtins.tools.computer.do import ComputerDoTool
+from kohakuterrarium.builtins.tools.computer.look import ComputerLookTool
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
@@ -149,6 +153,34 @@ async def test_always_allow_answers_what_the_session_asks_already(tmp_path):
     for creature in (other_tool, elsewhere):
         creature.router.answer("allow_once")
     await asyncio.gather(*open_ones)
+
+
+@pytest.mark.parametrize(
+    ("yes_to", "covered", "entry"),
+    [
+        (BrowserActTool(), BrowserTabsTool(), "browser_*"),
+        (ComputerLookTool(), ComputerDoTool(), "computer_*"),
+    ],
+)
+@pytest.mark.parametrize("saved", [True, False])
+async def test_always_allow_of_one_tool_of_a_screen_covers_the_others(
+    tmp_path, saved, yes_to, covered, entry
+):
+    creature = await _creature(_engine(tmp_path / "s"), state={} if saved else None)
+    asked = asyncio.create_task(creature.call(yes_to.tool_name, yes_to))
+    while not creature.router.open:
+        await asyncio.sleep(0)
+    creature.router.answer("allow_session")
+    await asked
+    await creature.call(covered.tool_name, covered)
+    assert creature.router.asked == 1
+    turn = await _asked(creature)
+    creature.router.answer("deny")
+    with pytest.raises(PluginBlockError):
+        await turn
+    # it is one entry, so one press takes it back
+    source = remembered.context_of(creature.gate._context.host_agent)
+    assert remembered.allowed_tools(source) == [entry]
 
 
 @pytest.mark.parametrize("saved", [True, False])

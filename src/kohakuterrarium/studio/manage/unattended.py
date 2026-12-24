@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.external.types import is_guest
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.terrarium.creature.modules import (
     agent_toggle_plugin,
@@ -21,6 +22,14 @@ def started_by(store: Any) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - a closed store names nobody
         return {}
     return mark if isinstance(mark, dict) else {}
+
+
+def asks_first(creature: Any) -> bool | None:
+    """Whether the approval gate of a creature is on; ``None`` for one without a gate."""
+    plugins = getattr(creature.agent, "plugins", None)
+    if is_guest(creature) or plugins is None or plugins.get_plugin(GATE) is None:
+        return None
+    return bool(plugins.is_enabled(GATE))
 
 
 def mark_of(kind: str, manager: str, call: str, *, name: str = "") -> dict[str, Any]:
@@ -74,7 +83,9 @@ async def ungate(service: Any, session_id: str) -> None:
 
 
 __all__ = [
+    "GATE",
     "STARTED_BY",
+    "asks_first",
     "clear_started",
     "mark_of",
     "mark_started",

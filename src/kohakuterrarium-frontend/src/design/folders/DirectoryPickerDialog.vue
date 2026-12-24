@@ -42,7 +42,7 @@
             <div class="i-carbon-folder text-amber shrink-0 mt-0.5" />
             <div class="min-w-0 flex-1">
               <div data-testid="entry-name" class="font-medium kt-text-body text-warm-800 dark:text-warm-200 break-words">{{ r.name }}</div>
-              <div v-if="r.path !== r.name" data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono truncate">{{ r.path }}</div>
+              <PathText v-if="r.path !== r.name" data-testid="entry-path" class="kt-text-caption text-warm-500 font-mono" :path="r.path" />
             </div>
           </div>
         </button>
@@ -98,6 +98,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import { ElDialog } from "element-plus"
 
+import PathText from "@/design/PathText.vue"
 import KButton from "@/design/PickerButton.vue"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { filesAPI } from "@/platform/api/api"

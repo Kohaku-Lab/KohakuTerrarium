@@ -1,6 +1,6 @@
 """Open, summarize, and close the catalog workspace of the caller."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.config import AuthConfig
@@ -13,6 +13,7 @@ from kohakuterrarium.api.routes.catalog._deps import (
     get_workspace_owner,
     set_workspace,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages.locations import is_local_project
 from kohakuterrarium.packages.resolve import is_package_ref, resolve_package_path
@@ -23,7 +24,7 @@ _open_workspace = deferred(
     "kohakuterrarium.studio.editors.workspace.fs:LocalWorkspace.open"
 )
 
-router = APIRouter()
+router = Router()
 
 
 class OpenBody(BaseModel):

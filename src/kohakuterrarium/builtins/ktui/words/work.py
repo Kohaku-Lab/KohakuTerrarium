@@ -1,9 +1,8 @@
-"""The Work page: what waits, what runs, the goals and the memory."""
+"""The Work page: what waits, what runs, the drives and the memory."""
 
 WORDS = {
     # the groups of the list
-    "goals": ("目標", "目标", "目標", "목표", "Ziele"),
-    "goal": ("目標", "目标", "目標", "목표", "Ziel"),
+    "drives": ("驅力", "驱力", "ドライブ", "드라이브", "Drives"),
     "memory": ("記憶", "记忆", "メモリ", "메모리", "Gedächtnis"),
     "memory, shared with the team": (
         "記憶，團隊共用",
@@ -118,7 +117,7 @@ WORDS = {
         "이것은 백그라운드로 옮길 수 없습니다",
         "das kann nicht in den Hintergrund",
     ),
-    # goals
+    # drives
     "draft": ("草稿", "草稿", "下書き", "초안", "Entwurf"),
     "active": ("進行中", "进行中", "進行中", "진행 중", "aktiv"),
     "waiting": ("等待中", "等待中", "待機中", "기다리는 중", "wartend"),
@@ -154,19 +153,19 @@ WORDS = {
         "이 세션에는 드라이브가 없습니다",
         "diese Sitzung hat keine Drives",
     ),
-    "New goal for {name}": (
-        "{name} 的新目標",
-        "{name} 的新目标",
-        "{name} の新しい目標",
-        "{name}의 새 목표",
-        "Neues Ziel für {name}",
+    "New drive for {name}": (
+        "{name} 的新驅力",
+        "{name} 的新驱力",
+        "{name} の新しいドライブ",
+        "{name}의 새 드라이브",
+        "Neuer Drive für {name}",
     ),
-    "new goal: {objective}": (
-        "新目標：{objective}",
-        "新目标：{objective}",
-        "新しい目標：{objective}",
-        "새 목표: {objective}",
-        "neues Ziel: {objective}",
+    "new drive: {objective}": (
+        "新驅力：{objective}",
+        "新驱力：{objective}",
+        "新しいドライブ：{objective}",
+        "새 드라이브: {objective}",
+        "neuer Drive: {objective}",
     ),
     "Objective": ("目標", "目标", "目標", "목표", "Ziel"),
     "what should be achieved": (
@@ -207,19 +206,19 @@ WORDS = {
         "이제 이것으로 할 수 있는 일이 없습니다",
         "damit lässt sich nichts mehr tun",
     ),
-    "this goal no longer exists": (
-        "這個目標已經不存在",
-        "这个目标已经不存在",
-        "この目標はもうありません",
-        "이 목표는 더는 없습니다",
-        "dieses Ziel gibt es nicht mehr",
+    "this drive no longer exists": (
+        "這個驅力已經不存在",
+        "这个驱力已经不存在",
+        "このドライブはもうありません",
+        "이 드라이브는 더는 없습니다",
+        "diesen Drive gibt es nicht mehr",
     ),
-    "goal: {why}": (
-        "目標：{why}",
-        "目标：{why}",
-        "目標：{why}",
-        "목표: {why}",
-        "Ziel: {why}",
+    "drive: {why}": (
+        "驅力：{why}",
+        "驱力：{why}",
+        "ドライブ：{why}",
+        "드라이브: {why}",
+        "Drive: {why}",
     ),
     "it can be neither paused nor resumed now": (
         "現在不能暫停也不能恢復",
@@ -249,61 +248,61 @@ WORDS = {
         "누구에게 맡길까요",
         "Wem geben",
     ),
-    "Edit the goal": (
-        "編輯目標",
-        "编辑目标",
-        "目標を編集",
-        "목표 편집",
-        "Das Ziel bearbeiten",
+    "Edit the drive": (
+        "編輯驅力",
+        "编辑驱力",
+        "ドライブを編集",
+        "드라이브 편집",
+        "Den Drive bearbeiten",
     ),
-    "goal: progress recorded": (
-        "目標：已記下進度",
-        "目标：已记下进度",
-        "目標：進捗を記録しました",
-        "목표: 진행 상황 기록됨",
-        "Ziel: Fortschritt notiert",
+    "drive: progress recorded": (
+        "驅力：已記下進度",
+        "驱力：已记下进度",
+        "ドライブ：進捗を記録しました",
+        "드라이브: 진행 상황 기록됨",
+        "Drive: Fortschritt notiert",
     ),
-    "goal: assigned to {name}": (
-        "目標：已交給 {name}",
-        "目标：已交给 {name}",
-        "目標：{name} に任せました",
-        "목표: {name}에게 맡김",
-        "Ziel: {name} gegeben",
+    "drive: assigned to {name}": (
+        "驅力：已交給 {name}",
+        "驱力：已交给 {name}",
+        "ドライブ：{name} に任せました",
+        "드라이브: {name}에게 맡김",
+        "Drive: {name} gegeben",
     ),
-    "goal: unassigned": (
-        "目標：已收回",
-        "目标：已收回",
-        "目標：担当を外しました",
-        "목표: 맡긴 것 거둠",
-        "Ziel: zurückgenommen",
+    "drive: unassigned": (
+        "驅力：已收回",
+        "驱力：已收回",
+        "ドライブ：担当を外しました",
+        "드라이브: 맡긴 것 거둠",
+        "Drive: zurückgenommen",
     ),
-    "goal: woken": (
-        "目標：已叫醒",
-        "目标：已唤醒",
-        "目標：起こしました",
-        "목표: 깨움",
-        "Ziel: geweckt",
+    "drive: woken": (
+        "驅力：已叫醒",
+        "驱力：已唤醒",
+        "ドライブ：起こしました",
+        "드라이브: 깨움",
+        "Drive: geweckt",
     ),
-    "goal: delivery sent again": (
-        "目標：已重送",
-        "目标：已重发",
-        "目標：もう一度配信しました",
-        "목표: 다시 전달함",
-        "Ziel: noch einmal zugestellt",
+    "drive: delivery sent again": (
+        "驅力：已重送",
+        "驱力：已重发",
+        "ドライブ：もう一度配信しました",
+        "드라이브: 다시 전달함",
+        "Drive: noch einmal zugestellt",
     ),
-    "goal: changed": (
-        "目標：已變更",
-        "目标：已更改",
-        "目標：変更しました",
-        "목표: 변경됨",
-        "Ziel: geändert",
+    "drive: changed": (
+        "驅力：已變更",
+        "驱力：已更改",
+        "ドライブ：変更しました",
+        "드라이브: 변경됨",
+        "Drive: geändert",
     ),
-    "goal: {status}": (
-        "目標：{status}",
-        "目标：{status}",
-        "目標：{status}",
-        "목표: {status}",
-        "Ziel: {status}",
+    "drive: {status}": (
+        "驅力：{status}",
+        "驱力：{status}",
+        "ドライブ：{status}",
+        "드라이브: {status}",
+        "Drive: {status}",
     ),
     "for {name}": (
         "交給 {name}",
@@ -331,12 +330,12 @@ WORDS = {
     "in {n}m": ("{n} 分鐘後", "{n} 分钟后", "{n} 分後", "{n}분 후", "in {n} min"),
     "in {n}h": ("{n} 小時後", "{n} 小时后", "{n} 時間後", "{n}시간 후", "in {n} Std."),
     "in {n}d": ("{n} 天後", "{n} 天后", "{n} 日後", "{n}일 후", "in {n} T."),
-    "goal not read: {why}": (
-        "讀不到目標：{why}",
-        "读不到目标：{why}",
-        "目標を読み込めません：{why}",
-        "목표를 읽지 못함: {why}",
-        "Ziel nicht gelesen: {why}",
+    "drive not read: {why}": (
+        "讀不到驅力：{why}",
+        "读不到驱力：{why}",
+        "ドライブを読み込めません：{why}",
+        "드라이브를 읽지 못함: {why}",
+        "Drive nicht gelesen: {why}",
     ),
     "done when": ("完成條件", "完成条件", "完了の条件", "완료 조건", "fertig, wenn"),
     "reason": ("原因", "原因", "理由", "이유", "Grund"),

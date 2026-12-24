@@ -16,6 +16,7 @@ from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.computer import computer_refusal
 from kohakuterrarium.utils.interpreter import executable_is_stub
 from kohakuterrarium.utils.logging import configure_utf8_stdio, get_logger
+from kohakuterrarium.utils.moved import note_place
 from kohakuterrarium.utils.startup_trace import mark as mark_startup
 
 logger = get_logger(__name__)
@@ -90,6 +91,7 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _run_ready(args: argparse.Namespace) -> int:
+    note_place()
     if args.command in USES_PACKAGES:
         ready_libraries()
     return COMMANDS[args.command](args)

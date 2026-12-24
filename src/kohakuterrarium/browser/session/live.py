@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium.browser.dialogs import DialogManager
+from kohakuterrarium.browser.downloads import Downloads
 from kohakuterrarium.browser.errors import (
     BrowserError,
     BrowserTimeoutError,
@@ -21,6 +22,7 @@ from kohakuterrarium.browser.live.focus import (
     private_js,
 )
 from kohakuterrarium.browser.live.inputs import checked
+from kohakuterrarium.browser.live.logins import FIELDS_JS, LoginSigns, signs_of
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.protocol import ChooserDriver
@@ -43,7 +45,11 @@ USED = (
     "The user has worked in this browser since your last call; pages and the active "
     "tab may be others now."
 )
-TAKEN_OVER = "the user took over the browser"
+TAKEN_OVER = "the user took over the browser; go on, your next call waits until they give it back"
+OVERTAKEN = (
+    "the user worked in the browser since your last call; nothing was done, go on from "
+    "the page as it is now"
+)
 WHERE = "browser"
 # After these the field with the keyboard may be another one.
 MOVES_FOCUS = frozenset({"up", "click", "key"})
@@ -61,6 +67,7 @@ class SessionLiveMixin:
     _state: str
     _tabs: TabRegistry
     _dialogs: DialogManager
+    _downloads: Downloads
     _secrets: SecretStore
     _nav_counts: dict[str, int]
     _spawn: Callable[..., Any]
@@ -69,6 +76,10 @@ class SessionLiveMixin:
         self.control = Control()
         self.steps = Steps()
         self.doing = False
+        # counts the model's answers; 0 where nobody does
+        self.round = 0
+        # up to this answer the model does not know what the user did
+        self._told_round = 0
         self._title_of: dict[str, str] = {}
         self._reading_titles = False
         self._focus: dict[str, Any] | None = None
@@ -117,7 +128,17 @@ class SessionLiveMixin:
             },
             "field": self._focus,
             "files": chooser and {"multiple": chooser.multiple},
+            "saved": self._saved(),
         }
+
+    def _saved(self) -> dict[str, Any] | None:
+        """The download that ended last; without a ``path`` it was not kept, for ``reason``."""
+        last = self._downloads.last
+        if last is None:
+            return None
+        number, *told = last
+        name, path, reason = map(self._redact, told)
+        return {"id": number, "name": name, "path": path, "reason": reason}
 
     def asked_for_files(self, tab: Tab, chooser: ChooserDriver) -> None:
         """The page in ``tab`` wants files; one that the creature clicked asks nobody."""
@@ -160,6 +181,29 @@ class SessionLiveMixin:
             url=self._redact(address.geturl()),
             private=asks or self._secrets.redact(text) != text,
         )
+
+    async def login_signs(self) -> LoginSigns | None:
+        """What the page in front shows of a login; ``None`` while it does not answer."""
+        tab = self._tabs.active
+        if tab is None or self._dialogs.pending is not None:
+            return None
+
+        async def cookies() -> list[dict]:
+            return (await tab.page.devtools("Network.getCookies"))["cookies"]
+
+        try:
+            found = await self._call(
+                tab,
+                lambda: tab.page.probe(FIELDS_JS, PROBE_TIMEOUT_S),
+                PROBE_TIMEOUT_S,
+                "it",
+            )
+            named = await self._call(tab, cookies, PROBE_TIMEOUT_S, "it")
+        except BrowserError:
+            return None
+        if found.failed:
+            return None
+        return signs_of(tab.page.url, found.results, named)
 
     def checked(self, step: Any, size: tuple[int, int]) -> list[dict[str, Any]]:
         """An input of the user as steps of a browser."""
@@ -295,4 +339,4 @@ class SessionLiveMixin:
             self._focus = field
 
 
-__all__ = ["SessionLiveMixin", "TAKEN_OVER", "USED"]
+__all__ = ["OVERTAKEN", "SessionLiveMixin", "TAKEN_OVER", "USED"]

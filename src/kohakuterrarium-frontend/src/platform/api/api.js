@@ -1929,8 +1929,9 @@ export const registryAPI = {
  *  Backend: ``/api/studio/packages`` (wraps ``packages.walk.list_packages``).
  */
 export const packagesAPI = {
+  /** With the linked packages whose folder is not there, marked ``missing``. */
   async list() {
-    const { data } = await api.get("/studio/packages")
+    const { data } = await api.get("/studio/packages", { params: { with_missing: true } })
     return data
   },
   async summary(name) {
@@ -1970,8 +1971,8 @@ export const labAPI = {
     const { data } = await api.put(`/lab/clients/${encodeURIComponent(nodeId)}/at-login`, { on })
     return data
   },
-  async rotatePairingToken() {
-    const { data } = await api.post("/lab/pairing-tokens/rotate")
+  async rotatePairingToken(account) {
+    const { data } = await api.post("/lab/pairing-tokens/rotate", null, { params: { account } })
     return data
   },
 }

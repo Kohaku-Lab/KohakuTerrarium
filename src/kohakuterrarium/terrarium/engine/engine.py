@@ -93,6 +93,9 @@ if TYPE_CHECKING:
 
 _logger = get_logger(__name__)
 
+# How many creatures the error about an unknown one names.
+_MOST_NAMED = 10
+
 # A few user-facing aliases so callers can refer to creatures and graphs
 # either by handle or by id.  The engine accepts both forms.
 CreatureRef = Creature | str
@@ -547,7 +550,7 @@ class Terrarium:
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
-            raise KeyError(f"creature {cid!r} not in engine")
+            raise KeyError(self._no_creature(cid))
         ends_session = split
         if is_guest(c):
             split = False
@@ -657,8 +660,12 @@ class Terrarium:
         """Return the creature with the given id.  Raises ``KeyError``."""
         c = self._creatures.get(creature_id)
         if c is None:
-            raise KeyError(f"creature {creature_id!r} not in engine")
+            raise KeyError(self._no_creature(creature_id))
         return c
+
+    def _no_creature(self, creature_id: str) -> str:
+        there = ", ".join([*self._creatures][:_MOST_NAMED]) or "none"
+        return f"creature {creature_id!r} not in engine; creatures there: {there}"
 
     def list_creatures(self) -> list[Creature]:
         """All currently-hosted creatures, those of a graph in the order they joined it."""

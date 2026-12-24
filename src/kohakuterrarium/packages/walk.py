@@ -9,6 +9,7 @@ from kohakuterrarium.packages.locations import LINK_SUFFIX
 from kohakuterrarium.packages.locations import LOCAL_PROJECT_NAME
 from kohakuterrarium.packages.locations import _packages_dir
 from kohakuterrarium.packages.locations import get_package_root
+from kohakuterrarium.packages.locations import missing_links
 from kohakuterrarium.packages.locations import read_link
 from kohakuterrarium.packages.manifest import _load_manifest
 from kohakuterrarium.utils.file.look import once
@@ -44,6 +45,14 @@ def list_packages() -> list[dict]:
     if snapshot is not None:
         return deepcopy(snapshot)
     return _list_packages_uncached()
+
+
+def missing_packages() -> list[dict]:
+    """The records of linked packages whose folder is not there: a name and that folder."""
+    return [
+        {**_package_record(name, Path(folder), {}, editable=True), "missing": True}
+        for name, folder in missing_links().items()
+    ]
 
 
 def _conventional_entries(root: Path, kind: str, marker: tuple[str, ...]) -> list[dict]:
@@ -94,21 +103,22 @@ def _package_record(
         "path": str(pkg_dir),
         "editable": editable,
         "local": False,
-        "creatures": manifest.get("creatures", []),
-        "terrariums": manifest.get("terrariums", []),
-        "tools": manifest.get("tools", []),
-        "plugins": manifest.get("plugins", []),
-        "llm_presets": manifest.get("llm_presets", []),
-        "io": manifest.get("io", []),
-        "triggers": manifest.get("triggers", []),
-        "skills": manifest.get("skills", []),
-        "commands": manifest.get("commands", []),
-        "user_commands": manifest.get("user_commands", []),
-        "prompts": manifest.get("prompts", []),
-        "templates": manifest.get("templates", []),
-        "drive_registrations": manifest.get("drive_registrations", []),
-        "llm_backends": manifest.get("llm_backends", []),
-        "chat_apps": manifest.get("chat_apps", []),
+        "creatures": manifest.get("creatures") or [],
+        "terrariums": manifest.get("terrariums") or [],
+        "tools": manifest.get("tools") or [],
+        "plugins": manifest.get("plugins") or [],
+        "llm_presets": manifest.get("llm_presets") or [],
+        "io": manifest.get("io") or [],
+        "triggers": manifest.get("triggers") or [],
+        "skills": manifest.get("skills") or [],
+        "commands": manifest.get("commands") or [],
+        "user_commands": manifest.get("user_commands") or [],
+        "prompts": manifest.get("prompts") or [],
+        "templates": manifest.get("templates") or [],
+        "drive_registrations": manifest.get("drive_registrations") or [],
+        "llm_backends": manifest.get("llm_backends") or [],
+        "chat_apps": manifest.get("chat_apps") or [],
+        "stickers": manifest.get("stickers") or [],
         "ui": manifest.get("ui") or {},
     }
 

@@ -132,10 +132,10 @@ def resume_cli(
             none = "No session fits '{query}'. All of them: {command}"
             left = "No session chosen for: {query}"
             text = none if none_fits(query) else left
-            print(say(text, query=query, command="kt resume"))
+            print(say(text, query=query, command="kt resume"), file=sys.stderr)
         else:
             empty = "No session chosen. The saved ones are in {folder}"
-            print(say(empty, folder=session_dir()))
+            print(say(empty, folder=session_dir()), file=sys.stderr)
         return 1
 
     row = None if here else row_of(path)
@@ -157,7 +157,7 @@ def resume_cli(
         if is_empty_file(path):
             raise damaged_error(path)
     except Exception as exc:
-        print(say("Error: {error}", error=reason(exc)))
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
     if io_mode is None and not _reads_lines(None):
         io_mode = "tui" if ktui_unavailable() else "ktui"
@@ -176,7 +176,7 @@ def resume_cli(
     except NotRepaired as exc:
         return exc.code
     except Exception as exc:
-        print(say("Error: {error}", error=reason(exc)))
+        print(say("Error: {error}", error=reason(exc)), file=sys.stderr)
         return 1
     if result == 0 and path.exists():
         title, shown = _title(path), shown_title(path)

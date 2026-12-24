@@ -233,9 +233,6 @@ class TestToolContextPathResolution:
 
 
 class TestBaseToolMetadata:
-    def test_default_execution_mode_is_background(self):
-        assert _OkTool().execution_mode is ExecutionMode.BACKGROUND
-
     def test_default_config_applied_when_none(self):
         tool = _OkTool()
         assert isinstance(tool.config, ToolConfig)
@@ -274,7 +271,10 @@ class TestBaseToolMetadata:
 
 class TestToolInfo:
     def test_from_tool_copies_identity_and_mode(self):
-        info = ToolInfo.from_tool(_OkTool())
+        class _Slow(_OkTool):
+            execution_mode = ExecutionMode.BACKGROUND
+
+        info = ToolInfo.from_tool(_Slow())
         assert info.tool_name == "ok_tool"
         assert info.description == "always succeeds"
         assert info.execution_mode is ExecutionMode.BACKGROUND

@@ -162,7 +162,7 @@ async def test_the_model_form_asks_for_what_the_chosen_provider_sends(provider, 
         questions.append(name)
         return answers.get(name, "")
 
-    shell = SimpleNamespace(mode="inline", panel=panel, app=Mock())
+    shell = SimpleNamespace(mode="inline", panel=panel, app=Mock(), size=(100, 30))
     shell.forms = Forms(shell)
     await ConfigEdit(shell).model("openai/mine")
     shown = {"max_output", "temperature", "reasoning_effort", "service_tier"}
