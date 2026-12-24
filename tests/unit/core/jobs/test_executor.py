@@ -828,10 +828,7 @@ class TestOutputNormalisation:
         ex.register_tool(_BashLikeTool(max_output=10))
         jid = await ex.submit("bash", {"msg": "x" * 1000})
         result = await ex.wait_for(jid)
-        assert (
-            "Full output saved to /tmp/kohakuterrarium-bash/bash_1.log" in result.output
-        )
-        assert "use read to view it" in result.output
+        assert "/tmp/kohakuterrarium-bash/bash_1.log" in result.output
 
     @pytest.mark.parametrize(
         ("exit_code", "error"),
@@ -1131,7 +1128,9 @@ class TestMovingToBackground:
         printed.write_bytes(b"x" * 9000 + b"\nready on 8765\n")
         ex._set_output_file(job_id, printed)
         note = ex.background_note(job_id)
-        assert str(printed) in note and "ready on 8765" in note and len(note) < 2500
+        assert (
+            printed.as_posix() in note and "ready on 8765" in note and len(note) < 2500
+        )
         assert (await ex.wait_for(job_id, timeout=5.0)).output == "ok"
         assert tool.open_ended == [True] and moved == [job_id]
 

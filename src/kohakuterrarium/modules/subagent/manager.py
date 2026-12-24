@@ -17,6 +17,7 @@ from kohakuterrarium.core.known_files.handover import task_note, with_note
 from kohakuterrarium.core.known_files.record import KnownFiles
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.core.registry import Registry
+from kohakuterrarium.core.tools.output import truncate_text_utf8
 from kohakuterrarium.llm.base import LLMProvider
 from kohakuterrarium.modules.subagent.base import SubAgent, SubAgentJob, SubAgentResult
 from kohakuterrarium.modules.subagent.config import SubAgentConfig, SubAgentInfo
@@ -30,6 +31,7 @@ from kohakuterrarium.modules.subagent.runtime_builders import (
     resolve_llm,
 )
 from kohakuterrarium.modules.subagent.model_resolve import release_forked_llm
+from kohakuterrarium.modules.tool.base import DEFAULT_MAX_OUTPUT
 from kohakuterrarium.parsing.events import SubAgentCallEvent
 from kohakuterrarium.utils.limits import current_limits, under
 from kohakuterrarium.utils.logging import get_logger
@@ -474,6 +476,12 @@ class SubAgentManager(SideConversationMixin, LiveChildrenMixin):
             await commit_records(self._session_store)
             result = await self._tell_plugins(job_id, job, await job.run(task))
             self._keep_result(job_id, job, result)
+            if job.subagent._audience == "controller" and result.output:
+                result.output, _ = truncate_text_utf8(
+                    result.output,
+                    DEFAULT_MAX_OUTPUT,
+                    tool_name=job.subagent.config.name,
+                )
             self._results[job_id] = result
 
             if result.interrupted or result.cancelled:

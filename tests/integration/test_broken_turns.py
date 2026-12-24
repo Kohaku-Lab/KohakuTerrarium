@@ -24,6 +24,7 @@ from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
+from kohakuterrarium.modules.subagent.config import SubAgentConfig
 from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
@@ -371,6 +372,9 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         agent.add_tool(deaf)
         agent.add_tool(look)
         agent.add_tool(mark)
+        agent.add_subagent(
+            SubAgentConfig(name="nurse", tools=["deaf"], system_prompt="You tend.")
+        )
         agent.plugins.register(plugin)
         agent.output_router.default_output = output
 
@@ -430,9 +434,27 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         assert sum("may still run" in text for _, text in told()) == 2
         assert any("may still run" in text and "marked" in text for _, text in told())
         assert not any("results arrive automatically" in text for _, text in told())
+
+        # Nor does a sub-agent that is stopped alone while its tool goes on.
+        begun.clear()
+        llm.replies["ask the nurse"] = (
+            "[/nurse]\n@@run_in_background=false\ntend them\n[nurse/]"
+        )
+        llm.replies["tend them"] = "[/deaf][deaf/]"
+        turn = asyncio.create_task(agent.run("ask the nurse"))
+        await asyncio.wait_for(begun.wait(), 10)
+        (nurse,) = agent.subagent_manager.get_running_jobs()
+        agent._cancel_job(nurse.job_id, "nurse")
+        await asyncio.wait_for(turn, 10)
+        assert nurse in agent.subagent_manager.get_running_jobs()
+        assert "nurse" in told()[-1][1] and "may still run" in told()[-1][1]
+        assert not any("results arrive automatically" in text for _, text in told())
         requests = len(llm.call_log)
         release.set()
         await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
+        await wait_until(
+            lambda: not agent.subagent_manager.get_running_jobs(), timeout=10
+        )
         assert agent.executor.job_store.get_result(alone).output == "at last"
         await agent.wait_until_settled()
         assert len(llm.call_log) == requests
