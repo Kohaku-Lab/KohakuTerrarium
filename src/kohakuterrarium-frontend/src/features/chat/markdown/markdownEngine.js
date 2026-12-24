@@ -9,7 +9,7 @@ import markdownItCjkFriendly from "markdown-it-cjk-friendly"
 
 import { applyExternalLinkRule } from "../../../platform/links/externalLinks.js"
 import { highlightCode } from "./codeHighlight.js"
-import { applyFileLinkRule } from "./fileLinks.js"
+import { applyFileLinkRule, applyFileNameRule } from "./fileLinks.js"
 import { applyLongCellRule } from "./longCells.js"
 import { applyMentionRule } from "./mentions.js"
 import { cachedMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
@@ -181,6 +181,7 @@ function create({ breaks, pinnable, origin, openFile, mentions, symbols, sticker
 
   // Model-authored links must not navigate the shell away from the app.
   applyExternalLinkRule(md, origin)
+  applyFileNameRule(md)
   if (openFile) applyFileLinkRule(md)
   if (mentions) applyMentionRule(md, mentions)
   if (symbols) applySymbolRule(md, symbols)

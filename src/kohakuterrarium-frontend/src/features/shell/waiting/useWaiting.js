@@ -102,6 +102,10 @@ function create() {
   )
   const all = computed(() => [...list(conversations.rows), ...outside.value])
   const items = computed(() => all.value.filter((item) => !isPatient(item)))
+  // What holds up the session on the screen is asked there.
+  const beside = ({ sessionId, scope }) =>
+    !tabs.showsSession(scope) && !tabs.showsSession(sessionId)
+  const elsewhere = computed(() => all.value.filter((item) => isPatient(item) || beside(item)))
   const asked = computed(() => list([]).map((item) => waiterKey(item.sessionId, item.who)))
 
   // An answered question leaves the server's list only at its next read.
@@ -171,12 +175,25 @@ function create() {
   const stops = [subscribeAttention(read), symbionts.watch()]
   const stop = () => stops.forEach((end) => end())
 
-  return { open, all, items, unsent, unsentCount, finished, sessionName, answer, show, stop }
+  return {
+    open,
+    all,
+    items,
+    elsewhere,
+    unsent,
+    unsentCount,
+    finished,
+    sessionName,
+    answer,
+    show,
+    stop,
+  }
 }
 
 /**
  * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
  * session: `items` those someone stands still for, `all` also the questions left open,
+ * `elsewhere` is `all` without what holds up the session on the screen,
  * `unsent` the sessions with answers that KT does not have yet.
  */
 export function useWaiting() {

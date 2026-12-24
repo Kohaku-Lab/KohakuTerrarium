@@ -35,24 +35,25 @@ it("lets everybody in the session talk in a new channel until somebody is taken 
   expect(chosen(wrapper)[0]).toEqual(["worker", "lead"])
 })
 
-it("puts a creature added from a channel into it both ways, and no other one", async () => {
-  const joining = open({ kind: "creature", channel: "tasks" })
-  expect(joining.find('[data-test="add-wiring-told"]').text()).toMatch(/#tasks.*#tasks/)
+it("puts a new creature into the channel it is added from, else into the first one, both ways", async () => {
+  const joining = open({ kind: "creature", channel: "notes" })
   await joining.find('[data-test="add-wiring-toggle"]').trigger("click")
-  expect(chosen(joining)).toEqual([["tasks"], ["tasks"], []])
+  expect(chosen(joining)).toEqual([["notes"], ["notes"], []])
   const alone = open({ kind: "creature" })
   await alone.find('[data-test="add-wiring-toggle"]').trigger("click")
-  expect(chosen(alone)).toEqual([[], [], []])
+  expect(chosen(alone)).toEqual([["tasks"], ["tasks"], []])
 })
 
 it("folds the wiring into a line that offers the channels there are, and stays open once opened", async () => {
   const wrapper = open({ kind: "creature" })
   expect(chosen(wrapper)).toEqual([])
-  expect(wrapper.find('[data-test="add-wiring-there"]').text()).toContain("#tasks")
+  expect(wrapper.find('[data-test="add-wiring-told"]').text()).toContain("#tasks")
   await wrapper.find('[data-test="add-wiring-toggle"]').trigger("click")
   await wrapper.find('[data-test="chip-tasks"]').trigger("click")
-  await wrapper.find('[data-test="add-kind-inline"]').trigger("click")
   expect(chosen(wrapper)[0]).toEqual([])
+  expect(wrapper.find('[data-test="add-wiring-told"]').text()).toMatch(/#tasks/)
+  await wrapper.find('[data-test="add-kind-inline"]').trigger("click")
+  expect(chosen(wrapper)[0]).toEqual(["tasks"])
   await wrapper.find('[data-test="chip-tasks"]').trigger("click")
   await wrapper.find('[data-test="add-wiring-toggle"]').trigger("click")
   expect(chosen(wrapper)).toEqual([])
