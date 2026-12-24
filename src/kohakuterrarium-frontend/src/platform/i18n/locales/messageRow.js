@@ -75,6 +75,8 @@ export default {
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
+    "chat.fileNote.pluginFailed":
+      "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
     "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
@@ -177,6 +179,7 @@ export default {
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
     "chat.fileNote.mcpMissing": "這個生物現在沒有 MCP 伺服器「{server}」可用。",
+    "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
@@ -275,6 +278,7 @@ export default {
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
     "chat.fileNote.mcpMissing": "这个生物现在没有 MCP 服务器“{server}”可用。",
+    "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
     "chat.fileNote.entries": "{count} 条历史记录",
@@ -379,6 +383,8 @@ export default {
     "chat.fileNote.pictureLeftOutBy":
       "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+    "chat.fileNote.pluginFailed":
+      "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
     "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
@@ -484,6 +490,8 @@ export default {
     "chat.fileNote.pictureLeftOutBy":
       "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+    "chat.fileNote.pluginFailed":
+      "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
     "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
@@ -592,6 +600,8 @@ export default {
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    "chat.fileNote.pluginFailed":
+      "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
     "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>

@@ -232,7 +232,7 @@ def install_package(
     else:
         raise ValueError(
             f"Cannot install from: {hide_logins(source)}. "
-            "Provide a git URL or local directory path."
+            "Give @name for the marketplace, a git address, or a folder."
         )
 
 

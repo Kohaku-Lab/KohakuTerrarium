@@ -11,6 +11,11 @@ from typing import Any
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.bootstrap.packaged import from_package
 from kohakuterrarium.bootstrap.problems import config_note, config_problem
+from kohakuterrarium.bootstrap.unknown import (
+    TOOL_TYPES,
+    no_builtin_tool,
+    no_package_tool,
+)
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.loader import (
@@ -20,7 +25,7 @@ from kohakuterrarium.core.loader import (
 )
 from kohakuterrarium.core.memory.model import FORMER_TOOL_NAME, TOOL_NAME
 from kohakuterrarium.core.registry import Registry
-from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig
+from kohakuterrarium.modules.tool.base import BaseTool, ToolConfig, not_a_tool
 from kohakuterrarium.modules.tool.origin import BUILTIN_ORIGIN, ToolOrigin
 from kohakuterrarium.modules.tool.request_replay import validate_request_replay
 from kohakuterrarium.modules.tool.runtime_options import ToolOptionUnavailableError
@@ -128,7 +133,7 @@ def create_tool(
             if tool is None:
                 config_problem(
                     strict,
-                    f"Unknown built-in tool: {tool_config.name!r}",
+                    no_builtin_tool(tool_config.name),
                     tool_name=tool_config.name,
                 )
             else:
@@ -172,7 +177,7 @@ def create_tool(
                 config_problem(
                     strict,
                     (
-                        f"No installed package has a tool {tool_config.name!r}"
+                        no_package_tool(tool_config.name)
                         if tool_config.type == "package" and not tool_config.module
                         else f"Custom tool {tool_config.name!r} is missing "
                         "module or class"
@@ -195,6 +200,8 @@ def create_tool(
                     module_type=tool_config.type,
                     options=raw_options,
                 )
+                if why := not_a_tool(tool):
+                    raise ModuleLoadError(why)
                 if replay_override is not None:
                     if isinstance(tool, BaseTool):
                         tool.config.request_replay = replay_override
@@ -210,14 +217,17 @@ def create_tool(
                     raise ConfigError(
                         f"Failed to load custom tool " f"{tool_config.name!r}: {e}"
                     ) from e
-                logger.error("Failed to load custom tool", error=str(e))
+                config_note(
+                    f"Failed to load custom tool {tool_config.name!r}: {e}",
+                    tool_name=tool_config.name,
+                )
                 return None
 
         case _:
             config_problem(
                 strict,
                 f"Unknown tool type {tool_config.type!r} for tool "
-                f"{tool_config.name!r}",
+                f"{tool_config.name!r}; the types are {TOOL_TYPES}",
                 tool_type=tool_config.type,
             )
             return None

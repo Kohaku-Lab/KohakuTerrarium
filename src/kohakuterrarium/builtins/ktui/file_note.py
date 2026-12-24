@@ -135,6 +135,9 @@ def file_note_line(note: Mapping[str, Any]) -> str:
                 say(line, server=note["server"]),
                 said_service_error(note["error"]),
             ]
+        case "plugin_failed":
+            line = "The plugin “{plugin}” failed in {hook}, so it did nothing there."
+            said = [say(line, plugin=note["plugin"], hook=note["hook"]), note["error"]]
         case _:
             parts = [
                 many(note[key], *words)

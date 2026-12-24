@@ -18,6 +18,8 @@ tags:
 - **转换型 hooks**（`pre_*`、`post_*`）：返回 `None` 代表保持原值不变；返回新值则会取代传入下一个插件或框架的值。
 - **Callback hooks**（`on_*`）：返回值会被忽略；属于 fire-and-forget。
 
+Hook 抛出异常，或返回的类型和表格所列不同，就算失败：结果不采用，回合照常进行，会话会说一次是哪个插件的哪个 hook 失败、原因是什么（`kind` 为 `file_note` 的 `Activity`）。
+
 ## 阻断
 
 任何 `pre_*` hook 都可以抛出 `PluginBlockError` 来短路该操作。框架会把错误往外呈现，请求不再继续，且对应的 `post_*` hook **不会** 触发。Callback hooks 不能阻断。

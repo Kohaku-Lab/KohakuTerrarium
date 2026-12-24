@@ -127,6 +127,13 @@ WORDS = {
         "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
         "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
     ),
+    "The plugin “{plugin}” failed in {hook}, so it did nothing there.": (
+        "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
+        "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
+        "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
+        "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
+        "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
+    ),
     "This turn was cut off before it was done.": (
         "這個回合還沒完成就中斷了。",
         "这个回合还没完成就中断了。",

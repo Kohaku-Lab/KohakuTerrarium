@@ -841,6 +841,8 @@ describe("a call that a service refused", () => {
     expect(block("web_search", NO_KEY, false).text()).toContain(title("no_key", "DeepSeek"))
     const missing = fileNoteText(t, { kind: "mcp_missing", server: "notes", error: DENIED })
     expect(missing).toContain(title("denied", "notes (MCP)"))
+    const failed = { kind: "plugin_failed", plugin: "limit", hook: "on_load", error: "no file" }
+    expect(fileNoteText(t, failed)).toMatch(/„limit“ .*on_load[^]*no file/)
     const picture = { kind: "picture_left_out", count: 1, service: "acme", said: "Invalid image." }
     expect(fileNoteText(t, picture)).toContain(
       t("chat.refused.said", { service: "acme", said: "Invalid image." }),

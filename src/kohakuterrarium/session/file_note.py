@@ -42,6 +42,12 @@ PICTURE_LEFT_OUT = "picture_left_out"
 # The creature works without the MCP server ``server``: ``error`` says why.
 MCP_MISSING = "mcp_missing"
 
+# The hook ``hook`` of the plugin ``plugin`` failed with ``error`` and did nothing.
+PLUGIN_FAILED = "plugin_failed"
+
+# What each start of the creature may tell of again.
+AT_EACH_START = frozenset({MCP_MISSING, PLUGIN_FAILED})
+
 # The command that has the last message answered again.
 ANSWER_AGAIN = "/regen"
 
@@ -70,7 +76,7 @@ def notes_at_their_turn(
 
 
 def _without_settled(events: list[dict]) -> list[dict]:
-    missing: set[str] = set()
+    told: set[tuple[str | None, ...]] = set()
     kept, asked = [], {
         (event.get("turn_index"), event.get("branch_id"))
         for event in events
@@ -81,11 +87,11 @@ def _without_settled(events: list[dict]) -> list[dict]:
         if event.get("type") == FILE_NOTE and event.get("kind") == ANSWERING:
             if settled or (event["turn"], event["branch"]) not in asked:
                 continue
-        if event.get("type") == FILE_NOTE and event.get("kind") == MCP_MISSING:
-            # Each start of the creature tells of it again.
-            if event["server"] in missing:
+        if event.get("type") == FILE_NOTE and event.get("kind") in AT_EACH_START:
+            what = tuple(event.get(key) for key in ("server", "plugin", "hook"))
+            if what in told:
                 continue
-            missing.add(event["server"])
+            told.add(what)
         settled = settled or event.get("type") in _SAID or _is_away(event)
         kept.append(event)
     return kept[::-1]
@@ -177,6 +183,12 @@ def file_note_text(note: dict) -> str:
         case "mcp_missing":
             why = str(note["error"]).partition("\n")[0]
             return f"{note['server']} (MCP) is not there for this creature. {why}"
+        case "plugin_failed":
+            why = str(note["error"]).partition("\n")[0]
+            return (
+                f"The plugin {note['plugin']} failed in {note['hook']}, so it did "
+                f"nothing there: {why}"
+            )
         case "away":
             count, (since, until) = note["messages"], away_times(note)
             line = (
