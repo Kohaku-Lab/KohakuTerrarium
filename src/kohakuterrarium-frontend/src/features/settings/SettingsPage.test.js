@@ -83,6 +83,7 @@ function mountSettingsPage(section = "", compact = false) {
 
 it("opens Tools & Plugins defaults from global settings", async () => {
   setActivePinia(createPinia())
+  settingsAPI.getKeys.mockResolvedValue({ providers: [] })
   const wrapper = mountSettingsPage("modules")
   await flushPromises()
   expect(wrapper.findComponent({ name: "ModuleSettings" }).exists()).toBe(true)
