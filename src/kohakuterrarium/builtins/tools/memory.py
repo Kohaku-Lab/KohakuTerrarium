@@ -4,6 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.builtins.tools.registry import register_builtin
+from kohakuterrarium.core.conversation.text_size import text_tokens
 from kohakuterrarium.core.memory.model import (
     CREATURE,
     KEPT,
@@ -13,7 +14,16 @@ from kohakuterrarium.core.memory.model import (
     NoteChange,
     subagent_author,
 )
-from kohakuterrarium.core.memory.render import author_name, list_lines
+from kohakuterrarium.core.memory.related import naming, related, replaced_names
+from kohakuterrarium.core.memory.render import (
+    BLOCK_TOKENS,
+    author_name,
+    date_of,
+    excerpt,
+    find_lines,
+    list_lines,
+    note_line,
+)
 from kohakuterrarium.core.memory.shared import SharedNotes
 from kohakuterrarium.core.memory.store import NoteConflict
 from kohakuterrarium.core.memory.where import (
@@ -47,15 +57,17 @@ def caller(context: ToolContext | None) -> str:
 
 
 def conflict_result(conflict: NoteConflict) -> ToolResult:
-    """Answer a write over a change the creature has not seen."""
+    """Answer a change of a note whose text the creature has not seen."""
     note = conflict.current
-    who = author_name(note.by) or "you"
+    who, day = author_name(note.by) or "you", date_of(note)
+    label, text = _label(note.name, note.where), excerpt(note.text or "")
+    if conflict.was_read:
+        said = f"{who} changed {label} after you last saw it. It says now"
+    else:
+        since = f" ({day})" if day and note.where != SESSION else ""
+        said = f"you had not read {label}{since}, last changed by {who}. It says"
     return ToolResult(
-        error=(
-            f"Not saved: {who} changed {_label(note.name, note.where)} "
-            "after you last saw it. "
-            f"It says now:\n{note.text}"
-        )
+        error=f"Not done: {said}:\n{text}\n[Call again if you still mean it.]"
     )
 
 
@@ -64,6 +76,8 @@ _ABSENT = {
     KEPT: "There are no kept notes here",
     TEAM: "There is no team here",
 }
+# How many notes that may be out of date are named after a change.
+_DOUBTED = 3
 
 
 @register_builtin("memory")
@@ -123,6 +137,7 @@ class MemoryTool(BaseTool):
         note = find_note(pad.notes, shared, name, where)
         place = where or (note.where if note is not None else SESSION)
         others = shared.get(place)
+        before = others.current() if others is not None else {}
         try:
             match args.get("action"):
                 case "write" if not content.strip():
@@ -130,18 +145,25 @@ class MemoryTool(BaseTool):
                         error="content is empty. Use delete to remove a note"
                     )
                 case "write" if others is not None:
-                    return _saved(
-                        await move_to_shared(pad.notes, others, name, content, by)
-                    )
+                    saved = await move_to_shared(pad.notes, others, name, content, by)
+                    return _saved(saved, before)
                 case "write":
                     return _write(pad, name, content, by)
                 case "edit":
                     old = str(args.get("old") or "")
                     if others is not None:
-                        return _saved(await others.edit(name, old, content, by))
+                        saved = await others.edit(name, old, content, by)
+                        return _saved(saved, before)
                     return _saved(pad.notes.edit(name, old, content, by))
+                case "read" if words := str(args.get("find") or "").strip():
+                    places = [note] if note else _all(pad, shared, where)
+                    return ToolResult(
+                        output=find_lines(places, words) or f"No note has {words!r}",
+                        exit_code=0,
+                    )
                 case "read":
-                    return _read(pad, shared, name, note, by, where)
+                    line = int(args.get("line") or 1)
+                    return _read(pad, shared, name, note, by, where, line)
                 case "delete":
                     found = (
                         await others.delete(name, by)
@@ -171,11 +193,43 @@ def _label(name: str, place: str = SESSION) -> str:
     return f"note '{name}'" if place == SESSION else f"{place} note '{name}'"
 
 
-def _saved(note: NoteChange) -> ToolResult:
+def _saved(note: NoteChange, before: dict[str, NoteChange] | None = None) -> ToolResult:
+    """Say what was saved; ``before`` has the shared notes as they were."""
     text = f"Saved {_label(note.name, note.where)}"
     if note.secret == MASKED:
         text += ". A key in it was masked: note where the key is kept instead"
-    return ToolResult(output=text, exit_code=0)
+    if text_tokens(note.text or "") > BLOCK_TOKENS:
+        text += (
+            f". It has {len(note.text)} characters, of which only the beginning comes "
+            "back by itself: put what must be at hand into a short note"
+        )
+    return ToolResult(output=text + _doubts(note, before or {}), exit_code=0)
+
+
+def _doubts(note: NoteChange, before: dict[str, NoteChange]) -> str:
+    """The notes that ``note`` may have made out of date, a line for each."""
+    others = [other for name, other in before.items() if name != note.name]
+    old = before.get(note.name)
+    if old is None:
+        said = "These are about the same"
+        lines = "\n".join(note_line(o) for o in related(note, others)[:_DOUBTED])
+    else:
+        names = replaced_names(old.text or "", note.text or "")
+        found = ((name, naming(name, [note, *others])) for name in names)
+        name, still = next(((n, notes) for n, notes in found if notes), ("", []))
+        said, lines = f"'{name}' still stands in these", find_lines(still, name)
+    if not lines:
+        return ""
+    return f". {said}; correct or delete what is out of date now:\n{lines}"
+
+
+def _all(pad: Scratchpad, shared: dict[str, SharedNotes], where: str) -> list:
+    """The notes in ``where``, or all of them, the session's own last."""
+    places = [shared[p] for p in reversed(shared) if where in ("", p)]
+    notes = [note for place in places for note in place.current().values()]
+    if where in ("", SESSION):
+        notes += pad.notes.current().values()
+    return notes
 
 
 def _missing(name: str) -> str:
@@ -189,15 +243,12 @@ def _read(
     note: NoteChange | None,
     by: str,
     where: str,
+    line: int,
 ) -> ToolResult:
     if pad.is_code_entry(name) and where in ("", SESSION):
         return ToolResult(output=str(pad.get(name)), exit_code=0)
     if note is None:
-        places = [shared[p] for p in reversed(shared) if where in ("", p)]
-        shown = [note for place in places for note in place.current().values()]
-        if where in ("", SESSION):
-            shown += pad.notes.current().values()
-        listed = list_lines(shown)
+        listed = list_lines(_all(pad, shared, where))
         if not name:
             return ToolResult(output=listed or "(no notes)", exit_code=0)
         return ToolResult(
@@ -208,4 +259,4 @@ def _read(
         shared[note.where].mark_read(note, by)
     elif by == CREATURE:
         pad.notes.mark_seen([note], pad.notes.now())
-    return ToolResult(output=note.text, exit_code=0)
+    return ToolResult(output=excerpt(note.text or "", line), exit_code=0)
