@@ -3,6 +3,7 @@
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.studio.persistence.session_index.only import EVERYTHING, Only
 from kohakuterrarium.studio.persistence.session_index.store import (
     SessionIndex,
     SessionIndexPage,
@@ -67,9 +68,11 @@ class JoinedIndex:
         """The session folders it lists."""
         return tuple(folder for index, _ in self._parts for folder in index.folders)
 
-    def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
+    def location_counts(
+        self, only: Only = EVERYTHING
+    ) -> dict[tuple[str, str], tuple[int, str]]:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``."""
-        return count_locations(self.matching())
+        return count_locations(self.matching(only=only))
 
 
 def as_one_index(*parts: tuple[SessionIndex, str | None]) -> SessionIndex | JoinedIndex:

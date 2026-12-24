@@ -38,10 +38,10 @@ logger = get_logger(__name__)
 
 TRIAL, KEEPER = "trial", "keeper"
 KEEPER_CREATURE = Path(__file__).parent / "keeper" / "creature"
-# A session that nobody looks at is unloaded after this many seconds.
 # How many exchanges of the trial the keeper is told, and how much of each side.
 TRIED = 3
 SAID_CHARS = 1500
+# A session that nobody looks at is unloaded after this many seconds.
 UNLOOKED_S = 600.0
 LOOK_EVERY_S = 60.0
 

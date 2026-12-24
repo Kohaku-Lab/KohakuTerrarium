@@ -191,7 +191,9 @@ class SessionIndex:
         # The rows of ``entries`` by filename, see ``_see_others``.
         self._known: dict[str, dict[str, Any]] | None = None
         # The counts of ``location_counts`` and the revision they are of.
-        self._counted: tuple[int, dict[tuple[str, str], tuple[int, str]]] | None = None
+        self._counted: tuple[tuple, dict[tuple[str, str], tuple[int, str]]] | None = (
+            None
+        )
         self._stamp_schema()
         self._drop_marks()
         self._hold.take()
@@ -589,20 +591,23 @@ class SessionIndex:
         here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
         return mirrored if mirrored.is_file() and not here.is_file() else here
 
-    def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
+    def location_counts(
+        self, only: Only = EVERYTHING
+    ) -> dict[tuple[str, str], tuple[int, str]]:
         """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
         One pass over the entry table; project grouping folds these pairs.
         """
         with self._write_lock:
             self._see_others()
-            revision = self._revision
+            of = self._revision, only
             if has_moved():
                 # Where a moved folder is can change without a change of the rows.
-                key = ("locations", self._path, revision)
-                return dict(once(key, lambda: count_locations(self.matching())))
-            if self._counted is None or self._counted[0] != revision:
-                self._counted = revision, count_locations(self.matching())
+                key = ("locations", self._path, of)
+                counted = once(key, lambda: count_locations(self.matching(only=only)))
+                return dict(counted)
+            if self._counted is None or self._counted[0] != of:
+                self._counted = of, count_locations(self.matching(only=only))
             return dict(self._counted[1])
 
     def merged_under(self, name: str) -> list[dict[str, Any]]:

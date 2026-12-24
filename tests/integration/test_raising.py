@@ -127,6 +127,7 @@ def studio(tmp_path, monkeypatch):
     approvals.choose(False)
     root = tmp_path / "workspace"
     root.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
     engine = Terrarium(session_dir=str(tmp_path / "sessions"))
     set_service(LocalTerrariumService(engine))
     try:
@@ -184,9 +185,14 @@ def test_a_change_acts_in_the_running_trial(studio):
         studio.raising()["trial"]
     )
 
-    # Its conversations are its own: not in the list of the user's open sessions.
+    # Its conversations are its own: no open session of
+    # the user, and no work in a project.
     rows = studio.ask("GET", "/sessions/open")
     assert rows and all(row["kept_by"]["kind"] == "studio" for row in rows)
+    listed = studio.ask("GET", "/sessions?refresh=true")["sessions"]
+    assert {row["kept_by"]["kind"] for row in listed} == {"studio"}
+    counted = studio.ask("GET", "/projects")
+    assert not counted["projects"] and not counted["unassigned"]["session_count"]
 
     # Unloaded meanwhile, it comes back with what its files say then.
     sid = studio.raising()["trial"]["session_id"]
