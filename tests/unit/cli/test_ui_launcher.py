@@ -30,7 +30,7 @@ class _Terminal:
         monkeypatch.setattr("sys.stdin.isatty", lambda: True, raising=False)
         monkeypatch.setattr("sys.stdout.isatty", lambda: True, raising=False)
 
-    def _install(self, source):
+    def _install(self, source, ways):
         self.installs.append(source)
         return self.installed
 
@@ -56,7 +56,7 @@ def test_yes_installs_the_starter_and_opens_the_launcher_again(monkeypatch, answ
 def test_who_said_yes_is_not_asked_again_how_to_begin(monkeypatch, tmp_path):
     t = _Terminal(monkeypatch, [NOTHING], "y")
 
-    def install(source):
+    def install(source, ways):
         monkeypatch.setattr(start, "get_package_root", lambda _name: tmp_path)
         return 0
 

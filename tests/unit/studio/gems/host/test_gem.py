@@ -1,10 +1,12 @@
 """``studio/gems/host/gem.py``, ``session.py`` and ``turn.py``: odd moments of a life."""
 
 import asyncio
+import shutil
 from collections import deque
 
 import pytest
 
+from kohakuterrarium.builtins.ktui.format import trigger_line
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.pearls.read import list_pearls
@@ -16,12 +18,18 @@ from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
+from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.studio.sessions.summary import writer
 from kohakuterrarium.studio.sessions.summary.tracking import hook_of
+from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.language import prefer
 from kohakuterrarium.utils.limits import Limits
+from kohakuterrarium.utils.saved_sessions import any_saved_session
 
 from tests.helpers.gem_life import DAY, HOUR, call
 from tests.helpers.waiting import wait_until
@@ -54,6 +62,21 @@ async def test_its_chat_says_why_it_woke(life, ruby):
     logged = [e for _, e in agent.session_store.get_all_events() if e.get("notice")]
     asked = [{"kind": "asked", "text": ""}]
     assert shown["why"] == logged[-1]["notice"]["why"] == asked
+    prefer("zh-TW")
+    try:
+        assert trigger_line(shown, "gem") == "⚡ 醒來：你叫醒牠"
+    finally:
+        prefer(None)
+
+
+async def test_a_gem_before_setup_leaves_its_questions_open(life, ruby):
+    folder = config_dir() / "sessions"
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ruby.gem.state.session_path, folder)
+    assert any_saved_session()
+    assert SetupFlow().needed()
+    assert approvals.asks() and not approvals.answered()
+    assert session_defaults(watched=True)["plugin"]["permgate"]["enabled"] is True
 
 
 async def _hang(life, ruby):

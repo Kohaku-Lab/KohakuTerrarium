@@ -142,6 +142,28 @@ describe("history rows and projects", () => {
     expect(historyRow({ name: "a", kept_by: null }).gemId).toBe("")
   })
 
+  it("shows what a Gem said last, and never the notes that wake it", () => {
+    const woken = {
+      name: "gem_ab12",
+      agents: ["Ruby"],
+      kept_by: { kind: "gem", id: "ruby" },
+      preview: "[timer] You wake up.",
+      last_user: "[timer] You wake up again.",
+      last_reply: "Tidied two folders.",
+      summary: "[timer] You wake up.",
+      summary_source: "heuristic",
+    }
+    expect(historyRow(woken)).toMatchObject({
+      label: "Ruby",
+      line: "Tidied two folders.",
+      asked: "",
+      summary: "",
+      summaryFrom: "",
+    })
+    const named = historyRow({ ...woken, summary: "Tidying", summary_source: "model" })
+    expect(named).toMatchObject({ label: "Tidying", summaryFrom: "model" })
+  })
+
   it("names who started a session for the user", () => {
     expect(historyRow({ name: "a", started_by: "claude" }).startedBy).toBe("claude")
     expect(historyRow({ name: "a" }).startedBy).toBe("")

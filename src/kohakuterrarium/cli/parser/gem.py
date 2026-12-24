@@ -22,7 +22,7 @@ def add_gem_subparser(subparsers: Any) -> None:
 
     sub.add_parser("list", help="All Gems, and when each wakes next")
     new = sub.add_parser("new", help="Set up a Gem; it wakes at once")
-    new.add_argument("name")
+    new.add_argument("name", nargs="?", help="Its name; without one it gets a gem's")
     new.add_argument("--for", dest="purpose", help="What it is for, in your words")
     new.add_argument(
         "--folder",

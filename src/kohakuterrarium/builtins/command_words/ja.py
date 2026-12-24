@@ -1,6 +1,9 @@
 """The answers of the slash commands in Japanese."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "セッションを保存しました。続けるには:",
+    'Session "{title}" saved. To resume:': "セッション「{title}」を保存しました。続けるには:",
     # Shared
     "{n} message": "メッセージ {n} 件",
     "{n} messages": "メッセージ {n} 件",
