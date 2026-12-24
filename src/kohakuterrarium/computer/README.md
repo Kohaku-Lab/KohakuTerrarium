@@ -65,11 +65,13 @@ over what changes; their files stay.
 
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
-It works without being set up. `set_up` brings what reads words well: onnxruntime for this
-Python and the two networks of `shared/reader.py`, in fixed versions with their SHA-256
-(`shared/reader_package.py`, as for `windows.background`), into `computer/desks/reader` of
-the config folder, without root. A desk that is open uses it from the next start of its
-session. Until then, and where there is no onnxruntime (another C library than glibc 2.28
+`set_up` fetches in fixed versions with their SHA-256, without root and without pip, into
+`computer/desks/hand` of the config folder: python-xlib (`direct/xlib.py`), without which
+the place does not work, unless this Python has it; then what reads words well,
+onnxruntime for this Python and the two networks of `shared/reader.py`
+(`shared/reader_package.py`, as for `windows.background`). Without that second part the
+place works. A desk that is open uses it from the next start of its session. Until then,
+and where there is no onnxruntime (another C library than glibc 2.28
 or newer, a Python it is not made for), tesseract reads if it is installed. What needs a
 system package is named with its command in the state of the place.
 

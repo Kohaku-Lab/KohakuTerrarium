@@ -175,7 +175,3 @@ class ReaderPackage:
         shutil.rmtree(source)
         shutil.rmtree(self.path, ignore_errors=True)
         fresh.rename(self.path)
-
-    def delete(self) -> None:
-        """Remove it and what an unfinished download left (blocking)."""
-        shutil.rmtree(self._folder, ignore_errors=True)
