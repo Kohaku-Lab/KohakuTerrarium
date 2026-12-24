@@ -1141,6 +1141,9 @@ class TestKtuiWorkflow:
         script = [
             ScriptEntry("[/echo]ping[echo/]", match="hello"),
             ScriptEntry("direct done", match="echoed:ping"),
+            ScriptEntry("", match="wake up", breaks=True),
+            ScriptEntry("", match="wake up", breaks=True),
+            ScriptEntry("awake now", match="wake up"),
             ScriptEntry(
                 'Here is the plan.\n\n<ui title="Plan cost">\n'
                 '<state seats={8} plan="team"/>\n'
@@ -1191,6 +1194,18 @@ class TestKtuiWorkflow:
             seen = _seen(app)
             assert "hello there" in seen
             assert "✓ echo" in seen and "echoed:ping" in seen, seen
+
+            # the model's service is away: ktui says when it is asked again, alt+t asks now
+            await _type(app, "wake up")
+            for nth in (1, 2):
+                again = f"({nth} of 20)"
+                await _until(lambda: again in "\n".join(app.screen()), again)
+                assert "alt+t try now" in _key_line(app), _key_line(app)
+                app.inject({"key": "alt+t"})
+            await _until(lambda: "awake now" in _seen(app), "the answer at last")
+            await _until(
+                lambda: "of 20" not in "\n".join(app.screen()), "the line gone"
+            )
 
             # ktui reports kt.ui, so the model is taught <ui>, and a block in a reply is drawn
             await _type(app, "ui please")
@@ -2401,6 +2416,7 @@ class TestKtuiWorkflow:
             ),
             ScriptEntry("back again", match="again"),
             ScriptEntry(_printer(tmp_path), match="print please"),
+            ScriptEntry("", match="nobody there", breaks=True),
             ScriptEntry("it was stopped"),
         ]
         llm = ScriptedLLM(script)
@@ -2665,6 +2681,14 @@ class TestKtuiWorkflow:
         await _until(lambda: shell.chrome.page == "chat", "the conversation")
         lines = _Lines(shell, app, tmp_path, monkeypatch)
         await lines.one_after_the_other()
+
+        # the server's model is away, which the server tells; alt+x stops the trying there
+        await _type(app, "nobody there?")
+        await _until(lambda: "(1 of 20)" in screen(), "the wait in the server")
+        app.inject({"key": "alt+x"})
+        await _until(lambda: not shell.is_busy(shell.focused), "the turn given up")
+        await _until(lambda: "(1 of 20)" not in screen(), "the line gone")
+        await _until(lambda: "ConnectionError" in screen(), "what was wrong")
 
         # /plugin without a name opens the Settings page there; what it sets is set in the server
         await _type(app, "/plugin")

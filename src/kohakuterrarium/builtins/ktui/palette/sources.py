@@ -10,7 +10,7 @@ from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.guests import guest_of
 from kohakuterrarium.builtins.ktui.models.items import model_id, model_items
 from kohakuterrarium.builtins.ktui.models.offers import offer_items
-from kohakuterrarium.builtins.ktui.pages.graph.picture import resting
+from kohakuterrarium.builtins.ktui.pages.graph.picture import at_work, resting
 from kohakuterrarium.builtins.ktui.pages.settings.sections import SECTIONS
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry
 from kohakuterrarium.builtins.ktui.words import say
@@ -86,7 +86,7 @@ def creatures(shell: "KtuiShell") -> list[Entry]:
             busy, what = False, say("outside KT")
         icon, _, state = resting(entry)
         if busy:
-            icon, state = "⚙", say("working")
+            icon, state = at_work(entry, say("working"))
         out.append(
             Entry(
                 name=entry.view.name,

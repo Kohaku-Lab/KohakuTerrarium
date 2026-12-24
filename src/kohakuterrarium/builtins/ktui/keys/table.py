@@ -171,6 +171,20 @@ def _stop(s: KeyState) -> str:
 # in the order the key line fills up: what fits is shown from the first on
 KEYS = (
     Key(
+        "alt+t",
+        "while the service of a model does not answer: ask it now",
+        EVERYWHERE,
+        (("alt+t", "outage_now"),),
+        _when("try now", lambda s: s.outage and s.typing),
+    ),
+    Key(
+        "alt+x",
+        "while the service of a model does not answer: stop trying",
+        EVERYWHERE,
+        (("alt+x", "outage_stop"),),
+        _when("stop trying", lambda s: s.outage and s.typing),
+    ),
+    Key(
         "F2",
         "open what waits above the input",
         WAITING,

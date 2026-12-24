@@ -125,6 +125,23 @@ class RemoteRouter:
         return True, "sent"
 
 
+class RemoteOutage:
+    """The buttons on a wait for a model's service, in the server."""
+
+    def __init__(self, agent: "RemoteAgent"):
+        self._agent = agent
+
+    def try_now(self) -> None:
+        self._tell(stop=False)
+
+    def stop_trying(self) -> None:
+        self._tell(stop=True)
+
+    def _tell(self, stop: bool) -> None:
+        session = self._agent.session
+        session.spawn(session.post(self._agent._path("outage"), {"stop": stop}))
+
+
 class RemoteWorkspace:
     def __init__(self, agent: "RemoteAgent"):
         self.agent = agent
@@ -162,6 +179,7 @@ class RemoteAgent:
         self.processing = in_turn(info)
         self.output_router = RemoteRouter(self)
         self.workspace = RemoteWorkspace(self)
+        self.outage = RemoteOutage(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
         self.session_store = RemoteHistory()

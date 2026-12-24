@@ -562,4 +562,9 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "先用 {command} 連接模型，再把訊息送一次。對話都還在。"
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "{service} 的服務沒有回應。",
+    "The service of {service} does not answer {who}.": "{service} 的服務沒有回應 {who}。",
+    "Trying again at {time} ({nth} of {of}).": "{time} 再試一次（第 {nth} 次，共 {of} 次）。",
+    "Trying again at {time} (try {nth}).": "{time} 再試一次（第 {nth} 次）。",
 }

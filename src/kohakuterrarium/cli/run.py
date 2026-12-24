@@ -22,6 +22,7 @@ from kohakuterrarium.cli.parser.run import TASK_BACKGROUND_WAIT
 from kohakuterrarium.cli.picker import pick_runnable
 from kohakuterrarium.cli.piped_input import (
     PipedRun,
+    WaitNotes,
     open_engine_commands,
     read_lines,
     stdin_is_piped,
@@ -463,6 +464,7 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
+                agent.output_router.add_secondary(WaitNotes())
                 return await _run_task(agent, task, task_timeout, task_background_wait)
             if piped_run is not None:
                 return await piped_run.wait()

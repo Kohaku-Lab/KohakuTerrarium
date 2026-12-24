@@ -572,4 +572,9 @@ WORDS = {
     "Connect one with {command}, then send the message again. The conversation is kept.": (
         "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
     ),
+    # While the service of a model does not answer
+    "The service of {service} does not answer.": "{service} 서비스가 응답하지 않습니다.",
+    "The service of {service} does not answer {who}.": "{service} 서비스가 {who}에 응답하지 않습니다.",
+    "Trying again at {time} ({nth} of {of}).": "{time}에 다시 시도합니다({of}번 중 {nth}번째).",
+    "Trying again at {time} (try {nth}).": "{time}에 다시 시도합니다({nth}번째).",
 }

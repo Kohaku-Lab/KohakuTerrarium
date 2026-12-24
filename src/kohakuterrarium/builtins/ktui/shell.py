@@ -517,6 +517,10 @@ class KtuiShell(ShellInput):
                     self.interactions.open_current()
             case "next_approval":
                 self.interactions.next()
+            case "outage_now":
+                self.focused.agent.outage.try_now()
+            case "outage_stop":
+                self.focused.agent.outage.stop_trying()
             case "unqueue":
                 self._unqueue()
             case "paste_image":
