@@ -261,6 +261,9 @@ async def _begins_with_the_leader(url: str, folder: Path) -> None:
             assert await asyncio.wait_for(run, 10) == 0
 
 
+PEARL = "[/canvas]\n@@action=make\n@@kind=doc\n@@title=Kelp\n@@content=# Kelp\n[canvas/]"
+
+
 @contextlib.contextmanager
 def _terminals():
     """The screens ``attach_ktui`` opens one after another, each a list of its rows."""
@@ -2830,7 +2833,11 @@ def test_a_long_session_in_a_server_is_read_back_to_its_beginning(
     left behind. Older turns load up to the first one, a lost connection draws nothing
     twice, and an edit goes on from an old message."""
     script = [ScriptEntry(f"Answer {n}.") for n in range(130)]
-    script += [ScriptEntry("Another way."), ScriptEntry("Brief it is.")]
+    script += [
+        ScriptEntry("Another way."),
+        ScriptEntry(PEARL),
+        ScriptEntry("Brief it is."),
+    ]
     script += [ScriptEntry("A third way.")]
     llm = ScriptedLLM(script)
     monkeypatch.setattr(_bootstrap_llm_mod, "create_llm_provider", lambda *a, **k: llm)
@@ -2841,7 +2848,8 @@ def test_a_long_session_in_a_server_is_read_back_to_its_beginning(
     sessions.mkdir()
     monkeypatch.setenv("KT_SESSION_DIR", str(sessions))
     (folder / "config.yaml").write_text(
-        "name: solo\nsystem_prompt: test\ntool_format: bracket\n", encoding="utf-8"
+        "name: solo\nsystem_prompt: test\ntool_format: bracket\ntools: [{name: canvas}]\n",
+        encoding="utf-8",
     )
 
     async def talk() -> None:
@@ -2881,6 +2889,8 @@ async def _goes_on_with_another(url: str, session_id: str) -> None:
             "the other conversation",
             30,
         )
+        # a pearl is not drawn here: its call says where it can be seen
+        assert f"to see it: {url}" in "\n".join(apps[1].screen())
         await _type(apps[1], "/exit")
         assert await asyncio.wait_for(run, 10) == 0
 
