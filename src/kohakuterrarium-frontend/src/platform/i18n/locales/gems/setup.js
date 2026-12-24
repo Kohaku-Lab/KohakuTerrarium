@@ -84,7 +84,7 @@ export default {
     "gems.setup.step3": "它的一天",
     "gems.setup.step3About": "它永遠會再醒來，每天至少一次。",
     "gems.setup.name": "名字",
-    "gems.setup.creature": "以哪個生物為底",
+    "gems.setup.creature": "以哪隻生物為底",
     "gems.setup.ownCreature": "KT 內建的生物",
     "gems.setup.creatureHint":
       "內建的什麼都能做一點：檔案、程式、指令、查網頁。選別的生物，就用那隻的工具和個性。什麼時候醒來、照看什麼都一樣。",
@@ -153,7 +153,7 @@ export default {
     "gems.setup.step3": "它的一天",
     "gems.setup.step3About": "它永远会再醒来，每天至少一次。",
     "gems.setup.name": "名字",
-    "gems.setup.creature": "以哪个生物为底",
+    "gems.setup.creature": "以哪只生物为底",
     "gems.setup.ownCreature": "KT 内置的生物",
     "gems.setup.creatureHint":
       "内置的什么都能做一点：文件、代码、命令、查网页。选别的生物，就用那只的工具和个性。什么时候醒来、照看什么都一样。",

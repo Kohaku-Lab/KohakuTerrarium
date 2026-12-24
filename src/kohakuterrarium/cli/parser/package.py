@@ -46,8 +46,11 @@ def add_install(subparsers: Any) -> None:
 
 
 def add_uninstall(subparsers: Any) -> None:
-    parser = subparsers.add_parser("uninstall", help="Remove an installed package")
-    parser.add_argument("name", help="Name of the package")
+    parser = subparsers.add_parser(
+        "uninstall",
+        help="Remove an installed package (KT itself: kt self-uninstall)",
+    )
+    parser.add_argument("name", nargs="?", default=None, help="Name of the package")
 
 
 def add_update(subparsers: Any) -> None:
