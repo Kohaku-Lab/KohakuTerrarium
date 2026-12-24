@@ -12,7 +12,7 @@ from kohakuterrarium.api.auth.dependencies import (
 )
 from kohakuterrarium.api.remote_access.manager import RemoteAccess
 from kohakuterrarium.api.remote_access.rules import (
-    at_the_computer,
+    answers,
     no_longer_waits,
     refused,
     remote_access,
@@ -78,7 +78,7 @@ async def expect_agent(
     return remote.status()
 
 
-@router.post("/requests/{request_id}", dependencies=[Depends(at_the_computer)])
+@router.post("/requests/{request_id}", dependencies=[Depends(answers)])
 async def answer_agent(
     request_id: str, body: AnswerBody, remote: RemoteAccess = Depends(remote_access)
 ) -> dict[str, Any]:

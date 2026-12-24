@@ -62,7 +62,14 @@ import { toPairing } from "@/platform/api/refusals"
 import { useAuthStore } from "@/platform/hosts/auth"
 
 const HERE = { can_manage: true, at_computer: true, device: null }
-const PHONE = { can_manage: true, at_computer: false, device: { id: "d1", name: "iPad, Safari" } }
+const PHONE = {
+  can_manage: true,
+  can_answer: true,
+  at_computer: false,
+  device: { id: "d1", name: "iPad, Safari" },
+}
+/** A page in the network of a KT without a login. */
+const UNKNOWN = { ...PHONE, can_answer: false, device: null }
 const CLOSED = {
   state: "closed",
   way: null,
@@ -415,25 +422,39 @@ describe("who sees it", () => {
     return visibleSettingsSections().some((section) => section.id === "remote")
   }
 
-  it("a paired device has the switch too, but is never asked about a new device", async () => {
-    server.self = PHONE
-    server.status = { ...OPEN, request: REQUEST }
+  it.each([
+    ["a page that KT does not know", UNKNOWN],
+    ["a phone paired with an older server", { ...PHONE, can_answer: undefined }],
+  ])("%s has the switch, but is not asked about a new device", async (_, self) => {
+    server.self = self
+    server.status = { ...OPEN, request: REQUEST, code: null }
     const dialog = await show(DeviceRequest)
     expect(poller.running).toBe(true)
-    expect(listed()).toBe(true)
     await vi.dynamicImportSettled()
     await flushPromises()
     expect(dialog.find("[data-number]").exists()).toBe(false)
     const section = await show(RemoteSection)
+    expect(section.get("[data-waits-there]").text()).toContain("on a paired device")
+    expect(button(section, "code").exists()).toBe(false)
+  })
+
+  it("a paired device has the switch too, and lets a new device in", async () => {
+    server.self = PHONE
+    server.status = { ...OPEN, request: REQUEST }
+    const dialog = await show(DeviceRequest)
+    expect(listed()).toBe(true)
+    await vi.dynamicImportSettled()
+    await flushPromises()
+    expect(dialog.get("[data-number]").text()).toBe("4821")
+    server.status = OPEN
+    await button(dialog, "allow").trigger("click")
+    await flushPromises()
+    expect(server.asked).toContainEqual(["answer", "r1", true])
+    const section = await show(RemoteSection)
     expect(section.text()).toContain("iPad, Safari")
     expect(section.get("[data-row-status]").text()).toContain("this device is cut off")
-    expect(section.get("[data-test=remote-pairing]").text()).toContain("allow the device there")
+    expect(section.get("[data-test=remote-pairing]").text()).toContain("Compare it here")
     expect(button(section, "close").exists()).toBe(true)
-    server.status = { ...OPEN, request: REQUEST, code: null }
-    await poller.callback()
-    await flushPromises()
-    expect(section.get("[data-waits-there]").text()).toContain("allow the device there")
-    expect(button(section, "code").exists()).toBe(false)
     const go = vi.spyOn(toPairing, "go").mockImplementation(() => {})
     await button(section, "leave").trigger("click")
     await flushPromises()

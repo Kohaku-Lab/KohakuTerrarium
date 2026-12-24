@@ -1,4 +1,4 @@
-"""KT as the OAuth server of its agents: who asks, the answer at the computer, tokens."""
+"""KT as the OAuth server of its agents: who asks, the answer of the user, tokens."""
 
 import secrets
 import time
@@ -45,7 +45,7 @@ _MAX_NAME = 60
 
 
 class _Code(AuthorizationCode):
-    """An allowed sign-in, from the answer at the computer to the first tokens."""
+    """An allowed sign-in, from the answer of the user to the first tokens."""
 
     client: Client
 
