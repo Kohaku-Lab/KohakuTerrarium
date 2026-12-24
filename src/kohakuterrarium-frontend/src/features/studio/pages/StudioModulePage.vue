@@ -2,11 +2,7 @@
   <div class="h-full w-full">
     <EditorFrame frame-id="module-editor" :tabs="tabs" :active-tab="activeTab" @tab:select="onTabSelect" @tab:close="onTabClose">
       <template #head>
-        <ModuleHead :kind="kindParam" :name="nameParam" :dirty="mod.dirty || docDirty" :saving="mod.saving || docSaving" :checking="checking" :check="checkResult" @back="goBack" @save="onSave" @discard="onDiscard" @check="onCheck" />
-      </template>
-
-      <template #left>
-        <ModulePeerList :kind="kindParam" :current="nameParam" @open="openModule" />
+        <ModuleHead :kind="kindParam" :name="nameParam" :path="mod.path" :dirty="mod.dirty || docDirty" :saving="mod.saving || docSaving" :checking="checking" :check="checkResult" @back="goBack" @save="onSave" @discard="onDiscard" @check="onCheck" />
       </template>
 
       <template #main>
@@ -29,26 +25,19 @@
             <PackageNote v-if="mod.saved" :pkg="ws.summary?.package" :copy-loads="mod.saved.copy_loads" class="kt-v2-line shrink-0 px-3 py-2 border-b">
               <KButton size="sm" variant="secondary" icon="i-carbon-copy" :disabled="copying || mod.saving" data-test="module-copy" @click="onCopy">{{ t(copyTexts(ws.summary?.package).button) }}</KButton>
             </PackageNote>
+            <RunningNote v-if="saves && !mod.refusal" :creatures="users" :saves="saves" />
             <ModuleMain class="flex-1 min-h-0" :kind="kindParam" :name="nameParam" :mode="mod.mode" :form="mod.form" :execute-body="mod.executeBody" :raw-source="mod.rawSource" :warnings="mod.warnings" :refusal="mod.refusal" :switching="mod.switching" :doc-refresh-key="docRefreshKey" @mode-change="onModeChange" @raw-change="onRawChange" @patch-form="onPatchForm" @execute-body-change="onExecuteBodyChange" @save="onSave" @open-doc="openDocTab" />
           </div>
         </template>
       </template>
 
       <template #right>
-        <IntrospectionPreview v-if="mod.saved" :kind="kindParam" :name="nameParam" :path="mod.path" :current-identity="currentIdentity" :refresh-key="introspectKey" @open-creature="openCreature" />
+        <ModuleSide v-if="mod.saved" :kind="kindParam" :name="nameParam" :path="mod.path" :current-identity="currentIdentity" :refresh-key="introspectKey" @open-creature="openCreature">
+          <template v-if="kindParam === 'tools'" #default><ToolTrial :name="nameParam" :params="mod.form.params || []" :by-hand="mod.form.params_editable === false" :source="mod.saved.raw_source" :root="ws.root" :dirty="mod.dirty" :save="saveModule" /></template>
+        </ModuleSide>
         <div v-else class="h-full flex items-center justify-center kt-text-caption text-warm-500">
           {{ t("studio.common.loading") }}
         </div>
-      </template>
-
-      <template #status>
-        <span v-if="mod.saving || docSaving" class="text-iolite dark:text-iolite-light">{{ t("studio.frame.saving") }}</span>
-        <span v-else-if="mod.loading">{{ t("studio.common.loading") }}</span>
-        <span v-else-if="mod.dirty || docDirty" class="text-iolite dark:text-iolite-light"> ● {{ t("studio.frame.unsaved") }} </span>
-        <span v-else-if="mod.saved">✓ {{ t("studio.frame.saved") }}</span>
-        <div class="flex-1" />
-        <PathText v-if="mod.path" class="font-mono" :path="mod.path" />
-        <span class="ml-2">Ctrl/Cmd-S</span>
       </template>
     </EditorFrame>
   </div>
@@ -58,18 +47,18 @@
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
-import PathText from "@/design/PathText.vue"
 import KButton from "@/features/studio/common/KButton.vue"
 import PackageNote from "@/features/catalog/PackageNote.vue"
 import { copyTexts } from "@/features/catalog/packageCopy"
+import RunningNote from "@/features/studio/common/RunningNote.vue"
 import EditorFrame from "@/features/studio/frame/EditorFrame.vue"
-import IntrospectionPreview from "@/features/studio/module/IntrospectionPreview.vue"
 import ModuleHead from "@/features/studio/module/ModuleHead.vue"
 import ModuleMain from "@/features/studio/module/ModuleMain.vue"
-import ModulePeerList from "@/features/studio/module/ModulePeerList.vue"
+import ModuleSide from "@/features/studio/module/ModuleSide.vue"
 import NotFound from "@/features/studio/module/NotFound.vue"
 import SkillDocEditor from "@/features/studio/module/SkillDocEditor.vue"
 import SourceGuard from "@/features/studio/module/SourceGuard.vue"
+import ToolTrial from "@/features/studio/module/ToolTrial.vue"
 import { useStudioModuleStore } from "@/features/studio/store/module"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
 import { moduleAPI } from "@/features/studio/api/api"
@@ -104,12 +93,12 @@ registerUnsaved("studio", () => Boolean(mod.dirty || docDirty.value))
 const docSaving = ref(false)
 const docRefreshKey = ref(0)
 
-// Bumped after every successful module save — drives IntrospectionPreview
-// (schema + used-in list) to refetch with fresh data.
+// Changes after every save, so that the side column reads options and users again.
 const introspectKey = ref(0)
+const saves = ref(0)
+const users = computed(() => (ws.modulesByKind[kindParam.value] || []).find((m) => m.name === nameParam.value)?.users || [])
 
-// The user-visible identity field varies by kind. Used by the
-// IntrospectionPreview to detect rename-while-wired and warn.
+// The field that names a module, by kind.
 const currentIdentity = computed(() => {
   const form = mod.form || {}
   switch (kindParam.value) {
@@ -198,12 +187,6 @@ function goBack() {
   }
 }
 
-function openModule(name) {
-  if (name === nameParam.value) return
-  closeDocTab(true)
-  studioNav.openModule(kindParam.value, name, { workspace: ws.root })
-}
-
 // ── Tabs ────────────────────────────────────────────────────────
 
 function onTabSelect(id) {
@@ -267,11 +250,17 @@ async function onSave() {
   // handles its own persistence when it's the active surface.
   if (activeTab.value === "doc") return
   if (!mod.dirty || mod.saving) return
+  await saveModule()
+}
+
+/** Write the module; whether that worked. */
+async function saveModule() {
   const res = await mod.save()
-  if (res?.ok) {
-    introspectKey.value += 1
-    ws.refresh().catch(() => {})
-  }
+  if (!res?.ok) return false
+  saves.value += 1
+  introspectKey.value += 1
+  ws.refresh().catch(() => {})
+  return true
 }
 
 const copying = ref(false)
@@ -311,12 +300,7 @@ async function onCheck() {
   if (checking.value) return
   checking.value = true
   try {
-    if (mod.dirty) {
-      const res = await mod.save()
-      if (!res?.ok) return
-      introspectKey.value += 1
-      ws.refresh().catch(() => {})
-    }
+    if (mod.dirty && !(await saveModule())) return
     checkResult.value = await moduleAPI.check(kindParam.value, nameParam.value)
   } catch (err) {
     checkResult.value = { ok: false, errors: [{ message: err?.message || String(err) }] }
@@ -325,7 +309,10 @@ async function onCheck() {
   }
 }
 
-watch([kindParam, nameParam], () => (checkResult.value = null))
+watch([kindParam, nameParam], () => {
+  checkResult.value = null
+  saves.value = 0
+})
 
 function openCreature(name) {
   studioNav.openCreature(name, { workspace: ws.root })

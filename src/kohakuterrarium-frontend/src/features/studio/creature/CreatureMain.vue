@@ -7,18 +7,20 @@
       <slot name="note" />
       <ValidationBanner v-if="validationWarnings.length" :errors="validationWarnings" warning />
 
-      <IdentitySection :config="config" :effective="effective" @patch="(path, value) => $emit('patch', path, value)" />
+      <IdentitySection :config="config" @patch="(path, value) => $emit('patch', path, value)" />
 
       <SystemPromptSection :file-name="config.system_prompt_file || ''" :prompt="systemPromptText" :effective="effective" :prompt-mode="promptMode" @edit="onPromptEdit" />
 
       <ModuleSlotList :tools="config.tools || []" :subagents="config.subagents || []" :triggers="config.triggers || []" :plugins="config.plugins || []" :effective="effective" @remove="(kind, name) => $emit('remove', kind, name)" @override="(kind, name) => $emit('override', kind, name)" @patch-entry="(kind, name, key, value) => $emit('patchEntry', kind, name, key, value)" />
 
-      <HistorySearchPanel :history="config.history || {}" @patch="(subPath, value) => patchUnder('history', subPath, value)" />
-      <McpPanel :servers="config.mcp_servers || []" @update="(servers) => $emit('patch', 'mcp_servers', servers)" />
-      <!-- Plugins are now wired via ModuleSlotList (same accordion as
-           tools / sub-agents), so there's no standalone PluginsPanel
-           here anymore. -->
-      <CompactionPanel :compact="config.compact || null" @patch="(subPath, value) => patchUnder('compact', subPath, value)" />
+      <FoldOut :title="t('studioApp.creature.more')" icon="i-carbon-settings-adjust" data-test="creature-more">
+        <div class="flex flex-col gap-4">
+          <EngineSection :config="config" @patch="(path, value) => $emit('patch', path, value)" />
+          <McpPanel :servers="config.mcp_servers || []" @update="(servers) => $emit('patch', 'mcp_servers', servers)" />
+          <HistorySearchPanel :history="config.history || {}" @patch="(subPath, value) => patchUnder('history', subPath, value)" />
+          <CompactionPanel :compact="config.compact || null" @patch="(subPath, value) => patchUnder('compact', subPath, value)" />
+        </div>
+      </FoldOut>
 
       <div class="h-4" />
     </div>
@@ -29,14 +31,19 @@
 import { computed } from "vue"
 
 import MainPanel from "@/features/studio/frame/MainPanel.vue"
+import { useI18n } from "@/platform/i18n/i18n"
 
 import CompactionPanel from "./CompactionPanel.vue"
+import EngineSection from "./EngineSection.vue"
+import FoldOut from "./FoldOut.vue"
 import IdentitySection from "./IdentitySection.vue"
 import McpPanel from "./McpPanel.vue"
 import HistorySearchPanel from "./HistorySearchPanel.vue"
 import ModuleSlotList from "./ModuleSlotList.vue"
 import SystemPromptSection from "./SystemPromptSection.vue"
 import ValidationBanner from "./ValidationBanner.vue"
+
+const { t } = useI18n()
 
 const props = defineProps({
   config: { type: Object, default: () => ({}) },
