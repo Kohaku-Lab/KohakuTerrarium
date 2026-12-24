@@ -4,7 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    place_to_read,
+    resolve_creature_id,
+)
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
 router = APIRouter()
@@ -30,7 +33,13 @@ async def read_memory(
     creature_id: str,
     service: TerrariumService = Depends(get_service),
 ):
-    cid = await resolve_creature_id(service, creature_id, session_id)
+    """The notes; while its machine is away, those this server has of it.
+
+    ``kept`` is then empty: only that machine has what later sessions read.
+    """
+    cid, copy = await place_to_read(service, session_id, creature_id)
+    if copy is not None:
+        return await copy.memory()
     return await service.node_call("memory.read", {"creature_id": cid}, creature=cid)
 
 

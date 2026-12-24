@@ -8,9 +8,10 @@
         <span v-if="loading" class="i-carbon-circle-dash animate-spin" />
         <button class="i-carbon-renew hover:text-iolite" :title="t('widget.retry')" @click="load" />
       </div>
-      <div v-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
+      <div v-if="away" class="px-3 py-1.5 text-[11px] text-warm-500" role="status">{{ it("machine.away", { machine: away }) }}</div>
+      <div v-else-if="error" class="px-3 py-1 text-[11px] text-coral">{{ error }}</div>
       <div class="flex-1 min-h-0 overflow-y-auto pb-2">
-        <div v-if="!groups.length && !loading" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.plugins.empty") }}</div>
+        <div v-if="!groups.length && !loading && !away" class="px-3 py-4 text-center text-xs text-warm-400">{{ t("widget.plugins.empty") }}</div>
         <section v-for="g in groups" :key="g.type" class="mt-1">
           <div class="px-3 py-1 text-[10px] uppercase tracking-wider text-warm-400">{{ typeLabel(g.type) }} · {{ g.items.length }}</div>
           <div v-for="m in g.items" :key="`${m.type}:${m.name}`" class="flex items-center gap-2 px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800/60">
@@ -30,22 +31,27 @@
 <script setup>
 import { computed, ref, watch } from "vue"
 
+import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { focusedCreature, moduleGroups } from "@/features/session/model/widgets/widgetData"
 import { moduleAPI } from "@/platform/api/api"
+import { useI18n } from "@/platform/i18n/i18n"
 
 /** The focused creature's plugins, tools and triggers, with enable toggles where the module has one. */
 defineProps({ mode: { type: String, default: "widget" } })
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { t: it } = useI18n()
 const modules = ref([])
 const loading = ref(false)
 const error = ref("")
 const toggling = ref("")
 let loadGen = 0
 
+// The machine that alone knows its modules, while it is away.
+const away = computed(() => ctx.chat.machineAwayAt?.(tabKeyFor(target.value, ctx.chat._rootSourceName)) || "")
 const target = computed(() => focusedCreature(ctx.instance.value, ctx.chat.activeTab, ctx.chat._rootSourceName))
 const groups = computed(() => moduleGroups(modules.value))
 
@@ -91,5 +97,5 @@ async function toggle(m) {
   }
 }
 
-watch(() => `${ctx.sessionId.value}::${target.value}`, load, { immediate: true })
+watch(() => `${ctx.sessionId.value}::${target.value}::${away.value}`, load, { immediate: true })
 </script>

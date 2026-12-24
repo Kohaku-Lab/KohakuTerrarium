@@ -72,6 +72,24 @@ it("reads again when the memory may have changed, and another creature's", async
   expect(memoryAPI.read).toHaveBeenLastCalledWith("g", "bob")
 })
 
+it("says while its machine is away what is missing, and keeps what cannot be saved", async () => {
+  const page = await open({ away: "desk" })
+  expect(page.find('[data-test="memory-away"]').text()).toContain("desk")
+  memoryAPI.write.mockRejectedValueOnce({ response: { data: { detail: "404" } } })
+  await row(page, "plan").find('[data-test="memory-edit"]').trigger("click")
+  await row(page, "plan").find("textarea").setValue("two")
+  await row(page, "plan").find('[data-test="memory-save"]').trigger("click")
+  await flushPromises()
+  expect(page.find('[role="alert"]').text()).toContain("desk")
+  expect(row(page, "plan").find("textarea").element.value).toBe("two")
+
+  kept = [note("found", "42", "c3")]
+  await page.setProps({ away: "" })
+  await flushPromises()
+  expect(page.find('[data-test="memory-away"]').exists()).toBe(false)
+  expect(row(page, "found").exists()).toBe(true)
+})
+
 it("shows both texts when a note changed during the edit, and saves over it only when asked", async () => {
   const page = await open()
   await row(page, "plan").find('[data-test="memory-edit"]').trigger("click")

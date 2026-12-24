@@ -4,6 +4,9 @@ export default {
     "memory.empty": "Nothing in memory yet",
     "memory.emptyHint":
       "Notes that {name} or you keep here stay word for word, also when older messages are summarized.",
+    "memory.away":
+      "{machine} is not connected. These are the notes this computer has; those for later sessions are on {machine}.",
+    "memory.notSaved": "Not saved: {machine} is not connected.",
     "memory.noCreature": "Choose a creature to see its memory.",
     "memory.add": "New note",
     "memory.name": "Name, such as plan",
@@ -50,6 +53,9 @@ export default {
   "zh-TW": {
     "memory.empty": "記憶裡還沒有內容",
     "memory.emptyHint": "{name} 或你記在這裡的筆記會逐字保留，較早的訊息被摘要後也一樣。",
+    "memory.away":
+      "{machine} 不在線。這裡是這台電腦上有的筆記，留給以後工作階段的筆記在 {machine} 上。",
+    "memory.notSaved": "沒有儲存：{machine} 不在線。",
     "memory.noCreature": "選擇一個生物來查看它的記憶。",
     "memory.add": "新增筆記",
     "memory.name": "名稱，例如 plan",
@@ -94,6 +100,9 @@ export default {
   "zh-CN": {
     "memory.empty": "记忆里还没有内容",
     "memory.emptyHint": "{name} 或你记在这里的笔记会逐字保留，较早的消息被摘要后也一样。",
+    "memory.away":
+      "{machine} 不在线。这里是这台电脑上有的笔记，留给以后会话的笔记在 {machine} 上。",
+    "memory.notSaved": "没有保存：{machine} 不在线。",
     "memory.noCreature": "选择一个生物来查看它的记忆。",
     "memory.add": "新建笔记",
     "memory.name": "名称，例如 plan",
@@ -139,6 +148,9 @@ export default {
     "memory.empty": "メモリはまだ空です",
     "memory.emptyHint":
       "{name} やあなたがここに残したノートは、古いメッセージが要約されても一字一句そのまま残ります。",
+    "memory.away":
+      "{machine} は接続されていません。ここにあるのはこのコンピューターにあるメモです。今後のセッション用のメモは {machine} にあります。",
+    "memory.notSaved": "保存できませんでした。{machine} は接続されていません。",
     "memory.noCreature": "クリーチャーを選ぶと、そのメモリが表示されます。",
     "memory.add": "新しいノート",
     "memory.name": "名前（例: plan）",
@@ -188,6 +200,9 @@ export default {
     "memory.empty": "메모리가 아직 비어 있습니다",
     "memory.emptyHint":
       "{name} 또는 내가 여기에 남긴 노트는 오래된 메시지가 요약된 뒤에도 그대로 남습니다.",
+    "memory.away":
+      "{machine}이(가) 연결되어 있지 않습니다. 이 컴퓨터에 있는 메모만 표시됩니다. 이후 세션을 위한 메모는 {machine}에 있습니다.",
+    "memory.notSaved": "저장되지 않았습니다. {machine}이(가) 연결되어 있지 않습니다.",
     "memory.noCreature": "크리처를 선택하면 메모리를 볼 수 있습니다.",
     "memory.add": "새 노트",
     "memory.name": "이름 (예: plan)",
@@ -234,6 +249,9 @@ export default {
     "memory.empty": "Noch nichts im Gedächtnis",
     "memory.emptyHint":
       "Was {name} oder du hier notierst, bleibt Wort für Wort erhalten, auch wenn ältere Nachrichten zusammengefasst werden.",
+    "memory.away":
+      "{machine} ist nicht verbunden. Das sind die Notizen auf diesem Computer; die für spätere Sitzungen liegen auf {machine}.",
+    "memory.notSaved": "Nicht gespeichert: {machine} ist nicht verbunden.",
     "memory.noCreature": "Wähle eine Kreatur, um ihr Gedächtnis zu sehen.",
     "memory.add": "Neue Notiz",
     "memory.name": "Name, zum Beispiel plan",

@@ -11,6 +11,7 @@ import { blockPearl } from "@/features/canvas/cards/blockPearl"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { findWidgetMessage } from "@/features/chat/widgets/widgetHost"
 import { canvasEntries } from "@/features/session/model/canvas/canvasEntries"
+import { saveWaitingDrafts } from "@/features/session/model/canvas/waitingDrafts"
 import { creatureNameFor, tabKeyFor } from "@/features/session/model/creatureKeys"
 import { createPageErrors } from "@/features/canvas/store/pageErrors"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
@@ -138,6 +139,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     canRestore,
     errorsOf,
     tabOf,
+    awayFrom: (pearl) => ctx.chat.machineAwayAt?.(tabOf(pearl.creature)) || "",
   }
   provide(KEY, canvas)
   provideCodePin(keepBlock)
@@ -151,6 +153,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     show,
     open: (creature, pearlId, versionId) => show(pearlKey(creature, pearlId), versionId),
   })
+  saveWaitingDrafts(ctx, pearls, { tabOf, canSave: canRestore })
   openWhenFirst(ctx, canvas, loadPearls(ctx, pearls, tabOf), phone)
   showWanted(ctx, canvas)
   followDrafts(canvas, drafts, ctx.chat)
@@ -185,7 +188,9 @@ function loadPearls(ctx, pearls, tabOf) {
 
   function stamp({ name, id }) {
     const revision = ctx.chat.pearlRevisionByTab?.[tabOf(name)] || 0
-    return JSON.stringify([ctx.sessionId.value, id, revision])
+    // A machine that was away may bring pearls along.
+    const away = ctx.chat.machineAwayAt?.(tabOf(name)) || ""
+    return JSON.stringify([ctx.sessionId.value, id, revision, away])
   }
 
   function browsed(name) {

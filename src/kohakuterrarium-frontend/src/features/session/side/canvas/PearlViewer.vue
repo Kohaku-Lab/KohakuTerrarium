@@ -90,7 +90,7 @@ function release(value) {
 }
 
 watch(
-  () => [props.version.version_id, props.compare ? props.pearl.latest.version_id : ""],
+  () => [props.version.version_id, props.compare ? props.pearl.latest.version_id : "", !!error.value && canvas.awayFrom(props.pearl)],
   async ([, against]) => {
     const mine = ++request
     const { version } = props
@@ -102,7 +102,8 @@ watch(
       shown.value = next
       error.value = ""
     } catch (err) {
-      if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
+      const machine = canvas.awayFrom(props.pearl)
+      if (mine === request) error.value = machine ? t("machine.away", { machine }) : err?.response?.data?.detail || err?.message || String(err)
     }
   },
   { immediate: true },

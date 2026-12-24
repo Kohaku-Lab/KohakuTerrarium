@@ -11,7 +11,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.json_response import json_response
-from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    place_to_read,
+    resolve_creature_id,
+)
 from kohakuterrarium.api.schemas import (
     AgentChat,
     BranchMutationResponse,
@@ -30,7 +33,6 @@ from kohakuterrarium.session.history.paging import (
     require_bounded_history_page,
 )
 from kohakuterrarium.session.history.raw import UserMessageSelector
-from kohakuterrarium.studio.persistence.kept_copy import KeptCopy, kept_copy
 from kohakuterrarium.studio.persistence.live import files_node
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.logging import get_logger
@@ -323,19 +325,6 @@ async def creature_history(
     return await json_response(page)
 
 
-async def _place_to_read(
-    service: TerrariumService, session_id: str, name: str
-) -> tuple[str, KeptCopy | None]:
-    """The id of a creature, and this server's copy of it while its machine is away."""
-    try:
-        return await resolve_creature_id(service, name, session_id), None
-    except HTTPException:
-        copy = await kept_copy(service, session_id, name)
-        if copy is None:
-            raise
-        return copy.creature_id, copy
-
-
 async def _paged_history(
     service: TerrariumService,
     session_id: str,
@@ -385,7 +374,7 @@ async def _paged_history(
         **options,
     }
     try:
-        cid, copy = await _place_to_read(service, session_id, creature_id)
+        cid, copy = await place_to_read(service, session_id, creature_id)
         if copy is not None:
             return await copy.page(**wanted)
         return await service.chat_history_page(cid, **wanted)
@@ -416,7 +405,7 @@ async def creature_history_detail(
             )
         else:
             record = {"stream": stream, "ref": ref, "history_id": history_id}
-            cid, copy = await _place_to_read(service, session_id, creature_id)
+            cid, copy = await place_to_read(service, session_id, creature_id)
             if copy is not None:
                 detail = await copy.detail(**record)
             else:
@@ -443,7 +432,7 @@ async def creature_event(
     calls this to load the full ``output``/``result`` of one event.
     """
     try:
-        cid, copy = await _place_to_read(service, session_id, creature_id)
+        cid, copy = await place_to_read(service, session_id, creature_id)
         if copy is not None:
             return await json_response(await copy.event(event_id))
         event = await service.node_call(

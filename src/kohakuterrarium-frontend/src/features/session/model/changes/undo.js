@@ -3,7 +3,7 @@
  * or making them again. One for a session (`ctx.undo`); the server keeps the list.
  */
 
-import { reactive, ref } from "vue"
+import { reactive, ref, watch } from "vue"
 
 import { madeText, placeKey, placesOf } from "@/features/chat/tools/change/changeHunks"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
@@ -15,6 +15,8 @@ const sameFile = (one, other) => pathKey(fullPath("", one)) === pathKey(fullPath
 export function createUndo({ instance, chat, sessionId }) {
   const undone = reactive({})
   const asked = new Set()
+  // Creatures that did not answer, as while their machine is away.
+  const missed = new Set()
   // Counts what was taken back or made again here.
   const times = ref(0)
 
@@ -35,8 +37,17 @@ export function createUndo({ instance, chat, sessionId }) {
       if (sessionId.value === session) undone[creature] = { ...asSet(keys), ...undone[creature] }
     } catch {
       asked.delete(key)
+      missed.add(creature)
     }
   }
+  watch(
+    () => [chat.awayMachine, chat.awayByTab],
+    () => {
+      const again = [...missed]
+      missed.clear()
+      again.forEach(follow)
+    },
+  )
   const asSet = (keys) => Object.fromEntries(keys.map((key) => [key, true]))
 
   const isUndone = (creature, change, n) => !!undone[creature]?.[placeKey(change, n)]
