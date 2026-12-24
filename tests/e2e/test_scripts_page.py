@@ -239,7 +239,7 @@ def test_what_a_script_meets(kt, tmp_path):
                 folder.chmod(0o755)
 
 
-@pytest.mark.parametrize("sign", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+@pytest.mark.parametrize("sign", ["SIGINT", "SIGTERM", "SIGHUP"])
 def test_a_run_that_is_stopped_ends_what_it_began(kt, sign):
     def building() -> list[psutil.Process]:
         found = []
@@ -262,14 +262,14 @@ def test_a_run_that_is_stopped_ends_what_it_began(kt, sign):
     ) as process:
         try:
             wait_until_sync(building, what="the command of the creature", timeout=60)
-            process.send_signal(sign)
+            process.send_signal(getattr(signal, sign))
             out, err = process.communicate(timeout=30)
         finally:
             process.kill()
             left = building()
             for one in left:
                 one.kill()
-    assert (process.returncode, out, left) == (128 + sign, "", []), err
+    assert (process.returncode, out, left) == (128 + getattr(signal, sign), "", []), err
     done = _sh(kt, "kt", "resume", str(session), "--task", "Hi")
     assert (done.returncode, done.stdout) == (0, "Yes.\n"), done.stderr
 
