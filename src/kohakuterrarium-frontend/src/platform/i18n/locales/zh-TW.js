@@ -215,7 +215,7 @@ export default {
   "settings.desc.desktop": "桌面應用程式的視窗、啟動、快速鍵與終端機整合。",
   "settings.desc.providers": "API 金鑰、訂閱登入與自訂供應商。",
   "settings.desc.models": "生物使用的模型，以及其他可以選擇的模型。",
-  "settings.desc.mcp": "生物可呼叫的 MCP 伺服器。",
+  "settings.desc.mcp": "生物可呼叫的 MCP 伺服器。正在執行的生物保持啟動時的伺服器。",
   "settings.desc.runtime": "工作階段摘要方式，以及生物可持有的驅動。",
   "settings.desc.account": "你的帳戶與供應商用量。",
   "settings.desc.sites": "其他電腦，上面的生物和這裡的一起工作。",

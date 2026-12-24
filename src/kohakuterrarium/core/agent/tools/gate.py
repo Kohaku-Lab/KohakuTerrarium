@@ -39,6 +39,13 @@ def one_prompt_refresh(agent: Any) -> Iterator[None]:
             apply()
 
 
+def prompt_is_stale(agent: Any) -> None:
+    """Have ``agent``'s system prompt rebuilt before its next model request."""
+    if callable(getattr(agent, "apply_pending_prompt_refresh", None)):
+        agent._prompt_refresh_pending = True
+        agent._prompt_tool_key = None
+
+
 class AgentToolGateMixin:
     """Renderer-driven prompt refresh for ``Agent``."""
 
