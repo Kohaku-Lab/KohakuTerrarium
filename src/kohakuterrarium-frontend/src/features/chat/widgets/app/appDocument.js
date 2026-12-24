@@ -9,6 +9,7 @@
 
 import { fitPage } from "./page/fitPage.js"
 import { fitWords } from "./page/fitWords.js"
+import { withGems } from "./page/gems/gems.js"
 import { restPage } from "./page/restPage.js"
 import { placePointer } from "./placePointer.js"
 
@@ -68,6 +69,12 @@ export const THEME_TOKENS = Object.freeze({
   "--kt-border": "--color-border",
   "--kt-accent": "--kg-solid-iolite",
   "--kt-accent-text": "--kg-mark-iolite",
+  "--kt-done": "--kg-mark-sage",
+  "--kt-done-text": "--kg-ink-sage",
+  "--kt-waiting": "--kg-mark-amber",
+  "--kt-waiting-text": "--kg-ink-amber",
+  "--kt-failed": "--kg-mark-coral",
+  "--kt-failed-text": "--kg-ink-coral",
   "--kt-font": "--font-sans",
   "--kt-mono": "--font-mono",
 })
@@ -80,6 +87,12 @@ const THEME_FALLBACK = Object.freeze({
   "--kt-border": "#e2dcd6",
   "--kt-accent": "#5a4fcf",
   "--kt-accent-text": "#5a4fcf",
+  "--kt-done": "#5a9e6f",
+  "--kt-done-text": "#3a6b48",
+  "--kt-waiting": "#d4920a",
+  "--kt-waiting-text": "#7c5300",
+  "--kt-failed": "#d46b6b",
+  "--kt-failed-text": "#a94646",
   "--kt-font": "system-ui, sans-serif",
   "--kt-mono": "ui-monospace, monospace",
 })
@@ -98,8 +111,9 @@ const THEME_SYNONYMS = [
 
 /** The words of the theme on a light and on a dark ground, whichever theme is on. */
 const WORDS = {
-  dark: "--kt-fg:#2e2a26;--kt-muted:#5a534c;--kt-accent-text:#5a4fcf",
-  light: "--kt-fg:#e8e0d8;--kt-muted:#a8a29a;--kt-accent-text:#c5bcf5",
+  dark: "--kt-fg:#2e2a26;--kt-muted:#5a534c;--kt-accent-text:#5a4fcf;--kt-done-text:#3a6b48;--kt-waiting-text:#7c5300;--kt-failed-text:#a94646",
+  light:
+    "--kt-fg:#e8e0d8;--kt-muted:#a8a29a;--kt-accent-text:#c5bcf5;--kt-done-text:#a8d5b5;--kt-waiting-text:#f0cf8c;--kt-failed-text:#eba9a9",
 }
 const WORDS_ON = Object.fromEntries(
   Object.entries(WORDS).map(([which, vars]) => [which, `${vars};${THEME_SYNONYMS}`]),
@@ -222,7 +236,7 @@ export function buildSrcdoc({
       : []),
   ]
   const linesBefore = head(0).join("").split("\n").length - 1
-  return head(linesBefore).join("") + String(html ?? "")
+  return head(linesBefore).join("") + withGems(String(html ?? ""))
 }
 
 /**
@@ -298,6 +312,6 @@ export function buildPageFile({ html, hosts, init, title }) {
     `<script>${fileHostScript(init)}</script>`,
     `<script>${bootstrapScript(init)}</script>`,
     `<script>${fitScript()}</script>`,
-    source,
+    withGems(source),
   ].join("\n")
 }

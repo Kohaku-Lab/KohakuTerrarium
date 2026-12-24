@@ -11,6 +11,8 @@ from kohakuterrarium.modules.output.widgets.page_notice import PAGE_ERROR
 from kohakuterrarium.session.pearls.texts import text_digest
 
 RENDERER = "kt.app"
+# The style sheet that the frame itself puts into a page, by the names it answers to.
+OWN_LOOK = ("kohaku-gems", "kohaku-gems.css")
 # Attributes that load something, by tag.
 _LOADS = {
     **dict.fromkeys(("img", "script", "video", "audio", "source"), "src"),
@@ -117,7 +119,7 @@ class _Parts(HTMLParser):
         if found := _HOST.match(name):
             if "preconnect" not in (given.get("rel") or ""):
                 self.hosts[found[1].lower()] = None
-        elif name and not _ELSEWHERE.match(name):
+        elif name and not _ELSEWHERE.match(name) and name.lower() not in OWN_LOOK:
             (self.pictures if tag == "img" else self.files)[name[:80]] = None
 
     def handle_endtag(self, tag: str) -> None:

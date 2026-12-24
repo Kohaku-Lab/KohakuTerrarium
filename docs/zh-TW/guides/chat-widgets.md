@@ -214,7 +214,12 @@ plugins:
 | `kt.on("theme" \| "data" \| "state", fn)` | 由宿主推送的變化 |
 
 應用的樣式請用介面的變數：`--kt-bg`、`--kt-fg`、`--kt-muted`、`--kt-card`、`--kt-border`、`--kt-accent`（配白字的按鈕）、
-`--kt-accent-text`（強調色的文字）、`--kt-font`、`--kt-mono`。
+`--kt-accent-text`（強調色的文字）、`--kt-font`、`--kt-mono`。狀態用 `--kt-done`（完成）、`--kt-waiting`（等待）和
+`--kt-failed`（失敗），畫圓點、長條或線；寫字時用同樣的名稱加上 `-text`。
+
+`<link rel="stylesheet" href="kohaku-gems">` 讓頁面用 KT 的外觀：按鈕、欄位、卡片、清單、表格和圖示都是 `kg-` 開頭的 class。
+頁面不需要連網，會跟著深色和淺色主題；下載的頁面會把它一起帶走（約 60 KB），頁面自己的樣式優先。你沒有指定外觀時生物會用它，
+各個元件的寫法用 `info` 讀 `canvas:gems`。
 核取方塊、輸入欄與捲軸會配合頁面自己畫的底色：淺色底就用淺色，深色主題下也一樣。頁面自己設定 `color-scheme` 時由頁面決定。
 
 一個頁面放多少才夠、該長什麼樣子，寫在給生物看的 `canvas` 說明裡（對 `canvas` 使用 `info`）：每個頁面、表格和圖表各回答一個問題，

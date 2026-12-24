@@ -261,7 +261,15 @@ A page is one HTML document. Inside it, `window.kt` gives:
 
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent` (a button with white words),
-`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`.
+`--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`. A state has
+`--kt-done`, `--kt-waiting` and `--kt-failed` for a dot, a bar or a line, and the same
+names with `-text` for words.
+
+`<link rel="stylesheet" href="kohaku-gems">` gives a page the look of KT: buttons, fields,
+cards, lists, tables and icons as `kg-` classes. The page needs no network for it, it follows
+light and dark, a downloaded page brings it along (about 60 KB), and the page's own styles
+win. The creature takes it when you named no look, and reads the pieces with `info` on
+`canvas:gems`.
 Check boxes, fields and scroll bars follow the ground the page paints: light on a
 light one, also in the dark theme. A page that sets `color-scheme` decides itself.
 

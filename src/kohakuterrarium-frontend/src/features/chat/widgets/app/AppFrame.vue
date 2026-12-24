@@ -62,6 +62,7 @@ import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
 
 import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
 import { SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
+import { gemsReady } from "./page/gems/gems.js"
 import { usePageHostsStore } from "./page/pageHosts.js"
 import { createPagePictures } from "./page/pagePictures.js"
 
@@ -243,16 +244,23 @@ function askForPlace() {
 }
 watch(() => props.pointing, askForPlace)
 
+async function dressAndShow(html) {
+  try {
+    await gemsReady(html)
+  } catch (err) {
+    showFailure({ message: err?.message || String(err), line: 0 })
+  }
+  setDocument(html)
+}
+
 async function loadDocument() {
   loadError.value = ""
   await pageHosts.ready()
   if (typeof props.html === "string") {
-    setDocument(props.html)
-    return
+    return dressAndShow(props.html)
   }
   if (typeof spec.value.html === "string") {
-    setDocument(spec.value.html)
-    return
+    return dressAndShow(spec.value.html)
   }
   const url = spec.value.document_url
   if (typeof url !== "string" || !url.startsWith("/api/sessions/")) {
@@ -261,7 +269,7 @@ async function loadDocument() {
   }
   try {
     const resp = await api.get(url.slice(4), { responseType: "text", transformResponse: (r) => r })
-    setDocument(String(resp.data ?? ""))
+    await dressAndShow(String(resp.data ?? ""))
   } catch (err) {
     loadError.value = err?.message || String(err)
   }

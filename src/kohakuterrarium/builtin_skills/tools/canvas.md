@@ -78,17 +78,18 @@ to do now; for a game the board, the score and the start.
 
 ### How a page looks
 
+- What the user asked for wins. When they named no look, take KT's:
+  `<link rel="stylesheet" href="kohaku-gems">`; its pieces are in `info` on
+  `canvas:gems`. A game or an invitation may have a character of its own.
 - The heading names the thing ("Book a table"). No slogan, small capitals, 01/02
   before headings, dots between facts, arrows or emoji as icons.
-- Grounds and words come from the theme variables, without gradient or glow. A
-  colour says something: `--kt-accent` is what one presses or has chosen. A state
-  has its word too.
+- No gradient or glow. A colour says something: the accent is what one presses or
+  has chosen, and a state has its word too. A ground of your own has words of your own.
 - One filled button for each decision. Corners: 8px for what one presses, 12px for a
   card, no pills for choices. A card is for a thing that could stand elsewhere, and
   has no coloured bar.
 - 16px to read, 14px to work with, never under 12px, in `--kt-font`. Numbers of a
   column end at the right, with `tabular-nums`. A finger needs 44px.
-- Words begin at few left edges; gaps inside a thing are smaller than around it.
 - Do it and offer undo; ask only before what cannot be brought back.
 - Empty, loading and failed have their words.
 
@@ -105,7 +106,8 @@ to do now; for a game the board, the score and the start.
 
 Theme variables: `--kt-bg`, `--kt-fg`, `--kt-muted`, `--kt-accent` (a button
 with white words), `--kt-accent-text` (words in the accent colour),
-`--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`.
+`--kt-border`, `--kt-card`, `--kt-font`, `--kt-mono`; `--kt-done`, `--kt-waiting`,
+`--kt-failed` for a dot, bar or line, with `-text` behind the name for words.
 
 Messages from a page reach you as `widget_event` input marked untrusted when no
 call is waiting for them.

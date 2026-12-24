@@ -7,6 +7,7 @@ attached client renders ``kt.app``.
 
 from typing import Any
 
+from kohakuterrarium.builtins.plugins.apps.gems import GEMS_DOC, GEMS_TOPIC
 from kohakuterrarium.builtins.tools.canvas.page import RENDERER
 from kohakuterrarium.builtins.tools.canvas.tool import CanvasTool
 from kohakuterrarium.core.tools.gate import router_renderers, visible_tool_names
@@ -33,6 +34,7 @@ class AppsPlugin(BasePlugin):
     description = "Canvas: pages, documents, code and images beside the chat."
     priority = 50
     prompt_renderers = frozenset({"kt.ui", RENDERER})
+    doc_prefix = "canvas"
 
     def __init__(
         self,
@@ -61,6 +63,12 @@ class AppsPlugin(BasePlugin):
 
     def contribute_tools(self) -> list[BaseTool]:
         return [self.tool]
+
+    def doc_topics(self, context: PluginContext | None) -> list[str]:
+        return [GEMS_TOPIC]
+
+    def doc_topic(self, topic: str, context: PluginContext | None) -> str | None:
+        return GEMS_DOC if topic == GEMS_TOPIC else None
 
     def presentation_contribution(self, context: PluginContext) -> str | None:
         agent = context.host_agent

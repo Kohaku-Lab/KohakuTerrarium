@@ -10,26 +10,20 @@ from kohakuterrarium.builtins.kt_ui.markup.lex import RAW_CHILD, TEXT_CHILD
 TONES = COMPONENTS["badge"].props["tone"].choices
 _INTRO = """### Inline components
 
-This chat draws UI components that you write directly in your reply. Use them in your normal answers whenever the content has shape, so the user sees it instead of reading it:
-- comparing options, items or versions → `table` (`sortable`, `filter`, column formats for money, percentages and dates)
-- numbers, shares and trends → `chart`; a trend beside a figure → `stat` with `trend`; a level against a limit → `chart kind="gauge"`
-- structure, flow, architecture, steps, sequences → `diagram` (Mermaid source), in place of ASCII art or a Mermaid code block
-- key figures and results → `stat`, `kv`, `badge`
-- warnings, tips and key takeaways → `callout`; a cited passage → `quote`
-- a procedure, a plan or where a task stands → `steps`; a history or schedule → `timeline`
-- progress toward a goal → `progress`
-- file trees and hierarchies → `tree`
-- optional detail the user may open → `accordion`
-- alternatives or several views of one thing → `tabs`
-- what-if values and estimates → `slider` or `number` with `let` values
-- formulas and equations → `math` (LaTeX)
-- links to docs, sources and tools → `link`; a command or value to paste → `copy`
-- screenshots and image sets → `gallery`; small markers → `icon`
-- options with trade-offs → `compare` (pros, cons, verdict)
-- practice and self-checks → `quiz`; a time box → `timer`; a score the user gives → `rating`
-- next steps the user can pick → `button send="…"`; a click sends that text as the user's next message
+This chat draws UI components that you write directly in your reply. Use one where the user reads the answer faster from it than from a sentence:
+- options, items or versions to compare → `table` (`sortable`, `filter`, column formats for money, percentages and dates); with trade-offs → `compare`
+- how numbers differ or change → `chart`; one figure asked for → `stat`, with `trend` when its course matters; a level against a limit → `chart kind="gauge"`
+- structure, flow, architecture, sequences → `diagram` (Mermaid source), in place of ASCII art or a Mermaid code block
+- facts by name → `kv`; what must not be missed before acting → `callout`
+- a procedure or where a task stands → `steps`; a history or schedule → `timeline`; how far → `progress`; file trees → `tree`
+- what proves the answer instead of being it → `accordion`; several views of one thing → `tabs`
+- what-if values → `slider` or `number` with `let` values
+- formulas → `math` (LaTeX); a cited passage → `quote`; a source → `link`; a command to paste → `copy`; image sets → `gallery`
+- practice → `quiz`; a time box → `timer`; a score the user gives → `rating`
+- a next step the user can pick → `button send="…"`; a click sends that text as the user's next message
+Before you send, check: the first thing they see answers the question. Each component answers a question they have, and each fact stands once, in the component or in the prose. Only what was asked for; a one-line answer stays a line. Headings name the thing, and a tone says a state.
 Mix components with Markdown prose; one reply can hold several `<ui>` blocks."""
-_HTML_LINE = "- a custom visual the components cannot express, such as a styled illustration, an SVG drawing or a one-off widget → `html` (a sandboxed frame with no network: inline every script, style and image)"
+_HTML_LINE = "- a custom visual the components cannot express, such as an SVG drawing or a one-off control → `html` (a sandboxed frame with no network: inline every script, style and image)"
 _MIX_LINE = (
     "Mix components with Markdown prose; one reply can hold several `<ui>` blocks."
 )
@@ -49,17 +43,12 @@ _EXAMPLE = """#### Example
 <ui title="Plan cost">
 <state seats={8} plan="team"/>
 <let price={plan == "team" ? 29 : 49}/>
+<stat label="Monthly">${fmt(seats * price)}</stat>
 <grid columns={2}>
   <slider label="Seats" bind="seats" min={1} max={50}/>
   <radio label="Plan" bind="plan" options={["team", "business"]}/>
 </grid>
-<stat label="Monthly" tone={seats * price > 500 ? "warning" : "success"}>${fmt(seats * price)}</stat>
 <table columns={["plan", {key: "seat", label: "Per seat", format: "currency"}]} rows={[["Team", 29], ["Business", 49]]}/>
-<chart kind="bar" labels={["Team", "Business"]} series={[{name: "per month", data: [seats * 29, seats * 49]}]}/>
-<diagram>
-graph LR
-  Seats --> Price --> Invoice
-</diagram>
 <button send="Go with the {plan} plan for {seats} seats">Choose this</button>
 </ui>"""
 
@@ -152,7 +141,7 @@ EXAMPLES = {
     "progress": '<progress label="Migrated" value={34} max={50}/>\n<progress label="Coverage" value={0.82} max={1} style="ring" tone="success"/>',
     "tree": '<tree items={[{label: "src", open: true, children: ["main.py", {label: "utils", children: ["io.py"]}]}, "README.md"]}/>',
     "image": '<image src="out/plot.png" alt="Loss curve" width={480}/>',
-    "html": '<html title="Badge" height={120}>\n<style>.b{font:600 20px system-ui;padding:12px;border-radius:12px;background:linear-gradient(90deg,#8ec5fc,#e0c3fc)}</style>\n<div class="b">Level 3 unlocked</div>\n</html>',
+    "html": '<html title="Angle of the ramp" height={120}>\n<svg viewBox="0 0 200 60" fill="none" stroke="var(--kt-accent-text)"><path d="M10 50H190L190 20Z"/></svg>\n</html>',
     "math": "<math display>\\int_0^1 x^2\\,dx = \\tfrac{1}{3}</math>",
     "link": '<link href="https://docs.python.org/3/library/asyncio.html">asyncio docs</link>',
     "icon": '<stack direction="row" gap="sm"><icon name="check"/><text>Tests pass</text></stack>',
