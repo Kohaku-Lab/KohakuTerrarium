@@ -644,6 +644,12 @@ WORDS = {
     "/computer [list] shows the desktops that are kept, /computer reset starts this creature's desktop over, /computer delete <id> removes one": (
         "/computer [list] zeigt die behaltenen Desktops, /computer reset beginnt den Desktop dieser Kreatur neu, /computer delete <id> entfernt einen"
     ),
+    (
+        "This desktop is yours and is not started over; sign it out in "
+        "Settings > Computer and browser."
+    ): (
+        "Dieser Desktop gehört dir und beginnt nicht von vorn; melde ihn in den Einstellungen unter „Computer und Browser“ ab."
+    ),
     "The next use starts a new desktop.": (
         "Beim nächsten Mal beginnt ein neuer Desktop."
     ),
