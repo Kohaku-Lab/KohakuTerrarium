@@ -1,9 +1,9 @@
-/** What the server knows of the outside agent `guestId` of a session, read again while shown. */
+/** What the server knows of the outside agent `guestId` of a session, followed while shown. */
 
 import { onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { guestsAPI } from "@/features/guests/guestsApi"
-import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
+import { createChangePoller, guestsKind } from "@/platform/ws/serverChanges/poller"
 
 const LOOK_MS = 5000
 
@@ -13,15 +13,17 @@ export function useGuest(sessionId, guestId) {
 
   async function look() {
     const id = guestId()
-    if (!id) return
+    if (!id) return undefined
     const { guests } = await guestsAPI.list(sessionId()).catch(() => ({ guests: null }))
     if (guests && id === guestId())
       row.value = guests.find((guest) => guest.guest_id === id) || null
+    return Boolean(guests)
   }
 
-  const timer = createVisibilityInterval(look, LOOK_MS, { immediate: true })
-  onMounted(timer.start)
-  onBeforeUnmount(() => timer.stop())
+  const kind = () => (guestId() ? guestsKind(sessionId()) : "")
+  const poller = createChangePoller(kind, look, LOOK_MS, { immediate: true })
+  onMounted(poller.start)
+  onBeforeUnmount(() => poller.stop())
   watch(guestId, () => {
     row.value = null
     look()

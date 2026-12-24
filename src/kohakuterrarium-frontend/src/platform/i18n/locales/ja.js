@@ -96,6 +96,7 @@ export default {
   "sessions.resumeFailed": "再開に失敗しました: {message}",
   "sessions.deleteConfirm": "セッション「{name}」を削除しますか？",
   "sessions.deleted": "セッションを削除しました",
+  "sessions.deletedNamed": "セッション「{name}」は削除されました",
   "sessions.deleteFailed": "削除に失敗しました: {message}",
   "sessions.buildEmbeddings": "埋め込みを構築",
   "sessions.rebuildEmbeddings": "埋め込みを再構築",
@@ -1699,6 +1700,5 @@ export default {
   "studioApp.nav.creatures": "クリーチャー",
   "studioApp.nav.modules": "モジュール",
   "studioApp.nav.noCreatures": "クリーチャーはまだありません。",
-  "studioApp.nav.noModules": "モジュールはまだありません。",
   "studioApp.nav.terrariums": "テラリウム",
 }

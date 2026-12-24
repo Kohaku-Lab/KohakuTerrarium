@@ -28,6 +28,7 @@ from kohakuterrarium.session.search.navigation import (
 )
 from kohakuterrarium.session.search.query import match_position
 from kohakuterrarium.session.search.results import HistoryFilter, SearchResult
+from kohakuterrarium.utils.limits import keeping_limits
 
 # Shown of one hit: a message or a full tool output, and the part of a tool
 # output around the match.
@@ -155,7 +156,9 @@ class SearchHistoryTool(BaseTool):
             store = context.agent.session_store
             config = (
                 await store.run(
-                    session_embedding, store, getattr(context.agent, "config", None)
+                    keeping_limits(session_embedding),
+                    store,
+                    getattr(context.agent, "config", None),
                 )
                 if mode != "fts"
                 else None

@@ -106,6 +106,35 @@ def _older_files_of(meta: dict[str, Any]) -> dict[str, list]:
     return {name: record.get("mark") or [] for name, record in records.items()}
 
 
+# What a list tells of a session besides when it was used last and what was answered.
+SHOWN_FIELDS = (
+    "name",
+    "preview",
+    "config_path",
+    "agents",
+    "creatures",
+    "pwd",
+    "status",
+    "node_id",
+    "terrarium_name",
+    "conversation_open",
+    "has_vector_index",
+    "forked_children",
+    "kept_from",
+    "merged_into",
+    "team",
+    "title",
+    "summary",
+    "last_user",
+    "last_turn_failed",
+    "pwd_change_pending",
+    "started_by",
+    "questions",
+    "workers",
+    "damage",
+)
+
+
 @dataclass
 class SessionIndexEntry:
     """One row of the session-listing sidecar."""

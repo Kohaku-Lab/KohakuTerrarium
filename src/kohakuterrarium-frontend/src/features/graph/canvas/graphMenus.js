@@ -37,6 +37,8 @@ function creatureItems(c, t) {
     { id: "new-creature-wired", label: t("graph.menu.newCreatureWired"), icon: "i-carbon-bot" },
     { id: "focus", label: t("graph.menu.focus"), icon: "i-carbon-center-circle" },
   )
+  if (!c.guest && !c.notBack)
+    items.push({ id: "make-creature", label: t("shell.leave.creature"), icon: "i-carbon-bee" })
   if (!c.notBack)
     items.push(divider("d3"), {
       id: "remove",
@@ -89,6 +91,7 @@ function sessionItems(t) {
   return [
     { id: "open-tab", label: t("graph.action.openTab"), icon: "i-carbon-launch" },
     { id: "inspect", label: t("graph.action.inspect"), icon: "i-carbon-search-locate" },
+    { id: "save-team", label: t("shell.leave.team"), icon: "i-carbon-network-4" },
     divider("session"),
     {
       id: "stop-session",

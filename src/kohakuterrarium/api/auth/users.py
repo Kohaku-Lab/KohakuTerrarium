@@ -133,6 +133,11 @@ def get_user_by_username(conn: sqlite3.Connection, username: str) -> User | None
     return user_from_row(row)
 
 
+def _somebodys_hash(conn: sqlite3.Connection) -> str:
+    row = conn.execute("SELECT password_hash FROM users ORDER BY id LIMIT 1").fetchone()
+    return str(row["password_hash"]) if row else ""
+
+
 def verify_user_password(
     conn: sqlite3.Connection, username: str, password: str
 ) -> User | None:
@@ -147,6 +152,8 @@ def verify_user_password(
         ((username or "").strip(),),
     ).fetchone()
     if row is None:
+        # As much work as for a known name, so that the time does not tell names.
+        verify_password(password, _somebodys_hash(conn))
         return None
     if not verify_password(password, str(row["password_hash"])):
         return None
