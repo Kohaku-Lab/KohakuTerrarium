@@ -700,7 +700,7 @@ class LocalTerrariumService(
             is_privileged=is_privileged,
             parent_creature_id=parent_creature_id,
             name=name,
-            io="none",
+            io="hosted",
         )
         if enroll:
             await self._engine.enroll_members(creature.graph_id)

@@ -1451,7 +1451,7 @@ export default {
   "software.status.current": "最新の状態です",
   "software.status.available": "バージョン {version} があります",
   "software.status.unmanaged":
-    "このインストールはランチャーの管理外です。パッケージマネージャーか kt self-update で更新してください。",
+    "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
   "software.status.unknown": "まだ確認していません",
   "software.status.checked": "{time} に確認",
   "software.action.check": "更新を確認",

@@ -76,8 +76,7 @@ Studio 做的。
 (session)**。這個工作階段 handle 帶著：
 
 - `session_id`：圖的 id；
-- `kind`：單生物圖是 `"creature"`，從配方啟動的多生物圖是
-  `"terrarium"`；
+- `name`：列表裡顯示的名字；`has_root`：是否有一隻生物是團隊的 root；
 - 生物摘要，給 UI 分頁和生物層級操作用；
 - Studio 在意的 metadata，例如 config path、工作目錄、建立時間。
 

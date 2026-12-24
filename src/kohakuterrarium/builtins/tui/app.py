@@ -3,12 +3,13 @@
 import asyncio
 from typing import Any
 
+from textual import events
 from textual.app import App, ComposeResult, SystemCommand
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.timer import Timer
-from textual.widgets import Footer, Header, Static, TabbedContent, TabPane
+from textual.widgets import Footer, Header, Static, Tab, TabbedContent, TabPane
 
 from kohakuterrarium.builtins.tui._safe_text import plain
 from kohakuterrarium.builtins.tui.widgets import (
@@ -168,6 +169,12 @@ class AgentTUI(App):
         self.query_one("#input-box", ChatInput).focus()
         self._mounted_event.set()
 
+    def on_click(self, event: events.Click) -> None:
+        """After a click on a tab the input box takes what is typed."""
+        if isinstance(event.widget, Tab):
+            chat_input = self.query_one("#input-box", ChatInput)
+            self.call_after_refresh(chat_input.focus)
+
     def on_chat_input_submitted(self, event: ChatInput.Submitted) -> None:
         text = event.value.strip()
         if not text:
@@ -186,7 +193,8 @@ class AgentTUI(App):
                 logger.warning(
                     "Failed to mount queued widget", error=str(e), exc_info=True
                 )
-        else:
+        elif not self.get_active_tab_name().startswith("#"):
+            # A channel tab shows the message when the channel carries it.
             chat = self._get_active_chat()
             if chat:
                 chat.mount(UserMessage(text))

@@ -54,19 +54,12 @@ def ktui_unavailable() -> str | None:
     return None
 
 
-def resume_command(io_mode: str | None) -> str:
-    """The command that resumes a session in the surface it ran in (ktui: ``kt-ui``)."""
-    return "kt-ui resume" if io_mode == "ktui" else "kt resume"
-
-
 # A title that every shell takes between double quotes as it is written.
 _TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)""")
 _ONE_WORD = re.compile(r"[\w./\\:@~-]+")
 
 
-def resume_note(
-    io_mode: str | None, path: Path, root: Path, title: str = "", shown: str = ""
-) -> str:
+def resume_note(path: Path, root: Path, title: str = "", shown: str = "") -> str:
     """What is said about a saved session on the way out: what it is called and the
     command that resumes it, by title when it is in the session folder ``root``, else by
     path. ``shown`` is what the lists call a session without a title."""
@@ -80,7 +73,7 @@ def resume_note(
     kept = 'Session "{title}" saved. To resume:'
     called = title or (shown if len(shown) <= 60 else f"{shown[:59]}…")
     saved = say(kept, title=called) if called else say("Session saved. To resume:")
-    return f"{saved}\n  {resume_command(io_mode)} {session}"
+    return f"{saved}\n  kt resume {session}"
 
 
 # ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
@@ -142,7 +135,6 @@ def take_next_session() -> str | None:
 
 __all__ = [
     "RENDERER_ENV",
-    "resume_command",
     "resume_note",
     "ktui_unavailable",
     "request_creature",

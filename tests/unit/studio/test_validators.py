@@ -146,6 +146,7 @@ class TestWhatLoadingAccepts:
     @pytest.mark.parametrize(
         "extra",
         [
+            {"tools": ["bash", {"name": "read"}]},
             {"subagents": ["explore"]},
             {"subagents": [{"name": "explore", "tools": None, "can_modify": None}]},
             {"subagents": [{"name": "explore", "options": None, "model": None}]},
@@ -170,7 +171,6 @@ class TestWhatLoadingAccepts:
     @pytest.mark.parametrize(
         "extra",
         [
-            {"tools": ["bash"]},
             {"tools": None},
             {"subagents": None},
             {"subagents": [7]},

@@ -64,7 +64,7 @@ from kohakuterrarium.core.config.types import (
 )
 from kohakuterrarium.core.mcp_registry import load_global_mcp_servers
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.errors import MCPConfigError, MCPConnectionError
+from kohakuterrarium.errors import MCPConfigError, MCPConnectionError, MCPError
 from kohakuterrarium.mcp import oauth
 from kohakuterrarium.mcp.client import (
     MCPClientManager,
@@ -90,6 +90,8 @@ from tests.helpers.waiting import wait_until
 # ---------------------------------------------------------------------------
 
 _GREETER_SERVER = '''\
+import os
+
 from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP(
@@ -129,6 +131,8 @@ def card(name: str) -> str:
 @mcp.tool()
 def shout(text: str) -> str:
     """Return text uppercased."""
+    if text == "crash":
+        os._exit(3)
     return text.upper()
 
 
@@ -599,6 +603,17 @@ class TestMcpIntegration:
         err_result = await manager.call_tool("greeter", "explode", {"reason": "kaboom"})
         assert err_result.startswith("[MCP Error]")
         assert "boom: kaboom" in err_result
+
+        # A server that dies fails the call that was running, once; the next
+        # one, also a read of a resource, is answered by a new process.
+        for ask in (
+            lambda: manager.call_tool("greeter", "shout", {"text": "back"}),
+            lambda: manager.read_resource("greeter", "greeter://last"),
+        ):
+            with pytest.raises(MCPError, match="greeter ended during this call"):
+                await manager.call_tool("greeter", "shout", {"text": "crash"})
+            assert await ask() in ("BACK", "last greeted: nobody")
+            assert manager.servers["greeter"].status == "connected"
 
         # Unknown tool on a connected server is rejected before any I/O.
         with pytest.raises(ValueError, match="not found on server 'greeter'"):
@@ -1387,6 +1402,60 @@ class TestMcpIntegration:
             )
             assert (await late.run("again", timeout=60)).text == "with it"
             assert "Still connecting" not in told(late)
+
+            # One that ended starts again behind the calls: they wait for it, and to
+            # the creature it is no server that is still to come.
+            manager = late.agent._mcp_manager
+
+            async def crash():
+                gate.unlink()
+                with pytest.raises(MCPError, match="late ended during this call"):
+                    await manager.call_tool("late", "shout", {"text": "crash"})
+
+            async def starts_again(*asks):
+                calls = [asyncio.create_task(ask) for ask in asks]
+                await wait_until(
+                    lambda: manager.servers["late"].status == "restarting",
+                    what="the server to start again",
+                )
+                return calls
+
+            await crash()
+            first, *others = await starts_again(
+                manager.call_tool("late", "shout", {"text": "one"}),
+                manager.call_tool("late", "shout", {"text": "two"}),
+                manager.read_resource("late", "greeter://last"),
+            )
+            others.append(
+                asyncio.create_task(manager.call_tool("late", "shout", {"text": "3"}))
+            )
+            await engine.add_channel(late.graph_id, "news")
+            await wait_until(
+                lambda: "news" in late.agent.get_system_prompt(), what="a new prompt"
+            )
+            assert "- late —" in late.agent.get_system_prompt()
+            assert "Still connecting" not in late.agent.get_system_prompt()
+            gate.touch()
+            assert await asyncio.gather(first, *others) == [
+                "ONE",
+                "TWO",
+                "last greeted: nobody",
+                "3",
+            ]
+
+            # Somebody connects it by hand meanwhile: the call is told, not cancelled.
+            await crash()
+            (call_one,) = await starts_again(
+                manager.call_tool("late", "shout", {"text": "one"})
+            )
+            by_hand = asyncio.create_task(
+                manager.connect(manager.servers["late"].config)
+            )
+            with pytest.raises(MCPError, match="took the place"):
+                await call_one
+            gate.touch()
+            assert (await by_hand).status == "connected"
+            assert await manager.call_tool("late", "shout", {"text": "on"}) == "ON"
 
             own, gate = await add(engine, "own", ["mine"])
             own.agent.update_system_prompt("MY WHOLE PROMPT", replace=True)

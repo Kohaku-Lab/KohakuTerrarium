@@ -41,7 +41,10 @@ import asyncio
 from dataclasses import replace as _dc_replace
 from typing import Any
 
+from prompt_toolkit.document import Document
+from rich.console import Group
 from rich.markup import escape
+from rich.table import Table
 
 from kohakuterrarium.builtins.cli_rich.creature_status import (
     CreatureStatus,
@@ -68,6 +71,9 @@ _TOPOLOGY_COMMANDS = frozenset(
     {"stop", "start", "spawn", "jobs", "channels", "memory", "scratchpad", "pad"}
 )
 
+# From this width on the peeked creature stands beside the list, else below it.
+_TWO_PANES = 100
+
 logger = get_logger(__name__)
 
 
@@ -84,6 +90,8 @@ class AppMultiCreatureMixin:
         )
         # The focused creature reuses the widget already wired into the layout.
         self.live_region_widgets: dict[str, LiveRegion] = {}
+        # Whose draft the composer holds: the creature in view, or the peeked one.
+        self._composer_owner = focus_creature_id
         # Preserve replaced sinks so removal and teardown can restore them.
         self._managed_outputs: dict[str, Any] = {}
         self._creature_renderers: dict[str, RichCLIOutput] = {}
@@ -101,7 +109,7 @@ class AppMultiCreatureMixin:
         self.agent_overlay = AgentOverlay(
             get_statuses=self._collect_statuses,
             on_focus=lambda cid: self.set_focus(cid),
-            on_peek=lambda _cid: self._invalidate(),
+            on_peek=self._on_peek,
         )
         self.peek_panel = PeekPanel(
             get_state=lambda cid: self.live_regions.get(cid) if cid else None,
@@ -191,13 +199,15 @@ class AppMultiCreatureMixin:
                 return c
         return None
 
-    def focus_next(self) -> None:
+    def focus_next(self) -> bool:
+        """Show the next creature; false when there is only one."""
         if not self.multi_creature_enabled or self.focus_controller.count <= 1:
-            return
+            return False
         old = self.focus_controller.focus_id
         self._save_draft(old)
         new = self.focus_controller.next()
         self._on_focus_changed(old, new)
+        return True
 
     def focus_prev(self) -> None:
         if not self.multi_creature_enabled or self.focus_controller.count <= 1:
@@ -224,6 +234,26 @@ class AppMultiCreatureMixin:
         except Exception:
             pass
 
+    def _show_draft(self, creature_id: str) -> None:
+        """Put the draft of a creature into the composer, the cursor at its end."""
+        self._composer_owner = creature_id
+        text = self.draft_by_creature.get(creature_id, "")
+        self.composer.text_area.buffer.document = Document(text, len(text))
+
+    def _on_peek(self, creature_id: str | None) -> None:
+        """Hand the composer to the peeked creature, or back to the one in view."""
+        self._save_draft(self._composer_owner)
+        self._show_draft(creature_id or self.focus_controller.focus_id)
+        self._invalidate()
+
+    def peeked_creature_id(self) -> str | None:
+        """The creature that the open list looks into, if any."""
+        return self.agent_overlay.state.peek_id if self.agent_overlay else None
+
+    def is_writing_to_peeked(self) -> bool:
+        """Whether the composer holds words for the creature that is peeked at."""
+        return bool(self.peeked_creature_id() and self.composer.text_area.text)
+
     def _on_focus_changed(self, old_focus: str, new_focus: str) -> None:
         if old_focus == new_focus:
             return
@@ -240,20 +270,14 @@ class AppMultiCreatureMixin:
         state = self.live_regions.get(new_focus)
         if state is not None:
             state.reset_unread()
-        try:
-            self.composer.text_area.text = self.draft_by_creature.get(new_focus, "")
-        except Exception:
-            pass
+        self._show_draft(new_focus)
         try:
             self._wire_command_registry()
         except Exception:
             self.composer.set_command_context(agent=self.agent)
         # Scrollback is shared, so focus changes replay only the selected log.
+        self.committer.set_capture_target(new_focus)
         self.redraw_focused()
-        try:
-            self.committer.set_capture_target(new_focus)
-        except Exception:
-            pass
         self._invalidate()
 
     def _refresh_footer_from_focus(self) -> None:
@@ -411,6 +435,15 @@ class AppMultiCreatureMixin:
         renderable = self.agent_overlay.render()
         if renderable is None:
             return ""
+        peek = self.peek_panel.render(self.agent_overlay.state.peek_id)
+        if peek is not None and width >= _TWO_PANES:
+            panes = Table.grid(expand=True)
+            panes.add_column(ratio=1)
+            panes.add_column(ratio=1)
+            panes.add_row(renderable, peek)
+            renderable = panes
+        elif peek is not None:
+            renderable = Group(renderable, peek)
         with self._scroll_console.capture() as cap:
             self._scroll_console.print(renderable, end="", width=width)
         return cap.get()
@@ -462,20 +495,16 @@ class AppMultiCreatureMixin:
             self.committer.set_replay_mode(False)
 
     def commit_user_message_for(self, creature_id: str, text: str) -> None:
-        """Display a message and capture it under the recipient's log."""
-        prev: str | None = None
-        try:
-            prev = self.committer._capture_target
-            self.committer.set_capture_target(creature_id)
-        except Exception:
-            pass
+        """Show a message where it was typed; it stays only in the recipient's log."""
+        if creature_id == self.focus_controller.focus_id:
+            self._commit_user_message(text)
+            return
+        self.committer.remember(creature_id, "user_message", text)
+        self.committer.set_replay_mode(True)
         try:
             self._commit_user_message(text)
         finally:
-            try:
-                self.committer.set_capture_target(prev)
-            except Exception:
-                pass
+            self.committer.set_replay_mode(False)
 
     def commit_user_message_broadcast(self, text: str) -> None:
         """Display once + capture into every creature's bucket."""
@@ -489,12 +518,7 @@ class AppMultiCreatureMixin:
             cid = c.creature_id
             if cid == focused:
                 continue
-            try:
-                self.committer._captures.setdefault(cid, []).append(
-                    ("user_message", (text,))
-                )
-            except Exception:
-                pass
+            self.committer.remember(cid, "user_message", text)
 
     def mount_creature_sink(self, creature: Any) -> None:
         """Install a multiplexed sink while preserving the previous output."""
@@ -579,6 +603,9 @@ class AppMultiCreatureMixin:
         if not creature_id:
             return
         self.restore_creature_sink(creature_id)
+        if self.agent_overlay is not None:
+            if self.agent_overlay.state.peek_id == creature_id:
+                self.agent_overlay.close()
         was_focus = self.focus_controller.focus_id == creature_id
         old_focus = self.focus_controller.focus_id
         new_focus = self.focus_controller.remove(creature_id)

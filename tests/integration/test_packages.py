@@ -1424,6 +1424,95 @@ class TestPackagesIntegration:
             assert ("external-only" in hint) == (name == "reviewer")
         assert uninstall_package("example") is True
 
+    async def test_a_creature_names_what_a_package_ships(
+        self, packages_dir, bundle_root
+    ):
+        """One package ships a tool, an input, an output and a trigger; a creature
+        that only names them hears the input, calls the tool and writes the output."""
+        root = bundle_root / "kit"
+        _write(
+            root / "kohaku.yaml",
+            "name: kit\nversion: 1.0.0\n"
+            "tools: [{name: clock, module: kit_mod.all, class: Clock}]\n"
+            "io:\n  - {name: letters, module: kit_mod.all, class: Letters}\n"
+            "  - {name: wall, module: kit_mod.all, class: Wall}\n"
+            "triggers: [{name: knock, module: kit_mod.all, class: Knock}]\n",
+        )
+        _write(root / "kit_mod" / "__init__.py", "")
+        _write(
+            root / "kit_mod" / "all.py",
+            """
+import asyncio
+from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.modules.input.base import BaseInputModule
+from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
+from kohakuterrarium.modules.trigger.base import BaseTrigger
+
+WRITTEN = []
+
+class Clock(BaseTool):
+    tool_name = "clock"
+    description = "Tells the time."
+    execution_mode = ExecutionMode.DIRECT
+
+    async def _execute(self, args, **kwargs):
+        return ToolResult(output="noon")
+
+class Letters(BaseInputModule):
+    def __init__(self, box):
+        super().__init__()
+        self.box = [box]
+
+    async def get_input(self):
+        if self.box:
+            return create_user_input_event(self.box.pop(), source="letters")
+        self.exit_requested = True
+        return None
+
+class Wall(BaseOutputModule):
+    async def write(self, content):
+        WRITTEN.append(content)
+
+    async def write_stream(self, chunk):
+        WRITTEN.append(chunk)
+
+class Knock(BaseTrigger):
+    def __init__(self, prompt=None, times=0):
+        super().__init__(prompt=prompt)
+        self.times = times
+
+    async def wait_for_trigger(self):
+        WRITTEN.append(f"knock {self.times}")
+        await asyncio.Event().wait()
+""",
+        )
+        install_package(str(root))
+        creature = bundle_root / "reader"
+        _write(
+            creature / "config.yaml",
+            "name: reader\ntool_format: bracket\nsystem_prompt: x\n"
+            "tools: [{name: clock, type: package}]\n"
+            "input: {type: package, name: letters, options: {box: the hour}}\n"
+            "output: {type: package, name: wall}\n"
+            "triggers: [{type: package, name: knock, times: 3}]\n",
+        )
+        llm = ScriptedLLM(["[/clock][clock/]", "It is noon."])
+        agent = await Agent.build(str(creature), llm=llm)
+        await agent.run_forever()
+        assert "the hour" in str(llm.call_log[0])
+        assert "noon" in str(llm.call_log[1][-1])
+        written = "".join(import_module("kit_mod.all").WRITTEN)
+        assert "It is noon." in written
+        assert "knock 3" in written
+
+        _write(
+            creature / "config.yaml",
+            "name: reader\nsystem_prompt: x\ntools: [{name: clcok, type: package}]\n",
+        )
+        with pytest.raises(KTError, match="No installed package has a tool 'clcok'"):
+            await Agent.build(str(creature), llm=llm)
+
     def test_editable_install_points_at_live_source(self, packages_dir, bundle_root):
         """``kt install -e <path>`` writes a ``.link`` pointer, not a copy.
 

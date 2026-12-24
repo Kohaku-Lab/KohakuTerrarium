@@ -3,9 +3,10 @@
 Uses :meth:`Terrarium.resume` to rebuild creatures from a saved
 ``.kohakutr`` store, then runs a user-facing surface focused on the
 privileged creature in the resumed graph.  ``io_mode`` selects the
-surface: ``cli`` / ``plain`` mount the rich inline CLI, everything else
-mounts the full-screen TUI. Without a terminal, no mode and ``plain`` read the
-lines of standard input instead (see ``piped_input``).
+surface: none and ``ktui`` open ktui, ``cli`` / ``plain`` the rich inline CLI,
+``tui`` the full-screen TUI, which also stands in where ktui is missing. Without
+a terminal, no mode and ``plain`` read the lines of standard input instead (see
+``piped_input``).
 """
 
 import asyncio
@@ -93,11 +94,9 @@ def resume_cli(
 ) -> int:
     """Resume an agent or terrarium session via the engine.
 
-    ``io_mode`` selects the resumed surface: ``"cli"`` / ``"plain"``
-    mount the rich inline CLI, everything else mounts the full-screen
-    TUI; without a terminal, ``"plain"`` and no mode read the lines of
-    standard input. ``log_stderr="auto"`` skips stderr mirroring because
-    both surfaces own the terminal.
+    ``io_mode`` selects the resumed surface (see the module); no mode opens
+    ktui. ``log_stderr="auto"`` skips stderr mirroring because every surface
+    owns the terminal.
     """
     configure_utf8_stdio(log=True)
     raise_fd_limit(log=True)
@@ -123,7 +122,9 @@ def resume_cli(
     except Exception as exc:
         print(say("Error: {error}", error=exc))
         return 1
-    mark_startup("session_found", surface=io_mode or "tui")
+    if io_mode is None and not _reads_lines(None):
+        io_mode = "tui" if ktui_unavailable() else "ktui"
+    mark_startup("session_found", surface=io_mode or "lines")
     resolved_pwd = _resolve_missing_pwd(path, pwd_override)
     if resolved_pwd is False:
         print(say("Resume cancelled."))
@@ -141,7 +142,7 @@ def resume_cli(
         return 0
     if result == 0 and path.exists():
         title, shown = _title(path), shown_title(path)
-        note = resume_note(io_mode, path, session_dir(), title, shown)
+        note = resume_note(path, session_dir(), title, shown)
         print(f"\n{note}", file=sys.stderr if _reads_lines(io_mode) else sys.stdout)
     # ktui's /resume picked another session: resume it now, in the same surface
     following = take_next_session()
@@ -199,7 +200,7 @@ async def _run(
     missing_images: "MissingImagesPolicy | None" = None,
 ) -> int | None:
     """Resume the engine and run the selected interactive surface."""
-    surface = io_mode or "tui"
+    surface = io_mode or "lines"
     mark_startup("engine_create_begin", surface=surface)
     register_group_hooks()
     inputs = await asyncio.to_thread(_inputs_left, path)

@@ -103,7 +103,7 @@ async def _start_creature(
         is_privileged=True,
         strict=False,
         name=name,
-        io="none",
+        io="hosted",
         start=False,
         settings={"defaults": defaults},
     )
@@ -187,7 +187,7 @@ async def _start_terrarium(
         strict=False,
         session=False,
         start=False,
-        io="none",
+        io="hosted",
         settings={"defaults": defaults},
     )
     sid = graph.graph_id

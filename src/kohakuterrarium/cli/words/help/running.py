@@ -50,6 +50,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "로그를 터미널에도 표시. auto: ktui가 터미널을 쓰지 않을 때만",
         "Das Protokoll auch im Terminal zeigen. auto: nur wenn ktui das Terminal nicht belegt",
     ),
+    "Print the log in the terminal too. auto: with --log-level, unless ktui owns the terminal": (
+        "日誌也顯示在終端機。auto：寫了 --log-level 就顯示，除非終端機被 ktui 佔用",
+        "日志也显示在终端。auto：写了 --log-level 就显示，除非终端被 ktui 占用",
+        "ログをターミナルにも表示。auto：--log-level を付けたとき。ktui がターミナルを使っているときは出しません",
+        "로그를 터미널에도 표시. auto: --log-level을 쓰면 표시. ktui가 터미널을 쓰면 표시하지 않음",
+        "Das Protokoll auch im Terminal zeigen. auto: mit --log-level, außer ktui belegt das Terminal",
+    ),
     "Save the session in this file (default: a new one in %(folder)s)": (
         "把工作階段存到這個檔案（預設：在 %(folder)s 建立新檔）",
         "把会话保存到这个文件（默认：在 %(folder)s 新建）",

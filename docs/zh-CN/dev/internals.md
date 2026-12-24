@@ -90,21 +90,15 @@ Executor (`core/jobs/executor.py`) 把 `{job_id: asyncio.Task}` 存起来，并�
 
 `modules/trigger/base.py` 定义了 `BaseTrigger`：一个会 yield `TriggerEvent` 的 async generator。`to_resume_dict()` / `from_resume_dict()` 负责持久化。
 
-内建 trigger 包括 `TimerTrigger`、`IdleTrigger`、`ChannelTrigger`、`HTTPTrigger`，以及 monitor 相关 trigger。`TriggerManager`（`core/trigger_manager.py`）会维护 trigger 字典及其对应的后台 task。启动时，它会为每个 trigger 启动一个 task，不断迭代 `fire()`，并将事件推进 agent 队列。`CallableTriggerTool`（`modules/trigger/callable.py`）会包装通用 trigger 类，使 agent 能在运行时热插 trigger。
+内建 trigger 包括 `TimerTrigger`、`SchedulerTrigger`、`ChannelTrigger` 与 `ContextUpdateTrigger`。`TriggerManager`（`core/trigger_manager.py`）会维护 trigger 字典及其对应的后台 task。启动时，它会为每个 trigger 启动一个 task，不断迭代 `fire()`，并将事件推进 agent 队列。`CallableTriggerTool`（`modules/trigger/callable.py`）会包装通用 trigger 类，使 agent 能在运行时热插 trigger。
 
-恢复 session 时，trigger 状态会根据 session store 中的 `events[agent]:*` 记录重建。
+恢复 session 时，trigger 状态会根据 session store 中的 `state[agent:triggers]`重建。
 
 相关文档见 [concepts/modules/trigger.md](../concepts/modules/trigger.md)。
 
 ### 1.6 Prompt 聚合
 
-`prompt/aggregator.py:aggregate_system_prompt` 会按以下顺序组装最终的 system prompt：
-
-1. 基础 prompt，也就是 `system.md` 中的 agent personality。它会经过 Jinja2 和 `render_template_safe` 渲染，因此未定义的变量会变成空字符串。
-2. Tool 文档。`tool_doc_mode: standard` 时这里只放名称和一行说明；`static` 时会插入完整文档。
-3. Channel topology 提示，由 `terrarium/config.py:build_channel_topology_prompt` 在生物构建时生成。
-4. 各种 tool format 对应的框架提示（bracket / xml / native）。
-5. Named-output 说明，也就是如何向 `discord`、`tts` 等输出写内容。
+`prompt/aggregator.py:aggregate_system_prompt` 组出最终的 system prompt：先是 `system.md`，用 `render_template_safe` 渲染（未定义的变量变成空字符串），再加上这只生物真的用得到的框架段落。关于频道与团队的文字来自 `terrarium/runtime_prompt.py`，图变更时会重写。
 
 这些部分会用双换行拼接。`system.md` 中 **不要自己写** tool 列表、tool call 语法或完整 tool 文档。这些内容要么由框架自动拼接，要么通过框架命令 `info` 按需获取。
 
@@ -171,7 +165,7 @@ Resume (`session/resume/resume.py`)：加载 `meta`、每个代理的 conversati
 
 **热插拔**。拓扑可以在运行时变更。`Terrarium.connect(a, b, channel=...)` 可能合并两个 graph (environment 取并集，频道汇集，挂着的 session store 通过 `terrarium/session/coord.py:apply_merge` 合成一份)。`Terrarium.disconnect` 可能拆 graph (parent session 通过 `apply_split` 复制到两边)。`terrarium/graph/topology.py` 里的纯数据拓扑 mutator 返回 `TopologyDelta`，其 `kind in {"nothing", "merge", "split"}` 驱动这些 live 更新。
 
-**Session 合并 / 分裂**。Session 的单位是 graph 的连通分量。不影响 graph 成员的拓扑变更会沿用既有的 store。`terrarium/session/coord.py` 实现两条分支并发出 `SESSION_FORKED` / `TOPOLOGY_CHANGED` 事件。
+**Session 合并 / 分裂**。Session 的单位是 graph 的连通分量。不影响 graph 成员的拓扑变更会沿用既有的 store。`terrarium/session/coord.py` 实现两条分支并发出 `TOPOLOGY_CHANGED` 事件。
 
 **事件 bus**。`terrarium/events.py:EngineEvent` 是统一的可观测面。kind 涵盖 text chunk、频道消息、拓扑变更、session fork、生物生命周期、processing start / end、error。`Terrarium.subscribe(filter)` 返回与 `EventFilter` 匹配的事件 async iterator。每个订阅者各有一个 queue；取消 iterator 会自动撤销订阅。
 

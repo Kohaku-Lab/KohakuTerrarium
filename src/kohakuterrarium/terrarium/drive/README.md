@@ -21,7 +21,7 @@ drive/
 │   ├── changes.py       tells who waits on a storage of each write
 ├── store/               SQLite-backed durable repository
 │   ├── store.py
-│   ├── migration.py  migration_resources.py
+│   ├── migration.py
 ├── service/             local Drive service surface
 │   ├── service.py  protocol.py  reads.py  wire.py
 ├── multi_node/          multi-node routing

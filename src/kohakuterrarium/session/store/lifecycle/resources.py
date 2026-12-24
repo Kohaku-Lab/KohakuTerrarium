@@ -4,7 +4,6 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.session.occupancy.registry import (
-    close_parked,
     register_open_store,
     unregister_open_store,
 )
@@ -31,13 +30,13 @@ class StoreResourceMixin:
     _resource_lease: ResourceLease | None
     _companion_closers: list[Callable[[], None]]
     _writes: HeldWrites
-    _hold: FileHold | None
+    _hold: FileHold
 
     def _enroll_resources(self, *, writer_lock: bool) -> None:
         """Register, enroll, then take the optional writer lock."""
         self._resource_lease = None
         self._writer_lock = None
-        self._hold = None
+        self._hold = FileHold(self._path)
         register_open_store(self._path, self)
         try:
             self._resource_lease = acquire_legacy(self._path, "open")
@@ -45,6 +44,7 @@ class StoreResourceMixin:
                 self._writer_lock = acquire_writer_lock(self._path)
         except BaseException:
             unregister_open_store(self._path, self)
+            self._hold.close()
             self._finish_resource_lease(True)
             raise
 
@@ -52,32 +52,19 @@ class StoreResourceMixin:
         """Drop partial native handles and finish occupancy with proven release."""
         released = False
         self._writes.close()
-        self._release_hold()
+        self._hold.release()
         try:
             released = discard_partial_open(
                 [(name, getattr(self, name, None)) for name in TABLE_ATTRS], self._path
             )
         finally:
-            self._close_hold()
+            self._hold.close()
             try:
                 release_writer_lock(self._writer_lock)
             finally:
                 self._writer_lock = None
                 unregister_open_store(self._path, self)
                 self._finish_resource_lease(released)
-
-    @property
-    def keeps_its_lock(self) -> bool:
-        """Whether closing another handle on the file leaves this store its lock."""
-        return self._hold is not None and self._hold.held
-
-    def _release_hold(self) -> None:
-        if self._hold is not None:
-            self._hold.release()
-
-    def _close_hold(self) -> None:
-        if self._hold is not None:
-            self._hold.close()
 
     def _finish_resource_lease(self, source_released: bool) -> None:
         lease = self._resource_lease
@@ -91,13 +78,12 @@ class StoreResourceMixin:
         unregister_open_store(self._path, self)
         released = False
         self._writes.close()
-        self._release_hold()
+        self._hold.release()
         try:
             tables = tuple(getattr(self, name) for name in TABLE_ATTRS)
             released = close_tables(tables, self._writer_lock, self._companion_closers)
         finally:
             self._writer_lock = None
-            self._close_hold()
-            close_parked(self._path)
+            self._hold.close()
             self._finish_resource_lease(released)
             logger.debug("SessionStore closed", path=self._path)

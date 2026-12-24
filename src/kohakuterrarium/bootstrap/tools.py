@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.bootstrap.packaged import from_package
 from kohakuterrarium.bootstrap.problems import config_problem
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.config.load import AgentConfig
@@ -25,7 +26,11 @@ from kohakuterrarium.modules.tool.request_replay import validate_request_replay
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.modules.trigger.callable import CallableTriggerTool
 from kohakuterrarium.modules.trigger.universal import list_universal_trigger_classes
-from kohakuterrarium.packages.resolve import package_for_module, package_ref
+from kohakuterrarium.packages.resolve import (
+    package_for_module,
+    package_ref,
+    resolve_package_tool,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -76,6 +81,7 @@ def create_tool(
     :class:`ConfigError`. Both raise :class:`CodeLeftOutError` for a tool that a
     creature without commands does not get.
     """
+    tool_config = from_package(tool_config, resolve_package_tool)
     raw_options = dict(tool_config.options or {})
     replay_override = None
     if "request_replay" in raw_options:
@@ -156,7 +162,12 @@ def create_tool(
             if not tool_config.module or not tool_config.class_name:
                 config_problem(
                     strict,
-                    f"Custom tool {tool_config.name!r} is missing " "module or class",
+                    (
+                        f"No installed package has a tool {tool_config.name!r}"
+                        if tool_config.type == "package" and not tool_config.module
+                        else f"Custom tool {tool_config.name!r} is missing "
+                        "module or class"
+                    ),
                     tool_name=tool_config.name,
                 )
                 return None
@@ -209,6 +220,7 @@ def config_tool_origin(tool_config: Any, config: AgentConfig) -> ToolOrigin:
     ``package`` module no installed package claims is labelled by its
     top-level module name. Built-in and trigger tools are ``builtin``.
     """
+    tool_config = from_package(tool_config, resolve_package_tool)
     module = tool_config.module or ""
     match tool_config.type:
         case "package":

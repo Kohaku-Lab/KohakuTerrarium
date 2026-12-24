@@ -122,7 +122,6 @@ terrarium:
     - name: planner
       base_config: "@kt-biome/creatures/general"
       privileged: true
-      ...
 ```
 
 適用於「我要一個不是面向使用者的特權成員」：例如，旁邊坐著幾位工人

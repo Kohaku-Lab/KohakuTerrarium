@@ -6,7 +6,11 @@ from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
 from kohakuterrarium.core.tools.gate import visible_catalog, visible_tool_names
-from kohakuterrarium.mcp.client import MCPClientManager, MCPServerConfig
+from kohakuterrarium.mcp.client import (
+    ConnectReplaced,
+    MCPClientManager,
+    MCPServerConfig,
+)
 from kohakuterrarium.mcp.listing import (
     MAX_SERVER_INSTRUCTIONS_CHARS,
     MAX_SERVER_NAME_CHARS,
@@ -27,7 +31,7 @@ CALL_TOOLS = ("mcp_list", "mcp_call")
 RESOURCE_TOOLS = ("mcp_list_resources", "mcp_read_resource")
 
 # The states of a server that the prompt names.
-_LISTED = ("connected", "connecting")
+_LISTED = ("connected", "restarting", "connecting")
 
 
 def register_mcp_tools(agent: Any, names: tuple[str, ...]) -> None:
@@ -76,8 +80,7 @@ async def connect_servers(
         await _connect_entry(agent._mcp_manager, entry)
         settled()
 
-    # An attempt that a later connect or disconnect ended counts as cancelled.
-    await asyncio.gather(*map(connect, entries), return_exceptions=True)
+    await asyncio.gather(*map(connect, entries))
 
 
 async def _connect_entry(manager: MCPClientManager, entry: dict[str, Any]) -> None:
@@ -95,7 +98,10 @@ async def _connect_entry(manager: MCPClientManager, entry: dict[str, Any]) -> No
             transport=config.transport,
             timeout_seconds=config.connect_timeout,
         )
-        info = await manager.connect(config)
+        try:
+            info = await manager.connect(config)
+        except ConnectReplaced:
+            return
         logger.info(
             "MCP connected",
             server=config.name,

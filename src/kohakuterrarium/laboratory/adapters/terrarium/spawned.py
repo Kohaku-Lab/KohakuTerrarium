@@ -52,7 +52,7 @@ async def spawn_creature(
             parent_creature_id=body["parent_creature_id"],
             spawn_limit=body.get("spawn_limit"),
             start=False,
-            io="none",
+            io="hosted",
             strict=True,
             session=False,
             settings={"plugins": body["plugins"]},

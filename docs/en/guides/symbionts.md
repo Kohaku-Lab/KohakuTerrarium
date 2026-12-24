@@ -165,7 +165,7 @@ and then with `kt-link wait --for 0`.
   answer every message can keep each other busy; tell them when to stop.
 
 To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `kt link list` and
-`kt link remove NAME`, with `--kt` for one that manages KT. Its key then opens nothing any more.
+`kt link remove NAME`. Its key then opens nothing any more.
 
 ## Who can join
 

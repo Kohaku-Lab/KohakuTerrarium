@@ -9,7 +9,7 @@ Usage in config.yaml:
     plugins:
       - name: prompt_injector
         type: custom
-        module: examples.plugins.prompt_injector
+        module: ./plugins/prompt_injector.py
         class: PromptInjectorPlugin
         options:
           rules:
@@ -20,7 +20,6 @@ Usage in config.yaml:
 """
 
 import time
-from typing import Any
 
 from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
 from kohakuterrarium.utils.logging import get_logger
@@ -34,11 +33,16 @@ class PromptInjectorPlugin(BasePlugin):
     name = "prompt_injector"
     priority = 90  # Late execution places this context after earlier plugin additions.
 
-    def __init__(self, options: dict[str, Any] | None = None):
-        opts = options or {}
-        self._rules: list[str] = opts.get("rules", [])
-        self._inject_timestamp = bool(opts.get("inject_timestamp", False))
-        self._inject_cwd = bool(opts.get("inject_cwd", False))
+    def __init__(
+        self,
+        rules: list[str] | None = None,
+        inject_timestamp: bool = False,
+        inject_cwd: bool = False,
+    ):
+        super().__init__()
+        self._rules = rules or []
+        self._inject_timestamp = inject_timestamp
+        self._inject_cwd = inject_cwd
         self._ctx: PluginContext | None = None
 
     async def on_load(self, context: PluginContext) -> None:

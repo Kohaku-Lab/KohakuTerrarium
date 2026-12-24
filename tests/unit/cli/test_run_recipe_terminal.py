@@ -110,6 +110,28 @@ async def test_a_creature_run_ends_when_the_person_leaves(
 
 
 @pytest.mark.parametrize("team", [False, True])
+@pytest.mark.parametrize("attached", [False, True])
+async def test_plain_reads_typed_lines_and_prints_the_answers(
+    tmp_path, keyboard, terminal, capsys, team, attached
+):
+    """Whatever input and output the configuration names, with a trigger too."""
+    terminal(attached=attached)
+    keyboard.lines.append("/exit")
+    own = {"input": {"type": "none"}, "output": {"type": "tui"}, "triggers": TIMER}
+    folder = tmp_path / "it"
+    if team:
+        path = _recipe(folder, root=own)
+    else:
+        folder.mkdir()
+        (folder / "config.yaml").write_text(
+            yaml.safe_dump(_creature("solo", **own)), encoding="utf-8"
+        )
+        path = str(folder)
+    assert await _run(path, io_mode="plain") == 0
+    assert capsys.readouterr().out.count("OK") == 1
+
+
+@pytest.mark.parametrize("team", [False, True])
 async def test_stop_at_its_own_input_stops_the_creature(
     tmp_path, keyboard, terminal, capsys, team
 ):

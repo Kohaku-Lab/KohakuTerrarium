@@ -297,8 +297,9 @@ def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
         wait_until_sync(has_ended, what="ren to be ended", timeout=60, interval=0.2)
         both = {"mika", "otto"}
         wait_until_sync(lambda: room(server)[1].keys() == both, what="two", timeout=60)
+        # Opened, also while KT still brings it back by itself, it stays a team of two.
         answer = server.post(f"/api/sessions/{room(server)[0]}/resume", {})
-        assert answer["already_running"] and "absent" not in answer
+        assert "absent" not in answer and room(server)[1].keys() == both
         # Asked for by hand, it is back in its team.
         server.post(f"/api/sessions/{ren_session}/resume", {})
         whole(server)

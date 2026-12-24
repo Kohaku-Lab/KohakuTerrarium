@@ -9,8 +9,8 @@
 # Pipeline edges are implemented via `output_wiring` (framework-level
 # automatic round-output routing). Each upstream creature's turn-end
 # text is automatically delivered to the next stage as a
-# `creature_output` TriggerEvent. Creatures do NOT need to call
-# `send_message` for the normal pipeline hand-off anymore.
+# `creature_output` TriggerEvent. Creatures need no
+# `send_channel` for the normal pipeline hand-off.
 #
 # Channels remain in use for the CONDITIONAL edges that a static
 # wiring graph cannot express:
@@ -34,10 +34,6 @@ terrarium:
   root:
     base_config: "@kt-biome/creatures/general"
     system_prompt_file: prompts/root.md
-    controller:
-      tool_format: native
-    # Privileged group_* tools are force-registered on the root by the
-    # engine — no explicit ``tools:`` block needed here.
 
   creatures:
     - name: ideator
