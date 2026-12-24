@@ -19,7 +19,7 @@
       <p v-if="encryption" class="kt-text-caption text-warm-500">{{ t(`cluster.wizard.${encryption}`) }}</p>
       <p class="kt-text-caption text-warm-500">{{ t("cluster.wizard.runHint") }}</p>
       <details class="kt-text-caption text-warm-500" data-test="join-install">
-        <summary class="cursor-pointer">{{ t("joining.command.install") }}</summary>
+        <FoldSummary>{{ t("joining.command.install") }}</FoldSummary>
         <p v-for="line in INSTALL" :key="line.system" class="mt-2 mb-0">
           {{ line.system }}
           <code class="block mt-0.5 font-mono break-all select-all text-warm-700 dark:text-warm-200">{{ line.command }}</code>
@@ -33,6 +33,7 @@
 import { computed, ref } from "vue"
 import { ElMessage } from "element-plus"
 
+import FoldSummary from "@/design/text/FoldSummary.vue"
 import KButton from "@/design/ActionButton.vue"
 import { joinEncryption } from "@/features/cluster/joinAddress"
 import { useJoiningStore } from "@/features/settings/lab/joining/joining"

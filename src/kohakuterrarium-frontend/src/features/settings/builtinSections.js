@@ -5,13 +5,8 @@ import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
 import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { registerBuiltinSections } from "@/features/settings/store/settingsSectionRegistry"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
-import { lazyView } from "@/platform/pageVersion/lazyView"
 
 const mayChangeHost = () => useAuthStore().mayChangeHost
-
-const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
-  prefetch: false,
-})
 
 /** Built-in sections; SettingsPage renders each by id. Icon classes live here so the icon scan sees them. */
 const BUILTIN_SECTIONS = [
@@ -115,7 +110,6 @@ const BUILTIN_SECTIONS = [
     group: "agents",
     order: 40,
     visible: mayChangeHost,
-    component: ComputerSection,
   },
   {
     id: "account",

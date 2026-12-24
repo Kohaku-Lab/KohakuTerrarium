@@ -1,7 +1,7 @@
 <template>
-  <section data-provider="grok" class="card border-solid p-4 sm:p-5 flex flex-col gap-4 min-w-0">
+  <section data-provider="grok" class="kt-v2-card p-4 flex flex-col gap-4 min-w-0">
     <header class="flex items-center justify-between gap-3">
-      <h3 class="font-medium text-warm-700 dark:text-warm-300">{{ t("settings.account.grok.title") }}</h3>
+      <h3 class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ t("settings.account.grok.title") }}</h3>
       <el-button size="small" data-refresh :loading="loading && !initial" :disabled="loading" @click="emit('refresh')">
         {{ t("common.refresh") }}
       </el-button>
