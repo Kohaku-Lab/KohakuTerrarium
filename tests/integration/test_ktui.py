@@ -43,6 +43,7 @@ from kohakuterrarium.builtins.ktui import sign_in as ktui_sign_in
 from kohakuterrarium.builtins.ktui import view as ktui_view
 from kohakuterrarium.builtins.ktui.pages.work import output as output_page
 from kohakuterrarium.builtins.ktui import remote as ktui_remote
+from kohakuterrarium.builtins.ktui.notices import KEYED
 from kohakuterrarium.builtins.ktui.remote import RemoteSession
 from kohakuterrarium.builtins.ktui.setup import lessons
 from kohakuterrarium.builtins.ktui.words import WORDS, say
@@ -3106,6 +3107,8 @@ async def _read_back(url: str, session_id: str, monkeypatch) -> None:
         first = (await _up_to(app, "older turns not shown"))[0]
         assert first > 0
         await session.drop()
+        await _until(lambda: "reconnected" in screen(), "that the link is back")
+        assert not KEYED or "connection lost" not in screen()
         await _until(lambda: len(drawn) == 2, "the link again")
         while "older turns not shown" in screen():
             await _load_older(app, shell)
