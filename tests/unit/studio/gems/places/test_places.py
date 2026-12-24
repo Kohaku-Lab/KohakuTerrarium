@@ -308,7 +308,9 @@ async def test_nothing_is_lost_or_twice_when_the_session_moves_in_one_moment(tmp
 
 async def test_removing_the_gem_takes_its_token_along(talk, life):  # noqa: F811
     assert any(name.startswith("chat:") for name in list_api_keys())
+    folder = life.ruby.folder.path
     await life.host.remove("Ruby")
+    assert not folder.exists()
     assert not any(name.startswith("chat:") for name in list_api_keys())
     assert talk.chat.online == []
 
