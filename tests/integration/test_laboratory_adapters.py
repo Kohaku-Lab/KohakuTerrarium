@@ -1262,11 +1262,14 @@ class TestWorkerSessionResume:
                 assert resumed.status_code == 200, resumed.text
                 return resumed.json()["session"]["session_id"]
 
+            async def listed():
+                rows = await http.get("/sessions?refresh=true&full_rescan=true")
+                return {row["agents"][0]: row for row in rows.json()["sessions"]}
+
             async def ends():
                 """Why each saved session does not run; None for one that does."""
-                rows = await http.get("/sessions?refresh=true&full_rescan=true")
                 found = {}
-                for row in rows.json()["sessions"]:
+                for row in (await listed()).values():
                     page = await http.get(f"/sessions/{row['name']}/history")
                     assert page.json()["stop_reason"] == row["stop_reason"], row
                     found[row["agents"][0]] = row["stop_reason"]
@@ -1314,9 +1317,10 @@ class TestWorkerSessionResume:
                     what="the end of the last one",
                 )
                 deadline = time.monotonic() + 20
-                while (now := await ends())["left"] == "coming":
+                while (await listed())["left"]["stop_reason"] == "coming":
                     assert time.monotonic() < deadline, "the last one stays away"
                     await asyncio.sleep(0.05)
+                now = await ends()
                 assert now == {**before, "left": None}
                 on = ("own", "here", "moved", "terminal")
                 assert [now[name] for name in on] == [None] * 4

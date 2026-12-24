@@ -91,8 +91,9 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "here"))
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
     monkeypatch.setattr(sys, "path", [*sys.path])
-    for name in [name for name in sys.modules if name.split(".")[0] == "modules"]:
-        monkeypatch.delitem(sys.modules, name)
+    for name in [*sys.modules]:
+        if name.split(".")[0] in ("modules", "garden_kit"):
+            monkeypatch.delitem(sys.modules, name)
     catalog_deps.set_workspace(None)
     set_service(None)
     garden = tmp_path / "garden"
