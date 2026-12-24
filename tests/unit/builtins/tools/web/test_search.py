@@ -495,7 +495,7 @@ class TestDeepSeekSearch:
         ]
         with pytest.raises(ValueError, match="Codex subscription is not connected"):
             tool.validate_runtime_options(
-                {"backend": "codex", "codex_model": "gpt-6.1-sol"}
+                {"backend": "codex", "codex_model": "gpt-6.2-sol"}
             )
         assert tool.backend == "duckduckgo"
 
@@ -503,13 +503,8 @@ class TestDeepSeekSearch:
     @pytest.mark.parametrize(
         "model",
         [
-            "gpt-6.1-sol",
-            "gpt-6-sol",
+            "gpt-6.2-sol",
             "gpt-6-luna",
-            "gpt-6-astra",
-            "gpt-5.6-luna",
-            "gpt-5.6-terra",
-            "gpt-5.6-sol",
         ],
     )
     async def test_explicit_codex_backend_uses_subscription_search(
@@ -659,11 +654,19 @@ class TestDeepSeekSearch:
 def test_codex_search_defaults_and_unknown_model_validation():
     tool = WebSearchTool()
     assert tool.backend == "duckduckgo"
-    assert tool.codex_model == "gpt-5.6-luna"
+    assert tool.codex_model == "gpt-6-luna"
     assert tool.fallback == "none"
     with pytest.raises(ValueError, match="must be one of"):
         tool.validate_runtime_options({"codex_model": "unrecognized-model"})
-    assert tool.codex_model == "gpt-5.6-luna"
+    assert tool.codex_model == "gpt-6-luna"
+    # An option saved for a model that is gone or has a newer one means that one.
+    for saved, now in (
+        ("gpt-5.6-terra", "gpt-6.1-terra"),
+        ("gpt-6-sol", "gpt-6.2-sol"),
+    ):
+        assert (
+            WebSearchTool(ToolConfig(extra={"codex_model": saved})).codex_model == now
+        )
 
 
 @pytest.mark.parametrize("model", ["deepseek-v4-flash", "deepseek-flash"])

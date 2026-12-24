@@ -41,7 +41,7 @@ kt run my-creature --mode ktui         # the same from kt run
 | **Graph** `alt+2` | Which creature sends to which channel and listens to it, as a table you change in place. |
 | **Work** `alt+3` | What waits for your answer, what runs, the drives, the creatures' notes, and what is finished. |
 | **Debug** `alt+4` | The log, the recorded events, the parts of the system prompt, and the tool calls. |
-| **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (keys, providers, MCP servers, spawned creatures, look), and what can only be read (environment, cost, packages). |
+| **Settings** `alt+5` | This session (model, plugins, tools, folder, triggers), your KT (models, providers and their keys, MCP servers, what holds for every creature, look, KT itself), and what can only be read (environment, cost, packages). |
 
 The width of the terminal decides what stands beside the chat:
 
@@ -69,13 +69,14 @@ than 15 minutes.
 | `shift+enter`, `alt+enter` | New line. |
 | `↑` | What you sent before. `ctrl+r` searches it. |
 | `@` | Name a file or a creature. The creature is told where the file is and reads it itself. |
-| `!` | Run a shell command in the creature's folder. It runs until it ends or you stop it: `esc` twice or `ctrl+c` while it is what runs last, else `s` on the Work page or `ctrl+b`. Its output shows as it comes, and only the newest part is kept. Stopping it, or closing the terminal UI, ends everything it started except programs with a window of their own; what a finished command left running goes on. |
+| `!` | Run a shell command in the creature's folder, on the computer where the creature works. It runs until it ends or you stop it: `esc` twice or `ctrl+c` while it is what runs last, else `s` on the Work page or `ctrl+b`. Its output shows as it comes, and only the newest part is kept. Stopping it, or closing the terminal UI, ends everything it started except programs with a window of their own; what a finished command left running goes on. |
 | `alt+v` | Attach the picture on the clipboard. `/attach <path>` attaches a file. |
 | `ctrl+g` | Write the message in `$EDITOR`. |
 | `alt+t`, `alt+x` | While the service of a model does not answer: ask it now, or stop trying. |
 | `esc` | One step back: close, leave a page, clear the draft. |
 | `esc` `esc` | Stop what runs last: the creature you see, or your `!` command. |
 | `ctrl+c` | Clear the draft, otherwise stop at once, otherwise close the open dialog. Twice when there is nothing of that: leave. |
+| `ctrl+d` | Leave, in an empty input. |
 
 The last line of the screen shows the keys that work where you are. `F1` lists all of them.
 
@@ -84,8 +85,10 @@ The last line of the screen shows the keys that work where you are. `F1` lists a
 `ctrl+k` finds creatures, channels, running work, commands, models, plugins and settings by a few
 letters. `/` in an empty input lists the commands alone.
 
-`ctrl+k` and the name of a setting, such as `API keys`, opens it in every layout, and `/settings` lists
+`ctrl+k` and the name of a setting, such as `Default model` or `Log files`, opens it in every layout, and `/settings` lists
 them. What the Settings page only shows (environment, cost, packages) is there in full screen.
+Accounts, other devices and machines, screens, drives and updates are set in the web page: **KT itself** →
+**More on the page** opens it when the session runs in a server.
 
 What waits for you is at the top of the list. Choosing it opens the question; it does not answer it.
 
@@ -157,7 +160,7 @@ Besides the [commands every interface has](../reference/builtins.md#user-command
 | `/rename <title>`, `/export [md\|html\|jsonl] [path]` | Title the session; write the conversation to a file. |
 | `/older`, `/copy` | Load older turns (`/older all`: all of them, so that `ctrl+f` finds them too), or older messages of the channel shown; copy the last reply. |
 | `/logs` | The newest log lines. |
-| `/invite` | Invite an agent from outside KT. |
+| `/invite` | Agents from outside KT: who is here, in which session, and what each did last; write to one, take one out, invite one. |
 | `/gems` | How to set up a [Gems](gems.md), a creature that looks after your whole KT. |
 | `/sticker` | Choose a [sticker](stickers.md) by its words; with words after it, send the one that fits. |
 | `/exit` | Leave. A session in a KT server keeps running; `/stop` stops it there. |

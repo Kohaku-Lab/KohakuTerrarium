@@ -510,8 +510,8 @@ WORDS = {
     ),
     "Error": ("錯誤", "错误", "エラー", "오류", "Fehler"),
     "context cleared · {messages}": (
-        "已清空上下文 · {messages}",
-        "已清空上下文 · {messages}",
+        "上下文已清除 · {messages}",
+        "上下文已清除 · {messages}",
         "コンテキストを消去しました · {messages}",
         "컨텍스트를 비움 · {messages}",
         "Kontext geleert · {messages}",
@@ -1004,13 +1004,6 @@ WORDS = {
         "  아직 보내지 않음 · {text}  (ctrl+x로 마지막 것 취소)",
         "  noch nicht gesendet · {text}  (ctrl+x nimmt die letzte zurück)",
     ),
-    "the folder {folder} is not on this computer, where ! runs": (
-        "資料夾 {folder} 不在這台電腦上，而 ! 是在這台電腦執行的",
-        "文件夹 {folder} 不在这台电脑上，而 ! 是在这台电脑执行的",
-        "フォルダー {folder} はこのコンピューターにありません（! はここで実行されます）",
-        "폴더 {folder}가 이 컴퓨터에 없습니다(!는 여기서 실행됨)",
-        "der Ordner {folder} ist nicht auf diesem Computer, auf dem ! läuft",
-    ),
     "history of {name} not read: {why}": (
         "{name} 的歷史讀取失敗：{why}",
         "{name} 的历史读取失败：{why}",
@@ -1116,6 +1109,13 @@ WORDS = {
         "クリーチャーと一緒に停止しました。",
         "크리처와 함께 멈췄습니다.",
         "Zusammen mit seiner Kreatur gestoppt.",
+    ),
+    "Stopped by the creature.": (
+        "由生物停止。",
+        "由生物停止。",
+        "クリーチャーが停止しました。",
+        "크리처가 멈췄습니다.",
+        "Von der Kreatur gestoppt.",
     ),
     "Stopped by you.": (
         "由你停止。",

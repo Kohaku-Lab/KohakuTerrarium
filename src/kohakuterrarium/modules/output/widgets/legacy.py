@@ -197,7 +197,7 @@ class LegacyWidgetsMixin:
                 return await asyncio.wait_for(future, timeout=effective_timeout)
         except asyncio.TimeoutError:
             if split_version_id(event.id):
-                self._schedule(self._stop_waiting(event.id))
+                self._schedule(self.stop_waiting(event.id))
             else:
                 self.close_legacy(event.id, "timeout")
             return UIReply(
@@ -247,7 +247,7 @@ class LegacyWidgetsMixin:
         if reply.action_id == ACTION_TIMEOUT and asked:
             # Whoever ends the wait does not end the question.
             future.set_result(reply)
-            self._schedule(self._stop_waiting(reply.event_id))
+            self._schedule(self.stop_waiting(reply.event_id))
             return (True, "accepted")
         question = self.questions.find(reply.event_id) if asked else None
         future.set_result(reply)
@@ -263,7 +263,7 @@ class LegacyWidgetsMixin:
             self.questions.note_answer(question, reply)
         return (True, "accepted")
 
-    async def _stop_waiting(self, widget_id: str) -> None:
+    async def stop_waiting(self, widget_id: str) -> None:
         """Tell renderers that the creature goes on without the answer."""
         await self._router.emit_widget(
             OutputEvent(

@@ -32,7 +32,7 @@ class _Engine:
         self.open_ = [{"guest_id": "i1", "privileged": True, "expires_at": time.time()}]
         self.manageable = True
 
-    async def guests(self):
+    async def guests(self, everywhere=False):
         if self.error:
             raise self.error
         return {
@@ -56,8 +56,11 @@ class _Engine:
     async def remove_manager(self, guest_id):
         self.calls.append(("remove from KT", guest_id))
 
-    async def remove_guest(self, guest_id):
+    async def remove_guest(self, guest_id, session_id=""):
         self.calls.append(("remove", guest_id))
+
+    async def outside_record(self, symbiont_id):
+        return []
 
     async def refresh_creatures(self):
         self.calls.append("read again")
@@ -69,6 +72,7 @@ class _Shell:
     def __init__(self, *answers, engine=None):
         self.engine = engine or _Engine()
         self.answers = list(answers)
+        self.entries = {}
         self.asked, self.said, self.copied = [], [], []
         self.app = self
         self.guests = mod.Guests(self)
@@ -113,9 +117,10 @@ async def test_the_list_has_both_kinds_and_who_was_invited():
     shell = _Shell(None)
     await shell.guests.open()
     rows = {i["value"]: (i["label"], i["detail"]) for i in shell.asked[0].items}
-    assert list(rows)[:2] == ["invite:normal", "invite:privileged"]
+    assert list(rows)[:3] == ["guest:g1", "guest:g2", "invitation:i1"]
+    assert list(rows)[3:5] == ["invite:normal", "invite:privileged"]
     assert rows["guest:g1"][0] == "◇ claude"
-    assert "normal · waits for messages" in rows["guest:g1"][1]
+    assert "in this session · normal · waits for messages" in rows["guest:g1"][1]
     assert "away" in rows["guest:g2"][1]
     assert "privileged · until" in rows["invitation:i1"][1]
     assert shell.engine.calls == []
@@ -143,11 +148,11 @@ async def test_a_server_nobody_can_manage_offers_only_the_session():
     shell.engine.manageable = False
     await shell.guests.open()
     values = [i["value"] for i in shell.asked[0].items]
-    assert values[:3] == ["invite:normal", "invite:privileged", "guest:g1"]
+    assert values[-2:] == ["invite:normal", "invite:privileged"]
 
 
 async def test_one_that_manages_kt_is_taken_out_of_kt():
-    shell = _Shell("guest:m1")
+    shell = _Shell("guest:m1", "remove")
     row = {"guest_id": "m1", "name": "claude", "here": False, "whole_kt": True}
     shell.engine.guests_.append(row)
     await shell.guests.open()
@@ -178,14 +183,6 @@ async def test_the_card_closes_when_the_agent_has_joined():
     await asyncio.wait_for(task, 5)
     assert engine.calls[1:] == ["read again", "shown again"]
     assert shell.said == []
-
-
-async def test_one_is_taken_out_at_once():
-    shell = _Shell("guest:g1")
-    await shell.guests.open()
-    assert len(shell.asked) == 1
-    assert ("remove", "g1") in shell.engine.calls
-    assert shell.said == [("removed claude", "success")]
 
 
 async def test_an_unused_invitation_is_taken_back():

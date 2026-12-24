@@ -250,6 +250,8 @@ class Creature:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
         in_turn = self._turn_observer.in_turn
         widgets = self.agent.output_router.widgets
+        if in_turn:
+            widgets.questions.goes_on()
         asks = widgets.has_pending_reply()
         outage = self.agent.outage.told()
         open_ones = [question["id"] for question in widgets.questions.listed]
@@ -259,6 +261,22 @@ class Creature:
         self._turn_told = now
         if self.on_turn is not None:
             self.on_turn(self, in_turn)
+
+    def recall_turn(self, record: dict[str, Any], stands: bool) -> None:
+        """Know the last turn of an earlier boot by its run ``record``: that it failed, or
+        ``stands`` still for an answer of the user.
+        """
+        began, ended = record.get("started_at"), record.get("ended_at")
+        failed = bool(record.get("failed") and ended)
+        if not (began and (failed or stands)) or self._turn_observer is None:
+            return
+        if stands:
+            self.agent.output_router.widgets.questions.stood_still_since(began)
+        if failed:
+            service_failed = bool(record.get("service_failed"))
+            self._turn_observer.recall_failure(began, ended, service_failed)
+        if self.on_turn is not None:
+            self.on_turn(self, False)
 
     def go_on(self) -> bool:
         """Have it go on with what was cut off; whether there was something."""

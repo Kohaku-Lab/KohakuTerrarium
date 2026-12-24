@@ -330,7 +330,7 @@ session_key: shared_workspace
 
 自己的指令來自[套件](packages.md)（`kohaku.yaml` 的 `user_commands:`）或[外掛](plugins.md)（`contribute_user_commands`）。
 
-`/model` 接受帶供應商的名稱，例如 `codex/gpt-6-sol` 或 `openai/gpt-5.4`；設定了多個供應商時，這樣寫最明確。
+`/model` 接受帶供應商的名稱，例如 `codex/gpt-6.2-sol` 或 `openai/gpt-6.2-sol`；設定了多個供應商時，這樣寫最明確。
 
 ## 輸入與輸出
 
@@ -375,7 +375,7 @@ compact:
   threshold: 0.8             # 達到 max_tokens 的這個比例時觸發
   target: 0.5                # 壓縮後的目標
   keep_recent_turns: 5
-  compact_model: openai/gpt-5.4-mini  # 摘要用的模型；`inherit` 是它自己的模型
+  compact_model: openai/gpt-6-luna  # 摘要用的模型；`inherit` 是它自己的模型
 ```
 
 壓縮在背景執行，不會擋住控制器。見[工作階段](sessions.md)與 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)。

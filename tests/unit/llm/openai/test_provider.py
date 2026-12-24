@@ -169,8 +169,13 @@ CACHED = {"cache_control": {"type": "ephemeral"}}
 @pytest.mark.parametrize(
     "url,dialect,extra_body,kept",
     [
-        (OPENROUTER, None, PRESETS["claude-haiku-5.5-or"]["extra_body"], True),
-        (OPENROUTER, None, PRESETS["gpt-5.5-or"]["extra_body"], False),
+        (
+            OPENROUTER,
+            None,
+            PRESETS[("openrouter", "claude-haiku-5.5")]["extra_body"],
+            True,
+        ),
+        (OPENROUTER, None, PRESETS[("openrouter", "gpt-5.5")]["extra_body"], False),
         ("https://compatible.example/v1", None, {}, False),
         (OPENROUTER, None, {**CACHED, "disable_prompt_caching": True}, False),
         # This dialect places its own marks, and an endpoint takes only four.

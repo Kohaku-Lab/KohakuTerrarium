@@ -5,9 +5,11 @@ refuses from then on.
 """
 
 import asyncio
+import contextlib
 import json
 import re
 import sys
+import time
 
 import pytest
 import yaml
@@ -21,7 +23,8 @@ from kohakuterrarium.llm.profiles.resolve import save_backend, save_profile
 from kohakuterrarium.llm.profiles.types import LLMBackend, LLMPreset
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.plugin.base import BasePlugin
-from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium import LocalTerrariumService, Terrarium
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.testing.llm_seam import real_llm_providers
 from tests.helpers.fake_model_server import Answer, fake_model_server
 from tests.helpers.fed_llm import FedLLM
@@ -273,22 +276,62 @@ class _FailingOutput(BaseOutputModule):
             raise OSError("the screen is gone")
 
 
+def _deaf_tool(begun: asyncio.Event, release: asyncio.Event):
+    """A tool that goes on when it is stopped, until its release (40 s at most)."""
+
+    @kt_tool
+    async def deaf() -> str:
+        """Go on whatever one says."""
+        begun.set()
+        until = time.monotonic() + 40
+        while not release.is_set() and time.monotonic() < until:
+            with contextlib.suppress(asyncio.CancelledError, asyncio.TimeoutError):
+                await asyncio.wait_for(release.wait(), 1)
+        return "at last"
+
+    return deaf
+
+
+async def test_a_native_call_that_is_stopped_alone_is_answered_once(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(dispatch, "STOP_WAIT_S", 0.05)
+    release, begun = asyncio.Event(), asyncio.Event()
+    llm = ScriptedLLM(
+        [
+            ScriptEntry(match="go", calls=[("deaf", {})]),
+            ScriptEntry("Without it, then."),
+            ScriptEntry("Nothing new.", match="and now"),
+        ]
+    )
+    config = _write_config(tmp_path, tool_format="native")
+    async with Terrarium() as engine:
+        creature = await engine.add_creature(config, pwd=str(tmp_path), llm=llm)
+        agent = creature.agent
+        agent.add_tool(_deaf_tool(begun, release))
+        service = LocalTerrariumService(engine)
+        turn = asyncio.create_task(agent.run("go"))
+        await asyncio.wait_for(begun.wait(), 10)
+        (job,) = await service.list_jobs(creature.creature_id)
+        assert await service.stop_job(creature.creature_id, job["job_id"])
+        assert (await asyncio.wait_for(turn, 10)).text == "Without it, then."
+        still = await service.list_jobs(creature.creature_id)
+        assert [one["job_id"] for one in still] == [job["job_id"]]
+        release.set()
+        await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
+        assert (await agent.run("and now", timeout=20)).text == "Nothing new."
+    (answer,) = _check_strictly(llm.call_log[-1]).values()
+    assert answer.startswith("Interrupted: ") and "may still run" in answer
+    assert "at last" not in str(llm.call_log[-1])
+
+
 async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
     tmp_path, monkeypatch
 ):
     monkeypatch.setattr(dispatch, "STOP_WAIT_S", 0.05)
     release, begun, marked = asyncio.Event(), asyncio.Event(), asyncio.Event()
 
-    @kt_tool
-    async def deaf() -> str:
-        """Go on whatever one says."""
-        begun.set()
-        while not release.is_set():
-            try:
-                await release.wait()
-            except asyncio.CancelledError:
-                pass
-        return "at last"
+    deaf = _deaf_tool(begun, release)
 
     @kt_tool
     async def mark() -> str:
@@ -367,9 +410,18 @@ async def test_a_stop_or_a_fault_at_any_moment_keeps_every_message(
         assert not marked.is_set()
         agent._cancel_job(alone, "deaf")
         await asyncio.wait_for(marked.wait(), 10)
+        # The turn goes on without it, and hears of its late end no more.
+        await asyncio.wait_for(turn, 10)
+        assert alone in {job.job_id for job in agent.executor.get_running_jobs()}
+        assert sum("may still run" in text for _, text in told()) == 2
+        assert any("may still run" in text and "marked" in text for _, text in told())
+        assert not any("results arrive automatically" in text for _, text in told())
+        requests = len(llm.call_log)
         release.set()
-        await turn
         await wait_until(lambda: not agent.executor.get_running_jobs(), timeout=10)
+        assert agent.executor.job_store.get_result(alone).output == "at last"
+        await agent.wait_until_settled()
+        assert len(llm.call_log) == requests
 
         # An output that breaks while a tool runs: its result is not lost.
         output.breaks_at = "tool"
