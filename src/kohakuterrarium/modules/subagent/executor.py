@@ -91,9 +91,5 @@ class ChildExecutor(Executor):
     def _manual_read_gate_active(self) -> bool:
         return False
 
-    def _tool_turned_off(self, tool_name: str) -> bool:
-        """A sub-agent keeps every tool that its config lists."""
-        return False
-
 
 __all__ = ["ChildExecutor"]
