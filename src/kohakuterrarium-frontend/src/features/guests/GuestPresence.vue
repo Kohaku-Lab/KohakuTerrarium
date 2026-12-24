@@ -15,26 +15,19 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
+import { computed, ref } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
 import { buttonMenuAnchor, useFloatingMenu } from "@/design/menu/useFloatingMenu"
-import { guestsAPI } from "@/features/guests/guestsApi"
 import { presenceText } from "@/features/symbionts/model/presence"
 import { useI18n } from "@/platform/i18n/i18n"
-import { createVisibilityInterval } from "@/platform/time/visibilityInterval"
 
-/**
- * Whether the outside agent `guestId` of the session hears a message now, read again while
- * shown. A click offers to ask it to `stop` or to `leave`.
- */
+/** Whether an outside agent (`row` of `useGuest`) hears a message now. A click offers to ask it to `stop` or to `leave`. */
 defineOptions({ inheritAttrs: false })
-const props = defineProps({ sessionId: { type: String, required: true }, guestId: { type: String, required: true } })
+const props = defineProps({ row: { type: Object, default: null } })
 const emit = defineEmits(["stop", "leave"])
 
-const LOOK_MS = 5000
-const { t } = useI18n()
-const row = ref(null)
+const { t, locale } = useI18n()
 const anchor = ref(null)
 const backdropEl = ref(null)
 const menuEl = ref(null)
@@ -45,28 +38,5 @@ function choose(what) {
   emit(what)
 }
 
-const text = computed(() => {
-  const mark = t("guests.mark")
-  if (!row.value) return mark
-  const parts = [mark, presenceText(row.value, t)]
-  if (!row.value.waiting) parts.push(t("guests.readsLater"))
-  return parts.join(" · ")
-})
-
-async function look() {
-  const id = props.guestId
-  const { guests } = await guestsAPI.list(props.sessionId).catch(() => ({ guests: null }))
-  if (guests && id === props.guestId) row.value = guests.find((guest) => guest.guest_id === id) || null
-}
-
-const timer = createVisibilityInterval(look, LOOK_MS, { immediate: true })
-onMounted(timer.start)
-onBeforeUnmount(() => timer.stop())
-watch(
-  () => props.guestId,
-  () => {
-    row.value = null
-    look()
-  },
-)
+const text = computed(() => [t("guests.mark"), props.row && presenceText(props.row, t, locale.value)].filter(Boolean).join(" · "))
 </script>

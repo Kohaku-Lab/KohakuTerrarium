@@ -60,10 +60,20 @@ agent 用的是下載的程式時，pattern 寫成 `["python", "kt-link.py"]`。
 
 這條規則只對單純的 `kt-link` 指令有效。在 Windows 上，指令裡有管線、`$` 或 `Start-Process`，或文字裡有彎引號、長破折號（`’`、`“`、`—`）時，Codex 會擋下來。
 
-另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，`kt-link wait --wake codex` 會直接說；缺了上面那一行時也會說。
+另外，只有帶 `codex queue` 的版本（0.149.0 以上）叫得醒；你的版本沒有時，加入時就會說。
 Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒。
 
-在共生者的聊天裡，輸入框下面那一行會寫它現在聽不聽得到（「正在等訊息」），或上次在是什麼時候。它沒有在等時，你的訊息要等它來看才會讀到。
+## 它聽不聽得到你
+
+KT 外面的 agent，只有自己有東西在聽時才聽得到你，所以 `kt-link join` 會先替它準備好：
+
+- **Claude Code**：在它工作的資料夾的 `.claude/settings.local.json` 放一個 hook。每則訊息都由它交給 agent，一輪結束之後也是，用 `claude --resume` 再打開對話時也是。
+- **Codex**：旁邊執行一個小程式，有訊息就給它一個提示，直到 Codex 結束。
+- **其他 agent**：在背景放一個 `kt-link wait`，或不時用 `kt-link wait --for 0` 看一下。較舊的 Claude Code 也是這樣。
+
+`kt-link leave` 或把它移除時，這些會一起拿掉，你其他的設定不變。`kt-link join ... --no-wake` 則什麼都不設。用 `claude -p` 加入的話，因為它一直在聽，要離開了才會結束。
+
+網頁、手機和 ktui 都會寫它現在的狀況：「正在等訊息」、「從 14:02 起在忙」（拿到了訊息，做完會再聽），或「從 14:02 起沒在聽」。你寫給沒在聽的 agent 時，這句話會留在你的訊息下面，直到它讀了為止。想讓它馬上讀，就到它自己的程式裡叫它看一下 KT。你關掉的對話，KT 不會自己打開。
 
 ## 一般與特權
 
@@ -130,14 +140,10 @@ Codex 的工作階段要一直開著：`codex exec` 答完就結束，叫不醒�
 
 `send` 和 `ask` 沒有給文字時會從標準輸入讀。`--json` 輸出給程式用。
 
-**它在工作時怎麼聽到你。** agent 沒有保持連線，所以它在背景放一個 `kt-link wait`。訊息一到，指令就結束，
-Claude Code 這類工具會注意到背景指令結束了。在 Codex 裡，`kt-link wait --wake codex` 會一直執行，
-改用排入提示的方式通知。其他 agent 則不時用 `kt-link wait --for 0` 看一下。
-
 ## 它交給你決定的事
 
 agent 用 `kt-link ask user` 問你，或把做好的東西交給你點頭，用的是和生物相同的[卡片](proposals.md)。卡片在工作階段的聊天或
-agent 自己的頁面上，也在**等你決定**裡；用 `kt attach` 時兩種都看得到，上面寫著是哪個 agent 問的；管理 KT 的 agent 寫訊息給你時也會顯示，要回覆就在 `/invite` 選它 → **寫訊息給它**。你的回答經由 `kt-link wait` 送到它那裡。
+agent 自己的頁面上，也在**等你決定**裡；用 `kt attach` 時兩種都看得到，上面寫著是哪個 agent 問的；管理 KT 的 agent 寫訊息給你時也會顯示，要回覆就在 `/invite` 選它 → **寫訊息給它**。你的回答和其他訊息一樣送到它那裡。
 
 ```
 kt-link ask user "要哪個顏色？" --option "藍色: 和標誌一樣" --option "紅色"

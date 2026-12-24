@@ -41,9 +41,9 @@ async def test_resume_registers_real_history_without_index_io_on_loop(
     reads = []
     original_read = reconcile_mod.read_entry_from_disk
 
-    def observe_read(path):
+    def observe_read(path, known=None):
         reads.append(path.name)
-        return original_read(path)
+        return original_read(path, known)
 
     monkeypatch.setattr(reconcile_mod, "read_entry_from_disk", observe_read)
     writes = []

@@ -12,7 +12,7 @@ concerns stay at the top level.
 | --------------------- | -------------------------------------------------------------------------------------------------------- |
 | `agent/`              | `Agent`, assembled from per-concern mixins (`assembly.py`); `turn/`, `tools/`, `history/`; see `agent/README.md` |
 | `controller/`         | `controller` (`Controller`: LLM conversation loop + event queue), `context`, `messages`, `metrics`, `plugins`, `recovery`, `inline_upload` |
-| `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `sanitize`, `snapshot`, `branch`, `continuation`, `media`, `source`, `locator`, `settled_identity`, `settled_refresh`, `context_snapshot`, `pinned` |
+| `conversation/`       | `conversation` (`Conversation`: message list, truncation, system prompt), `elide`, `old_pictures`, `sanitize`, `snapshot`, `branch`, `continuation`, `media`, `source`, `locator`, `settled_identity`, `settled_refresh`, `context_snapshot`, `pinned` |
 | `compact/`            | `manager` (`CompactManager`: when a compaction begins, and the one that runs), `round` (one from start to end), `window`, `splice`, `writing`; see `compact/README.md` |
 | `config/`             | `load` (`load_agent_config` / `build_agent_config`), `types` (`AgentConfig`, …), `merge`, `serde`, `resolve` |
 | `jobs/`               | `executor` (background tool runner), `job` (`JobStore`, `JobState`), `label`, `backgroundify` (`BackgroundifyHandle`: direct→background promotion) |

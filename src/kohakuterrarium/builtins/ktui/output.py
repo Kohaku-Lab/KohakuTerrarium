@@ -95,6 +95,8 @@ class KtuiOutput(BaseOutputModule):
         # messages that wait for a turn in a server, by their id, and the ids of those shown
         self._held: dict[str, Any] = {}
         self._shown: set[str] = set()
+        # whether it said something in this turn
+        self._wrote = False
 
     # -- base contract --------------------------------------------------
 
@@ -109,6 +111,7 @@ class KtuiOutput(BaseOutputModule):
 
     async def write_stream(self, chunk: str) -> None:
         if chunk:
+            self._wrote = True
             self.view.render("text", chunk)
 
     async def catch_up(self, text: str) -> None:
@@ -125,7 +128,7 @@ class KtuiOutput(BaseOutputModule):
     async def on_processing_start(self) -> None:
         on_the_way = getattr(self.agent, "on_the_way", frozenset())
         self._take_held(self._held.keys() - self.view.waiting_ids - on_the_way)
-        self.view.processing = True
+        self.view.processing, self._wrote = True, False
         self.view.turn_began = time.monotonic()
         self.view.turn_starts()
         self.view.render("status_on")
@@ -138,7 +141,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("close_open", say("no result"))
         self.view.turn_ends()
         self.shell.refresh()
-        self.shell.turn_finished(self.view)
+        self.shell.turn_finished(self.view, self._wrote)
 
     async def on_widget(self, event: OutputEvent) -> None:
         """kt.ui widgets a tool opened are drawn by ``tool_widgets``; the legacy kinds (cards,

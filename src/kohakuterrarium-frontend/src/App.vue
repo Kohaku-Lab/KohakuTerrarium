@@ -17,6 +17,7 @@
     <EditorBar v-if="framed" />
     <UpdateProgress />
     <DeepLinkInstallDialog />
+    <CreatureLook v-if="lookAsked" />
     <ToastCenter />
     <PagePointer />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
@@ -43,6 +44,7 @@ import UpdateProgress from "@/features/shell/update/UpdateProgress.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
 import DesktopOpenHost from "@/features/shell/macro/DesktopOpenHost.vue"
+import { lookAsked } from "@/features/looks/choose/asked"
 import MacroShell from "@/features/shell/macro/MacroShell.vue"
 import ResumeImagesDialog from "@/features/shell/resume/ResumeImagesDialog.vue"
 import WorkspaceResumeDialog from "@/features/shell/resume/WorkspaceResumeDialog.vue"
@@ -82,6 +84,7 @@ import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { inEditor } from "@/platform/desktop/vscode/editor"
 import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
+const CreatureLook = lazyView(() => import("@/features/looks/choose/CreatureLook.vue"), { prefetch: false, quiet: true })
 const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, quiet: true })
 const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, quiet: true })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))

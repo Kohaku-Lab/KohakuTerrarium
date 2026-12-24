@@ -1,6 +1,7 @@
 <template>
   <div class="kt-tap relative flex flex-col gap-1.5">
     <AnswersOut :chat="chat" :tab="tabKey || ''" />
+    <UnheardNote v-if="guest" :name="guest.name" :row="guestRow" />
     <div v-if="queue.length" class="flex flex-col gap-1.5">
       <template v-for="qm in visibleQueue" :key="qm.id">
         <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
@@ -40,7 +41,7 @@
     <ChatComposer :ref="setComposerEl" v-model="inputText" v-model:attachments="attachments" :disabled="movePending" :allow-interrupt-when-disabled="movePending" :processing="composer.processing.value" :compact-mode="isCompact" :host-attach="isCompact" :show-context-actions="!isCompact && !guest" :managed-submit="true" :placeholder="composer.placeholder.value" :labels="composer.labels.value" aria-autocomplete="list" :aria-expanded="slash.open.value || pick.open.value" :aria-controls="pick.open.value ? mentionsId : slashMenuId" :aria-activedescendant="pick.open.value ? `${mentionsId}-${pick.selected.value}` : slash.activeDescendant.value" input-role="combobox" :attachment-transform="composer.transformAttachment" :pasted-files-text="pastedPaths" :paste-context="JSON.stringify([chat._instanceId, chat._instanceGeneration, chat._instanceGraphId, tabKey])" @attach="attaching = true" @submit="send" @interrupt="interrupt" @compact="composer.compact" @clear="composer.clear" @error="composer.onAttachmentError" @input="onInput" @keydown="onKeydown" @focus="slash.reopen()" @blur="pick.close" @keyup="pick.look" @click="pick.look">
       <template #toolbar>
         <StickerButton v-if="!guest" v-model:open="choosing" class="shrink-0 -mr-1 text-warm-500" :disabled="movePending" />
-        <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :session-id="chat._instanceGraphId || chat._instanceId" :guest-id="guest.creature_id" @stop="stopGuest" @leave="removeGuest" />
+        <GuestPresence v-if="guest" class="px-2 kt-text-caption text-warm-500" :row="guestRow" @stop="stopGuest" @leave="removeGuest" />
         <PhoneModelChip v-else-if="isCompact" :tab-key="tabKey" />
         <ComposerModelPicker v-else :tab-key="tabKey" />
         <ActionButtons target="composer" :context="composerActionContext" button-class="w-7 h-7 flex items-center justify-center rounded-md shrink-0 text-warm-400 hover:text-iolite dark:hover:text-iolite-light hover:bg-iolite/10" icon-class="kt-text-body" />
@@ -75,6 +76,8 @@ import { attachmentSaver } from "@/features/chat/composer/attachmentSaver"
 import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
 import GuestPresence from "@/features/guests/GuestPresence.vue"
 import { guestsAPI } from "@/features/guests/guestsApi"
+import UnheardNote from "@/features/guests/UnheardNote.vue"
+import { useGuest } from "@/features/guests/useGuest"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
@@ -127,6 +130,13 @@ const { t: it, locale } = useI18n()
 const t = useV2T()
 const { isCompact, byFinger } = useDensity()
 const guest = computed(() => props.composer.guest?.value || null)
+const sessionId = () => props.chat._instanceGraphId || props.chat._instanceId
+const { row: guestRow, look: lookAtGuest } = useGuest(sessionId, () => guest.value?.creature_id)
+// What was just written is heard at once or not, which the next look tells.
+watch(
+  () => guest.value && props.chat.messagesByTab?.[props.tabKey]?.length,
+  (now, before) => now > before && lookAtGuest(),
+)
 const session = findSessionV2()
 const guestCall = (work) => work.catch((err) => ElMessage.error(apiErrorDetail(err)))
 const stopGuest = () => guestCall(props.chat.send(it("guests.stopText"), { tab: props.tabKey, beside: true }))
@@ -134,7 +144,7 @@ const removeGuest = () =>
   guestCall(
     (async () => {
       const tab = props.tabKey
-      await guestsAPI.remove(props.chat._instanceGraphId || props.chat._instanceId, guest.value.creature_id)
+      await guestsAPI.remove(sessionId(), guest.value.creature_id)
       session?.leaveConversation(tab)
       await session?.refresh()
     })(),

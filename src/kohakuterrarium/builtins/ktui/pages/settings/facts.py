@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
 from kohakuterrarium.builtins.ktui.spent import money, money_in_short
 from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.cost import add_cost, no_cost
+from kohakuterrarium.packages.installed.newer import Newer
 from kohakuterrarium.terrarium.creature.ops import agent_env
 
 if TYPE_CHECKING:
@@ -63,6 +64,21 @@ def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
     if len(rows) > 1:
         rows.insert(0, Row(say("all together"), money(total)))
     return money_in_short(total), rows
+
+
+def installed_rows(
+    installed: list[dict[str, Any]], newer: dict[str, Newer]
+) -> list[Row]:
+    """The installed packages with their versions, and what is newer than one."""
+    rows = []
+    for package in installed:
+        ahead = newer.get(package["name"])
+        said = ahead and say(
+            ahead.sentence, version=ahead.version, command=ahead.command
+        )
+        detail = " · ".join(filter(None, (str(package["version"]), said)))
+        rows.append(Row(package["name"], detail))
+    return rows
 
 
 def package_rows(packages: list[Any]) -> list[Row]:

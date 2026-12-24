@@ -9,7 +9,7 @@ import argparse
 import os
 import sys
 import textwrap
-import time
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -141,10 +141,12 @@ def _list(url: str, args: argparse.Namespace) -> None:
 def _presence(guest: dict[str, Any]) -> str:
     if not guest["here"]:
         return say("away")
-    minutes = int((time.time() - guest["last_seen"]) / 60)
     if guest["waiting"]:
         return say("waits for messages")
-    return say("seen {minutes} min ago", minutes=minutes)
+    since = datetime.fromtimestamp(guest.get("deaf_since") or guest["last_seen"])
+    said = "busy since {since}" if guest.get("works") else "not listening since {since}"
+    today = since.date() == datetime.now().date()
+    return say(said, since=f"{since:%H:%M}" if today else f"{since:%Y-%m-%d %H:%M}")
 
 
 def _remove(url: str, args: argparse.Namespace) -> None:

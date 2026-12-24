@@ -413,7 +413,7 @@ pre code { padding: 0 !important; background: none !important; font-size: 1em !i
 .kg-change > .on > span { font-weight: 600; }
 .kg-change small { display: block; color: var(--kg-muted); font-size: var(--kg-fs-caption); font-weight: 400; }
 .kg-change > figcaption { flex: 0 0 100%; color: var(--kg-muted); font-size: var(--kg-fs-caption); line-height: 1.45; }
-.kg-below { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kg-min, 20rem)), 1fr)); gap: 32px clamp(32px, 5vw, 64px); align-items: start; padding-top: 32px; border-top: 1px solid var(--kg-line); font-size: var(--kg-fs-body); }
+.kg-below { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kg-min, 20rem)), 1fr)); grid-auto-flow: row dense; gap: 32px clamp(32px, 5vw, 64px); align-items: start; padding-top: 32px; border-top: 1px solid var(--kg-line); font-size: var(--kg-fs-body); }
 .kg-below > * { min-width: 0; }
 .kg-below > section > * + * { margin-top: 10px; }
 .kg-below h2 { font-size: var(--kg-fs-emphasis); font-weight: 600; line-height: 1.4; letter-spacing: 0; }

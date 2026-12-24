@@ -82,7 +82,8 @@ def live_reason(node, creatures, *, mixed=False, persisted=True) -> str | None:
 
 def _refresh_index(store, index) -> None:
     try:
-        index.upsert(_snapshot_entry(store))
+        known = index.stored_row(Path(store.path).name)
+        index.upsert(_snapshot_entry(store, known))
     except Exception:
         logger.warning(
             "Could not index committed workspace move", path=store.path, exc_info=True
@@ -347,7 +348,8 @@ def start_live_move(engine, graph_id, store, index, creatures, pwd) -> MoveState
     require_changed([_working_dir(c) for c in creatures], pwd)
     store.meta.put_many([(PENDING_KEY, pwd), (FAILURE_KEY, None)])
     try:
-        index.upsert(_snapshot_entry(store))
+        known = index.stored_row(Path(store.path).name)
+        index.upsert(_snapshot_entry(store, known))
     except Exception as exc:
         _record_failure(store, index, exc)
         raise
@@ -368,7 +370,7 @@ def clear_saved_error(store) -> None:
     try:
         if store.meta.get(FAILURE_KEY) is not None:
             store.meta[FAILURE_KEY] = None
-            open_session_index(Path(store.path).parent).upsert(_snapshot_entry(store))
+            _refresh_index(store, open_session_index(Path(store.path).parent))
     except Exception:
         logger.warning(
             "Could not clear workspace move error", path=store.path, exc_info=True

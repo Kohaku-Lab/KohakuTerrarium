@@ -596,6 +596,14 @@ class RemoteCreature:
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
 
+    @property
+    def hearing(self) -> tuple:
+        """Of an agent outside KT: whether it hears a message now, and what it has not read."""
+        facts = self.guest or {}
+        return tuple(
+            facts.get(k) for k in ("waiting", "works", "deaf_since", "unheard")
+        )
+
     def left(self, away: Absence | None) -> None:
         """Its session does not run in the server now: it is ``away``, or stopped."""
         self.absence = away

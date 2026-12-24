@@ -159,7 +159,9 @@ async def test_a_file_address_means_the_path_it_names(tmp_path, monkeypatch):
 
 
 def _drive_letters(listing: dict) -> list[str]:
-    return [root["path"][0] for root in listing["roots"]]
+    """The letters of the drives; the home folder stands before them."""
+    assert listing["roots"][0]["path"] == str(Path.home())
+    return [root["path"][0] for root in listing["roots"][1:]]
 
 
 class TestBrowseDirectoriesWithSlowDrives:

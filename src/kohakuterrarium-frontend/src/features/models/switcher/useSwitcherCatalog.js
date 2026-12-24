@@ -1,5 +1,6 @@
 import { computed, ref, shallowRef, watch } from "vue"
 
+import { olderPackageOf } from "@/features/models/inventory/olderPackage"
 import { useSharedT } from "@/platform/i18n/sharedT.js"
 import {
   bindProviderPresets,
@@ -15,7 +16,8 @@ import {
 export function useSwitcherCatalog(inventory, open, provider) {
   const t = useSharedT()
   const { catalog: api, models: presets, hasLoaded } = inventory
-  const providers = ref([])
+  const known = ref([])
+  const providers = computed(() => known.value.filter((b) => b.model_discovery))
   const entry = shallowRef(null)
   const rows = computed(() =>
     bindProviderPresets(
@@ -47,6 +49,8 @@ export function useSwitcherCatalog(inventory, open, provider) {
   const refreshIndex = ref(0)
   const retryProviders = ref(0)
   const backend = computed(() => providers.value.find((b) => b.name === provider.value))
+  // A provider without a list may come from a package that is behind.
+  const behind = computed(() => olderPackageOf(known.value, provider.value))
   const visible = computed(() => Boolean(backend.value) && !showSaved.value)
   const selected = computed(() => rows.value.find((row) => row.id === selectedId.value))
 
@@ -59,12 +63,12 @@ export function useSwitcherCatalog(inventory, open, provider) {
       })
       providersError.value = ""
       if (!isOpen || !api) {
-        providers.value = []
+        known.value = []
         return
       }
       try {
         const { backends } = await api.getBackends()
-        if (current) providers.value = backends.filter((b) => b.model_discovery)
+        if (current) known.value = backends
       } catch (cause) {
         if (current)
           providersError.value = cause?.response?.data?.detail || t("switcher.catalogsFailed")
@@ -100,6 +104,7 @@ export function useSwitcherCatalog(inventory, open, provider) {
   return {
     providers,
     backend,
+    behind,
     visible,
     showSaved,
     selectedId,

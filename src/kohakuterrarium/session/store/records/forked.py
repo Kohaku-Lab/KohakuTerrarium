@@ -1,7 +1,7 @@
 """The saved conversations a fork takes along, cut where the fork begins.
 
-The log holds what was said, not how the results of work in the background were told
-to the model; only a saved conversation has that word for word.
+A saved conversation spares the replay of the log, and in a log without ``job_told``
+events it is all that says how the results of jobs were told to the model.
 """
 
 from typing import Any

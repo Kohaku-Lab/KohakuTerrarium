@@ -20,18 +20,18 @@ beforeEach(() => {
 })
 afterEach(() => _resetShellKindForTests())
 
-const layout = (wrapper) => wrapper.find("[data-test='settings-layout']").find(".el-segmented")
+const layout = (wrapper) => wrapper.find("[data-test='settings-layout']")
 
 it("picks this device's layout, and names a pinned desktop density as the desktop", async () => {
   useDensity().setOverride("regular")
   const wrapper = mount(AppearanceSection, { global: { plugins: [ElementPlus] } })
-  const chosen = () => layout(wrapper).find("input:checked").element.closest("label").textContent
+  const chosen = () => layout(wrapper).get("[aria-pressed=true]").text()
   expect(chosen()).toBe("Desktop")
-  await layout(wrapper).findAll("input")[1].setValue()
+  await layout(wrapper).findAll("button")[1].trigger("click")
   expect(useDensity().isCompact.value).toBe(true)
   expect(localStorage.getItem("kt.density.override")).toBe("compact")
   expect(chosen()).toBe("Phone")
-  await layout(wrapper).findAll("input")[0].setValue()
+  await layout(wrapper).findAll("button")[0].trigger("click")
   expect(localStorage.getItem("kt.density.override")).toBe(null)
   wrapper.unmount()
 })
@@ -41,7 +41,7 @@ it("one switch takes the pictures away, and the size counts while they are there
   const size = () => wrapper.find("[data-test='settings-looks-size']")
   expect(looksShown.value).toBe(true)
   expect(chatPx.value).toBe(160)
-  await size().findAll("input")[2].setValue()
+  await size().findAll("button")[2].trigger("click")
   expect(chatPx.value).toBe(240)
   await wrapper.get("[data-test='settings-looks'] .el-switch").trigger("click")
   expect(looksShown.value).toBe(false)

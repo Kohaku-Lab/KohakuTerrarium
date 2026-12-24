@@ -12,41 +12,29 @@
         <SectionShell v-if="section.id === 'providers'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <template #aside><NodeScope v-if="!connecting" v-model="providerNode" /></template>
           <ConnectPart v-if="connecting" />
-          <div v-else class="flex flex-col gap-4">
+          <div v-else class="flex flex-col gap-6">
             <ConnectedGroup v-if="providerNode === '_host'" />
-            <section v-if="oauthBackends.length" class="kt-v2-card p-4 provider-section" data-place="subscriptions" data-provider-section="oauth">
-              <h3 class="provider-section-title">{{ t("settings.providers.oauthTitle") }}</h3>
-              <p class="provider-section-hint">{{ t("settings.providers.oauthHint") }}</p>
+            <SettingsGroup v-if="oauthBackends.length" :title="t('settings.providers.oauthTitle')" :description="t('settings.providers.oauthHint')" data-place="subscriptions" data-provider-section="oauth">
               <OAuthProviderRow v-for="backend in oauthBackends" :key="backend.name" :backend="backend" :node="providerNode" @login="runCodexLogin" />
-            </section>
+            </SettingsGroup>
             <AccountUsagePanel :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
-            <section class="kt-v2-card p-4 provider-section" data-place="keys" data-provider-section="keys">
-              <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
-              <div class="provider-section-hint flex items-start justify-between gap-3">
-                <p class="min-w-0 break-words">{{ keysPlace ? t("settings.keys.storageHint", { place: keysPlace }) : t("settings.keys.inKeychain") }}</p>
-                <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
-                  <span class="w-4 h-4" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
-                </button>
-              </div>
-              <template v-for="backend in shownKeyBackends" :key="backend.name">
+            <SettingsGroup :title="t('settings.providers.keysTitle')" :description="keysPlace ? t('settings.keys.storageHint', { place: keysPlace }) : t('settings.keys.inKeychain')" class="[overflow-wrap:anywhere]" data-place="keys" data-provider-section="keys">
+              <div v-for="backend in shownKeyBackends" :key="backend.name">
                 <ProviderKeyRow v-model="keyInput" :backend="backend" :editing="editingKey === backend.name" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)" />
                 <ProviderLook :look="looks[backend.name]" />
                 <QwenEndpoint v-if="backend.built_in && backend.name === 'qwen' && providerNode === '_host'" :backend="backend" @saved="loadBackends" />
-              </template>
-            </section>
-            <section v-if="packageBackends.length" class="kt-v2-card p-4 provider-section" data-place="package-providers" data-provider-section="package">
-              <h3 class="provider-section-title">{{ t("settings.providers.packageTitle") }}</h3>
-              <p class="provider-section-hint">{{ t("settings.providers.packageHint") }}</p>
-              <PackageProviderRow v-for="backend in packageBackends" :key="backend.name" :backend="backend" />
-            </section>
-            <section class="kt-v2-card p-4 provider-section" data-place="own-providers" data-provider-section="custom">
-              <div class="flex items-center justify-between gap-3">
-                <h3 class="provider-section-title">{{ t("settings.providers.customTitle") }}</h3>
-                <el-button size="small" data-control="provider.add" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
               </div>
-              <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
-              <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
-              <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
+              <button v-if="foldableKeyCount" type="button" class="w-full min-h-10 px-4 flex items-center gap-2 text-left kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800" :aria-expanded="showUnconfiguredKeys" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys"><span class="shrink-0" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />{{ foldToggleLabel }}</button>
+            </SettingsGroup>
+            <SettingsGroup v-if="packageBackends.length" :title="t('settings.providers.packageTitle')" :description="t('settings.providers.packageHint')" data-place="package-providers" data-provider-section="package">
+              <PackageProviderRow v-for="backend in packageBackends" :key="backend.name" :backend="backend" />
+            </SettingsGroup>
+            <SettingsGroup :title="t('settings.providers.customTitle')" :description="t('settings.providers.customHint')" data-place="own-providers" data-provider-section="custom">
+              <template #action>
+                <KButton size="sm" data-control="provider.add" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</KButton>
+              </template>
+              <p v-if="!customBackends.length && !showBackendForm" class="px-4 py-3 kt-text-caption text-warm-500">{{ t("settings.providers.noCustom") }}</p>
+              <div v-for="backend in customBackends" :key="backend.name">
                 <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @no-key="saveKey(backend.name, NO_KEY)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button v-if="backend.base_url && providerNode === '_host'" size="small" data-look :loading="looks[backend.name]?.busy" @click="testBackend(backend.name)">{{ t("settings.providers.look") }}</el-button>
@@ -55,21 +43,21 @@
                   </template>
                 </component>
                 <ProviderLook :look="looks[backend.name]" />
-                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 py-3">
+                <div v-if="showBackendForm && editingBackendName === backend.name" class="kt-v2-line border-t px-4 py-3">
                   <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="true" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
                 </div>
               </div>
-              <div v-if="showBackendForm && !editingBackendName" class="mt-4 pt-3 border-t border-warm-100 dark:border-warm-800">
+              <div v-if="showBackendForm && !editingBackendName" class="px-4 py-3">
                 <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="false" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
               </div>
-            </section>
+            </SettingsGroup>
             <SettingsFold v-if="providerNode === '_host' && hasOutage(backends)" :inside="[t('settings.outage.title')]" :places="['service-outage']">
               <OutageSettings :backends="backends" @saved="loadBackends" />
             </SettingsFold>
           </div>
         </SectionShell>
 
-        <SectionShell v-if="section.id === 'modules'" :title="sectionTitle(section)" :hint="sectionHint(section)">
+        <SectionShell v-if="section.id === 'modules'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <ModuleSettings data-place="modules" />
         </SectionShell>
 
@@ -78,71 +66,73 @@
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <div class="flex flex-col gap-3" data-place="mcp">
-            <div v-for="server in mcpServers" :key="server.name" class="kt-v2-card p-4">
-              <div class="flex flex-wrap items-center gap-2 mb-2">
-                <span class="font-medium text-warm-700 dark:text-warm-300 break-all">{{ server.name }}</span>
-                <span class="kt-text-caption px-1.5 py-0.5 rounded bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
-                <div class="ml-auto tight:ml-0 tight:basis-full flex gap-2 [&>.el-button]:!ml-0">
-                  <el-button size="small" plain @click="openMCPEdit(server)">
-                    <span class="i-carbon-edit mr-1" />
-                    {{ t("common.edit") }}
-                  </el-button>
-                  <el-popconfirm :title="t('settings.mcp.deleteConfirm')" @confirm="removeMCPServer(server.name)">
-                    <template #reference>
-                      <el-button size="small" type="danger" plain>{{ t("common.remove") }}</el-button>
-                    </template>
-                  </el-popconfirm>
+          <div class="flex flex-col gap-6" data-place="mcp">
+            <SettingsGroup v-if="mcpServers.length">
+              <div v-for="server in mcpServers" :key="server.name" class="px-4 py-3">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="kt-text-body font-medium text-warm-800 dark:text-warm-100 break-all">{{ server.name }}</span>
+                  <span class="kt-text-caption px-2 py-0.5 rounded-full bg-sapphire/15 text-sapphire dark:text-sapphire-light font-mono">{{ server.transport }}</span>
+                  <div class="ml-auto tight:ml-0 tight:basis-full flex gap-2 [&>.el-button]:!ml-0">
+                    <el-button size="small" plain @click="openMCPEdit(server)">
+                      <span class="i-carbon-edit mr-1" />
+                      {{ t("common.edit") }}
+                    </el-button>
+                    <el-popconfirm :title="t('settings.mcp.deleteConfirm')" @confirm="removeMCPServer(server.name)">
+                      <template #reference>
+                        <el-button size="small" type="danger" plain>{{ t("common.remove") }}</el-button>
+                      </template>
+                    </el-popconfirm>
+                  </div>
+                </div>
+                <div class="kt-text-caption text-warm-500 font-mono [overflow-wrap:anywhere]">
+                  <span v-if="server.command">{{ server.command }} {{ argsText(server.args) }}</span>
+                  <span v-if="server.url">{{ server.url }}</span>
                 </div>
               </div>
-              <div class="kt-text-caption text-warm-500 font-mono [overflow-wrap:anywhere]">
-                <span v-if="server.command">{{ server.command }} {{ argsText(server.args) }}</span>
-                <span v-if="server.url">{{ server.url }}</span>
-              </div>
-            </div>
+            </SettingsGroup>
+            <p v-else class="m-0 kt-text-caption text-warm-500">{{ t("settings.mcp.none") }}</p>
 
-            <div v-if="mcpServers.length === 0" class="text-warm-400 kt-text-body py-4 text-center">{{ t("settings.mcp.none") }}</div>
-
-            <div class="kt-v2-card p-4">
-              <div class="kt-text-body font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
-              <div class="grid grid-cols-2 tight:grid-cols-1 gap-3">
-                <div>
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
-                  <el-input :aria-label="t('settings.mcp.name')" v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
-                  <p v-if="mcpNameTaken" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-1" role="status" data-test="mcp-name-taken">{{ t("settings.mcp.nameTaken") }}</p>
+            <SettingsGroup :title="t('settings.mcp.addServer')">
+              <div class="p-4">
+                <div class="grid grid-cols-2 tight:grid-cols-1 gap-3">
+                  <div>
+                    <label :class="LABEL">{{ t("settings.mcp.name") }}</label>
+                    <el-input :aria-label="t('settings.mcp.name')" v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
+                    <p v-if="mcpNameTaken" class="kt-text-caption text-amber-shadow dark:text-amber-light mt-1" role="status" data-test="mcp-name-taken">{{ t("settings.mcp.nameTaken") }}</p>
+                  </div>
+                  <div>
+                    <label :class="LABEL">{{ t("settings.mcp.transport") }}</label>
+                    <el-select :aria-label="t('settings.mcp.transport')" v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
+                      <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
+                    </el-select>
+                    <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
+                  </div>
+                  <div v-if="mcpForm.transport === 'stdio'">
+                    <label :class="LABEL">{{ t("settings.mcp.command") }}</label>
+                    <el-input :aria-label="t('settings.mcp.command')" v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
+                  </div>
+                  <div v-if="mcpForm.transport === 'stdio'">
+                    <label :class="LABEL">{{ t("settings.mcp.args") }}</label>
+                    <el-input :aria-label="t('settings.mcp.args')" v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
+                  </div>
+                  <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2 tight:col-span-1" data-test="mcp-add-url">
+                    <label :class="LABEL">{{ t("settings.mcp.url") }}</label>
+                    <el-input :aria-label="t('settings.mcp.url')" v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
+                  </div>
                 </div>
-                <div>
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
-                  <el-select :aria-label="t('settings.mcp.transport')" v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
-                    <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
-                  </el-select>
-                  <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
-                </div>
-                <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
-                  <el-input :aria-label="t('settings.mcp.command')" v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
-                </div>
-                <div v-if="mcpForm.transport === 'stdio'">
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
-                  <el-input :aria-label="t('settings.mcp.args')" v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
-                </div>
-                <div v-if="mcpForm.transport !== 'stdio'" class="col-span-2 tight:col-span-1" data-test="mcp-add-url">
-                  <label class="kt-text-body text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
-                  <el-input :aria-label="t('settings.mcp.url')" v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
+                <div class="flex gap-2 mt-3">
+                  <KButton variant="primary" size="sm" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" data-control="mcp.add" @click="addMCPServer">
+                    {{ t(mcpNameTaken ? "settings.mcp.replace" : "settings.mcp.addServerButton") }}
+                  </KButton>
                 </div>
               </div>
-              <div class="flex gap-2 mt-3">
-                <el-button type="primary" size="small" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" data-control="mcp.add" @click="addMCPServer">
-                  {{ t(mcpNameTaken ? "settings.mcp.replace" : "settings.mcp.addServerButton") }}
-                </el-button>
-              </div>
-            </div>
+            </SettingsGroup>
           </div>
         </SectionShell>
 
         <!-- ════════════════════════ Account ════════════════════════ -->
         <SectionShell v-if="section.id === 'account'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <div class="flex flex-col gap-4">
+          <div class="flex flex-col gap-6">
             <PeopleSwitch v-if="auth.mayChangeHost" />
             <AccountSection v-if="auth.currentUser" data-place="account" />
           </div>
@@ -158,6 +148,8 @@
 
         <!-- ════════════════════════ Software: version, updates, install details ════════════════════════ -->
         <SoftwareSection v-if="section.id === 'software'" />
+
+        <ComputerSection v-if="section.id === 'computer'" />
 
         <!-- ════════════════════════ Files: where they are, what may go ════════════════════════ -->
         <FilesSection v-if="section.id === 'storage'" />
@@ -181,6 +173,9 @@
 import { computed, reactive, ref, onMounted, watch, onBeforeUnmount, watchEffect } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { LABEL } from "@/features/accounts/hosts/fields/styles"
+import KButton from "@/design/ActionButton.vue"
+import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import AccountSection from "@/features/accounts/account/AccountSection.vue"
 import PeopleSwitch from "@/features/accounts/people/PeopleSwitch.vue"
 import AccountUsagePanel from "@/features/settings/account/AccountUsagePanel.vue"
@@ -230,11 +225,17 @@ import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import "@/platform/i18n/settingsTexts"
 import { invalidateProviderModels } from "@/platform/api/providerModels"
 
-const auth = useAuthStore()
 import { settingsAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
 import { MCP_TRANSPORT_OPTIONS, transportOption } from "@/features/settings/modules/mcpTransports"
+import { lazyView } from "@/platform/pageVersion/lazyView"
+
+const ComputerSection = lazyView(() => import("@/features/settings/computer/ComputerSection.vue"), {
+  prefetch: false,
+})
+
+const auth = useAuthStore()
 
 const { t } = useI18n()
 const { isCompact } = useDensity()
@@ -671,43 +672,10 @@ useServerChanged(["settings", "packages"], () => {
 }
 .settings-page .provider-row[data-place].kt-place-shown {
   outline-offset: -2px;
-  margin-inline: -0.6rem;
-  padding-inline: 0.6rem;
 }
 </style>
 
 <style scoped>
-.provider-section-title {
-  font-size: var(--kt-fs-body);
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-.provider-section-hint {
-  font-size: var(--kt-fs-caption);
-  line-height: 1.5;
-  margin-top: 0.4rem;
-  color: var(--el-text-color-secondary);
-}
-.provider-fold-toggle {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin-right: -7px;
-  border-radius: 4px;
-  color: var(--el-color-primary);
-  cursor: pointer;
-}
-.provider-fold-toggle:hover,
-.provider-fold-toggle:focus-visible {
-  background: var(--el-fill-color-light);
-}
-.custom-provider-entry + .custom-provider-entry {
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
 /* ── Page-level flex chain ──
    The page is a non-scrolling flex column: header stays fixed, tabs fill
    the remaining viewport, and each tab pane manages its OWN scroll region.
@@ -722,44 +690,5 @@ useServerChanged(["settings", "packages"], () => {
 /* The layout's content column scrolls; a pane only needs its natural height. */
 .settings-pane {
   padding-bottom: 1rem;
-}
-
-.attention-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-}
-
-.attention-group-children {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding: 0.75rem 0 0 0.75rem;
-}
-
-.attention-setting-row,
-.attention-permission-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.attention-permission-row {
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding-top: 0.75rem;
-}
-
-.attention-platform-badge {
-  border-radius: 0.25rem;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-placeholder);
-  font-size: var(--kt-fs-micro);
-  line-height: 1rem;
-  padding: 0 0.375rem;
 }
 </style>
