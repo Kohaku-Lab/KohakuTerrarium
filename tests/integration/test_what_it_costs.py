@@ -24,6 +24,7 @@ from kohakuterrarium.studio.identity.session_summary import save_settings
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 from kohakuterrarium.studio.sessions.drives.decide import finish_record, go_on_record
 from kohakuterrarium.studio.sessions.drives.drives import create_record
+from kohakuterrarium.studio.sessions.search.build import build_index
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.studio.sessions.summary import tracking
 from kohakuterrarium.studio.usage.spent import spent, used_since
@@ -202,6 +203,7 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
         monkeypatch.setenv("EMBED_KEY", "k")
         search = {
             "provider": "api",
+            "api_key": "written-in-the-config",
             "api_key_env": "EMBED_KEY",
             "base_url": url,
             "dimensions": 2,
@@ -237,6 +239,11 @@ async def test_pictures_and_embeddings_are_told_beside_the_tokens(
             assert first >= 2000 and first % 1000 == 0
             assert await by_meaning(engine) == first + 1000
         assert await by_meaning(None) == first + 2000
+        await asyncio.to_thread(build_index, path, provider="api", force=True)
+        assert _by_purpose(sessions)["embedding"].tokens_in >= first + 4000
+
+    index = b"".join(one.read_bytes() for one in (sessions / ".kt-search").iterdir())
+    assert index and b"written-in-the-config" not in index
 
     drawn = _by_purpose(sessions)["image_gen"]
     assert drawn.tokens == 0

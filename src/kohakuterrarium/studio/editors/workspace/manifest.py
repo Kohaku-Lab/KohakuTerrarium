@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.packages.walk import manifest_entry_rel_path
 from kohakuterrarium.studio.catalog.catalog_sources import (
     MANIFEST_KEYS,
     classify_io,
@@ -17,7 +18,6 @@ from kohakuterrarium.studio.catalog.catalog_sources import (
     package_entries,
     workspace_manifest_entries,
 )
-from kohakuterrarium.studio.catalog.packages.scan import manifest_entry_rel_path
 from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.yaml.manifest import (

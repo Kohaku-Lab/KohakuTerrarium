@@ -151,7 +151,7 @@ def test_the_copies_of_a_fork_are_one_card_until_one_is_changed(client, tmp_path
     assert cards(search="plan", title_only=True) == [("Plan", 1)]
     assert cards(search="hedge", title_only=True) == []
     assert cards(search="alice", title_only=True) == []
-    ((project, name),) = [one.values() for one in listed["projects"]]
+    ((project, name, _),) = [one.values() for one in listed["projects"]]
     assert (name, cards(project=project)) == (tmp_path.name, everything)
     assert cards(project="none") == []
 
@@ -870,6 +870,40 @@ async def test_what_a_machine_recorded_alone_brings_no_deleted_pearl_back(
         )
         assert texts(store.artifacts_dir) == {"Kept", "Alone"}
         brought.set()
+
+
+@pytest.mark.parametrize("file", ["present", "without the note", "version 3", "fork"])
+async def test_a_deletion_nobody_told_of_is_told_at_the_next_start(tmp_path, llm, file):
+    """The session ended between the record of a deletion and the word about it."""
+    engine = Terrarium(session_dir=str(tmp_path / "sessions"))
+    service = LocalTerrariumService(engine)
+    creature = await engine.add_creature(AgentConfig(name="alice"))
+    path = Path(creature.agent.session_store.path)
+    ids = {}
+    for title in ("Old", "Kept"):
+        made = await service.make_pearl(
+            creature.creature_id, kind="doc", title=title, content=f"# {title}"
+        )
+        ids[title] = made["pearl_id"]
+    before = creature.agent.session_store.global_max_event_id
+    await service.delete_pearl(creature.creature_id, pearl_id=ids["Old"])
+    await engine.shutdown()
+    with closing(SessionStore(path)) as saved:
+        drop_slips(saved, "alice", ids["Old"], NOTED_BY)
+        if file in ("without the note", "version 3"):
+            saved.forget_pearls_deleted()
+        if file == "version 3":
+            saved.meta["format_version"] = 3
+        if file == "fork":
+            path = tmp_path / "sessions" / "fork.kohakutr"
+            saved.fork(str(path), at_event_id=before).close()
+
+    engine = await Terrarium.resume(str(path), pwd=str(tmp_path))
+    (creature,) = engine.list_creatures()
+    assert ids["Old"] in creature.agent.waiting_slip("canvas", ids["Old"]).text
+    assert creature.agent.waiting_slip("canvas", ids["Kept"]) is None
+    assert creature.agent.session_store.pearls_deleted() is True
+    await engine.shutdown()
 
 
 @pytest.mark.parametrize("deleter", ["alice", "bob"])

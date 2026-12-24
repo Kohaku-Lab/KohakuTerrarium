@@ -11,6 +11,7 @@ export const ENGLISH_CHAT_LABELS = {
   "chat.openInCanvas": "Open in canvas",
   "chat.copy": "Copy",
   "chat.copyDone": "Copied!",
+  "chat.drawing": "Drawing",
 }
 
 /** ``translate(key)`` answers in the language of the moment, reactively. */

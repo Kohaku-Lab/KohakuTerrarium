@@ -71,6 +71,8 @@ class LocalHistoryServiceMixin:
         }
         envelope["saving"] = getattr(store, "unsaved_since", None) is None
         # Taken in the same step that queues the read, so both describe one moment.
+        compaction = getattr(creature.agent, "compact_manager", None)
+        envelope["compacting"] = compaction is not None and compaction.is_compacting
         if kwargs.get("before") is None:
             if tail := _live_tail(creature.agent):
                 envelope["live"] = tail

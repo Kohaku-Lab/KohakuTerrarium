@@ -55,7 +55,12 @@ from kohakuterrarium.parsing import (
     TextEvent,
     ToolCallEvent,
 )
-from kohakuterrarium.session.pearls.generated import keep_generated
+from kohakuterrarium.session.pearls.generated import (
+    Made,
+    keep_generated,
+    place_of,
+    stored_path,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.text import says_yes
 
@@ -206,7 +211,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 logger.info("Rejecting ingress while paused", event_type=event.type)
                 return None
             stamp_pending_id(event)
-            self._event_inbox.put(EventEnvelope(event))
+            self._queue_event(EventEnvelope(event))
             return None
 
         if (
@@ -218,9 +223,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             stamp_pending_id(event)
             if capture is not None:
                 self._attach_folded_capture(capture)
-            self._event_inbox.put(EventEnvelope(event, capture=capture))
-            if event.type == EventType.USER_INPUT:
-                self.outage.user_spoke()
+            self._put_in_inbox(EventEnvelope(event, capture=capture))
             logger.info(
                 "Event folded into running turn",
                 event_type=event.type,
@@ -233,11 +236,17 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if isinstance(capture, ReplyCapture):
             self._track_reply_capture(capture)
             capture.mark_queued()
-        if ctx.get("insert_front"):
+        self._put_in_inbox(env)
+        return turn_end
+
+    def _put_in_inbox(self, env: EventEnvelope) -> None:
+        """Queue an event; a word of the user ends the waiting for a model's service."""
+        if (env.event.context or {}).get("insert_front"):
             self._event_inbox.put_front([env])
         else:
-            self._event_inbox.put(env)
-        return turn_end
+            self._queue_event(env)
+        if env.event.type == EventType.USER_INPUT:
+            self.outage.user_spoke()
 
     def _prepare_processing_cycle(self, event: TriggerEvent) -> None:
         """Forget the turn before, as soon as ``event`` is claimed for a new one.
@@ -338,11 +347,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             if not should_continue and not controller.has_pending_events():
                 break
 
-            # Mid-turn auto-compact: fire between loop iterations so
-            # summarization can run while the agent continues. The
-            # compact manager's single-flight gate suppresses duplicate
-            # compact jobs while one is already in progress.
-            self._maybe_trigger_compact(controller)
+            self._compact_if_due()
 
     async def _wait_for_service(
         self, controller: Controller, broken: "_TurnResult", tries: Tries
@@ -431,8 +436,11 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                             self._commands_answered = []
                     await self.output_router.route(parse_event)
                     if isinstance(parse_event, AssistantImageEvent):
-                        title = parse_event.revised_prompt or ""
-                        await keep_generated(self, [parse_event.url], title)
+                        made = Made(parse_event.revised_prompt or "")
+                        if path := stored_path(parse_event.url):
+                            await keep_generated(
+                                self, [path], await place_of(self, made)
+                            )
         except asyncio.CancelledError:
             controller.keep_stopped_answer()
             raise
@@ -922,19 +930,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             controller.flush()
             for meta in self._direct_job_meta.values():
                 meta["conversation_flushed"] = True
-        self._maybe_trigger_compact(controller)
+        self._compact_if_due()
 
-    def _maybe_trigger_compact(self, controller: Controller) -> None:
-        """Fire auto-compact if the last LLM call hit the threshold.
-
-        Called both mid-loop (between turns within a single user
-        request) and at turn end. The compact manager's single-flight
-        dispatch gate ensures later attempts are ignored immediately
-        while one compact job is already running.
-        """
-        if self.compact_manager is None:
-            return
-        last_usage = getattr(controller, "_last_usage", {}) or {}
-        prompt_tokens = last_usage.get("prompt_tokens", 0)
-        if self.compact_manager.should_compact(prompt_tokens):
-            self.compact_manager.trigger_compact()
+    def _compact_if_due(self) -> None:
+        """Have a large context compacted in the background, while the turn goes on."""
+        if self.compact_manager is not None:
+            self.compact_manager.compact_if_due()

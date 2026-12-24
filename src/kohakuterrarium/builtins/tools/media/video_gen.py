@@ -11,8 +11,12 @@ from typing import Any
 from urllib.parse import urlparse
 
 from kohakuterrarium.builtins.tools.files.read import MAX_IMAGE_BYTES, ReadTool
+from kohakuterrarium.builtins.tools.media.image_inputs import (
+    is_pearl,
+    pearl_picture,
+)
 from kohakuterrarium.builtins.tools.registry import register_builtin
-from kohakuterrarium.core.tools.output import artifact_served_url
+from kohakuterrarium.core.tools.output import artifact_served_url, safe_name
 from kohakuterrarium.errors import LLMNotConfiguredError
 from kohakuterrarium.llm.media.artifacts import resolve_artifact_url
 from kohakuterrarium.llm.grok.auth import XAI_HOST, GrokAuthError
@@ -24,7 +28,7 @@ from kohakuterrarium.llm.grok.video import (
     GROK_VIDEO_MODEL_SUGGESTIONS,
     GrokVideoClient,
 )
-from kohakuterrarium.llm.media.made import Made, usage_in
+from kohakuterrarium.llm.media import made as media
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
 from kohakuterrarium.modules.plugin.usage import record_made
 from kohakuterrarium.modules.tool.base import (
@@ -33,6 +37,7 @@ from kohakuterrarium.modules.tool.base import (
     ToolContext,
     ToolResult,
 )
+from kohakuterrarium.session.pearls.generated import MADE_OF, Made, short_title
 from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
@@ -73,12 +78,17 @@ class VideoGenTool(BaseTool):
             "type": "object",
             "properties": {
                 "prompt": {"type": "string"},
+                "title": {
+                    "type": "string",
+                    "description": "The video's short name, also of its file",
+                },
                 "model": {"type": "string"},
                 "input_image": {
                     "type": "string",
                     "description": (
-                        "Public image URL, readable local path, KT artifact URL, "
-                        "or 'latest' for the latest attached image. Never encode "
+                        "Public image URL, readable local path, id of an image you "
+                        "made (i_...), KT artifact URL, or 'latest' for the latest "
+                        "attached image. Never encode "
                         "the image yourself; the tool handles it internally"
                     ),
                 },
@@ -114,6 +124,8 @@ class VideoGenTool(BaseTool):
         if context is None:
             return ToolResult(error="video_gen requires an agent execution context")
         effective = dict(args)
+        prompt = str(args.get("prompt") or "")
+        title = short_title(str(effective.pop("title", None) or prompt)) or "Video"
         effective.setdefault("model", self.model)
         if effective.get("input_image"):
             effective["input_image"] = await _resolve_input_image(
@@ -129,7 +141,7 @@ class VideoGenTool(BaseTool):
             result = await self.client.generate(effective, told)
         except (GrokMediaError, GrokAuthError, LLMNotConfiguredError) as exc:
             return ToolResult(error=said_no(exc))
-        filename = f"generated_videos/grok_{uuid.uuid4().hex}.mp4"
+        filename = f"generated_videos/{safe_name(title)}_{uuid.uuid4().hex[:8]}.mp4"
         served_path, disk_path = _write_video_artifact(
             context, filename, result.content
         )
@@ -143,7 +155,7 @@ class VideoGenTool(BaseTool):
                 TextPart(text=f"Video saved to: {disk_path}"),
                 FilePart(
                     path=served_path,
-                    name=Path(filename).name,
+                    name=f"{safe_name(title)}.mp4",
                     mime=result.mime,
                 ),
             ],
@@ -151,6 +163,7 @@ class VideoGenTool(BaseTool):
                 "model": result.model,
                 "request_id": result.request_id,
                 "duration": result.duration,
+                MADE_OF: Made(prompt, title, kind="video", artifact=filename),
                 "session_metadata": {
                     "artifacts": [
                         {
@@ -164,18 +177,18 @@ class VideoGenTool(BaseTool):
         )
 
 
-def _made(args: Mapping[str, Any], answer: Mapping[str, Any]) -> Made:
+def _made(args: Mapping[str, Any], answer: Mapping[str, Any]) -> media.Made:
     """The finished video an answer names, as long and as large as it was asked for."""
     video = answer.get("video")
     told = video.get("duration") if isinstance(video, Mapping) else None
     seconds = told or args.get("duration") or DEFAULT_VIDEO_SECONDS
     size = args.get("resolution") or DEFAULT_VIDEO_RESOLUTION
-    return Made(
+    return media.Made(
         str(answer.get("model") or args["model"]),
         videos=1,
         seconds=seconds,
         size=f"{size}, {seconds:g} s",
-        usage=usage_in(answer),
+        usage=media.usage_in(answer),
     )
 
 
@@ -195,6 +208,8 @@ def _write_video_artifact(
 
 async def _resolve_input_image(reference: str, context: ToolContext) -> str:
     reference = reference.strip()
+    if is_pearl(reference):
+        return (await pearl_picture(reference, context))[0]
     if reference.lower() == "latest":
         attached = _latest_attached_image(context)
         if attached is None:

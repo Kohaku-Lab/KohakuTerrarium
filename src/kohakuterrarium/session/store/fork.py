@@ -38,6 +38,7 @@ from kohakuterrarium.session.history.replay import (
     _coerce_branch_view,
     resolve_branch_view_strict,
 )
+from kohakuterrarium.session.store.cut import Cut
 from kohakuterrarium.session.store.identity import CACHE_KEY, new_conversation_id
 from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, RUN_PREFIX
@@ -376,6 +377,8 @@ def _fill_child(
                 fork_point_key = key
                 break
 
+    if any(is_deletion(evt) for _, evt in in_range):
+        dest.note_pearls_deleted(True)
     if mutate is None or fork_point_event is None:
         write_rows(dest.events, in_range, what="event")
     else:
@@ -394,10 +397,12 @@ def _fill_child(
 
     # Caches and event counters describe the parent's log; the child rebuilds
     # them from its truncated copy.
+    cut = Cut(source, [one for one in in_range if one[1]["event_id"] <= at_event_id])
     state_keys = [
         k
         for k in _iter_keys(source.state)
         if not is_of_one_file(k)
+        and cut.keeps_state(k)
         and not is_checkpoint_key(k)
         and not k.endswith(":branch_view")
         and not stays_when_forked(k)
@@ -413,10 +418,11 @@ def _fill_child(
         # Its requests begin like those of the parent, and find them cached.
         key = f"{agent}:{CACHE_KEY}"
         dest.state[key] = source.state.get(key) or parent_session_id
-    _copy_table(source.channels, dest.channels)
+    cut.say_usage(dest)
+    cut.copy_channels(dest)
     _copy_table(source.subagents, dest.subagents)
     _copy_table(source.jobs, dest.jobs)
-    _copy_table(source.turn_rollup, dest.turn_rollup)
+    cut.copy_turn_rollups(dest)
     if source.joined and JOINED_KEY not in dest.meta:
         dest.record_joined(source.joined)
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from kohakuterrarium.utils.file.computer import is_cut_off
+from kohakuterrarium.utils.file.computer import is_cut_off, make_folder_in
 from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
@@ -56,6 +56,8 @@ class MessageShelf:
         self._db: sqlite3.Connection | None = None
         self._hold: FileHold | None = None
         self._closed = False
+        # Whether its folder was there; it is not made in the place of one that is away.
+        self._has_folder = self.path.parent.is_dir()
         self._lock = threading.RLock()
 
     def line(self, name: str) -> "ShelfLine":
@@ -143,7 +145,10 @@ class MessageShelf:
                 return None
 
     def _opened(self) -> sqlite3.Connection:
+        if self._has_folder:
+            make_folder_in(self.path.parent, self.path.parent)
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._has_folder = True
         # The node of an account may be made in another thread than it works in.
         db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
         try:

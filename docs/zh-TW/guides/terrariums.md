@@ -1,6 +1,6 @@
 ---
 title: 生態瓶
-summary: 用頻道、輸出接線、特權節點、熱插拔、觀察模式做橫向多代理。
+summary: 讓好幾隻生物一起工作：用頻道說話、把每一輪的輸出接給下一隻、讓一隻帶領團隊、執行中加人或換人。
 tags:
   - guides
   - terrarium
@@ -9,15 +9,15 @@ tags:
 
 # 生態瓶
 
-給想把多隻生物組起來合作的讀者。
+這一頁給想讓好幾隻生物一起工作的人。
 
-**生態瓶** 是托管行程內所有執行中生物的執行期引擎。一隻獨立 agent 就是引擎裡只有一隻生物的圖；多生物團隊則是用頻道連起來的連通圖。引擎負責生命週期、共用頻道、熱插拔、輸出接線、以及在圖變化時跟著走的拓樸 + session 記帳。它本身不執行 LLM、也沒有推理迴圈；LLM 與推理都活在它內部的生物裡。引擎**真正決定**的是結構：哪些生物共享一個連通分量、哪個頻道觸發器在哪隻 agent 上點火、每個回合結束的輸出送往何處、哪個 session store 撐住哪個圖。生物本身不知道自己在生態瓶裡：它們只知道自己 listen 哪些頻道名字、能送到哪些頻道名字，而引擎讓那些名字變成真的。
+**生態瓶**是執行所有生物的引擎。只有一隻生物時，它是一張只有一個點的圖；一個團隊則是用頻道連起來的圖。誰連著誰、頻道裡的話送給誰、每一輪的輸出送到哪裡、生物什麼時候開始和結束、工作階段存在哪裡，都由引擎管。引擎自己沒有模型，也不思考，思考的是裡面的生物。生物不需要知道自己在生態瓶裡：它只知道自己聽哪些頻道、能在哪些頻道說話。
 
-`terrarium.yaml` 設定檔是一份 **recipe**：「加這些生物、宣告這些頻道、接這些邊」的序列，套用到引擎上。
+`terrarium.yaml` 是一份**配方**，寫著要有哪些生物、哪些頻道、怎麼連。引擎照著它把團隊建起來。
 
-觀念預備：[生態瓶](../concepts/multi-agent/terrarium.md)、[特權節點](../concepts/multi-agent/privileged-node.md)、[動態圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
+先讀概念：[生態瓶](../concepts/multi-agent/terrarium.md)、[特權生物](../concepts/multi-agent/privileged-node.md)、[會變動的圖](../concepts/multi-agent/dynamic-graph.md)、[頻道](../concepts/modules/channel.md)。
 
-我們把生態瓶當作橫向多代理的**提案架構**：這些零件湊得起來 (接線 + 頻道 + 熱插拔 + 觀察 + 向 root 回報 lifecycle)，kt-biome 的三個生態瓶把它們完整跑過一輪。還在摸索的是慣用寫法；看下面的 [如實定位](#如實定位) 與 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+需要的零件都有了：頻道、輸出接線、執行中加人、從旁觀察、向 root 回報，kt-biome 的三個生態瓶全部用上了。還在摸索的是怎麼用最好，見下面的[現在到哪裡了](#現在到哪裡了)和 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
 
 ## 在哪裡設定
 
@@ -27,7 +27,7 @@ tags:
 | 啟動 | **新工作階段** → **由配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
 | 在執行中的工作階段加入生物或頻道 | 工作階段裡 **生物** 或 **頻道** 旁的 **+**；關係圖 → **新增** | 關係圖頁（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
 | 改變誰聽得到誰 | 頻道的成員；關係圖 | 關係圖頁 | 配方裡的 `channels` 與 `output_wiring` |
-| 設定團隊能長多大 | 設定 → **行為**；單隻生物則在關係圖裡它的詳細資料 | `ctrl+k` → **生成的生物** | `kt config spawn` |
+| 設定團隊能長多大 | 設定 → **行為**；單隻生物則在關係圖裡它的詳細資料 | `ctrl+k` → **衍生的生物** | `kt config spawn` |
 
 ## 設定結構
 
@@ -36,43 +36,39 @@ terrarium:
   name: swe-team
   root:
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md    # 該團隊專屬的派工 prompt，跟生態瓶放一起
+    system_prompt_file: prompts/root.md    # 這個團隊自己的分工說明，和生態瓶放在一起
   creatures:
     - name: swe
       base_config: "@kt-biome/creatures/swe"
-      output_wiring: [reviewer]            # 決定性邊：每次 swe 回合結束 → reviewer
+      output_wiring: [reviewer]            # 一定會走的路：swe 每做完一輪 → reviewer
       channels:
         listen:   [tasks, feedback]
         can_send: [status]
     - name: reviewer
       base_config: "@kt-biome/creatures/swe"
-      system_prompt_file: prompts/reviewer.md   # reviewer 角色用 prompt 表達，不另開生物
+      system_prompt_file: prompts/reviewer.md   # 審閱者的工作寫在提示詞裡
       channels:
         listen:   [status]
-        can_send: [feedback, results, status]  # 條件式：通過 → results、退件 → feedback
+        can_send: [feedback, results, status]  # 看情況：通過 → results，退回 → feedback
   channels:
     tasks:    "團隊拉取的工作項"
     feedback: "送回作者的審閱備註"
     results:  "已通過的草稿"
-    status:   "廣播的狀態 ping"
+    status:   "大家都看得到的進度"
 ```
 
-- **`creatures`**：跟獨立生物一樣的繼承與覆寫規則。多出 `channels.listen` / `channels.can_send`，加上選用的 `output_wiring`。
-- **`channels`**：用名字（與可選的一行描述）宣告。所有頻道都是廣播：每個監聽者都收到每一次 send。引擎層不存在 queue / consume 模式。
-- **`output_wiring`**：每隻生物的目標清單，回合結束時自動收到這隻生物的輸出。見 [輸出接線](#輸出接線)。
-- **`root`**：選用的面向使用者節點，被指定為圖中的特權節點；見下。kt-biome 不附通用 `root` 生物，每個生態瓶自帶 `prompts/root.md`。
+- **`creatures`**：寫法和單獨的生物一樣，一樣可以繼承。多了 `channels.listen`、`channels.can_send` 和選填的 `output_wiring`。
+- **`channels`**：頻道的名字，後面可以寫一句說明。每個頻道裡的話，在聽的生物全都會收到。
+- **`output_wiring`**：這隻生物每做完一輪，輸出就自動送給這些對象。見[輸出接線](#輸出接線)。
+- **`root`**：選填，和使用者說話的那一隻，它是特權生物，見下面。kt-biome 沒有通用的 `root`，每個生態瓶有自己的 `prompts/root.md`。
 
-欄位參考：[reference/configuration](../reference/configuration.md)。
+欄位參考：[設定檔參考](../reference/configuration.md)。
 
 ### 生物的輸入
 
-recipe 裡的生物使用自己設定宣告的 `input`，不論是繼承來的還是自己寫的，因此
-webhook 或聊天機器人可以啟動整個團隊。讀終端機的輸入（`cli`、`tui` 或沒有宣告）
-不啟動：一個終端機無法服務整個團隊，由 `kt run` 決定誰接收你輸入的文字（見
-[CLI 參考](../reference/cli.md)的 `--mode`）。Studio 與 `kt serve` 啟動的工作階段，
-以及恢復的工作階段，不執行宣告的輸入，訊息來自連線的用戶端。
+配方裡的生物會用自己設定裡的 `input`，所以 webhook 或聊天機器人可以叫醒整個團隊。從終端機讀字的輸入（`cli`、`tui`，或沒有寫）不會啟動，因為一個終端機沒辦法同時給整個團隊用；你打的字給誰，由 `kt run` 決定（見 [命令列參考](../reference/cli.md)的 `--mode`）。在 Studio 或 `kt serve` 啟動的工作階段，以及恢復的工作階段，不會執行這些輸入，訊息從連上的畫面來。
 
-如果生物自帶輸入，而你只想把它當普通成員，就在 recipe 裡去掉這個輸入：
+生物自己帶了輸入，而你只想讓它當團隊的一員時，在配方裡拿掉：
 
 ```yaml
 creatures:
@@ -82,16 +78,13 @@ creatures:
     input: { type: none }
 ```
 
-## recipe 只管圖結構
+<a id="recipe-只管圖結構"></a>
 
-recipe 描述的是 **結構**：哪些生物存在、哪些頻道存在、接哪些邊。它從不
-攜帶執行期資源設定。特別是，recipe **不攜帶任何
-[Drive](../concepts/multi-agent/drive.md) 欄位**——沒有執行期開關、沒有
-註冊選擇、沒有種子 Drive 記錄。所有既有 recipe 在零 Drive 感知下仍然
-有效。
+## 配方只管圖的結構
 
-Drive 執行期設定是一個顯式的 `Terrarium(...)` 建構函式參數，套用在 recipe
-套用*之外*，而不是在它*之內*：
+配方只寫有哪些生物、哪些頻道、怎麼連，不寫引擎的設定。所以配方裡**沒有任何[驅力](../concepts/multi-agent/drive.md)的欄位**：不能打開或關掉它，不能選種類，也不能先建立幾個。舊的配方照樣能用。
+
+驅力的設定是建立 `Terrarium(...)` 時的參數，和配方分開：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -100,35 +93,35 @@ from kohakuterrarium.terrarium.drive.config import (
     default_registrations,
 )
 
-# 引擎被設定上它的執行期能力；recipe 只添加 creature/頻道/接線。
-# 已經設定好的引擎把它的 Drive 能力注入到 recipe 建立的每隻 creature。
+# 驅力的設定給引擎；配方只加入生物、頻道和接線。
+# 引擎裡的每隻生物都會得到這些能力，配方建立的也是。
 async with Terrarium(
     session_dir="runs/",
     drive_config=DriveRuntimeConfig(enabled=True),
     drive_registrations=default_registrations(),
 ) as engine:
     await engine.apply_recipe("@kt-biome/terrariums/swe_team")
-    # ... 之後在這裡透過 service 顯式建立 Drive 記錄 ...
+    # ... 之後在這裡用 service 建立驅力 ...
 ```
 
-`from_recipe`、`resume` 與 `with_creature` 把這同樣的顯式 Drive 參數轉發
-給建構函式；recipe 物件不變。因此把一個 recipe 套用到兩個設定不同的引擎上
-可能得到不同的 Drive 能力。被托管的產品（web、TUI、`kt`）透過 Studio 從
-[`drive-settings.yaml`](../reference/configuration.md)解析這些參數；低層
-引擎從不讀那個檔案。見 [Programmatic Drive](programmatic-drive.md)。
+`from_recipe`、`resume` 和 `with_creature` 也接受同樣的參數。同一份配方放進兩個設定不同的引擎，能用的驅力可能不同。網頁、TUI 和 `kt` 會從 [`drive-settings.yaml`](../reference/configuration.md)讀這些設定，直接使用引擎時則不會。見[從 Python 使用驅力](programmatic-drive.md)。
 
-## 自動建立的頻道
+<a id="自動建立的頻道"></a>
 
-執行期一定會建：
+## 自動多出來的頻道
 
-- 每隻生物一條以它名字命名的頻道，讓別人可以透過 `send_channel` DM 它。
-- 設了 `root` 時，多一條 `report_to_root` 頻道，並把圖中其他每隻生物都接線為可送往該頻道、只讓 root 監聽。
+KT 一定會建立：
 
-這些不用自己宣告。
+- 每隻生物一條和它同名的頻道，別人可以用 `send_channel` 單獨找它。
+- 有 `root` 時，再加一條 `report_to_root`：每隻生物都能在那裡說話，只有 root 在聽。
 
-## 頻道怎麼接起來
+這些不用自己寫。
 
-每隻生物的每個 `listen:` 項目，執行期會註冊一個 `ChannelTrigger`，訊息到的時候叫醒控制器。System prompt 會收到一小段拓樸描述，告訴生物自己 listen 哪些頻道、可以送到哪些；對特權生物來說，後者是圖中的每一條頻道。
+<a id="頻道怎麼接起來"></a>
+
+## 頻道怎麼運作
+
+生物在 `listen` 裡的每個頻道，KT 都會裝上一個 `ChannelTrigger`，有人說話就叫醒它。系統提示詞裡會有一小段，寫著它聽哪些頻道、能在哪些頻道說話；特權生物能在圖裡所有頻道說話。
 
 每隻生物都有 `send_channel` 工具，參數是 `channel` 與 `message`；`reply_to` 用來回答某一則訊息，並引用它的開頭。每則訊息都帶著一個短的 id。
 
@@ -139,55 +132,61 @@ async with Terrarium(
 - 你寫的話，每隻在聽的生物都會收到。你的訊息在右邊。
 - **@** 用來選一個名字寫進訊息。它只是文字，其他生物也會讀到這則訊息。
 - 訊息上的 **回覆** 會引用那則訊息。
-- 聊天室旁邊的成員清單顯示誰在聽、誰會寫，也可以在那裡修改。工作階段裡的生物按一下就能加入，**新的生物…** 會啟動另一隻，移出之後可以復原。
+- 聊天室旁邊的成員清單顯示誰在聽、誰會寫，也可以在那裡修改。工作階段裡的生物點一下就能加入，**新的生物…** 會啟動另一隻，移出之後可以復原。
 - 新成員不會收到之前的訊息，但可以自己用 `group_channel` 讀。
 
 在 ktui 裡，頻道是其中一個對話，用 `alt+↑` 與 `alt+↓` 切換過去。
 
-## 跑生態瓶
+<a id="跑生態瓶"></a>
+
+## 啟動生態瓶
 
 ```bash
 kt-ui @kt-biome/terrariums/swe_team
 ```
 
-[ktui](ktui.md) 顯示整個團隊：每隻生物、每條頻道都是一個對話，用 `alt+↑` 與 `alt+↓` 切換。你在頻道裡寫的內容會以 `human` 的身分送到該頻道，沒有 root 的團隊就是這樣拿到第一個任務。關係圖頁（`alt+2`）顯示誰在哪裡發送和收聽。在網頁上，用**新工作階段**啟動團隊。
+[ktui](ktui.md) 可以看到整個團隊：每隻生物、每條頻道都是一個對話，用 `alt+↑` 與 `alt+↓` 切換。你在頻道裡寫的話會以 `human` 的身分送出，沒有 root 的團隊就這樣拿到第一件工作。關係圖頁（`alt+2`）可以看到誰聽誰的。在網頁上，用**新工作階段**啟動團隊。
 
-`kt-ui` 與 `kt run` 能接生物的地方也能接 recipe：含 `terrarium.yaml` 的資料夾、recipe 檔案本身，或套件參照。`kt run` 適合腳本，以及沒有人看著的團隊：
+`kt-ui` 和 `kt run` 後面可以寫生物的地方，也都可以寫配方：放著 `terrarium.yaml` 的資料夾、配方檔案，或套件裡的配方。`kt run` 適合寫在腳本裡，或沒有人看著的團隊：
 
-- `--mode ktui|tui|cli`：介面。不給 `--mode` 時，只有在終端機裡、且沒有任何成員帶觸發器或啟動提示，輸入的文字才會交給 root；由 Discord bot 或計時器喚醒的團隊不需要終端機
-- `--llm <profile>`：覆寫每隻生物的 LLM
-- `--session <path>` / `--no-session`：持久化
-- `--add <creature>` / `--channel <name>`：這次執行時替 recipe 的圖多加成員與頻道
+- `--mode ktui|tui|cli`：介面。不給 `--mode` 時，在終端機裡打的字會交給 root；如果有成員帶觸發器或啟動提示（例如由聊天機器人或計時器叫醒的團隊），就不需要終端機
+- `--llm <profile>`：每隻生物都改用這個模型
+- `--session <path>` / `--no-session`：存在哪裡，或不存
+- `--add <creature>` / `--channel <name>`：這一次多加幾隻生物或幾條頻道
 
-`/channels` 會列出正在對話的生物收聽與可送往的頻道。`--mode tui` 與 `--mode cli` 是較早的前端，見[CLI 多生物](cli-multi-creature.md)。
+`/channels` 會列出正在對話的生物聽哪些頻道、能在哪些頻道說話。`--mode tui` 和 `--mode cli` 是比較舊的介面，見[在終端機裡用好幾隻生物](cli-multi-creature.md)。
 
-## 特權節點（`root:`）模式
+<a id="特權節點root模式"></a>
 
-Recipe 裡的 `root:` 關鍵字會把圖內的一隻生物提升為[特權節點](../concepts/glossary.md#privileged-node--特權節點)。它從圖內管理團隊，不是從外面：
+## 帶領團隊的生物（`root:`）
 
-- 自動 listen 它所在圖中的每一條頻道。
-- 收 `report_to_root`，其他每隻生物都被接線為可送往該頻道。
-- 能在圖中的每一條頻道上發送，和每隻特權生物一樣，不需要 `can_send`。
-- 在整張圖上使用[群組工具](../concepts/glossary.md#group-tools--群組工具)。其他成員有同樣的工具，用在自己的團隊上。
-- 自動收到一段產生的「圖感知」prompt，列出當前的生物、頻道、listen / send 接線、輸出接線邊；該段會在拓樸變化時刷新。
-- 生態瓶跑 TUI/CLI 時，它就是面向使用者的介面。
+配方裡的 `root:` 會讓一隻生物成為[特權生物](../concepts/glossary.md#privileged-node--特權節點)。它也在團隊裡，但是：
 
-想要一個單一對話介面時用 root；純背景合作的流程就不用。
+- 聽圖裡所有的頻道。
+- 收到 `report_to_root` 裡的話，其他生物都能在那裡回報。
+- 能在圖裡所有頻道說話，不必寫 `can_send`。特權生物都是這樣。
+- 能用[群組工具](../concepts/glossary.md#group-tools--群組工具)管理整張圖。其他成員有同樣的工具，只能用在自己的團隊上。
+- 提示詞裡會有一段團隊的現況：有哪些生物和頻道、誰聽誰說、輸出接到哪裡。團隊有變化時會更新。
+- 和使用者說話的就是它。
+
+想只和一隻生物說話、由它分派工作時用 root；只在背景合作的團隊不需要。
 
 ```yaml
 terrarium:
   root:
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md   # 該團隊專屬的派工 prompt
+    system_prompt_file: prompts/root.md   # 這個團隊自己的分工說明
 ```
 
-kt-biome 不附通用 `root` 生物。每個生態瓶自己擁有 `root:` 區塊與對應的 `prompts/root.md`：prompt 可以直接點名真實的團員 (「寫程式 → 送到 `driver`」)，因為它住在它 orchestrate 的團隊旁邊。框架會自動提供管理工具組與拓樸概況。
+kt-biome 沒有通用的 `root`。每個生態瓶有自己的 `root:` 和 `prompts/root.md`，所以提示詞裡可以直接寫團員的名字（「寫程式的事交給 `driver`」）。管理用的工具和團隊的現況由 KT 自動加上。
 
-設計理由請看 [concepts/multi-agent/privileged-node](../concepts/multi-agent/privileged-node.md)。
+為什麼這樣設計，見[概念：特權生物](../concepts/multi-agent/privileged-node.md)。
 
-## 執行期熱插拔
+<a id="執行期熱插拔"></a>
 
-從 root (透過工具) 或寫程式直接對引擎操作：
+## 執行中加人、換人
+
+root 可以用工具做，你也可以在程式裡直接對引擎做：
 
 ```python
 from kohakuterrarium import Terrarium
@@ -197,25 +196,27 @@ async with Terrarium() as engine:
     tester = await engine.add_creature(
         "@kt-biome/creatures/swe", name="tester",
     )
-    # tester 落在自己的 singleton graph；connect() 會把它合進來。
+    # tester 一開始自己一張圖，connect() 會把兩張圖合在一起。
     swe = engine["swe"]
     result = await engine.connect(swe, tester, channel="review")
     # result.delta_kind == "merge"
 ```
 
-跨圖的 `connect()` 會合併兩個圖：environment 取聯集，掛著的 session store 合併成一份（`parent_session_ids` 記下血脈），新的 listener 會被注入 `ChannelTrigger`。`disconnect()` 可能把圖拆回兩邊、並把 parent session 複製到兩側。參考 [`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
+`connect()` 連起兩張圖時，會把它們合成一張：共用的東西合在一起，工作階段也合成一份（`parent_session_ids` 記著它從哪裡來），新加入的生物開始聽頻道。`disconnect()` 可能把圖分成兩張，這時兩邊各有一份原來的對話。可以執行的例子：[`examples/code/terrarium_hotplug.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/terrarium_hotplug.py)。
 
 合併後的工作階段保留使用者取的名稱。兩邊都沒有或都有時，沿用 `into` 所指生物的工作階段名稱；沒有給 `into` 時，沿用生物較多的那個，再看哪個較早開始。
 
-頻道接線、群組訊息和 output wiring 等路由操作只會在呼叫者目前的邏輯圖內解析目標。請優先使用精確的執行期生物 ID；顯示名稱或設定名稱只有在圖內唯一時才會被接受，歧義、過期或屬於其他圖的目標都會被拒絕。這些操作不會隱式合併彼此斷開的圖；請先用精確端點呼叫 `connect()`。
+傳話、接線和群組訊息只會找同一張圖裡的對象。最好用生物的 ID；名稱只有在圖裡沒有重複時才可以用。對象不明確、已經不在，或在別的圖裡時，會被拒絕，也不會自動把兩張圖接起來；要接起來請先用 `connect()`。
 
-同樣的 mutation 也開放給圖中的生物透過群組工具呼叫：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。生物用它們演化自己的團隊，特權節點則演化整張圖。團隊能長多大有上限，見[特權節點](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
+生物自己也能做同樣的事，用的是群組工具：`group_add_node`、`group_remove_node`、`group_control_node`、`group_channel`、`group_wire`。一般生物改變自己的團隊，特權生物改變整張圖。團隊能長多大有上限，見[特權生物](../concepts/multi-agent/privileged-node.md#團隊可以長多大)。
 
-熱插拔很適合臨時補一個專員、又不用重啟。既有頻道會自動吸收新的 listener；新生物會在它的 system prompt 看到自己的頻道拓樸。
+這樣可以臨時加一隻專門做某件事的生物，不必重新啟動。它馬上就能聽到頻道裡的話，提示詞裡也寫著自己在團隊裡的位置。
 
-## 觀察模式 (debug 用)
+<a id="觀察模式-debug-用"></a>
 
-觀察頻道不會拿走任何訊息：每個 listener 仍會收到全部。寫程式時可以訂閱引擎的事件流，只留頻道訊息：
+## 從旁觀察（除錯用）
+
+看頻道不會拿走裡面的話，該收到的生物照樣收到。在程式裡可以訂閱引擎的事件，只留頻道訊息：
 
 ```python
 from kohakuterrarium import EventFilter, EventKind
@@ -224,9 +225,11 @@ async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE}))
     print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-在網頁和 ktui 裡，打開頻道就能即時看到流量。
+在網頁和 ktui 裡，打開頻道就看得到。
 
-## 程式化生態瓶
+<a id="程式化生態瓶"></a>
+
+## 在 Python 裡使用
 
 ```python
 import asyncio
@@ -244,15 +247,15 @@ async def main():
 asyncio.run(main())
 ```
 
-更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [程式化使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 裡可執行的腳本 (`terrarium_recipe.py`、`terrarium_hotplug.py`)。
+更多寫法 (事件訂閱、熱插拔、獨立 + recipe 共存) 看 [從 Python 使用](programmatic-usage.md)，以及 [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code) 裡可執行的腳本 (`terrarium_recipe.py`、`terrarium_hotplug.py`)。
 
-新程式碼請用 `Terrarium`。
+新的程式請用 `Terrarium`。
 
 ## 輸出接線
 
-頻道靠生物**記得**呼叫 `send_channel`。對那種確定性的 pipeline 邊（「每次 coder 寫完，runner 就要跑它寫的東西」），框架提供另一條路：**輸出接線 (output wiring)**。
+用頻道時，生物要**記得**呼叫 `send_channel`。有些事每次都一定要發生，例如 coder 寫完，runner 就要執行它寫的東西。這種時候用**輸出接線**，不必靠生物記得。
 
-生物在 config 宣告自己回合結束的輸出要送去哪。每個回合邊界，框架會對每個目標的事件佇列發一個 `creature_output` `TriggerEvent`。不用 `send_channel`、不用 `ChannelTrigger`、中間也沒頻道。
+在生物的設定裡寫好輸出要送給誰。它每做完一輪，KT 就把輸出送過去，對方會收到一個 `creature_output` 事件。
 
 ```yaml
 # terrarium.yaml 的 creature 區塊
@@ -260,67 +263,68 @@ asyncio.run(main())
   base_config: "@kt-biome/creatures/swe"
   output_wiring:
     - runner                              # 簡寫 = {to: runner, with_content: true}
-    - { to: root, with_content: false }   # lifecycle ping (只帶 metadata)
+    - { to: root, with_content: false }   # 只通知做完了，不帶內容
   channels:
     listen: [reverts, team_chat]
     can_send: [team_chat]
 ```
 
-完整欄位結構在 [reference / configuration：output wiring](../reference/configuration.md#輸出接線)。重點屬性：
+所有欄位見[設定檔參考](../reference/configuration.md#輸出接線)。常用的有：
 
-- **`to: <creature-name>`** 指同一個生態瓶裡的另一隻生物。
-- **`to: root`** 是魔術字串，解析為 recipe `root:` 關鍵字所指定的特權節點。做 lifecycle ping 很好用；就算 root 沒在 listen 頻道也看得到。
-- **`with_content: false`** 送過去的事件 `content` 是空的，純粹是「回合結束了」的 metadata 訊號。
-- **`prompt` / `prompt_format`** 客製接收端的 prompt-override 文字。
+- **`to: <creature-name>`**：同一個生態瓶裡的另一隻生物。
+- **`to: root`**：配方裡 `root:` 寫的那一隻。用來通知它很方便，它不必聽任何頻道。
+- **`with_content: false`**：不帶內容，只告訴對方這一輪結束了。
+- **`prompt` / `prompt_format`**：對方看到的文字可以自己寫。
 
 ### 什麼時候接線、什麼時候用頻道
 
-以下情況用 **輸出接線**：
+這些情況用**輸出接線**：
 
-- 這條邊是決定性的：某隻生物的輸出永遠往下一站。
-- 你要 lifecycle 觀察，但又不想生物自己記得呼叫 `send_channel`。
-- Pipeline 是線性的 (或是迴圈型、但迴圈回頭仍然無條件)。
+- 輸出每次都送給同一個對象。
+- 你想知道它做完了，但不想靠生物記得說。
+- 工作是一條直線，或是每次都回到開頭的迴圈。
 
-以下情況留在 **頻道**：
+這些情況用**頻道**：
 
-- 這條邊是條件式的。Reviewer 通過或退件；analyzer 保留或丟棄。接線不能分支，頻道可以。
-- 流量是廣播 / status / team-chat：選擇性、多人觀察。
-- 你要的是 group-chat 形狀：多人可送、多人可聽。
+- 要看情況決定送給誰。例如審閱者通過或退回；接線不能分岔，頻道可以。
+- 說給大家聽的話，例如進度和團隊聊天。
+- 好幾隻都會說、好幾隻都在聽。
 
-同一個生態瓶裡兩種機制可以自由搭配。[`auto_research`](examples.md) 在線性邊 (ideator → coder → runner → analyzer) 用接線，在 analyzer 的保留/丟棄決定與 team-chat status 用頻道。
+兩種可以一起用。[`auto_research`](examples.md) 固定的步驟（ideator → coder → runner → analyzer）用接線，analyzer 決定留下還是丟掉，以及團隊的進度，用頻道。
 
-### 接收端看到接線事件時會怎樣
+<a id="接收端看到接線事件時會怎樣"></a>
 
-事件會落進目標生物的事件佇列，走跟其他觸發器一樣的路徑：忙碌的接收端在下一個工具輪次邊界取走它，閒置的接收端會開啟一個回合。TUI 上接收端的 tab 會照一般回合的樣子渲染 (prompt 注入、LLM 文字、工具)。註冊在接收端的外掛透過既有的 `on_event` hook 看得到這個事件，沒有新的外掛 API。
+### 收到接線的輸出時
+
+對方正在忙的時候，會在下一次用完工具時讀到；閒著的時候，會馬上開始一輪。畫面上看起來和一般的一輪一樣。對方的外掛可以在 `on_event` 裡看到這個事件。
 
 ### 接成一圈的生物
 
-兩隻互相接線的生物，每個回合結束都會叫醒對方。從第三輪開始，事件會告訴接收端（也告訴你）這是一個圈，
-以及現在是第幾輪。沒有事要做的生物不寫回答就結束回合：這個回合不會傳下去，圈就此結束。
-什麼都沒做、只重複上一個回答時也一樣。你的下一則訊息會重新開始計數。
+兩隻互相接線的生物，每一輪結束都會叫醒對方。從第三圈開始，KT 會告訴收到的那一隻（也告訴你）這是一個圈，以及現在是第幾圈。沒有事要做的生物不寫回答就結束：這一輪不會傳下去，圈就此停住。什麼都沒做、只重複上一個回答時也一樣。你的下一則訊息會重新開始計數。
 
-## 如實定位
+<a id="如實定位"></a>
 
-兩種合作機制已經能涵蓋今天大多數團隊：頻道 (工具 + 觸發器，自願) 與輸出接線 (框架層、自動)。kt-biome 的生態瓶把兩個都跑過：確定性 pipeline 邊用接線，條件式分支與 team-chat 流量用頻道。
+## 現在到哪裡了
 
-還在摸索的是慣用寫法。Observer 面板與 TUI 對接線事件的呈現，比對頻道流量薄。條件式邊還是得走頻道，因為接線不能分支；要不要加個小小的 `when:` filter，我們想透過實際使用慢慢弄清楚，而不是先設計出來。內容模式 (`last_round` 與 `all_rounds` 與 summary) 之後或許對想把草稿推理一起帶著走的 pipeline 有用；目前不確定。開放問題整組在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+頻道（生物自己決定說不說）和輸出接線（每次自動送）已經夠現在大多數的團隊用。kt-biome 的生態瓶兩種都用：固定的步驟用接線，要看情況的和團隊聊天用頻道。
 
-當一個 parent 可以自己拆解的時候，**子代理** (單一生物內的垂直派工) 更單純：對大多數「我只是想要 context 隔離」的直覺來說，這才是比較簡單的答案。只有當你真的想要不同生物各自合作、而且希望這些生物還能保持可以獨立執行的 config 時，才伸手去碰生態瓶。
+還沒有定下來的：畫面上接線的事件看得沒有頻道清楚；接線不能分岔，要不要加上條件，想看實際使用再決定；只送最後的回答，還是連過程一起送，也是。這些都在 [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md)。
+
+如果一隻生物自己就能把工作拆開，用**子代理**比較簡單，多數「我只是想把上下文分開」的情況都是這樣。真的需要不同的生物一起合作，而且每一隻也要能單獨執行時，再用生態瓶。
 
 ## 疑難排解
 
-- **團隊卡住、沒人傳訊息。** 最常見原因：寄件方靠 `send_channel`，但 LLM 忘記呼叫。兩種解：
-  - 對確定性 pipeline 邊加 `output_wiring:`，框架不會忘。
-  - 條件式邊必須留在頻道的話，就加強寄件方 prompt 對該頻道的提醒。
-  在 ktui 或網頁上打開那條頻道，即時看流量。
-- **生物沒對頻道訊息做反應。** 確認 `listen` 有這個頻道名字、`ChannelTrigger` 有註冊 (在它的對話輸入 `/channels` 會印出接線)。
-- **Root 看不到生物在幹嘛。** 宣告 `root:` 時會自動接好 `report_to_root` 頻道，所以每隻生物都已經能往那裡回報。用程式生成的生物要確認在 root 的圖裡 (在別張圖建立的，`connect()` 之前看不到)。不靠 `send_channel` 的 lifecycle ping，就把 `{to: root, with_content: false}` 加進 `output_wiring`。
-- **接線目標沒收到東西。** 確認目標生物在同一個生態瓶、且正在跑。接線以生物名字 (或魔術字串 `root`) 解析；不存在或停掉的目標會被 log 下來然後跳過。
-- **生物很多的時候啟動很慢。** 每隻生物各自起自己的 LLM provider 與 trigger manager；啟動時間大致隨生物數線性增加。
+- **團隊不動了，沒有人說話。** 最常見的原因是該說話的生物忘了用 `send_channel`。有兩個辦法：
+  - 每次都要送的，改用 `output_wiring:`，KT 不會忘。
+  - 要看情況的，在它的提示詞裡把這條頻道寫清楚一點。在 ktui 或網頁打開那條頻道，看看實際發生了什麼。
+- **生物對頻道裡的話沒有反應。** 看看 `listen` 裡有沒有這條頻道。在它的對話輸入 `/channels` 就看得到它聽哪些。
+- **root 不知道其他生物在做什麼。** 有 `root:` 時，每隻生物都能在 `report_to_root` 回報。用程式加入的生物要在 root 的圖裡才行，在 `connect()` 之前它看不到。不想靠生物記得回報，就在 `output_wiring` 加上 `{to: root, with_content: false}`。
+- **接線的對象沒收到。** 看看它是不是在同一個生態瓶裡、有沒有在執行。找不到對象或對象停著時，會跳過，並在日誌裡寫一行。
+- **生物很多時啟動很慢。** 每一隻都要各自準備，所以時間隨著數量增加。
 
 ## 延伸閱讀
 
-- [撰寫生物](creatures.md)：每一條生態瓶 entry 都是一隻生物。
-- [組合代數使用指南](composition.md)：只需要小迴圈、不需要整個生態瓶的時候，Python 端的替代方案。
-- [程式化使用](programmatic-usage.md)：`Terrarium` 引擎。
-- [概念 / 生態瓶](../concepts/multi-agent/terrarium.md)：生態瓶為什麼長這樣。
+- [生物](creatures.md)：團隊裡的每一員都是一隻生物。
+- [組合](composition.md)：只要一個小流程、不需要整個生態瓶時，用 Python 寫。
+- [從 Python 使用](programmatic-usage.md)：`Terrarium` 引擎。
+- [概念：生態瓶](../concepts/multi-agent/terrarium.md)：為什麼長這樣。

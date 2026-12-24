@@ -56,7 +56,6 @@ class SessionActivityMixin:
         "processing_error": "_handle_processing_error",
         "context_cleared": "_handle_context_cleared",
         "tool_wait": "_handle_tool_wait",
-        "compact_decision": "_handle_compact_decision",
         "turn_token_usage": "_handle_turn_token_usage",
         "plugin_hook_timing": "_handle_plugin_hook_timing",
         "session_info": "_handle_session_info",
@@ -525,17 +524,6 @@ class SessionActivityMixin:
                 "tool": metadata.get("tool", name),
                 "wait_ms": metadata.get("wait_ms", 0),
                 "reason": metadata.get("reason", "call_order"),
-            },
-        )
-
-    def _handle_compact_decision(self, name: str, detail: str, metadata: dict) -> None:
-        self._record(
-            "compact_decision",
-            {
-                "reason": metadata.get("reason", "unknown"),
-                "tokens_before": metadata.get("tokens_before", 0),
-                "tokens_after": metadata.get("tokens_after", 0),
-                "skipped": bool(metadata.get("skipped", False)),
             },
         )
 

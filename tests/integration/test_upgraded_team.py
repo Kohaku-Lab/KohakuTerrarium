@@ -1,15 +1,24 @@
 """A team that an older KT saved goes on in the new format and changes then."""
 
+import sqlite3
+from contextlib import closing
+
+import numpy as np
 import pytest
 
 from kohakuterrarium.core.config.types import AgentConfig, InputConfig, OutputConfig
+from kohakuterrarium.session.search.embedding import BaseEmbedder
+from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio import Studio
 from kohakuterrarium.studio.persistence.viewer.views import read_view
+from kohakuterrarium.studio.persistence.store import disk_usage
+from kohakuterrarium.studio.sessions.search import build, search
 from kohakuterrarium.studio.sessions.search.search import search_session_history
 from kohakuterrarium.terrarium import Terrarium
 from tests.helpers.session_formats import store_whole
+from tests.unit.session.search.former_index import write_former_index
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -113,6 +122,100 @@ async def test_searching_and_forking_leave_the_file_as_it_was(
 
         studio.persistence.delete("alice")
         assert not old.exists() and not list(folder.rglob("*.search"))
+
+
+class _PaidModel(BaseEmbedder):
+    """Tells apart two texts by their letters, and keeps what it was paid for."""
+
+    dimensions = 26
+    model_name = identity = "paid"
+
+    def __init__(self, asked):
+        self.asked = asked
+
+    def encode(self, texts):
+        self.asked += texts
+        rows = [[text.lower().count(chr(97 + i)) for i in range(26)] for text in texts]
+        found = np.array(rows, dtype=np.float32) + 0.01
+        return found / np.linalg.norm(found, axis=1, keepdims=True)
+
+
+@pytest.mark.parametrize("paid_in", ["2.2", "the session", "now"])
+async def test_paid_vectors_outlive_the_upgrade_and_stay_out_of_the_session(
+    tmp_path, monkeypatch, paid_in
+):
+    folder = tmp_path / "sessions"
+    folder.mkdir()
+    monkeypatch.setenv("KT_SESSION_DIR", str(folder))
+    asked = []
+    settings = {"provider": "api", "model": "paid"}
+
+    def model(config):
+        assert {key: config.get(key) for key in settings} == settings
+        return _PaidModel(asked)
+
+    for module in (build, search):
+        monkeypatch.setattr(module, "create_embedder", model)
+
+    async with Terrarium(session_dir=str(folder), pwd=str(tmp_path)) as engine:
+        alice = await engine.add_creature(
+            _config("alice", tmp_path), creature_id="alice"
+        )
+        await alice.agent.run("jazz quiz")
+    old = folder / "alice.kohakutr"
+    said = ["jazz quiz", "OK"]
+    if paid_in != "now":
+        store = SessionStore(old)
+        store.state["embedding_config"] = settings
+        if paid_in == "the session":
+            inside = HistoryIndex(store.path, _PaidModel([]), store=store)
+            inside.update("alice")
+            inside.close()
+        store.close(update_status=False)
+    if paid_in == "2.2":
+        vectors = dict(zip(said, _PaidModel([]).encode(said), strict=True))
+        write_former_index(old, {"alice": said}, vectors=vectors)
+    store_whole(old, version=3)
+    saved = old.read_bytes()
+
+    async with Studio() as studio:
+        (row,) = studio.persistence.list(refresh=True)
+        assert row["has_vector_index"] is (paid_in != "now")
+        if paid_in == "now":
+            build.build_index(old, **settings)
+            assert "jazz quiz" in asked
+            assert build.index_status(old)["model"] == "paid"
+            (row,) = studio.persistence.list()
+            assert row["has_vector_index"]
+    assert old.read_bytes() == saved
+    asked.clear()
+
+    async with Terrarium(session_dir=str(folder), pwd=str(tmp_path)) as engine:
+        await engine.adopt_session(old)
+        alice = engine.get_creature("alice")
+        await alice.agent.run("a later word")
+        now = alice.agent.session_store.path
+        found = await search_session_history(
+            now, q="zzz jjj qqq", mode="semantic", engine=engine
+        )
+        assert found["results"][0]["content"] == "jazz quiz"
+    found = await search_session_history(now, q="later word", mode="semantic")
+    assert found["results"][0]["content"] == "a later word"
+    # Only what is new was asked of the model, and each text once.
+    assert "jazz quiz" not in asked
+    assert asked.count("a later word") == 1
+    if paid_in != "the session":
+        with closing(sqlite3.connect(now)) as db:
+            tables = {name for (name,) in db.execute("SELECT name FROM sqlite_master")}
+        assert not {"memory_fts", "history_blocks", "history_vectors"} & tables
+
+    usage = disk_usage(folder)
+    files = [file for file in folder.rglob("*") if file.is_file()]
+    assert usage["total_bytes"] == sum(file.stat().st_size for file in files)
+    assert usage["old_bytes"] >= len(saved)
+    assert usage["count"] == 1
+    index = [file for file in files if ".kt-" in str(file.relative_to(folder))]
+    assert usage["search_bytes"] == sum(file.stat().st_size for file in index) > 0
 
 
 async def test_a_fork_of_a_renamed_session_keeps_its_history(tmp_path, monkeypatch):

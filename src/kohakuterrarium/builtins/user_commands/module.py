@@ -11,8 +11,11 @@ import yaml
 
 from kohakuterrarium.builtins.command_words import Say
 from kohakuterrarium.builtins.user_commands.registry import register_user_command
-from kohakuterrarium.core.agent.tools.enablement import switch_tool, tool_switch_state
-from kohakuterrarium.core.agent.tools.options import agent_tool_inventory
+from kohakuterrarium.core.tools.switch import (
+    agent_tool_inventory,
+    switch_tool,
+    tool_switch_state,
+)
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,

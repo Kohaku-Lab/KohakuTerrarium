@@ -6,7 +6,7 @@ remain responsible for path resolution and response mapping.
 """
 
 import asyncio
-import time
+import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,7 @@ from kohakuterrarium.session.migrations import path_for_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
+from kohakuterrarium.studio.persistence.session_index.exchange import primary_agent
 
 
 def fork_target_path(parent: Path, fork_name: str) -> Path:
@@ -125,6 +126,23 @@ def find_fork_point(store: SessionStore, at_event_id: int) -> dict[str, Any] | N
     return None
 
 
+def end_of_turn(
+    store: SessionStore, agent: str | None, turn: int, branch: int | None
+) -> int:
+    """The id of the last event of ``turn``, of its version ``branch`` when given."""
+    agent = agent or primary_agent(store.load_meta())
+    ends = [
+        event["event_id"]
+        for event in store.get_events(agent)
+        if event.get("turn_index") == turn
+        and branch in (None, event.get("branch_id"))
+        and isinstance(event.get("event_id"), int)
+    ]
+    if not ends:
+        raise InvalidRequestError(f"No turn {turn} of {agent!r} in this session")
+    return max(ends)
+
+
 def _fork_into_child(
     store: SessionStore,
     target_path: str,
@@ -153,13 +171,18 @@ def _fork_into_child(
 async def fork_session_handler(
     session_path: Path,
     *,
-    at_event_id: int,
-    mutate_kind: str | None,
-    mutate_args: dict | None,
-    name: str | None,
+    at_event_id: int | None = None,
+    at_turn: int | None = None,
+    agent: str | None = None,
+    branch: int | None = None,
+    mutate_kind: str | None = None,
+    mutate_args: dict | None = None,
+    name: str | None = None,
     store: SessionStore | None = None,
 ) -> dict[str, Any]:
     """Fork a resolved session path and return transport-neutral metadata.
+
+    It is cut at ``at_event_id``, or behind the turn ``at_turn`` of ``agent``.
 
     A supplied live store remains caller-owned and avoids reopening an actively
     written SQLite file. Missing paths are rejected before ``SessionStore`` can
@@ -177,13 +200,17 @@ async def fork_session_handler(
     session_path = Path(session_path)
     if not session_path.exists():
         raise SessionNotFoundError(f"Session not found: {session_path}")
-    if at_event_id < 1:
+    if at_event_id is None and at_turn is None:
+        raise InvalidRequestError("at_event_id or at_turn is needed")
+    if at_event_id is not None and at_event_id < 1:
         raise InvalidRequestError("at_event_id must be >= 1")
 
     owned = store is None
     try:
         if store is None:
             store = await open_owned_store(SessionStore.open_to_read, session_path)
+        if at_event_id is None:
+            at_event_id = await store.run(end_of_turn, store, agent, at_turn, branch)
         fork_point_event = await store.run(find_fork_point, store, at_event_id)
         if fork_point_event is None:
             raise InvalidRequestError(
@@ -194,7 +221,7 @@ async def fork_session_handler(
         if mutate_kind is not None:
             mutate = mutation_from_payload(mutate_kind, mutate_args, fork_point_event)
 
-        fork_name = name or f"fork-{int(time.time())}"
+        fork_name = name or f"fork-{uuid.uuid4().hex[:8]}"
         if any(char in fork_name for char in "/\\:"):
             raise InvalidRequestError(f"Invalid fork name: {fork_name!r}")
         target_path = fork_target_path(session_path, fork_name)

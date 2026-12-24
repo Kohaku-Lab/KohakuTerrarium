@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium import Agent
+from kohakuterrarium.bootstrap.plugins import init_plugins
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.conversation.context_snapshot import capture_context
 from kohakuterrarium.core.conversation.conversation import Conversation
@@ -63,7 +64,9 @@ async def test_every_child_read_obeys_parent_policy(tmp_path, forked, policy_kin
     conversation = Conversation()
     conversation.append("user", "parent conversation must not change")
     before = conversation.to_json()
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(
+        registry, llm, working_dir=tmp_path, init_plugins=init_plugins
+    )
     manager._parent_plugins = parent
     manager._capture_context = lambda: capture_context(conversation)
     ledger = FileReadState()
@@ -347,7 +350,9 @@ def _host(tmp_path, *policies, router=None, llm=None):
     parent = PluginManager()
     for policy in policies:
         parent.register(policy)
-    manager = SubAgentManager(registry, llm, working_dir=tmp_path)
+    manager = SubAgentManager(
+        registry, llm, working_dir=tmp_path, init_plugins=init_plugins
+    )
     manager._parent_plugins = parent
     context = ToolContext("parent", None, tmp_path, file_read_state=FileReadState())
     manager._parent_executor = SimpleNamespace(_build_tool_context=lambda: context)

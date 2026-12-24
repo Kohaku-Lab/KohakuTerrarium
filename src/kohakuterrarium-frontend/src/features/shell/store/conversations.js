@@ -225,7 +225,7 @@ export const useConversationsStore = defineStore("conversations", {
       const snapshot = { scope, row, token: Symbol(id) }
       this._workspaceMove = snapshot.token
       this.applyWorkspaceMove(id, {
-        project: { id: project.id, name: project.name },
+        project: { id: project.id, name: project.name, above: project.above },
         pwd: project.path,
       })
       return snapshot

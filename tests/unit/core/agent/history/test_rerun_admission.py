@@ -210,7 +210,7 @@ async def _assign_drive(probe):
     )
 
     async def settled():
-        await _answered(probe, "drive_ready")
+        await _answered(probe, "watch")
         live = {"pending", "claimed", "admitted", "retry_wait"}
 
         async def wait_settled():
@@ -238,7 +238,7 @@ async def _answered(probe, marker):
 RIVALS = {
     "input": (_send_input, "NEW"),
     "trigger": (_fire_trigger, "TICK"),
-    "drive": (_assign_drive, "drive_ready"),
+    "drive": (_assign_drive, "watch"),
 }
 
 

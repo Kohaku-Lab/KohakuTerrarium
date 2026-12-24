@@ -8,8 +8,8 @@ from collections.abc import Callable, Coroutine
 from concurrent.futures import Future
 from typing import Any
 
+from kohakuterrarium.session.search.beside import history_beside
 from kohakuterrarium.session.search.embedding import BaseEmbedder, NullEmbedder
-from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.navigation import HistoryNavigator
 from kohakuterrarium.session.search.results import (
     HistoryFilter,
@@ -113,7 +113,7 @@ class LiveHistoryIndex:
 
     def __init__(self, store: Any) -> None:
         self._store = store
-        self._history = HistoryIndex(store.path, store=store)
+        self._history = history_beside(store.path, store)
         self._navigator = HistoryNavigator(store, self._history)
         self._model = _ModelThread()
         self._embedder: BaseEmbedder | None = None
@@ -249,6 +249,7 @@ class LiveHistoryIndex:
         embedder = await asyncio.wrap_future(self._model.submit(create, config))
         if not self._closed:
             await self._store.run(self._history.attach_embedder, embedder)
+            await self._store.run(self._history.remember_model, config or {})
             self._embedder = embedder
 
     async def _index_vectors(self) -> None:

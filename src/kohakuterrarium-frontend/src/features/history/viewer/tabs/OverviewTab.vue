@@ -70,6 +70,7 @@
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
+              <el-dropdown-item command="file">{{ t("sessionViewer.export.file") }}</el-dropdown-item>
               <el-dropdown-item command="md">{{ t("sessionViewer.export.markdown") }}</el-dropdown-item>
               <el-dropdown-item command="html">{{ t("sessionViewer.export.html") }}</el-dropdown-item>
               <el-dropdown-item command="jsonl">{{ t("sessionViewer.export.jsonl") }}</el-dropdown-item>
@@ -99,15 +100,15 @@ import { computed, h } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import { formatTokens } from "@/design/format/usage"
+import { plainLine } from "@/features/chat/message/plainText"
+import { exportSession } from "@/features/history/list/exports"
 import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
-import { sessionAPI } from "@/platform/api/api"
 import { costIn, hasCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
-import { downloadUrl } from "@/platform/links/imageLightbox"
 
 const { t } = useI18n()
 const detail = useSessionDetailStore()
@@ -123,7 +124,8 @@ const lineageDescription = computed(() => {
   if (!lin || typeof lin !== "object") return ""
   const fork = lin.fork
   if (fork && fork.parent_session_id) {
-    const shown = { parent: fork.parent_session_id, at: fork.fork_turn }
+    const original = detail.tree?.nodes?.find((node) => node.is_parent_stub)
+    const shown = { parent: plainLine(original?.title) || fork.parent_session_id, at: fork.fork_turn }
     return t(fork.fork_turn == null ? "sessionViewer.overview.lineageFrom" : "sessionViewer.overview.lineageForkedFrom", shown)
   }
   return ""
@@ -164,7 +166,7 @@ function openTurn(ht) {
 
 function onExport(format) {
   if (!detail.name) return
-  downloadUrl(sessionAPI.exportUrl(detail.name, format), `${detail.name}.${format}`)
+  exportSession(detail.name, `export-${format}`)
 }
 
 // Inline tiny presentational components.

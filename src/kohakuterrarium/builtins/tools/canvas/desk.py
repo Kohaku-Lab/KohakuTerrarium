@@ -7,14 +7,7 @@ from kohakuterrarium.builtins.tools.canvas.page import NO_PICTURE
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.book import KeptVersion, pearl_book
 from kohakuterrarium.session.pearls.told import tell_change
-from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.creature.saved_pearls import SavedBook
-from kohakuterrarium.terrarium.tools.context import (
-    GroupToolError,
-    compute_group,
-    resolve_group_context,
-)
-from kohakuterrarium.terrarium.tools.permission import change_pearl_refusal
+from kohakuterrarium.terrarium.creature.host_resources import engine_of
 
 
 @dataclass(frozen=True)
@@ -59,19 +52,13 @@ async def desk_of(pearl_id: str, context: ToolContext) -> Desk:
     if newest is None or newest.creature == own.creature:
         return Desk(own, context)
     name = newest.creature
-    try:
-        group = resolve_group_context(context)
-    except GroupToolError:
-        raise ValueError(f"{name} made this pearl; make one of your own") from None
-    maker = next(
-        (one for one in compute_group(group).values() if record_key(one) == name), None
-    )
-    if refusal := change_pearl_refusal(group, maker, name):
-        raise ValueError(refusal)
+    engine = engine_of(context)
+    if engine is None:
+        raise ValueError(f"{name} made this pearl; make one of your own")
+    book, maker = engine.pearls_of(name, context)
     if maker is None:
-        return Desk(SavedBook(own.store, name), context, own.creature, False)
-    theirs = replace(context, agent=maker.agent)
-    return Desk(pearl_book(maker.agent), theirs, own.creature)
+        return Desk(book, context, own.creature, False)
+    return Desk(book, replace(context, agent=maker), own.creature)
 
 
 __all__ = ["Desk", "desk_of"]

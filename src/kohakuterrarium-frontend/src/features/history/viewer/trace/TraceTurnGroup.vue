@@ -36,6 +36,7 @@ import { disposeEventStreamStore, useEphemeralEventStreamStore } from "@/feature
 import CostShort from "@/platform/cost/CostShort.vue"
 import { useTokenWords } from "@/platform/cost/tokenWords"
 import { useI18n } from "@/platform/i18n/i18n"
+import { smoothScroll } from "@/platform/device/motion"
 
 const { t } = useI18n()
 const tokenWords = useTokenWords()
@@ -190,7 +191,7 @@ watch(
       await nextTick()
       const rows = rootEl.value?.querySelectorAll(`[data-event-id="${target}"]`) ?? []
       const el = [...rows].find((r) => !props.jumpMember || r.dataset.memberSid === props.jumpMember) ?? rows[0]
-      el?.scrollIntoView?.({ behavior: "smooth", block: "center" })
+      el?.scrollIntoView?.({ behavior: smoothScroll(), block: "center" })
       emit("jumped", { event: hit })
       return
     }

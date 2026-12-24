@@ -5,9 +5,11 @@ from typing import Any
 
 from kohakuterrarium.session.store.identity import CACHE_KEY
 
+MODEL_SELECTION_STATE_KEY = "model_selection"
+
 # The end of the key ``<creature>:<setting>`` in the state of a session.
 SETTINGS = (
-    "model_selection",
+    MODEL_SELECTION_STATE_KEY,
     "llm_profile",
     "plugin_selection",
     "plugins_known",

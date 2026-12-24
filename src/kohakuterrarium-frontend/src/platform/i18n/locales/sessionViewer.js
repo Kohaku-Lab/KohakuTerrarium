@@ -162,6 +162,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "Build embeddings",
 
     "sessionViewer.diff.pickOther": "Compare with",
+    "sessionViewer.diff.others": "Other sessions",
     "sessionViewer.diff.run": "Compare",
     "sessionViewer.diff.agent": "Creature",
     "sessionViewer.diff.empty": "Pick another session to see what changed.",
@@ -175,6 +176,7 @@ export default {
     "sessionViewer.diff.failed": "Diff failed",
 
     "sessionViewer.export.menu": "Export",
+    "sessionViewer.export.file": "Session file, to open in KT",
     "sessionViewer.export.markdown": "Markdown (.md)",
     "sessionViewer.export.html": "HTML (.html)",
     "sessionViewer.export.jsonl": "JSONL (events)",
@@ -336,6 +338,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "建立向量索引",
 
     "sessionViewer.diff.pickOther": "比較對象",
+    "sessionViewer.diff.others": "其他工作階段",
     "sessionViewer.diff.run": "比較",
     "sessionViewer.diff.agent": "生物",
     "sessionViewer.diff.empty": "選另一個工作階段，看看有什麼不同。",
@@ -349,6 +352,7 @@ export default {
     "sessionViewer.diff.failed": "比較失敗",
 
     "sessionViewer.export.menu": "匯出",
+    "sessionViewer.export.file": "工作階段檔案，可在 KT 打開",
     "sessionViewer.export.markdown": "Markdown (.md)",
     "sessionViewer.export.html": "HTML (.html)",
     "sessionViewer.export.jsonl": "JSONL（事件）",
@@ -509,6 +513,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "建立向量索引",
 
     "sessionViewer.diff.pickOther": "对比对象",
+    "sessionViewer.diff.others": "其他会话",
     "sessionViewer.diff.run": "比较",
     "sessionViewer.diff.agent": "生物",
     "sessionViewer.diff.empty": "选择另一个会话，看看有什么不同。",
@@ -522,6 +527,7 @@ export default {
     "sessionViewer.diff.failed": "对比失败",
 
     "sessionViewer.export.menu": "导出",
+    "sessionViewer.export.file": "会话文件，可在 KT 打开",
     "sessionViewer.export.markdown": "Markdown (.md)",
     "sessionViewer.export.html": "HTML (.html)",
     "sessionViewer.export.jsonl": "JSONL（事件）",
@@ -688,6 +694,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
 
     "sessionViewer.diff.pickOther": "比較対象",
+    "sessionViewer.diff.others": "その他のセッション",
     "sessionViewer.diff.run": "比較",
     "sessionViewer.diff.agent": "クリーチャー",
     "sessionViewer.diff.empty": "別のセッションを選ぶと、違いが表示されます。",
@@ -701,6 +708,7 @@ export default {
     "sessionViewer.diff.failed": "比較に失敗しました",
 
     "sessionViewer.export.menu": "エクスポート",
+    "sessionViewer.export.file": "セッションファイル（KT で開く）",
     "sessionViewer.export.markdown": "Markdown (.md)",
     "sessionViewer.export.html": "HTML (.html)",
     "sessionViewer.export.jsonl": "JSONL（イベント）",
@@ -867,6 +875,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "임베딩 빌드",
 
     "sessionViewer.diff.pickOther": "비교 대상",
+    "sessionViewer.diff.others": "다른 세션",
     "sessionViewer.diff.run": "비교",
     "sessionViewer.diff.agent": "크리처",
     "sessionViewer.diff.empty": "다른 세션을 선택하면 달라진 점을 볼 수 있습니다.",
@@ -880,6 +889,7 @@ export default {
     "sessionViewer.diff.failed": "비교 실패",
 
     "sessionViewer.export.menu": "내보내기",
+    "sessionViewer.export.file": "세션 파일 (KT에서 열기)",
     "sessionViewer.export.markdown": "Markdown (.md)",
     "sessionViewer.export.html": "HTML (.html)",
     "sessionViewer.export.jsonl": "JSONL(이벤트)",
@@ -1050,6 +1060,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
 
     "sessionViewer.diff.pickOther": "Vergleichen mit",
+    "sessionViewer.diff.others": "Andere Sitzungen",
     "sessionViewer.diff.run": "Vergleichen",
     "sessionViewer.diff.agent": "Kreatur",
     "sessionViewer.diff.empty": "Wähle eine andere Sitzung, um die Unterschiede zu sehen.",
@@ -1063,6 +1074,7 @@ export default {
     "sessionViewer.diff.failed": "Vergleich fehlgeschlagen",
 
     "sessionViewer.export.menu": "Exportieren",
+    "sessionViewer.export.file": "Sitzungsdatei, für KT",
     "sessionViewer.export.markdown": "Markdown (.md)",
     "sessionViewer.export.html": "HTML (.html)",
     "sessionViewer.export.jsonl": "JSONL (Ereignisse)",

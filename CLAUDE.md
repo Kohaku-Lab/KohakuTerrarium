@@ -361,9 +361,10 @@ src/kohakuterrarium/
 │   │                         #   (controller, context, messages, metrics, plugins, recovery)
 │   ├── conversation/         # Context management (multimodal aware): conversation, elide,
 │   │                         #   sanitize, snapshot, branch, continuation, pinned, ...
-│   ├── compact/              # Non-blocking context compaction (manager, branch, splice, text)
+│   ├── compact/              # Non-blocking context compaction (manager = when, round = one from
+│   │                         #   start to end, window, splice, writing, branch; see README.md)
 │   ├── config/               # load (parsing), types (AgentConfig, ...), merge, serde, resolve
-│   ├── jobs/                 # Background job runner: executor, job, label, single_flight,
+│   ├── jobs/                 # Background job runner: executor, job, label,
 │   │                         #   backgroundify (mid-flight direct→background promotion)
 │   ├── tools/                # Tool-call plumbing: dispatch, output (normalization),
 │   │                         #   gate, native_validation, provider_tools, execution_context
@@ -558,7 +559,8 @@ src/kohakuterrarium/
 │   │                         #   coord (merge/split across graphs), event_copy, successor,
 │   │                         #   unload, observers
 │   ├── recipe/               # Apply a TerrariumConfig recipe to an engine: loader, apply,
-│   │                         #   discard, identity, transaction, remote
+│   │                         #   lineage (who created whom), discard, identity, transaction,
+│   │                         #   remote; written/ = the recipe of a live graph
 │   ├── resume/               # Engine-level resume: adopt a saved session (resume, manifest,
 │   │                         #   workspace)
 │   ├── root.py               # assign_root: privileged-node promotion + root wiring

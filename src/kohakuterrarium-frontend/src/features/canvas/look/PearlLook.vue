@@ -1,7 +1,8 @@
 <template>
   <div ref="el" class="pearl-look" inert aria-hidden="true">
     <span class="pearl-look-icon" :class="pearlIcon(pearl.kind)" />
-    <img v-if="pearl.kind === 'image' && !broken" :src="savedPicture(pearl)" loading="lazy" alt="" @error="broken = true" />
+    <img v-if="pearl.kind === 'image' && !broken" class="kt-see-through" :src="smallPicture(pearl)" loading="lazy" alt="" :style="{ '--ratio': ratio }" @load="ratio = $event.target.naturalWidth / $event.target.naturalHeight || 1" @error="broken = true" />
+    <video v-else-if="pearl.kind === 'video'" v-show="near && !broken" :src="near ? `${savedPicture(pearl)}#t=0.1` : undefined" preload="metadata" muted playsinline @error="broken = near" />
     <div v-else-if="detail && size.width" class="pearl-look-sheet" :class="{ 'pearl-look-code': pearl.kind === 'code' }" :style="sheet">
       <PageLook v-if="pearl.kind === 'page'" :pearl-id="pearl.pearl_id" :detail="detail" :width="drawnWidth" :height="drawnHeight" />
       <MarkdownRenderer v-else-if="pearl.kind === 'doc'" class="md-document kt-text-emphasis" :content="beginningOf(detail.text || '')" :can-pin="false" />
@@ -18,7 +19,7 @@ import { useNearView } from "@/design/dom/useNearView"
 import { pearlIcon, pearlLanguage } from "@/features/canvas/cards/pearlText"
 import PageLook from "@/features/canvas/look/PageLook.vue"
 import { beginningOf, versionOf } from "@/features/canvas/look/looks"
-import { savedPicture } from "@/features/canvas/store/pearlsApi"
+import { savedPicture, smallPicture } from "@/features/canvas/store/pearlsApi"
 import { codeLanguages, highlightCode } from "@/features/chat/markdown/codeHighlight"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { provideFileMedia } from "@/features/session/model/files/workspaceMedia"
@@ -52,6 +53,8 @@ const near = useNearView(
 const size = reactive({ width: 0, height: 0 })
 const detail = shallowRef(null)
 const broken = ref(false)
+// Width by height of a picture, which stands whole in the card.
+const ratio = ref(1.6)
 provideFileMedia(() => props.running)
 
 const drawnWidth = computed(() => (size.width < NARROW_CARD ? NARROW : WIDE))
@@ -74,7 +77,7 @@ watch(
   [near, () => props.pearl],
   ([isNear]) => {
     clearTimeout(timer)
-    if (props.pearl.kind === "image") return
+    if (["image", "video"].includes(props.pearl.kind)) return
     if (isNear) timer = setTimeout(load, detail.value ? 0 : PASSING_MS)
     else detail.value = null
   },
@@ -110,12 +113,22 @@ onBeforeUnmount(() => {
   color: var(--color-text-faint);
   font-size: 1.75rem;
 }
-.pearl-look > img {
-  position: relative;
+.pearl-look {
+  container-type: size;
+}
+.pearl-look > :is(img, video) {
+  position: absolute;
+  inset: 0;
+  margin: auto;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: top;
+  object-fit: contain;
+}
+.pearl-look > img {
+  width: min(100cqw, 100cqh * var(--ratio));
+  height: auto;
+}
+.pearl-look > video {
   background: var(--color-bg);
 }
 .pearl-look-sheet {

@@ -444,7 +444,7 @@ class AgentTurnMixin:
         elif getattr(self, "_paused", False):
             future.set_result(TurnOutcome(status="rejected", was_primary=False))
         else:
-            self._event_inbox.put(env)
+            self._put_in_inbox(env)
         return env
 
     async def _withdraw_awaiting(self, env: EventEnvelope) -> None:

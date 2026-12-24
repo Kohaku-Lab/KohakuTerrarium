@@ -64,6 +64,8 @@ class TestSchema:
         schema = ImageGenTool().get_parameters_schema()
         assert list(schema["properties"]) == [
             "prompt",
+            "title",
+            "pearl",
             "transparent_background",
             "referenced_image_paths",
             "num_last_images_to_include",
@@ -89,17 +91,7 @@ class TestSchema:
     def test_guidance_leads_with_creating_a_new_image(self):
         guidance = ImageGenTool().prompt_contribution()
         assert guidance.startswith("For a new image")
-        assert guidance.index("only prompt") < guidance.index("referenced_image_paths")
-
-    @pytest.mark.parametrize(
-        "name", ["referenced_image_paths", "num_last_images_to_include"]
-    )
-    def test_image_arguments_say_they_are_for_edits_only(self, name):
-        description = ImageGenTool().get_parameters_schema()["properties"][name][
-            "description"
-        ]
-        assert description.startswith("Edit only")
-        assert "Omit for a new image" in description
+        assert guidance.index("short title") < guidance.index("referenced_image_paths")
 
 
 class TestExecute:
@@ -200,8 +192,8 @@ class TestExecute:
         assert not result.success and client.calls == []
         assert result.error == (
             "the conversation holds no images to edit (1 requested). To create a "
-            "new image, call image_gen again with only prompt (omit "
-            "num_last_images_to_include); to edit a file, pass "
+            "new image, call image_gen again without "
+            "num_last_images_to_include; to edit a file, pass "
             "referenced_image_paths."
         )
 
@@ -225,12 +217,11 @@ class TestExecute:
     @pytest.mark.parametrize(
         ("args", "message"),
         [
-            (
-                {"referenced_image_paths": ["a.png"], "num_last_images_to_include": 1},
-                "only one of",
-            ),
             ({"num_last_images_to_include": 6}, "from 1 to 5"),
-            ({"referenced_image_paths": ["a.png"] * 6}, "at most 5"),
+            (
+                {"referenced_image_paths": [f"i_{n:016x}" for n in range(6)]},
+                "at most 5",
+            ),
             ({"referenced_image_paths": ["missing.png"]}, "not found"),
             ({"num_last_images_to_include": 2}, "holds no images to edit"),
             ({"gif": {}}, "not enabled"),
@@ -329,8 +320,6 @@ class TestPearls:
             made = result.metadata["artifacts"][0]["relative_path"]
             assert pearl["versions"][0]["artifact"] == made
             assert pearl["title"] == "a fox"
-            # The scripted client answers with a picture that is no readable image,
-            # so the local file that is edited is a picture of the same pearl.
             local = _png(tmp_path / "fox.png")
             canvas = CanvasTool()
             context = ToolContext(
@@ -340,8 +329,22 @@ class TestPearls:
             assert (await canvas._execute({**edit, "path": "fox.png"}, context)).success
             _, pearls = await call(referenced_image_paths=[str(local)])
             assert [len(p["versions"]) for p in pearls] == [3]
+            # The logo is put on the first version, which it takes by its id.
             client.picture = "data:image/png;base64,iVBORw0KGgoB"
-            _, pearls = await call(referenced_image_paths=[str(local), str(local)])
-            assert [len(p["versions"]) for p in pearls] == [3, 1], "made of two"
+            logo = _png(tmp_path / "logo.png", (4, 4))
+            told, pearls = await call(
+                pearl=f"{pearl['pearl_id']}@2",
+                referenced_image_paths=[str(logo)],
+                title="Fox with logo",
+            )
+            assert [len(p["versions"]) for p in pearls] == [4]
+            assert len(client.calls[-1][2]) == 2
+            assert "version 4" in str(told.output[0].text)
+            _, pearls = await call(
+                referenced_image_paths=[f"{pearl['pearl_id']}@2"], title="Hare"
+            )
+            assert [p["title"] for p in pearls] == ["Fox with logo", "Hare"]
+            made = pearls[-1]["versions"][0]["artifact"]
+            assert made.endswith("/Hare.png")
         finally:
             store.close()

@@ -3,6 +3,7 @@
 import asyncio
 from typing import Any
 
+from kohakuterrarium.errors import KTError
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.protocols import LabNode
@@ -28,6 +29,13 @@ logger = get_logger(__name__)
 
 # Frames that wait together travel in one message.
 FRAMES_PER_MESSAGE = 64
+
+
+def _is_fault(error: Exception) -> bool:
+    """Whether the host answers with an error of the server, not with a refusal."""
+    if isinstance(error, KTError):
+        return isinstance(error, NodeFailedError)
+    return isinstance(error, (RuntimeError, TypeError))
 
 
 class TerrariumNodeAdapter:
@@ -80,8 +88,8 @@ class TerrariumNodeAdapter:
             raise
         except Exception as exc:
             failure = pack_error(exc)
-            if isinstance(unpack_error(failure), NodeFailedError):
-                # The host can only pass its text on, so it is explained here.
+            if _is_fault(unpack_error(failure)):
+                # The host only has its text, so it is explained here.
                 logger.exception("node request failed", kind=msg.type)
             else:
                 logger.debug("node request refused", kind=msg.type, error=str(exc))

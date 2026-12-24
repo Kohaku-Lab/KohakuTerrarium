@@ -12,13 +12,17 @@ import sys
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.cli.words import say
-from kohakuterrarium.session.search.embedding import BaseEmbedder, create_embedder
+from kohakuterrarium.session.search.beside import history_beside
+from kohakuterrarium.session.search.embedding import (
+    BaseEmbedder,
+    create_embedder,
+    session_embedding,
+)
 from kohakuterrarium.session.search.rebuild import (
     inspect_index,
     rebuild_history_index,
 )
 from kohakuterrarium.session.search.results import HistoryFilter
-from kohakuterrarium.session.search.saved import saved_history
 from kohakuterrarium.session.search.spent import record_tokens_in
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.search.build import build_index
@@ -110,7 +114,8 @@ def rebuild_index_cli(
         else:
             print("Existing vectors: none")
         print(
-            "Plan: build the Search index of all creatures again and compact the file."
+            "Plan: build the Search index of all creatures again, beside the "
+            "Session, and compact the file."
         )
         print("Source history will remain unchanged; original database is backed up.")
         if dry_run:
@@ -167,11 +172,8 @@ def rebuild_index_cli(
 
 def _search_embedder(store: SessionStore) -> BaseEmbedder | None:
     """The model a session's vectors were made with, or None when unavailable."""
-    config = store.state.get("embedding_config")
     try:
-        return create_embedder(
-            config if isinstance(config, dict) else {"provider": "auto"}
-        )
+        return create_embedder(session_embedding(store))
     except Exception as e:
         logger.warning(
             "Failed to create embedder for search", error=str(e), exc_info=True
@@ -201,7 +203,7 @@ def search_cli(
     names: list[str] = []
     try:
         wanted = HistoryFilter.of(agent=agent, types=types, tool=tool)
-        history = saved_history(path, store)
+        history = history_beside(path, store)
         if mode != "fts" and not history.has_vectors:
             if mode != "auto":
                 print(

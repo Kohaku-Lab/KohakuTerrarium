@@ -104,7 +104,7 @@ export default {
   "sessions.failedTitle": "Failed to load sessions",
   "sessions.noSaved": "No saved sessions",
   "sessions.noSavedHint": "KT saves every session by itself. Start one with “New session”.",
-  "sessions.searchPlaceholder": "Search sessions by name, config, creatures, preview...",
+  "sessions.searchPlaceholder": "Title, summary, folder, creatures and what was said",
   "sessions.noMatch": 'No sessions match "{query}"',
   "sessions.agentCount": ({ count }) => `${count} creature${count === 1 ? "" : "s"}`,
   "sessions.resuming": "Resuming...",
@@ -778,22 +778,14 @@ export default {
   "studio.creature.identity.inheritDefault": "(inherit default)",
   "studio.creature.identity.reasoningHint": "Model reasoning depth. Inherit = use model's default.",
   "studio.creature.identity.toolFormatHint":
-    "How tool calls are encoded — native uses the model's tool-calling API.",
+    "How it writes its tool calls. native is what current models are made for.",
   "studio.creature.identity.temperatureHint": "Leave blank to use the model's default.",
   "studio.creature.identity.temperatureDefault": "default (model-defined)",
   "studio.creature.identity.maxMessages": "Max messages",
   "studio.creature.identity.maxMessagesPlaceholder": "0 (unlimited)",
-  "studio.creature.identity.modelHint":
-    "Model is picked in the status bar at the bottom. Leave unset to let the user choose at runtime.",
 
   // ─── Model picker (status footer) ───────────────────────────
-  "studio.model.pickerTitle": "Pick model",
   "studio.model.refresh": "Refresh",
-  "studio.model.letUserChoose": "Let user choose (inherit default)",
-  "studio.model.letUserChooseHint":
-    "Don't pin a model — the runtime uses the user's default (`kt model default`).",
-  "studio.model.letUserChooseShort": "user default",
-  "studio.model.orPick": "Or pick a specific preset",
   "studio.model.userDefault": "default",
   "studio.model.notAvailable": "(unavailable)",
 
@@ -818,43 +810,37 @@ export default {
 
   "studio.common.loading": "Loading…",
   "studio.common.error": "Error",
-  "studio.common.empty": "Nothing here yet.",
   "studio.common.cancel": "Cancel",
   "studio.common.confirm": "Confirm",
   "studio.common.delete": "Delete",
   "studio.common.close": "Close",
 
-  "studio.creature.pool.title": "Module pool",
+  "studio.creature.pool.title": "What it can use",
   "studio.creature.pool.noTools": "No tools in catalog.",
   "studio.creature.pool.noSubagents": "No sub-agents in catalog.",
   "studio.creature.pool.noTriggers": "No triggers in catalog.",
   "studio.creature.pool.noPlugins": "No plugins in catalog.",
 
-  "studio.creature.identity.title": "Identity",
   "studio.creature.identity.name": "Name",
   "studio.creature.identity.version": "Version",
-  "studio.creature.identity.baseConfig": "Base config",
-  "studio.creature.identity.noBase": "(none — standalone creature)",
+  "studio.creature.identity.baseConfig": "Built on",
+  "studio.creature.identity.noBase": "(none, it stands alone)",
   "studio.creature.identity.description": "Description",
   "studio.creature.identity.noDescription": "(no description)",
-  "studio.creature.identity.controller": "Controller",
-  "studio.creature.identity.modelDefault": "(default from `kt model default`)",
   "studio.creature.identity.reasoning": "Reasoning effort",
   "studio.creature.identity.toolFormat": "Tool format",
   "studio.creature.identity.temperature": "Temperature",
 
   "studio.creature.systemPrompt.title": "System prompt",
   "studio.creature.systemPrompt.none": "(no system prompt configured)",
-  "studio.creature.systemPrompt.modeConcat": "concat mode — prepended to base prompt from {base}",
-  "studio.creature.systemPrompt.modeReplace": "replace mode — base prompt is discarded",
+  "studio.creature.systemPrompt.modeConcat": "Goes after the prompt of {base}",
+  "studio.creature.systemPrompt.modeReplace": "Takes the place of the prompt it is built on",
 
-  "studio.creature.modules.title": "Modules wired",
-  "studio.creature.modules.empty": "No modules wired. Click items on the left to add.",
-  "studio.creature.modules.addHint":
-    "Click an item in the pool to add it — or open the detail panel on the right for an explicit Add button.",
+  "studio.creature.modules.title": "What it uses",
+  "studio.creature.modules.empty": "Nothing yet. Click something on the left to add it.",
   "studio.creature.modules.remove": "Remove",
-  "studio.creature.modules.convertOverride": "Convert to override",
-  "studio.creature.modules.inheritedFrom": "inherited from base_config",
+  "studio.creature.modules.convertOverride": "Set it for this creature",
+  "studio.creature.modules.inheritedFrom": "Comes from the creature it is built on",
   "studio.creature.modules.expand": "Expand options",
   "studio.creature.modules.collapse": "Collapse",
 
@@ -865,23 +851,8 @@ export default {
   "studio.creature.advanced.mcp": "MCP servers",
   "studio.creature.advanced.compact": "Compaction",
 
-  "studio.creature.detail.summary": "Summary",
-  "studio.creature.detail.catalog": "Catalog item",
-  "studio.creature.detail.slot": "Wired slot",
-  "studio.creature.detail.name": "Creature",
-  "studio.creature.detail.resolvedModel": "Resolved model",
-  "studio.creature.detail.inheritance": "Inheritance",
-  "studio.creature.detail.tools": "Tools",
-  "studio.creature.detail.subagents": "Sub-agents",
-  "studio.creature.detail.triggers": "Triggers",
-  "studio.creature.detail.plugins": "Plugins",
-  "studio.creature.detail.hoverHint": "Hover items in the pool or wired list for details.",
-  "studio.creature.detail.noDescription": "(no description available)",
-  "studio.creature.detail.executionMode": "Execution mode",
-  "studio.creature.detail.needsContext": "Needs context",
   "studio.creature.detail.add": "Add",
   "studio.creature.detail.remove": "Remove",
-  "studio.creature.detail.wired": "wired",
 
   "studio.creature.validation.warnings": ({ count }) =>
     `${count} setting${count === 1 ? "" : "s"} without effect`,
@@ -904,11 +875,11 @@ export default {
   "studio.picker.makeFolder": "Create",
 
   // ─── Module editor (Phase 5) ────────────────────────────────
-  "studio.module.mode.simple": "Simple",
+  "studio.module.mode.simple": "Form",
   "studio.module.mode.simpleHint": "Form-driven editor. Safe for most tools.",
-  "studio.module.mode.raw": "Raw",
+  "studio.module.mode.raw": "Whole file",
   "studio.module.mode.rawHint": "Edit the full Python source directly.",
-  "studio.module.raw.auto": "auto-raw",
+  "studio.module.raw.auto": "only as a file",
   "studio.module.refused.body": "{part}, line {line} is not valid Python: {reason}",
   "studio.module.refused.source": "Line {line} is not valid Python: {reason}",
   "studio.module.refused.toForm": "The form cannot show this source: {reason}",
@@ -917,48 +888,41 @@ export default {
 
   "studio.module.simpleNotAvailable": ({ kind }) =>
     `A form-based editor for ${kind} isn't wired up yet.`,
-  "studio.module.simpleNotAvailableHint":
-    "Switch to Raw mode above to edit the full Python source directly.",
+  "studio.module.simpleNotAvailableHint": "Switch to the whole file above to edit it.",
 
   "studio.module.guard.notEditable": ({ kind, name }) => `${kind}/${name} is not editable here.`,
   "studio.module.guard.hint":
     "This module is declared outside the workspace — studio only edits files under <root>/modules/.",
 
   "studio.module.notFound.title": ({ kind, name }) => `No workspace file for ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Create it from the dashboard, or check the name.",
+  "studio.module.notFound.hint": "Create it in Studio, or check the name.",
 
-  "studio.module.preview.title": "Consumer preview",
-  "studio.module.preview.hint": ({ kind }) =>
-    `What a creature sees when it wires this ${kind.replace(/s$/, "")} in. Updates after every save.`,
-  "studio.module.preview.schemaTitle": "Option form",
-  "studio.module.preview.noParams": "No configurable options on this module.",
+  "studio.module.preview.schemaTitle": "Options a creature can set",
   "studio.module.preview.usedInTitle": "Used in creatures",
   "studio.module.preview.renameTitle": "Rename will break existing wirings",
   "studio.module.preview.renameHint": ({ old, count }) =>
     `${count} ${count === 1 ? "creature currently wires" : "creatures currently wire"} ${old}. Renaming without updating those wirings will fail at runtime.`,
 
-  "studio.module.peers.empty": "No other workspace modules of this kind yet.",
-
-  "studio.module.form.identity": "Identity",
+  "studio.module.form.identity": "Basics",
   "studio.module.form.toolName": "Tool name",
-  "studio.module.form.toolNameHint":
-    "Snake-case. Used as the file stem and the identifier in tool calls.",
+  "studio.module.form.toolNameHint": "The name the model calls it by, and of its file: like_this.",
   "studio.module.form.className": "Class name",
   "studio.module.form.classNameHint": "PascalCase. Derived from the tool name if left blank.",
   "studio.module.form.description": "Description",
-  "studio.module.form.descriptionHint": "One line the controller sees when picking tools.",
+  "studio.module.form.descriptionHint": "What the model reads when it decides whether to use it.",
   "studio.module.form.descriptionPlaceholder": "What this tool does.",
   "studio.module.form.behavior": "Behavior",
   "studio.module.form.executionMode": "Execution mode",
   "studio.module.form.executionModeHint":
-    "direct = blocking, background = fire-and-forget updates, stateful = multi-turn.",
-  "studio.module.form.flags": "Flags",
-  "studio.module.form.needsContext": "Inject ToolContext (working_dir, session, …)",
-  "studio.module.form.requireManualRead": "Require ##info## read before use",
+    "direct: the creature waits for the answer. background: it goes on and hears later. stateful: over several turns.",
+  "studio.module.form.needsContext":
+    "The code also gets `context`: the working folder, the session",
+  "studio.module.form.requireManualRead":
+    "The creature must read its documentation before the first use",
   "studio.module.form.params": "Parameters",
-  "studio.module.form.executeBody": "_execute body",
+  "studio.module.form.executeBody": "Code",
   "studio.module.form.executeBodyHint":
-    "The body of `async def _execute(self, args)`. Return a ToolResult.",
+    'Python. args holds the parameters above; answer with return ToolResult(output="…").',
 
   "studio.module.params.empty": "No parameters yet.",
   "studio.module.params.add": "Add parameter",
@@ -969,12 +933,11 @@ export default {
   "studio.module.params.moveUp": "Move up",
   "studio.module.params.moveDown": "Move down",
 
-  "studio.module.doc.sectionTitle": "Skill documentation",
+  "studio.module.doc.sectionTitle": "Documentation",
   "studio.module.doc.edit": "Edit",
-  "studio.module.doc.empty":
-    "No sidecar .md yet — click Edit to create one. The framework surfaces this via `##info##` at runtime.",
+  "studio.module.doc.empty": "Nothing written yet.",
   "studio.module.doc.hint":
-    "Markdown sitting next to the module file. The creature reads this when asking for the tool's full documentation.",
+    "What the creature reads when it asks how to use this. A Markdown file beside the module.",
   "studio.module.doc.tabLabel": "Documentation",
   "studio.module.doc.headTitle": ({ name }) => `Documentation — ${name}`,
   "studio.module.doc.confirmClose": "The documentation has unsaved changes. Close without saving?",
@@ -1188,14 +1151,14 @@ export default {
   "shell.tab.closeOthers": "Close other tabs",
   "shell.tab.closeLeft": "Close tabs to the left",
   "shell.tab.closeRight": "Close tabs to the right",
-  "shell.tab.dashboardLocked": "The Dashboard tab cannot be closed",
+  "shell.tab.dashboardLocked": "The Lab tab cannot be closed",
   "shell.tab.suffix.talk": "chat",
   "shell.tab.suffix.watch": "watch",
   "shell.tab.suffix.creature": "creature",
   "shell.tab.suffix.module": "module",
   "shell.tab.suffix.workspace": "workspace",
 
-  // Recent-session row (Dashboard)
+  // Recent-session row (Lab)
 
   // Stats tab
   "shell.stats.title": "Stats",
@@ -1205,6 +1168,8 @@ export default {
   "shell.stats.storage": "Storage",
   "shell.stats.savedSessions": "Saved sessions",
   "shell.stats.sessionData": "Session data",
+  "shell.stats.oldFiles": "Old session files",
+  "shell.stats.searchIndexes": "Search indexes",
   "shell.stats.generatedMedia": "Generated media",
   "shell.stats.totalOnDisk": "Total on disk",
   "shell.stats.oldest": "Oldest",

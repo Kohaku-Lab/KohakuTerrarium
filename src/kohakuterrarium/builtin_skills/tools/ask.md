@@ -51,6 +51,8 @@ A command for `bash`, or the name of a tool and its arguments as JSON:
 ["git push origin feat/menu", "mcp_call {\"server\": \"mail\", \"tool\": \"send\", \"args\": {\"to\": \"a@example.com\"}}"]
 ```
 
+An object, `{"tool": "write", "args": {...}}`, says the same.
+
 A command counts for the same working folder. A new version ends what the yes to an
 earlier one allowed.
 

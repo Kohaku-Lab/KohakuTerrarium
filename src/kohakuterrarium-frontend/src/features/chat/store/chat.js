@@ -2,7 +2,14 @@ import { ElMessage } from "element-plus"
 import { getCurrentInstance, markRaw, shallowReactive, toRaw, watch } from "vue"
 import { snapshotContent } from "@/features/chat/message/contentSnapshot"
 import { extractReasoning, mergeReasoningSegments } from "@/features/chat/message/chatReasoning"
-import { readSummary, rowFor, runningRow, writerOf } from "@/features/chat/message/compaction"
+import {
+  endLeftOpen,
+  noneRuns,
+  readSummary,
+  rowFor,
+  runningRow,
+  writerOf,
+} from "@/features/chat/message/compaction"
 import { reduceModelRecovery } from "./recovery"
 import { inlineUiActions } from "./inlineUi"
 import { widgetStateActions } from "./widgetStates"
@@ -1613,6 +1620,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       round,
       ...(status === "done" ? { ...readSummary(evt), ...writerOf(evt) } : { summary: "" }),
       status,
+      over: evt.over,
       messagesCompacted: evt.messages_compacted || 0,
     }
     const existing = rowFor(result, round, status)
@@ -2276,6 +2284,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // them as "running" rather than "done with no result". A missing
   // terminal means *still running*; the backend emits a terminal (real
   // or synthetic) once the job is actually done or interrupted.
+
+  endLeftOpen(result)
 
   // Clean up empty parts
   for (const msg of result) {
@@ -3163,9 +3173,10 @@ const _chatStoreOptions = {
 
     /**
      * Interrupt the active tab's agent. Also stops its streaming flag.
-     * `sendNow` is for a waiting message: the agent is told what it cut off.
+     * `sendNow` is the id of a waiting message that goes alone: the others stay
+     * queued, and the agent is told what it cut off.
      */
-    async interrupt(tab, { sendNow = false } = {}) {
+    async interrupt(tab, { sendNow = "" } = {}) {
       if (!this._instanceId) return
       const target = tab || this.activeTab
       if (!target || target.startsWith("ch:")) return
@@ -4093,8 +4104,10 @@ const _chatStoreOptions = {
             data.request_id ?? data.requestId ?? null,
           )
         }
-        // Promote queued user messages (agent is now processing them)
-        this._promoteQueuedMessages(source)
+        // Promote queued user messages (agent is now processing them), except
+        // those that go on waiting behind one that was sent alone.
+        const behind = new Set((this.waitingByTab[source] || []).map((item) => item.id))
+        this._promoteQueuedMessages(source, (msg) => behind.has(msg.eventId))
       } else if (data.type === "processing_end") {
         if (!onScreen && !data.replay && !data.history)
           this.noteGuestWords(source, this._attentionStreamTextByTab[source])
@@ -4694,8 +4707,9 @@ const _chatStoreOptions = {
         // the agent's flush-after-interrupt) will pick those messages
         // up as fresh inputs.
         const queued = source ? this.queuedMessagesByTab[source] || [] : []
+        const alone = data.goes_alone || ""
         const confirmed = queued
-          .filter((msg) => msg.backendQueued && !msg.unsent)
+          .filter((msg) => msg.backendQueued && !msg.unsent && (!alone || msg.eventId === alone))
           .map((msg) => msg.eventId)
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
@@ -4703,7 +4717,7 @@ const _chatStoreOptions = {
         const rows = this.messagesByTab[source]
         if (data.stopped_by && rows && !onScreen && this._frameMatchesViewedBranch(source, data))
           rows.push({ id: "stop_" + Date.now(), role: "stopped", timestamp: "" })
-        this._promoteQueuedMessages(source)
+        this._promoteQueuedMessages(source, (msg) => !!alone && msg.eventId !== alone)
         return
       }
 
@@ -6956,13 +6970,14 @@ const _chatStoreOptions = {
      *  main message list. Other tabs' queues are untouched — they each
      *  flush on their own ``processing_start``. What waits for a machine, and what
      *  was not sent, stays. */
-    _promoteQueuedMessages(source) {
+    /** Move the queued messages of a tab into its conversation; `behind` tells which wait on. */
+    _promoteQueuedMessages(source, behind = () => false) {
       if (!source) return
       const queue = this.queuedMessagesByTab[source]
       if (!queue || !queue.length) return
       const msgs = this.messagesByTab[source]
       if (!msgs) return
-      const stays = (msg) => msg.waitsFor || msg.unsent
+      const stays = (msg) => msg.waitsFor || msg.unsent || behind(msg)
       const waits = queue.filter(stays)
       for (const msg of queue) {
         if (stays(msg)) continue
@@ -7576,6 +7591,7 @@ const _chatStoreOptions = {
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
       if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
+      if (controller.kind === "saved" || payload.compacting === false) noneRuns(records || [])
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)
       }

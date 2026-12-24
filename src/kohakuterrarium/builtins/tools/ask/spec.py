@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.permgate.arguments import (
@@ -10,6 +11,7 @@ from kohakuterrarium.builtins.plugins.permgate.arguments import (
 )
 from kohakuterrarium.builtins.tools.arguments import bool_arg
 from kohakuterrarium.builtins.tools.ask.shown import Shelf, is_diff, shown_items
+from kohakuterrarium.core.tools.settle import settled_call
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.questions.calls import MAX_CALLS, read_call
 from kohakuterrarium.modules.output.questions.desk import OpenQuestion
@@ -22,6 +24,7 @@ from kohakuterrarium.modules.output.questions.model import (
     takes_yes,
     version_id,
 )
+from kohakuterrarium.parsing import ToolCallEvent
 
 _TEXTS = ("text", "yes", "undo", "until")
 
@@ -121,34 +124,59 @@ async def _options(raw: Any, shelf: Shelf, question_id: str) -> list[dict[str, A
 
 
 def _calls(raw: Any, shelf: Shelf) -> list[dict[str, str]]:
-    entries = [_written(one) for one in _entries(raw)]
+    entries = _entries(raw)
     if len(entries) > MAX_CALLS:
         raise ValueError(f"`then` takes up to {MAX_CALLS} calls")
     registry = getattr(shelf.agent, "registry", None)
 
     def current_call(name: str, args: dict[str, Any]) -> tuple[str, dict] | None:
-        known = registry is not None and registry.get_tool(name) is not None
-        return registry.current_call(name, args) if known else None
+        if registry is None or registry.get_tool(name) is None:
+            return None
+        # As the call itself will arrive, which is compared with this one.
+        call = settled_call(ToolCallEvent(name, args), registry)
+        if call.fault:
+            raise ValueError(f"`then`: {call.fault}")
+        return call.name, call.args
 
     cwd = str(getattr(shelf.context, "working_dir", "") or "")
     return [
-        read_call(one, cwd, current_call, lambda args: describe_args(shown_args(args)))
+        read_call(
+            _written(one, current_call),
+            cwd,
+            current_call,
+            lambda args: describe_args(shown_args(args)),
+        )
         for one in entries
     ]
 
 
-def _written(entry: Any) -> str:
-    """An entry of ``then`` as text, also when it is given as an object."""
-    if not isinstance(entry, dict):
-        return str(entry)
-    if entry.keys() == {"command"}:
-        return str(entry["command"])
-    rest = dict(entry)
+def _written(entry: Any, is_call: Callable[[str, dict[str, Any]], Any]) -> str:
+    """An entry of ``then`` as text, also when it is given as an object.
+
+    Raises ``ValueError`` for an object that is no whole call of a tool there is.
+    """
+    if isinstance(entry, str):
+        return entry
+    rest = dict(entry) if isinstance(entry, dict) else {}
+    if rest.keys() == {"command"} and isinstance(rest["command"], str):
+        return rest["command"]
     tool = rest.pop("tool", None) or rest.pop("name", None)
-    args = rest.pop("args", None) or rest.pop("arguments", None) or rest
-    if not tool:
-        raise ValueError("an entry of `then` is a command, or TOOL {json arguments}")
-    return f"{tool} {args if isinstance(args, str) else json.dumps(args)}"
+    if inner := rest.keys() & {"args", "arguments"}:
+        args = rest.pop(inner.pop())
+        # What stands beside the arguments would be lost.
+        args = None if rest else args
+    else:
+        args = rest
+    if isinstance(args, str):
+        with contextlib.suppress(ValueError):
+            args = json.loads(args)
+    if isinstance(tool, str) and isinstance(args, dict) and is_call(tool, args):
+        return f"{tool} {json.dumps(args)}"
+    raise ValueError(
+        f"an entry of `then` cannot be read: {json.dumps(entry, default=str)}. Give a "
+        'command, "git merge x", or a tool you have and its arguments, '
+        '{"tool": "write", "args": {"path": "a.txt", "content": "..."}}'
+    )
 
 
 def _entries(raw: Any) -> list[Any]:
