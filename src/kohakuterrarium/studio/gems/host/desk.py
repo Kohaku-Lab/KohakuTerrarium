@@ -14,7 +14,7 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     zone_of,
 )
 from kohakuterrarium.studio.gems.talk.prompt import prompt
-from kohakuterrarium.studio.manage.caller import Caller, Outcome
+from kohakuterrarium.studio.manage.caller import Caller, Outcome, Post
 from kohakuterrarium.studio.manage.manage import Manage
 from kohakuterrarium.studio.manage.record.entries import (
     given_values,
@@ -67,8 +67,10 @@ class Desk:
 
     def prompt(self) -> str:
         everywhere = as_engine(self._service).limits is None
-        own = prompt(self._gem, everywhere=everywhere)
-        return "\n\n".join(filter(None, (own, self.places.prompt())))
+        return prompt(self._gem, everywhere=everywhere)
+
+    def ways(self) -> str:
+        return self.places.page()
 
     async def call(self, name: str, args: dict[str, Any]) -> Outcome:
         """Carry out one tool call of the Gem."""
@@ -110,11 +112,8 @@ class Desk:
             },
         )
 
-    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
-        return self.places.post(address, text, files)
-
-    def react(self, address: str, emoji: str) -> Outcome:
-        return self.places.react(address, emoji)
+    async def post(self, address: str, post: Post) -> Outcome | None:
+        return await self.places.post(address, post)
 
     def follow(self, path: str, *, always: bool) -> bool:
         """Hear from a session; one it only answers writes again when it wants more."""

@@ -35,7 +35,12 @@ from kohakuterrarium.testing.chat_app import FakeChat
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_dir
 
-from tests.helpers.fake_chat import install_fake_chat, picture_bytes, until
+from tests.helpers.fake_chat import (
+    install_drum,
+    install_fake_chat,
+    picture_bytes,
+    until,
+)
 from tests.helpers.gem_life import DAY, HOUR, MONDAY, Life, Minds, call, new_life
 from tests.helpers.old_sessions import start_in_old_format
 
@@ -495,7 +500,8 @@ class TestGemsIntegration:
         chat.write("dm", "ann", "how are you?", at=clock.now())
         await quiet()
         await until(lambda: line("dm", "Ruby: Hello Ann."))
-        assert said == ["hi\nhow are you?"], "two messages are one turn"
+        first = '[Fake, you are "Ruby" there: +react +reply -inline UI]'
+        assert said == [f"{first}\n\nhi\nhow are you?"], "two messages are one turn"
         assert "dm" in chat.typed
         assert life.wakes(start + 1) == [], "the words of the user are not a wake"
         assert len(chat.messages["#work"]) == 1
@@ -505,6 +511,7 @@ class TestGemsIntegration:
         await life.ruby.session.creature.agent.inject_input("status?", source="chat")
         await until(lambda: line("dm", "Ruby: All is well."))
         assert chat.texts("dm")[-3] == "ann: status?"
+        assert "[KT]\n\nstatus?" in minds.read
         minds.gem = [call("kt_send", to="user", text="The build is green."), "Told."]
         life.ruby.wake_now()
         await life.settled()
@@ -523,11 +530,14 @@ class TestGemsIntegration:
         await life.settled()
         words, sent = minds.read[read:]
         assert "ann (to you): when is it?" in words and "when is it?" not in sent
-        assert "nothing of this\nconversation" in minds.prompts[-1]
+        assert '[#work: in Fake, Office, you are "Ruby" there: +react' in words
+        assert "nothing of this conversation" in words
+        assert "Fake" not in minds.prompts[-1] and "#work" not in minds.prompts[-1]
         assert len(chat.messages["dm"]) == before
         assert not any("status?" in text for text in chat.texts("#work"))
 
         await self._emoji(life, minds, chat)
+        await self._other_ways(life, minds, install_drum())
 
         # The connection breaks, KT goes away in the middle of an answer, and a
         # message is sent whose arrival nobody confirms: nothing is lost or doubled.
@@ -603,7 +613,6 @@ class TestGemsIntegration:
         assert (
             len(chat.messages["dm"]) == before + 1
         ), "the reaction is the whole answer"
-        assert "arrive as emoji: :wave:" in minds.prompts[-1]
         assert shown() == [":cat:"]
 
         # Somebody's reaction wakes nobody; it is told with the next message.
@@ -628,6 +637,7 @@ class TestGemsIntegration:
         await life.pass_time(10)
         await life.settled()
         assert "ann (to you): :dog:" in minds.read[-1]
+        assert "[#work:" not in minds.read[-1], "it is said once"
         assert shown() == [":cat:", ":dog:"]
         keys = {row["token"]: row["key"] for row in door.symbols.show()}
         assert await door.symbols.picture(keys[":cat:"]) == (
@@ -638,6 +648,60 @@ class TestGemsIntegration:
             chat.pictures["wave"],
             "png",
         )
+
+    async def _other_ways(self, life: Life, minds: Minds, hill: FakeChat) -> None:
+        """An app that KT knows nothing of says itself what is possible there."""
+        hill.bot("secret-2", "Boom", "ann")
+        hill.place("hut", alone=True)
+        prompt, clock = minds.prompts[-1], life.clock
+        link = await life.ruby.places.add_link("drum", "secret-2")
+        await until(lambda: hill.online)
+
+        async def hears(text: str, *answers: Any) -> list[str]:
+            """Write there; what the Gem read since."""
+            read, minds.gem = len(minds.read), list(answers)
+            hill.write("hut", "ann", text, at=clock.now())
+            await until(lambda: life.ruby.places.door.record.heard)
+            await life.pass_time(10)
+            await until(lambda: not life.ruby.places.door.record.heard)
+            return minds.read[read:]
+
+        plan = str(life.folder / "plan.txt")
+        Path(plan).write_text("x", encoding="utf-8")
+        read = await hears(
+            "call them!",
+            call("info", name="gems:ways"),
+            call("kt_send", react="👍"),
+            call("kt_send", act='{"dance": {}}'),
+            call("kt_send", act='{"smoke": {"puffs": 2}}'),
+            call("kt_send", act='{"smoke": {"colour": "pink"}}'),
+            call("kt_send", act='{"smoke": {"colour": "green"}}'),
+            call("kt_send", "On my way.", text="On my way.", reply_to="call them"),
+            call("kt_send", text="The plan.", files=json.dumps([plan])),
+            "Done.",
+        )
+        assert read[0].startswith(
+            '[Drums, you are "Boom" there: +reply +smoke(to call everybody to the hill) '
+            '-files -inline UI. More: info("gems:ways")]\n\ncall them!'
+        )
+        _, page, react, dance, colour, pink, smoke, *_ = read
+        assert "colour: green or red; puffs (may be left out): how many" in page
+        assert "\n## Fake\n" in page and "\n## #work\n" in page
+        possible = "Possible there: text, reply, smoke."
+        assert f"Drums has no react. {possible}" in react
+        assert f"Drums has no dance. {possible}" in dance
+        assert "smoke takes these arguments: colour: green or red" in colour
+        assert "smoke did not work: there is no pink wood" in pink
+        assert "green smoke stands over the hill." in smoke
+        assert hill.places["hut/smoke"] == {"colour": "green"}
+        sent = {m.text: hill.sent[m.id].reply_to for m in hill.messages["hut"][1:]}
+        assert sent["On my way."] == hill.messages["hut"][0].id
+        assert not any(m.files for m in hill.messages["hut"])
+        # Linking and using it leave the system prompt as it was, and the next message
+        # comes without a word about its way.
+        assert minds.prompts[-1] == prompt
+        assert await hears("thanks") == ["thanks"]
+        await life.ruby.places.door.remove_link(link.id)
 
 
 def _file_in_use(life: Life) -> str:

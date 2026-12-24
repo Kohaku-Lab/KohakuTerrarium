@@ -111,8 +111,7 @@ class SymbolShelf:
     ) -> bool:
         """Note what the bot may write in ``place``; whether the names told change.
 
-        They are chosen anew only when others are there, so the words of the creature
-        stay the same as long as the app has the same ones.
+        They are chosen anew only when others are there, the ones used most first.
         """
         for symbol in found:
             self._offered[f"{name}/{symbol.key}"] = (name, app, symbol)
@@ -123,7 +122,7 @@ class SymbolShelf:
             return False
         used = {row["token"]: row["used"] for row in self._rows.values()}
         chosen = sorted(names, key=lambda token: -used.get(token, 0))[:TOLD]
-        place.names, place.names_state = sorted(chosen), state
+        place.names, place.names_state = chosen, state
         return True
 
     def can_write(self, place: Place, token: str) -> bool:

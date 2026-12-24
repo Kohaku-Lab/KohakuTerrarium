@@ -237,7 +237,13 @@ class LivingGem:
             sender = letter["creature"]
             if letter["session"]:
                 sender += f" ({letter['session']})"
-            send_direct(creature, letter["text"], sender=sender, kind="group_send")
+            send_direct(
+                creature,
+                letter["text"],
+                sender=sender,
+                kind="group_send",
+                ways=self.places.ways([letter]),
+            )
             state.news_handed.append(letter["seq"])
             if is_letter(letter):
                 self.desk.wrote.add(letter["path"])
@@ -313,7 +319,8 @@ class LivingGem:
             else:
                 symbols = [one for e in news for one in e.get("symbols") or []]
                 pictures = symbol_parts(creature.agent, symbols)
-                report = await run_turn(creature, store, text, reasons, pictures)
+                ways = self.places.ways(news)
+                report = await run_turn(creature, store, text, reasons, pictures, ways)
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gems failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")

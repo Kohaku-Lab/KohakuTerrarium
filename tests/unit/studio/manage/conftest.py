@@ -22,11 +22,11 @@ class NoteBook:
         self.files = files
         return Outcome("told")
 
-    def post(self, address, text, files):
+    async def post(self, address, post):
         if address != "#chat":
             return None
-        self.told.append((address, text))
-        self.files = files
+        self.told.append((address, post.text))
+        self.files = post.files
         return Outcome("posted")
 
     def follow(self, path, *, always):

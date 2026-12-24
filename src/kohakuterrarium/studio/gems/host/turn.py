@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.events import EventNotice, EventType, TriggerEvent
+from kohakuterrarium.core.ways import ALONG
 from kohakuterrarium.llm.message import TextPart, content_part_from_dict
 from kohakuterrarium.studio.gems.talk.reasons import why
 from kohakuterrarium.studio.manage.look import cut, live_exchanges
@@ -33,10 +34,12 @@ async def run_turn(
     text: str,
     reasons: list[str],
     pictures: list[dict[str, Any]],
+    ways: list[dict[str, Any]],
 ) -> TurnReport:
     """Give ``text`` to the creature as an event of a timer and wait for its turn.
 
-    ``pictures`` are parts of a message that belong to it.
+    ``pictures`` are parts of a message that belong to it, ``ways`` those of the
+    letters in it.
     """
     report = TurnReport()
 
@@ -63,7 +66,7 @@ async def run_turn(
             if pictures
             else text
         ),
-        context={"trigger": "gem"},
+        context={"trigger": "gem", ALONG: ways},
     )
     event.notice = EventNotice(
         "trigger_fired",

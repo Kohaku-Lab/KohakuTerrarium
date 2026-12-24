@@ -561,6 +561,39 @@ ChatMessage(..., text="hi :wave:", symbols=(wave,))
   Yield `Reacted(place, message, author_id, text)` when somebody does it; the creature
   reads it with the next message.
 
+### What is possible in your app
+
+A creature learns with the first message from your app what can be done there, in one
+short line, and nothing more as long as the user stays there. The line is made from what
+your class declares:
+
+```python
+from kohakuterrarium.modules.chat_app import FILES, REACT, REPLY, ChatAction
+
+class MyChat(ChatApp):
+    can = frozenset({FILES, REACT, REPLY})
+    actions = (
+        ChatAction(
+            "poll",
+            "to let them choose",
+            {"question": "one sentence", "options": "a list of texts"},
+        ),
+    )
+
+    async def act(self, place, name, arguments):
+        await self._http.post("/polls", json={"room": place, **arguments})
+        return "The poll is there."
+```
+
+- `can` holds the abilities that have the same name in every app: `FILES` (without it a
+  file is only named), `REACT` for `react()`, and `REPLY`, a message that answers another
+  one: its id is `message.reply_to` in `send()`. Send the words without it when that
+  message is gone.
+- `actions` are your app's own. The second text says when to use it, in half a sentence;
+  the creature reads the arguments when it looks the action up. `optional` names those
+  that may be left out. KT checks names and arguments before it calls `act()`, whose
+  answer the creature reads.
+
 `kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.
 
 ## Sub-agents

@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError
+from kohakuterrarium.modules.chat_app.abilities import FILES, REACT, ChatAction
 
 
 @dataclass(frozen=True)
@@ -202,6 +203,8 @@ class Outgoing:
     files: tuple[Path, ...] = ()
     # Should not ring: more is to come.
     quiet: bool = False
+    # The id of the message it answers; empty for none.
+    reply_to: str = ""
 
 
 # What a connection tells.
@@ -223,6 +226,11 @@ class ChatApp(ABC):
     # Whether ``receive`` is asked for the next event only when KT has stored the last
     # one. For apps that keep a message until the bot confirms it.
     confirms: bool = False
+    # What is possible there beside text: ``REACT``, ``REPLY``, ``FILES``. A class that
+    # does not say it has files, and reactions when it writes :meth:`react`.
+    can: frozenset[str] = frozenset({FILES})
+    # What only this app knows; :meth:`act` does it.
+    actions: tuple[ChatAction, ...] = ()
     # Whether a text may appear there that the user wrote in KT.
     shows_user: bool = True
     # What the user does to get a token, one sentence each; links in Markdown.
@@ -231,6 +239,11 @@ class ChatApp(ABC):
     steps_i18n: dict[str, tuple[str, ...]] = {}
     # What a :class:`ChatRefused` says, by locale and then by its key.
     errors_i18n: dict[str, dict[str, str]] = {}
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        if "react" in cls.__dict__ and "can" not in cls.__dict__:
+            cls.can |= {REACT}
 
     def __init__(self, token: str) -> None:
         self.token = token
@@ -289,6 +302,14 @@ class ChatApp(ABC):
     async def react(self, place: str, message: str, emoji: str) -> None:
         """Put an emoji, or the token of a symbol, on a message."""
         raise MessageRefused("This app has no reactions.")
+
+    async def act(self, place: str, name: str, arguments: dict[str, Any]) -> str:
+        """Do one of :attr:`actions` in a place; what came of it, in a sentence.
+
+        ``arguments`` holds every one that may not be left out, and none that the
+        action does not name.
+        """
+        raise MessageRefused("This app has no actions.")
 
     async def private_place(self, owner_id: str) -> str:
         """The place where the owner and the bot are alone, opened if need be.

@@ -31,6 +31,8 @@ class Link:
     problems: list[dict[str, Any]] = field(default_factory=list)
     # The language it was set up in.
     language: str = ""
+    # The name of the app, as people know it.
+    title: str = ""
 
     @property
     def token_name(self) -> str:
@@ -39,7 +41,7 @@ class Link:
 
 # How many messages of a place are known after a restart.
 RECENT = 200
-# So much of what the bot said is remembered, for reactions to it.
+# So much of what was said in a place is remembered, for reactions and answers to it.
 SAID, SAID_CHARS = 100, 80
 REACTIONS = 20
 
@@ -76,14 +78,19 @@ class Place:
     sending: dict[str, Any] | None = None
     # The id the app has given it since.
     moved_to: str = ""
-    # Emoji the creature is told it can write here, and what they were chosen from.
+    # Emoji the creature is told it can write here, the ones used most first, and what
+    # they were chosen from.
     names: list[str] = field(default_factory=list)
     names_state: str = ""
     # The last message of somebody who is heard, and when it came.
     heard: str = ""
     heard_at: float = 0
+    # The last one that the creature has read.
+    read: str = ""
     # The beginnings of the bot's last messages, by id.
     said: dict[str, str] = field(default_factory=dict)
+    # The same of those who are heard.
+    wrote: dict[str, str] = field(default_factory=dict)
     # Emoji people put on them, told with the next message.
     reactions: list[dict[str, str]] = field(default_factory=list)
 
@@ -105,9 +112,32 @@ class Place:
 
     def has_said(self, message_id: str, text: str) -> None:
         """The bot's message has arrived."""
-        self.said[message_id] = " ".join(text.split())[:SAID_CHARS]
-        for old in list(self.said)[:-SAID]:
-            del self.said[old]
+        _remember(self.said, message_id, text)
+
+    def has_heard(self, message_id: str, text: str, *, at: float) -> None:
+        """Somebody who is heard has written."""
+        self.heard, self.heard_at = message_id, at
+        _remember(self.wrote, message_id, text)
+
+    def has_read(self, message_id: str) -> None:
+        """The creature has this message now; a corrected one keeps its id."""
+        self.read = message_id.partition("~")[0]
+
+    def message_with(self, words: str) -> str:
+        """The id of the newest message that has these words near its beginning.
+
+        Those of others are looked at first; ``words`` may be an id as well.
+        """
+        if words in self.wrote or words in self.said:
+            return words
+        wanted = _plain(words)
+        for known in (self.wrote, self.said):
+            for message_id, text in reversed(known.items()):
+                begins = _plain(text)
+                cut = len(text) >= SAID_CHARS and wanted.startswith(begins)
+                if wanted in begins or cut:
+                    return message_id
+        return ""
 
     def reacted(self, reaction: dict[str, str], *, taken_away: bool) -> None:
         """Keep a reaction until it is told; one that is taken away is forgotten."""
@@ -122,6 +152,17 @@ class Place:
 
     def hears(self, author_id: str) -> bool:
         return author_id in self.people or (self.everybody and self.kind == GROUP)
+
+
+def _remember(known: dict[str, str], message_id: str, text: str) -> None:
+    known.pop(message_id, None)
+    known[message_id] = " ".join(text.split())[:SAID_CHARS]
+    for old in list(known)[:-SAID]:
+        del known[old]
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.split()).strip("\"'“”「」….").casefold()
 
 
 @dataclass

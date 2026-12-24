@@ -16,6 +16,8 @@ from kohakuterrarium.modules.plugin.base import (
 from kohakuterrarium.modules.tool.base import BaseTool
 
 DESK_KEY = "gems.desk"
+# The topic about the chat places, which differ from Gems to Gems.
+WAYS = "ways"
 # A Gem never waits for an answer, wakes by its own clock, and works on whole
 # sessions where these tools work on one graph.
 REPLACED_TOOLS = frozenset(
@@ -69,10 +71,13 @@ class GemsPlugin(BasePlugin):
         return ToolVisibility(hidden_tools=hidden)
 
     def doc_topics(self, context: PluginContext | None) -> list[str]:
-        return list(TOPICS) if self.desk(context) is not None else []
+        return [*TOPICS, WAYS] if self.desk(context) is not None else []
 
     def doc_topic(self, topic: str, context: PluginContext | None) -> str | None:
-        return TOPICS.get(topic) if self.desk(context) is not None else None
+        desk = self.desk(context)
+        if desk is None:
+            return None
+        return desk.ways() if topic == WAYS else TOPICS.get(topic)
 
 
 __all__ = ["DESK_KEY", "REPLACED_TOOLS", "GemsPlugin"]

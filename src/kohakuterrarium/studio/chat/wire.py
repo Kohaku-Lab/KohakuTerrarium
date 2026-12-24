@@ -276,7 +276,8 @@ class Wire:
             if not (message.own or message.automatic):
                 self._passed_by(place, message)
             return
-        place.heard, place.heard_at = message.id, time.time()
+        words = message.text or " ".join(file.name for file in message.files)
+        place.has_heard(message.id, words, at=time.time())
         if not (message.text or message.files):
             place.saw(message.id)
             self._record.save()

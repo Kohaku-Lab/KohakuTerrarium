@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
-from kohakuterrarium.studio.manage.caller import Outcome
+from kohakuterrarium.studio.manage.caller import Outcome, Post
 from kohakuterrarium.studio.manage.record.entries import (
     given_values,
     noted,
@@ -35,13 +35,9 @@ class SymbiontBook:
         self._add({"kind": "told", "text": "\n\n".join((text, *files))})
         return Outcome("The user sees it on your page.")
 
-    def post(self, address: str, text: str, files: list[str]) -> Outcome | None:
+    async def post(self, address: str, post: Post) -> Outcome | None:
         """A Symbiont is in no chat app."""
         return None
-
-    def react(self, address: str, emoji: str) -> Outcome:
-        """A Symbiont is in no chat app."""
-        return Outcome("There is no chat app to react in.", failed=True)
 
     def follow(self, session_path: str, *, always: bool) -> bool:
         self._watcher.follow(session_path, always=always)

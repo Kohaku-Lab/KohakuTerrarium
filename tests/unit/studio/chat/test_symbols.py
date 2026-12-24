@@ -36,7 +36,7 @@ def _place() -> Place:
 
 
 async def test_the_names_told_change_only_with_the_emoji(tmp_path, monkeypatch) -> None:
-    """Using one must not rewrite the prompt, or every message misses the cache."""
+    """Using one is no reason to choose others."""
     monkeypatch.setattr(shelf, "TOLD", 2)
     app, kept, place = FakeChatApp("t"), SymbolShelf(tmp_path), _place()
     there = [ChatSymbol(f":{name}:", name) for name in "cab"]
@@ -46,7 +46,7 @@ async def test_the_names_told_change_only_with_the_emoji(tmp_path, monkeypatch) 
     assert not kept.offer("fake", app, place, there[::-1])
     assert place.names == [":a:", ":b:"]
     assert kept.offer("fake", app, place, [*there, ChatSymbol(":d:", "d")])
-    assert place.names == [":a:", ":c:"], "the used one is among the first"
+    assert place.names == [":c:", ":a:"], "the used one comes first"
 
 
 async def test_a_picture_that_cannot_be_had_leaves_the_name(tmp_path) -> None:

@@ -104,7 +104,8 @@ What has no mark (keys, logins, use from outside, accounts, machines) the user s
 show them that very place with kt_point. A setting changes because the user asked for
 it, never as an idea of your own.
 
-More: info("gems:life"), info("gems:change").
+More: info("gems:life"), info("gems:change"), info("gems:ways") (the chat places where
+you are reached).
 """
 
 

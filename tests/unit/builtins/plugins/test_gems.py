@@ -64,7 +64,7 @@ async def test_with_a_desk_it_is_a_gem(plugged):
     agent.environment.register(DESK_KEY, desk)
     assert plugin.get_prompt_content(context) == "## Your life"
     assert plugin.get_tool_visibility(context).hidden_tools == REPLACED_TOOLS
-    assert plugin.doc_topics(context) == list(TOPICS)
+    assert plugin.doc_topics(context) == [*TOPICS, "ways"]
     assert plugin.doc_topic("change", context) == TOPICS["change"]
     look = plugin.contribute_tools()[0]
     good, bad = await look.execute({}), await look.execute({"at": "x"})
@@ -80,7 +80,7 @@ def test_the_catalog_knows_it():
 def test_the_tools_stay_small():
     tools = GemsPlugin().contribute_tools()
     assert {t.tool_name for t in tools} == TOOL_NAMES
-    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4500
+    assert len(json.dumps(list(TOOL_SPECS)).encode()) < 4600
     for tool in tools:
         assert len(tool.description) <= 160, tool.tool_name
         assert tool.get_parameters_schema()["type"] == "object"

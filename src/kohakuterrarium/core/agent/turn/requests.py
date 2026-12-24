@@ -27,6 +27,7 @@ from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.slips.model import Pair, Slip
 from kohakuterrarium.core.tools.output import render_content_text
 from kohakuterrarium.core.viewing import note_viewing
+from kohakuterrarium.core.ways import note_ways
 
 REQUESTS_SOURCE = "user_messages"
 # Events that get a record of their own and appear as a message of the user.
@@ -109,6 +110,7 @@ class AgentRequestsMixin:
         The first ``begun`` of ``events`` began the turn, the others came late.
         """
         note_viewing(self, events)
+        note_ways(self, events)
         primary = events[0]
         if (primary.context or {}).get("rerun"):
             self._owed_requests = [

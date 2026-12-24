@@ -499,6 +499,36 @@ ChatMessage(..., text="hi :wave:", symbols=(wave,))
 - `react(place, message, emoji)` 在訊息上加一個表情或符號名。有人這樣做時產出
   `Reacted(place, message, author_id, text)`，生物會和下一則訊息一起讀到。
 
+### 你的應用能做什麼
+
+生物從你的應用收到第一則訊息時，會讀到一行短字，說明在那裡能做什麼；使用者一直在那裡時，之後不再
+多說。這一行來自類別的宣告：
+
+```python
+from kohakuterrarium.modules.chat_app import FILES, REACT, REPLY, ChatAction
+
+class MyChat(ChatApp):
+    can = frozenset({FILES, REACT, REPLY})
+    actions = (
+        ChatAction(
+            "poll",
+            "to let them choose",
+            {"question": "one sentence", "options": "a list of texts"},
+        ),
+    )
+
+    async def act(self, place, name, arguments):
+        await self._http.post("/polls", json={"room": place, **arguments})
+        return "The poll is there."
+```
+
+- `can` 放的是每個應用都用同一個名字的能力：`FILES`（沒有它時只寫出檔名）、`REACT` 對應
+  `react()`、`REPLY` 是回覆某一則訊息：在 `send()` 裡，那則訊息的 id 是 `message.reply_to`。
+  那則訊息已經不在時，請照樣送出文字。
+- `actions` 是你的應用自己的動作。第二段文字用半句話說什麼時候用；參數等生物查閱這個動作時才會
+  讀到。`optional` 列出可以省略的參數。KT 會先檢查名字和參數再呼叫 `act()`，生物會讀到它的
+  回傳值。
+
 `kohakuterrarium.testing.chat_app` 提供一個記憶體中的聊天應用，供測試使用。
 
 ## 子代理
