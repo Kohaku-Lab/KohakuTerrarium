@@ -24,7 +24,7 @@
         <SettingsRow v-if="showRestore && notifyActionsSupported" data-setting="notify-actions" :title="t('settings.desktop.notifyActionsTitle')" :hint="t('settings.desktop.notifyActionsHint')" inline>
           <el-switch :model-value="shell.settings.value?.notifyActions === true" @change="(value) => shell.patch({ notifyActions: value })" />
         </SettingsRow>
-        <SettingsRow v-if="showRestore" data-setting="window-material" :title="t('settings.desktop.materialTitle')" :hint="t('settings.desktop.materialHint')">
+        <SettingsRow v-if="showRestore && materialSupported" data-setting="window-material" :title="t('settings.desktop.materialTitle')" :hint="t('settings.desktop.materialHint')">
           <select class="kt-v2-edge kt-v2-panel h-8 px-2 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200" data-window-material @change="(event) => shell.patch({ windowMaterial: event.target.value })">
             <option v-for="choice in MATERIALS" :key="choice" :value="choice" :selected="(shell.settings.value?.windowMaterial || 'none') === choice">{{ t(`settings.desktop.material.${choice}`) }}</option>
           </select>
@@ -201,6 +201,7 @@ const showRestore = computed(() => hostReady.value && shell.settings.value !== n
 const showKeepAwake = computed(() => showRestore.value && hostSupports("set_keep_awake"))
 const explorerVerbs = ref(null)
 const notifyActionsSupported = ref(false)
+const materialSupported = ref(false)
 
 async function setExplorer(enabled) {
   if (await setExplorerVerbs(enabled)) explorerVerbs.value = enabled
@@ -284,6 +285,7 @@ async function loadAutostart() {
   if (sourceDevelopment.value === false && hasDesktopHost()) void loadRuntime()
   explorerVerbs.value = capabilities?.explorerVerbs === true ? await getExplorerVerbs() : null
   notifyActionsSupported.value = capabilities?.notificationActions === true
+  materialSupported.value = capabilities?.platform === "windows"
   summonSupported.value = capabilities?.summonShortcut !== false
   shellUpdateInstall.value = capabilities?.shellUpdateInstall !== false
 }

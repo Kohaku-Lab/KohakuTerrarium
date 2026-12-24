@@ -19,8 +19,6 @@ from kohakuterrarium.mcp_server.runtime import ToolCatalog
 
 # tree._body is the text-format path fallback, absent from native schemas.
 _PRIVATE_ARGUMENTS = {"tree": {"_body"}}
-# Executor._run_tool consumes bash.allow_concurrent before execution.
-_FRAMEWORK_ARGUMENTS = {"bash": {"allow_concurrent"}}
 
 
 def _argument_uses(source, argument):
@@ -133,9 +131,7 @@ def _assert_argument_contract(tool, schema):
     ), f"Stale private argument exception: {private - consumed}"
     declared = set(schema["properties"])
     assert not private & declared, f"Internal arguments exposed: {private & declared}"
-    framework = _FRAMEWORK_ARGUMENTS.get(tool.tool_name, set())
-    if tool.supports_background:
-        framework = framework | {"run_in_background"}
+    framework = {"run_in_background"} if tool.supports_background else set()
     assert framework <= declared, f"Missing framework arguments: {framework - declared}"
     public = consumed - private
     missing = public - declared
@@ -364,15 +360,6 @@ class TestBuiltinSchemas:
         bash = _BUILTIN_SCHEMAS["bash"]
         assert bash["required"] == ["command"]
         assert bash["properties"]["command"]["type"] == "string"
-
-    def test_ask_user_schema_matches_runtime_args(self):
-        # Parity guard: every optional arg AskUserTool._execute reads must
-        # be a declared property so the provider doesn't strip it on the
-        # wire. ``question`` stays the sole required field.
-        schema = _BUILTIN_SCHEMAS["ask_user"]
-        props = set(schema["properties"])
-        assert {"question", "placeholder", "multiline", "timeout_s", "surface"} <= props
-        assert schema["required"] == ["question"]
 
     def test_search_options_match_runtime_contract(self):
         glob = _BUILTIN_SCHEMAS["glob"]["properties"]

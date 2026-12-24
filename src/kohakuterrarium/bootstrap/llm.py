@@ -14,16 +14,18 @@ from kohakuterrarium.llm.profiles import api_keys as _api_keys, login_consent
 from kohakuterrarium.llm.profiles.api_keys import (
     PROVIDER_KEY_MAP,
     backend_api_key,
+    check_keys_readable,
     usable_key,
 )
 from kohakuterrarium.llm.profiles.backend_registry import (
     BUILTIN_BACKEND_TYPES,
     INTERNAL_BACKEND_TYPES,
-    PackageBackendError,
     ensure_unbound,
     load_backend_class,
+    missing_backend,
     package_backend,
 )
+from kohakuterrarium.llm.profiles.backends import check_profiles_readable
 from kohakuterrarium.llm.profiles.resolve import (
     LLMProfile,
     get_default_model,
@@ -216,10 +218,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
     if profile.backend_type and profile.backend_type not in (
         BUILTIN_BACKEND_TYPES | INTERNAL_BACKEND_TYPES
     ):
-        raise PackageBackendError(
-            f"Backend type {profile.backend_type!r} of profile {profile.name!r} "
-            "is not built in and no installed package provides it"
-        )
+        raise missing_backend(profile.backend_type, profile.name)
 
     key_env = profile.api_key_env or (
         PROVIDER_KEY_MAP.get(profile.provider, "") if not profile.base_url else ""
@@ -306,6 +305,7 @@ def _create_from_profile(profile: LLMProfile) -> LLMProvider:
                 f"{profile.provider or 'openai'}`` (on the host).  The "
                 f"worker's own env / file is intentionally NOT consulted."
             )
+        check_keys_readable()
         login = to_run(f"kt login {profile.provider or 'openai'}", "'")
         raise ValueError(
             f"API key not found for profile '{profile.name}'. "
@@ -399,8 +399,9 @@ def create_llm_from_profile_name(name: str, **stated: Any) -> LLMProvider:
 def _create_from_inline(config: AgentConfig) -> LLMProvider:
     """Create a provider from legacy inline controller fields."""
     if not config.model:
+        check_profiles_readable()
         setup = to_run("kt setup", "'")
-        raise ValueError(
+        raise LLMNotConfiguredError(
             f"{NO_MODEL_CHOSEN}. "
             f"Run {setup} in a terminal to connect one and make it the default, "
             "or add 'llm: <profile>' to your creature config."

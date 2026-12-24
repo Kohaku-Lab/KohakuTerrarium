@@ -18,6 +18,7 @@ from kohakuterrarium.computer.errors import (
     ScreenError,
     ScreenLostError,
 )
+from kohakuterrarium.utils.local_port import open_local
 
 # The ports an emulator may have, beyond those where others look for one.
 PORTS = range(5586, 5682, 2)
@@ -194,7 +195,7 @@ async def _name_at(console: int, folder: Path) -> str:
 
 async def _console(port: int, *commands: str) -> str:
     """Give the emulator orders; its console asks for a word from the home folder."""
-    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    reader, writer = await open_local(port)
     try:
         greeting = (await reader.readuntil(b"OK\r\n")).decode("utf-8", "replace")
         if "auth" in greeting:

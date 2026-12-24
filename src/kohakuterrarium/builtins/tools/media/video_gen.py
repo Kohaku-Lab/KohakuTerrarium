@@ -22,7 +22,12 @@ from kohakuterrarium.llm.grok.video import (
     GrokVideoClient,
 )
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
-from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
+from kohakuterrarium.modules.tool.base import (
+    BaseTool,
+    ExecutionMode,
+    ToolContext,
+    ToolResult,
+)
 from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,6 +42,7 @@ _DATA_IMAGE_RE = re.compile(
 class VideoGenTool(BaseTool):
     """Generate a video through xAI's asynchronous video API."""
 
+    execution_mode = ExecutionMode.BACKGROUND
     needs_context = True
     network_hosts = (XAI_HOST,)
 

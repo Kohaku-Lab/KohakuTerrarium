@@ -179,7 +179,8 @@ class CompactManager:
             return False
         if self._last_compact_time:
             elapsed = time.time() - self._last_compact_time
-            if elapsed < self.config.cooldown_seconds:
+            # A clock that was set back counts as no pause at all.
+            if 0 <= elapsed < self.config.cooldown_seconds:
                 return False
 
         if prompt_tokens <= 0:
@@ -241,7 +242,8 @@ class CompactManager:
         from a round that started pre-splice)."""
         if not self._last_compact_time or not self._controller:
             return False
-        if time.time() - self._last_compact_time > STALE_USAGE_WINDOW_SECONDS:
+        since = time.time() - self._last_compact_time
+        if not 0 <= since <= STALE_USAGE_WINDOW_SECONDS:
             return False
         try:
             messages = self._controller.conversation.get_messages()

@@ -1377,6 +1377,10 @@ From the client:
   `inline_ui_state`: which [widgets](../guides/chat-widgets.md) the client draws,
   and what happens in them.
 
+The connection opens once you are attached: read the history then, and nothing is
+missing between the two. When a machine does not answer for three seconds, the connection
+opens without that, and the frame `{"type": "attached"}` comes later: read the history again.
+
 From the server:
 
 - First the messages the channels already had (`history: true`), then an `activity`

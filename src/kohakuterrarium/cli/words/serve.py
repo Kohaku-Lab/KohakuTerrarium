@@ -71,6 +71,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "주의: 로그인이 설정되어 있지 않습니다. 이 주소에 닿는 사람은 누구나 이 컴퓨터에서 명령을 실행할 수 있습니다. 인증 안내를 보거나 --host 127.0.0.1을 쓰세요.",
         "ACHTUNG: Es ist keine Anmeldung eingerichtet. Wer diese Adresse erreicht, kann auf diesem Computer Befehle ausführen. Sieh in die Anleitung zur Anmeldung oder nutze --host 127.0.0.1.",
     ),
+    "Port {asked} is used by another program, so KT took port {port}.": (
+        "連接埠 {asked} 被別的程式佔用，所以 KT 改用 {port}。",
+        "端口 {asked} 被别的程序占用，所以 KT 改用 {port}。",
+        "ポート {asked} はほかのプログラムが使っているため、KT は {port} を使います。",
+        "포트 {asked}은(는) 다른 프로그램이 쓰고 있어 KT는 {port}을(를) 씁니다.",
+        "Port {asked} benutzt ein anderes Programm, darum nimmt KT Port {port}.",
+    ),
     "WARNING: {setting} is not understood and counts as not set. It takes: {values}": (
         "注意：看不懂 {setting}，當作沒有設定。可以用的值：{values}",
         "注意：看不懂 {setting}，当作没有设置。可以用的值：{values}",

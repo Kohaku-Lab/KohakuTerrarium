@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, NamedTuple
 
@@ -254,7 +254,7 @@ async def call(
                 service = inviter.service
                 request = service.guest_request(link.guest_id, verb=verb, body=body)
                 try:
-                    if verb == "wait" and connected is not None:
+                    if verb == "wait":
                         return await connected.unless_ended(request)
                     return await request
                 except RightsChangedError:
@@ -297,7 +297,7 @@ async def _manage(
                     body=body,
                 )
                 try:
-                    if verb == "wait" and connected is not None:
+                    if verb == "wait":
                         return await connected.unless_ended(request)
                     return await request
                 except (RightsChangedError, symbiont.SymbiontGoneError):
@@ -307,6 +307,4 @@ async def _manage(
 
 def _connection_of(conn: HTTPConnection, link: Link) -> Any:
     """Count the request among the account's connections, which end with its rights."""
-    if link.user_id is None:
-        return nullcontext()
     return open_sockets(conn.app).of(link.user_id)

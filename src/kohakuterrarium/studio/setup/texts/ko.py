@@ -55,8 +55,8 @@ TEXTS: dict[str, str] = {
     "check.answer.running": "{model}의 답변을 기다리는 중",
     "check.answer.loading": "{model}의 답변을 기다리는 중입니다. 먼저 불러와야 하는 모델은 1분쯤 걸릴 수 있습니다.",
     # Sign-in
-    "sign_in.code": "{url} 페이지를 열고 코드 {code}를 입력하세요. KohakuTerrarium에서 직접 시작한 로그인일 때만 계속하세요. 웹사이트나 다른 사람에게서 받은 코드라면 취소하세요.",
-    "sign_in.browser": "{url} 페이지를 열고 거기서 동의하세요.",
+    "sign_in.code": "이 페이지를 여세요: {url}\n코드 {code}를 입력하세요. KohakuTerrarium에서 직접 시작한 로그인일 때만 계속하세요. 웹사이트나 다른 사람에게서 받은 코드라면 취소하세요.",
+    "sign_in.browser": "이 페이지에서 동의하세요: {url}",
     "sign_in.paste": "그다음 페이지에 표시된 코드를 붙여넣으세요.",
     "sign_in.waiting": "브라우저에서 마치기를 기다리는 중입니다.",
     # Results
@@ -255,7 +255,7 @@ TEXTS: dict[str, str] = {
     "cli.yes_no": "[y/N] ",
     "cli.key": "키를 붙여넣으세요(표시되지 않음): ",
     "cli.key_optional": "키를 붙여넣으세요(표시되지 않음, 없으면 Enter): ",
-    "cli.address": "주소: ",
+    "cli.address": "주소 (예: http://127.0.0.1:11434): ",
     "cli.code": "코드: ",
     "cli.invalid": "번호 중 하나를 입력하세요.",
     "cli.later_connect": "kt setup으로 다시 열 수 있습니다",

@@ -434,7 +434,7 @@ async def test_a_save_that_fails_is_told_at_once_and_tried_again(tmp_path):
                 "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
             )
             frames = asyncio.Queue()
-            page = StreamOutput("alice", frames, [], agent=creature.agent)
+            page = StreamOutput("alice", frames, agent=creature.agent)
             creature.agent.output_router.add_secondary(page)
             for words in ("not saved", "nor this"):
                 assert (await creature.agent.run(words)).ok
@@ -681,6 +681,7 @@ async def test_a_damaged_session_stays_listed_until_its_user_decides(
         # Nothing is left: it cannot be resumed, and only its user deletes it.
         rubbish = b"\x07" * path.stat().st_size
         path.write_bytes(rubbish)
+        os.utime(path, (time.time() - 60,) * 2)
         row = _listed(index, tmp_path)[path.name]
         assert row["damage"] == "unreadable"
         assert row["last_user"] == "the fourth question"

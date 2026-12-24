@@ -15,10 +15,13 @@ tasks and blocking calls.
 | `kt_logger.py`   | `KTLogger`: `Logger` subclass whose level methods take structured fields as keyword arguments                                     |
 | `async_utils.py` | `let_loop_run`, `cancel_tasks`, `start_in_daemon_thread` |
 | `secrets.py` | `mask_secrets`, `find_secret`, `hide_logins`: keys, passwords and the login of an address in text that is stored or shown |
+| `text.py` | `clean_text`, `clean_values`: text that UTF-8 can hold; `says_yes`: a yes or no that a model wrote as text; `fault_text`: what an exception says |
 | `stdin_line.py` | `next_line`: one line of stdin; a read that nobody waits for any more never holds the process, and its line goes to the next caller |
 | `switches.py` | `Switch`, `unread`: every environment variable of KT that takes a word, a yes or no or a number, how it is read, and which values nobody knows |
 | `clock.py` | `Clock`: waits for a time of day, and notices a computer that slept or a clock that was changed; its double is `testing/clock.py` |
 | `language.py` | `LANGUAGES`, `closest`, `system_language`: which of the web page's languages a person reads; `prefer` sets another one for the whole process |
+| `sentences.py` | `speaker`: says the sentences of a table in the language of the user |
+| `install/` | This KT as something installed: how it got here and its commands (`kind`), what is wrong with its libraries (`health`), what a command says then (`trouble`) |
 | `media_types.py` | `media_type`: the media type of a file by its name, the same on every machine; the only module that uses `mimetypes` |
 | `file/ignore.py` | Per-search directory-scoped `.gitignore` rules, ancestor inheritance and excluded-parent caching |
 | `file/walk.py` | Bounded file/directory iteration and glob filtering for built-in search tools |

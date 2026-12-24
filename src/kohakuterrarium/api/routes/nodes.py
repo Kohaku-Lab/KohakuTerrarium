@@ -7,19 +7,20 @@ operators can still see cluster membership and degraded status.
 import asyncio
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from kohakuterrarium.api.auth.dependencies import require_operator
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.machines.workers import has_workers
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.errors import error_text
 from kohakuterrarium.studio.deploy import DeployError, deploy_creature_to_node
 from kohakuterrarium.terrarium import MultiNodeTerrariumService
 from kohakuterrarium.terrarium.service.node.unanswered import text_of
 from kohakuterrarium.terrarium.service.service import TerrariumService
 
-router = APIRouter()
+router = Router()
 
 
 def nodes_service(

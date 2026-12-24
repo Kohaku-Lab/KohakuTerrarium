@@ -9,6 +9,7 @@ from kohakuterrarium.modules.plugin.base import (
     PluginBlockError,
     PluginContext,
 )
+from kohakuterrarium.modules.plugin.dispatch import call_method
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode
 from kohakuterrarium.parsing import ToolCallEvent
 from kohakuterrarium.utils.logging import get_logger
@@ -52,7 +53,11 @@ async def dispatch_tool_hooks(plugins, parse_event, context, known_tools):
             _plugin_name=plugin_name,
         )
         try:
-            rewritten = await plugin.pre_tool_dispatch(current, ctx)
+            rewritten = await call_method(plugin, "pre_tool_dispatch", current, ctx)
+            if not isinstance(rewritten, ToolCallEvent | None):
+                raise TypeError(
+                    f"it returned {type(rewritten).__name__}, not ToolCallEvent or None"
+                )
         except PluginBlockError as block:
             logger.info(
                 "Tool call vetoed by plugin",
@@ -61,21 +66,9 @@ async def dispatch_tool_hooks(plugins, parse_event, context, known_tools):
             )
             raise ToolDispatchBlocked(str(block), plugin_name, current) from block
         except Exception as e:
-            logger.warning(
-                "pre_tool_dispatch raised",
-                plugin_name=plugin_name,
-                error=str(e),
-                exc_info=True,
-            )
+            plugins.hook_failed(plugin, "pre_tool_dispatch", e)
             continue
         if rewritten is not None:
-            if not isinstance(rewritten, ToolCallEvent):
-                logger.warning(
-                    "pre_tool_dispatch returned non-ToolCallEvent; ignoring",
-                    plugin_name=plugin_name,
-                    returned_type=type(rewritten).__name__,
-                )
-                continue
             current = rewritten
 
     # Verify the (possibly renamed) tool still resolves against the
@@ -97,10 +90,11 @@ async def dispatch_tool_hooks(plugins, parse_event, context, known_tools):
     return current
 
 
-async def start_tool_task(executor, tool_call, foreground=False):
+async def start_tool_task(executor, tool_call, foreground=False, asker=""):
     """Start exactly one Executor job using the tool's declared mode.
 
-    ``foreground`` runs it directly whatever the tool declares.
+    ``foreground`` runs it directly whatever the tool declares; ``asker`` is the
+    client whose call it is, where there are several.
     """
     try:
         logger.info("Running tool: %s", tool_call.name)
@@ -109,7 +103,9 @@ async def start_tool_task(executor, tool_call, foreground=False):
         if not foreground and isinstance(tool, BaseTool):
             is_direct = tool.execution_mode == ExecutionMode.DIRECT
 
-        job_id = await executor.submit_from_event(tool_call, is_direct=is_direct)
+        job_id = await executor.submit_from_event(
+            tool_call, is_direct=is_direct, asker=asker
+        )
         task = executor.get_task(job_id)
         if task is None:
 

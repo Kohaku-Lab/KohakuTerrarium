@@ -262,6 +262,8 @@ A page is one HTML document. Inside it, `window.kt` gives:
 Style apps with the dashboard tokens: `--kt-bg`, `--kt-fg`, `--kt-muted`,
 `--kt-card`, `--kt-border`, `--kt-accent` (a button with white words),
 `--kt-accent-text` (words in the accent colour), `--kt-font`, `--kt-mono`.
+Check boxes, fields and scroll bars follow the ground the page paints: light on a
+light one, also in the dark theme. A page that sets `color-scheme` decides itself.
 
 A message the tool is not waiting for reaches the creature as an ordinary
 `widget_event` trigger, marked as untrusted content. With `wait_for`, the
@@ -278,6 +280,13 @@ newest version, and marked as untrusted. Nobody is woken for them.
 - The frame is `sandbox="allow-scripts allow-forms"`: an opaque origin, so
   no cookies, no dashboard storage, no access to the parent page and no
   credentialed calls to the API.
+- `localStorage` in the page is a stand-in: up to 48 KB, kept with the page as
+  `kt.state` is. `sessionStorage` lasts until the page loads again. Links to the
+  web and `window.open` go through `kt.openLink`; `navigator.clipboard.writeText`
+  works after a click. `alert`, `confirm` and `prompt` show nothing.
+- `<img src="photos/lake.png">` shows a picture of the creature's working folder,
+  if the name of the file stands in the page or its `data`. The page gets the
+  picture alone; it cannot read or list files.
 - A Content-Security-Policy is placed before the app's own markup.
   `connect-src` is always `'none'`: an app cannot fetch, open WebSockets or
   send beacons. A policy the app declares itself can only narrow this one.
@@ -301,7 +310,8 @@ on it and nobody's words are lost.
 
 `canvas(action="read", pearl=<id>, version=<n>)` returns one version, by
 default the newest; without `pearl` it lists all pearls of the session. Other
-creatures of the session can read a pearl, its maker changes it. After context
+creatures of the session can read a pearl; its maker, the creature that spawned the
+maker and a privileged creature change it, also once the maker has left. After context
 compaction the content in old calls is shortened; `read` returns it.
 
 ### Former names

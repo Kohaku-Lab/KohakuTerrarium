@@ -4,13 +4,13 @@
  * runs carries it as `live`, and resuming it opens that one. Re-reads when
  * `refreshKey` changes from one value to another (a session started or
  * ended; its first value after null is not a change) and when a machine
- * leaves or comes back. Another host or login
+ * leaves or comes back, and when the server is back. Another host or login
  * starts from an empty list. A session deleted
  * elsewhere in the window leaves the list at once, then the list is read
  * again. Older replies are dropped. The session a Gem lives in is left out.
  */
 
-import { computed, onMounted, ref, watch } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
@@ -24,6 +24,7 @@ import { useSessionDeleteStore } from "@/features/shell/store/sessionDelete"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
+import { SERVER_BACK } from "@/platform/pageVersion/pageVersion"
 
 export const RECENT_LIMIT = 12
 
@@ -117,7 +118,11 @@ export function useRecentSessions(refreshKey) {
     },
   )
   useComingBack(rows, load)
-  onMounted(load)
+  onMounted(() => {
+    window.addEventListener(SERVER_BACK, load)
+    load()
+  })
+  onBeforeUnmount(() => window.removeEventListener(SERVER_BACK, load))
 
   return {
     rows,

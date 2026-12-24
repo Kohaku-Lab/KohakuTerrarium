@@ -6,9 +6,9 @@ The same router serves both ``/api/catalog/packages`` and the compatible
 
 import hashlib
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
 from kohakuterrarium.api._io_executor import run_in_io_executor
@@ -16,13 +16,25 @@ from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.dependencies import get_auth_config
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
+from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.catalog._deps import about_package
+from kohakuterrarium.api.routes.catalog.elsewhere import (
+    HOST_NODE,
+    INSTALL_SECONDS,
+    ask_catalog,
+)
+from kohakuterrarium.api.routes.catalog.bring import bring_package
 from kohakuterrarium.api.routes.catalog.install_flight import (
     InstallConflictError,
     install_flight,
     install_identity,
 )
-from kohakuterrarium.packages.locations import packages_dir, project_dir
+from kohakuterrarium.api.routing import Router
+from kohakuterrarium.packages.locations import (
+    is_package_name,
+    packages_dir,
+    project_dir,
+)
 from kohakuterrarium.studio.catalog.packages.packages import (
     NEWEST,
     install_failed,
@@ -42,7 +54,7 @@ _open_workspace = deferred(
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 class InstallRequest(BaseModel):
@@ -56,6 +68,14 @@ class UninstallRequest(BaseModel):
     """Request body for uninstalling a package."""
 
     name: str
+    on_node: str = HOST_NODE
+
+
+class BringRequest(BaseModel):
+    """Request body for installing a package of this computer on another machine."""
+
+    name: str
+    on_node: str
 
 
 class FileEntry(BaseModel):
@@ -132,18 +152,38 @@ async def install(req: InstallRequest):
 
 
 @router.post("/uninstall", dependencies=[Depends(verify_admin_token)])
-async def uninstall(req: UninstallRequest):
-    """Uninstall a package by name."""
-    removed = await run_in_io_executor(uninstall_package_op, req.name)
+async def uninstall(req: UninstallRequest, service: Any = Depends(get_service)):
+    """Uninstall a package by name, from this machine or ``on_node``."""
+    if req.on_node != HOST_NODE:
+        body = {"name": req.name}
+        done = await ask_catalog(service, req.on_node, "uninstall", body, 60.0)
+        removed = done.get("removed")
+    else:
+        removed = await run_in_io_executor(uninstall_package_op, req.name)
     if not removed:
         raise HTTPException(404, f"Package not found: {req.name}")
     return {"status": "uninstalled", "name": req.name}
 
 
+@router.post("/bring", dependencies=[Depends(verify_admin_token)])
+async def bring(req: BringRequest, service: Any = Depends(get_service)):
+    """Install a package of this computer on ``on_node``, as it is here."""
+    await bring_package(service, req.on_node, req.name)
+    return {"status": "installed", "name": req.name, "on_node": req.on_node}
+
+
 @router.post("/{name}/update", dependencies=[Depends(verify_admin_token)])
-async def update_one(name: str):
-    """Update one installed package and surface updater failures."""
-    rc, msg = await run_in_io_executor(update_package_op, name)
+async def update_one(
+    name: str, on_node: str = HOST_NODE, service: Any = Depends(get_service)
+):
+    """Update a package of this machine or ``on_node`` and surface updater failures."""
+    if on_node != HOST_NODE:
+        done = await ask_catalog(
+            service, on_node, "update", {"name": name}, INSTALL_SECONDS
+        )
+        rc, msg = done["code"], done["message"]
+    else:
+        rc, msg = await run_in_io_executor(update_package_op, name)
     if rc == 0:
         status = "newest" if msg.startswith(NEWEST) else "ok"
         return {"status": status, "name": name, "message": msg}
@@ -165,7 +205,8 @@ async def update_all():
 def _resolve_pkg_root(name: str) -> Path:
     """Find ``<packages_dir()>/<name>``, or the local project for ``@``; else 404."""
     root = project_dir() if name == LOCAL_PROJECT else packages_dir() / name
-    if not root.is_dir():
+    is_named = name == LOCAL_PROJECT or is_package_name(name)
+    if not is_named or not root.is_dir():
         raise HTTPException(404, f"Package not found: {name}")
     return root
 

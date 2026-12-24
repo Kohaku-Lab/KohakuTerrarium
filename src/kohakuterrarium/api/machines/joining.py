@@ -8,10 +8,17 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Literal
 
-from kohakuterrarium.api.auth.worker_tokens import UnknownTokenError, WorkerTokens
+from kohakuterrarium.api.auth.first_admin import COMMAND
+from kohakuterrarium.api.auth.scopes import AccountShutError
+from kohakuterrarium.api.auth.worker_tokens import (
+    NoOwnerError,
+    UnknownTokenError,
+    WorkerTokens,
+)
 from kohakuterrarium.api.deps import awake_services, node_of
 from kohakuterrarium.api.machines.choice import HERE, HOME, Choice, ChoiceFile
 from kohakuterrarium.laboratory._internal.door import Door
+from kohakuterrarium.laboratory._internal.handshake import NotYetError
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory.host_token import load_or_make_host_token
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -238,9 +245,14 @@ class Joining:
         async def host_of(token: str) -> HostEngine | None:
             try:
                 user = await asyncio.to_thread(tokens.account_of, token)
+            except NoOwnerError:
+                raise NotYetError(f"no administrator yet: {COMMAND}") from None
             except UnknownTokenError:
                 return None
-            node = await asyncio.to_thread(node_of, self._app, user)
+            try:
+                node = await asyncio.to_thread(node_of, self._app, user)
+            except AccountShutError:
+                return None
             return await node.open()
 
         door = Door(WebSocketTransport(), host_of)

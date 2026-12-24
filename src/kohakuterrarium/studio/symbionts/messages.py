@@ -5,9 +5,16 @@ An address in ``from`` or ``to`` can be written to as it stands.
 
 from typing import Any
 
+from kohakuterrarium.builtins.tools.ask.outside import CLOSES_WITH
+from kohakuterrarium.modules.output.questions.model import (
+    in_full,
+    may_answer_hint,
+    split_version_id,
+)
+
 USER = "user"
 #: What it did or said itself.
-OWN_KINDS = frozenset({"told", "did", "joined", "left"})
+OWN_KINDS = frozenset({"told", "did", "joined", "left", "question", "closed"})
 _NEWS = {
     "ended": "has finished its turn",
     "failed": "has failed",
@@ -51,7 +58,18 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
     kind, text = entry["kind"], entry.get("text") or ""
     match kind:
         case "user":
+            if asked := entry.get("may_answer"):
+                text = f"{text}\n{may_answer_hint(asked, CLOSES_WITH)}"
             return USER, name, text
+        case "answered":
+            return USER, name, text
+        case "question":
+            spec = entry["spec"]
+            return name, USER, f"asks {spec['question_id']}: {in_full(spec)}"
+        case "closed":
+            asked, _number = split_version_id(entry["question"])
+            said = f": {text}" if text else ""
+            return name, USER, f"{asked} is {entry['reason']}{said}"
         case "told":
             return name, USER, text
         case "did":
@@ -61,7 +79,10 @@ def _words(entry: dict[str, Any], name: str) -> tuple[str, str, str]:
         case "asks":
             choices = " | ".join(entry.get("choices") or ())
             options = f" [{choices}]" if choices else ""
-            return _address(entry), name, f"asks {entry['question']}: {text}{options}"
+            asks = f"asks {entry['question']}"
+            if entry.get("for_user"):
+                asks = f"hands in {entry['question']} for the user to decide"
+            return _address(entry), name, f"{asks}: {text}{options}"
         case "gone":
             ended = "ended with KT on its machine. A message resumes it there"
             return entry["session"], name, ended

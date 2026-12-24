@@ -682,7 +682,8 @@ Available template variables (both formats): `source`, `target`,
 
 When the source's turn failed, was stopped by a plugin or interrupted, a note such
 as `[Note: the sender did not finish this turn. It was interrupted.]`
-follows the rendered text, with any template. A finished turn has no note. Creatures
+follows the rendered text, with any template. A finished turn has no note, unless
+it ended without a word: then the note says that. Creatures
 wired in a circle do not keep waking each other: one that fails again because of a
 failure it reported itself tells nobody.
 
@@ -923,6 +924,22 @@ happens when the process ends is in
 [Serving](../guides/serving.md#creatures-in-a-process-of-their-own).
 
 ---
+
+## Places and moved folders (`places.json`)
+
+`~/.kohakuterrarium/places.json` lists the folders this KT was at: its own, the home folder of the user and
+the session folder. KT writes it when it starts at a new place, and finds saved paths by it. `moved` holds
+the folders told with [`kt config moved`](cli.md#kt-config-moved):
+
+```json
+{
+  "places": [
+    {"home": "C:\\Users\\ann\\.kohakuterrarium", "user": "C:\\Users\\ann", "sessions": "C:\\Users\\ann\\.kohakuterrarium\\sessions"},
+    {"home": "/home/bob/.kohakuterrarium", "user": "/home/bob", "sessions": "/home/bob/.kohakuterrarium/sessions"}
+  ],
+  "moved": {"D:\\work\\shop": "/home/bob/code/shop"}
+}
+```
 
 ## Log files (`logs.json`)
 
@@ -1632,6 +1649,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`: contributed input/output modules resolved by package name. |
 | `triggers` | list | `[{name, module, class}]`: contributed trigger classes. |
 | `chat_apps` | list | `[{name, title?, module, class}]`: [chat apps](../guides/custom-modules.md#chat-apps) through which a Gems is reached. |
+| `stickers` | list | `[{name, path}]`: [sticker packs](../guides/stickers.md#a-pack-of-your-own), each the folder with its `stickers.json`. |
 | `llm_backends` | list | [LLM backends](../guides/packages.md#custom-llm-backends-llm_backends) that add a `backend_type`. |
 | `ui` | dict | Parts of the web page. See [UI extensions](../guides/ui-extensions.md). |
 | `skills` | list | `[{name, path, description?}]`: contributed procedural skill bundles. |

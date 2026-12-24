@@ -356,11 +356,12 @@ class RemoteSession(FrameDispatch):
             raise NotRunning(await self._where_it_is()) from exc
 
     async def _where_it_is(self) -> Absence | None:
-        """The machine the session is on, while that is away."""
+        """The machine the session is on, while that is away or starts it again."""
         try:
-            machines = (await self.get("/api/lab/status") or {}).get("away") or []
+            status = await self.get("/api/lab/status") or {}
         except RemoteError:
             return None
+        machines = [*(status.get("away") or ()), *(status.get("returning") or ())]
         return session_away(machines, self.session_id)
 
     async def refresh_creatures(self, announce: bool = True) -> None:
@@ -527,6 +528,14 @@ class RemoteSession(FrameDispatch):
             if event_filter is None or event_filter.matches(ev):
                 queue.put_nowait(ev)
 
+    async def read_media(self, url: str) -> bytes | None:
+        """A file of the session that the server serves; None when it cannot be read."""
+        try:
+            response = await self.http.get(url)
+        except httpx.HTTPError:
+            return None
+        return response.content if response.status_code < 400 else None
+
     async def inline_media(self, url: str) -> str:
         """A picture the server serves (``/api/...``) as a data URL (cached); the URL itself
         when it cannot be fetched or is too large."""
@@ -615,16 +624,7 @@ class RemoteSession(FrameDispatch):
                                 {"type": "client_hello", "renderers": {"kt.ui": 1}}
                             )
                         )
-                        if self.on_connect is not None:
-                            try:
-                                with self.line.doing(say("reading the conversation…")):
-                                    await self.on_connect()
-                            except Exception as exc:  # the link stays up regardless
-                                logger.warning(
-                                    "remote redraw failed",
-                                    error=str(exc),
-                                    exc_info=True,
-                                )
+                        await self._redraw()
                         if self.line.lost:
                             self.line.back()
                         self._rejoining = first = False
@@ -673,6 +673,16 @@ class RemoteSession(FrameDispatch):
             for one in waits:
                 one.cancel()
 
+    async def _redraw(self) -> None:
+        """Draw what the server's history has now; the link stays up regardless."""
+        if self.on_connect is None:
+            return
+        try:
+            with self.line.doing(say("reading the conversation…")):
+                await self.on_connect()
+        except Exception as exc:
+            logger.warning("remote redraw failed", error=str(exc), exc_info=True)
+
     async def _serve(self, ws: Any) -> None:
         self._ws = ws
         self.outbox.send_again()
@@ -690,6 +700,10 @@ class RemoteSession(FrameDispatch):
                 except ValueError:
                     continue
                 if isinstance(frame, dict):
+                    if frame.get("type") == "attached":
+                        # What came before this frame is in the history only.
+                        await self._redraw()
+                        continue
                     try:
                         await self.dispatch(frame)
                     except Exception as exc:  # one bad frame must not drop the link

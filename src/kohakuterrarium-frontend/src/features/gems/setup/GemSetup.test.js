@@ -40,6 +40,7 @@ import { useAttentionPrefs } from "@/features/attention/store/attentionPrefs"
 import AppStays from "@/features/gems/stay/AppStays.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
 import { backToAsker, connecting } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -343,6 +344,14 @@ it("says that KT has no model and leads to where it gets one", async () => {
   await open()
   await part("gem-no-model").find("button").trigger("click")
   expect(connecting.value).toBe(true)
+  wrapper.unmount()
+  // Who may not connect one only reads that there is none.
+  useAuthStore().$patch({
+    capabilitiesByHost: { _same_origin: { multi_user: { enabled: true } } },
+    sameOriginUser: { id: 2, username: "tom", role: "user" },
+  })
+  await open()
+  expect(part("gem-no-model").find("button").exists()).toBe(false)
   wrapper.unmount()
   config.model = "claude/claude-opus-5-6"
   await open()

@@ -17,7 +17,8 @@
         <span class="min-w-0 flex-1">
           <span class="block kt-text-body font-medium text-warm-800 dark:text-warm-100 truncate">{{ r.name }}</span>
           <span v-if="r.description" class="kt-text-caption text-warm-500 line-clamp-2">{{ r.description }}</span>
-          <span class="block kt-text-micro font-mono text-warm-400 truncate">{{ r.path }}</span>
+          <PathText class="kt-text-micro font-mono text-warm-400" :path="r.path" />
+          <span v-if="r.from_here" class="block kt-text-caption text-warm-500" :data-test="`add-brings-${r.name}`">{{ it(r.installs ? "machine.brings.package" : "machine.brings.creature", { package: r.installs, machine: onNode }) }}</span>
         </span>
       </button>
     </div>
@@ -27,18 +28,21 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import { useV2T } from "@/features/session/model/v2Strings"
+import { bringCreatures } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI } from "@/platform/api/api"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 /**
  * A filterable single-choice list of creature configs (`kind="creature"`) or
  * terrarium recipes (`kind="terrarium"`); `modelValue` is the chosen path.
- * `onNode` lists the creature configs of that machine; with `siteRequired`
+ * `onNode` lists the creature configs for that machine, and says what a start brings there; with `siteRequired`
  * and no `onNode` it lists nothing and asks for a machine. Without any it
- * leads to the library and emits `left`, or says whom to ask where this account installs nothing.
+ * leads to the library of that machine and emits `left`, or says whom to ask where this account installs nothing.
  */
 const props = defineProps({
   kind: { type: String, default: "creature" },
@@ -63,23 +67,26 @@ const filtered = computed(() => {
 })
 
 function openLibrary() {
-  useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "browse" })
+  useTabsStore().openTab({ kind: "catalog", id: "catalog", view: "browse", machine: props.onNode })
   emit("left")
 }
 
 let request = 0
 async function load() {
   const id = ++request
-  rows.value = []
   error.value = ""
   if (props.siteRequired && !props.onNode) {
     loading.value = false
+    rows.value = []
     error.value = t("add.err.site")
     return
   }
-  loading.value = true
+  const list = () => (props.kind === "terrarium" ? configAPI.listTerrariums() : props.onNode ? configAPI.listCreatures({ onNode: props.onNode }) : configAPI.listCreatures())
+  loading.value = !rows.value.length
   try {
-    const data = props.kind === "terrarium" ? await configAPI.listTerrariums() : props.onNode ? await configAPI.listCreatures({ onNode: props.onNode }) : await configAPI.listCreatures()
+    let data = await list()
+    // A link can open this before the first run has shown its own page.
+    if (!data?.length && ["", "_host"].includes(props.onNode) && (await bringCreatures().catch(() => false))) data = await list()
     if (id === request) rows.value = Array.isArray(data) ? data : []
   } catch (err) {
     if (id === request) error.value = err?.response?.data?.detail || err?.message || String(err)
@@ -95,7 +102,14 @@ watch(
     if (row) emit("picked", row)
   },
 )
-watch(() => [props.kind, props.onNode, props.siteRequired], load)
+watch(
+  () => [props.kind, props.onNode, props.siteRequired],
+  () => {
+    rows.value = []
+    load()
+  },
+)
+useServerChanged(["packages"], load)
 onMounted(load)
 onBeforeUnmount(() => {
   request += 1

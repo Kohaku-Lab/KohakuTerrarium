@@ -9,20 +9,12 @@ WORDS = {
         "실행 중인 것이 없습니다",
         "es läuft nichts",
     ),
-    "nothing active": (
-        "沒有進行中的項目",
-        "没有进行中的项目",
-        "動いているものはありません",
-        "진행 중인 것이 없습니다",
-        "nichts ist aktiv",
-    ),
-    "Jobs": ("工作", "任务", "ジョブ", "작업", "Aufgaben"),
-    "Agents · jobs · approvals": (
-        "代理 · 工作 · 確認",
-        "代理 · 任务 · 确认",
-        "エージェント · ジョブ · 承認",
-        "에이전트 · 작업 · 승인",
-        "Agenten · Aufgaben · Freigaben",
+    "Creatures · jobs · approvals": (
+        "生物 · 工作 · 確認",
+        "生物 · 任务 · 确认",
+        "クリーチャー · ジョブ · 承認",
+        "크리처 · 작업 · 승인",
+        "Kreaturen · Aufgaben · Freigaben",
     ),
     "model ?": ("模型？", "模型？", "モデル不明", "모델 ?", "Modell ?"),
     "{name} · waiting for you": (
@@ -174,8 +166,8 @@ WORDS = {
         "Kreatur oder Team starten",
     ),
     "new session": (
-        "新的工作階段",
-        "新的会话",
+        "新工作階段",
+        "新会话",
         "新しいセッション",
         "새 세션",
         "neue Sitzung",

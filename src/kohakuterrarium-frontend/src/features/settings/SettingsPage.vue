@@ -139,10 +139,11 @@
         <SectionShell v-if="section.id === 'account'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
           <template #aside><NodeScope v-model="providerNode" /></template>
           <div class="flex flex-col gap-4">
+            <PeopleSwitch v-if="auth.mayChangeHost" />
             <!-- KohakuTerrarium account (L4) — only when logged into a
                multi-user host. Provider usage follows below. -->
             <AccountSection v-if="auth.currentUser" data-place="account" />
-            <AccountUsagePanel :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
+            <AccountUsagePanel v-if="auth.mayChangeHost" :key="logins" data-place="usage" :node="providerNode" :active="true" @login="runCodexLogin" />
           </div>
         </SectionShell>
 
@@ -195,6 +196,7 @@ import { computed, reactive, ref, onMounted, watch, onDeactivated, onBeforeUnmou
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import AccountSection from "@/features/accounts/account/AccountSection.vue"
+import PeopleSwitch from "@/features/accounts/people/PeopleSwitch.vue"
 import AccountUsagePanel from "@/features/settings/account/AccountUsagePanel.vue"
 import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
 import ModuleSettings from "@/features/settings/modules/ModuleSettings.vue"

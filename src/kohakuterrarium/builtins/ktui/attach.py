@@ -184,6 +184,8 @@ class ComposerHelper:
         self._stash: tuple[str, str] | None = None
         # a message KT put in the box: what is typed first behind it takes its place
         self._suggested = ""
+        # the word being typed whose completions are listed, such as ``@src/ma``
+        self._completed = ""
         # a submit clears the box: that report belongs to the conversation it was sent in
         self._sent = False
         # what was asked to be completed last
@@ -259,6 +261,12 @@ class ComposerHelper:
         """Something is typed or attached for the conversation on screen."""
         return bool(self.drafts.get(self._conversation(), "") or self.files)
 
+    @property
+    def completing(self) -> bool:
+        """Completions of the word being typed are listed under the input."""
+        draft = self.drafts.get(self._conversation(), "")
+        return bool(self._completed) and draft.endswith(self._completed)
+
     def clear(self) -> None:
         """Empties the input; ↑ brings the text back."""
         self.shell.palette.close()
@@ -287,6 +295,10 @@ class ComposerHelper:
             return False
         if "complete" in value:
             self._complete(value["complete"] or {})
+        elif "dismissed" in value:
+            if value["dismissed"] == "suggestions":
+                self._completed = ""
+                self.shell.keys.refresh()
         elif "detach" in value:
             index = int(value["detach"] or 0)
             if 0 <= index < len(self.files):
@@ -327,17 +339,22 @@ class ComposerHelper:
                         {"label": name, "value": name, "detail": say("creature")}
                     )
         there = getattr(shell.focused.agent, "files", None)
+        word = f"{ask.get('trigger') or '@'}{query}"
         if there is not None:
-            shell.spawn(self._complete_there(there, query, items))
+            shell.spawn(self._complete_there(there, word, items))
         else:
             items += path_suggestions(self.root(), query)
+        self._completed = word if items else ""
         shell.composer.update(suggestions=items)
 
-    async def _complete_there(self, files: Any, query: str, items: list[dict]) -> None:
+    async def _complete_there(self, files: Any, word: str, items: list[dict]) -> None:
         """The files of the creature's machine, unless something else is typed by then."""
+        query = self._asked
         found = await files.suggestions(query)
         if query == self._asked:
+            self._completed = word if items or found else ""
             self.shell.composer.update(suggestions=items + found)
+            self.shell.keys.refresh()
 
     async def _edit(self, text: str) -> None:
         edited = await asyncio.to_thread(self.shell.app.edit_text, text)

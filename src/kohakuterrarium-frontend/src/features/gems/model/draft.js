@@ -35,17 +35,20 @@ export const emptyDraft = (t, taken) => ({
     own_ideas: "branch",
     steady_minutes: 60,
     app_notices: true,
+    stickers: true,
     compact_at: 200_000,
     ...QUIET,
   },
 })
 
 const SETTINGS = [
+  "timezone",
   "rhythm",
   "slots",
   "own_ideas",
   "steady_minutes",
   "app_notices",
+  "stickers",
   "compact_at",
   "quiet_from",
   "quiet_to",

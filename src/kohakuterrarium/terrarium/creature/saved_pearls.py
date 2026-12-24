@@ -3,7 +3,9 @@
 The creature finds the change when it runs again, and reads of it with its next message.
 """
 
+import asyncio
 from typing import Any
+from weakref import WeakKeyDictionary
 
 from kohakuterrarium.builtins.tools.canvas.page import page_fallback, page_spec
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
@@ -20,7 +22,41 @@ from kohakuterrarium.session.pearls.read import (
     shown_pearls,
 )
 from kohakuterrarium.session.pearls.record import EVENT_TYPE
-from kohakuterrarium.session.pearls.told import leave_change
+from kohakuterrarium.session.pearls.told import USER, leave_change
+
+_LOCKS: WeakKeyDictionary[Any, asyncio.Lock] = WeakKeyDictionary()
+
+
+class SavedBook:
+    """The pearls of a creature that left a running session, for another that changes one.
+
+    It is used as a :class:`~kohakuterrarium.session.pearls.book.PearlBook` is.
+    """
+
+    def __init__(self, store: Any, creature: str) -> None:
+        self.store = store
+        self.creature = creature
+        self.lock = _LOCKS.setdefault(store, asyncio.Lock())
+
+    async def version(
+        self, pearl_id: str, number: int | None = None
+    ) -> KeptVersion | None:
+        """The newest version of a pearl, or the one with ``number``."""
+        return await self.store.run(
+            saved_version, self.store, self.creature, pearl_id, number
+        )
+
+    async def add(self, version: dict[str, Any], content: bytes) -> KeptVersion:
+        """Record ``version`` and return it as the pearl's newest one."""
+        made = OwnVersion(version, content)
+        await self.store.run(_record, self.store, self.creature, made)
+        return await self.version(version["pearl_id"])
+
+    async def leave_change(
+        self, before: KeptVersion, now: KeptVersion, by: str
+    ) -> None:
+        """Note the change ``by`` another for the creature, should it come back."""
+        await self.store.run(_leave, self.store, self.creature, before, now, by)
 
 
 def change_saved_pearl(
@@ -48,6 +84,21 @@ def change_saved_pearl(
 
 
 def _add(store: Any, agent: str, newest: KeptVersion | None, made: OwnVersion) -> None:
+    _record(store, agent, made)
+    now = saved_version(store, agent, made.record["pearl_id"])
+    if newest is not None and now is not None:
+        _leave(store, agent, newest, now)
+
+
+def _leave(
+    store: Any, agent: str, before: KeptVersion, now: KeptVersion, by: str = USER
+) -> None:
+    place = last_place(store, agent)
+    pair = (place["turn_index"], place["branch_id"]) if place else None
+    leave_change(store, agent, before, now, pair, by)
+
+
+def _record(store: Any, agent: str, made: OwnVersion) -> None:
     record, place = made.record, last_place(store, agent)
     pearl_id = record["pearl_id"]
     if record["kind"] == "page":
@@ -61,10 +112,6 @@ def _add(store: Any, agent: str, newest: KeptVersion | None, made: OwnVersion) -
         shown = {"widget_id": pearl_id, "patch": patch}
         store.append_event(agent, "widget_update", shown, **place)
     store.append_event(agent, EVENT_TYPE, record, **place)
-    now = saved_version(store, agent, pearl_id)
-    if newest is not None and now is not None:
-        pair = (place["turn_index"], place["branch_id"]) if place else None
-        leave_change(store, agent, newest, now, pair)
 
 
 def _set_state(store: Any, agent: str, pearl_id: str, state: dict[str, Any]) -> None:
@@ -81,4 +128,4 @@ def _set_state(store: Any, agent: str, pearl_id: str, state: dict[str, Any]) -> 
         store.append_event(agent, "widget_state", kept)
 
 
-__all__ = ["change_saved_pearl"]
+__all__ = ["SavedBook", "change_saved_pearl"]

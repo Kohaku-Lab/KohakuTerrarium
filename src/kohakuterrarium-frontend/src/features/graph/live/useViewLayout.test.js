@@ -20,7 +20,7 @@ const result = (name) => ({
 })
 
 function mount(run, more = {}) {
-  const view = reactive({ viewportAspect: 1, positionOverrides: {}, layoutInfo: null })
+  const view = more.view || reactive({ viewportAspect: 1, positionOverrides: {}, layoutInfo: null })
   view.setLayoutInfo = (info) => (view.layoutInfo = info)
   const scope = effectScope()
   const layout = scope.run(() =>
@@ -38,9 +38,19 @@ function mount(run, more = {}) {
 }
 
 describe("useViewLayout", () => {
+  it("lays out once for a canvas that learns its shape as it is put up", async () => {
+    const run = vi.fn(async () => result("one"))
+    const { view, layout } = mount(run)
+    view.viewportAspect = 2
+    await vi.waitFor(() => expect(layout.layoutEnds.value).toBe(1))
+    expect(run.mock.calls.map(([, { aspect }]) => aspect)).toEqual([2])
+  })
+
   it("drops a layout that finishes after its view was switched away", async () => {
     const slow = deferred()
-    const { view, scope } = mount(() => slow.promise)
+    const run = vi.fn(() => slow.promise)
+    const { view, scope } = mount(run)
+    await vi.waitFor(() => expect(run).toHaveBeenCalled())
     view.setLayoutInfo({ chosen: "next view" })
     scope.stop()
     slow.resolve(result("stale"))
@@ -71,6 +81,27 @@ describe("useViewLayout", () => {
       expect(run).toHaveBeenCalledTimes(runs)
       expect(layout.boxes.value.get("n1")).toMatchObject({ x: before.x, y: before.y })
     }
+  })
+
+  it("shows a team as it was when its view is chosen again, and arranges one that changed", async () => {
+    const run = vi.fn(async () => result("one"))
+    const team = ref("a")
+    const of = { structure: computed(() => team.value) }
+    const { view, scope, layout } = mount(run, of)
+    await vi.waitFor(() => expect(layout.layoutEnds.value).toBe(1))
+    scope.stop()
+    const again = async () => {
+      const next = mount(run, { ...of, view })
+      await vi.waitFor(() => expect(next.layout.layoutEnds.value).toBe(1))
+      expect([...next.layout.boxes.value.keys()]).toEqual(["a"])
+      expect(next.layout.fitSignal.value).toBe(1)
+      next.scope.stop()
+    }
+    await again()
+    expect(run).toHaveBeenCalledTimes(1)
+    team.value = "b"
+    await again()
+    expect(run).toHaveBeenCalledTimes(2)
   })
 
   it("tells the end of a layout that failed, so nobody waits for its fit", async () => {

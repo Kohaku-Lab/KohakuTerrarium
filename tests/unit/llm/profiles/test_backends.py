@@ -102,7 +102,7 @@ class TestYamlStore:
         else:
             assert attempts > 1
         assert isolated_store.read_bytes() == original
-        assert not list(isolated_store.parent.glob(".llm_profiles.yaml.*"))
+        assert not list(isolated_store.parent.glob("*.kt-tmp"))
 
     def test_missing_file_returns_empty_dict(self, isolated_store):
         assert not isolated_store.exists()

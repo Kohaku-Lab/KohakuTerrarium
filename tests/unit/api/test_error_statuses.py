@@ -5,6 +5,7 @@ import pytest
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.errors import (
+    ComputerRefusedError,
     ConflictError,
     KTError,
     NotFoundError,
@@ -35,6 +36,8 @@ from kohakuterrarium.terrarium.service.node.link import NodeLostError
     "error, status",
     [
         (NotFoundError("why"), 404),
+        (ComputerRefusedError("no_space", "why"), 507),
+        (ComputerRefusedError("denied", "why"), 503),
         (ConflictError("why"), 409),
         (SessionLockedError("why", holder_pid=4242), 409),
         (SessionNotResumableError("why"), 400),

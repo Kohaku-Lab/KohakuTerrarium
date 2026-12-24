@@ -71,7 +71,8 @@ export default {
   "sessions.loading": "セッションを読み込み中...",
   "sessions.failedTitle": "セッションの読み込みに失敗しました",
   "sessions.noSaved": "保存済みセッションはありません",
-  "sessions.noSavedHint": "インスタンスの実行中にセッションは自動保存されます。",
+  "sessions.noSavedHint":
+    "KT はセッションを自動で保存します。「新しいセッション」から始められます。",
   "sessions.searchPlaceholder": "名前、設定、クリーチャー、プレビュー内容でセッションを検索...",
   "sessions.noMatch": '"{query}" に一致するセッションはありません',
   "sessions.agentCount": ({ count }) => `${count} 体のクリーチャー`,
@@ -202,6 +203,7 @@ export default {
   "settings.prefs.notificationPermission.granted": "許可済み",
   "settings.prefs.notificationPermission.denied": "ブロック済み",
   "settings.prefs.notificationPermission.unsupported": "利用不可",
+  "settings.prefs.notificationPermission.homescreen": "ホーム画面への追加が必要",
   "settings.prefs.notificationPermission.desktop": "デスクトップ版",
   "settings.prefs.notificationPermissionHint.default":
     "システム通知を送るにはブラウザーの明示的な許可が必要です。",
@@ -210,6 +212,8 @@ export default {
     "通知がブロックされています。ブラウザーのサイト設定で許可してください。",
   "settings.prefs.notificationPermissionHint.unsupported":
     "この環境ではシステム通知を利用できません。",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone と iPad の Safari では、ホーム画面に追加したページだけが通知を表示できます。「共有」から「ホーム画面に追加」を選び、そこから KT を開いてください。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 内ではブラウザーのシステム通知を利用できません。下のデスクトップウィンドウ通知を使用してください。",
   "settings.prefs.dynamicTitle": "動的なウィンドウタイトル",
@@ -525,6 +529,8 @@ export default {
   "app.loading": "アプリを読み込み中…",
   "app.scriptError": "アプリでエラーが発生しました: {error}",
   "app.errorAtLine": "{line} 行目: {message}",
+  "app.notLoaded":
+    "{host} からは読み込めません。ページはネットワークに接続できず、使えるのは決まったホストだけです。",
   "app.errorTold": "クリーチャーにも伝わります。",
   "app.dismiss": "閉じる",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
@@ -539,7 +545,7 @@ export default {
   "chat.queued": "待機中",
   "chat.waitingResult": "{name} の結果",
   "chat.waitingTrigger": "トリガー",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "ドライブ",
   "chat.selectTab": "タブを選択...",
   "chat.sendToChannel": "{channel} チャンネルに送信...",
   "chat.messagePlaceholder": "メッセージを入力...",
@@ -1442,6 +1448,11 @@ export default {
   "software.build": "ビルド {id}",
   "software.status.current": "最新の状態です",
   "software.status.available": "バージョン {version} があります",
+  "software.status.reinstall": "新しいバージョン {version} は入れ直しが必要です",
+  "software.reinstall.how":
+    "新しい Python が必要ですが、更新では入りません。ウェブサイトから今の KT に上書きで入れてください。セッション、設定、パッケージは残ります。",
+  "software.status.container":
+    "KT はコンテナの中で動いています。更新するには新しいイメージを取得し、データが入っている同じボリュームでコンテナを作り直してください。",
   "software.status.unmanaged":
     "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
   "software.package.updates": "KT は {manager} で入れたので、更新も {manager} で行います:",

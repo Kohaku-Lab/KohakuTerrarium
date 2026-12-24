@@ -82,6 +82,8 @@ FOR_USERS = {
     "/api/gems/": "own Gems",
     "/api/looks": "own pictures",
     "/api/looks/": "own pictures",
+    # Only the one pack KT names, checked by its checksum.
+    "/api/stickers/": "own stickers",
     "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
     "/api/auth/first-admin": "own account",

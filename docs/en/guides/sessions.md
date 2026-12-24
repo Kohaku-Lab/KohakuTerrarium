@@ -144,6 +144,17 @@ be downloaded as it is (**Download the file**) and deleted. When its newest chan
 still in a `-wal` file beside it, the download is a zip archive of both; keep the two
 together. KohakuTerrarium removes no damaged session by itself.
 
+### When this computer says no
+
+A full disk, a file held by an antivirus or a sync program such as OneDrive, a read-only folder or a drive that is not there: KT names the file and the reason, on the page, in ktui and in the terminal.
+
+- **While a session runs**: a line in the chat says that it could not be saved. KT keeps what is said in memory, tries again by itself, and takes the line away once everything is in the file. Closing the session or KT before that loses the latest messages.
+- **A setting**: the old file stays as it is. Save again once the file can be written.
+- **A new session**: it does not start when its file cannot be made. Free the folder, or choose another one with `KT_SESSION_DIR`.
+- **The working folder is gone**: a line in the chat says so before the answer. The creature goes on; its commands fail until the folder is back or you choose another.
+- **The computer slept**: the turn goes on after it wakes. A command whose time limit ran out meanwhile tells the creature that the computer slept.
+- **`kt run --task`** prints these lines on stderr, beside the answer.
+
 ### Older session formats
 
 Opening a session of an older format to continue it writes a new file beside it,
@@ -315,7 +326,7 @@ supported operating conditions.
 
 ```bash
 kt resume --last            # most recent session
-kt resume                   # interactive picker (10 most-recent shown)
+kt resume                   # the 10 most recent; Enter takes the newest
 kt resume "Shopping list"  # by title, or a part of it
 kt resume graph_1a2b        # by file name, or a part of it
 kt resume ~/backup/run.kohakutr
@@ -549,6 +560,8 @@ kt resume --last
 In [ktui](ktui.md), Esc twice stops the running turn, and so does Ctrl+C once. Leaving saves the session and prints the command that resumes it. A forced kill (SIGKILL) skips the last save, but nearly everything is on disk by then, since events are written as they happen.
 
 ## Copying or archiving sessions
+
+The whole of KT with its projects, Gems and settings: [Back up and move](back-up-and-move.md).
 
 ```bash
 # Backup

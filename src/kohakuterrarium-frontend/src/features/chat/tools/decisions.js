@@ -12,6 +12,7 @@ export function decisionsOf(messages) {
     (one) =>
       one?.role === "ui_event" &&
       one.payload?.job_id &&
+      !one.payload.question_id &&
       (one.replied || one.superseded || one.timedOut || one.cancelled),
   )
   if (!closed.length) return NONE

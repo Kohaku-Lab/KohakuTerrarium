@@ -132,8 +132,8 @@ picture is put together from the windows of the desk alone.
   graphics card draws, so the driver, which takes a tenth of a second, is asked for its
   own: before a window is first shown, after a step, and every five seconds. A window
   where the two differ is shown as the driver sees it. `view` is answered beside a step.
-  It is used when `WindowsScreen.follows` is set; it is not by default, and the live
-  picture is then the driver's own, asked for again and again, and stands during a step.
+  Without `WindowsScreen.follows` the live picture is the driver's own instead, asked for
+  again and again, and stands during a step.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
   program of the desk took it without an input of the user. Windows lets a process do
   that once; from then on the window itself is minimised, which passes the front on to
@@ -153,8 +153,19 @@ picture is put together from the windows of the desk alone.
   Such a program ends itself, with everything unsaved, when the other side of its
   entrance closes. It therefore gets a copy of that side too and goes on without KT.
   The pipe has room for 16 MB, as a full one would keep it from ending later. One that
-  already runs takes over the new start, without an entrance; Chrome and Edge keep it
-  shut on the user's own profile.
+  already runs takes over the new start, without an entrance, and is driven like any
+  other program.
+- **Websites.** Chrome and Edge keep their entrance shut on the user's own profile. A
+  website, a page on disk or a browser that an `open` step names therefore opens in a
+  window of KohakuTerrarium's own browser (`windows/browser.py`, `browser/kept/`), which
+  the desk shows and drives like any other window. The `Desk` brings what opens it, so
+  nothing here imports the browser. With switches in `arguments`, without a part in that
+  browser, or while it cannot open, the user's browser opens, and the creature is told.
+- **What the driver leaves out.** `hand/own/` posts keys, text and clicks to the part of
+  a window that listens, with Ctrl, Shift and Alt set only for its thread; scrolls pages
+  through UI Automation; and draws menus the driver gives no picture of. Typed text
+  counts only when it is seen in the picture. The pointer, the front and the keyboard of
+  the user are not used.
 - **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
   Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
   (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
@@ -243,3 +254,26 @@ desk, and outlives sessions and KohakuTerrarium.
   until the user presses **Go on**.
 - **Not reached** are the questions of Windows for an administrator, which show on a desktop
   no program may touch.
+
+### Repairing the seat
+
+- **Its files** lie in `computer/seat/` of the KT folder: `holder.json` (number and start time
+  of the holder), `holder.log` (`connected`, `signed in`, `ended <reason>` with the words of
+  Windows), `sound.txt`, `start.json` (what the hand is started with) and `fault.txt` (the
+  error of a hand that did not start; its last line is in the message of the creature).
+- **Ending the holder** leaves the programs of the seat running, but Windows draws nothing
+  for them until the user has typed the password again. Ending the hand costs nothing: the
+  next use starts one. Changing any `.py` below `computer/` has the hand started anew.
+- **Without a seat**: `tests/unit/computer/windows/seat/`, and `holder.ps1 -Check` with the
+  other parameters, which builds the window of the holder and connects nothing.
+- **With a seat**, hold the user's pointer, front window and clipboard against their last
+  input the whole time, and look at what is under a point before clicking on it.
+- **Pictures** of the live view come from comparing the screen. Windows itself brings a 3D
+  program in the seat to 26 to 32 new pictures a second, mostly 31 to 32, also with every
+  processor of the computer busy. How many of them reach the panel is not measured.
+- **Input times** of Windows come in steps of about 16 ms. With a hand on the mouse the
+  oldest of 9,512 was 62 ms old, and one move of a pixel in another half hour 79 ms.
+- **Not tried on a real seat**: the question for an administrator, the password with this
+  holder, its sound switch, signing out, switching seats off, a lock, sleep, monitors that
+  come and go, more than a few minutes of work with this hand, and the watch of the pointer
+  with a hand on the mouse.

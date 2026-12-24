@@ -39,6 +39,10 @@ class UserNotFoundError(UserError):
     """Raised when a CRUD op targets a missing user."""
 
 
+class UserInactiveError(UserError):
+    """Raised when the right password was given for an account that is switched off."""
+
+
 def _iso_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -132,7 +136,10 @@ def get_user_by_username(conn: sqlite3.Connection, username: str) -> User | None
 def verify_user_password(
     conn: sqlite3.Connection, username: str, password: str
 ) -> User | None:
-    """Return an active user only when the supplied password verifies."""
+    """The user whose password this is, else ``None``.
+
+    Raises :class:`UserInactiveError` when that account is switched off.
+    """
     row = conn.execute(
         "SELECT id, username, password_hash, role, is_active, "
         "created_at, last_login_at, kind, folders FROM users "
@@ -141,10 +148,10 @@ def verify_user_password(
     ).fetchone()
     if row is None:
         return None
-    if not row["is_active"]:
-        return None
     if not verify_password(password, str(row["password_hash"])):
         return None
+    if not row["is_active"]:
+        raise UserInactiveError("this account is switched off")
     return user_from_row(row)
 
 

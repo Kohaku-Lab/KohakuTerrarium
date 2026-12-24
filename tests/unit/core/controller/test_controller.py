@@ -14,8 +14,6 @@ from kohakuterrarium.core.controller.controller import (
     ControllerConfig,
 )
 from kohakuterrarium.errors import (
-    InvalidRequestError,
-    LLMError,
     ResponseStreamError,
     UnusableResponseError,
 )
@@ -1107,35 +1105,20 @@ class TestResolveMessageFilesIdentity:
         assert placeholder in text
         assert "REAL" in text
 
-    async def test_ambiguous_duplicate_names_raise(self):
+    @pytest.mark.parametrize("path", [None, "dup.txt"])
+    async def test_a_reference_to_two_files_leaves_both_in_the_message(self, path):
+        """Raising would fail this turn and every later one of the conversation."""
         c = self._ctrl()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "see [[file:dup.txt]]"},
-                    _file_item(name="dup.txt", content="FILE-A"),
-                    _file_item(name="dup.txt", content="FILE-B"),
-                ],
-            }
+        name = "other.txt" if path else "dup.txt"
+        content = [
+            {"type": "text", "text": "see [[file:dup.txt]]"},
+            _file_item(name="dup.txt", content="FILE-A"),
+            _file_item(name=name, content="FILE-B", **({"path": path} if path else {})),
         ]
-        with pytest.raises((InvalidRequestError, LLMError), match="[Aa]mbig"):
-            await c._resolve_message_files(msgs)
-
-    async def test_name_and_path_overlap_is_ambiguous(self):
-        c = self._ctrl()
-        msgs = [
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": "see [[file:notes.txt]]"},
-                    _file_item(name="notes.txt", content="NAME-HIT"),
-                    _file_item(name="other.txt", path="notes.txt", content="PATH-HIT"),
-                ],
-            }
-        ]
-        with pytest.raises((InvalidRequestError, LLMError), match="[Aa]mbig"):
-            await c._resolve_message_files(msgs)
+        out = await c._resolve_message_files([{"role": "user", "content": content}])
+        text = _joined_text(out[0]["content"])
+        assert "[[file:dup.txt]]" in text and "FILE-A" in text
+        assert ("other.txt" if path else "FILE-B") in text
 
     async def test_index_refs_are_file_ordinals_not_part_indexes(self):
         c = self._ctrl()

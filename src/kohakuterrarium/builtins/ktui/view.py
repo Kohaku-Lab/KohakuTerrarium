@@ -28,6 +28,7 @@ from rich.cells import cell_len
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
 from kohakuterrarium.builtins.command_words.outage import outage_line
+from kohakuterrarium.builtins.ktui.asked import shown_message
 from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
 from kohakuterrarium.builtins.ktui.call_ends import plain_end
@@ -448,7 +449,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
                 "version {shown}/{count} · [ ] switch", shown=shown, count=count
             )
         return Cell(
-            role="user", children=[Text(text)], actions=named(actions), trailer=trailer
+            role="user",
+            children=[Text(shown_message(text))],
+            actions=named(actions),
+            trailer=trailer,
         )
 
     def adopt_turn(self, turn: int) -> None:
@@ -579,7 +583,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
             if pending_id in self._unsent
             else "  queued · {text}  (ctrl+x cancels the last)"
         )
-        return say(said, text=one_line(text, 70))
+        return say(said, text=one_line(shown_message(text), 70))
 
     def _queue_add(self, pending_id: str, text: str) -> None:
         row = Text(self._queue_line(pending_id, text), tone="faint")
@@ -627,7 +631,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells, TimeL
         if background:
             self._notice(
                 say(
-                    "⏵ {name}  {detail} · running in background (ctrl+b)",
+                    "⏵ {name}  {detail} · in the background (ctrl+b)",
                     name=name,
                     detail=detail,
                 ),

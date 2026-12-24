@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 
 from kohakuterrarium.builtins.kt_ui.components import COMPONENTS
-from kohakuterrarium.builtins.kt_ui.expr import string_end
+from kohakuterrarium.builtins.kt_ui.expr import MAX_DEPTH, string_end
 from kohakuterrarium.builtins.kt_ui.markup.words import (
     INLINE,
     PARTS,
@@ -164,7 +164,10 @@ class _Unfinished(Exception):
 
 
 def nested_end(text: str, i: int, end: int, loose: bool = False) -> int:
-    """Index just past the bracket that closes ``text[i]``, or -1. Strings are skipped."""
+    """Index just past the bracket that closes ``text[i]``, or -1. Strings are skipped.
+
+    Brackets that stand deeper than an expression may be are none of one.
+    """
     waiting: list[str] = []
     while i < end:
         ch = text[i]
@@ -176,6 +179,8 @@ def nested_end(text: str, i: int, end: int, loose: bool = False) -> int:
             continue
         if ch in _NESTED_CLOSE:
             waiting.append(_NESTED_CLOSE[ch])
+            if len(waiting) > MAX_DEPTH:
+                return -1
         elif waiting and ch == waiting[-1]:
             waiting.pop()
             if not waiting:
@@ -392,6 +397,8 @@ class _Reader:
                 value = text[k + 1 : end - 1] if braced else text[k:end]
             attrs.append(Attr(name, "expr", value))
             return end
+        if text[k] == "<" and self.is_tag(k):
+            return k
         bare = _BARE_VALUE.match(text, k, hard)
         if bare is None:
             return k

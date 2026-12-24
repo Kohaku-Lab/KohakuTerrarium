@@ -23,6 +23,7 @@ _LISTED = (
     "media_type",
     "size",
     "made_by",
+    "by",
     "made_at",
     "change",
     "recorded",

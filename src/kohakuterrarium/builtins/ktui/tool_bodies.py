@@ -97,6 +97,8 @@ def tool_summary(
         if place is not None and place.server:
             return say("to see it: {url}", url=place.server)
         return say("to see it: {command}, then Pearls", command="kt serve")
+    if name == "group_add_node" and (joined := _sent(output).get("name")):
+        return one_line(say("{name} joined · @{name} or alt+↓", name=joined), limit)
     if name in SENDS and isinstance(args, dict) and args.get("message"):
         message, note = str(args["message"]), _sent(output).get("note")
         if note:
@@ -203,6 +205,11 @@ def _target(url: str, path: Path | None, place: MediaPlace | None) -> str:
         query = urlencode({"path": written_path(url), **shown})
         return f"{server}/api/files/raw?{query}"
     return server + url if url.startswith("/") else url
+
+
+def link_of(url: str, place: MediaPlace | None) -> str:
+    """What opening a file of the session opens."""
+    return _target(url, media_path(url, place), place)
 
 
 def image_cell(

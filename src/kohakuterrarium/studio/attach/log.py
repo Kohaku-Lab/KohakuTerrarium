@@ -83,6 +83,26 @@ def _clock(stamp: str) -> int | None:
     return hours * 3600 + minutes * 60 + seconds
 
 
+def end_of_log(path: Path, size: int) -> list[tuple[float, dict[str, str]]]:
+    """The lines in the last ``size`` bytes of a log file, each with its time."""
+    with open(path, encoding="utf-8", errors="replace") as file:
+        raw = _last_lines(file, size)
+        return _with_times(raw, os.fstat(file.fileno()).st_mtime)
+
+
+def _last_lines(file: TextIO, size: int) -> list[str]:
+    start = max(0, file.seek(0, os.SEEK_END) - size)
+    file.seek(start)
+    if start:
+        file.readline()
+    return file.readlines()
+
+
+def _with_times(raw: list[str], ends: float) -> list[tuple[float, dict[str, str]]]:
+    lines = [_parse_line(one) for one in raw if one.strip()]
+    return list(zip(_day_times([one["ts"] for one in lines], ends), lines))
+
+
 class _Tail:
     """One log file from its last lines on; it may not be there yet.
 
@@ -103,22 +123,15 @@ class _Tail:
         ends = os.fstat(self._file.fileno()).st_mtime
         if not raw and not is_open_at(self._file, self.path):
             self.close()
-        lines = [_parse_line(one) for one in raw if one.strip()]
-        times = _day_times([one["ts"] for one in lines], ends)
         return [
             (at, {"type": "line", "source": self.source, **line})
-            for at, line in zip(times, lines)
+            for at, line in _with_times(raw, ends)
         ]
 
     def _first(self) -> list[str]:
         self._file = open(self.path, encoding="utf-8", errors="replace")
         # The cost of a page does not grow with the age of the log.
-        size = self._file.seek(0, os.SEEK_END)
-        start = max(0, size - _FIRST_BYTES)
-        self._file.seek(start)
-        if start:
-            self._file.readline()
-        return self._file.readlines()[-_FIRST_LINES:]
+        return _last_lines(self._file, _FIRST_BYTES)[-_FIRST_LINES:]
 
     def close(self) -> None:
         if self._file is not None:

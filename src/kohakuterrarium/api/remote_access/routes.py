@@ -7,7 +7,6 @@ allowed at the computer only.
 from typing import Any
 
 from fastapi import (
-    APIRouter,
     BackgroundTasks,
     Depends,
     HTTPException,
@@ -33,8 +32,9 @@ from kohakuterrarium.api.remote_access.rules import (
     remote_access,
 )
 from kohakuterrarium.api.remote_access.ways.base import WayError
+from kohakuterrarium.api.routing import Router
 
-router = APIRouter()
+router = Router()
 router.include_router(agents_router, prefix="/agents")
 
 

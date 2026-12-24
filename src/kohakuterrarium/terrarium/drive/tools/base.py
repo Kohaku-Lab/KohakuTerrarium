@@ -17,7 +17,7 @@ from kohakuterrarium.terrarium.drive.tools.common import (
     _ok,
     resolve_call,
 )
-from kohakuterrarium.terrarium.drive.tools.notice import show_card
+from kohakuterrarium.terrarium.drive.tools.notice import show_notice
 from kohakuterrarium.terrarium.tools.across import DrivesElsewhere, link_of
 from kohakuterrarium.terrarium.tools.common import HOST_SILENT
 from kohakuterrarium.terrarium.tools.context import GroupToolError
@@ -73,7 +73,7 @@ class DriveTool(BaseTool):
         if others is None:
             others = DrivesElsewhere([], [], [HOST_SILENT])
         for card in others.cards:
-            await show_card(call.caller, card)
+            await show_notice(call.caller, card)
         if where is Where.EVERYWHERE:
             return _joined(await self._work(call, args), others)
         if others.results:

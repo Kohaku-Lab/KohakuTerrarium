@@ -6,10 +6,10 @@
     <div class="px-3 pt-3">
       <ChatComposer ref="composerEl" v-model="text" v-model:attachments="attachments" compact-mode host-attach managed-submit :send-on-enter="!byFinger" :show-context-actions="false" :disabled="starting" :placeholder="t('touch.new.what')" :labels="labels" :attachment-transform="namePastedFile" @attach="open('attach')" @submit="start" @error="(e) => ElMessage.error(attachmentErrorText(e, t))">
         <template #toolbar><span class="flex-1" /></template>
-        <template #attachment-icon="{ attachment }"><span :class="attachment.kind === 'image' ? 'i-carbon-image text-iolite dark:text-iolite-light' : 'i-carbon-document text-aquamarine'" /></template>
+        <template #attachment-icon="{ attachment }"><AttachmentMark :attachment="attachment" /></template>
         <template #remove-icon><span class="i-carbon-close" /></template>
         <template #more-icon><span class="i-carbon-add" /></template>
-        <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send'" /></template>
+        <template #send-icon><span :class="starting ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-send points-right'" /></template>
       </ChatComposer>
       <p v-if="error" class="m-0 pt-2 px-1 text-sm text-coral-shadow dark:text-coral-light break-words" role="alert" data-test="new-error">{{ error }}</p>
     </div>
@@ -40,6 +40,7 @@ import SitePicker from "@/features/cluster/SitePicker.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { quickStarts } from "@/features/lab/model/quickStarts"
 import { attachmentErrorText, namePastedFile } from "@/features/chat/composer/chatAttachments"
+import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"
 import AttachSheet from "@/features/session/touch/pick/AttachSheet.vue"
 import { leaveFirstMessage } from "@/features/shell/newSession/firstMessage"
 import { lastConfig } from "@/features/shell/newSession/lastConfig"
@@ -52,6 +53,7 @@ import { configAPI, sessionAPI } from "@/platform/api/api"
 import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 import { ChatComposer } from "@kohakuterrarium/chat-ui"
 
 /**
@@ -81,7 +83,8 @@ const attachments = ref([])
 const naming = ref(false)
 const composerEl = ref(null)
 const nameEl = ref(null)
-const starts = ref([])
+const recent = ref([])
+const starts = computed(() => quickStarts(recent.value, 4, onNode.value))
 const catalog = ref([])
 const loading = ref(true)
 const preset = ref("")
@@ -93,13 +96,11 @@ const labels = computed(() => ({
   send: t("lab.new.start"),
 }))
 
-// On another machine only packages are sure to be the same.
-const usable = (start) => onNode.value === "_host" || start?.configPath?.startsWith("@")
 const who = computed(() =>
   whoChips({
     picked: configPath.value ? { configPath: configPath.value, kind: kind.value } : null,
     last: lastConfig(onNode.value),
-    starts: starts.value.filter(usable),
+    starts: starts.value,
     catalog: catalog.value,
   }).map((chip) => ({ ...chip, key: chip.configPath, icon: chip.kind === "terrarium" ? "i-carbon-network-4" : "i-carbon-bot" })),
 )
@@ -173,20 +174,28 @@ function close() {
 async function loadChoices() {
   try {
     const data = await sessionAPI.list({ limit: 12, sort: "last_active" })
-    const own = data?.sessions?.filter((s) => !s.kept_by)
-    starts.value = quickStarts(own, 4)
+    recent.value = data?.sessions?.filter((s) => !s.kept_by) || []
   } catch {
     /* the catalog still offers some */
   }
-  if (!who.value.length) {
-    try {
-      catalog.value = (await configAPI.listCreatures({ onNode: onNode.value })) || []
-    } catch {
-      /* "All" says what went wrong */
-    }
-  }
-  loading.value = false
+  await loadCatalog()
 }
+
+/** What the machine has, for one that nothing was started on yet. */
+async function loadCatalog() {
+  const node = onNode.value
+  catalog.value = []
+  loading.value = true
+  try {
+    const found = node && !who.value.length ? await configAPI.listCreatures({ onNode: node }) : []
+    if (node === onNode.value) catalog.value = found || []
+  } catch {
+    /* "All" says what went wrong */
+  }
+  if (node === onNode.value) loading.value = false
+}
+watch(onNode, loadCatalog)
+useServerChanged(["packages"], loadCatalog)
 onMounted(() => {
   composerEl.value?.focus?.()
   loadChoices()

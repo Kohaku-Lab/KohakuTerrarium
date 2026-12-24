@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 import kohakuterrarium.serving.web as web_mod
-from kohakuterrarium.api import lifespan
+from kohakuterrarium.api import account_mode
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.db import connection, ensure_migrated
@@ -34,7 +34,7 @@ class _Switch:
 
 async def test_a_server_that_ends_closes_the_way_in_for_other_devices(monkeypatch):
     # Without accounts nothing looks at the account database.
-    monkeypatch.setattr(lifespan, "watch_accounts", None)
+    monkeypatch.setattr(account_mode, "watch_accounts", None)
     app = create_app()
     app.state.remote_access = _Switch()
     async with app.router.lifespan_context(app):

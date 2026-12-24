@@ -17,7 +17,6 @@ from kohakuterrarium.laboratory.delivery.seen import SeenMessages
 from kohakuterrarium.modules.output.event import UIReply
 from kohakuterrarium.studio.node.attach.event_stream import (
     StreamOutput,
-    get_event_log,
     session_info_frame,
 )
 from kohakuterrarium.studio.node.attach.input_ops import (
@@ -198,7 +197,6 @@ class ChatConnection:
         self._agent = creature.agent
         self._session_id = session_id
         self._authority = authority
-        self._log = get_event_log(f"{session_id}:{creature.creature_id}")
         self._own_inputs: set[str] = set()
         self._name = addressed_name(creature, called)
         # Frames made while the client is introduced follow its introduction.
@@ -211,9 +209,7 @@ class ChatConnection:
         self._watching: asyncio.Task | None = None
 
     def _new_output(self, name: str, agent: Any) -> StreamOutput:
-        return StreamOutput(
-            name, self._sink, self._log, agent=agent, own_inputs=self._own_inputs
-        )
+        return StreamOutput(name, self._sink, agent=agent, own_inputs=self._own_inputs)
 
     def open(self) -> None:
         """Connect the outputs and send the client what it needs to begin."""
@@ -345,7 +341,9 @@ class ChatConnection:
         for still arrive.
         """
         while True:
-            self.handle(await self._port.receive())
+            frame = await self._port.receive()
+            await self._engine.until_restored(self._creature)
+            self.handle(frame)
 
     def handle(self, data: dict[str, Any]) -> None:
         """Act on one frame of the client."""
@@ -479,7 +477,6 @@ class ChatConnection:
         if len(self._own_inputs) >= MAX_OWN_INPUTS:
             self._own_inputs.clear()
         self._own_inputs.add(pending_id)
-        self._log.append(shown)
         if data.get(KNOWS_CONTENT) and isinstance(content, list):
             shown = {key: shown[key] for key in shown if key != "content"}
         self._sink.put_nowait(shown)
@@ -573,7 +570,11 @@ async def take_input(
     authority: dict[str, Any],
     frame: dict[str, Any],
 ) -> None:
-    """Take an input whose client or connection is gone, unless it is here already."""
+    """Take an input whose client or connection is gone, unless it is here already.
+
+    One for a session that is being resumed waits until its file takes it.
+    """
+    await service.engine.until_restored(creature_id)
     connection = ChatConnection(
         service,
         NoClient(),

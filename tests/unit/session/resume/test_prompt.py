@@ -1,5 +1,6 @@
 """A resumed creature's system prompt describes its current runtime."""
 
+import json
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -63,20 +64,20 @@ async def _record(creature, path, change=None, *, before_attach=False) -> str:
 
 
 @asynccontextmanager
-async def _resumed(path, llm, entry="async"):
+async def _resumed(path, llm, entry="async", pwd=None):
     """Resume through one entry point and yield the running agent."""
     if entry == "engine":
         async with Terrarium() as engine:
-            graph_id = await engine.adopt_session(path, llm=llm)
+            graph_id = await engine.adopt_session(path, llm=llm, pwd=pwd)
             (agent,) = (
                 c.agent for c in engine._creatures.values() if c.graph_id == graph_id
             )
             yield agent
         return
     if entry == "sync":
-        agent, store = resume_agent(path, llm=llm)
+        agent, store = resume_agent(path, pwd, llm=llm)
     else:
-        agent, store = await resume_agent_async(path, llm=llm)
+        agent, store = await resume_agent_async(path, pwd, llm=llm)
     await agent.start()
     try:
         yield agent
@@ -142,6 +143,28 @@ async def test_unchanged_runtime_resumes_the_same_prompt(creature, tmp_path):
     async with _resumed(path, llm) as agent:
         assert (await agent.run("again")).ok
         assert _system(llm) == seen
+
+
+@pytest.mark.parametrize("prompt", ["You are the scribe.", "You work in {{ pwd }}."])
+@pytest.mark.parametrize("entry", ENTRIES)
+async def test_a_model_resumed_in_another_folder_hears_of_it_once(
+    creature, tmp_path, entry, prompt
+):
+    config = {"name": "scribe", "system_prompt": prompt, "tools": ["read"]}
+    (creature / "config.yaml").write_text(json.dumps(config), encoding="utf-8")
+    path, other = tmp_path / "s.kohakutr", tmp_path / "other"
+    other.mkdir()
+    seen = await _record(creature, path)
+    for _ in range(2):
+        llm = ScriptedLLM(["ok"])
+        async with _resumed(path, llm, entry, pwd=str(other)) as agent:
+            assert (await agent.run("again")).ok
+        told = [str(message["content"]) for message in llm.call_log[-1]]
+        now = f"Working folder: {other.as_posix()}."
+        heard = [text for text in told if now in text]
+        assert heard
+        # An engine adds tools, and with them the prompt is built anew.
+        assert entry == "engine" or (_system(llm) == seen and len(heard) == 1)
 
 
 @pytest.mark.parametrize("entry", ENTRIES)

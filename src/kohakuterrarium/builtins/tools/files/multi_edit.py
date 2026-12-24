@@ -8,7 +8,7 @@ from kohakuterrarium.builtins.tools.files.edit import (
     check_edit_guards,
     write_edited,
 )
-from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.missing import file_not_found, not_allowed
 from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
@@ -133,7 +133,7 @@ class MultiEditTool(BaseTool):
 
     needs_context = True
     path_arguments = {"path": "write"}
-    # Serial execution prevents concurrent writers from invalidating ordered edits.
+    # An answer may change a file and then use it: its calls keep their order.
     is_concurrency_safe = False
 
     @property
@@ -271,7 +271,7 @@ class MultiEditTool(BaseTool):
             return ToolResult(output=output, exit_code=0, metadata=metadata)
 
         except PermissionError:
-            return ToolResult(error=f"Permission denied: {path}")
+            return ToolResult(error=not_allowed(path))
         except Exception as e:
             logger.error("Multi-edit failed", error=str(e))
             return ToolResult(error=str(e))

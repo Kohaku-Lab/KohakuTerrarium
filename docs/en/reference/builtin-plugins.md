@@ -336,7 +336,7 @@ Implementation: `src/kohakuterrarium/builtins/plugins/repeat_guard/plugin.py`.
 
 - **Same call**: the tool name plus the arguments, compared as canonical JSON
   (key order does not matter). The call-control arguments `run_in_background`
-  and `allow_concurrent` are ignored.
+  and the older `allow_concurrent` are ignored.
 - **Failure**: the tool result has an error or a non-zero exit code. A
   failure counts toward the streak only when its error and output are the
   same as the previous failure of that call; a different failure starts the
@@ -492,7 +492,7 @@ New installs turn it on for sessions a person watches; see
 |---|---|---|---|
 | `gated_tools` | list[str] | `[]` | Tools that require approval. Empty list = every tool; `"*"` also matches every tool. |
 | `allowlist` | list[str] | `[]` | Tools that never require approval, even when listed in `gated_tools`. |
-| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`, `show_card`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
+| `skip_unchanging` | bool | `false` | Do not ask about calls that change nothing (`changes_nothing` on the tool class, or `only_reads(args)` for one call): reading, searching, notes, messages, what it shows you (`canvas`), and `group_channel` when it reads. A tool named in `gated_tools` is asked about all the same. |
 | `timeout_s` | float | null | Seconds to wait for the user; null = wait forever. No answer in time denies the call. |
 | `surface` | `modal` / `chat` | `modal` | Where the approval prompt appears. |
 
@@ -509,7 +509,9 @@ written as escapes. A value over 64 KB is cut: its entry then has
 at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
 ("Always allow"), `deny` and `never_ask` ("Allow everything, never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
-sub-agent of it, after a resume too, and lets through what they ask about it already. `never_ask` ends all questions, in
+sub-agent of it, after a resume too, and lets through what they ask about it already.
+The payload's `always` says what it covers: the tool, or the pattern in the tool's
+`allowed_as`, as `browser_*` for each browser tool. `never_ask` ends all questions, in
 [the whole KT](../guides/asking-before-changes.md). Any other
 outcome (deny, cancellation, no answer within `timeout_s`, a bus error)
 raises `PluginBlockError`, so the agent sees the rejection as a tool failure.

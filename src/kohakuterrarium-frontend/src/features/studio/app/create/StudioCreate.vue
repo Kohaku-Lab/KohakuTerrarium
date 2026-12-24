@@ -9,6 +9,7 @@
     <div class="flex-1 min-h-0 flex">
       <div class="flex-1 min-w-0 overflow-y-auto">
         <div class="max-w-2xl mx-auto px-6 py-6 flex flex-col gap-6">
+          <LimitedCodeNote v-if="kindSel && !isCreature" />
           <section v-if="!kindSel" data-test="create-kinds">
             <h2 :class="H2">{{ t("studioApp.create.what") }}</h2>
             <div class="grid gap-2 sm:grid-cols-2">
@@ -101,6 +102,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import CreatePreview from "@/features/studio/app/create/CreatePreview.vue"
+import LimitedCodeNote from "@/features/studio/common/LimitedCodeNote.vue"
 import { CREATURE_ICON, MODULE_KINDS, wiringSnippet } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
@@ -117,6 +119,8 @@ const props = defineProps({
   kind: { type: String, default: null },
   starter: { type: String, default: null },
   mode: { type: String, default: "starter" },
+  /** The creature that a new module is for. */
+  into: { type: String, default: "" },
 })
 
 const H2 = "kt-text-body font-semibold text-warm-800 dark:text-warm-100 mb-2"
@@ -142,6 +146,7 @@ const description = ref("")
 const model = ref("")
 const models = ref([])
 const plugInto = ref([])
+const forCreature = () => (ws.creatures.some((c) => c.name === props.into) ? [props.into] : [])
 const creating = ref(false)
 const createError = ref("")
 const preview = ref({ files: [], entry: null, loading: false, error: "" })
@@ -193,7 +198,7 @@ function pickKind(kind) {
 watch(
   kindSel,
   (kind) => {
-    plugInto.value = []
+    plugInto.value = forCreature()
     if (kind !== "creatures") modeSel.value = "starter"
     if (!nameTouched.value) name.value = suggestName(kind)
     loadStarters(kind)

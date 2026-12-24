@@ -8,6 +8,7 @@ import CardRenderer from "./legacy/CardRenderer.vue"
 import ConfirmRenderer from "./legacy/ConfirmRenderer.vue"
 import NotificationRenderer from "./legacy/NotificationRenderer.vue"
 import ProgressRenderer from "./legacy/ProgressRenderer.vue"
+import QuestionCard from "@/features/questions/QuestionCard.vue"
 import SelectionRenderer from "./legacy/SelectionRenderer.vue"
 
 provideBuiltinViews({
@@ -17,6 +18,7 @@ provideBuiltinViews({
   "kt.ask_text": AskTextRenderer,
   "kt.confirm": ConfirmRenderer,
   "kt.selection": SelectionRenderer,
+  "kt.question": QuestionCard,
   "kt.progress": ProgressRenderer,
   "kt.notification": NotificationRenderer,
 })

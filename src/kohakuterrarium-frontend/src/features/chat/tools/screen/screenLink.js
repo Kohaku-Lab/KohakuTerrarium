@@ -51,6 +51,28 @@ function turnUpTo(rows, at) {
 const isLastTurn = (rows, at) =>
   rows.slice(at + 1).every((row) => !opensTurn(row) && sameTurn(row, rows[at]))
 
+/** The places that `calls` of a row, newest first, work at. */
+const placesIn = (row, named) =>
+  (row.parts || [])
+    .filter((part) => part.type === "tool" && worksAtScreen(part))
+    .map((call) => call.screen?.place || named(placeOf(call)))
+    .reverse()
+
+/** The place that a conversation worked at last, empty without one. */
+export function lastPlaceOf(rows, named = (place) => place) {
+  for (let at = rows.length - 1; at >= 0; at--) {
+    const [last] = placesIn(rows[at], named)
+    if (last) return last
+  }
+  return ""
+}
+
+/** The places that the last turn of a conversation works at. */
+export function placesOfTurn(rows, named = (place) => place) {
+  if (!rows.length || opensTurn(rows.at(-1))) return []
+  return turnUpTo(rows, rows.length - 1).flatMap((row) => placesIn(row, named))
+}
+
 /**
  * The cards that stand in `row`: `{ id, place, kept }` for the call before which each stands.
  *

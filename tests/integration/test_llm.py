@@ -32,7 +32,6 @@ import base64
 import io
 import json
 import random
-from collections import deque
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -2906,7 +2905,7 @@ class TestLlmIntegration:
                     config.write_text(
                         f"name: ws_probe\nsystem_prompt: offline\ntool_format: {mode}\ncontroller: {{outage: false}}\ninput: {{type: none}}\noutput: {{type: stdout}}\ntools: [{{name: scratchpad, type: builtin}}]\n"
                     )
-                    queue, log = asyncio.Queue(), deque()
+                    queue = asyncio.Queue()
                     async with Terrarium(
                         session_dir=tmp_path / f"ws-{provider_type.__name__}-{mode}"
                     ) as engine:
@@ -2914,7 +2913,7 @@ class TestLlmIntegration:
                             str(config), llm=provider, io="headless", start=True
                         )
                         creature.agent.output_router.add_secondary(
-                            StreamOutput("ws_probe", queue, log, agent=creature.agent)
+                            StreamOutput("ws_probe", queue, agent=creature.agent)
                         )
                         result = await creature.run(
                             "remember once", timeout=10, raise_on_error=False
@@ -2945,7 +2944,6 @@ class TestLlmIntegration:
                         assert [f["phase"] for f in statuses] == (
                             ["reconnecting", None] if mode == "native" else []
                         )
-                        assert not any(f["type"] == "model_recovery" for f in log)
                         events = creature.agent.session_store.get_events("ws_probe")
                         assert not any(e["type"] == "model_recovery" for e in events)
                     await provider.close()

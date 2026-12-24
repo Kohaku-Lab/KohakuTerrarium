@@ -172,9 +172,9 @@ class Chrome:
             CHAT: (
                 (str(unread) if unread else working or NO_BADGE)
                 if self.page != CHAT
-                else None
+                else NO_BADGE
             ),
-            DEBUG: str(warnings) if warnings and self.page != DEBUG else None,
+            DEBUG: str(warnings) if warnings and self.page != DEBUG else NO_BADGE,
         }
         return [
             {"label": say(label), "value": value, "badge": badges.get(value)}

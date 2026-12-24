@@ -88,7 +88,7 @@ export default {
   "sessions.loading": "正在載入工作階段...",
   "sessions.failedTitle": "載入工作階段失敗",
   "sessions.noSaved": "沒有已儲存的工作階段",
-  "sessions.noSavedHint": "實例執行時會自動儲存工作階段。",
+  "sessions.noSavedHint": "KT 會自動儲存每個工作階段。用「新工作階段」開始一個。",
   "sessions.searchPlaceholder": "依名稱、設定、生物、預覽內容搜尋工作階段...",
   "sessions.noMatch": '找不到符合 "{query}" 的工作階段',
   "sessions.agentCount": ({ count }) => `${count} 個生物`,
@@ -242,6 +242,11 @@ export default {
   "software.build": "建置 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.reinstall": "新版本 {version} 需要重新安裝",
+  "software.reinstall.how":
+    "它需要更新的 Python，而更新無法帶來 Python。請從網站直接安裝在現有的 KT 上面；工作階段、設定和套件都會保留。",
+  "software.status.container":
+    "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
   "software.status.unmanaged":
     "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",
@@ -300,12 +305,15 @@ export default {
   "settings.prefs.notificationPermission.granted": "已允許",
   "settings.prefs.notificationPermission.denied": "已封鎖",
   "settings.prefs.notificationPermission.unsupported": "不可用",
+  "settings.prefs.notificationPermission.homescreen": "需加入主畫面",
   "settings.prefs.notificationPermission.desktop": "桌面應用程式",
   "settings.prefs.notificationPermissionHint.default": "瀏覽器需要你的明確許可才能傳送系統通知。",
   "settings.prefs.notificationPermissionHint.granted": "瀏覽器已允許系統通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被封鎖，請在瀏覽器的網站設定中重新允許。",
   "settings.prefs.notificationPermissionHint.unsupported": "目前環境不支援系統通知。",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone 和 iPad 的 Safari 只讓主畫面上的網頁傳送通知：按「分享」，選「加入主畫面」，再從那裡打開 KT。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 內不支援瀏覽器系統通知，請使用下方的桌面視窗提醒。",
   "settings.prefs.dynamicTitle": "動態視窗標題",
@@ -596,6 +604,7 @@ export default {
   "app.loading": "正在載入應用程式…",
   "app.scriptError": "應用程式發生錯誤：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "無法從 {host} 載入：頁面沒有網路，只能用已知的主機。",
   "app.errorTold": "生物也會看到這個錯誤。",
   "app.dismiss": "關閉",
   "app.openLinkTitle": "開啟應用程式中的連結？",
@@ -609,7 +618,7 @@ export default {
   "chat.queued": "排隊中",
   "chat.waitingResult": "{name} 的結果",
   "chat.waitingTrigger": "觸發器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驅力",
   "chat.queueSendNow": "立即傳送（中斷目前回覆）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 個待處理請求等待回覆" : `有 ${count} 個待處理請求等待回覆`,

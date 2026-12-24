@@ -69,7 +69,7 @@ export default {
   "sessions.loading": "세션 불러오는 중...",
   "sessions.failedTitle": "세션을 불러오지 못했습니다",
   "sessions.noSaved": "저장된 세션이 없습니다",
-  "sessions.noSavedHint": "인스턴스가 실행되면 세션이 자동으로 저장됩니다.",
+  "sessions.noSavedHint": "KT는 모든 세션을 자동으로 저장합니다. “새 세션”(으)로 시작하세요.",
   "sessions.searchPlaceholder": "이름, 설정, 크리처, 미리보기 내용으로 세션 검색...",
   "sessions.noMatch": '"{query}"와 일치하는 세션이 없습니다',
   "sessions.agentCount": ({ count }) => `크리처 ${count}개`,
@@ -199,6 +199,7 @@ export default {
   "settings.prefs.notificationPermission.granted": "허용됨",
   "settings.prefs.notificationPermission.denied": "차단됨",
   "settings.prefs.notificationPermission.unsupported": "사용 불가",
+  "settings.prefs.notificationPermission.homescreen": "홈 화면에 추가 필요",
   "settings.prefs.notificationPermission.desktop": "데스크톱 앱",
   "settings.prefs.notificationPermissionHint.default":
     "시스템 알림을 보내려면 브라우저의 명시적 허용이 필요합니다.",
@@ -207,6 +208,8 @@ export default {
     "알림이 차단되었습니다. 브라우저 사이트 설정에서 허용하세요.",
   "settings.prefs.notificationPermissionHint.unsupported":
     "이 환경에서는 시스템 알림을 사용할 수 없습니다.",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone과 iPad의 Safari에서는 홈 화면에 추가한 페이지만 알림을 표시합니다. 공유를 누르고 ‘홈 화면에 추가’를 선택한 뒤 거기서 KT를 여세요.",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app에서는 브라우저 시스템 알림을 사용할 수 없습니다. 아래의 데스크톱 창 알림을 사용하세요.",
   "settings.prefs.dynamicTitle": "동적 창 제목",
@@ -515,6 +518,8 @@ export default {
   "app.loading": "앱 불러오는 중…",
   "app.scriptError": "앱 오류: {error}",
   "app.errorAtLine": "{line}번째 줄: {message}",
+  "app.notLoaded":
+    "{host}에서 불러올 수 없습니다. 페이지는 네트워크가 없고 정해진 호스트만 쓸 수 있습니다.",
   "app.errorTold": "크리처도 이 오류를 봅니다.",
   "app.dismiss": "닫기",
   "app.openLinkTitle": "앱의 링크를 열까요?",
@@ -528,7 +533,7 @@ export default {
   "chat.queued": "대기 중",
   "chat.waitingResult": "{name} 결과",
   "chat.waitingTrigger": "트리거",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "드라이브",
   "chat.selectTab": "탭 선택...",
   "chat.sendToChannel": "{channel} 채널로 보내기...",
   "chat.messagePlaceholder": "메시지 입력...",
@@ -1419,6 +1424,11 @@ export default {
   "software.build": "빌드 {id}",
   "software.status.current": "최신 버전입니다",
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
+  "software.status.reinstall": "새 버전 {version}은(는) 다시 설치해야 합니다",
+  "software.reinstall.how":
+    "더 새로운 Python이 필요한데 업데이트로는 설치되지 않습니다. 웹사이트에서 지금 KT 위에 다시 설치하세요. 세션, 설정, 패키지는 그대로 남습니다.",
+  "software.status.container":
+    "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
   "software.status.unmanaged":
     "KT가 이 설치를 스스로 업데이트하지 않습니다. 설치했던 방법으로 업데이트하세요. 예: pip install -U kohakuterrarium",
   "software.package.updates": "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",

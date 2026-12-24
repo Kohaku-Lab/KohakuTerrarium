@@ -1,0 +1,340 @@
+"""A creature asks its user with ``ask``: waiting or not, with a yes that lets calls run."""
+
+import asyncio
+import json
+import time
+from pathlib import Path
+
+import pytest
+
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.core.config.load import AgentConfig
+from kohakuterrarium.core.config.types import InputConfig, OutputConfig, ToolConfigItem
+from kohakuterrarium.modules.output.event import UIReply
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.questions import open_questions_in
+from kohakuterrarium.studio.sessions.live.run_classes import (
+    apply_run_classes,
+    read_killed_jobs,
+    read_run_classes,
+)
+from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.terrarium.service.direct import (
+    answer_question,
+    open_questions_of,
+    question_of,
+)
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+from tests.helpers.waiting import wait_until
+
+
+def _ask(**args: object) -> str:
+    lines = [
+        f"@@{key}={value if isinstance(value, str) else json.dumps(value)}"
+        for key, value in args.items()
+    ]
+    return "\n".join(["[/ask]", *lines, "[ask/]"])
+
+
+def _bash(command: str) -> str:
+    return f"[/bash]\n@@command={command}\n[bash/]"
+
+
+def _write(path: Path, text: str) -> str:
+    return f"[/write]\n@@path={path.as_posix()}\n{text}\n[write/]"
+
+
+@pytest.fixture(autouse=True)
+def _boot(monkeypatch):
+    """Restarts change the boot of this process."""
+    monkeypatch.setattr(run_state, "BOOT_ID", run_state.BOOT_ID)
+
+
+class _Talk:
+    """One creature of a server, and the user who looks at its questions."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+        self.sessions = folder / "sessions"
+        self.engine = Terrarium(served=True, session_dir=self.sessions)
+
+    async def begin(self, *script: str, plugins: list[dict] | None = None) -> None:
+        self.llm = ScriptedLLM(list(script))
+        config = AgentConfig(
+            name="ada",
+            model="scripted",
+            system_prompt="x",
+            agent_path=self.folder,
+            tools=[
+                ToolConfigItem(name=name, type="builtin")
+                # Two names of older configurations: one is ``ask`` now, one is gone.
+                for name in ("ask_user", "show_card", "write", "bash")
+            ],
+            plugins=plugins or [],
+            input=InputConfig(type="none"),
+            output=OutputConfig(type="none"),
+            tool_format="bracket",
+        )
+        self.ada = await self.engine.add_creature(
+            config, pwd=str(self.folder), llm=self.llm
+        )
+        self.path = self.store.path
+        run_state.set_lifecycle(self.store, live=True)
+
+    @property
+    def store(self) -> SessionStore:
+        return self.engine._session_stores[self.ada.graph_id]
+
+    async def restart(self, *script: str, path: str = "") -> dict:
+        """The server stops and comes back with the saved session, or that of ``path``."""
+        run_state.mark_shutdown(self.store)
+        await self.engine.shutdown()
+        run_state.BOOT_ID = run_state.new_node_boot()
+        self.path = path or self.path
+        classes, jobs = read_run_classes(self.path), read_killed_jobs(self.path)
+        self.engine = Terrarium(served=True, session_dir=self.sessions)
+        self.llm = ScriptedLLM(list(script))
+        await self.engine.adopt_session(self.path, llm=self.llm)
+        self.ada = self.engine.list_creatures()[0]
+        run_state.thaw(self.store)
+        run_state.set_lifecycle(self.store, live=True)
+        return await apply_run_classes(
+            self.engine, self.ada.graph_id, classes, nudge=True, jobs=jobs
+        )
+
+    def say(self, text: str) -> asyncio.Task:
+        return asyncio.create_task(self.ada.agent.inject_input(text, source="web"))
+
+    def heard(self) -> str:
+        return str(self.ada.agent.controller.conversation.to_messages())
+
+    def questions(self) -> list:
+        return open_questions_of(self.ada)
+
+    def open_events(self) -> list:
+        return self.ada.agent.output_router.widgets.questions.open_events()
+
+    def press(self, question_id: str, action: str, **values: object) -> str:
+        question = next(q for q in self.questions() if q.is_called(question_id))
+        reply = UIReply(question.id, action, values, timestamp=time.time())
+        submit = self.ada.agent.output_router.submit_reply_with_status
+        status = submit(reply)[1]
+        assert submit(reply)[1] == status, "a client that lost the answer asks again"
+        return status
+
+    async def asked(self, title: str):
+        def found():
+            return next((q for q in self.questions() if title in q.text), None)
+
+        return await wait_until(found, timeout=15, what=f"the question {title!r}")
+
+    async def hears(self, text: str) -> None:
+        await wait_until(
+            lambda: text in self.heard(), timeout=15, what=f"{text!r} in the chat"
+        )
+
+    async def rests(self) -> None:
+        await wait_until(
+            lambda: self.ada.turn_status()["state"] not in ("running", "waiting"),
+            timeout=15,
+            what="rest",
+        )
+
+
+async def test_a_question_is_answered_before_and_after_the_creature_went_on(tmp_path):
+    talk = _Talk(tmp_path)
+    await talk.begin(
+        _ask(title="Which jar?", options=["Glass", "Clay"], wait=True),
+        _ask(title="How big?", wait=True),
+        "Both answers are in.",
+    )
+    turn = talk.say("go")
+
+    # A choice may be typed by its number; anything else is an answer too.
+    await talk.asked("Which jar?")
+    assert talk.ada.turn_status()["state"] == "waiting"
+    answer_question(question_of(talk.ada), "2", user="user")
+    await talk.asked("How big?")
+    # Words typed in the chat answer the question that waits.
+    await talk.say("as big as a hand")
+    await turn
+    assert 'picked "Clay"' in talk.heard() and "as big as a hand" in talk.heard()
+    assert talk.questions() == []
+
+    # Without waiting the turn ends, and the answer is a message of its own.
+    talk.llm.script += ScriptedLLM(
+        [
+            _ask(title="Fern or moss?", options=["Fern", "Moss"]),
+            "I go on.",
+            "Moss it is.",
+        ]
+    ).script
+    await talk.say("next")
+    question = await talk.asked("Fern or moss?")
+    assert question_of(talk.ada) is None
+    assert talk.ada.turn_status()["questions"][0]["text"] == "Fern or moss?"
+    assert talk.press(question.id, "submit", selected="2") == "accepted"
+    await talk.hears("Moss it is.")
+    assert 'Fern or moss?"] picked "Moss"' in talk.heard()
+
+    # What it says it ran stands beside how that ended, the newest run of each.
+    await talk.rests()
+    ran = ["git --version   # fine", "exit 3", "pytest -q"]
+    talk.llm.script += ScriptedLLM(
+        [
+            _bash("git --version") + "\n" + _bash("exit 3"),
+            _ask(title="Good enough?", ran=ran),
+            "Handed in.",
+        ]
+    ).script
+    await talk.say("prove it")
+    spec = next(e for e in talk.open_events() if e.payload["title"] == "Good enough?")
+    assert spec.payload["ran_worked"] == [True, False, None]
+    await talk.engine.shutdown()
+
+
+async def test_a_question_outlives_the_server_and_takes_a_late_answer(
+    tmp_path,
+):
+    talk = _Talk(tmp_path)
+    await talk.begin(_ask(title="Paint it?", wait=True), "unused")
+    turn = talk.say("go")
+    question = await talk.asked("Paint it?")
+    back = await talk.restart("I paint it green.")
+    turn.cancel()
+
+    # It stood still for the answer, so nothing goes on, and nothing is asked twice.
+    assert back["interrupted"] == [] and back["killed"] == {}
+    assert read_run_classes(talk.path) == {"ada": "idle"}
+
+    assert [one.id for one in talk.questions()] == [question.id]
+    # Nobody waits any more, and lists of sessions know it from the file alone.
+    assert question_of(talk.ada) is None
+    answer_question(talk.questions()[0], "yes, green", user="user")
+    await talk.hears("I paint it green.")
+    assert 'Paint it?"' in talk.heard() and "yes, green" in talk.heard()
+    await talk.rests()
+
+    talk.llm.script += ScriptedLLM([_ask(title="Then sell it?"), "Later."]).script
+    await talk.say("and then?")
+    await talk.asked("Then sell it?")
+    await talk.rests()
+    await talk.engine.shutdown()
+    listed = open_questions_in(read_session_meta(talk.path))
+    assert [(one["creature"], one["text"]) for one in listed] == [
+        ("ada", "Then sell it?")
+    ]
+
+    # A fork can answer it too, but lists of sessions show it once.
+    source = SessionStore(talk.path)
+    last = max(event["event_id"] for event in source.get_events("ada"))
+    path = str(tmp_path / "sessions" / f"fork{Path(talk.path).suffix}")
+    source.fork(path, at_event_id=last).close()
+    source.close()
+    assert open_questions_in(read_session_meta(path)) == []
+    talk.engine = Terrarium(served=True, session_dir=talk.sessions)
+    await talk.engine.adopt_session(talk.path, llm=ScriptedLLM(["unused"]))
+    talk.ada = talk.engine.list_creatures()[0]
+    await talk.restart(_ask(title="Who wants it?"), "Asked.", path=path)
+    desk = talk.ada.agent.output_router.widgets.questions
+    assert [e.payload.get("inherited") for e in desk.open_events()] == [True]
+    assert talk.questions() == []
+    await talk.say("and now?")
+    await talk.asked("Who wants it?")
+    assert [one["text"] for one in talk.ada.turn_status()["questions"]] == [
+        "Who wants it?"
+    ]
+    await talk.engine.shutdown()
+
+
+async def test_only_a_pressed_yes_lets_the_listed_calls_run_once(tmp_path):
+    talk = _Talk(tmp_path)
+    here, elsewhere = tmp_path / "a.txt", tmp_path / "b.txt"
+    listed = {"path": here.as_posix(), "content": "one"}
+    entry = f"write {json.dumps(listed)}"
+    call = f"[/write]\n@@path={here.as_posix()}\none\n[write/]"
+    await talk.begin(
+        _ask(title="Put it in?", then=[entry]),
+        "Handed in.",
+        # Another version takes the place of the first.
+        "second",
+        plugins=[{"name": "permgate", "options": {"gated_tools": ["write"]}}],
+    )
+    await talk.say("go")
+    first = await talk.asked("Put it in?")
+    await talk.rests()
+    talk.llm.script[2:] = ScriptedLLM(
+        [
+            _ask(id=first.id.split("-")[0], title="Put it in now?", then=[entry]),
+            "New version.",
+            call,
+            call,
+            _write(elsewhere, "two"),
+            "done",
+        ]
+    ).script
+    # Remarks bring another version of the question they answer.
+    remark = {"place": "a.txt:1", "text": "say two"}
+    assert talk.press(first.id, "submit", remarks=[remark]) == "accepted"
+    second = await talk.asked("Put it in now?")
+    assert "1. a.txt:1: say two" in talk.heard()
+    assert [one.id for one in talk.questions()] == [second.id]
+    assert second.id == f"{first.id.split('-')[0]}-2"
+    await talk.rests()
+
+    assert talk.press(second.id, "yes") == "accepted"
+    # The same call again, and another one, are asked about as always.
+    for path in (here, elsewhere):
+        await wait_until(lambda: question_of(talk.ada), timeout=15, what="an approval")
+        approval = question_of(talk.ada)
+        assert approval.is_approval and path.name in approval.detail + approval.text
+        if path is here:
+            assert here.read_text() == "one"
+        here.unlink(missing_ok=True)
+        talk.press(approval.id, "deny")
+        await wait_until(
+            lambda: (now := question_of(talk.ada)) is None or now.id != approval.id
+        )
+    await talk.hears("done")
+    assert not here.exists() and not elsewhere.exists()
+    await talk.engine.shutdown()
+
+
+async def test_an_answer_in_the_chat_closes_the_question(tmp_path):
+    talk = _Talk(tmp_path)
+    await talk.begin(_ask(title="Ship it?"), "Handed in.", "unused")
+    await talk.say("go")
+    question = await talk.asked("Ship it?")
+    await talk.rests()
+    name = question.id.split("-")[0]
+    talk.llm.script[2:] = ScriptedLLM([_ask(id=name, close="ship it"), "Fine."]).script
+    await talk.say("OK")
+    await talk.hears("Fine.")
+    assert f"Your question {name}" in str(talk.llm.call_log[2])
+    assert talk.questions() == []
+    await talk.rests()
+
+    # A bare no starts no turn; the creature reads it with the next message.
+    talk.llm.script[4:] = ScriptedLLM(
+        [_ask(title="Print it?"), "Asked.", "I see.", _ask(title="Bind it?"), "Asked."]
+    ).script
+    await talk.say("go on")
+    question = await talk.asked("Print it?")
+    await talk.rests()
+    assert talk.press(question.id, "no") == "accepted"
+    await asyncio.sleep(0)
+    assert talk.ada.turn_status()["state"] not in ("running", "waiting")
+    await talk.say("what now?")
+    assert "no, or not now" in str(talk.llm.call_log[-1])
+
+    # A branch without the question does not ask it.
+    await talk.say("the binding")
+    await talk.asked("Bind it?")
+    await talk.rests()
+    talk.llm.script.append(ScriptedLLM(["Never mind."]).script[0])
+    await talk.ada.agent.regenerate_last_response()
+    await talk.hears("Never mind.")
+    assert talk.questions() == []
+    await talk.engine.shutdown()

@@ -18,7 +18,7 @@
         <button class="h-6 px-2 rounded kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200 disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.revertFile(editor.activeFilePath)">{{ t("ws.revert") }}</button>
         <button class="h-6 px-2.5 rounded kt-text-body bg-iolite text-white disabled:opacity-40 shrink-0" :disabled="!editor.activeFile.dirty" @click="editor.saveFile(editor.activeFilePath)">{{ t("ws.save") }}</button>
       </template>
-      <span v-else-if="currentDiff" class="kt-text-caption text-warm-400 font-mono truncate max-w-72" :title="currentDiff.path">{{ currentDiff.path }}</span>
+      <PathText v-else-if="currentDiff" class="kt-text-caption text-warm-400 font-mono max-w-72" :path="currentDiff.path" />
       <TextSizeButton v-if="currentDiff || (!activeExtra && editor.activeFile)" place="fileText" class="w-7 h-7 rounded-md kt-text-body text-warm-500 hover:text-warm-800 dark:hover:text-warm-200" />
     </div>
 
@@ -58,6 +58,7 @@
 import { ElMessageBox } from "element-plus"
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
+import PathText from "@/design/PathText.vue"
 import { wheelAlong } from "@/design/dom/wheelAlong"
 import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace } from "@/features/canvas/pointing/fileReference"

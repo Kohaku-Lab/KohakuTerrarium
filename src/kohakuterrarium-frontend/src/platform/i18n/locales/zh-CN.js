@@ -101,7 +101,7 @@ export default {
   "sessions.loading": "正在加载会话...",
   "sessions.failedTitle": "加载会话失败",
   "sessions.noSaved": "没有已保存的会话",
-  "sessions.noSavedHint": "实例运行时会自动保存会话。",
+  "sessions.noSavedHint": "KT 会自动保存每个会话。用“新会话”开始一个。",
   "sessions.searchPlaceholder": "按名称、设置、生物、预览内容搜索会话...",
   "sessions.noMatch": '找不到符合 "{query}" 的会话',
   "sessions.agentCount": ({ count }) => `${count} 个生物`,
@@ -255,6 +255,11 @@ export default {
   "software.build": "构建 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.reinstall": "新版本 {version} 需要重新安装",
+  "software.reinstall.how":
+    "它需要更新的 Python，而更新无法带来 Python。请从网站直接安装在现有的 KT 上面；会话、设置和包都会保留。",
+  "software.status.container":
+    "KT 在容器里运行。更新时请获取新的镜像，再用原来的卷重新创建容器，数据就在这个卷里。",
   "software.status.unmanaged":
     "KT 不会自己更新这个安装。请用当初安装的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安装的，也由它更新：",
@@ -302,12 +307,15 @@ export default {
   "settings.prefs.notificationPermission.granted": "已允许",
   "settings.prefs.notificationPermission.denied": "已阻止",
   "settings.prefs.notificationPermission.unsupported": "不可用",
+  "settings.prefs.notificationPermission.homescreen": "需添加到主屏幕",
   "settings.prefs.notificationPermission.desktop": "桌面应用",
   "settings.prefs.notificationPermissionHint.default": "浏览器需要你的明确许可才能发送系统通知。",
   "settings.prefs.notificationPermissionHint.granted": "浏览器已允许系统通知。",
   "settings.prefs.notificationPermissionHint.denied":
     "通知已被阻止，请在浏览器的网站设置中重新允许。",
   "settings.prefs.notificationPermissionHint.unsupported": "当前环境不支持系统通知。",
+  "settings.prefs.notificationPermissionHint.homescreen":
+    "iPhone 和 iPad 的 Safari 只允许主屏幕上的网页发送通知：点“共享”，选“添加到主屏幕”，再从那里打开 KT。",
   "settings.prefs.notificationPermissionHint.desktop":
     "kt app 内不支持浏览器系统通知，请使用下方的桌面窗口提醒。",
   "settings.prefs.dynamicTitle": "动态窗口标题",
@@ -597,6 +605,7 @@ export default {
   "app.loading": "正在载入应用…",
   "app.scriptError": "应用出错：{error}",
   "app.errorAtLine": "第 {line} 行：{message}",
+  "app.notLoaded": "无法从 {host} 加载：页面没有网络，只能用已知的主机。",
   "app.errorTold": "生物也会看到这个错误。",
   "app.dismiss": "关闭",
   "app.openLinkTitle": "打开应用中的链接？",
@@ -610,7 +619,7 @@ export default {
   "chat.queued": "排队中",
   "chat.waitingResult": "{name} 的结果",
   "chat.waitingTrigger": "触发器",
-  "chat.waitingDrive": "Drive",
+  "chat.waitingDrive": "驱力",
   "chat.queueSendNow": "立即发送（中断当前回复）",
   "chat.pendingBanner": ({ count }) =>
     count === 1 ? "有 1 个待处理请求等待回复" : `有 ${count} 个待处理请求等待回复`,

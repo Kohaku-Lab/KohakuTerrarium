@@ -1,5 +1,7 @@
 /** The timeline of a Symbiont: pages put together, and what each entry is on the screen. */
 
+import { changeKey } from "@/features/symbionts/model/changeWords"
+
 /**
  * `known` (oldest first) with the newest page (newest first) added. When the page does
  * not reach back to what is known, only the page is left and `kept` is false.
@@ -37,16 +39,24 @@ const DEEDS = {
   set: "i-carbon-settings-adjust",
   point: "i-carbon-cursor-1",
 }
+const CHANGES = {
+  interrupt: "i-carbon-stop",
+  stop: "i-carbon-stop",
+  end: "i-carbon-stop",
+  model: "i-carbon-machine-learning-model",
+  switch: "i-carbon-settings-adjust",
+}
 
 /**
  * `{side, icon, label, who, text, session, title, page}`. `side` is `user` and `told` for words
- * between the user and it, `line` for everything it did or heard. `label` is a key of
- * `symbionts.*`, given `who`; `text` are words as they were written; `page` is the place of
+ * between the user and it, an answer of the user among them, `line` for everything it did or heard. `label` is a key of
+ * `symbionts.*`, given the entry and `who`; `text` are words as they were written; `page` is the place of
  * a setting it changed.
  */
 export function shown(entry) {
   const choices = (entry.choices || []).join(" | ")
   const text = [entry.text, choices].filter(Boolean).join("\n")
+  if (entry.kind === "answered") return { side: "user", text: entry.text }
   if (entry.kind === "user" || entry.kind === "told") return { side: entry.kind, text }
   // Words it wrote are addressed `SESSION/CREATURE` in one piece.
   const [session, ...inside] = (entry.session || "").split("/")
@@ -55,7 +65,12 @@ export function shown(entry) {
   if (entry.kind !== "did") {
     return { ...base, icon: ICONS[entry.kind] || "i-carbon-dot-mark", label: `news.${entry.kind}` }
   }
-  if (!(entry.do in DEEDS)) return { ...base, icon: "i-carbon-edit", label: "did.changed" }
+  if (!(entry.do in DEEDS)) {
+    const icon = CHANGES[entry.do] || "i-carbon-edit"
+    const label = changeKey(entry)
+    // Without words of its own it is told as the server wrote it down.
+    return label ? { ...base, icon, label, text: "" } : { ...base, icon, label: "did.changed" }
+  }
   // The title of a started session stands on its link.
   const words = entry.do === "started" || entry.do === "continued" ? "" : text
   const page = entry.do === "set" ? entry.page : ""

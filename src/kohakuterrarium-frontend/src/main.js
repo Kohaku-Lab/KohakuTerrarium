@@ -41,6 +41,8 @@ import { loadLaterIcons } from "@/platform/pageVersion/laterIcons"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
 import { watchPageVersion } from "@/platform/pageVersion/pageVersion"
 import { watchTyping } from "@/platform/pageVersion/unsavedWork"
+import { installInputMethodGuard } from "@/platform/keyboard/inputMethod"
+import { installPlainFields } from "@/platform/keyboard/plainFields"
 import { popoutScopeFromSearch } from "@/features/shell/popout/popout"
 import { returnPopoutWindow } from "@/platform/desktop/hostBridge"
 import { ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
@@ -109,6 +111,8 @@ async function bootstrap() {
     useLocaleStore().init()
     installExternalLinkGuard()
   }
+  installInputMethodGuard()
+  installPlainFields()
   installPictureMenu()
   installDefaultContextMenuGuard()
   installCutWords()

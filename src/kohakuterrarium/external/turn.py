@@ -170,6 +170,7 @@ class ExternalTurnMixin:
         if any(env.withdrawn for env in getattr(self, "_active_event_run", None) or []):
             self._interrupt_active_turn()
         self.host._begin_turn()
+        self.executor.begin_answer()
         failure = ""
         turn_task = asyncio.create_task(self._drive_external_turn(inputs))
         self._processing_task = turn_task
@@ -207,7 +208,7 @@ class ExternalTurnMixin:
         await self._finalize_processing(
             primary,
             controller,
-            list(self._last_turn_text),
+            self.host.turn_text,
             failure=failure or self.host.turn_error,
         )
 

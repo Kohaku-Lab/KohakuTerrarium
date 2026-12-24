@@ -36,6 +36,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "패키지가 쓰는 라이브러리",
         "Bibliotheken der Pakete",
     ),
+    "libraries of KT": (
+        "KT 的函式庫",
+        "KT 的库",
+        "KT のライブラリ",
+        "KT의 라이브러리",
+        "Bibliotheken von KT",
+    ),
     "compiled packages": (
         "編譯過的函式庫",
         "编译过的库",
@@ -309,6 +316,14 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT {version}은(는) 전용 설치 프로그램으로 설치되지 않아 스스로 업데이트하지 않습니다.",
         "KT {version} wurde nicht mit dem eigenen Installer installiert und aktualisiert sich deshalb nicht selbst.",
     ),
+    "KT runs in a container here. To update it, get the new image and make "
+    "the container again with the same volume, which holds the data.": (
+        "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
+        "KT 在容器里运行。更新时请获取新的镜像，再用原来的卷重新创建容器，数据就在这个卷里。",
+        "KT はコンテナの中で動いています。更新するには新しいイメージを取得し、データが入っている同じボリュームでコンテナを作り直してください。",
+        "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
+        "KT läuft hier in einem Container. Zum Aktualisieren hole das neue Image und lege den Container mit demselben Volume neu an, in dem die Daten liegen.",
+    ),
     "Update it the way you installed it:": (
         "請用當初安裝的方式更新：",
         "请用当初安装的方式更新：",
@@ -337,6 +352,13 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT が複数入っています。ターミナルで動くのは一番上のものです:",
         "KT가 둘 이상 설치되어 있습니다. 터미널은 첫 번째 것을 실행합니다:",
         "Mehr als ein KT ist installiert. Ein Terminal startet das erste davon:",
+    ),
+    "no longer starts: the Python it was made for is gone": (
+        "已經無法啟動：它所用的 Python 不在了",
+        "已经无法启动：它所用的 Python 不在了",
+        "もう起動しません: 使っていた Python がなくなっています",
+        "더 이상 시작되지 않음: 사용하던 Python이 없어짐",
+        "startet nicht mehr: das Python, für das es gemacht wurde, ist weg",
     ),
     "remove it with": (
         "移除方式",

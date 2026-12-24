@@ -14,7 +14,9 @@ import yaml
 from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.atomic import open_to_read
+from kohakuterrarium.utils.file.computer import why_unreadable
 from kohakuterrarium.utils.file.private import restrict_to_owner
+from kohakuterrarium.utils.moved import follow
 
 
 def mcp_config_path() -> Path:
@@ -31,7 +33,10 @@ def load_global_mcp_servers() -> list[dict[str, Any]]:
 
 
 def read_global_mcp_servers() -> list[dict[str, Any]]:
-    """The global registry; raises ``ConfigError`` for a file that cannot be read."""
+    """The global registry; raises ``ConfigError`` for a file that cannot be read.
+
+    Folders and programs in it are where they are now, also after KT was moved.
+    """
     path = mcp_config_path()
     if not path.exists():
         return []
@@ -42,9 +47,7 @@ def read_global_mcp_servers() -> list[dict[str, Any]]:
     except FileNotFoundError:
         return []
     except (OSError, yaml.YAMLError, ValueError) as exc:
-        raise ConfigError(
-            f"Cannot read {path.name}. Check the YAML and file permissions."
-        ) from exc
+        raise ConfigError(why_unreadable(path, exc)) from exc
     if data is not None and not isinstance(data, list):
         raise ConfigError(f"Cannot read {path.name}: it is not a list of servers.")
-    return data or []
+    return follow(data or [])

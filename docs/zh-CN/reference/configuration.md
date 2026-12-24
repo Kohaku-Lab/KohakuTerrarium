@@ -475,7 +475,7 @@ subagents:
 
 模板变量 (两种格式都有)：`source`、`target`、`content`、`turn_index`、`source_event_type`、`with_content`。
 
-来源的回合失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
+来源的回合失败、被插件停止或被中断时，不论用哪个模板，结果后面都会接一行说明，例如 `[Note: the sender did not finish this turn. It was interrupted.]`。正常结束的回合没有这行，除非它一句话也没说就结束了：那时这行会说明这一点。接成一圈的生物不会一直互相唤醒：因为自己通报过的失败而再次失败的生物，不会再通知别人。
 
 简写：裸字符串等同于 `{to: <str>, with_content: true}`：
 
@@ -674,6 +674,20 @@ spawn:
 [Serving](../guides/serving.md#让生物在自己的进程里运行)。
 
 ---
+
+## 位置与搬走的文件夹 (`places.json`)
+
+`~/.kohakuterrarium/places.json` 列出这个 KT 待过的地方：它自己的文件夹、用户的主目录和会话文件夹。KT 在新的地方启动时写下它，并靠它找到存下来的路径。`moved` 是用 [`kt config moved`](cli.md#kt-config-moved) 告诉它的文件夹：
+
+```json
+{
+  "places": [
+    {"home": "C:\\Users\\ann\\.kohakuterrarium", "user": "C:\\Users\\ann", "sessions": "C:\\Users\\ann\\.kohakuterrarium\\sessions"},
+    {"home": "/home/bob/.kohakuterrarium", "user": "/home/bob", "sessions": "/home/bob/.kohakuterrarium/sessions"}
+  ],
+  "moved": {"D:\\work\\shop": "/home/bob/code/shop"}
+}
+```
 
 ## 日志文件 (`logs.json`)
 
@@ -1217,6 +1231,7 @@ python_dependencies:
 | `io` | list | `[{name, module, class}]`：提供的输入／输出模块，以包名称解析。 |
 | `triggers` | list | `[{name, module, class}]`：提供的触发器类。 |
 | `chat_apps` | list | `[{name, title?, module, class}]`：用来联系 Gems 的[聊天应用](../guides/custom-modules.md#聊天应用)。 |
+| `stickers` | list | `[{name, path}]`：[贴纸包](../guides/stickers.md#自己的贴纸包)，各是有 `stickers.json` 的文件夹。 |
 | `llm_backends` | list | 加入一种 `backend_type` 的 [LLM 后端](../guides/packages.md#自定义-llm-后端llm_backends)。 |
 | `ui` | dict | 网页界面的部分。见 [UI 扩展](../guides/ui-extensions.md)。 |
 | `skills` | list | `[{name, path, description?}]`：提供的 skill。 |

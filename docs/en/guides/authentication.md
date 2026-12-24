@@ -22,13 +22,16 @@ single-user open-host behaviour.
 |---|---|---|
 | Set or replace the host token | **Admin** → **Security** | `kt admin set-host-token`, `kt admin rotate-host-token` |
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
-| Switch accounts on | | `multi_user` in `config.toml` |
+| Switch accounts on or off | **Settings** → **Account** | `multi_user` in `config.toml`, `KT_AUTH_MULTI_USER` |
 | Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
 | Set a new password for somebody who forgot theirs | | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
 **Admin** is there for administrators when accounts are on. ktui sets none of this.
+
+What the page changes holds at once. A change in `config.toml` or of a `KT_AUTH_*` variable holds from
+the next start of the server.
 
 ## The four layers
 
@@ -205,9 +208,11 @@ the token changes.
 **Loopback bypass.**  Requests from ``127.0.0.1`` / ``::1`` skip L2
 by default (``loopback_bypass = true``).  This keeps the desktop app
 friction-free: your app doesn't need to know the token to talk to
-its own bundled host.  It holds for a website open in a browser on
-that computer as well; Settings → Check says so.  Disable for production deployments behind a
-reverse proxy:
+its own bundled host.  "This computer is never asked" includes every page
+open in a browser on it, those of other websites too; Settings → Check says so.
+The switch is ``loopback_bypass`` in ``<config_dir>/config.toml`` (or
+``KT_AUTH_LOOPBACK_BYPASS=0``).  Set it to ``false`` to have this computer asked
+as well, and always for a production deployment behind a reverse proxy:
 
 ```toml
 [auth]
@@ -286,6 +291,13 @@ updates) are shown only to those who may change them.
   generates a long-lived API token (shown ONCE at creation).  Clients
   present it as ``Authorization: Bearer <token>``.
 
+**Wrong passwords.**  Five wrong passwords in a row for a name are free. After that
+each further try for that name waits 5 seconds longer than the one before, at most a
+minute, and the page counts the seconds down. Nothing is locked: after the wait the right
+password goes in at once and the count starts anew. A try during the wait is answered with
+429 and ``Retry-After``. KT keeps the count in memory only. People who are logged in
+are not affected.
+
 **Per-user data layout:**
 
 ```
@@ -305,7 +317,8 @@ updates) are shown only to those who may change them.
 ```
 
 LLM keys, profiles, and MCP servers are **shared** (admin manages
-them once).  Sessions and UI prefs are **per-user**.
+them once).  Other accounts see which MCP servers there are, without their
+arguments, environment and headers.  Sessions and UI prefs are **per-user**.
 
 **Work folder.** Every account has a folder of its own, ``users/<user_id>/work``,
 made on first use. New sessions on this server start there unless another folder
@@ -324,17 +337,18 @@ that the file belongs to the package.
 
 **Session names.** A session name in a request means the user's own session.
 Operators can also open sessions of the shared session folder by name, after
-their own; users of a lab host can too.
-The list of saved sessions shows operators all of these. A user of a lab host
-sees only the shared sessions they started, although a session's name still
-opens it. A merged session is listed for everyone who started a part of it.
+their own. The list of saved sessions shows operators all of these. A user of a lab
+host sees and opens the shared sessions they started, and no session another account
+started. An older session that names no account opens by its full name. A merged
+session belongs to everyone who started a part of it.
 New sessions of a user are saved in the user's own folder in every mode.
 
 **Workers of an account.** On a host that takes workers
 (Settings → **Machines**, or ``kt serve start --mode lab-host``), a worker belongs to one account, and only
 that account sees it, its creatures and its sessions. The token the worker shows
 decides: the main one (``--lab-token``) belongs to the first active
-administrator. An administrator makes the token of another account with
+administrator. An administrator copies the command for the machine of another account
+under **Name and start…** in Settings → **Machines**, or makes its token with
 ``POST /api/lab/pairing-tokens/rotate?account=<user_id>``; it is kept in
 ``users/<user_id>/worker-token``. A new token does not disconnect workers that
 are connected. ``?account=<user_id>`` also works on ``GET /api/lab/status`` and
@@ -399,9 +413,29 @@ While an account is not active, nobody can sign in to it and its creatures do no
 run. Everything saved stays, and the sessions that ran come back when it is active
 again.
 
+## Switching accounts on in the page
+
+**Settings** → **Account** → **Several people use this KT** asks for a name and a password and makes the
+first administrator. From then on everybody who opens KT logs in (`multi_user = "required"`). What runs
+stops for a moment and goes on by itself, connected machines join again, and no restart is needed. The
+administrator then makes the other accounts under **Admin** → **Users**, or invites people, and chooses there
+what each account may do. For the machine of another account, Settings → **Machines** gives an administrator
+the command with the pass code of that account.
+
+**Turn accounts off** in the same place takes the login away again: whoever opens KT sees and changes
+everything. What was there before the accounts is there again. Sessions made with an account stay saved in
+`users/<user_id>/sessions` and show again once accounts are on.
+
+When there were accounts before, what is there now goes to the oldest administrator. Log in with an
+administrator's name and password, or take a new name for one more administrator.
+
+Whoever may change the server sees this: everybody while there are neither accounts nor an admin token,
+else administrators and holders of the admin token. When KT was started with `KT_AUTH_MULTI_USER`, that
+decides, and the page only says so.
+
 ## Bootstrap recipe
 
-For a fresh family server:
+For a fresh family server from the command line:
 
 ```bash
 # 1. Generate auth secrets.

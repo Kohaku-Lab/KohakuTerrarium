@@ -7,7 +7,7 @@ import asyncio
 from contextlib import suppress
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import Depends, Header, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.json_response import json_response
@@ -15,6 +15,7 @@ from kohakuterrarium.api.routes.sessions_v2._helpers import (
     place_to_read,
     resolve_creature_id,
 )
+from kohakuterrarium.api.routing import Router
 from kohakuterrarium.api.schemas import (
     AgentChat,
     BranchMutationResponse,
@@ -39,7 +40,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-router = APIRouter()
+router = Router()
 
 
 async def require_chat_workspace(service, creature_id: str) -> None:

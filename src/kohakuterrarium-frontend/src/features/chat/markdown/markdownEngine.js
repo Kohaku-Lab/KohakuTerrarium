@@ -10,8 +10,10 @@ import markdownItCjkFriendly from "markdown-it-cjk-friendly"
 import { applyExternalLinkRule } from "../../../platform/links/externalLinks.js"
 import { highlightCode } from "./codeHighlight.js"
 import { applyFileLinkRule } from "./fileLinks.js"
+import { applyLongCellRule } from "./longCells.js"
 import { applyMentionRule } from "./mentions.js"
 import { cachedMermaid, mermaidFailure, pageTheme } from "./mermaidRender.js"
+import { applyStickerRule } from "./stickers.js"
 import { applySymbolRule } from "./symbols.js"
 import { applyTaskListRule } from "./taskList.js"
 
@@ -25,7 +27,7 @@ const engines = []
 /**
  * The instance for texts with these properties: `breaks` keeps single newlines,
  * `pinnable` gives code blocks "Open in canvas", `origin` is the server that links
- * belong to, `openFile`, `mentions` and `symbols` are what the host provides (or
+ * belong to, `openFile`, `mentions`, `symbols` and `stickers` are what the host provides (or
  * null), `label(key)` gives the words on a code block.
  */
 export function markdownEngine(wants) {
@@ -79,7 +81,7 @@ function fenceHasEndMarker(state, startLine, endLine) {
   }
 }
 
-function create({ breaks, pinnable, origin, openFile, mentions, symbols, label }) {
+function create({ breaks, pinnable, origin, openFile, mentions, symbols, stickers, label }) {
   const md = new MarkdownIt({
     html: false,
     linkify: true,
@@ -161,6 +163,7 @@ function create({ breaks, pinnable, origin, openFile, mentions, symbols, label }
   // CommonMark flanking rules leave unrendered.
   md.use(markdownItCjkFriendly)
   applyTaskListRule(md)
+  applyLongCellRule(md)
 
   if (typeof katexPlugin === "function") {
     md.use(katexPlugin)
@@ -171,5 +174,6 @@ function create({ breaks, pinnable, origin, openFile, mentions, symbols, label }
   if (openFile) applyFileLinkRule(md)
   if (mentions) applyMentionRule(md, mentions)
   if (symbols) applySymbolRule(md, symbols)
+  if (stickers) applyStickerRule(md, stickers)
   return md
 }

@@ -1,5 +1,6 @@
 /** What the page reads from the rows of a channel (see `chat/store/channelRow.js`). */
 
+import { rowText } from "@/features/chat/message/answers"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { splitMarkup } from "@/features/chat/widgets/ktui/markup"
 import { dateLanguage, dateText } from "@/platform/time/dateText"
@@ -135,7 +136,8 @@ const withoutTable = (text) =>
     ? text.replace(/\|(?:\s*:?-+:?\s*(?:\||$))+/gm, "|").replace(/(?:\s*\|)+\s*/g, "  ")
     : text
 
-const plain = (text) =>
+/** `text` on one line, without the marks of Markdown. */
+export const plain = (text) =>
   withoutTable(text)
     .replace(/!?\[([^\]]*)\]\([^)\s]*\)/g, "$1")
     .replace(/(^|\s)(?:[-*] \[[ xX]\]|#{1,6})(?=\s)/g, "$1")
@@ -159,6 +161,17 @@ const hasText = (row) =>
 export function answerTo(rows, id) {
   const asked = rows.findIndex((row) => row.role === "trigger" && row.messageId === id)
   return (asked >= 0 && rows.slice(asked).find(hasText)) || null
+}
+
+const squeezed = (text) => plain(text).replace(/\s+/g, "")
+const PROBE_CHARS = 40
+
+/** Where turn `turn` says `text`, else where that turn begins, or null. `rows` are a creature's own chat. */
+export function saidAt(rows, { turn, text }) {
+  const ofTurn = rows.filter((row) => row.turnIndex === turn)
+  const probe = squeezed(text).slice(0, PROBE_CHARS)
+  const says = (row) => squeezed(rowText(row) || textOf(row)).includes(probe)
+  return (probe && ofTurn.find(says)) || ofTurn[0] || null
 }
 
 /** The row of `rows` with message id `id`, or null. */

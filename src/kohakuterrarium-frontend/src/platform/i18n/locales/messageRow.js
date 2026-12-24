@@ -6,6 +6,14 @@ export default {
     "chat.noModel.ask":
       "Ask whoever runs this KT to connect one, then send the message again. The conversation is kept.",
     "chat.noModel.open": "Connect a model",
+    "chat.noModel.package.title": "{machine} lacks {package}",
+    "chat.noModel.package.text":
+      "The model of this creature needs it. Install it, then send the message again. The conversation is kept.",
+    "chat.noModel.package.ask":
+      "The model of this creature needs it. Ask whoever runs this KT to install it there, then send the message again.",
+    "chat.noModel.package.install": "Install on {machine}",
+    "chat.noModel.package.running": "Installing…",
+    "chat.noModel.package.done": "Installed. Send the message again.",
     "chat.row.inboundFrom": "Inbound from {name}",
     "chat.row.inboundCount": ({ count }) => `${count} message${count === 1 ? "" : "s"}`,
     "chat.row.you": "You",
@@ -74,7 +82,13 @@ export default {
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the creature goes on without ${count === 1 ? "it" : "them"}.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the sub-agent ${agent} goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
+      `${service} refused ${count === 1 ? "a picture" : `${count} pictures`}, so the side question goes on without ${count === 1 ? "it" : "them"}.`,
+    "chat.fileNote.folderGone":
+      "The working folder {folder} is not there. What this creature does with files or commands fails until it is back or another is chosen.",
     "chat.fileNote.mcpMissing": "This creature works without the MCP server “{server}”.",
+    "chat.fileNote.pluginFailed":
+      "The plugin “{plugin}” failed in {hook}, so it did nothing there.",
     "chat.row.notCompacted": "Not compacted",
     "chat.fileNote.unreadable": "Part of this session could not be read:",
     "chat.fileNote.entries": ({ count }) =>
@@ -112,6 +126,13 @@ export default {
     "chat.noModel.text": "接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.ask": "請管理這個 KT 的人接上一個，再把訊息送一次。對話都還在。",
     "chat.noModel.open": "連接模型",
+    "chat.noModel.package.title": "{machine} 還沒有 {package}",
+    "chat.noModel.package.text": "這隻生物的模型需要它。裝好後再把訊息送一次，對話都還在。",
+    "chat.noModel.package.ask":
+      "這隻生物的模型需要它。請管理這個 KT 的人裝到那台機器，再把訊息送一次。",
+    "chat.noModel.package.install": "安裝到 {machine}",
+    "chat.noModel.package.running": "安裝中…",
+    "chat.noModel.package.done": "裝好了，把訊息再送一次吧。",
     "chat.row.inboundFrom": "來自 {name}",
     "chat.row.inboundCount": "{count} 則訊息",
     "chat.row.you": "你",
@@ -176,7 +197,12 @@ export default {
     "chat.fileNote.pictureLeftOut": "{service} 拒絕了 {count} 張圖片，所以生物略過繼續做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒絕了 {count} 張圖片，所以子代理 {agent} 略過繼續做下去。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} 拒絕了 {count} 張圖片，所以「順便問一下」略過繼續做下去。",
+    "chat.fileNote.folderGone":
+      "工作資料夾 {folder} 不在了。在它回來或換一個之前，這個生物的檔案操作和指令都會失敗。",
     "chat.fileNote.mcpMissing": "這個生物現在沒有 MCP 伺服器「{server}」可用。",
+    "chat.fileNote.pluginFailed": "外掛「{plugin}」在 {hook} 出錯，所以沒有起作用。",
     "chat.row.notCompacted": "沒有壓縮",
     "chat.fileNote.unreadable": "這個工作階段有一部分無法讀取：",
     "chat.fileNote.entries": "{count} 筆歷史紀錄",
@@ -211,6 +237,13 @@ export default {
     "chat.noModel.text": "接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.ask": "请管理这个 KT 的人接上一个，再把消息发一次。对话都还在。",
     "chat.noModel.open": "连接模型",
+    "chat.noModel.package.title": "{machine} 还没有 {package}",
+    "chat.noModel.package.text": "这只生物的模型需要它。装好后再把消息发一次，对话都还在。",
+    "chat.noModel.package.ask":
+      "这只生物的模型需要它。请管理这个 KT 的人装到那台机器，再把消息发一次。",
+    "chat.noModel.package.install": "安装到 {machine}",
+    "chat.noModel.package.running": "安装中…",
+    "chat.noModel.package.done": "装好了，把消息再发一次吧。",
     "chat.row.inboundFrom": "来自 {name}",
     "chat.row.inboundCount": "{count} 条消息",
     "chat.row.you": "你",
@@ -274,7 +307,12 @@ export default {
     "chat.fileNote.pictureLeftOut": "{service} 拒绝了 {count} 张图片，所以生物跳过继续做下去。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} 拒绝了 {count} 张图片，所以子代理 {agent} 跳过继续做下去。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} 拒绝了 {count} 张图片，所以“顺便问一下”跳过继续做下去。",
+    "chat.fileNote.folderGone":
+      "工作文件夹 {folder} 不在了。在它回来或换一个之前，这个生物的文件操作和命令都会失败。",
     "chat.fileNote.mcpMissing": "这个生物现在没有 MCP 服务器“{server}”可用。",
+    "chat.fileNote.pluginFailed": "插件“{plugin}”在 {hook} 出错，所以没有起作用。",
     "chat.row.notCompacted": "没有压缩",
     "chat.fileNote.unreadable": "这个会话有一部分无法读取：",
     "chat.fileNote.entries": "{count} 条历史记录",
@@ -311,6 +349,14 @@ export default {
     "chat.noModel.ask":
       "この KT を管理している人にモデルをつないでもらい、メッセージをもう一度送ってください。会話はそのまま残っています。",
     "chat.noModel.open": "モデルをつなぐ",
+    "chat.noModel.package.title": "{machine} に {package} がありません",
+    "chat.noModel.package.text":
+      "このクリーチャーのモデルに必要です。インストールしてから、もう一度メッセージを送ってください。会話は残っています。",
+    "chat.noModel.package.ask":
+      "このクリーチャーのモデルに必要です。この KT の管理者にインストールを頼み、もう一度メッセージを送ってください。",
+    "chat.noModel.package.install": "{machine} にインストール",
+    "chat.noModel.package.running": "インストール中…",
+    "chat.noModel.package.done": "インストールしました。もう一度メッセージを送ってください。",
     "chat.row.inboundFrom": "{name} から受信",
     "chat.row.inboundCount": "メッセージ {count} 件",
     "chat.row.you": "あなた",
@@ -378,7 +424,13 @@ export default {
       "{service} が画像 {count} 枚を拒否したため、クリーチャーはそれなしで続けます。",
     "chat.fileNote.pictureLeftOutBy":
       "{service} が画像 {count} 枚を拒否したため、サブエージェント {agent} はそれなしで続けます。",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service} が画像 {count} 枚を拒否したため、「ちなみに」の質問はそれなしで続けます。",
+    "chat.fileNote.folderGone":
+      "作業フォルダー {folder} がありません。戻るか別のフォルダーを選ぶまで、このクリーチャーのファイル操作やコマンドは失敗します。",
     "chat.fileNote.mcpMissing": "このクリーチャーは MCP サーバー「{server}」なしで動いています。",
+    "chat.fileNote.pluginFailed":
+      "プラグイン「{plugin}」は {hook} で失敗し、そこでは何もしませんでした。",
     "chat.row.notCompacted": "圧縮できませんでした",
     "chat.fileNote.unreadable": "このセッションの一部を読み取れませんでした：",
     "chat.fileNote.entries": "履歴 {count} 件",
@@ -416,6 +468,14 @@ export default {
     "chat.noModel.ask":
       "이 KT를 관리하는 사람에게 모델 연결을 부탁한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
     "chat.noModel.open": "모델 연결",
+    "chat.noModel.package.title": "{machine}에 {package}이(가) 없습니다",
+    "chat.noModel.package.text":
+      "이 크리처의 모델에 필요합니다. 설치한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다.",
+    "chat.noModel.package.ask":
+      "이 크리처의 모델에 필요합니다. 이 KT의 관리자에게 설치를 부탁한 뒤 메시지를 다시 보내세요.",
+    "chat.noModel.package.install": "{machine}에 설치",
+    "chat.noModel.package.running": "설치 중…",
+    "chat.noModel.package.done": "설치했습니다. 메시지를 다시 보내세요.",
     "chat.row.inboundFrom": "{name}에서 받음",
     "chat.row.inboundCount": "메시지 {count}개",
     "chat.row.you": "나",
@@ -483,7 +543,13 @@ export default {
       "{service}에서 사진 {count}장을 거부해 크리처가 그것 없이 계속합니다.",
     "chat.fileNote.pictureLeftOutBy":
       "{service}에서 사진 {count}장을 거부해 서브 에이전트 {agent}이(가) 그것 없이 계속합니다.",
+    "chat.fileNote.pictureLeftOutSide":
+      "{service}에서 사진 {count}장을 거부해 곁가지 질문이 그것 없이 계속합니다.",
+    "chat.fileNote.folderGone":
+      "작업 폴더 {folder}이(가) 없습니다. 돌아오거나 다른 폴더를 고를 때까지 이 크리처의 파일 작업과 명령은 실패합니다.",
     "chat.fileNote.mcpMissing": "이 크리처는 MCP 서버 ‘{server}’ 없이 작동합니다.",
+    "chat.fileNote.pluginFailed":
+      "플러그인 ‘{plugin}’이(가) {hook}에서 실패해 그곳에서 아무 일도 하지 않았습니다.",
     "chat.row.notCompacted": "압축하지 못함",
     "chat.fileNote.unreadable": "이 세션의 일부를 읽을 수 없습니다:",
     "chat.fileNote.entries": "기록 {count}개",
@@ -521,6 +587,14 @@ export default {
     "chat.noModel.ask":
       "Bitte wer dieses KT betreibt, eins zu verbinden, und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
     "chat.noModel.open": "Modell verbinden",
+    "chat.noModel.package.title": "{machine} fehlt {package}",
+    "chat.noModel.package.text":
+      "Das Modell dieser Kreatur braucht es. Installiere es und sende die Nachricht noch einmal. Das Gespräch bleibt erhalten.",
+    "chat.noModel.package.ask":
+      "Das Modell dieser Kreatur braucht es. Bitte wer dieses KT betreibt, es dort zu installieren, und sende die Nachricht noch einmal.",
+    "chat.noModel.package.install": "Auf {machine} installieren",
+    "chat.noModel.package.running": "Wird installiert…",
+    "chat.noModel.package.done": "Installiert. Sende die Nachricht noch einmal.",
     "chat.row.inboundFrom": "Eingang von {name}",
     "chat.row.inboundCount": ({ count }) => `${count} ${count === 1 ? "Nachricht" : "Nachrichten"}`,
     "chat.row.you": "Du",
@@ -591,7 +665,13 @@ export default {
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht die Kreatur ohne ${count === 1 ? "es" : "sie"} weiter.`,
     "chat.fileNote.pictureLeftOutBy": ({ service, count, agent }) =>
       `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum macht der Subagent ${agent} ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.pictureLeftOutSide": ({ service, count }) =>
+      `${service} hat ${count === 1 ? "ein Bild" : `${count} Bilder`} abgelehnt, darum geht die Nebenfrage ohne ${count === 1 ? "es" : "sie"} weiter.`,
+    "chat.fileNote.folderGone":
+      "Der Arbeitsordner {folder} ist nicht da. Bis er zurück ist oder ein anderer gewählt wird, schlägt fehl, was diese Kreatur mit Dateien oder Befehlen tut.",
     "chat.fileNote.mcpMissing": "Diese Kreatur arbeitet ohne den MCP-Server „{server}“.",
+    "chat.fileNote.pluginFailed":
+      "Das Plugin „{plugin}“ ist in {hook} gescheitert und hat dort nichts getan.",
     "chat.row.notCompacted": "Nicht verdichtet",
     "chat.fileNote.unreadable": "Ein Teil dieser Sitzung war nicht lesbar:",
     "chat.fileNote.entries": ({ count }) =>
