@@ -48,7 +48,6 @@ const sidebarStructure = {
     "guides/history-search.md",
     "guides/plugins.md",
     "guides/sub-agents.md",
-    "guides/coming-from-claude-code-or-codex.md",
     "guides/external-creatures.md",
     "guides/symbionts.md",
     "guides/custom-modules.md",

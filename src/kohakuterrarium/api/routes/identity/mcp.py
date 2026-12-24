@@ -8,19 +8,15 @@ from urllib.parse import urlsplit
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 
-from kohakuterrarium.api.auth import User, get_optional_user, verify_admin_token
+from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
-from kohakuterrarium.api.deps import get_service
-from kohakuterrarium.api.routes.persistence.projects import project_rows
 from kohakuterrarium.api.routing import Router
-from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.errors import MCPError
 from kohakuterrarium.mcp.client import (
     DEFAULT_MCP_CONNECT_TIMEOUT,
     MCPClientManager,
     MCPServerConfig,
 )
-from kohakuterrarium.studio.identity.mcp import found
 from kohakuterrarium.studio.identity.mcp.record import MCPServerPatch, MCPServerRequest
 from kohakuterrarium.studio.identity.mcp.servers import (
     delete_server,
@@ -29,7 +25,6 @@ from kohakuterrarium.studio.identity.mcp.servers import (
     upsert_server,
 )
 from kohakuterrarium.studio.identity.mcp.usage import find_creatures_using_server
-from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
 said_no = deferred("kohakuterrarium.mcp.refused:said_no")
@@ -51,12 +46,6 @@ class MCPServerEdit(MCPServerPatch):
     """
 
     based_on: dict[str, Any] | None = None
-
-
-class TakeOver(BaseModel):
-    """The found servers to save, by their ids in the offer."""
-
-    ids: list[str]
 
 
 class MCPTestResult(BaseModel):
@@ -85,41 +74,6 @@ async def list_mcp_servers(paths: HostPaths = Depends(get_host_paths)):
     """
     rows = [_row(server) for server in load_servers()]
     return {"servers": rows if paths.everything else [_without_keys(r) for r in rows]}
-
-
-async def project_folders(
-    folders: SessionFolders = Depends(get_session_folders),
-    service: TerrariumService = Depends(get_service),
-    user: User | None = Depends(get_optional_user),
-) -> list[str]:
-    """The folders of the caller's projects on this computer."""
-    user_id = user.id if user is not None else None
-    told = await project_rows(service, folders, user_id, include_hidden=False)
-    return [row["path"] for row in told["projects"] if not row["node"]]
-
-
-@router.get("/mcp/found")
-async def list_found_servers(
-    folders: list[str] = Depends(project_folders),
-    paths: HostPaths = Depends(get_host_paths),
-):
-    """The servers that Claude Code or Codex would start in the projects of KT.
-
-    Nothing is started. ``others`` names their agents, hooks and rules about commands.
-    An account that is no administrator's cannot take them over and is offered none.
-    """
-    if not paths.everything:
-        return {"servers": [], "others": []}
-    return await asyncio.to_thread(found.find, folders)
-
-
-@router.post("/mcp/found", dependencies=[Depends(verify_admin_token)])
-async def take_found_servers(
-    body: TakeOver, folders: list[str] = Depends(project_folders)
-):
-    """Save found servers; ``names`` are those they have in KT."""
-    names = await asyncio.to_thread(found.take_over, folders, body.ids)
-    return {"status": "saved", "names": names}
 
 
 @router.post("/mcp", dependencies=[Depends(verify_admin_token)])

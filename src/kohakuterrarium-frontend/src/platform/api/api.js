@@ -1802,16 +1802,6 @@ export const settingsAPI = {
     const { data } = await api.get("/settings/mcp")
     return data
   },
-  /** The servers Claude Code or Codex would start in the projects of KT, and what else they have there. */
-  async foundMCP() {
-    const { data } = await api.get("/settings/mcp/found")
-    return data
-  },
-  /** Save found servers, by their ids; answers the names they have in KT. */
-  async takeFoundMCP(ids) {
-    const { data } = await api.post("/settings/mcp/found", { ids })
-    return data
-  },
   async addMCP(server) {
     const { data } = await api.post("/settings/mcp", server)
     return data

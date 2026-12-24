@@ -17,7 +17,6 @@ tags:
 ## 第一步
 
 - [快速开始](getting-started.md)：安装 KT 与 kt-biome，跑起第一只生物。
-- [从 Claude Code 或 Codex 过来](coming-from-claude-code-or-codex.md)：你的规则、技能、命令和 MCP 服务器在这里会怎样。
 - [模型与密钥](models-and-keys.md)：连接供应商、存放密钥或登录、选择模型。
 - [改东西前先询问](asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
 - [应用的设置](settings.md)：主题、语言、通知、日志、文件夹，以及哪些东西对外开放。

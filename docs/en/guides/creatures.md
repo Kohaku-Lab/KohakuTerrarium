@@ -150,7 +150,7 @@ Inside `system.md`:
 {{ today }}
 ```
 
-KT adds what the creature has to know about its tools, about the way it runs and about its working folder. Do not repeat that yourself. It does not read `AGENTS.md` or `CLAUDE.md`: for those, turn on the `context_files` plugin of kt-biome ([what it reads](coming-from-claude-code-or-codex.md)).
+KT adds what the creature has to know about its tools, about the way it runs and about its working folder. Do not repeat that yourself. It does not read `AGENTS.md` or `CLAUDE.md`: for those, turn on the `context_files` plugin of kt-biome.
 
 ## How much tool documentation goes into the prompt
 
@@ -188,8 +188,7 @@ index omits entries, its overflow notice points to browse and search.
 `$ARGUMENTS` in a skill stands for all arguments, `$0` for the first one, and `$name` for
 the one that `arguments: [name, ...]` in the front matter names. Without such a place the
 arguments follow the instructions. `disable-model-invocation: true` leaves a skill to the
-user alone, `user-invocable: false` takes it out of the `/` menu. Commands in
-`.claude/commands/` and prompts in `~/.codex/prompts/` are skills too.
+user alone, `user-invocable: false` takes it out of the `/` menu.
 
 Skills with matching `paths` filters also add a short hint about the working folder
 beside the user's message. The model gets it once: nothing is added while its context

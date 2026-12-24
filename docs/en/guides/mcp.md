@@ -23,7 +23,6 @@ Concept primer: [tool](../concepts/modules/tool.md). MCP tools are "just tools,"
 |---|---|---|---|
 | Add a server for every creature | Settings → **MCP Servers** | `ctrl+k` → **MCP servers** | `kt config mcp add` |
 | Change or remove it | Settings → **MCP Servers** → the server | `ctrl+k` → **MCP servers** | `kt config mcp edit <name>`, `kt config mcp delete <name>` |
-| Take over those of Claude Code or Codex | Settings → **MCP Servers** → **Take over** | `ctrl+k` → **MCP servers** | `kt config mcp found [name]` |
 | Give a server to one creature | **Studio** → the creature | | `mcp_servers:` in its config |
 | See which servers a creature has | | | `kt mcp list --agent <path>` |
 
@@ -80,10 +79,6 @@ kt config mcp delete sqlite
 ```
 
 Global servers reach every creature. A server of the same name in the creature's own config takes the place of the global one.
-
-An entry with `folder` starts only for creatures that work in that folder or below it, and
-`cwd` is the folder a `stdio` server starts in (without it, that is `folder`). The servers
-of a project you [take over](coming-from-claude-code-or-codex.md) have a `folder`.
 
 ### When they connect
 

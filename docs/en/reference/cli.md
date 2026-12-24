@@ -648,8 +648,6 @@ Manage the global MCP server catalog
   or `sse`; `http` is accepted as the old name of `sse`), command, args JSON,
   env JSON, URL, headers JSON, connect timeout. An unknown transport is rejected with the list
   of choices.
-- `found [name ...] [--all]`: servers of Claude Code or Codex for this folder and for the
-  user. With names or `--all`, KT takes them over.
 - `edit <name>`: interactive edit.
 - `delete <name>`: remove entry.
 

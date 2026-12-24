@@ -8,7 +8,7 @@ The list is docked at the input with a section column:
     behaviour  whether creatures ask first, how many may live below one, summaries, pictures
     providers  their keys and sign-ins: enter lists what can be done; "+ add a provider"
     your models  presets: default, edit, delete; "+ add a model"
-    mcp        MCP servers: edit, delete; "+ add an MCP server"; those found in the project
+    mcp        MCP servers: edit, delete; "+ add an MCP server"
     KT itself  setup, the process of the creatures, log files, the rest on the page
 
 Everything persists through the same functions as ``kt config`` and the web settings page
@@ -27,10 +27,8 @@ from kohakuterrarium.builtins.ktui.config import (
     RENDERERS,
     VERBOSITY,
 )
-from kohakuterrarium.builtins.ktui.attach import working_dir
 from kohakuterrarium.builtins.ktui.config_edit import (
     ADD_PROVIDER,
-    found_rows,
     mcp_rows,
     model_rows,
 )
@@ -132,12 +130,8 @@ class Settings:
                 return self._kt_items()
             case "providers":
                 return self._provider_items()
-        if group == "mcp":
-            folder = working_dir(self.shell.focused.agent)
-            rows = [*mcp_rows(), *_safe(lambda: found_rows(folder), group)]
-        else:
-            rows = model_rows()
-        return [{**row, "group": group} for row in rows]
+        rows = {"your models": model_rows, "mcp": mcp_rows}
+        return [{**row, "group": group} for row in rows[group]()]
 
     def _display_items(self) -> list[dict]:
         config = self.shell.config

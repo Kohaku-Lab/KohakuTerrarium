@@ -66,29 +66,23 @@ def test_skill_without_description_i18n_still_loads(tmp_path):
     assert "description_i18n" not in skill.frontmatter
 
 
-def test_commands_and_skills_of_other_agents_from_the_whole_repository(
-    tmp_path, monkeypatch
-):
-    """Commands beside the skills, down to the working folder; the nearest one counts."""
-    for moved in ("CODEX_HOME", "CLAUDE_CONFIG_DIR"):
-        monkeypatch.delenv(moved, raising=False)
+def test_skills_of_the_whole_repository_with_a_head_that_is_no_yaml(tmp_path):
+    """From the root of the repository down to the working folder; the nearest counts."""
     home, repo = tmp_path / "home", tmp_path / "repo"
     here = repo / "web"
     files = {
-        home / ".claude/commands/tidy.md": "Tidy $ARGUMENTS.",
-        home / ".claude/commands/release.md": "The command.",
-        home / ".codex/prompts/draft.md": "Draft $1 for $FILES.",
+        # No YAML, as people write it all the same.
         repo
-        / ".claude/commands/web/component.md": (
-            # No YAML, as people write it all the same.
+        / ".claude/skills/part.md": (
             "---\nargument-hint: [name] [kind]\ndescription: A part\n---\nMake it."
         ),
         repo
-        / ".claude/skills/release/SKILL.md": (
-            "---\nname: release\ndisable-model-invocation: true\n---\nThe skill."
+        / ".claude/skills/tidy/SKILL.md": (
+            "---\ndisable-model-invocation: true\n---\nTidy all."
         ),
-        here / ".claude/commands/tidy.md": "Tidy the page.",
-        tmp_path / ".claude/commands/outside.md": "Not of this repository.",
+        repo / ".claude/skills/release.md": "# Release\nPublish it.",
+        here / ".claude/skills/release.md": "Publish the page.",
+        tmp_path / ".claude/skills/outside.md": "Not of this repository.",
     }
     for file, text in files.items():
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -97,14 +91,11 @@ def test_commands_and_skills_of_other_agents_from_the_whole_repository(
 
     found = {skill.name: skill for skill in discover_skills(cwd=here, home=home)}
 
-    assert set(found) == {"tidy", "release", "prompts:draft", "web:component"}
-    assert found["tidy"].body == "Tidy the page."
-    assert found["release"].body == "The skill."
-    assert found["release"].invocation_blocked and found["release"].user_invocable
-    assert found["web:component"].description == "A part"
-    draft = found["prompts:draft"]
-    assert draft.render_body("FILES='a b' Big") == "Draft Big for a b."
-    assert draft.invocation_blocked
+    assert set(found) == {"part", "tidy", "release"}
+    assert found["release"].body == "Publish the page."
+    assert found["tidy"].invocation_blocked and found["tidy"].user_invocable
+    assert found["part"].description == "A part"
+    assert found["tidy"].description == "Tidy all."
 
 
 @pytest.mark.parametrize(

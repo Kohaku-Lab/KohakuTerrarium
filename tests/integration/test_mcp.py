@@ -1071,16 +1071,7 @@ class TestMcpIntegration:
                     "command": sys.executable,
                     "args": [str(server_path)],
                     "connect_timeout": 45,
-                    "folder": str(Path.cwd()),
-                },
-                # A server of another project is not started here.
-                {
-                    "name": "elsewhere",
-                    "transport": "stdio",
-                    "command": sys.executable,
-                    "args": [str(server_path)],
-                    "folder": str(workdir),
-                },
+                }
             ],
         )
 

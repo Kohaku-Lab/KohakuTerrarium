@@ -99,15 +99,9 @@
                 <span v-if="server.command">{{ server.command }} {{ argsText(server.args) }}</span>
                 <span v-if="server.url">{{ server.url }}</span>
               </div>
-              <p v-if="server.folder" class="kt-text-caption text-warm-500 mt-1 flex gap-1 min-w-0" data-test="mcp-folder">
-                <span class="shrink-0">{{ t("foundServers.onlyIn") }}</span>
-                <PathText :path="server.folder" />
-              </p>
             </div>
 
             <div v-if="mcpServers.length === 0" class="text-warm-400 kt-text-body py-4 text-center">{{ t("settings.mcp.none") }}</div>
-
-            <FoundServers :servers="mcpServers" @taken="loadMCP" />
 
             <div class="kt-v2-card p-4">
               <div class="kt-text-body font-medium text-warm-700 dark:text-warm-300 mb-3">{{ t("settings.mcp.addServer") }}</div>
@@ -215,8 +209,6 @@ import SectionShell from "@/features/session/settings/SectionShell.vue"
 import AppearanceSection from "@/features/settings/sections/AppearanceSection.vue"
 import ModelsSection from "@/features/settings/sections/ModelsSection.vue"
 import NotificationsSection from "@/features/settings/sections/NotificationsSection.vue"
-import FoundServers from "@/features/settings/sections/FoundServers.vue"
-import PathText from "@/design/PathText.vue"
 import SettingsFold from "@/features/settings/layout/SettingsFold.vue"
 import SettingsLayout from "@/features/settings/layout/SettingsLayout.vue"
 import { step } from "@/features/pointing/pointing"

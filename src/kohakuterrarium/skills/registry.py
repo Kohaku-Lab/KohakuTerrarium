@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-from kohakuterrarium.skills.placeholders import fill, fill_prompt, remarks
+from kohakuterrarium.skills.placeholders import fill, remarks
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -39,8 +39,6 @@ class Skill:
     user_invocable: bool = True
     # The names of its arguments, in the order they are typed.
     arguments: list[str] = field(default_factory=list)
-    # A custom prompt of Codex, which counts its arguments from 1.
-    codex_prompt: bool = False
     project_dir: Path | None = None
 
     def render_body(self, arguments: str | None = None) -> str:
@@ -57,9 +55,7 @@ class Skill:
             if folder is not None:
                 body = body.replace(name, folder.as_posix())
         notes = remarks(body)
-        if arguments is not None and self.codex_prompt:
-            body = fill_prompt(body, arguments)
-        elif arguments is not None:
+        if arguments is not None:
             body = fill(body, arguments, self.arguments)
         if self.base_dir is not None:
             notes.insert(

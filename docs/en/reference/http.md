@@ -1314,19 +1314,6 @@ every browser of the user: the key, and when it was set in milliseconds.
 - Body: `MCPServerRequest`.
 - Response: `{"status": "saved", "name"}`.
 
-#### `GET /api/settings/mcp/found`
-
-The servers in the files of Claude Code and Codex, of the caller's projects and of the
-user, that KT does not have: `{"servers": [{"id", "name", "file", "folder", "transport",
-"target", "missing", "off", "why_not", "left_out"}], "others": [{"folder", "agents",
-"hooks", "rules"}]}`. `missing` names variables that are not set. Values of `env` and
-`headers` are never in it. Without the right to change settings both lists are empty.
-
-#### `POST /api/settings/mcp/found`
-
-Body `{"ids": [...]}`, from the list above: saves these servers. Response:
-`{"status": "saved", "names": [...]}`, the names they have in KT.
-
 #### `PATCH /api/settings/mcp/{name}`
 
 Body `MCPServerPatch` (any subset of the `MCPServerRequest` fields except `name`). `based_on` is the row of the list the change was made from: when the server is another one by now, the answer is 409 and nothing is saved. Response: `{"status": "saved", "name", "server"}`.

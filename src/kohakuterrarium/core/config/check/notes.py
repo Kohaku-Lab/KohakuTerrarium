@@ -46,7 +46,7 @@ _LIST_KEYS = {
     "tools": _ENTRY_KEYS | {"doc", "doc_mode"},
     "plugins": _ENTRY_KEYS | {"class_name", "description"},
     "mcp_servers": frozenset(
-        "name transport command args env url headers connect_timeout folder cwd".split()
+        "name transport command args env url headers connect_timeout".split()
     ),
     "output_wiring": frozenset(
         "to with_content prompt prompt_format allow_self_trigger".split()

@@ -436,8 +436,6 @@ KT 先找這隻生物自己的那一項，再找它從哪隻套件裡的生物�
 | `claude` | `.claude/skills` | `.claude/skills` |
 | `agents` | `.agents/skills` | `.agents/skills` |
 
-專案指的是工作資料夾，以及它上面直到 Git 根目錄的每一層，近的優先。`claude` 也包括 `.claude/commands`，`agents` 也包括 `~/.codex/prompts` 的提示。
-
 都沒有寫時，三個來源都會看。名稱相同時，表格裡下面的優先，專案的優先於使用者的。生物要寫完整的名稱，例如 `"@/creatures/work"`。改了之後要開新的工作階段，清單才會更新。這只決定從哪裡找技能，不影響生物讀得到哪些檔案，也不影響套件裡的技能。
 
 檔案寫錯時，生物還是會啟動，但沒有技能，並在日誌裡寫一筆警告。Studio 會顯示錯誤。

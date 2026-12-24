@@ -2,8 +2,6 @@
 
 Registration runs from package to creature to user to project so last-wins
 storage favors narrower scopes. Folder-form skills shadow flat files per root.
-Commands of Claude Code and custom prompts of Codex are skills too; one of the user or
-the project goes before a command of its name.
 """
 
 from functools import lru_cache
@@ -22,18 +20,12 @@ from kohakuterrarium.skills.settings import (
 )
 from kohakuterrarium.utils.limits import is_open
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.neighbours import claude_home, codex_home
 
 logger = get_logger(__name__)
 
 
 # Procedural skills remain separate from prompts/tools reference documentation.
 CREATURE_SKILL_SUBDIR: str = "prompts/skills"
-
-# The skill folders whose owners keep commands or prompts as well.
-_CLAUDE = ".claude/skills"
-_CODEX = ".agents/skills"
-_COMMANDS = ".claude/commands"
 
 _LINE_CHARS = 160
 _OFF = frozenset({"false", "no", "off", "0", ""})
@@ -212,31 +204,6 @@ def _scan_root(root: Path, *, origin: str) -> list[Skill]:
     return skills
 
 
-def _scan_commands(root: Path, *, origin: str, codex: bool = False) -> list[Skill]:
-    """The commands below ``root``, each named after its folders and its file.
-
-    ``codex``: custom prompts, which only the user calls, as ``prompts:<name>``.
-    """
-    try:
-        files = sorted(root.glob("*.md") if codex else root.rglob("*.md"))
-    except OSError as exc:
-        logger.warning("Failed to scan commands", path=str(root), error=str(exc))
-        return []
-    found = []
-    for file in files:
-        parts = file.relative_to(root).with_suffix("").parts
-        name = ":".join(("prompts", *parts) if codex else parts)
-        command = load_skill_from_path(file, origin=origin, default_name=name)
-        if command is None:
-            continue
-        # Such a file has no name of its own, and its paths are those of the project.
-        command.name, command.base_dir, command.paths = name, None, []
-        if codex:
-            command.codex_prompt = command.disable_model_invocation = True
-        found.append(command)
-    return found
-
-
 def project_folders(cwd: Path, home: Path) -> list[Path]:
     """The folders of the repository around ``cwd``, its root first and ``cwd`` last."""
     above = [cwd]
@@ -322,28 +289,8 @@ def discover_skills(
         )
 
     folders = project_folders(cwd, home)
-    if _CODEX in roots.user:
-        prompts = codex_home(home) / "prompts"
-        _safe_extend(
-            "user",
-            str(prompts),
-            lambda: _scan_commands(prompts, origin="user", codex=True),
-        )
-    if _CLAUDE in roots.user:
-        commands = claude_home(home) / "commands"
-        _safe_extend(
-            "user", str(commands), lambda: _scan_commands(commands, origin="user")
-        )
-    for folder in folders if _CLAUDE in roots.project else ():
-        commands = folder / _COMMANDS
-        _safe_extend(
-            "project",
-            str(commands),
-            lambda root=commands: _scan_commands(root, origin="project"),
-        )
-
     for rel in roots.user:
-        user_root = claude_home(home) / "skills" if rel == _CLAUDE else home / rel
+        user_root = home / rel
         _safe_extend(
             "user",
             str(user_root),

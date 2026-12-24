@@ -20,7 +20,6 @@ _logs_set_cli = deferred("kohakuterrarium.cli.identity.logs:set_cli")
 _logs_show_cli = deferred("kohakuterrarium.cli.identity.logs:show_cli")
 _mcp_add_cli = deferred("kohakuterrarium.cli.identity.mcp:add_or_update_cli")
 _mcp_delete_cli = deferred("kohakuterrarium.cli.identity.mcp:delete_cli")
-_mcp_found_cli = deferred("kohakuterrarium.cli.identity.mcp:found_cli")
 _mcp_list_cli = deferred("kohakuterrarium.cli.identity.mcp:list_cli")
 _moved_cli = deferred("kohakuterrarium.cli.identity.moved:moved_cli")
 _drive_apply_cli = deferred("kohakuterrarium.cli.identity.drive:apply_cli")
@@ -106,8 +105,6 @@ def _dispatch_mcp(args):
             return _mcp_list_cli()
         case "add" | "edit":
             return _mcp_add_cli(name)
-        case "found":
-            return _mcp_found_cli(args.names, args.all)
         case "delete":
             return _mcp_delete_cli(name) if name else (print("name required") or 1)
     print("Usage: kt config mcp")

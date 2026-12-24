@@ -43,7 +43,6 @@ class MCPServerConfig:
     url: str = ""  # For sse / streamable_http: server URL
     headers: dict[str, str] = field(default_factory=dict)  # For sse / streamable_http
     connect_timeout: float | None = None  # Optional per-server connection timeout
-    cwd: str = ""  # For stdio: where the command starts
 
     @classmethod
     def from_entry(
@@ -77,7 +76,6 @@ class MCPServerConfig:
                 for k, v in _shaped(name, "headers", values["headers"], dict).items()
             },
             connect_timeout=_entry_timeout(name, entry.get("connect_timeout")),
-            cwd=str(entry.get("cwd") or entry.get("folder") or ""),
         )
 
 
@@ -455,7 +453,6 @@ class MCPClientManager:
                     command=config.command,
                     args=config.args,
                     env=config.env if config.env else None,
-                    cwd=config.cwd or None,
                 )
                 ctx = stdio_client(params)
             elif transport == "sse":

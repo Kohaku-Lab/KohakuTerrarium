@@ -1,9 +1,7 @@
 """Initialize MCP connections and expose their tools to agents."""
 
 import asyncio
-import os
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.tool_catalog import get_builtin_tool
@@ -30,7 +28,6 @@ from kohakuterrarium.session.file_note import (
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.limits import limits_of, under
 from kohakuterrarium.utils.logging import get_logger
-from kohakuterrarium.utils.project_key import project_root
 
 said_no = deferred("kohakuterrarium.mcp.refused:said_no")
 logger = get_logger(__name__)
@@ -82,12 +79,9 @@ async def connect_servers(
 ) -> None:
     """Connect the configured servers of ``agent``, all at the same time.
 
-    ``settled`` runs after each server that connected or failed. A server of one folder
-    is left to the creatures that work there.
+    ``settled`` runs after each server that connected or failed.
     """
     entries = [one for one in agent.config.mcp_servers or () if isinstance(one, dict)]
-    if any(one.get("folder") for one in entries):
-        entries = await asyncio.to_thread(_of_its_folder, agent, entries)
 
     async def connect(entry: dict[str, Any]) -> None:
         if (error := await _connect_entry(agent._mcp_manager, entry)) is not None:
@@ -95,21 +89,6 @@ async def connect_servers(
         settled()
 
     await asyncio.gather(*map(connect, entries))
-
-
-def _of_its_folder(agent: Any, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """The servers without a folder, and those of the folder ``agent`` works in."""
-    here = Path(os.path.realpath(agent.executor._working_dir))
-    # A linked worktree counts as its project.
-    places = {here, project_root(here)}
-
-    def wanted(entry: dict[str, Any]) -> bool:
-        if not (folder := entry.get("folder")):
-            return True
-        real = os.path.realpath(os.path.expanduser(str(folder)))
-        return any(place.is_relative_to(real) for place in places)
-
-    return [entry for entry in entries if wanted(entry)]
 
 
 def _tell_missing(agent: Any, name: str, error: Exception) -> None:
