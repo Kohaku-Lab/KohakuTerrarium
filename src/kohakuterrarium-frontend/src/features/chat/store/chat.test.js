@@ -333,6 +333,22 @@ describe("chat store — websocket ownership", () => {
     expect(rooted.url).toContain("/ws/sessions/graph_rooted/creatures/root/chat")
     expect(chat._rootSourceName).toBe("root")
     expect(chat.modelByTab.root.llmName).toBe("p/root")
+
+    chat.resetForRouteSwitch()
+    // Without a root the one the server names leads, wherever it stands in the list.
+    vi.spyOn(sessionAPI, "getActive").mockResolvedValueOnce({
+      session_id: "graph_led",
+      name: "led",
+      creatures: [
+        peer("aide"),
+        { ...peer("boss"), is_privileged: true, is_root: false },
+        { ...peer("chief"), is_privileged: true, is_root: true },
+      ],
+      channels: [],
+    })
+    chat.initForInstance(await useInstancesStore().fetchOne("graph_led"))
+    expect(chat.activeTab).toBe("chief")
+    expect(sockets[sockets.length - 1].url).toContain("/graph_led/creatures/chief/chat")
   })
 
   it("seeds capabilitiesByTab from the roster including the root alias copy", async () => {
@@ -1878,6 +1894,75 @@ describe("chat store — interrupted task handling", () => {
     expect(tool.model).toBe("claude-actual")
   })
 
+  it("shows a note about the session file between the turns, not inside an answer", () => {
+    const { messages } = _replayEvents(
+      [],
+      [
+        { type: "user_message", event_id: 1, content: "one", turn_index: 1, branch_id: 1 },
+        { type: "text_chunk", event_id: 2, content: "answer", turn_index: 1, branch_id: 1 },
+        { type: "file_note", event_id: 3, kind: "unreadable", entries: 2, file: "/s.kohakutr" },
+        { type: "user_message", event_id: 4, content: "two", turn_index: 2, branch_id: 1 },
+      ],
+    )
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "file_note",
+      "user",
+    ])
+    expect(messages[2].note).toMatchObject({ entries: 2, file: "/s.kohakutr" })
+  })
+
+  describe("what another machine did alone", () => {
+    const turn = (event_id, content, turn_index, branch_id, parent_branch_path) => ({
+      type: "user_message",
+      event_id,
+      content,
+      turn_index,
+      branch_id,
+      parent_branch_path,
+    })
+    const note = { type: "file_note", kind: "away", machine: "bay", messages: 2, turn: 2 }
+    const events = [
+      turn(1, "both", 1, 1, []),
+      turn(2, "here", 2, 1, [[1, 1]]),
+      turn(3, "here too", 3, 1, [[1, 1], [2, 1]]), // prettier-ignore
+      turn(4, "away", 2, 2, [[1, 1]]),
+      { ...note, event_id: 5, here: 1, there: 2 },
+      turn(6, "here again", 4, 1, [[1, 1], [2, 1], [3, 1]]), // prettier-ignore
+    ]
+    const said = (view, rows = events) =>
+      _replayEvents([], rows, view).messages.map((m) => m.content || m.role)
+
+    it("has its line where the two parted, on both branches", () => {
+      expect(said({ 1: 1, 2: 1, 3: 1 })).toEqual([
+        "both",
+        "file_note",
+        "here",
+        "here too",
+        "here again",
+      ])
+      expect(said({ 1: 1, 2: 2 })).toEqual(["both", "file_note", "away"])
+    })
+
+    it("does not hide what was said here behind its summary", () => {
+      const summary = {
+        type: "compact_replace",
+        event_id: 4.5,
+        summary_text: "short",
+        turn_index: 2,
+        branch_id: 2,
+        parent_branch_path: [[1, 1]],
+        replaced_from_event_id: 1,
+        replaced_to_event_id: 4,
+        compact_path: [[1, 1], [2, 2]], // prettier-ignore
+      }
+      const rows = [...events.slice(0, 4), summary, ...events.slice(4)]
+      expect(said({ 1: 1, 2: 1 }, rows)).toContain("here too")
+      expect(said({ 1: 1, 2: 2 }, rows)).toEqual(["compact", "file_note"])
+    })
+  })
+
   it("accepts model identity from a replay terminal when the start is missing", () => {
     const { messages: replayed } = _replayEvents(
       [],
@@ -2086,6 +2171,32 @@ describe("chat store — interrupted task handling", () => {
     expect(row.timestamp).toBe(new Date(1766512646000).toISOString())
     expect(chat.unreadCounts["ch:team"]).toBe(2)
     expect(chat.firstUnreadByTab["ch:team"]).toBe("m1")
+  })
+
+  it("marks the message that a turn answered in the creature's own chat, once", () => {
+    const chat = useChatStore()
+    chat._instanceId = "g1"
+    chat._rootSourceName = "ren"
+    chat.messagesByTab = { "ch:team": [], root: [], mika: [] }
+    for (const message_id of ["m1", "m2"])
+      chat._onMessage({
+        type: "channel_message",
+        channel: "team",
+        sender: "human",
+        content: "?",
+        message_id,
+      })
+    for (const source of ["root", "mika", "root"])
+      chat._onMessage({
+        type: "activity",
+        activity_type: "processing_complete",
+        source,
+        answered: ["m2"],
+      })
+    expect(chat.messagesByTab["ch:team"].map((row) => row.answeredBy)).toEqual([
+      [],
+      ["ren", "mika"],
+    ])
   })
 
   it("_handleChannelMessage dedupes by message_id via the id set", () => {
@@ -3552,6 +3663,11 @@ describe("chat store — per-creature model info", () => {
     expect(chat.activeModelInfo.compactThreshold).toBe(160000)
     expect(chat.activeModelInfo.maxContext).toBe(200000)
     expect(chat.activeModelInfo.contextWindow).toBe(1000000)
+    // A server that names no length keeps the conversation to its model.
+    expect(chat.modelByTab.bob.contextLimit).toBe(200000)
+    const kept = { max_context: 200000, context_limit: 50000 }
+    chat._handleActivity("bob", { activity_type: "session_info", ...kept })
+    expect(chat.modelByTab.bob.contextLimit).toBe(50000)
     // An unknown window (null) replaces a stale known one.
     chat._handleActivity("bob", { activity_type: "session_info", context_window: null })
     expect(chat.modelByTab.bob.contextWindow).toBe(null)
@@ -7385,6 +7501,37 @@ describe("chat store — concurrent history resyncs apply in order", () => {
     chat._clearBranchResyncTimers()
     getHistorySpy.mockRestore()
   })
+})
+
+it("shows at once that a session could not be saved, until it is", () => {
+  const chat = useChatStore()
+  chat.messagesByTab = { main: [{ id: "m1", role: "assistant", parts: [] }] }
+  chat.activeTab = "main"
+  const note = { kind: "not_saved", error: "the disk is full" }
+  chat._handleActivity("main", { type: "activity", activity_type: "file_note", note })
+  expect(chat.messagesByTab.main.at(-1)).toMatchObject({ role: "file_note", note })
+  chat._handleActivity("main", { type: "activity", activity_type: "session_saved" })
+  expect(chat.messagesByTab.main.map((row) => row.id)).toEqual(["m1"])
+})
+
+it("reads the chat again when a machine brought what it did alone", async () => {
+  const chat = useChatStore()
+  Object.assign(chat, { _instanceId: "g", _instanceGraphId: "g", activeTab: "other" })
+  chat.messagesByTab = { main: [], other: [] }
+  const note = { kind: "away", machine: "bay", turn: 1, here: 1, there: 2 }
+  const user = { type: "user_message", turn_index: 1, parent_branch_path: [] }
+  vi.spyOn(terrariumAPI, "getHistory").mockResolvedValue({
+    branch_view: { 1: 1 },
+    events: [
+      { ...user, event_id: 1, branch_id: 1, content: "here" },
+      { ...user, event_id: 2, branch_id: 2, content: "away" },
+      { type: "file_note", event_id: 3, ...note },
+    ],
+  })
+  chat._handleActivity("main", { type: "activity", activity_type: "file_note", note })
+  await vi.waitFor(() => expect(chat.messagesByTab.main).toHaveLength(2))
+  const [line, said] = chat.messagesByTab.main
+  expect([line.role, said.content]).toEqual(["file_note", "here"])
 })
 
 describe("chat store — drive-turn transcript marker", () => {

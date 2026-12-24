@@ -66,6 +66,31 @@ async def test_the_picture_has_the_creatures_windows_and_no_others(hand):
     assert part.size == (20, 20) and part.getpixel((19, 19)) == (0, 0, 255)
 
 
+async def test_words_are_read_in_the_creatures_windows_where_they_stand(api, driver):
+    def read(image, left, top):
+        """One word that fills what is blue."""
+        x, y, right, bottom = (
+            image.convert("RGB")
+            .getchannel("B")
+            .point(lambda value: 255 * (value > 200))
+            .getbbox()
+        )
+        return [{"x": left + x, "y": top + y, "size": (right - x, bottom - y)}]
+
+    hand = Hand(
+        *(WindowsDesk(api), UserWatch(api), driver, None, threading.Event()), read
+    )
+    whole = await hand.answer({"op": "words", "region": None})
+    assert whole["words"] == [{"x": 50, "y": 30, "size": (400, 300)}]
+    part = await hand.answer({"op": "words", "region": [40, 20, 30, 40]})
+    assert part["words"] == [{"x": 50, "y": 30, "size": (20, 30)}]
+
+
+async def test_a_place_without_a_reader_says_so(hand):
+    with pytest.raises(HandError, match="look at the picture"):
+        await hand.answer({"op": "words", "region": None})
+
+
 async def test_points_are_counted_in_the_window_that_is_hit(hand, api, driver):
     api.open(3, "Notes", (200, 100, 100, 100))
     await step(hand, do="click", x=120, y=70, button="right", count=2)
@@ -116,6 +141,30 @@ async def test_a_lost_click_with_nothing_to_see_is_told_as_it_is(hand, api, driv
     api.there[2].colour = "green"
     with pytest.raises(HandError, match="look before you do it again"):
         await step(hand, do="click", x=60, y=40)
+
+
+async def test_a_button_of_a_dialog_behind_is_pressed_by_the_dialog(hand, api, driver):
+    """The driver says "sent" for a click such a dialog ignores."""
+
+    def ask():
+        api.open(3, "Delete?", (200, 100, 200, 100), button=(300, 160, 60, 20))
+
+    ask()
+    # beside the button, and what is no plain click, is left to the driver
+    await step(hand, do="click", x=110, y=60)
+    await step(hand, do="click", x=210, y=115, button="right")
+    assert [told[1] for told in driver.told] == [3, 3] and 3 in api.there
+    said = await hand.answer(
+        {"op": "step", "step": {"do": "click", "x": 210, "y": 115}}
+    )
+    assert said["window"]["title"] == "Delete?"
+    assert 3 not in api.there and len(driver.told) == 2
+    ask()
+    api.front_window, api.idle = 3, 5
+    hand.user.look()
+    with pytest.raises(UserWorksError):
+        await step(hand, do="click", x=210, y=115)
+    assert 3 in api.there
 
 
 @pytest.mark.parametrize(

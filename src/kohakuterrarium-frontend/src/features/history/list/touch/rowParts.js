@@ -3,7 +3,6 @@
 import { groupByProject, whenLabel } from "@/features/history/list/historyRows"
 import { CLOCK, dateText } from "@/platform/time/dateText"
 
-const HOST = "_host"
 const DAY_MS = 86400000
 
 /** The moment a list sorted by `sort` goes by. */
@@ -59,12 +58,6 @@ export function projectSections(rows, sort, t, size, now = new Date()) {
   return sections
 }
 
-/** The machine a session is on or last ran on, "" for the computer of the server. */
-export function machineOf(row) {
-  const node = row.live?.node_id || row.node
-  return node === HOST ? "" : node
-}
-
 function creatureStatus({ turn, paused }) {
   if (turn?.state === "running") return "busy"
   if (turn?.state === "failed") return "error"
@@ -84,12 +77,16 @@ export function creaturesOf(row) {
   return row.agentNames.map((name) => ({ id: name, name, status }))
 }
 
+const FAILED = { id: "failed", text: "history.failed", dot: "bg-coral", words: "text-coral" }
+
 /**
  * Where a session stands, or null when there is nothing to say: the text key,
  * the full colour of its dot (or an icon instead) and the class of its words.
+ * Of a running one whose last turn went wrong the dot says that it runs.
  */
 export function standingOf(row) {
   if (row.live || row.status === "running") {
+    if (row.failed) return { ...FAILED, dot: "bg-aquamarine" }
     return {
       id: "running",
       text: "lab.rail.running",
@@ -105,6 +102,9 @@ export function standingOf(row) {
       words: "text-amber-shadow dark:text-amber-light",
     }
   }
+  if (row.status === "coming") {
+    return { id: "coming", text: "lab.history.status.coming", dot: "bg-warm-400", words: "" }
+  }
   if (row.status === "away") {
     return {
       id: "away",
@@ -113,5 +113,5 @@ export function standingOf(row) {
       words: "",
     }
   }
-  return null
+  return row.failed ? FAILED : null
 }

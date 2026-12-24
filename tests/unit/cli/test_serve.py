@@ -4,6 +4,7 @@ import argparse
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import mock_open
@@ -16,31 +17,45 @@ from kohakuterrarium.utils.process_identity import Match, identity
 
 
 class TestServeLifecycle:
-    def test_restart_preserves_home_dir(self, monkeypatch) -> None:
-        started = []
-        monkeypatch.setattr(serve, "serve_stop_cli", lambda _args: 0)
-        monkeypatch.setattr(
-            serve, "serve_start_cli", lambda args: started.append(args) or 0
-        )
-        args = argparse.Namespace(
-            timeout=5.0,
-            host="127.0.0.1",
-            port=8001,
-            dev=False,
-            log_level="INFO",
-            mode="standalone",
-            lab_bind="",
-            lab_token="",
-            home_dir="C:/kt-home",
-            foreground=False,
-        )
+    def test_a_restart_keeps_what_the_server_was_started_with(
+        self, monkeypatch, tmp_path
+    ) -> None:
+        monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+        monkeypatch.setenv("KT_SERVER_RUN_DIR", str(tmp_path / "run"))
+        spawned = []
 
-        assert serve.serve_restart_cli(args) == 0
-        assert started[0].home_dir == "C:/kt-home"
-        assert started[0].no_resume is False
-        args.no_resume = True
-        assert serve.serve_restart_cli(args) == 0
-        assert started[1].no_resume is True
+        def spawn(host, port, dev, log_level, **more):
+            home = os.environ["KT_CONFIG_DIR"]
+            spawned.append((host, port, dev, log_level, *more.values(), home))
+            return 999_999_999
+
+        monkeypatch.setattr(serve, "_spawn_server_process", spawn)
+        monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
+        parser = argparse.ArgumentParser()
+        add_serve_subparser(parser.add_subparsers(dest="command"))
+
+        def run(line: str) -> tuple:
+            os.environ["KT_CONFIG_DIR"] = str(tmp_path)
+            assert serve.serve_cli(parser.parse_args(["serve", *line.split()])) == 0
+            return spawned[-1]
+
+        home = tmp_path / "elsewhere"
+        lab = (
+            f"--mode lab-host --lab-bind 0.0.0.0:8100 --lab-token t0 --home-dir {home}"
+        )
+        first = run(f"start --host 0.0.0.0 --port 9000 --log-level DEBUG {lab}")
+        assert first[:4] == ("0.0.0.0", 9000, False, "DEBUG")
+        assert first[4:] == ("lab-host", "0.0.0.0:8100", "t0", str(home))
+        assert run("restart") == first
+        assert run("restart --port 9001") == (first[0], 9001, *first[2:])
+        assert run("restart --host 127.0.0.1")[:2] == ("127.0.0.1", 9001)
+
+        # A file of settings that changed meanwhile counts, for it was not given.
+        assert run("stop") and run("start")[:2] == ("127.0.0.1", 8001)
+        (tmp_path / "host.yaml").write_text("http: {port: 8123}\n", encoding="utf-8")
+        assert run("restart")[1] == 8123
+        (tmp_path / "host.yaml").write_text("http: {port: 8124}\n", encoding="utf-8")
+        assert run("restart")[1] == 8124
 
     @pytest.mark.parametrize(
         ("flag", "yaml_value", "expected"),
@@ -180,7 +195,7 @@ class TestRecordedServer:
         process.record(**state())
         assert serve.serve_status_cli() == 1
         out = capsys.readouterr().out
-        assert "stale state" in out and "belongs to another process" in out
+        assert "ended without notice" in out and "belongs to another process" in out
 
         assert _stop() == 0
         out = capsys.readouterr().out
@@ -210,6 +225,22 @@ class TestRecordedServer:
         assert self_uninstall.self_uninstall_cli(uninstall) == 0
         assert process.poll() is None
 
+    def test_two_starts_at_once_make_one_server(self, monkeypatch, process):
+        spawned = []
+
+        def spawn(*_args, **_kwargs):
+            spawned.append(1)
+            return process.pid
+
+        monkeypatch.setattr(serve, "_spawn_server_process", spawn)
+        monkeypatch.setattr(serve, "_wait_until_bound", lambda _pid: "bound")
+        parser = argparse.ArgumentParser()
+        add_serve_subparser(parser.add_subparsers(dest="command"))
+        args = [parser.parse_args(["serve", "start"]) for _ in range(4)]
+        with ThreadPoolExecutor(4) as pool:
+            assert list(pool.map(serve.serve_cli, args)) == [0] * 4
+        assert len(spawned) == 1
+
     @pytest.mark.parametrize("known", [True, False], ids=["identity", "old release"])
     def test_the_server_itself_is_stopped(self, capsys, process, known):
         state = {"process": identity(process.pid)} if known else {}
@@ -217,15 +248,33 @@ class TestRecordedServer:
         assert serve.serve_status_cli() == 0
         assert _stop() == 0
         assert process.wait(10) is not None
-        assert f"Stopped daemon pid {process.pid}" in capsys.readouterr().out
+        assert f"has stopped (process {process.pid})" in capsys.readouterr().out
         assert not serve.state_path().exists()
+
+    @pytest.mark.parametrize("soon", [True, False], ids=["at once", "later"])
+    def test_a_stop_says_whose_work_it_ended(self, monkeypatch, capsys, process, soon):
+        process.record(process=identity(process.pid))
+
+        def end(*_args):
+            process.kill()
+            process.wait()
+
+        def ask(state, _pid):
+            serve._save_state({**state, "ending": ["alice", "bob"]})
+            if soon:
+                end()
+
+        monkeypatch.setattr(serve, "_ask_to_end", ask)
+        monkeypatch.setattr(serve.time, "sleep", end)
+        assert _stop() == 0
+        assert capsys.readouterr().out.count("alice, bob") == 1
 
     def test_an_undecided_process_is_left_alone_and_named(
         self, monkeypatch, capsys, process
     ):
         process.record()
         assert serve.serve_status_cli() == 1
-        assert "daemon: unknown" in capsys.readouterr().out
+        assert "not clear whether" in capsys.readouterr().out
         assert _stop() == 1
         out = capsys.readouterr().out
         by_hand = "taskkill /PID" if sys.platform == "win32" else "kill"

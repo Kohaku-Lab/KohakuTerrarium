@@ -1,5 +1,5 @@
 <template>
-  <div class="kt-graph-toolbar border-b border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-950">
+  <div class="kt-graph-toolbar border-b border-warm-200 dark:border-warm-700">
     <div class="flex flex-wrap items-center gap-2 px-2 py-1.5">
       <select v-if="!view.lockedSession" id="graph-scope" v-model="scope" class="kt-graph-select w-40" :title="t('graph.toolbar.scope')">
         <option value="">{{ t("graph.toolbar.allSessions", { n: view.model.sessions.length }) }}</option>
@@ -51,7 +51,7 @@
 
       <div class="relative flex-1 min-w-28 max-w-64">
         <span class="i-carbon-search absolute left-2 top-1/2 -translate-y-1/2 text-xs text-warm-400" />
-        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full pl-6" :placeholder="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
+        <input id="graph-search" ref="searchEl" v-model="view.search" class="kt-graph-select w-full !pl-6.5" :placeholder="t('graph.toolbar.search')" @keydown.escape="view.search = ''" />
       </div>
 
       <div class="ml-auto flex items-center gap-2 shrink-0">
@@ -143,7 +143,7 @@ const choices = computed(() => {
       ],
       pick: (id) => (view.channelMode = id),
     })
-  if (view.view === "network") found.push({ id: "edges", title: t("graph.toolbar.edgeStyle"), value: view.edgeStyle, options: labelled(EDGE_STYLES, "graph.edgeStyle"), pick: (id) => (view.edgeStyle = id) })
+  if (view.view === "network" || view.view === "flow") found.push({ id: "edges", title: t("graph.toolbar.edgeStyle"), value: view.edgeStyle, options: labelled(EDGE_STYLES, "graph.edgeStyle"), pick: (id) => (view.edgeStyle = id) })
   if (view.view === "flow") found.push({ id: "privileged", title: t("graph.toolbar.privilegedLinks"), value: view.privilegedLinks, options: labelled(PRIVILEGED_LINK_MODES, "graph.privilegedLinks"), pick: (id) => (view.privilegedLinks = id) })
   return found
 })

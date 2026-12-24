@@ -65,7 +65,7 @@ order: `config.yaml` → `config.yml` → `config.json` → `config.toml`.
 | `compact` | dict | `null` | no | Compaction config. See [Compact](#compact). |
 | `startup_trigger` | dict | `null` | no | One-shot trigger fired on start. `{prompt: "..."}`. |
 | `termination` | dict | `null` | no | Termination conditions. See [Termination](#termination). |
-| `tool_format` | str \| dict | `"bracket"` | no | `bracket`, `xml`, `native`, or a custom dict format. `native` requires the configured LLM provider to support structured tool calling. |
+| `tool_format` | str \| dict | `"native"` | no | `bracket`, `xml`, `native`, or a custom dict format. `native` requires the configured LLM provider to support structured tool calling. |
 | `mcp_servers` | list | `[]` | no | Per-agent MCP servers. See [MCP servers](#mcp-servers-in-agent-config). |
 | `plugins` | list | `[]` | no | Plugins. See [Plugins](#plugins). |
 | `no_inherit` | list[str] | `[]` | no | Keys that replace (not merge) base values. E.g. `[tools, subagents]`. |
@@ -187,7 +187,7 @@ different path; set the knob the provider actually honours:
 |---|---|---|
 | Codex (ChatGPT-OAuth) | top-level `reasoning_effort`, `service_tier` | GPT-6 Sol effort: `low\|medium\|high\|xhigh\|max`. Fast mode: use the `speed=fast` variation on `codex/gpt-6-sol`, which maps to `service_tier: priority`. Setting `service_tier: fast` literally is rejected by the OpenAI API. |
 | OpenAI direct (`-api` presets) | `extra_body.reasoning.effort` | Full scale `none\|low\|medium\|high\|xhigh`. |
-| OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Unified scale `minimal\|low\|medium\|high`; `xhigh` only honoured by a handful of models (Opus 4.7, GPT-5.x). |
+| OpenRouter (`-or` presets) | `extra_body.reasoning.effort` | Each model has its own scale out of `none\|minimal\|low\|medium\|high\|xhigh\|max`; a preset made in the model picker offers what OpenRouter reports for the model. |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint silently drops top-level `reasoning_effort` / `service_tier`. Every Claude preset from Opus 4.7, Sonnet 5 and Haiku 5.5 on: `low\|medium\|high\|xhigh\|max`. Haiku 4.5 uses the older `thinking.budget_tokens`. |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) or `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite). |
 
@@ -580,6 +580,7 @@ setup tool via a `tools` entry with `type: trigger, name: add_schedule`
 | `enabled` | bool | `true` | Enable automatic compaction. When false, manual `/compact` remains available. |
 | `max_tokens` | int | profile-default | Target token ceiling. |
 | `threshold` | float | `0.8` | Fraction of `max_tokens` at which compaction starts. |
+| `at_most` | int | none | Compaction starts at this many tokens already, when the share of the window is larger. `target` is then a share of this number. |
 | `target` | float | `0.5` | Target fraction after compaction; recent turns remain verbatim when they fit. |
 | `keep_recent_turns` | int | `8` | Turns preserved verbatim. |
 | `compact_model` | str | the setting | Model that writes the summary. Without it the **Model for compaction** of Settings (`compact_model:` in `llm_profiles.yaml`), else the creature's own; `inherit` is always the creature's own. |
@@ -803,18 +804,19 @@ the rule gives. See
 
 ## Node process (`node.json`)
 
-A server (`kt web`, `kt serve`, `kt app`) runs its creatures in itself or in a process
-of their own. Choose in Settings (Creature runtime → Where creatures run), with
+A server (`kt web`, `kt serve`, `kt app`) runs its creatures in a process of their own or
+in itself. Choose in Settings (Creature runtime → Where creatures run), with
 [`kt config node`](cli.md#kt-config-node) or in `~/.kohakuterrarium/node.json`:
 
 ```json
-{ "process": "separate", "idle_minutes": 15 }
+{ "process": "same", "idle_minutes": 15 }
 ```
 
-- `same` (default): one process does everything.
-- `separate`: the page keeps answering while a creature blocks its process, and when that
-  process ends KT starts it again and opens its sessions. One process per account, about
-  60 MB each; a creature takes about 5 MB in both modes.
+- `separate` (default): the page keeps answering while a creature blocks its process, and
+  when that process ends KT starts it again and opens its sessions. One process per account,
+  about 60 MB each; a creature takes about 3 MB in both modes.
+- `same`: one process does everything, which saves that memory. A creature that blocks or
+  ends it takes the page with it.
 - `idle_minutes` (default 15; `0` for never): with [accounts](../guides/authentication.md),
   the process of an account ends after so many minutes without anything to do, and starts
   again when the account needs it. Without accounts it stays.
@@ -856,7 +858,6 @@ terrarium:
   max_creatures: int     # default 0: no cap
   root:                  # optional: designate the privileged user-facing node
     base_config: str     # or any AgentConfig field inline
-    ...
   creatures:
     - name: str
       base_config: str   # legacy alias: `config:`
@@ -866,7 +867,7 @@ terrarium:
         can_send: [str]
       output_log: bool         # default false
       output_log_size: int     # default 100
-      ...                      # any AgentConfig override
+                               # and any AgentConfig override
   channels:
     <name>:
       description: str
@@ -955,7 +956,8 @@ explicit arguments:
 - Stores serializable selections and options only — never live Python
   objects and never Drive records (those live in the Drive repository /
   session sidecar).
-- An **absent** file resolves to a runtime-**disabled** default. A
+- Without the file the runtime is **on**, with the built-in kinds `generic` and
+  `goal`. A
   **malformed** file raises a typed validation error and the last valid
   file is left untouched — a bad setting never silently enables code.
 
@@ -965,7 +967,7 @@ defaults shown):
 ```yaml
 schema_version: 1
 runtime:
-  enabled: false                  # off by default; nothing runs until true
+  enabled: true                   # false: no Drives at all
   max_active_per_creature: 8
   max_pending_per_graph: 100
   max_consecutive_drive_turns: 3
@@ -986,13 +988,13 @@ runtime:
     dead_letter_days: 90
     progress_max_count: 500
     progress_max_age_days: 90
-registrations:
+registrations:                    # left out: these two; written: only what it names
   generic:                        # a registration is keyed by its stable name
     enabled: true
     unconditional_wake: false     # keep waiting until conditions or explicit resume
     options: {}
   goal:
-    enabled: false                # installed != enabled (see below)
+    enabled: true
     unconditional_wake: false
     options: {}
 ```
@@ -1005,7 +1007,7 @@ is already active.
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `enabled` | bool | `false` | Master switch. `false` = the engine owns no Drive manager, tools, prompt, or dispatcher. |
+| `enabled` | bool | `true` | Master switch. `false` = the engine owns no Drive manager, tools, prompt, or dispatcher. |
 | `max_active_per_creature` | int ≥ 1 | `8` | Cap on concurrently active Drives per assignee. |
 | `max_pending_per_graph` | int ≥ 1 | `100` | Backpressure cap on pending deliveries per graph. |
 | `max_consecutive_drive_turns` | int ≥ 1 | `3` | After this many back-to-back Drive turns, dispatch yields one slot to queued user / channel / trigger work. |
@@ -1100,6 +1102,10 @@ it while its Drive records stay per-user.
 ---
 
 ## LLM profiles (`~/.kohakuterrarium/llm_profiles.yaml`)
+
+The file can be edited by hand. Saving a setting changes only that setting:
+comments, order, keys KT does not know and an entry for a built-in provider
+(for example another `base_url` for `openrouter`) stay.
 
 ```yaml
 version: 3
@@ -1349,7 +1355,7 @@ Global MCP registry, an alternative to per-agent `mcp_servers:`.
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: ${MCP_API_KEY} }
+  env: { API_KEY: "${MCP_API_KEY}" }
 ```
 
 Fields:

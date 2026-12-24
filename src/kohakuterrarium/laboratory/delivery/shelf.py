@@ -3,11 +3,13 @@
 import json
 import sqlite3
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -44,6 +46,7 @@ class MessageShelf:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
         self._db: sqlite3.Connection | None = None
+        self._hold: FileHold | None = None
         self._closed = False
         self._lock = threading.Lock()
 
@@ -89,7 +92,9 @@ class MessageShelf:
         with self._lock:
             self._closed = True
             if self._db is not None:
+                self._hold.release()
                 self._db.close()
+                self._hold.close()
                 self._db = None
 
     def _run(self, order: str, *values: Any, make: bool = False) -> Any:
@@ -99,7 +104,9 @@ class MessageShelf:
                 return None
             try:
                 if self._db is None:
-                    self._db = self._opened()
+                    hold = FileHold(self.path)
+                    self._db, self._hold = self._opened(), hold
+                    hold.take()
                 return self._db.execute(order, values)
             except (OSError, sqlite3.Error) as exc:
                 logger.warning(
@@ -146,6 +153,16 @@ class ShelfLine:
         return self.shelf.everything(self.name)
 
 
+@contextmanager
+def host_line(session_dir: Path, name: str) -> Iterator[ShelfLine]:
+    """The messages of one kind that the host with this session folder keeps."""
+    shelf = MessageShelf(session_dir / HOST_SHELF)
+    try:
+        yield shelf.line(name)
+    finally:
+        shelf.close()
+
+
 def _written(message: Mapping[str, Any]) -> str | None:
     try:
         return json.dumps(message, ensure_ascii=False)
@@ -154,4 +171,4 @@ def _written(message: Mapping[str, Any]) -> str | None:
         return None
 
 
-__all__ = ["HOST_SHELF", "MessageShelf", "ShelfLine", "Shelved"]
+__all__ = ["HOST_SHELF", "MessageShelf", "ShelfLine", "Shelved", "host_line"]

@@ -10,7 +10,7 @@
       <div class="kt-v2-float kt-v2-edge rounded-2xl border p-5">
         <TokenField v-if="kind === 'token'" :label="t('hosts.token.label')" :hint="t('hosts.token.where')" :command="TOKEN_COMMAND" :action="t('hosts.token.open')" :test="tryToken" test-id="gate-token" />
         <PageCode v-else-if="kind === 'page'" :url="hosts.loginHost.url" @allowed="allowed" />
-        <LoginPane v-else-if="kind === 'login'" />
+        <LoginPane v-else-if="kind === 'login'" v-model:registering="registering" />
         <div v-else class="flex flex-col gap-4">
           <p :class="HINT">{{ hostProblem({ status: kind }) }}</p>
           <button type="button" :class="PRIMARY" :disabled="asking" data-test="gate-again" @click="again"><span v-if="asking" class="i-carbon-circle-dash animate-spin" />{{ t("hosts.gate.again") }}</button>
@@ -54,7 +54,9 @@ watch(
   (gate) => gate && (kind.value = gate),
 )
 const asking = ref(false)
-const title = computed(() => t(`hosts.gate.${kind.value}`, { name: hostName(hosts.loginHost) }))
+const registering = ref(false)
+const asks = computed(() => (kind.value === "login" && registering.value ? (auth.firstAdmin === "make" ? "firstAdmin" : "register") : kind.value))
+const title = computed(() => t(`hosts.gate.${asks.value}`, { name: hostName(hosts.loginHost) }))
 const address = computed(() => shownAddress(hosts.loginHost.url))
 
 const tryToken = async (token) => hostProblem(await auth.submitHostToken(token))

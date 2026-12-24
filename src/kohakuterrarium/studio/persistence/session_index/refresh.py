@@ -2,9 +2,14 @@
 
 import threading
 from collections.abc import Collection
+from pathlib import Path
 
+from kohakuterrarium.session.repair.older import keep_older_writes
 from kohakuterrarium.studio.persistence.session_index.reconcile import reconcile
 from kohakuterrarium.utils.file.look import file_key
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Per-session-directory reconcile state: a lock serialising scans, plus a
 # count of scans started (freshness marker — see ``reconcile_guarded``).
@@ -25,6 +30,17 @@ def _reconcile_lock_for(key: str) -> threading.Lock:
             lock = threading.Lock()
             _RECONCILE_LOCKS[key] = lock
         return lock
+
+
+def _keep(session: Path) -> bool:
+    """Whether what an older KT wrote became a session of its own."""
+    try:
+        return keep_older_writes(session) is not None
+    except Exception as exc:  # noqa: BLE001 - the list comes without it
+        logger.warning(
+            "Old file of a session not looked at", path=str(session), error=str(exc)
+        )
+        return False
 
 
 def reconcile_guarded(
@@ -64,6 +80,9 @@ def reconcile_guarded(
         _RECONCILE_STARTED[key] = _RECONCILE_STARTED.get(key, 0) + counts
         try:
             report = reconcile(index, session_dir, full=full_rescan, running=running)
+            if any([_keep(path) for path in report.went_on]):
+                # The new sessions are in the list this request gives.
+                report = reconcile(index, session_dir, running=running)
         except BaseException:
             _RECONCILE_STARTED[key] -= counts
             raise

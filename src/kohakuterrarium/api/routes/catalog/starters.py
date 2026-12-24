@@ -9,6 +9,7 @@ from kohakuterrarium.studio.editors.starters import (
     list_starters,
     starter_form,
 )
+from kohakuterrarium.studio.editors.codegen.module_class import class_of_module
 from kohakuterrarium.studio.editors.utils_paths import sanitize_name
 from kohakuterrarium.studio.editors.workspace.manifest import Workspace
 from kohakuterrarium.utils.deferred import deferred
@@ -19,7 +20,6 @@ render_creature = deferred(
 )
 render_module = deferred("kohakuterrarium.studio.editors.modules_crud:render_module")
 config_var_of = deferred("kohakuterrarium.studio.editors.wiring:config_var_of")
-first_class_name = deferred("kohakuterrarium.studio.editors.wiring:first_class_name")
 wiring_entry = deferred("kohakuterrarium.studio.editors.wiring:wiring_entry")
 
 router = APIRouter()
@@ -81,7 +81,7 @@ def _module_preview(body: PreviewBody, ws: Workspace | None) -> dict:
         body.kind,
         name,
         ref,
-        class_name=first_class_name(source),
+        class_name=class_of_module(source, body.kind),
         config_var=config_var_of(source) if body.kind == "subagents" else None,
     )
     return {"files": files, "ref": ref, "entry": entry}

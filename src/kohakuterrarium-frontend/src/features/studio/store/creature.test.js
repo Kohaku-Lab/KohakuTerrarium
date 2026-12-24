@@ -78,7 +78,11 @@ describe("creature store — load + derived", () => {
   })
 
   it("an entry that is only a name can be found, changed and removed", async () => {
-    const lists = { subagents: ["explore", { name: "critic" }], plugins: ["budget"] }
+    const lists = {
+      tools: ["read"],
+      subagents: ["explore", { name: "critic" }],
+      plugins: ["budget"],
+    }
     creatureAPI.load.mockResolvedValueOnce({
       ...FIXTURE,
       config: { ...FIXTURE.config, ...lists },
@@ -86,6 +90,7 @@ describe("creature store — load + derived", () => {
     const s = useStudioCreatureStore()
     await s.load("alpha")
     expect(s.dirty).toBe(false)
+    expect(s.isWired("tool", "read")).toBe(true)
     expect(s.isWired("subagent", "explore")).toBe(true)
     expect(s.isWired("plugin", "budget")).toBe(true)
     s.patchEntry("subagent", "explore", "model", "m")
@@ -300,5 +305,24 @@ describe("creature store — local draft autosave", () => {
     expect(s.draft.config.description).toBe("a test")
     expect(s.dirty).toBe(false)
     expect(localStorage.getItem("studio:draft:creature:alpha")).toBeNull()
+  })
+
+  it("keeps the drafts of two creatures of one name apart", async () => {
+    const copy = { ...FIXTURE, path: "/home/me/creatures/alpha" }
+    const s = useStudioCreatureStore()
+    s.leaveDraft(copy.path, { ...copy, config: { ...copy.config, description: "mine" } })
+
+    creatureAPI.load.mockResolvedValueOnce(FIXTURE)
+    await s.load("alpha")
+    expect(s.draft.config.description).toBe("a test")
+
+    creatureAPI.load.mockResolvedValueOnce(copy)
+    await s.load("alpha")
+    expect(s.draft.config.description).toBe("mine")
+    s.discard()
+
+    creatureAPI.load.mockResolvedValueOnce(copy)
+    await s.load("alpha")
+    expect(s.dirty).toBe(false)
   })
 })

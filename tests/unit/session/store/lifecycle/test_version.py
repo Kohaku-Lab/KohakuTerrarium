@@ -13,9 +13,9 @@ from kohakuterrarium.session.store.lifecycle.version import (
 
 
 class TestFormatVersionConstant:
-    def test_current_version_is_three(self):
+    def test_current_version_is_four(self):
         # An unmarked store reads as 1; a freshly created one stamps this.
-        assert FORMAT_VERSION == 3
+        assert FORMAT_VERSION == 4
 
 
 class TestDetectFormatVersion:

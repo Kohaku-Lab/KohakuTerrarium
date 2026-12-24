@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  awayOn,
+  machineOf,
   baseName,
   groupByProject,
   historyRow,
@@ -66,6 +68,7 @@ describe("history rows", () => {
     expect(sessionStatus({ stop_reason: "crash" })).toBe("crashed")
     expect(sessionStatus({ stop_reason: "shutdown", lifecycle: { live: true } })).toBe("shutdown")
     expect(sessionStatus({ stop_reason: "away", lifecycle: { live: true } })).toBe("away")
+    expect(sessionStatus({ stop_reason: "coming", lifecycle: { live: true } })).toBe("coming")
     expect(sessionStatus({ stop_reason: null, lifecycle: { live: true } })).toBe("running")
     expect(sessionStatus({ stop_reason: "user", lifecycle: { live: false } })).toBe("")
     expect(sessionStatus({})).toBe("")
@@ -110,6 +113,14 @@ describe("history rows", () => {
     expect(resumeNode({ node_id: "w3" }, "")).toBe("w3")
     expect(resumeNode({ node_id: "w3" }, "w9")).toBe("w9")
     expect(resumeNode({}, "")).toBe("_host")
+    // Each part of a team goes on where it was, unless none of its machines is there.
+    const team = { node_id: "w3", parts: [{ node_id: "w3" }, { node_id: "w4" }] }
+    expect(resumeNode(team, "", ["w4"])).toBe("")
+    expect(resumeNode(team, "")).toBe("")
+    expect(resumeNode(team, "", [])).toBe("w3")
+    expect(resumeNode(team, "w9", ["w4"])).toBe("w9")
+    team.parts[1] = { node_id: "", state: "gone" }
+    expect(resumeNode(team, "", [])).toBe("w3")
     expect(baseName("/a/b/")).toBe("b")
     expect(baseName("")).toBe("")
   })
@@ -131,6 +142,28 @@ describe("history rows and projects", () => {
   it("knows the session a Gem lives in", () => {
     expect(historyRow({ name: "a", kept_by: { kind: "gem", id: "ruby" } }).gemId).toBe("ruby")
     expect(historyRow({ name: "a", kept_by: null }).gemId).toBe("")
+  })
+
+  it("shows what a Gem said last, and never the notes that wake it", () => {
+    const woken = {
+      name: "gem_ab12",
+      agents: ["Ruby"],
+      kept_by: { kind: "gem", id: "ruby" },
+      preview: "[timer] You wake up.",
+      last_user: "[timer] You wake up again.",
+      last_reply: "Tidied two folders.",
+      summary: "[timer] You wake up.",
+      summary_source: "heuristic",
+    }
+    expect(historyRow(woken)).toMatchObject({
+      label: "Ruby",
+      line: "Tidied two folders.",
+      asked: "",
+      summary: "",
+      summaryFrom: "",
+    })
+    const named = historyRow({ ...woken, summary: "Tidying", summary_source: "model" })
+    expect(named).toMatchObject({ label: "Tidying", summaryFrom: "model" })
   })
 
   it("names who started a session for the user", () => {
@@ -177,4 +210,38 @@ describe("history rows and projects", () => {
     const fork = { ...copy, node_id: "desk", kept_from: "" }
     expect(historyRow(fork).keptFrom).toBe("")
   })
+})
+
+it.each([
+  ["the machine of one session", { node_id: "bay", stop_reason: "away" }, "bay"],
+  [
+    "only those of a team that are away",
+    {
+      stop_reason: "away",
+      parts: [
+        { node_id: "", stop_reason: "user" },
+        { node_id: "bay", stop_reason: "away" },
+        { node_id: "box", stop_reason: "away" },
+      ],
+    },
+    "bay, box",
+  ],
+  [
+    "the machine its running team goes on without",
+    {
+      lifecycle: { live: true },
+      parts: [{ node_id: "bay" }, { node_id: "box", stop_reason: "away" }],
+    },
+    "box",
+  ],
+  ["nobody, stopped by the user", { node_id: "bay", stop_reason: "user" }, ""],
+])("waits for %s", (_what, session, machines) => {
+  expect(awayOn(historyRow({ name: "s", ...session }))).toBe(machines)
+})
+
+it("names the machine a session runs on now, else the last one, never the server's own", () => {
+  expect(machineOf({ node: "desk" })).toBe("desk")
+  expect(machineOf({ node: "desk", live: { node_id: "laptop" } })).toBe("laptop")
+  expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
+  expect(machineOf({ node: "" })).toBe("")
 })

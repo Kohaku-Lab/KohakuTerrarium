@@ -78,7 +78,18 @@ class BlockedError(ClientError):
 
 
 class RequestTimeoutError(TimeoutError):
-    """Raised by :meth:`ClientConnector.request` when no response arrives."""
+    """Raised by :meth:`ClientConnector.request` when no response arrives.
+
+    ``node`` is the asked one, empty where that is not known.
+    """
+
+    def __init__(self, message: str = "", *, node: str = "") -> None:
+        super().__init__(message)
+        self.node = node
+
+
+class NodeStartingError(RequestTimeoutError):
+    """The node process of this computer was still starting, so nothing was asked."""
 
 
 class RequestEndedError(RequestTimeoutError):
@@ -132,7 +143,7 @@ def checked_reply(reply: Any, *, to_node: str, namespace: str, type: str) -> Any
             raise RequestFailedError(f"{namespace}/{type} failed on node {to_node!r}")
         case "not_connected":
             raise RequestAbortedError(
-                f"node {to_node!r} is not connected ({namespace}/{type})"
+                f"node {to_node!r} is not connected ({namespace}/{type})", node=to_node
             )
         case "not_allowed":
             raise RequestRefusedError(
@@ -183,6 +194,11 @@ class ClientConnector:
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
+
+    @property
+    def _own_name(self) -> str:
+        """Whom its messages are from, also before the host has answered."""
+        return self._client_id or self._config.client_name
 
     @property
     def client_id(self) -> str | None:
@@ -300,7 +316,7 @@ class ClientConnector:
         """Send a fire-and-forget APP message; no response expected."""
         await self.send(
             build_app_envelope(
-                from_node=self._client_id or "",
+                from_node=self._own_name,
                 to_node=to_node,
                 namespace=namespace,
                 type=type,
@@ -324,7 +340,7 @@ class ClientConnector:
         """
         if link == self.link != 0:
             env = build_app_envelope(
-                from_node=self._client_id or "",
+                from_node=self._own_name,
                 to_node=to_node,
                 namespace=namespace,
                 type=type,
@@ -354,7 +370,7 @@ class ClientConnector:
         future: asyncio.Future[Any] = loop.create_future()
         self._pending_requests[request_id] = future
         env = build_app_envelope(
-            from_node=self._client_id or "",
+            from_node=self._own_name,
             to_node=to_node,
             namespace=namespace,
             type=type,
@@ -396,7 +412,8 @@ class ClientConnector:
             )
             raise RequestTimeoutError(
                 f"no response for {namespace}/{type} (request_id={request_id})"
-                f" within {timeout}s"
+                f" within {timeout}s",
+                node=to_node,
             ) from exc
         finally:
             self._pending_requests.pop(request_id, None)
@@ -757,7 +774,7 @@ class ClientConnector:
             result = await handler(msg)
             if msg.request_id is None or result is None:
                 return
-            reply = build_reply(msg, from_node=self._client_id or "", body=result)
+            reply = build_reply(msg, from_node=self._own_name, body=result)
         except Exception:
             _log.exception(
                 "APP extension for %r raised handling %r",
@@ -767,7 +784,9 @@ class ClientConnector:
             if msg.request_id is None:
                 return
             reply = build_reply(
-                msg, from_node=self._client_id or "", body=handler_failed(msg)
+                msg,
+                from_node=self._own_name,
+                body=handler_failed(msg),
             )
         await self.send(reply)
 
@@ -785,6 +804,7 @@ __all__ = [
     "RequestFailedError",
     "RequestRefusedError",
     "LinkLostError",
+    "NodeStartingError",
     "RequestTimeoutError",
     "ServiceNotAvailableError",
     "checked_reply",

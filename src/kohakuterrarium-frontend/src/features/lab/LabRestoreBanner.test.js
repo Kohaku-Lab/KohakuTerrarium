@@ -64,6 +64,14 @@ describe("LabRestoreBanner", () => {
     expect(w.emitted("restored")).toHaveLength(1)
   })
 
+  it("says nothing of zero sessions while the server has not finished", async () => {
+    api.getRestoreState.mockResolvedValue({ running: true, rows: [okRow, failedRow] })
+    const w = mount(LabRestoreBanner)
+    await flushPromises()
+    expect(w.text()).toBe("")
+    w.unmount()
+  })
+
   it("lists jobs the restart killed until dismissed in this browser", async () => {
     const storage = new Map()
     vi.stubGlobal("localStorage", {

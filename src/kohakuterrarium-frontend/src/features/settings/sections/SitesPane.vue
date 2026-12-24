@@ -1,7 +1,7 @@
 <template>
   <div class="settings-pane flex flex-col gap-3 max-w-3xl">
     <div v-if="isCompact" class="flex flex-wrap gap-2">
-      <KButton icon="i-carbon-add" @click="spawnWizardOpen = true">{{ t("cluster.settings.spawnClient") }}</KButton>
+      <KButton icon="i-carbon-add" data-control="machine.add" @click="spawnWizardOpen = true">{{ t("cluster.settings.spawnClient") }}</KButton>
       <KButton icon="i-carbon-renew" :disabled="rotating" @click="onRotateToken">{{ t("cluster.settings.rotateToken") }}</KButton>
       <KButton icon="i-carbon-renew" :disabled="refreshing" @click="refresh">{{ t("cluster.settings.refresh") }}</KButton>
     </div>
@@ -9,7 +9,7 @@
       <p class="kt-text-caption text-warm-400 mb-0 flex-1">
         {{ t("cluster.popover.title") }}
       </p>
-      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" @click="spawnWizardOpen = true">
+      <button class="kt-text-caption flex items-center gap-1 px-2 py-1 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite" data-control="machine.add" @click="spawnWizardOpen = true">
         <span class="i-carbon-add kt-text-caption" />
         {{ t("cluster.settings.spawnClient") }}
       </button>
@@ -29,50 +29,56 @@
 
     <MachineCards v-else-if="isCompact" :sites="cluster.sites" :absent="absent" :blocked="blocked" :logins="logins" @command="onRowCommand" @unblock="onUnblock" @changed="(nodeId, state) => (logins[nodeId] = state)" />
 
-    <div v-else class="overflow-x-auto">
+    <div v-else class="overflow-x-auto [container-type:inline-size]">
       <table class="w-full text-sm border-collapse min-w-[600px]">
         <thead>
           <tr class="kt-text-caption uppercase tracking-wider text-warm-500 border-b border-warm-200 dark:border-warm-700">
             <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.site") }}</th>
-            <th class="text-left py-2 px-3">{{ t("cluster.settings.headers.status") }}</th>
-            <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.creatures") }}</th>
+            <th class="text-left py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.status") }}</th>
+            <th class="text-right py-2 px-3 whitespace-nowrap">{{ t("cluster.settings.headers.creatures") }}</th>
             <th class="text-left py-2 px-3">{{ t("cluster.login.header") }}</th>
             <th class="text-right py-2 px-3">{{ t("cluster.settings.headers.actions") }}</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="site in cluster.sites" :key="site.nodeId" class="border-b border-warm-100 dark:border-warm-800 hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
-            <td class="py-2 px-3 flex items-center gap-2">
-              <SiteChip :node-id="site.nodeId" always-show />
-              <span class="text-warm-700 dark:text-warm-200 font-mono kt-text-caption">{{ site.nodeId }}</span>
-            </td>
-            <td class="py-2 px-3">
-              <span class="inline-flex items-center gap-1">
-                <span class="w-1.5 h-1.5 rounded-full" :class="machineStatus(site).dot" />
-                <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
-              </span>
-            </td>
-            <td class="py-2 px-3 text-right text-warm-600 dark:text-warm-300">
-              {{ site.creatures !== null ? site.creatures : "—" }}
-            </td>
-            <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
-            <td class="py-2 px-3 text-right">
-              <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" @command="(command) => onRowCommand(command, site)" />
-            </td>
-          </tr>
-          <tr v-for="machine in absent" :key="`away:${machine.nodeId}`" class="border-b border-warm-100 dark:border-warm-800" :data-test="`site-away-${machine.nodeId}`">
-            <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
-              <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 text-sm text-warm-500" />{{ machine.nodeId }}</span>
-            </td>
-            <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
-            <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
-            <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
-            <td class="py-2 px-3 text-right">
-              <button v-if="blocked.includes(machine.nodeId)" class="kt-text-caption px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
-                {{ t("cluster.settings.unblock") }}
-              </button>
-            </td>
-          </tr>
+          <template v-for="site in cluster.sites" :key="site.nodeId">
+            <tr :class="line(site.nodeId)" class="hover:bg-warm-100/50 dark:hover:bg-warm-800/30">
+              <td class="py-2 px-3">
+                <SiteChip :node-id="site.nodeId" always-show />
+                <span v-if="site.isHost" class="ml-2 text-warm-700 dark:text-warm-200 font-mono kt-text-caption">{{ site.nodeId }}</span>
+              </td>
+              <td class="py-2 px-3">
+                <span class="inline-flex items-center gap-1 whitespace-nowrap">
+                  <span class="w-1.5 h-1.5 rounded-full" :class="machineStatus(site).dot" />
+                  <span :class="machineStatus(site).text">{{ t(machineStatus(site).label) }}</span>
+                </span>
+              </td>
+              <td class="py-2 px-3 text-right text-warm-600 dark:text-warm-300">
+                {{ site.creatures !== null ? site.creatures : "—" }}
+              </td>
+              <td class="py-2 px-3"><LoginSwitch v-if="!site.isHost" :node-id="site.nodeId" :state="logins[site.nodeId]" @changed="(state) => (logins[site.nodeId] = state)" /></td>
+              <td class="py-2 px-3 text-right">
+                <MachineMenu v-if="!site.isHost" :node-id="site.nodeId" @command="(command) => onRowCommand(command, site)" />
+              </td>
+            </tr>
+            <LoginNoteRow :state="logins[site.nodeId]" :data-test="`login-note-${site.nodeId}`" />
+          </template>
+          <template v-for="machine in absent" :key="`away:${machine.nodeId}`">
+            <tr :class="line(machine.nodeId)" :data-test="`site-away-${machine.nodeId}`">
+              <td class="py-2 px-3 text-warm-600 dark:text-warm-300 font-mono kt-text-caption">
+                <span class="flex items-center gap-2"><span class="i-carbon-cloud-offline shrink-0 text-sm text-warm-500" />{{ machine.nodeId }}</span>
+              </td>
+              <td class="py-2 px-3 text-warm-500" data-test="site-absent-status">{{ blocked.includes(machine.nodeId) ? t("cluster.settings.isBlocked") : awayShort(machine) }}</td>
+              <td class="py-2 px-3 text-right text-warm-500 whitespace-nowrap">{{ machine.sessions.length ? t("machine.sessions", { n: machine.sessions.length }) : "—" }}</td>
+              <td class="py-2 px-3"><LoginSwitch :node-id="machine.nodeId" :state="logins[machine.nodeId]" away /></td>
+              <td class="py-2 px-3 text-right">
+                <button v-if="blocked.includes(machine.nodeId)" class="kt-text-caption px-2 py-0.5 rounded border border-warm-300 dark:border-warm-700 hover:border-iolite hover:text-iolite whitespace-nowrap" data-test="site-unblock" @click="onUnblock(machine.nodeId)">
+                  {{ t("cluster.settings.unblock") }}
+                </button>
+              </td>
+            </tr>
+            <LoginNoteRow :state="logins[machine.nodeId]" :data-test="`login-note-${machine.nodeId}`" />
+          </template>
         </tbody>
       </table>
     </div>
@@ -91,10 +97,12 @@ import KButton from "@/design/ActionButton.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { machineStatus } from "@/features/cluster/machineStatus"
+import LoginNoteRow from "@/features/settings/lab/LoginNoteRow.vue"
 import LoginSwitch from "@/features/settings/lab/LoginSwitch.vue"
 import SpawnClientWizard from "@/features/settings/lab/SpawnClientWizard.vue"
 import MachineCards from "@/features/settings/lab/machines/MachineCards.vue"
 import MachineMenu from "@/features/settings/lab/machines/MachineMenu.vue"
+import { cannotStartAtLogin } from "@/features/settings/lab/startAtLogin"
 import { useDensity } from "@/platform/device/useDensity"
 import { labAPI } from "@/platform/api/api"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -117,6 +125,9 @@ const absent = computed(() => {
   const others = blocked.value.filter((nodeId) => !away.includes(nodeId))
   return [...cluster.away, ...others.map((nodeId) => ({ nodeId, since: null, sessions: [] }))]
 })
+
+/** The line under a machine; one with a note has it under the note. */
+const line = (nodeId) => (cannotStartAtLogin(logins.value[nodeId]) ? "" : "border-b border-warm-100 dark:border-warm-800")
 
 async function readBlocked() {
   try {

@@ -1,23 +1,41 @@
-"""E2E journey: two machines keep working while their host is killed, twice.
+"""E2E journeys: machines whose host, or all of them, are ended at once.
 
-A host and two workers are real ``kt`` processes with homes of their own; the
-only seam is the model (``KT_TEST_LLM_SCRIPT``). A writer on one machine sends
+A host and its workers are real ``kt`` processes with homes of their own; the
+only seam is the model (``KT_TEST_LLM_SCRIPT``).
+
+Two machines keep working while their host is killed, twice. A writer on one machine sends
 pages to an editor on the other. The host is ended at once in the middle of it,
 and later once more while a message of the user waits for a machine that is off.
 Every page and every message arrives exactly once, in the order it was sent.
+
+A team of two creatures on the host and one on a worker is whole again after both
+machines were ended, also when the worker comes later. The one whose conversation was
+ended meanwhile stays ended, whichever machine starts first, until it is resumed.
+
+A machine is off while its host starts again: what ran there, alone or in a team, is
+away as before, and there again with its machine.
+
+A session is still starting on a machine when that machine, or the host, is ended. It is
+in the list under its name, and its creatures ask and are set up as before.
 """
 
 import re
+import time
+from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
 
+from kohakuterrarium.session.store import SessionStore
 from tests.e2e._kt import Kt, Server, free_port
+from tests.helpers.slow_start import SlowCreature
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(300)
 
 PAGES = 8
 TOKEN = "for-this-test"
+OPTIONS = ("--dev", "--mode", "lab-host", "--lab-token", TOKEN, "--lab-bind")
 
 
 def _send(page: int) -> dict:
@@ -128,3 +146,482 @@ def test_messages_arrive_once_over_a_killed_host(tmp_path):
                 timeout=60,
             )
             assert heard(server) == [*pages, "Is it ready?"]
+
+
+def test_a_team_is_whole_again_after_its_machines_were_ended(tmp_path):
+    def speaks(*names: str) -> list:
+        """What each says in the room when it is asked to, as often as needed."""
+        return [
+            {
+                "match": f"Speak, {name}",
+                "response": "[/send_channel]\n@@channel=plan\n"
+                f"@@message={name} speaks\n[send_channel/]",
+            }
+            for name in names
+            for _ in range(8)
+        ] + ["Noted."] * 40
+
+    host = Kt(tmp_path / "host", speaks("mika", "otto"))
+    bay = Kt(tmp_path / "bay", speaks("ren"))
+    door = f"127.0.0.1:{free_port()}"
+    port = free_port()
+
+    def serve() -> Server:
+        return host.serve(*OPTIONS, door, port=port)
+
+    def join():
+        address = ("--host", f"ws://{door}", "--token", TOKEN)
+        return bay.start("lab-client", *address, "--name", "bay")
+
+    def add(server: Server, kt: Kt, name: str, node: str) -> tuple[str, str]:
+        body = {
+            "config_path": _creature(kt, name),
+            "pwd": str(kt.work),
+            "on_node": node,
+        }
+        made = server.post("/api/sessions/active/creature", body)
+        return made["session_id"], made["creatures"][0]["creature_id"]
+
+    def connect(server: Server, sender: tuple[str, str], receiver: tuple[str, str]):
+        body = {"sender": sender[1], "receiver": receiver[1], "channel": "plan"}
+        server.post(f"/api/sessions/topology/{sender[0]}/connect", body)
+
+    def room(server: Server) -> tuple[str, dict[str, dict]]:
+        """The one session that runs, and its creatures by name."""
+        for row in server.get("/api/sessions/active"):
+            session = server.http.get(f"/api/sessions/active/{row['session_id']}")
+            if session.status_code == 200:
+                found = {one["name"]: one for one in session.json()["creatures"]}
+                if "mika" in found:
+                    return row["session_id"], found
+        return "", {}
+
+    def together(server: Server) -> bool:
+        _id, found = room(server)
+        away = [name for name, one in found.items() if "away_since" in one]
+        return found.keys() == {"mika", "otto", "ren"} and not away
+
+    def heard(server: Server, name: str) -> str:
+        session_id, found = room(server)
+        path = f"/api/sessions/{session_id}/creatures/{found[name]['creature_id']}"
+        answer = server.http.get(f"{path}/history", params={"stream": "snapshot"})
+        if answer.status_code != 200:
+            return ""
+        said = [m["content"] for m in answer.json()["messages"] if m["role"] == "user"]
+        return "\n".join(map(str, said))
+
+    rounds = 0
+
+    def they_hear_each_other(server: Server) -> None:
+        nonlocal rounds
+        rounds += 1
+        session_id, found = room(server)
+        for speaker, listeners in {
+            "ren": ("mika", "otto"),
+            "mika": ("ren", "otto"),
+        }.items():
+            place = f"/api/sessions/{session_id}/creatures"
+            to = found[speaker]["creature_id"]
+            said = {
+                "content": f"Speak, {speaker}",
+                "event_id": f"{speaker}-{rounds}",
+            }
+            server.post(f"{place}/{to}/input", said)
+            for one in listeners:
+                wait_until_sync(
+                    lambda: heard(server, one).count(f"{speaker} speaks") == rounds,
+                    what=f"{one} to hear {speaker} in round {rounds}",
+                    timeout=30,
+                    interval=0.2,
+                )
+
+    def whole(server: Server) -> None:
+        wait_until_sync(
+            lambda: together(server), what="all three", timeout=60, interval=0.2
+        )
+        # Somebody opens it: the answer comes when the team is linked again.
+        answer = server.post(f"/api/sessions/{room(server)[0]}/resume", {})
+        assert answer["already_running"] and "absent" not in answer
+        they_hear_each_other(server)
+
+    with serve() as server, join():
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"], what="bay", timeout=60
+        )
+        mika = add(server, host, "mika", "_host")
+        connect(server, mika, add(server, host, "otto", "_host"))
+        ren = add(server, bay, "ren", "bay")
+        connect(server, (room(server)[0], mika[1]), ren)
+        connect(server, ren, mika)
+        whole(server)
+
+    # What they saved is as a KT before format 4 left it.
+    assert host.back_to_format_3() and bay.back_to_format_3()
+
+    # Both were ended at once: nobody was asked to stop anything.
+    with serve() as server:
+        with join():
+            whole(server)
+        assert host.sessions(".kohakutr-v4") and bay.sessions(".kohakutr-v4")
+        wait_until_sync(
+            lambda: "away_since" in room(server)[1]["ren"], what="ren away", timeout=30
+        )
+        # The process of one machine is another one, the team is the same.
+        with join():
+            whole(server)
+
+    def end_ren(server: Server) -> str:
+        """End the conversation of the one that is away; returns its session."""
+        wait_until_sync(lambda: len(room(server)[1]) == 3, what="the team", timeout=60)
+        ren_session = room(server)[1]["ren"]["graph_id"]
+        rows = server.get("/api/sessions/open")
+        (row,) = [one for one in rows if one["saved_name"] == ren_session]
+        path = f"/api/sessions/open/{row['conversation_id']}/end"
+        assert server.post(path, {})["waiting"] == [{"name": "ren", "machine": "bay"}]
+        return ren_session
+
+    # Ended while its machine is away, and kept after all.
+    with serve() as server:
+        ren_session = end_ren(server)
+        assert server.post(f"/api/sessions/active/{ren_session}/keep", {})["kept"]
+        with join():
+            whole(server)
+
+    # Ended, it stays so in the new processes of both, whichever starts first.
+    def stays_ended(server: Server) -> None:
+        def has_ended() -> bool:
+            rows = server.get("/api/sessions/open")
+            there = server.get("/api/lab/status")["clients"]
+            return bool(there) and ren_session not in {r["saved_name"] for r in rows}
+
+        wait_until_sync(has_ended, what="ren to be ended", timeout=60, interval=0.2)
+        both = {"mika", "otto"}
+        wait_until_sync(lambda: room(server)[1].keys() == both, what="two", timeout=60)
+        # Opened, also while KT still brings it back by itself, it stays a team of two.
+        answer = server.post(f"/api/sessions/{room(server)[0]}/resume", {})
+        assert "absent" not in answer and room(server)[1].keys() == both
+        # Asked for by hand, it is back in its team.
+        server.post(f"/api/sessions/{ren_session}/resume", {})
+        whole(server)
+
+    with serve() as server:
+        end_ren(server)
+    with serve() as server, join():
+        stays_ended(server)
+    with serve() as server:
+        end_ren(server)
+    with join(), serve() as server:
+        stays_ended(server)
+
+    with serve() as server:
+        wait_until_sync(
+            lambda: room(server)[1].keys() == {"mika", "otto", "ren"},
+            what="the team with the absent one",
+            timeout=60,
+        )
+        session_id, found = room(server)
+        assert found["ren"]["home_node"] == "bay"
+        assert 0 < found["ren"]["away_since"] < time.time()
+
+        # A stop and a resume without it lose it neither.
+        server.http.delete(f"/api/sessions/active/{session_id}").raise_for_status()
+        # Meanwhile it is one saved session, which says what of it is not here.
+        (row,) = server.get("/api/sessions")["sessions"]
+        assert set(row["agents"]) == {"mika", "otto", "ren"}
+        # The words of either machine find it, also those of both at once.
+        for words in ("mika", "ren", "mik ren"):
+            found = server.get("/api/sessions", search=words)
+            names = [one["name"] for one in found["sessions"]]
+            assert (names, found["total"]) == ([row["name"]], 1), words
+        assert server.get("/api/sessions", search="mika nobody")["total"] == 0
+        saved = f"/api/sessions/{row['name']}/history"
+        index = server.get(saved)
+        parts = {
+            tuple(part["agents"]): (part["node_id"], part["state"])
+            for part in index["parts"]
+        }
+        assert "ch:plan" in index["targets"]
+        assert parts == {("mika", "otto"): ("_host", ""), ("ren",): ("bay", "away")}
+        for name, other in (("mika", "ren"), ("ren", "mika")):
+            told = str(server.get(f"{saved}/{name}")["events"])
+            assert f"Speak, {name}" in told and f"{other} speaks" in told
+        said = [m["content"] for m in server.get(f"{saved}/ch:plan")["messages"]]
+        for name in ("ren", "mika"):
+            assert said.count(f"{name} speaks") == rounds
+        answer = server.post(f"/api/sessions/{row['name']}/resume", {})
+        assert [one["name"] for one in answer["absent"]] == ["ren"]
+        with join():
+            whole(server)
+
+    # Deleted while its machine is away, a member is out of the team for good.
+    with serve() as server:
+        wait_until_sync(lambda: len(room(server)[1]) == 3, what="the team", timeout=60)
+        ren_session = room(server)[1]["ren"]["graph_id"]
+        server.http.delete(f"/api/sessions/{ren_session}").raise_for_status()
+        wait_until_sync(
+            lambda: room(server)[1].keys() == {"mika", "otto"},
+            what="the two that are left",
+            timeout=30,
+        )
+    with serve() as server, join():
+        wait_until_sync(
+            lambda: server.get("/api/lab/status")["clients"] and room(server)[1],
+            what="both machines",
+            timeout=60,
+        )
+        session_id, found = room(server)
+        assert found.keys() == {"mika", "otto"}
+        answer = server.post(f"/api/sessions/{session_id}/resume", {})
+        assert answer["already_running"] and "absent" not in answer
+        (row,) = server.get("/api/sessions")["sessions"]
+        assert (row["parts"], set(row["agents"])) == ([], {"mika", "otto"})
+
+
+def test_who_is_away_is_the_same_after_the_host_was_ended(tmp_path):
+    """A session on one machine and a team on two: one machine is off, the host restarts.
+
+    A page is told the same as before: who is away, where and since when. What was
+    ended or removed meanwhile does not come back with the machine, the others do.
+    """
+    host = Kt(tmp_path / "host", ["Noted."] * 40)
+    kts = {name: Kt(tmp_path / name, ["Noted."] * 40) for name in ("desk", "bay")}
+    door, port = f"127.0.0.1:{free_port()}", free_port()
+
+    def join(name: str):
+        address = ("--host", f"ws://{door}", "--token", TOKEN)
+        return kts[name].start("lab-client", *address, "--name", name)
+
+    def here(server: Server, *names: str) -> None:
+        def connected() -> set[str]:
+            clients = server.get("/api/lab/status")["clients"]
+            return {one["node_id"] for one in clients}
+
+        wait_until_sync(lambda: connected() == {*names}, what=str(names), timeout=60)
+
+    def add(server: Server, name: str, node: str) -> tuple[str, str]:
+        kt = kts[node]
+        body = {"config_path": _creature(kt, name), "pwd": str(kt.work)}
+        made = server.post("/api/sessions/active/creature", {**body, "on_node": node})
+        return made["session_id"], made["creatures"][0]["creature_id"]
+
+    def team_of(server: Server, place: tuple[str, str]) -> dict[str, dict]:
+        answer = server.http.get(f"/api/sessions/active/{place[0]}")
+        rows = answer.json()["creatures"] if answer.status_code == 200 else ()
+        return {one["name"]: one for one in rows}
+
+    def is_here(server: Server, name: str) -> bool:
+        row = team_of(server, tom).get(name)
+        return row is not None and "away_since" not in row
+
+    def told(server: Server) -> dict:
+        """What a page is told of the machine that is away and of its creatures."""
+        graphs = server.get("/api/runtime/graph")["graphs"]
+        keys = ("home_node", "away_since", "held")
+        return {
+            "machines": server.get("/api/lab/status")["away"],
+            "team": {
+                name: [one.get(key) for key in keys]
+                for name, one in team_of(server, tom).items()
+            },
+            "graph": {
+                one["name"]: [one.get(key) for key in keys]
+                for graph in graphs
+                for one in graph["creatures"]
+            },
+            "alone": server.http.get(f"/api/sessions/active/{solo[0]}").json(),
+        }
+
+    with join("bay"):
+        with host.serve(*OPTIONS, door, port=port) as server, join("desk") as desk:
+            here(server, "desk", "bay")
+            solo, over = add(server, "solo", "desk"), add(server, "over", "desk")
+            lea, tom = add(server, "lea", "desk"), add(server, "tom", "bay")
+            out = add(server, "out", "desk")
+            for one in (lea, out):
+                body = {"sender": tom[1], "receiver": one[1], "channel": "plan"}
+                server.post(f"/api/sessions/topology/{tom[0]}/connect", body)
+            wait_until_sync(
+                lambda: team_of(server, tom).keys() == {"tom", "lea", "out"},
+                what="the team",
+            )
+            of_solo = f"/api/sessions/{solo[0]}/history"
+            assert server.get(of_solo)["stop_reason"] is None
+            desk.kill()
+            here(server, "bay")
+            assert server.get(of_solo)["stop_reason"] == "away"
+            rows = server.get("/api/sessions/open")
+            (row,) = [r for r in rows if r["saved_name"] == over[0]]
+            server.post(f"/api/sessions/open/{row['conversation_id']}/end", {})
+            at = f"/api/sessions/active/{tom[0]}/creatures/{out[1]}"
+            server.http.delete(at).raise_for_status()
+            before = told(server)
+            (machine,) = before["machines"]
+            assert {solo[0], lea[0]} < {*machine["sessions"]}
+            assert before["team"]["lea"][:2] == ["desk", machine["last_seen"]]
+            assert before["team"].keys() == {"tom", "lea"}
+
+        with host.serve(*OPTIONS, door, port=port) as server:
+            here(server, "bay")
+            wait_until_sync(lambda: is_here(server, "tom"), what="tom")
+            assert told(server) == before
+            opened = server.post(f"/api/sessions/{lea[0]}/resume", {})
+            assert opened["already_running"]
+            assert [one["name"] for one in opened["absent"]] == ["lea"]
+
+            with join("desk"):
+                here(server, "bay", "desk")
+                wait_until_sync(lambda: is_here(server, "lea"), what="lea", timeout=60)
+                assert team_of(server, tom).keys() == {"tom", "lea"}
+                # The process that ran it ended with the machine: who wants it opens it.
+                at = f"/api/sessions/{solo[0]}/resume"
+                assert "absent" not in server.post(at, {"on_node": "desk"})
+                assert team_of(server, solo)["solo"]["home_node"] == "desk"
+                assert not team_of(server, over)
+                assert server.get("/api/lab/status")["away"] == []
+                was_here = time.time()
+        # Ended while the machine was here, the host knows when that was.
+        with host.serve(*OPTIONS, door, port=port) as server:
+            here(server, "bay")
+            wait_until_sync(
+                lambda: "lea" in team_of(server, tom), what="the team", timeout=30
+            )
+            since = team_of(server, tom)["lea"]["away_since"]
+            assert was_here - 60 < since < time.time()
+
+
+def test_a_start_that_was_cut_is_what_it_would_have_been(tmp_path):
+    """A team is starting on a worker that is ended, then a creature as the host is.
+
+    The team is in the list under its name, to be opened again. All of them ask before
+    they change something, and keep what the user switched meanwhile.
+    """
+    host, bay = (Kt(tmp_path / name, ["Noted."] * 40) for name in ("host", "bay"))
+    door, port = f"127.0.0.1:{free_port()}", free_port()
+    late = SlowCreature(tmp_path / "late", "late")
+    team = tmp_path / "team"
+    team.mkdir()
+    (team / "terrarium.yaml").write_text(
+        "terrarium: {name: duo, creatures: ["
+        f'{{name: first, base_config: "{_creature(bay, "first")}"}}, '
+        f'{{name: second, base_config: "{late.folder.as_posix()}"}}]}}\n'.replace(
+            "\\", "/"
+        ),
+        encoding="utf-8",
+    )
+    of_bay = {"pwd": str(bay.work), "on_node": "bay", "watched": True}
+
+    def join():
+        address = ("--host", f"ws://{door}", "--token", TOKEN, "--name", "bay")
+        return bay.start("lab-client", *address)
+
+    def here(server: Server, count: int) -> None:
+        def connected() -> bool:
+            return len(server.get("/api/lab/status")["clients"]) == count
+
+        wait_until_sync(connected, what=f"{count} machines", timeout=60)
+
+    def order(server: Server, kind: str, body: dict) -> int:
+        """The status of a start; 0 when there was no answer."""
+        try:
+            url = f"/api/sessions/active/{kind}"
+            return server.http.post(url, json=of_bay | body).status_code
+        except httpx.HTTPError:
+            return 0
+
+    def switched(server: Server, session: dict) -> dict[str, tuple[bool, bool]]:
+        """Of each creature, whether it asks and whether it has goals."""
+        found = {}
+        for one in session["creatures"]:
+            at = f"/api/sessions/{session['session_id']}/creatures"
+            rows = server.get(f"{at}/{one['creature_id']}/modules")["modules"]
+            on = {
+                row["name"]: row["enabled"] for row in rows if row["type"] == "plugin"
+            }
+            found[one["name"]] = (on["permgate"], on["goal"])
+        return found
+
+    def persistent(server: Server, session: dict, args: str) -> str:
+        """What the first of a session answers to a command for its persistent mode."""
+        first = session["creatures"][0]["creature_id"]
+        at = f"/api/sessions/{session['session_id']}/creatures/{first}/command"
+        return server.post(at, {"command": "persistent", "args": args})["output"]
+
+    def kept_here(session_id: str) -> tuple[bool, bool]:
+        """Whether the host's copy knows both things that were switched by hand."""
+        (copy,) = host.sessions(f"{session_id}.kohakutr")
+        store = SessionStore.open_readonly(copy)
+        try:
+            plugins = store.state.get("first:plugin_selection") or "goal"
+            mode = store.state.get('plugin-state:["first","persistent","state"]') or {}
+            return "goal" not in plugins, mode.get("on", False)
+        finally:
+            store.close(update_status=False)
+
+    with ThreadPoolExecutor(1) as pool:
+        with host.serve(*OPTIONS, door, port=port) as server:
+            with join() as worker:
+                here(server, 1)
+                server.post("/api/setup/approvals", {"choice": "ask"})
+                body = {"config_path": str(team), "name": "Later"}
+                told = pool.submit(order, server, "terrarium", body)
+                wait_until_sync(late.is_halfway, what="the start", timeout=60)
+                worker.kill()
+                assert told.result(60) == 502
+            late.let_go()
+            with join() as worker:
+                here(server, 1)
+                (row,) = server.get("/api/sessions", refresh="true")["sessions"]
+                opened = server.post(
+                    f"/api/sessions/{row['name']}/resume", {"on_node": "bay"}
+                )["session"]
+                assert opened["name"] == "Later"
+                assert switched(server, opened) == {
+                    "first": (True, True),
+                    "second": (True, True),
+                }
+
+                # Switched by hand, and the machine is ended before anything else is said.
+                sid = opened["session_id"]
+                first = opened["creatures"][0]["creature_id"]
+                at = f"/api/sessions/{sid}/creatures/{first}/modules/plugin/goal/toggle"
+                server.post(at, {})
+                assert switched(server, opened)["first"] == (True, False)
+                assert "is on" in persistent(server, opened, "on")
+                both = (True, True)
+                wait_until_sync(lambda: kept_here(sid) == both, what="the copy")
+                worker.kill()
+                here(server, 0)
+            with join():
+                here(server, 1)
+                again = server.post(f"/api/sessions/{sid}/resume", {"on_node": "bay"})
+                assert switched(server, again["session"]) == {
+                    "first": (True, False),
+                    "second": (True, True),
+                }
+                assert "is on" in persistent(server, again["session"], "status")
+
+        with join():
+            with host.serve(*OPTIONS, door, port=port) as server:
+                here(server, 1)
+                late.hold()
+                body = {"config_path": str(late.folder), "name": "Alone"}
+                told = pool.submit(order, server, "creature", body)
+                wait_until_sync(late.is_halfway, what="the start", timeout=60)
+                server.kill()
+                assert told.result(60) == 0
+            with host.serve(*OPTIONS, door, port=port) as server:
+                here(server, 1)
+
+                def alone(is_running: bool) -> dict | None:
+                    for one in server.get("/api/sessions/active"):
+                        if one["name"] != "Alone":
+                            continue
+                        shown = server.get(f"/api/sessions/active/{one['session_id']}")
+                        if shown["creatures"][0]["running"] is is_running:
+                            return shown
+                    return None
+
+                wait_until_sync(lambda: alone(False), what="the session", timeout=60)
+                late.let_go()
+                wait_until_sync(lambda: alone(True), what="its creature", timeout=60)
+                assert switched(server, alone(True)) == {"Alone": (True, True)}

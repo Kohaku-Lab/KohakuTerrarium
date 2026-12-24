@@ -38,6 +38,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH
 from kohakuterrarium.builtins.ktui.pages.pages import Pages
 from kohakuterrarium.builtins.ktui.pages.settings.settings import SETTINGS
 from kohakuterrarium.builtins.ktui.pages.work.work import WORK
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -125,6 +126,13 @@ class Chrome:
 
     # -- state ----------------------------------------------------------
 
+    def relabel(self) -> None:
+        """The language of the user changed."""
+        self.rail.relabel()
+        self.side.relabel()
+        self.pages.debug.relabel()
+        self.pages.settings.reload()
+
     def refresh(self) -> None:
         """Brings what is drawn up to date (inline: nothing is)."""
         shell = self.shell
@@ -161,7 +169,7 @@ class Chrome:
             DEBUG: str(warnings) if warnings and self.page != DEBUG else None,
         }
         return [
-            {"label": label, "value": value, "badge": badges.get(value)}
+            {"label": say(label), "value": value, "badge": badges.get(value)}
             for value, label in PAGE_TABS
         ]
 
@@ -296,18 +304,23 @@ class Chrome:
         self._chat_input(True)
         if self.tabs is not None:
             self.tabs.update(active=0)
-        doc = self.channel.doc if self.channel else self.shell.focused.view.doc
-        self.shell.app.show_document(doc)
+        self._show_conversation()
         self.pages.hide()
         self.shell.refresh()
+
+    def _show_conversation(self) -> None:
+        view = self.shell.focused.view
+        if self.channel:
+            self.shell.app.show_document(self.channel.doc)
+        else:
+            self.shell.app.show_document(view.doc, view.heading())
 
     def restore_document(self) -> None:
         """Shows what the current page shows again (after a form drawn in its place), with the
         keys where they start."""
         shell = self.shell
         if self.page == CHAT:
-            doc = self.channel.doc if self.channel else shell.focused.view.doc
-            shell.app.show_document(doc)
+            self._show_conversation()
             if shell.composer is not None:
                 shell.composer.focus()
         else:
@@ -409,9 +422,13 @@ class Chrome:
             return
         lines = self.logs.snapshot(40)
         self.logs.unseen = 0
-        body = "```\n" + ("\n".join(lines) or "no log lines yet") + "\n```"
+        body = "```\n" + ("\n".join(lines) or say("no log lines yet")) + "\n```"
         await self.shell.panel(
-            Card(title="Logs", body=body, actions=[{"id": "close", "label": "Close"}])
+            Card(
+                title=say("Logs"),
+                body=body,
+                actions=[{"id": "close", "label": say("Close")}],
+            )
         )
 
     def close(self) -> None:

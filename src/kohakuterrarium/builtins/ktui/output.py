@@ -11,37 +11,39 @@ import time
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.ktui.drawn import Recorded
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
 from kohakuterrarium.builtins.ktui.format import (
     args_preview,
     delivered_line,
+    model_shown,
     one_line,
     parse_detail,
     page_line,
     trigger_line,
+    written_by,
 )
-from kohakuterrarium.builtins.ktui.replay import (
-    RESUME_TURNS,
-    replay,
-    shown_branches,
-)
+from kohakuterrarium.builtins.ktui.replay import draw, replay
 from kohakuterrarium.builtins.ktui.spent import CHILD_KINDS, Usage, child_stats
 from kohakuterrarium.builtins.ktui.tool_bodies import images_of, media_of
+from kohakuterrarium.builtins.ktui.turns import (
+    RESUME_TURNS,
+    Part,
+    part_of,
+    shown_branches,
+)
 from kohakuterrarium.builtins.ktui.view import CreatureView
 from kohakuterrarium.builtins.ktui.view_inbound import inbound_of
 from kohakuterrarium.builtins.ktui.view_state import Job
-from kohakuterrarium.core.compact.shown import (
-    shown_summary,
-    skipped_words,
-    writer_words,
-)
+from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.core.compact.shown import shown_summary, skipped_words
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import token_snapshot
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.modules.output.widgets.legacy import render_widget_as_legacy
-from kohakuterrarium.utils.counted import counted
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -99,6 +101,7 @@ class KtuiOutput(BaseOutputModule):
     async def on_processing_start(self) -> None:
         self._take_held(self._held.keys() - self.view.waiting_ids)
         self.view.processing = True
+        self.view.turn_began = time.monotonic()
         self.view.render("status_on")
         self.shell.refresh()
 
@@ -106,7 +109,7 @@ class KtuiOutput(BaseOutputModule):
         self.view.processing = False
         self.view.render("status_off")
         # direct calls finish inside the turn, so a cell still open now never will
-        self.view.render("close_open", "no result")
+        self.view.render("close_open", say("no result"))
         self.shell.refresh()
         self.shell.turn_finished(self.view)
 
@@ -121,9 +124,15 @@ class KtuiOutput(BaseOutputModule):
 
     def on_widget_close(self, event: OutputEvent) -> None:
         """A legacy widget closed with no legacy event; the payload says why."""
+        question, close = event.update_target or event.id, event.payload
+        if close.get("reason") == "replied" and close.get("action_id"):
+            self.shell.interactions.answered(
+                question, str(close["action_id"]), dict(close.get("values") or {})
+            )
+            return
         self.shell.interactions.supersede(
-            event.update_target or event.id,
-            CLOSE_WORDS.get(str(event.payload.get("reason")), "answered elsewhere"),
+            question,
+            CLOSE_WORDS.get(str(close.get("reason")), say("answered elsewhere")),
         )
 
     def on_supersede(self, event_id: str | None) -> None:
@@ -170,13 +179,21 @@ class KtuiOutput(BaseOutputModule):
         self.view.render("user_message", text, None)
 
     async def on_resume(self, events: list[dict]) -> None:
-        replay(
-            self.view,
-            events,
-            branch_view=shown_branches(self.agent),
-            last_turns=RESUME_TURNS,
-            running=getattr(self.agent, "processing", False),
-        )
+        with self.shell.app.batch():
+            replay(
+                self.view,
+                events,
+                branch_view=shown_branches(self.agent),
+                last_turns=RESUME_TURNS,
+                running=getattr(self.agent, "processing", False),
+            )
+        self._count_unshown()
+        self.shell.refresh()
+
+    def on_saved(self, part: Part) -> None:
+        """Draws the last turns of a session that was resumed."""
+        with self.shell.app.batch():
+            draw(self.view, part, True, getattr(self.agent, "processing", False))
         self._count_unshown()
         self.shell.refresh()
 
@@ -196,10 +213,18 @@ class KtuiOutput(BaseOutputModule):
         all of it was drawn, since the transcript showed something else."""
         view, running = self.view, self.agent.processing
         before = view.usage
-        known = {"model": before.model, "max_context": before.max_context}
+        known = {
+            "model": before.model,
+            "max_context": before.max_context,
+            "context_limit": before.context_limit,
+        }
         recorded = Recorded(Usage(**known))
-        branches = shown_branches(self.agent)
-        replay(recorded, events, branches, dividers=False, running=running)
+        store = getattr(self.agent, "session_store", None)
+        how = {
+            "branches": shown_branches(self.agent),
+            "unread": getattr(store, "unread", False),
+        }
+        draw(recorded, part_of(events, **how), running=running)
         new = view.drawn.missing(recorded.calls, running) if view.drawn.said else None
         for method, args in recorded.calls:
             if method == "user_message" and args[1]:
@@ -207,9 +232,10 @@ class KtuiOutput(BaseOutputModule):
                 self._shown.add(args[1])
         if new is None:
             view.usage = Usage(**known)
-            view.reset(self.shell.chrome.chatting)
-            view.jobs.clear()
-            await self.on_resume(events)
+            with self.shell.app.batch():
+                view.reset(self.shell.chrome.chatting)
+                view.jobs = {i: job for i, job in view.jobs.items() if job.by_user}
+                self.on_saved(part_of(events, turns=RESUME_TURNS, **how))
             self._keep_children(before)
             return True
         view.versions = recorded.versions
@@ -357,17 +383,13 @@ class KtuiOutput(BaseOutputModule):
             case "session_info":
                 if "waiting" in md:
                     self._waits(md["waiting"] or [])
-                view.usage.model = (
-                    md.get("llm_name") or md.get("model") or view.usage.model
-                )
-                view.usage.max_context = int(
-                    md.get("max_context") or view.usage.max_context
-                )
+                view.usage.model = model_shown(md) or view.usage.model
+                view.usage.take_sizes(md)
             case "compact_start":
                 view.render("compact_start", int(md.get("round", 0) or 0))
             case "compact_complete" | "compact_skipped":
                 skipped = (
-                    skipped_words(md.get("reason") or detail)
+                    say(skipped_words(md.get("reason") or detail))
                     if kind == "compact_skipped"
                     else ""
                 )
@@ -376,14 +398,17 @@ class KtuiOutput(BaseOutputModule):
                     int(md.get("round", 0) or 0),
                     shown_summary(md),
                     skipped,
-                    writer_words(md),
+                    written_by(md),
                 )
                 if "prompt_tokens" in md:
                     view.usage.add_beside(md)
             case "context_cleared":
+                cleared = many(
+                    md.get("messages_cleared", 0), "{n} message", "{n} messages"
+                )
                 view.render(
                     "notice",
-                    f"context cleared · {counted(md.get('messages_cleared', 0), 'message')}",
+                    say("context cleared · {messages}", messages=cleared),
                     "accent",
                     None,
                 )
@@ -396,20 +421,32 @@ class KtuiOutput(BaseOutputModule):
             case "page_message":
                 view.render("notice", page_line(md), "attention", None)
             case "drive_turn":
-                label = f"⟳ drive turn · {md.get('drive_kind') or 'drive'} {md.get('drive_id', '')}"
+                label = say(
+                    "⟳ drive turn · {kind} {id}",
+                    kind=say(md.get("drive_kind") or "drive"),
+                    id=md.get("drive_id", ""),
+                )
                 view.render(
                     "notice",
                     f"{label} · {one_line(md.get('objective', ''), 60)}",
                     "attention",
                     None,
                 )
+            case "file_note":
+                note = file_note_line(md["note"]) if md.get("note") else detail
+                view.render("notice", note, "attention", None)
+            case "session_saved":
+                view.render(
+                    "notice", say("This session is saved again."), "muted", None
+                )
             case "processing_error":
-                error = md.get("error", rest)
-                view.render("error", f"{md.get('error_type', 'Error')}: {error}")
+                kind = md.get("error_type") or say("Error")
+                said = said_error(kind, str(md.get("error", rest)), "/setup")
+                view.render("error", ": ".join(said))
             case "interrupt":
                 view.traces.interrupted()
                 view.render("close_open", "interrupted")
-                view.render("notice", "○ interrupted", "attention", None)
+                view.render("notice", say("○ interrupted"), "attention", None)
             case "command_result":
                 view.render("markdown_notice", f"/{_command(md)}", detail, False)
             case "command_error":
@@ -427,7 +464,7 @@ class KtuiOutput(BaseOutputModule):
             case "model_recovery":
                 view.render(
                     "notice",
-                    f"model recovered · {one_line(detail, 90)}",
+                    say("model recovered · {detail}", detail=one_line(detail, 90)),
                     "attention",
                     None,
                 )

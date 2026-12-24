@@ -5,6 +5,7 @@ recipe populates one graph with all configured creatures. Per-creature behavior
 is implemented by the sibling ``creature_*.py`` modules.
 """
 
+from contextlib import suppress
 from dataclasses import asdict, replace
 from typing import Any
 
@@ -34,6 +35,7 @@ from kohakuterrarium.studio.sessions.handles import (  # noqa: F401 — re-expor
     SessionListing,
     channel_row,
     now_iso,
+    with_root,
 )
 from kohakuterrarium.studio.sessions.module_defaults import (
     initialize_modules,
@@ -62,6 +64,7 @@ from kohakuterrarium.studio.sessions.store_attach import (
     attach_session_store_for_creature,  # noqa: F401 — re-export
 )
 from kohakuterrarium.studio.sessions.store_attach import mirror_dir
+from kohakuterrarium.studio.sessions.undone_start import cut_off_told, undone_on_failure
 from kohakuterrarium.studio.setup.approvals import gate_defaults
 from kohakuterrarium.terrarium import TerrariumService
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
@@ -69,8 +72,13 @@ from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.claims import ids_taken
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.routing import unheard_creature
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.stopped_sessions import (
+    absent_sessions,
+    keep_running,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -98,11 +106,13 @@ async def start_creature(
     name: str | None = None,
     on_node: str = "_host",
     watched: bool = False,
+    comes_back: bool = True,
 ) -> Session:
     """Create and start a standalone creature.  Returns a Session handle.
 
     ``watched`` says that a person sees the session, who may be asked before
-    it changes something.
+    it changes something. Without ``comes_back`` a start on this computer that is cut
+    off is not taken up again by KT: whoever asked for it starts anew.
 
     ``config_path`` may be a path or a ``@pkg/...`` reference; ``config``
     is an already-loaded :class:`AgentConfig`.  Exactly one is required.
@@ -118,16 +128,18 @@ async def start_creature(
             raise ValueError("this service has no engine of its own; pass on_node")
         if config is not None and directory_of(service) is not None:
             config = pack_agent_config(config)
-        started = await ask_here(
-            service,
-            "sessions.start_creature",
-            config_path=config_path,
-            config=config,
-            llm=llm,
-            pwd=pwd,
-            name=name,
-            watched=watched,
-        )
+        with cut_off_told(service, on_node, asked=False):
+            started = await ask_here(
+                service,
+                "sessions.start_creature",
+                config_path=config_path,
+                config=config,
+                llm=llm,
+                pwd=pwd,
+                name=name,
+                watched=watched,
+                comes_back=comes_back,
+            )
         return Session(**started)
 
     defaults = session_defaults(watched)
@@ -137,23 +149,19 @@ async def start_creature(
     if spawn_payload is None:
         raise ValueError("Must provide config_path or config")
     # Package references are resolved against the worker's installed packages.
-    info = await service.add_creature(
-        spawn_payload,
-        is_privileged=True,
-        pwd=pwd,
-        llm=llm,
-        on_node=on_node,
-        name=name.strip() if name and name.strip() else None,
-        start=not defaults,
-    )
+    with cut_off_told(service, on_node, asked=False):
+        info = await service.add_creature(
+            spawn_payload,
+            is_privileged=True,
+            pwd=pwd,
+            llm=llm,
+            on_node=on_node,
+            name=name.strip() if name and name.strip() else None,
+            defaults=defaults,
+        )
     sid = info.graph_id
-    try:
-        await initialize_modules(service, info.creature_id, defaults)
-        if defaults:
-            await service.start_creature(info.creature_id)
-    except BaseException:
-        await service.remove_creature(info.creature_id)
-        raise
+    if defaults and not info.prepared:
+        await _start_added(service, info.creature_id, defaults, on_node)
     remote_session_path = ""
     conversation_id = ""
     host = getattr(service, "_host", None)
@@ -232,6 +240,29 @@ async def start_creature(
     )
 
 
+async def _take_back(service: Any, creature_id: str) -> None:
+    with suppress(KeyError):  # it is not there any more
+        await service.remove_creature(creature_id)
+
+
+async def _start_added(
+    service: Any,
+    creature_id: str,
+    defaults: dict[str, Any],
+    on_node: str,
+    *,
+    start: bool = True,
+    joins: bool = False,
+) -> None:
+    """Do for a worker too old to do it what :attr:`CreatureInfo.prepared` says."""
+    with cut_off_told(service, on_node, joins=joins):
+        async with undone_on_failure(lambda: _take_back(service, creature_id)):
+            await initialize_modules(service, creature_id, defaults)
+            if start:
+                with cut_off_told(service, on_node, joins=joins):
+                    await service.start_creature(creature_id)
+
+
 async def start_terrarium(
     service: "TerrariumService",
     *,
@@ -260,17 +291,18 @@ async def start_terrarium(
             watched=watched,
         )
 
-    started = await ask_here(
-        service,
-        "sessions.start_terrarium",
-        config_path=config_path,
-        config=config,
-        pwd=pwd,
-        name=name,
-        llm=llm,
-        watched=watched,
-        apart=ids_taken(service),
-    )
+    with cut_off_told(service, "_host", asked=False):
+        started = await ask_here(
+            service,
+            "sessions.start_terrarium",
+            config_path=config_path,
+            config=config,
+            pwd=pwd,
+            name=name,
+            llm=llm,
+            watched=watched,
+            apart=ids_taken(service),
+        )
     return Session(**started)
 
 
@@ -396,6 +428,8 @@ def get_session(service: "TerrariumService", session_id: str) -> Session:
             config_path=meta.get("config_path", ""),
             home_node=home,
         )
+    if (away := record_of(service).holder(session_id)) is not None:
+        raise KeyError(f"machine {away!r} is not connected")
     # Non-primary cluster IDs were normalized above, so this ID is unknown.
     raise KeyError(f"session {session_id!r} not found")
 
@@ -438,8 +472,38 @@ async def get_session_async(service: "TerrariumService", session_id: str) -> Ses
     session_id = _reachable_part(service, session_id)
     session = await _present_session(service, session_id)
     absent = cluster_fold.absent_members(service, session_id)
-    session.creatures = [*session.creatures, *absent]
+    session.creatures = with_root([*session.creatures, *absent])
     return session
+
+
+def away_session(service: "TerrariumService", session_id: str) -> Session:
+    """A session whose machine is away, with its team, as it was known last.
+
+    Raises :class:`KeyError` when no machine is away with it.
+    """
+    record = record_of(service)
+    _, session_id = record.away.get(session_id, ("", session_id))
+    rows = cluster_fold.absent_members(service, session_id)
+    lead = next((row for row in rows if row["graph_id"] == session_id), None)
+    if lead is None:
+        raise KeyError(f"no machine is away with session {session_id!r}")
+    meta = meta_for(service).get(session_id) or {}
+    names = {
+        name
+        for row in rows
+        for name in (*row["listen_channels"], *row["send_channels"])
+    }
+    return Session(
+        session_id=session_id,
+        name=meta.get("name") or lead["name"],
+        creatures=with_root(rows),
+        channels=[{"name": name, "type": "broadcast"} for name in sorted(names)],
+        has_root=bool(meta.get("has_root", False)),
+        pwd=meta.get("pwd", ""),
+        created_at=meta.get("created_at", ""),
+        config_path=meta.get("config_path", ""),
+        home_node=lead["home_node"],
+    )
 
 
 def _reachable_part(service: "TerrariumService", session_id: str) -> str:
@@ -531,21 +595,55 @@ async def rename_creature(
     return await rename_remote_creature(service, creature_id, name)
 
 
-async def stop_session(service: "TerrariumService", session_id: str) -> None:
-    """Stop a runtime while keeping the conversation open and dormant."""
-    await _stop_session(service, session_id, end_conversation=False)
+async def stop_session(
+    service: "TerrariumService", session_id: str
+) -> list[dict[str, str]]:
+    """Stop a runtime while keeping the conversation open and dormant.
+
+    Returns the ``name`` and ``machine`` of each part that stops once its machine is
+    back. Until then :func:`keep_session` takes that back.
+    """
+    return await _stop_session(service, session_id, end_conversation=False)
 
 
-async def end_session(service: "TerrariumService", session_id: str) -> None:
-    """Explicitly end a conversation and remove its runtime."""
-    await _stop_session(service, session_id, end_conversation=True)
+async def end_session(
+    service: "TerrariumService", session_id: str
+) -> list[dict[str, str]]:
+    """Explicitly end a conversation and remove its runtime; returns as a stop does."""
+    return await _stop_session(service, session_id, end_conversation=True)
 
 
-async def _stop_session(service, session_id: str, *, end_conversation: bool) -> None:
+def end_absent_part(
+    service: "TerrariumService", session_id: str
+) -> list[dict[str, str]]:
+    """End a session of a machine that is away, without the rest of its team.
+
+    Returns as a stop does, and nothing where the session is not on such a machine.
+    """
+    if not isinstance(service, MultiNodeTerrariumService):
+        return []
+    absent = absent_sessions(service, {session_id})
+    return _stop.stop_absent(service, absent, meta_for(service), end_conversation=True)
+
+
+def keep_session(service: "TerrariumService", session_id: str) -> bool:
+    """Take back that a session stops or ends once its machine is back."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return False
+    return keep_running(service, session_id)
+
+
+async def _stop_session(
+    service, session_id: str, *, end_conversation: bool
+) -> list[dict[str, str]]:
     team = session_scope(service, session_id)
-    if runs_here(service) and all(
-        not (meta_for(service).get(one) or {}).get("on_node") for one in team
+    if runs_here(service) and not (
+        _is_partly_away(service, session_id)
+        or any((meta_for(service).get(one) or {}).get("on_node") for one in team)
     ):
+        teams = getattr(service, "saved_teams", None)
+        if teams is not None:
+            await teams.settled()
         for one in sorted(team):
             await ask_here(
                 service,
@@ -553,14 +651,26 @@ async def _stop_session(service, session_id: str, *, end_conversation: bool) -> 
                 session_id=one,
                 end_conversation=end_conversation,
             )
-        return
-    await _stop.stop_session(
+        if teams is not None:
+            teams.stopped(team)
+        if len(team) > 1:
+            forget_graphs(service, team)
+        return []
+    return await _stop.stop_session(
         service,
         session_id,
         meta=meta_for(service),
         mirror_dir=mirror_dir(service),
         end_conversation=end_conversation,
     )
+
+
+def _is_partly_away(service, session_id: str) -> bool:
+    """Whether a part of the session's team is on a machine that is away."""
+    if not isinstance(service, MultiNodeTerrariumService):
+        return False
+    team = record_of(service).team_of(service, session_id)
+    return bool(absent_sessions(service, team))
 
 
 async def apply_recipe_to_session(
@@ -613,15 +723,16 @@ async def add_creature(
     if is_session_here(service, session_id):
         if directory_of(service) is not None:
             config = stringify_paths(asdict(config))
-        return await ask_here(
-            service,
-            "sessions.add_creature",
-            session_id=session_id,
-            config=config,
-            is_privileged=is_privileged,
-            start=start,
-            watched=watched,
-        )
+        with cut_off_told(service, "_host", joins=True, asked=False):
+            return await ask_here(
+                service,
+                "sessions.add_creature",
+                session_id=session_id,
+                config=config,
+                is_privileged=is_privileged,
+                start=start,
+                watched=watched,
+            )
 
     meta = meta_for(service).get(session_id)
     if meta is None or not meta.get("on_node"):
@@ -632,20 +743,29 @@ async def add_creature(
         raise InvalidRequestError(
             "a worker-hosted session takes a config path only; wire channels after adding"
         )
-    info = await service.add_creature(
-        data["base_config"],
-        graph_id=session_id,
-        on_node=meta["on_node"],
-        name=config.name,
-        is_privileged=is_privileged,
-        start=start and not watched,
-        pwd=session_pwd(service, session_id),
-        enroll=True,
-    )
-    if watched:
-        await initialize_modules(service, info.creature_id, gate_defaults())
-        if start:
-            await service.start_creature(info.creature_id)
+    on_node = meta["on_node"]
+    defaults = gate_defaults() if watched else {}
+    with cut_off_told(service, on_node, joins=True, asked=False):
+        info = await service.add_creature(
+            data["base_config"],
+            graph_id=session_id,
+            on_node=on_node,
+            name=config.name,
+            is_privileged=is_privileged,
+            start=start,
+            pwd=session_pwd(service, session_id),
+            enroll=True,
+            defaults=defaults,
+        )
+    if defaults and not info.prepared:
+        await _start_added(
+            service,
+            info.creature_id,
+            defaults,
+            on_node,
+            start=start,
+            joins=True,
+        )
     return info.creature_id
 
 

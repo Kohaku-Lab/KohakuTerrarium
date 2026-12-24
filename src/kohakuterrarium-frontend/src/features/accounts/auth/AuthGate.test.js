@@ -61,6 +61,27 @@ it("asks for the token at the start and loads the page again with the right one"
   expect(reload).toHaveBeenCalledOnce()
 })
 
+it("says that it makes an account while it does", async () => {
+  stubServers({ "": { accounts: "required" } })
+  await open()
+  const login = card().attributes("aria-label")
+  await page.find("[data-test=login-toggle]").trigger("click")
+  expect(card().attributes("aria-label")).toContain("Create an account")
+  await page.find("[data-test=login-toggle]").trigger("click")
+  expect(card().attributes("aria-label")).toBe(login)
+})
+
+it("names the command to somebody who may not make the first administrator", async () => {
+  stubServers({ "": { accounts: "required", firstAdmin: "ask" } })
+  await open()
+  expect(card().get("[data-test=command]").text()).toBe("kt admin users add NAME --role admin")
+  expect(card().find("[data-test=login-first-admin]").exists()).toBe(false)
+  stubServers({ "": { accounts: "required", firstAdmin: "make" } })
+  await useAuthStore().check()
+  await flushPromises()
+  expect(card().find("[data-test=command]").exists()).toBe(false)
+})
+
 it("goes on without loading again when the token changed while the page was in use", async () => {
   stubServers({ "": {} })
   await open()

@@ -5,7 +5,7 @@
            ``$event.stopPropagation()`` on each button so clicking
            Update / Uninstall doesn't also toggle the expand state. -->
       <template #title>
-        <div class="flex items-center gap-2 w-full pr-2 max-sm:flex-wrap max-sm:gap-y-0">
+        <div class="flex items-center gap-2 w-full pr-2 max-sm:gap-y-0" :class="pkg.editable ? '' : 'max-sm:flex-wrap'">
           <div class="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-gradient-to-br" :class="gradientFor(pkg)">
             <span class="i-carbon-cube text-white text-[12px]" aria-hidden="true" />
           </div>
@@ -14,37 +14,38 @@
             <span class="text-[13px] font-semibold text-warm-800 dark:text-warm-200 truncate">
               {{ packageName(pkg, t) }}
             </span>
-            <span class="text-[10px] font-mono text-warm-500">
+            <span class="text-[12px] font-mono text-warm-500">
               {{ pkg.version || "?" }}
             </span>
-            <span v-if="pkg.editable && !pkg.local" class="chip-iolite !text-[9px]" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
-            <span v-if="hasUpdate(pkg)" class="chip-aqua !text-[9px]" :title="t('library.update.available', { version: latestFor(pkg) })">
-              <span class="i-carbon-arrow-up text-[8px] mr-0.5" />
+            <span v-if="pkg.editable && !pkg.local" class="chip-iolite !text-[12px]" :title="t('library.editable.hint')">{{ t("library.editable") }}</span>
+            <span v-if="latestFor(pkg) && pkg.editable" class="text-[12px] text-warm-500" data-test="newer-than-link">{{ t("library.update.linked", { version: latestFor(pkg) }) }}</span>
+            <span v-else-if="latestFor(pkg)" class="chip-aqua !text-[12px]" :title="t('library.update.available', { version: latestFor(pkg) })">
+              <span class="i-carbon-arrow-up text-[12px] mr-0.5" />
               {{ t("library.update.to", { version: latestFor(pkg) }) }}
             </span>
-            <span v-if="!pkg.local && pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[10px] text-warm-500 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
-            <span v-if="uiRecord(pkg)" class="chip-iolite !text-[9px]" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">{{ t("library.ui.chip") }}</span>
-            <span v-if="uiProblem(uiRecord(pkg))" class="text-[10px] text-coral truncate" data-test="ui-problem" :title="uiProblem(uiRecord(pkg))">
-              <span class="i-carbon-warning-alt text-[9px] mr-0.5" />
+            <span v-if="!pkg.local && pkg.manifest_name && pkg.manifest_name !== pkg.name" class="text-[12px] text-warm-500 truncate" :title="t('library.manifest', { name: pkg.manifest_name })"> ({{ pkg.manifest_name }}) </span>
+            <span v-if="uiRecord(pkg)" class="chip-iolite !text-[12px]" data-test="ui-chip" :title="uiTitle(uiRecord(pkg))">{{ t("library.ui.chip") }}</span>
+            <span v-if="uiProblem(uiRecord(pkg))" class="text-[12px] text-coral truncate" data-test="ui-problem" :title="uiProblem(uiRecord(pkg))">
+              <span class="i-carbon-warning-alt text-[12px] mr-0.5" />
               {{ uiProblem(uiRecord(pkg)) }}
             </span>
           </div>
 
-          <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0 max-sm:w-full max-sm:pl-7" @click.stop>
+          <div v-if="auth.mayChangeHost" class="flex items-center gap-1 shrink-0" :class="pkg.editable ? '' : 'max-sm:w-full max-sm:pl-7'" @click.stop>
             <el-switch v-if="uiRecord(pkg)" size="small" data-test="ui-toggle" :model-value="uiRecord(pkg).enabled" :loading="uiBusy.has(pkg.name)" :disabled="Boolean(uiRecord(pkg).error)" :title="t('library.ui.allow', { name: pkg.name })" @change="(value) => toggleUi(pkg, value)" />
-            <button v-if="pkg.editable && !compact" type="button" class="btn-ghost !text-[11px]" data-test="open-studio" @click="$emit('open-studio', pkg)">
-              <span class="i-carbon-tool-box text-[11px] mr-1" />
+            <button v-if="pkg.editable && !compact" type="button" class="btn-ghost !text-[12px]" data-test="open-studio" @click="$emit('open-studio', pkg)">
+              <span class="i-carbon-tool-box text-[12px] mr-1" />
               {{ t("library.openStudio") }}
             </button>
-            <button v-if="!pkg.editable" type="button" class="btn-ghost !text-[11px]" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
-              <span class="i-carbon-edit text-[11px]" />
+            <button v-if="!pkg.editable" type="button" class="btn-ghost !text-[12px]" data-test="edit-files" :title="t('library.editFiles', { name: pkg.name })" @click="$emit('edit-files', pkg)">
+              <span class="i-carbon-edit text-[12px]" />
             </button>
-            <button v-if="canUpdate(pkg)" type="button" class="btn-primary !py-0.5 !px-1.5 !text-[10px]" :disabled="updatingSet.has(pkg.name)" :title="hasUpdate(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
-              <span :class="updatingSet.has(pkg.name) ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="text-[10px] mr-1" />
+            <button v-if="canUpdate(pkg)" type="button" class="kt-tap-around btn-primary !min-h-7 !py-0.5 !px-1.5 !text-[12px]" :disabled="updatingSet.has(pkg.name)" :title="latestFor(pkg) ? t('library.update.toDo', { version: latestFor(pkg) }) : t('library.update.pull')" @click="$emit('update', pkg)">
+              <span :class="updatingSet.has(pkg.name) ? 'i-carbon-renew kohaku-pulse' : 'i-carbon-arrow-up'" class="text-[12px] mr-1" />
               {{ t("library.update") }}
             </button>
-            <button v-if="!pkg.local" type="button" class="btn-ghost !text-[11px] text-coral" data-test="uninstall" :title="t('library.uninstall.of', { name: pkg.name })" @click="$emit('uninstall', pkg)">
-              <span class="i-carbon-trash-can text-[11px]" />
+            <button v-if="!pkg.local" type="button" class="btn-ghost !text-[12px] text-coral" data-test="uninstall" :title="t('library.uninstall.of', { name: pkg.name })" @click="$emit('uninstall', pkg)">
+              <span class="i-carbon-trash-can text-[12px]" />
             </button>
           </div>
         </div>
@@ -57,19 +58,19 @@
           {{ pkg.description }}
         </p>
 
-        <div class="text-[10px] font-mono text-warm-500 truncate" :title="pkg.path">
-          <span class="i-carbon-folder text-[9px] mr-0.5" />
+        <div class="text-[12px] font-mono text-warm-500 truncate" :title="pkg.path">
+          <span class="i-carbon-folder text-[12px] mr-0.5" />
           {{ pkg.path }}
         </div>
 
         <div v-for="slot in nonEmptySlots(pkg)" :key="slot.key" class="flex flex-col gap-1">
-          <div class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-warm-500">
-            <span :class="slot.icon" class="text-[11px]" aria-hidden="true" />
+          <div class="flex items-center gap-1.5 text-[12px] uppercase tracking-wider text-warm-500">
+            <span :class="slot.icon" class="text-[12px]" aria-hidden="true" />
             <span>{{ t(`library.part.${slot.key}`) }}</span>
             <span class="text-warm-400 dark:text-warm-500 normal-case tracking-normal">({{ slot.items.length }})</span>
           </div>
           <ul class="flex flex-col gap-0.5 pl-5">
-            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="text-[11px] text-warm-700 dark:text-warm-300">
+            <li v-for="(item, i) in slot.items" :key="`${slot.key}:${itemName(item) || i}`" class="text-[12px] text-warm-700 dark:text-warm-300">
               <span class="font-medium">{{ itemName(item) || "?" }}</span>
               <span v-if="itemSubtitle(item)" class="text-warm-500 font-mono ml-2">
                 {{ itemSubtitle(item) }}
@@ -79,7 +80,7 @@
           </ul>
         </div>
 
-        <div v-if="!hasAnyContribution(pkg)" class="text-[11px] text-warm-400 italic text-center py-2">{{ t("library.noParts") }}</div>
+        <div v-if="!hasAnyContribution(pkg)" class="text-[12px] text-warm-400 italic text-center py-2">{{ t("library.noParts") }}</div>
       </div>
     </el-collapse-item>
   </el-collapse>
@@ -92,6 +93,7 @@ import { ElMessage } from "element-plus"
 import { setUiExtensionEnabled } from "@/ext/host/loader"
 import { findPackage } from "@/ext/host/state"
 import { packageName } from "@/features/catalog/packageName"
+import { updateFor } from "@/features/catalog/updates"
 import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -166,20 +168,9 @@ function itemDescription(item) {
   return typeof d === "string" ? d : ""
 }
 
+/** The tag the marketplace has for a package beyond the installed version, "" without one. It may be installed under another name than its manifest gives. */
 function latestFor(pkg) {
-  // Match marketplace by both the install-dir name AND the manifest
-  // name — same package may be installed under a renamed directory.
-  const market = props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name)
-  const latest = market?.versions?.find((v) => !v.yanked)?.tag
-  return latest || ""
-}
-/** A tag is written with a leading v, the version of a manifest without. */
-const plain = (version) => String(version).replace(/^v(?=\d)/, "")
-
-function hasUpdate(pkg) {
-  const latest = latestFor(pkg)
-  if (!latest || latest === "main" || latest === "master") return false
-  return pkg.version && pkg.version !== "?" && plain(pkg.version) !== plain(latest)
+  return updateFor(pkg, props.marketplaceByName(pkg.name) || props.marketplaceByName(pkg.manifest_name))
 }
 function canUpdate(pkg) {
   // Editable installs can't be git-updated.  Non-editable packages

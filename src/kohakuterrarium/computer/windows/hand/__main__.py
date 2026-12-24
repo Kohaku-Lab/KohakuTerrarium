@@ -6,6 +6,8 @@ import json
 import os
 import sys
 import threading
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.computer.windows.hand.api import WindowsApi
@@ -23,6 +25,7 @@ from kohakuterrarium.computer.windows.hand.user import (
     UserWatch,
     keep_looking,
 )
+from kohakuterrarium.computer.windows.hand.words import WordReader
 
 
 def _read(
@@ -57,15 +60,18 @@ async def main() -> None:
     answers = os.fdopen(os.dup(sys.stdout.fileno()), "w", encoding="utf-8")
     # nothing else may write between the answers
     os.dup2(sys.stderr.fileno(), sys.stdout.fileno())
+    networks = os.environ.get("KT_READER", "")
     # meant for this process alone, not for what a script starts
-    os.environ.pop("__PYVENV_LAUNCHER__", None)
+    for name in ("__PYVENV_LAUNCHER__", "PYTHONPATH", "KT_READER"):
+        os.environ.pop(name, None)
     api = WindowsApi()
     api.bind_children()
     driver = await Driver.start()
     stop, requests = threading.Event(), asyncio.Queue()
     desk, user = WindowsDesk(api), UserWatch(api)
-    hand = Hand(desk, user, driver, run_script, stop)
-    keep_looking(FrontGuard(api, desk.belongs).look, user.look)
+    read = WordReader(Path(networks)).lines
+    hand = Hand(desk, user, driver, partial(run_script, api), stop, read)
+    keep_looking(FrontGuard(api, desk).look, user.look)
     reader = (asyncio.get_running_loop(), requests, stop)
     threading.Thread(target=_read, args=reader, daemon=True).start()
     left = None

@@ -129,7 +129,5 @@ def remap_state(suffix: str, value: Any, ids: EventIdMap) -> Any:
             return ids.through(value) if _is_id(value) else value
         case "snapshot_branch":
             return remap_checkpoint(value, ids)
-        case "branch_snapshots" if isinstance(value, list):
-            return [remap_checkpoint(record, ids) for record in value]
         case _:
             return value

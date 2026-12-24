@@ -1,9 +1,10 @@
 """Keeps the node process of an account running and tells what it is doing."""
 
 import asyncio
+import contextlib
 import time
 from collections import Counter, deque
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,8 @@ from kohakuterrarium.laboratory.node.apart.order import (
     NodeOrder,
 )
 from kohakuterrarium.laboratory.node.apart.process import NodeProcess
+from kohakuterrarium.laboratory.node.apart.words import STOPPED_UNTIL
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -38,18 +41,37 @@ STOP_SECONDS = 20.0
 # This many crashes in this time are one trouble.
 MOST_CRASHES = 3
 CRASH_WINDOW_SECONDS = 600.0
+# How long it then stays stopped before each new try; the last one holds from there on.
+PAUSES = (600.0, 3600.0)
 
 
 # From the boot id of a process, the session files with a turn it had not ended.
 AtWork = Callable[[str], set[str]]
+# From the boot id of a process that ended, what it was doing, for the log.
+WasDoing = Callable[[str], list[str]]
 
 
 def nobody_at_work(_boot_id: str) -> set[str]:
     return set()
 
 
+def nothing_known(_boot_id: str) -> list[str]:
+    return []
+
+
 class NodeStoppedError(KTError, RuntimeError):
-    """The node of this computer ended again and again and waits to be started."""
+    """The node of this computer ended again and again and is stopped for a while.
+
+    ``time`` is the time of day of the next try, empty when there is none.
+    """
+
+    def __init__(self, message: str, *, time: str = "") -> None:
+        super().__init__(message)
+        self.time = time
+
+    def payload(self) -> dict[str, str]:
+        said = {"code": "node_stopped", "time": self.time} if self.time else {}
+        return {"detail": str(self), **said}
 
 
 @dataclass(frozen=True)
@@ -63,6 +85,8 @@ class NodeStatus:
     exit_code: int | None = None
     # The sessions that were not brought back last, because the node ended in them.
     left_out: tuple[str, ...] = ()
+    # When a stopped one is started again, as a time of day.
+    next_try: float | None = None
 
 
 @dataclass
@@ -72,10 +96,13 @@ class _Crashes:
     times: deque[float] = field(default_factory=deque)
     # Per session file, how often in a row the node ended while it worked.
     suspects: Counter = field(default_factory=Counter)
+    # How often it was stopped for a while since a process lived long.
+    pauses: int = 0
 
-    def add(self, at_work: set[str]) -> tuple[str, ...]:
+    def add(self, now: float, lived: float, at_work: set[str]) -> tuple[str, ...]:
         """Count a crash; gives the files that are not to be brought back after it."""
-        now = time.monotonic()
+        if lived >= CRASH_WINDOW_SECONDS:
+            self.pauses = 0
         self.times.append(now)
         while now - self.times[0] > CRASH_WINDOW_SECONDS:
             self.times.popleft()
@@ -89,7 +116,18 @@ class _Crashes:
 
     @property
     def too_many(self) -> bool:
-        return len(self.times) >= MOST_CRASHES
+        """Whether it stops for a while: after a pause one quick end is enough."""
+        return len(self.times) >= (1 if self.pauses else MOST_CRASHES)
+
+    def pause(self) -> float:
+        """The seconds until the next try."""
+        self.pauses += 1
+        self.times.clear()
+        return PAUSES[min(self.pauses, len(PAUSES)) - 1]
+
+
+def _clock_time(at: float) -> str:
+    return time.strftime("%H:%M", time.localtime(at))
 
 
 def _runs(task: asyncio.Task | None) -> bool:
@@ -99,22 +137,29 @@ def _runs(task: asyncio.Task | None) -> bool:
 class NodeKeeper:
     """Starts the process, starts it again when it ends, and stops it.
 
+    One that ends too often stays stopped for a while (:data:`PAUSES`) between tries.
     ``order`` makes what the next process is told, from why it starts and the session
-    files that stay closed; ``at_work`` runs in a thread.
+    files that stay closed; ``at_work`` and ``was_doing`` run in a thread.
     """
 
     def __init__(
         self,
         laboratory: HostEngine,
-        order: Callable[[str, tuple[str, ...]], NodeOrder],
+        order: Callable[[str, tuple[str, ...]], Awaitable[NodeOrder]],
         *,
         at_work: AtWork = nobody_at_work,
+        was_doing: WasDoing = nothing_known,
+        clock: Clock | None = None,
     ) -> None:
         self._laboratory = laboratory
         self._order = order
         self._at_work = at_work
+        self._was_doing = was_doing
+        self._clock = clock or Clock()
         self._status = NodeStatus()
         self._crashes = _Crashes()
+        # Set when somebody starts a stopped one before its time.
+        self._at_once = asyncio.Event()
         self._process: NodeProcess | None = None
         self._keeping: asyncio.Task | None = None
         self._restarting: asyncio.Task | None = None
@@ -139,7 +184,12 @@ class NodeKeeper:
 
     def start(self) -> None:
         """Start the process, also after it was stopped for its crashes."""
-        if self._closed or _runs(self._keeping) or _runs(self._restarting):
+        if self._closed or _runs(self._restarting):
+            return
+        if _runs(self._keeping):
+            if self._status.state == STOPPED:
+                self._begin(STARTING)
+                self._at_once.set()
             return
         if self._status.state == ASLEEP:
             self._restarting = asyncio.create_task(self._start_after_sleep())
@@ -175,7 +225,7 @@ class NodeKeeper:
 
     def _begin(self, state: str) -> None:
         self._crashes = _Crashes()
-        self._change(state=state, crashes=0, exit_code=None, left_out=())
+        self._change(state=state, crashes=0, exit_code=None, left_out=(), next_try=None)
 
     @property
     def closes(self) -> bool:
@@ -183,7 +233,7 @@ class NodeKeeper:
         return self._closed or self._status.state in (RESTARTING, ASLEEP)
 
     async def ready(self) -> None:
-        """Wait for a node that answers; raises when it waits to be started.
+        """Wait for a node that answers; raises while it is stopped.
 
         One that closes for a restart takes nothing new: the next one does. One that
         is asleep is started.
@@ -192,10 +242,8 @@ class NodeKeeper:
             if self._closed:
                 raise NodeStoppedError("KohakuTerrarium is closing.")
             if self._status.state == STOPPED:
-                raise NodeStoppedError(
-                    "The part of KohakuTerrarium that runs the creatures is stopped, "
-                    "because it kept ending. Start it again from the page or restart KT."
-                )
+                at = _clock_time(self._status.next_try)
+                raise NodeStoppedError(STOPPED_UNTIL.format(time=at), time=at)
             self.wake()
             await self._ready.wait()
             await asyncio.sleep(_LOOK_SECONDS)
@@ -222,7 +270,7 @@ class NodeKeeper:
     async def stop(self) -> None:
         """End the process for good, once its sessions are closed."""
         self._closed = True
-        self._change(state=STOPPED, exit_code=None)
+        self._change(state=STOPPED, exit_code=None, next_try=None)
         async with self._ending:
             await self._end()
 
@@ -238,14 +286,14 @@ class NodeKeeper:
     async def _keep(self, why: str) -> None:
         left_out: tuple[str, ...] = ()
         while True:
-            self._why = why
-            order = self._order(why, left_out)
+            self._why, begun = why, self._clock.now()
             try:
+                order = await self._order(why, left_out)
                 process = NodeProcess(order)
-            except OSError:
+            except Exception:
                 logger.exception("the node process cannot be started")
-                self._change(state=STOPPED, pid=None)
-                return
+                await self._stay_stopped(pid=None)
+                continue
             self._process = process
             self.log_paths.append(process.log_path)
             self._change(pid=process.pid)
@@ -253,22 +301,45 @@ class NodeKeeper:
             self._why = why = AFTER_CRASH
             self._change(state=RESTARTING)
             at_work = await asyncio.to_thread(self._at_work, order.boot_id)
-            left_out = self._crashes.add(at_work)
+            now = self._clock.now()
+            left_out = self._crashes.add(now, now - begun, at_work)
             logger.error(
                 "the node process ended",
                 pid=process.pid,
                 exit_code=code,
-                at_work=len(at_work),
+                was_doing=await self._doing(order.boot_id),
             )
-            self._change(
-                state=STOPPED if self._crashes.too_many else RESTARTING,
-                pid=None,
-                exit_code=code,
-                crashes=self._status.crashes + 1,
-                left_out=left_out or self._status.left_out,
-            )
+            told = {
+                "pid": None,
+                "exit_code": code,
+                "crashes": self._status.crashes + 1,
+                "left_out": left_out or self._status.left_out,
+            }
             if self._crashes.too_many:
-                return
+                await self._stay_stopped(**told)
+            else:
+                self._change(state=RESTARTING, **told)
+
+    async def _doing(self, boot_id: str) -> str:
+        try:
+            doing = await asyncio.to_thread(self._was_doing, boot_id)
+            return ", ".join(doing) or "nothing known"
+        except Exception as exc:  # noqa: BLE001 - the next process matters more
+            return f"unknown ({exc})"
+
+    async def _stay_stopped(self, **told: Any) -> None:
+        """Hold the next start back until its time, or until somebody asks for it."""
+        pause = self._crashes.pause()
+        next_try = self._clock.now() + pause
+        logger.warning("the node process is stopped", next_try=_clock_time(next_try))
+        self._at_once.clear()
+        self._change(state=STOPPED, next_try=next_try, **told)
+        waiting = self._clock.wait_until(next_try, self._at_once)
+        # A clock that is set back does not make it wait longer.
+        with contextlib.suppress(asyncio.TimeoutError):
+            await asyncio.wait_for(waiting, pause)
+        if not self._at_once.is_set():
+            self._change(state=STARTING, next_try=None, exit_code=None)
 
     async def _watch(self, process: NodeProcess) -> int:
         """Wait until a process ends; gives its exit code."""
@@ -314,5 +385,7 @@ __all__ = [
     "NodeKeeper",
     "NodeStatus",
     "NodeStoppedError",
+    "WasDoing",
     "nobody_at_work",
+    "nothing_known",
 ]

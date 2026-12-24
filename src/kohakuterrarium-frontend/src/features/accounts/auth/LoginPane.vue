@@ -1,5 +1,10 @@
 <template>
   <form class="flex flex-col gap-3" data-test="login-pane" @submit.prevent="submit">
+    <p v-if="making" :class="HINT" data-test="login-first-admin">{{ t("hosts.login.firstAdmin") }}</p>
+    <template v-else-if="missing === 'ask'">
+      <p :class="HINT" data-test="login-no-admin">{{ t("hosts.login.noAdmin") }}</p>
+      <CommandLine :command="ADMIN_COMMAND" />
+    </template>
     <label>
       <span :class="LABEL">{{ t("hosts.login.username") }}</span>
       <input ref="first" v-model="form.username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" :class="INPUT" data-test="login-username" @input="error = ''" />
@@ -8,12 +13,12 @@
       <span :class="LABEL">{{ t("hosts.login.password") }}</span>
       <input v-model="form.password" type="password" :autocomplete="registering ? 'new-password' : 'current-password'" :class="INPUT" data-test="login-password" @input="error = ''" />
     </label>
-    <label v-if="registering && invited && !fromLink">
+    <label v-if="registering && invited && !fromLink && !making">
       <span :class="LABEL">{{ t("hosts.login.invitation") }}</span>
       <input v-model="form.invitationToken" type="text" autocomplete="off" spellcheck="false" :class="INPUT" data-test="login-invitation" @input="error = ''" />
     </label>
     <p v-if="error" :class="ERROR" role="alert" data-test="login-error">{{ error }}</p>
-    <p v-else-if="!mayRegister" :class="HINT">{{ t("hosts.login.closed") }}</p>
+    <p v-else-if="!mayRegister && !missing" :class="HINT">{{ t("hosts.login.closed") }}</p>
     <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
       <button v-if="mayRegister" type="button" :class="[LINK, 'mr-auto -ml-1']" data-test="login-toggle" @click="toggle">{{ t(registering ? "hosts.login.haveAccount" : "hosts.login.noAccount") }}</button>
       <button v-if="cancellable" type="button" :class="SECONDARY" @click="$emit('cancel')">{{ t("common.cancel") }}</button>
@@ -25,7 +30,9 @@
 <script setup>
 import { computed, onMounted, ref } from "vue"
 
-import { ERROR, HINT, INPUT, LABEL, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import CommandLine from "@/features/accounts/hosts/fields/CommandLine.vue"
+import { ADMIN_COMMAND, ERROR, HINT, INPUT, LABEL, LINK, PRIMARY, SECONDARY } from "@/features/accounts/hosts/fields/styles"
+import { refusalText } from "@/features/accounts/refusal"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -35,8 +42,12 @@ const props = defineProps({
   host: { type: Object, default: null },
   /** How `host` takes new accounts: `open`, `invite_only` or `admin_only`. */
   registration: { type: String, default: "" },
+  /** What `host` says while it has no administrator: `make` or `ask`. */
+  firstAdmin: { type: String, default: "" },
 })
 const emit = defineEmits(["success", "cancel"])
+/** Whether it makes a new account instead of asking for one. */
+const registering = defineModel("registering", { type: Boolean, default: false })
 
 const auth = useAuthStore()
 const { t } = useI18n()
@@ -44,17 +55,19 @@ const { t } = useI18n()
 const first = ref(null)
 const mode = computed(() => props.registration || auth.registrationMode)
 const invited = computed(() => mode.value === "invite_only")
-const mayRegister = computed(() => invited.value || mode.value === "open")
+const missing = computed(() => (props.host ? props.firstAdmin : auth.firstAdmin))
+const mayRegister = computed(() => missing.value === "make" || invited.value || mode.value === "open")
 // The page's own server gave the link; another server knows nothing of it.
 const fromLink = computed(() => !props.host && !!auth.invitation)
-const registering = ref(fromLink.value && mayRegister.value)
+registering.value = missing.value === "make" || (fromLink.value && mayRegister.value)
+const making = computed(() => registering.value && missing.value === "make")
 const form = ref({ username: "", password: "", invitationToken: fromLink.value ? auth.invitation : "" })
 const error = ref("")
 const busy = ref(false)
 
 const complete = computed(() => {
   const { username, password, invitationToken } = form.value
-  return username.trim() && password && (!registering.value || !invited.value || invitationToken.trim())
+  return username.trim() && password && (!registering.value || making.value || !invited.value || invitationToken.trim())
 })
 
 onMounted(() => first.value?.focus())
@@ -68,8 +81,12 @@ function problem(err) {
   const answer = err?.response
   if (!answer) return t("hosts.login.noAnswer")
   if (answer.status === 401) return t("hosts.login.wrong")
-  const detail = answer.data?.detail
-  return (typeof detail === "string" ? detail : detail?.message || detail?.error) || t("hosts.login.failed")
+  return refusalText({ response: answer }, t, t("hosts.login.failed"))
+}
+
+function send(login, invitationToken) {
+  if (making.value) return auth.makeFirstAdmin(login)
+  return registering.value ? auth.register({ ...login, invitationToken }) : auth.login(login)
 }
 
 async function submit() {
@@ -79,10 +96,13 @@ async function submit() {
   busy.value = true
   error.value = ""
   try {
-    const answer = registering.value ? await auth.register({ ...login, invitationToken: invitationToken.trim() }) : await auth.login(login)
-    emit("success", answer)
+    emit("success", await send(login, invitationToken.trim()))
   } catch (err) {
     error.value = problem(err)
+    if (making.value && err?.response?.status === 404) {
+      await auth.check()
+      registering.value = false
+    }
   } finally {
     busy.value = false
   }

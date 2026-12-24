@@ -172,6 +172,20 @@ export const useInstancesStore = defineStore("instances", {
       }
     },
 
+    /** The session `id` leads to, as it is now; nothing here changes by it. */
+    async peek(id) {
+      return _mapSession(await sessionAPI.getActive(id))
+    },
+
+    /** The session `id`, whose machine is away, as it was known last; null when it is not known. */
+    async peekAway(id) {
+      try {
+        return _mapSession(await sessionAPI.getAway(id))
+      } catch {
+        return null
+      }
+    },
+
     renameSession(id, title) {
       for (const instance of new Set([...this.list, this.current])) {
         if (instance?.id !== id) continue
@@ -248,8 +262,8 @@ function _mergeSession(data, previous) {
 }
 
 /** Index of the creature the backend's "root" alias resolves to, or -1.
- * Mirrors ``studio/node/find.py``: an ``is_root`` flag, then the id or
- * name "root", then the first privileged creature by id.
+ * The backend marks it with ``is_root``; for one that does not, the same rule: the id or
+ * name "root", then the first privileged creature.
  */
 function _rootCreatureIndex(creatures) {
   const flagged = creatures.findIndex((c) => c?.is_root)
@@ -258,13 +272,7 @@ function _rootCreatureIndex(creatures) {
   if (byId >= 0) return byId
   const byName = creatures.findIndex((c) => c?.name === "root")
   if (byName >= 0) return byName
-  let best = -1
-  creatures.forEach((c, i) => {
-    if (!c?.is_privileged) return
-    if (best < 0 || String(c.creature_id || "") < String(creatures[best].creature_id || ""))
-      best = i
-  })
-  return best
+  return creatures.findIndex((c) => c?.is_privileged && !c.guest)
 }
 
 /** Map Session details or SessionListing summaries to InstanceInfo.
@@ -278,7 +286,8 @@ function _mapSession(data) {
   // Coerce both shapes here so callers stay uniform.
   const sessionHome = data.home_node || data.node_id || "_host"
   const rawCreatures = Array.isArray(data.creatures) ? data.creatures : []
-  const rootIndex = data.has_root ? _rootCreatureIndex(rawCreatures) : -1
+  const leadIndex = _rootCreatureIndex(rawCreatures)
+  const rootIndex = data.has_root ? leadIndex : -1
   const creatures = rawCreatures.map((c, i) => ({
     name: c.name || c.creature_id || "",
     config_name: c.config_name || "",
@@ -292,6 +301,7 @@ function _mapSession(data) {
     is_privileged: !!c.is_privileged,
     // An agent outside KT that visits the session: `{last_seen, waiting}`.
     guest: c.guest || null,
+    look: c.look || "",
     model: c.model || "",
     llm_name: c.llm_name || "",
     // Model-selection flags of a package backend bound to the creature's class.
@@ -300,6 +310,7 @@ function _mapSession(data) {
     max_context: c.max_context || 0,
     context_window: c.context_window || null,
     compact_threshold: c.compact_threshold || 0,
+    context_limit: c.context_limit || 0,
     // Backend running usage; absent from older servers.
     token_usage: c.token_usage || null,
     context_tokens: c.context_tokens || 0,
@@ -308,6 +319,8 @@ function _mapSession(data) {
     // Backend capability flags; absent means SUPPORTED (older backends).
     capabilities: c.capabilities || null,
     is_root: i === rootIndex,
+    // Whose chat opens first, also in a team without the "root" of a recipe.
+    is_lead: i === leadIndex,
     // Where it works, which may differ from the session's folder.
     pwd: c.pwd || data.pwd || "",
     // Per-creature lab cluster site; fall back to session-level home.
@@ -356,6 +369,7 @@ function _mapSession(data) {
     max_context: primary.max_context || 0,
     context_window: primary.context_window || null,
     compact_threshold: primary.compact_threshold || 0,
+    context_limit: primary.context_limit || 0,
     // Session-level home site for lab-host UI surfaces.
     home_node: sessionHome,
     creatures,

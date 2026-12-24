@@ -33,11 +33,13 @@ Serving 層與工作階段儲存的結構請看 [concepts/impl-notes/session-per
 ## Response 慣例
 
 - 狀態碼：`200` 成功、`400` 輸入錯誤、`404` 資源不存在、`409` 衝突、`500` server error。複製工作階段、建立生物或模組時是 `201`，關閉工作區時是 `204`。
+- `404` 帶有標頭 `X-KT-Unknown-Route: <版本>` 時，表示這個版本的 KT 沒有這條路由；沒有這個標頭的 `404` 說的是要找的東西不存在。
 - Payload 除非另註明，都是 JSON。
 - 錯誤 body 是 `{"detail": "<message>"}`。Studio 層拋出型別化的
   `kohakuterrarium.errors` 例外；`api/app.py` 裡的單一 adapter 負責對應
   (`NotFoundError` → 404、`ConflictError` → 409、
   `InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500)。
+- 該做事的機器沒有回應時，body 是 `{"code", "detail", "machine"}`，沒有人知道事情做了沒有：`machine_lost` (`502`，它不在了)、`machine_slow` (`504`，太久沒有回應，可能還會完成)。`machine_starting` (`503`) 表示什麼都還沒做。啟動時的 code 是 `start_cut_off` 與 `start_slow`，生物加入工作階段時是 `add_cut_off` 與 `add_slow`。`machine` 為 `_host` 時，是這台電腦上執行生物的程序；KT 會自己重新啟動它。它一再結束而停下時，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再試的時間。
 - 啟動、恢復、結束與匯入工作階段可能需要一段時間。這些路由接受 `wait=false`：回答會是 `202` 和一個 `operation` id，
   之後用同一個請求加上 `operation=<id>` 讀取進度，完成時讀到結果。不寫時，請求會等到完成。
 - 設定了管理權杖時，修改設定、套件、機器或這份安裝的路由需要 `X-Admin-Token` 標頭；見
@@ -102,7 +104,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `POST /api/sessions/active/creature` | 啟動一隻生物。內容：[`SessionStart`](#sessionstart)。返回工作階段，並帶 `status: "running"`。 |
+| `POST /api/sessions/active/creature` | 啟動一隻生物。內容：[`SessionStart`](#sessionstart)。返回工作階段，並帶 `status: "running"`。負責啟動的機器沒有回應時，code 為 `start_cut_off` 或 `start_slow`（見 [Response 慣例](#response-慣例)）：如果啟動了，機器回來或做完後它就會出現在清單裡。 |
 | `POST /api/sessions/active/terrarium` | 啟動一份配方，內容相同。 |
 | `GET /api/sessions/active` | 所有執行中的工作階段：`[{"session_id", "name", "running", "creatures", "node_id"}]`，其中 `creatures` 是數量。機器沒有回答時，它的工作階段以最後已知的狀態列出，標頭 `X-KT-Unanswered-Nodes` 寫出那台機器。 |
 | `GET /api/sessions/active/{session_id}` | 一個工作階段，用它的 id，或其中一隻生物的 id。 |
@@ -110,7 +112,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/end` | 結束對話：停止它，並從打開的對話中移除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用於可能沒有在執行的對話；不會為此恢復它。 |
 | `GET /api/sessions/active/{session_id}/creatures` | 工作階段在所有機器上的生物。機器離線的生物帶有 `away_since`（從 epoch 起的秒數，不知道時為 0）和 `held`：機器回來後會對它做什麼（`stop`、`kill`、`pause` 或空）。 |
-| `POST /api/sessions/active/{session_id}/creatures` | 加入一隻生物。內容：[`CreatureAdd`](#creatureadd)。 |
+| `POST /api/sessions/active/{session_id}/creatures` | 加入一隻生物。內容：[`CreatureAdd`](#creatureadd)。沒有回應時與啟動相同，code 為 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重新命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到執行中的工作階段：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 伺服器重新啟動後恢復了哪些工作階段，哪些沒有成功。 |
@@ -135,7 +137,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
 | `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個。 |
 | `POST {topology}/disconnect` | 切斷連接，內容相同。 |
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道。返回 `{"session_id", "merged"}`。 |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一個生物）和 `direction`（`send` 或 `listen`），就只把這個生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一個生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
 | `DELETE {wiring}/outputs/{edge_id}` | 移除一條接線。 |
 | `GET {wiring}/sinks`、`DELETE {wiring}/sinks/{sink_id}` | 接在生物上的其他輸出。列表永遠是空的。 |
@@ -183,7 +185,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路徑 | 用途 |
 |---|---|
-| `GET {creature}/history` | 歷史的一頁。`{creature_id}` 可以是 `ch:<channel>`。查詢參數：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 讓每條分支路徑只送一次。一次要求整份記錄會被拒絕。 |
+| `GET {creature}/history` | 歷史的一頁。`{creature_id}` 可以是 `ch:<channel>`。查詢參數：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 讓每條分支路徑只送一次。工作階段檔案無法寫入時 `saving` 為 false。一次要求整份記錄會被拒絕。 |
 | `GET {creature}/history/detail` | 頁面裡只有預覽的值：`stream`、`ref`、`history_id`。 |
 | `GET {creature}/events/{event_id}` | 一個事件的完整內容，例如工具的全部輸出。 |
 | `GET {creature}/branches` | 每一輪的分支：`{"turns": [{"turn_index", "branches", "latest_branch"}]}`。 |
@@ -200,7 +202,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/model` | 切換模型：`{model}`。 |
 | `GET \| PUT {creature}/working-dir` | 工作目錄：`{path, with_unused}`。 `with_unused` 讓旁邊在同一資料夾、還沒開始工作的生物一起換。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 外掛，以及打開或關閉其中一個：`{enabled}`。[模組](#執行中生物的模組)同時涵蓋外掛與工具。 |
-| `GET \| PUT {creature}/native-tool-options` | 由提供者執行的工具的選項：`{tool, values}`。 |
+| `GET \| PUT {creature}/native-tool-options` | 由供應商執行的工具的選項：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的觸發器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
 | `GET {creature}/system-prompt` | 模型實際收到的 system prompt：`{"text"}`。 |
 | `GET {creature}/env` | 它的機器的 `{"pwd", "env"}`，不含看起來像憑證的值。受限帳戶不能使用。 |
@@ -210,7 +212,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 首次設定
 
-從畫面接上模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
+從畫面連接模型。沒有帳號時，打開伺服器的人就能設定；有帳號時需要管理員身分或管理權杖。`lang` 為 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
 
 | 路由 | 作用 |
 |---|---|
@@ -219,7 +221,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/connect` | 檢查一個選擇，模型回答之後才儲存。內容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一個應用程式的登入，就是允許 KT 讀取它。以 JSON 行串流：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最後是 `models`、`problem` 或 `done`。關閉連線即取消。 |
 | `POST /api/setup/code` | 交出登入頁面顯示的代碼：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改東西之前是否先詢問：`{choice}` 為 `ask` 或 `free`。`free` 對正在執行的生物也生效。 |
-| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時接上的那隻。回傳 `{creature, folder, message}`。 |
+| `POST /api/setup/start` | 準備第一隻生物：`{choice}` 為 `ready` 或 `own`；不填就用設定時連接的那隻。回傳 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 練習用的工作階段與目前這一課：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教學的一步：`{action, demo?, lesson?}`。`start` 開啟練習的工作階段，`act` 做這一課的動作，`done` 標記 `lesson` 完成，`next` 到下一課，`leave` 結束，`remove` 刪除練習資料夾。回傳同樣的內容；`act` 之後 `todo` 是 `{session_id, send, open, card}`：要送給生物的訊息，或要顯示的東西，`card` 為 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一個問題已得到回答。 |
@@ -232,7 +234,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
+| `GET /api/audit` | `{findings, silent}`。每一項是 `{id, level, values, items, fix, title, meaning, node}`：`level` 為 `others`（別人用得到）或 `owner`；`items` 指出是哪裡；隨 KohakuTerrarium 附上且沒有改過的套件帶有 `brought`；`node` 是已連線的機器，主機本身為空。`silent` 列出沒有回應的機器。 |
 | `POST /api/audit/ask` | `{node?}` 上的新工作階段，在生物改東西之前先詢問。 |
 | `POST /api/audit/forget` | 工作階段對一個一律允許的工具再次詢問：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 誰能建立帳戶，存在 `config.toml`；需要管理員角色：`{mode}` 為 `open`、`invite_only` 或 `admin_only`。 |
@@ -260,7 +262,7 @@ Response：
   "sessions": [
     {
       "name": "...", "filename": "...", "config_type": "agent|terrarium",
-      "config_path": "...", "agents": [...], "terrarium_name": "...",
+      "config_path": "...", "agents": ["..."], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
       "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"},
@@ -284,7 +286,7 @@ Side effect：索引在第一次請求或 30 秒過後會重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 與 `project`
 （`{"id", "name"}` 或 `null`，規則與 `GET /api/sessions` 相同），還有 `kept_by`：
-Gem 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。執行中的列另有 `turn`（`state`、
+Gems 自己住的工作階段是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的列也有。執行中的列另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在執行的工具或子代理名稱 `job`，沒有時為
 `null`；狀態不明時整個為 `null`）、`waiting`（正在等使用者回答的生物名稱）與 `asks`（各自的問題：
 `creature`、`id`、`tool` 與 `subagent`（不是工具核准時為空），以及 `text`，即呼叫或問題的第一行，
@@ -300,11 +302,29 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 刪除工作階段會涉及什麼，用於刪除前的確認：`files` 與 `bytes`（圖片、影片與其他檔案）、`shown_elsewhere`（另一個已儲存的工作階段可能還要顯示它們，因此會保留）、`pearls`、`node`（有副本的機器）與 `node_away`（為真時 `node` 只列出不在線的機器）。
 
+### `GET /api/sessions/left-files`
+
+工作階段留在磁碟上、已不屬於任何已儲存工作階段的檔案：`{"items", "files", "bytes"}`，最大的排在最前。每一項有 `id`、`kind`、`name`、`title`（工作階段的名稱，沒有時是摘要或說的第一句話；已刪除的則是空的）、`creature`、`files`、`bytes`、`last_changed`、`maybe_shown` 與 `samples`（最多四張圖片，形式為 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果工作階段已在新檔案裡繼續，而最初的工作階段檔已經不在，剩下的舊副本則是 `before_upgrade`。`maybe_shown` 為真時，另一個已儲存的工作階段可能還會顯示其中一些。
+
+### `POST /api/sessions/left-files/delete`
+
+刪除 `{"ids": [...]}` 所列各項的檔案。回傳新的清單，沒能刪除的 id 在 `kept` 裡。
+
+### `GET /api/sessions/old-files`
+
+已在旁邊的新檔案裡繼續的工作階段（`s.kohakutr` 旁邊有 `s.kohakutr-v4`）留下的舊檔案：`{"items", "bytes"}`，最大的排在最前。每一項有 `id`、`name`、`title` 與 `creature`（同上）、`bytes` 與 `last_active`（工作階段的）。KT 2.x 要靠舊檔案才能開啟工作階段，新檔案損壞時 KT 也用它修復。舊檔案後來又被寫入過的工作階段不會列出。
+
+### `POST /api/sessions/old-files/delete`
+
+刪除 `{"ids": [...]}` 所列各項的舊檔案，工作階段本身保留。刪除前會先把每個新檔案完整讀過一遍。回傳新的清單與 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（使用中）、`changed`（舊版 KT 寫入過舊檔案）或 `damaged`（新檔案已損壞）。
+
 ### `POST /api/sessions/{session_name}/resume`
 
-恢復一個已存的工作階段。
+恢復一個已存的工作階段，以及團隊中機器已連線的其他成員。
 
-- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。
+- Body：`on_node` 是你選擇的機器。省略時，團隊成員在自己的機器上恢復，其他工作階段在主機上恢復。
+- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出團隊中機器不在線的
+  生物，格式與工作階段中的生物相同，並帶有 `away_since`；機器回來後它們會加入。
 - 狀態碼：`200`、`400` (前綴有歧義)、`404`、`500`。
 
 ### `GET /api/sessions/{session_name}/history`
@@ -448,9 +468,12 @@ job 不存在時回傳 404。
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，使用者打開的頁面發生的腳本錯誤（`version_id` 可以是 `latest`；行號未知時 `line` 為 0）。生物在下一次請求時讀到。返回 `{"told"}`，較早的版本為 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
 | `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查詢參數：`search`、`kind`、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 這台電腦儲存的珍珠最新版本，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定：一個版本的欄位，另有 `kind`、`number` 和 `artifact`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行。回傳 `node` 與 `node_waits`：為真時，`node` 中的機器不在線或沒有回應，會在回來後從自己的副本裡刪除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加使用者自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，回傳更新後的清單。`based_on` 不是最新版本時回傳 `409`，不儲存任何內容。 |
 | `POST {base}` | 新增珍珠。Body `{"kind", "title", "content"}`；圖片用 `{"kind": "image", "artifact"}`，`artifact` 是工作階段 artifacts 中圖片的路徑。回傳更新後的清單和新的 `pearl_id`。已有珍珠包含該圖片時回傳那個珍珠。 |
+| `DELETE {base}/{pearl_id}` | 刪除珍珠和它的所有版本，回傳剩下的清單。每個清單裡的 `deleted` 把已刪除的 `pearl_id` 對應到它原有的 artifacts。聊天保留它的記錄，生物在下一次請求時得知。沒有這顆珍珠時回傳 `404`。 |
 
 版本包含 `version_id`、`number`、`title`、`artifact`、`media_type`、`size`、`made_by`
 （`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
@@ -521,11 +544,12 @@ job 不存在時回傳 404。
 
 生物在伺服器裡執行時為 `{"separate": false, "state": "ready"}`。否則 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，並帶有 `since`（秒）、`crashes`、
-`exit_code` 和 `left_out`（沒有重新開啟的工作階段）。`WS /ws/changes` 以 `node` 這一類通知變化。
+`exit_code`、`left_out`（沒有重新開啟的工作階段）和 `next_try`（KT 何時再啟動停下的程序，
+自 1970 年起的秒數，否則為 `null`）。`WS /ws/changes` 以 `node` 這一類通知變化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
-啟動停下的程序，或關閉它的工作階段並在新程序裡開啟。兩者的回應與 `GET /api/node` 相同；生物
+立刻啟動停下的程序，或關閉它的工作階段並在新程序裡開啟。兩者的回應與 `GET /api/node` 相同；生物
 在伺服器裡執行時為 `409`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
@@ -533,14 +557,14 @@ job 不存在時回傳 404。
 讓生物接著做被中斷的回合（其回合狀態帶有 `"cut_off": true`）。Response：
 `{"going": bool}`，沒有這樣的回合時為 `false`。
 
-## Gem
+## Gems
 
-呼叫者帳號的 [Gem](../guides/gems.md)。開啟帳號時，未登入得到 401。
+呼叫者帳號的 [Gems](../guides/gems.md)。開啟帳號時，未登入得到 401。
 
 | Method + path | 用途 |
 |---|---|
-| `GET /api/gems` | 帳號的所有 Gem：狀態、下次醒來、未完成項目、新結果，以及 `ringing`（`id`、`at`、`text`）：已經到通知時間的未讀結果。 |
-| `POST /api/gems` | 新增一個：`name`、`purpose`、`looks_after`、`creature`、`model`、`color`、`settings`。它立刻醒來。 |
+| `GET /api/gems` | 帳號的所有 Gems：狀態、下次醒來、未完成項目、新結果，以及 `ringing`（`id`、`at`、`text`）：已經到通知時間的未讀結果。 |
+| `POST /api/gems` | 新增一個：`name`、`purpose`、`looks_after`、`creature`、`model`、`look`、`settings`。它立刻醒來。 |
 | `GET /api/gems/options` | 節奏、可用的時間寫法與預設設定。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 讀取（含所有設定）、修改給出的欄位，或移除。工作階段留著。 |
 | `POST /api/gems/{gem_id}/open` | 載入它的工作階段；回傳可對話的 `session_id` 與 `creature_id`。 |
@@ -551,7 +575,8 @@ job 不存在時回傳 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一項；空的 `wake` 取消它的時間。 |
 | `GET /api/gems/{gem_id}/results` | 它告訴使用者的結果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 標記為已讀。 |
-| `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gem 的機器人：狀態、問題、地點、誰會被聽到。擁有者把代碼傳給機器人之前有 `pair`（`{code, url}`）。 |
+| `GET /api/gems/{gem_id}/chat` | 已安裝的聊天應用與設定步驟，以及這個 Gems 的機器人：狀態、問題、地點、誰會被聽到。擁有者把代碼傳給機器人之前有 `pair`（`{code, url}`）。 |
+| `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | 它的聊天應用裡的表情與貼圖（`[{token, key}]`），以及其中一個（`key`）的原圖。 |
 | `POST /api/gems/{gem_id}/chat/links` | 連接機器人：`app`、`token`、`language`。不行時是 400，並用一句話說明該按哪裡。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再問一次應用並重新連線；或移除機器人與它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 為 2，`group` 為 10）、`shows_typing`；或忘掉這個地點。 |
@@ -560,7 +585,7 @@ job 不存在時回傳 404。
 
 ## 共生者
 
-在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gem 相同。
+在 KT 外面管理呼叫者帳號的整個 KT 的代理，見[共生者](../guides/symbionts.md#整個-kt)。帳號和 laboratory host 的規則和 Gems 相同。
 
 | 方法與路徑 | 用途 |
 |---|---|
@@ -854,7 +879,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/native-tools`
 
-由提供者執行的內建工具：`{"tools": [{"name", "provider_support", "description"}]}`。
+由供應商執行的內建工具：`{"tools": [{"name", "provider_support", "description"}]}`。
 
 #### `POST /api/settings/backends`
 
@@ -961,7 +986,7 @@ KT 幾天後刪除[自己的記錄檔](configuration.md#記錄檔-logsjson)：`{
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 記錄 Gem 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
+`{"values": {...}}`。`kt.everywhere` 記錄 Gems 或外部代理為使用者的每個瀏覽器設定了哪些值：鍵，以及設定的時間（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1045,7 +1070,7 @@ Response：`{"status": "removed", "name"}`。
 
 ## WebSocket 端點
 
-訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了。
+訊框是帶有 `type` 的 JSON 物件。沒有心跳，伺服器也不會重連：連線關閉時，請重新連線。關閉代碼 `1012` 表示生物的機器離線了；原因為 `team changed` 時，表示工作階段在另一台機器上多了或少了生物。
 不能附上標頭的用戶端先取得票券：`POST /api/auth/socket-ticket`，內容是 `{"path": "/ws/..."}`，再用
 `?kt_ticket=<ticket>` 打開 socket。見[認證](../guides/authentication.md)。
 
@@ -1124,8 +1149,20 @@ Response：`{"status": "removed", "name"}`。
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
   `session:<id>`、`drives:<id>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
-  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒沒有其他訊框時傳送 `{type: "alive"}`。
+  `{type: "changed", kinds}`；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
+  回合開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions`，最多每半秒一次。
 - 清單以連線使用者的身分讀取，存取範圍與各路由相同。
+
+### `WS /ws/page`
+
+打開著的頁面告訴該帳號的管理者（Gems、外部代理）使用者在哪裡，並顯示它們用 `kt_point` 指出的地方。不含使用者輸入的內容。
+
+- 送入：其中一項改變時 `{type: "here", place, layout, language, visible}`；
+  `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；使用者每走一步
+  `{type: "guide", guide, at, ended}`（`ended` 為空、`done` 或 `closed`）；連結 `/?open=PLACE&point=ID` 的指引用
+  `{type: "take", guide}` 取得。
+- 送出：`{type: "look", ask}` 詢問畫面上有哪些有名稱的控制項；`{type: "point", ask?, guide, steps}`，步驟為
+  `{control, text, done, unless?}`。回應 `take` 時沒有 `ask`；指引已不存在時沒有步驟。
 
 ### `WS /ws/logs`
 
@@ -1410,7 +1447,7 @@ Request / response 用到的 Pydantic 模型。
 - `text`：串流文字 chunk。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 外掛改寫最終的助理訊息時發出。
-- `activity`：多種類型，以 `activity_type` 區分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`、`assistant_message_edited`。
+- `activity`：多種類型，以 `activity_type` 區分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
   - 其他欄位視 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（僅在供應方回報時）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 結尾有多少字元是記憶的筆記）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。

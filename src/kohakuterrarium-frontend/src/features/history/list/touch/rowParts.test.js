@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  creaturesOf,
-  daySections,
-  machineOf,
-  projectSections,
-  standingOf,
-  timeUnderDay,
-} from "./rowParts"
+import { creaturesOf, daySections, projectSections, standingOf, timeUnderDay } from "./rowParts"
 
 const t = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key)
 const now = new Date(2026, 11, 23, 9, 0)
@@ -75,13 +68,6 @@ it("never puts rows read later into a heading further up", () => {
   ])
 })
 
-it("names the machine a session runs on now, else the last one, never the server's own", () => {
-  expect(machineOf({ node: "desk" })).toBe("desk")
-  expect(machineOf({ node: "desk", live: { node_id: "laptop" } })).toBe("laptop")
-  expect(machineOf({ node: "desk", live: { node_id: "_host" } })).toBe("")
-  expect(machineOf({ node: "" })).toBe("")
-})
-
 it("shows each creature of a running session as it is, of a saved one at rest", () => {
   const live = {
     creatures: [
@@ -109,7 +95,15 @@ it("says where a session stands, and nothing of one the user ended", () => {
   expect(standingOf({ live: {}, status: "crashed" }).id).toBe("running")
   expect(standingOf({ status: "running" }).id).toBe("running")
   expect(standingOf({ status: "crashed" }).text).toBe("history.interrupted")
+  expect(standingOf({ status: "coming", failed: true }).text).toBe("lab.history.status.coming")
   expect(standingOf({ status: "shutdown" }).text).toBe("history.interrupted")
   expect(standingOf({ status: "away" }).icon).toBe("i-carbon-cloud-offline")
   expect(standingOf({ status: "" })).toBeNull()
+})
+
+it("says of a last turn that went wrong, running or not, but first that it was interrupted", () => {
+  const said = (row) => standingOf({ ...row, failed: true }).text
+  expect(said({ live: {} })).toBe("history.failed")
+  expect(said({ status: "" })).toBe("history.failed")
+  expect(said({ status: "crashed" })).toBe("history.interrupted")
 })

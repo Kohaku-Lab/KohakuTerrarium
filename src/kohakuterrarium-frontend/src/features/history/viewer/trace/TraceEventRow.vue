@@ -32,10 +32,10 @@ function onClick() {
 const TYPE_TONE = {
   tool_call: "text-warm-700 dark:text-warm-300",
   tool_result: "text-warm-500",
-  tool_error: "text-coral",
+  tool_error: "text-coral-shadow dark:text-coral-light",
   subagent_call: "text-iolite",
   subagent_result: "text-iolite/70",
-  subagent_error: "text-coral",
+  subagent_error: "text-coral-shadow dark:text-coral-light",
   subagent_token_usage: "text-taaffeite",
   plugin_hook_timing: "text-aquamarine",
   compact_start: "text-amber",
@@ -48,7 +48,7 @@ const TYPE_TONE = {
   turn_token_usage: "text-taaffeite",
   token_usage: "text-taaffeite",
   assistant_reasoning: "text-iolite",
-  processing_error: "text-coral",
+  processing_error: "text-coral-shadow dark:text-coral-light",
 }
 
 const ICON_MAP = {
@@ -96,6 +96,7 @@ const summary = computed(() => {
     const first = e._kt_assistant_segments.find((s) => s?.type === "reasoning")
     if (first?.text) return first.text
   }
+  if (Array.isArray(e.hooks)) return e.hooks.map((h) => `${h.plugin} ${h.hook} ×${h.count}`).join(", ")
   if (e.error) return String(e.error)
   if (e.summary) return String(e.summary)
   return ""

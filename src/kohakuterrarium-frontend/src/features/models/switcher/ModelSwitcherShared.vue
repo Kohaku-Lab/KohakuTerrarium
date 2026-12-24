@@ -11,7 +11,7 @@
          CSS ``zoom`` on ``<html>`` inflates relative to the visual
          viewport, which pushed the popover off-screen at zoom > 1.
          Drawer positions relative to the viewport itself. -->
-    <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" @click="popoverVisible = !popoverVisible">
+    <button type="button" class="model-pill" :class="{ 'is-disabled': !canPickModel }" :disabled="!canPickModel" :title="currentModel" @click="popoverVisible = !popoverVisible">
       <span v-if="loading && !models.length" class="text-warm-400 text-[11px]">{{ t("switcher.loadingModels") }}</span>
       <template v-else>
         <span class="font-mono text-[11px] truncate max-w-[18rem]">{{ currentLabel || t("switcher.noModel") }}</span>
@@ -134,6 +134,7 @@ import { ElButton, ElDrawer, ElIcon, ElInput, ElMessage, ElOption, ElSelect } fr
 import { ArrowDown } from "@element-plus/icons-vue"
 
 import { useContextDraft } from "@/features/models/inventory/useContextDraft"
+import { modelName } from "@/features/models/inventory/modelName"
 import { useDensity } from "@/platform/device/useDensity"
 import { formatContext, takeContext, withContext } from "@/features/models/inventory/contextLength"
 import { useSharedT } from "@/platform/i18n/sharedT"
@@ -143,13 +144,9 @@ import { useModelSwitcherContext } from "./modelSwitcherContext"
 import { moveTabFocus } from "@/features/shell/tabs/strip/tabFocus"
 import { useSwitcherCatalog } from "./useSwitcherCatalog"
 
-// The one shared model picker. Every host-specific concern (which instance,
-// how a target/switch is dispatched, the host-keyed inventory, the open/host
-// subscriptions) is read from the narrow context, so the Dashboard, the
-// status bar, the settings tab and the VS Code webview render the same
-// template, search and variation logic. Element Plus widgets are imported
-// explicitly (not globally registered) so the same component resolves in the
-// VS Code webview build, which installs no component resolver.
+// The model picker. Which instance it is for, how a switch is sent and which
+// models there are comes from its context, so the status bar, the settings and
+// the graph draw the same picker.
 const ctx = useModelSwitcherContext()
 const t = useSharedT()
 
@@ -212,12 +209,7 @@ async function selectSavedAlias(name) {
 const currentParsed = computed(() => parseSelector(currentModel.value))
 const currentLabel = computed(() => {
   const { provider, name } = currentParsed.value
-  // Always show ``provider/name`` when both are known — matches the
-  // identifier the picker emits and the rich-CLI banner displays. Falls
-  // back to the bare name for pre-refactor session data that still
-  // stores just the model id.
-  if (provider && name) return `${provider}/${name}`
-  return name
+  return provider && name ? modelName(`${provider}/${name}`, models.value) : name
 })
 const currentVariationSummary = computed(() => {
   const entries = Object.entries(currentParsed.value.selections)

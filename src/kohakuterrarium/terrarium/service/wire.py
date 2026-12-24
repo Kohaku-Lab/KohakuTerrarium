@@ -91,6 +91,14 @@ class RemoteAddCreatureError(ValueError):
 # ---------------------------------------------------------------------------
 
 
+def with_defaults(defaults: dict[str, Any], start: bool) -> dict[str, Any]:
+    """What a request to add creatures says about the module defaults they start with.
+
+    A worker that does not read ``defaults`` adds them and starts none.
+    """
+    return {"start": False, "defaults": defaults, "start_prepared": start}
+
+
 def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
     return {
         "creature_id": c.creature_id,
@@ -106,11 +114,13 @@ def pack_creature_info(c: CreatureInfo) -> dict[str, Any]:
         "config_name": c.config_name,
         "former_names": list(c.former_names),
         "former_ids": list(c.former_ids),
+        "look": c.look,
         "token_usage": dict(c.token_usage),
         "context_tokens": c.context_tokens,
         "turn": c.turn,
         "capabilities": dict(c.capabilities),
         "place": c.place,
+        **({"prepared": True} if c.prepared else {}),
         **({"guest": dict(c.guest)} if c.guest else {}),
     }
 
@@ -136,6 +146,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         # Older workers omit earlier names and ids.
         former_names=tuple(str(name) for name in d.get("former_names") or ()),
         former_ids=tuple(str(item) for item in d.get("former_ids") or ()),
+        look=str(d.get("look") or ""),
         # Older workers omit running usage; they decode as zero.
         token_usage={
             # The costs among them are fractions of a dollar.
@@ -149,6 +160,7 @@ def unpack_creature_info(d: dict[str, Any]) -> CreatureInfo:
         capabilities=normalize_capabilities(d.get("capabilities")),
         guest=dict(d["guest"]) if d.get("guest") else None,
         place=d.get("place"),
+        prepared=bool(d.get("prepared")),
     )
 
 

@@ -4,8 +4,11 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.store.records.artifacts import (
+    FileState,
     artifacts_dir_for,
+    delete_artifact_file,
     write_artifact_bytes,
 )
 from kohakuterrarium.session.store.events.counters import persist_event_counter
@@ -17,6 +20,7 @@ from kohakuterrarium.session.store.lifecycle.table_policy import (
     resolve_table_policy,
 )
 from kohakuterrarium.session.store.lifecycle.version import require_writable_format
+from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
@@ -26,7 +30,7 @@ logger = get_logger(__name__)
 class StoreHandleMixin:
     """The file handle of a store: where it lives, whether it is open, how it closes."""
 
-    # Tables assigned by ``open_store_tables``; ``fts`` is None when read-only.
+    # Tables assigned by ``open_store_tables``.
     meta: Any
     state: Any
     events: Any
@@ -34,14 +38,15 @@ class StoreHandleMixin:
     subagents: Any
     jobs: Any
     conversation: Any
+    messages: Any
     turn_rollup: Any
-    fts: Any
 
     # Owned by the events part.
     _flush: EventFlushPipeline | None
     _flush_every_n_events: int
     _flush_every_n_seconds: float
     _reserved_event_id: int
+    _saving_changed: Callable[[Exception | None], None]
 
     def _init_handle(
         self,
@@ -64,17 +69,25 @@ class StoreHandleMixin:
         self._artifacts_dir: Path | None = None
         # Told the name of each artifact that was written.
         self._artifact_subscribers: list[Callable[[str], None]] = []
+        # Called when a creature shows another branch.
+        self._choice_subscribers: list[Callable[[], None]] = []
         # Companion resources close in LIFO order before the store lock is released.
         self._companion_closers: list[Callable[[], None]] = []
         # Occupancy is enrolled before native open; the writer lock is optional.
         self._ready = False
         self._enroll_resources(writer_lock=writer_lock and not read_only)
         self._table_policy = resolve_table_policy(table_policy)
+        self._writes = HeldWrites(self._saving_changed)
 
     @property
     def read_only(self) -> bool:
         """Whether this store was opened only to read."""
         return self._readonly
+
+    @property
+    def unsaved_since(self) -> float | None:
+        """Since when rows wait in memory because the file cannot be written, or None."""
+        return self._writes.since
 
     @property
     def is_ready(self) -> bool:
@@ -84,14 +97,17 @@ class StoreHandleMixin:
     def _open_tables(self) -> None:
         """Open every table; a writable store also gets its flush pipeline."""
         open_store_tables(
-            self, self._path, read_only=self._readonly, policy=self._table_policy
+            self,
+            self._path,
+            read_only=self._readonly,
+            policy=self._table_policy,
+            writes=self._writes,
         )
+        self._hold.take()
         if self._readonly:
             return
-        self.events.enable_cache()
         self._flush = EventFlushPipeline(
-            self.events,
-            self.fts,
+            self._writes,
             every_n=self._flush_every_n_events,
             every_seconds=self._flush_every_n_seconds,
         )
@@ -102,7 +118,7 @@ class StoreHandleMixin:
         stored = self.meta.get("session_id") if "session_id" in self.meta else None
         if stored:
             return str(stored)
-        return Path(self._path).stem
+        return normalize_session_stem(Path(self._path))
 
     @property
     def path(self) -> str:
@@ -119,9 +135,20 @@ class StoreHandleMixin:
     def write_artifact(self, filename: str, data: bytes) -> Path:
         """Write raw bytes to ``artifacts_dir/<filename>``. Traversal-safe."""
         path = write_artifact_bytes(self.artifacts_dir, filename, data)
+        self._tell_artifact(path)
+        return path
+
+    def delete_artifact(self, filename: str, known: FileState | None = None) -> None:
+        """Delete ``artifacts_dir/<filename>``; a mark says that it is gone.
+
+        ``known`` is the state it had on the machine that deleted it first.
+        """
+        mark = delete_artifact_file(self.artifacts_dir, filename, known)
+        self._tell_artifact(mark)
+
+    def _tell_artifact(self, path: Path) -> None:
         for told in tuple(self._artifact_subscribers):
             told(path.relative_to(self.artifacts_dir).as_posix())
-        return path
 
     def subscribe_artifacts(self, callback: Callable[[str], None]) -> None:
         """Have ``callback`` told the name of each artifact written from now on."""
@@ -132,23 +159,45 @@ class StoreHandleMixin:
         if callback in self._artifact_subscribers:
             self._artifact_subscribers.remove(callback)
 
+    def tell_choice(self) -> None:
+        """Tell that the branch a creature shows, or a setting of it, was written."""
+        for told in tuple(self._choice_subscribers):
+            told()
+
+    def subscribe_choices(self, callback: Callable[[], None]) -> None:
+        """Have ``callback`` called when a creature shows another branch or is set."""
+        self._choice_subscribers.append(callback)
+
+    def unsubscribe_choices(self, callback: Callable[[], None]) -> None:
+        """Remove a callback; one that is not registered is no error."""
+        if callback in self._choice_subscribers:
+            self._choice_subscribers.remove(callback)
+
     def register_companion_closer(self, closer: Callable[[], None]) -> None:
         # Registration is idempotent; companion resources close in reverse order.
         if closer not in self._companion_closers:
             self._companion_closers.append(closer)
 
     def flush(self) -> None:
-        """Commit buffered events and FTS rows."""
+        """Commit everything that waits in memory; a failure propagates."""
+        if self._flush is not None:
+            self._flush.flush()
+
+    def flush_or_hold(self) -> None:
+        """Commit what waits; while the file cannot be written it goes on waiting."""
         self._flush_events_cache()
 
-    def checkpoint(self) -> None:
+    def checkpoint(self, *, hold: bool = False) -> None:
         """Commit buffered rows and checkpoint the WAL — without closing.
 
         Raw file copies omit cached and WAL-only rows. Call this before copying
         bytes from an open store so metadata and recent events are complete.
+        With ``hold``, for a caller that copies nothing, rows go on waiting while the
+        file cannot be written.
         """
+        commit = self.flush_or_hold if hold else self.flush
         try:
-            self._flush_events_cache()
+            commit()
         except Exception:  # pragma: no cover - the checkpoint still runs
             logger.warning("checkpoint: flush failed", exc_info=True)
         # One WAL serves every table of the file.

@@ -15,10 +15,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime_drive import (
     handle_drive_request,
     is_drive_verb,
 )
-from kohakuterrarium.laboratory.adapters.terrarium.spawned import (
-    Prepare,
-    spawn_creature,
-)
+from kohakuterrarium.laboratory.adapters.terrarium.spawned import spawn_creature
 from kohakuterrarium.laboratory.identity_cache import IdentityNotFound
 from kohakuterrarium.laboratory.protocols import LabRegistrar
 from kohakuterrarium.llm.dialect import validate_api_dialect
@@ -84,6 +81,12 @@ class _NotHostedHere(KeyError):
     Remaining a :class:`KeyError` subtype preserves generic error handling while
     allowing the controller to retry stale home-node routing safely.
     """
+
+
+def _added(creature: Creature, defaults: dict[str, Any] | None) -> dict[str, Any]:
+    """What the host is told of a creature it asked for, with ``defaults`` or without."""
+    info = replace(creature_to_info(creature), prepared=bool(defaults))
+    return pack_creature_info(info)
 
 
 class TerrariumRuntimeAdapter:
@@ -182,49 +185,80 @@ class TerrariumRuntimeAdapter:
         except KeyError:
             raise _NotHostedHere(creature_id) from None
 
-    async def _attach_then_start(
-        self, creature: Creature, start: bool, prepare: Prepare | None = None
-    ) -> None:
-        """Give an added creature its session, then start it; undo the add on failure.
+    async def _attach_then_start(self, creature: Creature, start: bool) -> None:
+        """Give an added creature its session and settings, then start it.
 
-        ``prepare`` runs between the two.
+        A failure undoes the add.
         """
         try:
             await self._session_attacher.attach(creature.creature_id)
             store = self._engine._session_stores.get(creature.graph_id)
             if store is not None:
                 await self._engine.attach_session(creature.graph_id, store)
-            if prepare is not None:
-                await prepare(creature)
+            await self._engine.settle(creature)
             if start:
                 await self._engine.start(creature.creature_id)
         except BaseException:
-            graph = self._engine._topology.graphs.get(creature.graph_id)
-            if graph is not None and graph.creature_ids == {creature.creature_id}:
-                self._session_attacher.discard_graph(creature.graph_id)
-            if creature.creature_id in self._engine:
-                await self._engine.remove_creature(creature.creature_id, split=False)
-            names = [record_key(creature)]
-            if await end_failed_session(
-                self._engine,
-                creature.graph_id,
-                [creature.created_session or ""],
-                names,
-            ):
-                await self._session_attacher.withdraw(creature.graph_id, names)
+            await self._undo_add(creature)
             raise
 
-    async def _start_spawned(self, creature: Creature, prepare: Prepare) -> None:
-        """Prepare and start a creature, with a session where this worker keeps them."""
+    async def _undo_add(self, creature: Creature) -> None:
+        """Remove a creature that did not start, with the session made for it.
+
+        A session that held anything before stays, here and at the controller.
+        """
+        attacher, graph_id = self._session_attacher, creature.graph_id
+        graph = self._engine._topology.graphs.get(graph_id)
+        alone = graph is not None and graph.creature_ids == {creature.creature_id}
+        if attacher is not None and alone:
+            attacher.discard_graph(graph_id)
+        if creature.creature_id in self._engine:
+            await self._engine.remove_creature(creature.creature_id, split=False)
+        if attacher is None:
+            return
+        names = [record_key(creature)]
+        created = [creature.created_session or ""]
+        if await end_failed_session(self._engine, graph_id, created, names):
+            await attacher.withdraw(graph_id, names)
+
+    async def _start_added(self, creature: Creature, start: bool = True) -> None:
+        """Settle and start a creature, with a session where this worker keeps them."""
         if self._session_attacher is not None:
-            await self._attach_then_start(creature, True, prepare)
+            await self._attach_then_start(creature, start)
             return
         try:
-            await prepare(creature)
-            await self._engine.start(creature.creature_id)
+            await self._engine.settle(creature)
+            if start:
+                await self._engine.start(creature.creature_id)
         except BaseException:
-            await self._engine.remove_creature(creature.creature_id, split=False)
+            await self._undo_add(creature)
             raise
+
+    async def _start_recipe(self, members: list[Creature], graph_id: str) -> None:
+        """Settle and start the creatures of a recipe; a failure discards all."""
+        try:
+            for creature in members:
+                await self._engine.settle(creature)
+            for creature in members:
+                await self._engine.start(creature.creature_id)
+        except BaseException:
+            await self._discard_recipe(graph_id)
+            raise
+
+    async def _discard_recipe(self, graph_id: str) -> None:
+        """Remove a recipe that was just applied, with its session here and at the host."""
+        names = [record_key(one) for one in self._members_of(graph_id)]
+        attacher = self._session_attacher
+        await discard_recipe_graph_shielded(
+            self._engine,
+            graph_id,
+            before_store_close=lambda: attacher and attacher.discard_graph(graph_id),
+        )
+        if attacher is not None:
+            await attacher.withdraw(graph_id, names)
+
+    def _members_of(self, graph_id: str) -> list[Creature]:
+        return [c for c in self._engine.list_creatures() if c.graph_id == graph_id]
 
     async def _prewarm_identity(self, config: Any) -> None:
         """Best-effort preload remote profiles and credentials for LLM creation."""
@@ -405,6 +439,7 @@ class TerrariumRuntimeAdapter:
                 if not isinstance(persist, bool):
                     raise ValueError("persist must be a boolean")
                 await self._prepare_recipe(recipe_path, llm)
+                defaults = msg.body.get("defaults")
                 ids = self._engine._recipe_identities
                 with ids.avoiding(msg.body.get("taken_ids", [])):
                     graph = await self._engine.apply_recipe(
@@ -414,36 +449,24 @@ class TerrariumRuntimeAdapter:
                         strict=bool(msg.body.get("strict", True)),
                         start=bool(msg.body.get("start", True)),
                         session=True if persist else False,
-                        io="none",
+                        io="hosted",
+                        settings={"defaults": defaults} if defaults else None,
                     )
-                creatures = [
-                    pack_creature_info(creature_to_info(creature))
-                    for creature in self._engine.list_creatures()
-                    if creature.graph_id == graph.graph_id
-                ]
+                store = self._engine._session_stores.get(graph.graph_id)
+                if store is not None and (name := msg.body.get("session_name")):
+                    store.meta["name"] = str(name)
+                members = self._members_of(graph.graph_id)
+                if defaults:
+                    await self._start_recipe(members, graph.graph_id)
                 return {
                     "graph": pack_graph_topology(graph),
-                    "creatures": creatures,
+                    "creatures": [_added(one, defaults) for one in members],
                 }
             case "discard_recipe":
                 graph_id = str(msg.body.get("graph_id") or "")
                 if not graph_id:
                     raise ValueError("graph_id is required")
-                names = [
-                    record_key(creature)
-                    for creature in self._engine.list_creatures()
-                    if creature.graph_id == graph_id
-                ]
-                attacher = self._session_attacher
-                await discard_recipe_graph_shielded(
-                    self._engine,
-                    graph_id,
-                    before_store_close=(
-                        lambda: attacher and attacher.discard_graph(graph_id)
-                    ),
-                )
-                if attacher is not None:
-                    await attacher.withdraw(graph_id, names)
+                await self._discard_recipe(graph_id)
                 return {}
             case "add_creature":
                 config = unpack_creature_build_input(msg.body["config"])
@@ -452,30 +475,35 @@ class TerrariumRuntimeAdapter:
                     await self._prewarm_identity(config)
                 # With a session, the start waits until the store records it.
                 start = bool(msg.body.get("start", True))
+                defaults = msg.body.get("defaults")
                 creature = await self._engine.add_creature(
                     config,
                     graph=msg.body.get("graph_id"),
                     creature_id=msg.body.get("creature_id"),
                     llm=msg.body.get("llm"),
                     pwd=msg.body.get("pwd"),
-                    start=start and self._session_attacher is None,
+                    start=start and self._session_attacher is None and not defaults,
                     is_privileged=msg.body.get("is_privileged"),
                     parent_creature_id=msg.body.get("parent_creature_id"),
                     # Studio display names override the packaged config name.
                     name=msg.body.get("name"),
                     # Remote attach owns input; configured CLI input would steal worker stdin.
-                    io="none",
+                    io="hosted",
                     # Studio can repair model and configuration failures after spawn.
                     strict=False,
                     # WorkerSessionAttacher is the sole persistence owner for remote creatures.
                     session=False,
+                    settings={"defaults": defaults} if defaults else None,
                 )
                 # The tee keeps worker persistence and the controller mirror consistent.
-                if self._session_attacher is not None:
+                if defaults:
+                    starts = bool(msg.body.get("start_prepared"))
+                    await self._start_added(creature, starts)
+                elif self._session_attacher is not None:
                     await self._attach_then_start(creature, start)
                 if msg.body.get("enroll"):
                     await self._engine.enroll_members(creature.graph_id)
-                return {"creature_info": pack_creature_info(creature_to_info(creature))}
+                return {"creature_info": _added(creature, defaults)}
 
             case "spawn_creature":
                 creature = await spawn_creature(
@@ -483,7 +511,7 @@ class TerrariumRuntimeAdapter:
                     msg.body,
                     prepare_model=self.prepare_model,
                     prewarm=self._prewarm_identity,
-                    start=self._start_spawned,
+                    start=self._start_added,
                 )
                 return {"creature_info": pack_creature_info(creature_to_info(creature))}
 
@@ -626,6 +654,7 @@ class TerrariumRuntimeAdapter:
                 | "save_pearl"
                 | "report_page_errors"
                 | "make_pearl"
+                | "delete_pearl"
             ):
                 body = dict(msg.body)
                 cid = body.pop("creature_id")
@@ -836,6 +865,7 @@ class TerrariumRuntimeAdapter:
                     msg.body["channel"],
                     msg.body["direction"],
                     enabled=bool(msg.body.get("enabled", True)),
+                    join=bool(msg.body.get("join", False)),
                 )
                 return {}
 

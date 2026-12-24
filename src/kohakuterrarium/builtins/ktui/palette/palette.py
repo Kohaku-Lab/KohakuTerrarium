@@ -13,15 +13,17 @@ from kohakutui import Event
 from kohakutui.ui import Composer, Node, Text, Tree
 
 from kohakuterrarium.builtins.ktui.keys.stack import CHAT, DETAIL, Place
+from kohakuterrarium.builtins.ktui.pages.graph.graph import GRAPH, NAME
 from kohakuterrarium.builtins.ktui.palette.entry import COMMAND, Entry, row
 from kohakuterrarium.builtins.ktui.palette.rank import SLASH, found
 from kohakuterrarium.builtins.ktui.palette.sources import commands, entries
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
 
 ANYTHING = "a name, a command, a model, a setting"
-NOTHING = Entry(name="nothing found", tone="muted")
+NOTHING = "nothing found"
 # drawn at most; more words narrow the rest
 LISTED = 200
 
@@ -79,7 +81,7 @@ class Palette:
         shell = self.shell
         await shell.close_dialogs()
         shell.models.forget()
-        self._open(entries(shell), ANYTHING, self._act, focus)
+        self._open(entries(shell), say(ANYTHING), self._act, focus)
         shell.models.look(shell.focused)
         modules = shell.chrome.pages.settings.modules
         cid = shell.focused.creature.creature_id
@@ -207,7 +209,7 @@ class Palette:
         items = [
             row(entry, str(i), width, chosen=i == self.at)
             for i, entry in enumerate(self.shown)
-        ] or [row(NOTHING, "0", width)]
+        ] or [row(Entry(name=say(NOTHING), tone="muted"), "0", width)]
         empty = height - len(items)
         with self.shell.app.batch():
             self._list.update(items=items, selected=str(self.at), height=height)
@@ -309,6 +311,14 @@ class Palette:
                 shell.chrome.open(entry.action)
             case "job" | "trace":
                 shell.chrome.choose(entry.action)
+            case "add" if which == "channel":
+                shell.chrome.go(Place(page=GRAPH, area=NAME))
+            case "add":
+                edits = shell.chrome.pages.graph.edits
+                edits.start(edits.add_creature())
+            case "start":
+                shell.chrome.to_chat()
+                shell.spawn(shell.starting.choose())
             case "fill":
                 shell.chrome.to_chat()
                 self._fill(entry)

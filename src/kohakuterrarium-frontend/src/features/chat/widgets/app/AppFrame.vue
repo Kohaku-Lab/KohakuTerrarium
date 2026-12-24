@@ -31,12 +31,12 @@
         <p v-if="errorNote">{{ errorNote }}</p>
       </div>
     </div>
+    <div v-if="unsent && host?.awayAt" class="app-frame-notice" role="status" data-test="app-frame-waits">{{ t("interaction.whenBack", { machine: host.awayAt }) }}</div>
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
       <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
     </div>
-    <div v-for="(line, i) in sentLines" :key="i" class="text-[10px] text-warm-400 px-1" data-test="app-frame-sent">{{ t("app.sent", { name: line }) }}</div>
     <el-dialog v-model="sourceOpen" :title="t('app.sourceTitle', { title: appTitle })" width="min(860px, 94vw)" append-to-body data-test="app-frame-source-dialog">
       <pre class="app-frame-source">{{ sourceHtml }}</pre>
     </el-dialog>
@@ -48,6 +48,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { ElDialog, ElMessageBox } from "element-plus"
 
 import api from "@/platform/api/api"
+import { inEditor, tellEditor } from "@/platform/desktop/vscode/editor"
 import { useWindowBack } from "@/platform/navigation/windowBack"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -55,7 +56,6 @@ import { createAppBridge } from "./appBridge.js"
 import { buildSrcdoc, buildTabPage, readTheme } from "./appDocument.js"
 
 const CHAT_MAX_VH = 70
-const MAX_SENT_LINES = 5
 const MAX_FAILURES = 50
 const TAB_URL_LIFETIME_MS = 60_000
 
@@ -93,7 +93,8 @@ const errorNote = computed(() => (props.host?.pageErrors?.told() ? t("app.errorT
 const dismissed = ref(0)
 const failuresOpen = ref(false)
 const shownFailures = computed(() => failures.value.slice(dismissed.value))
-const sentLines = ref([])
+// Whether the page wanted to send something that could not go out.
+const unsent = ref(false)
 const height = ref(240)
 const theme = ref(readTheme())
 const nativeFull = ref(false)
@@ -141,13 +142,13 @@ const bridge = createAppBridge({
   getWidget: () => props.widget,
   host: props.host,
   getInit: initPayload,
-  onSent: (name) => {
-    sentLines.value = [...sentLines.value, name].slice(-MAX_SENT_LINES)
-  },
   onError: (message, line, sent) => {
     props.host?.pageErrors?.failed({ message, line, sent })
     const known = failures.value.some((one) => one.message === message && one.line === line)
     if (!known && failures.value.length < MAX_FAILURES) failures.value.push({ message, line })
+  },
+  onUnsent: () => {
+    unsent.value = true
   },
   onResize: (h) => {
     height.value = Math.max(80, Math.ceil(h))
@@ -253,6 +254,7 @@ function openInTab() {
   if (sourceHtml.value === null) return
   const init = { ...initPayload(), viewport: { width: 0, height: 0, mode: "tab" } }
   const page = buildTabPage({ srcdoc: srcdocFor(sourceHtml.value, init), title: appTitle.value, init })
+  if (inEditor()) return tellEditor("show-html", { title: appTitle.value, html: page })
   const url = URL.createObjectURL(new Blob([page], { type: "text/html" }))
   globalThis.open?.(url, "_blank", "noopener")
   setTimeout(() => URL.revokeObjectURL(url), TAB_URL_LIFETIME_MS)

@@ -141,6 +141,7 @@ def run() -> int:
         flush=True,
     )
 
+    # Both children read the token here: anyone can see a command line.
     base_env = os.environ.copy()
     base_env["KT_HOST_TOKEN"] = token
 
@@ -158,8 +159,6 @@ def run() -> int:
         str(http_port),
         "--lab-bind",
         lab_bind,
-        "--lab-token",
-        token,
         "--home-dir",
         str(config_dir),
     ]
@@ -188,8 +187,6 @@ def run() -> int:
         "lab-client",
         "--host",
         f"ws://127.0.0.1:{lab_port}",
-        "--token",
-        token,
         "--name",
         client_name,
         "--home-dir",

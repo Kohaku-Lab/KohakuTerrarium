@@ -20,12 +20,16 @@ from kohakuterrarium.errors import (
     ConflictError,
     HistoryMutationConflictError,
 )
+from kohakuterrarium.session.file_note import notes_at_their_turn
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
     recorded_branch_path,
     resolve_live_path,
     select_live_event_ids,
 )
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 BRANCH_VIEW_STATE_SUFFIX = "branch_view"
 
@@ -93,6 +97,30 @@ def persist_branch_view(
         store.state.pop(key, None)
     else:
         store.state[key] = encoded
+    tell = getattr(store, "tell_choice", None)
+    if tell is not None:
+        tell()
+
+
+def saved_branch_views(store: Any) -> dict[str, dict[str, int]]:
+    """The view persisted for each creature of a session, for a copy of its log."""
+    names = store.meta.get("agents") or ()
+    return {
+        name: raw
+        for name in names
+        if isinstance(raw := store.state.get(branch_view_state_key(name)), dict)
+    }
+
+
+def keep_branch_views(store: Any, views: Any) -> None:
+    """Persist in a copy what :func:`saved_branch_views` told of the original."""
+    if not isinstance(views, dict):
+        return
+    for name in {*views, *(store.meta.get("agents") or ())}:
+        try:
+            persist_branch_view(store, name, normalize_branch_view(views.get(name)))
+        except ValueError:
+            logger.warning("branch view of a copy is not valid", creature=name)
 
 
 def live_branch_path(agent: Any) -> dict[int, int]:
@@ -112,23 +140,46 @@ def live_branch_path(agent: Any) -> dict[int, int]:
 
 
 def selected_branch_view(agent: Any) -> dict[int, int]:
-    """Return the persisted or live branch view for history / attach payloads."""
+    """The branch shown of each turn, for history / attach payloads."""
     store = getattr(agent, "session_store", None)
     namespace = getattr(getattr(agent, "config", None), "name", "") or ""
     persisted = load_persisted_branch_view(store, namespace)
-    if persisted:
+    return _joined_view(persisted, live_branch_path(agent))
+
+
+def _joined_view(
+    persisted: dict[int, int] | None, live: dict[int, int]
+) -> dict[int, int]:
+    """``persisted`` with the later turns of ``live``, unless they are on another branch."""
+    persisted = persisted or {}
+    if any(live.get(turn, branch) != branch for turn, branch in persisted.items()):
         return persisted
-    return live_branch_path(agent)
+    return persisted | live
+
+
+def view_after_read(
+    store: Any, namespace: str, before: dict[str, int] | None
+) -> dict[str, int] | None:
+    """The encoded view for events that were read since the view was ``before``.
+
+    Rows of a branch that is not shown are written after the view that says so.
+    """
+    persisted = load_persisted_branch_view(store, namespace)
+    return encode_branch_view(
+        _joined_view(persisted, normalize_branch_view(before) or {})
+    )
 
 
 def selected_history(agent: Any, events: list[dict]) -> list[dict]:
     """Keep the events that a transcript of the agent's selected branches shows."""
-    live = select_live_event_ids(events, branch_view=selected_branch_view(agent))
-    return [
+    view = selected_branch_view(agent)
+    live = select_live_event_ids(events, branch_view=view)
+    shown = [
         event
         for event in events
         if not isinstance(event.get("event_id"), int) or event["event_id"] in live
     ]
+    return notes_at_their_turn(shown, view)
 
 
 def _history_mutation_in_flight(agent: Any) -> bool:

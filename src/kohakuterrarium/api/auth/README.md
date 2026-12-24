@@ -16,10 +16,26 @@ that must work before login is added to `PUBLIC_PATHS` there and to the table in
 mode (`scopes.py`), and workers of its own: `worker_tokens.py` finds the account of
 the token a worker shows.
 
+`first_admin.py` says who the first administrator is and what is theirs. While accounts
+are on and there is none, the console, the log and the login page name the command, and
+`POST /api/auth/first-admin` makes one for somebody at the computer or with the admin or
+host token. The sessions, Gems and Symbionts from before there were accounts stay in the
+shared folders and belong to the first active administrator: `api/boot_restore.py` writes
+in the list of what runs which node brings a session back (only in `required` mode; in
+`optional` the sessions stay with callers without a login), `api/managers/keeper.py` and
+`api/link/door.py` do the same for the others. With accounts off, all is as before.
+
 `public_requests.py` refuses requests from the internet while neither a host token nor
 required accounts are set (`refuse_public_without_login`). `entrance_mark.py` names the
 paired device of a request that came through the entrance of `api/remote_access`; such a
 request has passed a stronger check than L2 and the launch cookie, and still meets L4.
+`caller.py` says whether somebody at this computer asks.
+
+`launch_token.py` keeps the server of the desktop app to its window. `program_pass.py` lets
+other programs of the user in, such as the VS Code extension: a request signed with the key
+file, for this port and once, gets a pass that ends with the server. It stands in for the
+launch cookie alone; L2 to L4 are checked after it. The extension's side is
+`extensions/vscode/src/host/connect/app.cjs`.
 
 `socket_ticket.py` logs in the WebSockets of a page on another address, for all
 layers at once: a single-use ticket carries the rights of the request that got it.
@@ -51,9 +67,8 @@ This isolation has two payoffs:
 
 A unit-test guard enforces no `from kohakuterrarium.api.auth.*` imports
 outside `src/kohakuterrarium/api/`: see
-`tests/unit/api/auth/test_auth_module_isolation.py`.  One documented
-carve-out (`cli/admin/admin.py`) shares the TOML write path so the CLI and
-admin-rotation API routes can't drift; any future cross-boundary
+`tests/unit/api/auth/test_auth_module_isolation.py`, whose allowlist
+names the files of `kt admin` and why each may; any future cross-boundary
 importer must be added to the allowlist with a written reason.
 
 ## Design docs

@@ -138,6 +138,13 @@ export function useCanvasView() {
           label: t("pearl.saveToFolder"),
         },
       { id: "copy", icon: "i-carbon-copy", label: t("pearl.copy") },
+      !!entry.pearl &&
+        canvas.isLive.value && {
+          id: "delete",
+          icon: "i-carbon-trash-can",
+          label: t("common.delete"),
+          red: true,
+        },
     ].filter(Boolean)
   })
   const lists = computed(() => ({
@@ -184,6 +191,7 @@ export function useCanvasView() {
       return copied ? ElMessage.success(t("pearl.copied")) : ElMessage.error(t("pearl.copyFailed"))
     }
     if (id === "saveToFolder") return saveToFolder()
+    if (id === "delete") return remove(active.value.pearl)
     try {
       await download()
     } catch (error) {
@@ -191,19 +199,27 @@ export function useCanvasView() {
     }
   }
 
+  /** Why something about `pearl` failed, for a sentence that says what did. */
+  function why(error, pearl) {
+    const machine = canvas.awayFrom(pearl)
+    if (machine) return t("machine.away", { machine })
+    return error?.response?.data?.detail || error?.message || String(error)
+  }
+
   /** Start to change the text of the open pearl. */
   async function edit() {
-    const { key, scope, pearl_id, latest, title } = active.value.pearl
+    const { key, scope, pearl_id, latest, kind, title } = active.value.pearl
     try {
       const { text, html } = await pearlsAPI.version(scope, pearl_id, latest.version_id)
       if (!canvas.pearls.drafts[key])
-        canvas.pearls.setDraft(key, { basedOn: latest.version_id, title, content: text ?? html })
+        canvas.pearls.setDraft(key, {
+          basedOn: latest.version_id,
+          kind,
+          title,
+          content: text ?? html,
+        })
     } catch (error) {
-      ElMessage.error(
-        t("pearl.loadFailed", {
-          error: error?.response?.data?.detail || error?.message || String(error),
-        }),
-      )
+      ElMessage.error(t("pearl.loadFailed", { error: why(error, active.value.pearl) }))
     }
   }
 
@@ -233,8 +249,18 @@ export function useCanvasView() {
       const { path } = await filesAPI.saveNew(pearl.scope, name, blob)
       ElMessage.success(t("pearl.savedAs", { path }))
     } catch (error) {
-      const text = error?.response?.data?.detail || error?.message || String(error)
-      ElMessage.error(t("pearl.saveFailed", { error: text }))
+      ElMessage.error(t("pearl.saveFailed", { error: why(error, pearl) }))
+    }
+  }
+
+  /** Delete `pearl` after asking; a place in it that the user pointed at goes too. */
+  async function remove(pearl) {
+    const { deletePearl } = await import("@/features/canvas/deletion/deletePearl")
+    const done = await deletePearl(t, pearl, { remove: () => canvas.pearls.remove(pearl) })
+    if (!done) return
+    for (const column of [ctx.column, ctx.secondColumn]) {
+      const kept = column?.attachments.value.filter((one) => one.pearlKey !== pearl.key)
+      if (kept) column.attachments.value = kept
     }
   }
 
@@ -247,16 +273,24 @@ export function useCanvasView() {
     return copyText(local.content)
   }
 
+  /** Make the open version the newest one; a text waits as a draft while its machine is away. */
   async function restore() {
+    const { pearl } = active.value
+    const { version_id: id, title } = version.value
     restoring.value = true
     try {
-      await canvas.pearls.restore(active.value.pearl, version.value.version_id)
+      const machine = canvas.awayFrom(pearl)
+      if (machine && ["doc", "code"].includes(pearl.kind)) {
+        const { text } = await pearlsAPI.version(pearl.scope, pearl.pearl_id, id)
+        const basedOn = pearl.latest.version_id
+        const { kind } = pearl
+        canvas.pearls.setDraft(pearl.key, { basedOn, kind, title, content: text, waits: true })
+        // A phone has no editor that says it.
+        if (ctx.phone.value) ElMessage.info(t("pearl.waits", { machine }))
+        canvas.select(pearl.key)
+      } else await canvas.pearls.restore(pearl, id)
     } catch (error) {
-      ElMessage.error(
-        t("pearl.restoreFailed", {
-          error: error?.response?.data?.detail || error?.message || String(error),
-        }),
-      )
+      ElMessage.error(t("pearl.restoreFailed", { error: why(error, pearl) }))
     } finally {
       restoring.value = false
     }

@@ -1,9 +1,10 @@
 <template>
   <div class="flex-1 min-w-0 relative" :class="{ 'kt-strip--top': top }">
-    <div ref="scroller" class="kt-strip-tabs h-full flex overflow-x-auto scrollbar-none" :style="{ '--fade-l': marks.left ? '14px' : '0px', '--fade-r': marks.right ? '14px' : '0px' }" role="tablist" :aria-label="t('touch.session.conversations')" @scroll.passive="mark">
+    <div ref="scroller" class="kt-strip-tabs h-full flex overflow-x-auto scrollbar-none" :style="{ '--fade-l': marks.left ? '14px' : '0px', '--fade-r': marks.right ? '14px' : '0px' }" role="tablist" :aria-label="t('touch.session.conversations')" @scroll.passive="mark" @wheel="wheelAlong">
       <button v-for="row in tabs" :key="row.creature?.creature_id || row.key" type="button" role="tab" class="kt-strip-tab relative shrink-0 h-11 min-w-11 px-[13px] flex items-center gap-[7px] text-[14.5px] whitespace-nowrap select-none" :class="[row.active ? 'kt-strip-tab--on font-semibold text-warm-800 dark:text-warm-100' : 'text-warm-600 dark:text-warm-400', row.waits && !row.active ? '!text-amber-shadow dark:!text-amber-light' : '']" :aria-selected="row.active" :data-test="`strip-tab-${row.key}`" @click="pick(row)" @contextmenu.prevent="hold(row)" @pointerdown="onDown($event, row)" @pointermove="press.onPointerMove" @pointerup="press.onPointerUp" @pointercancel="press.onPointerCancel">
         <span v-if="row.kind === 'channel'" class="font-semibold text-aquamarine-shadow dark:text-aquamarine-light">#</span>
         <span v-else class="kt-strip-mark shrink-0 w-[1em] flex justify-center"><span v-if="row.waits" class="i-carbon-warning-alt text-[13px] text-amber" /><CreatureMark v-else :state="creatureState(row.status, row.busy)" /></span>
+        <LookFace v-if="row.creature" :id="row.creature.look" :size="22" />
         <span>{{ row.name }}</span>
         <span v-if="row.privileged" class="i-carbon-security text-[13px] text-iolite/80" />
         <GuestMark v-if="row.guest" class="text-[13px]" />
@@ -20,7 +21,9 @@
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/GuestMark.vue"
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import { creatureState } from "@/features/session/model/sessionModel"
 import { hiddenMarks } from "@/features/session/touch/model/strip"
 import { useLongPress } from "@/platform/navigation/useLongPress"
@@ -73,10 +76,7 @@ function reveal() {
   if (box.left < el.scrollLeft + 10 || box.right > el.scrollLeft + el.clientWidth - 26) el.scrollLeft = box.left - 60
 }
 
-watch(
-  () => props.tabs.find((row) => row.active)?.key,
-  () => nextTick(() => (reveal(), mark())),
-)
+watch([() => props.tabs.find((row) => row.active)?.key, () => props.tabs.length], () => nextTick(() => (reveal(), mark())))
 watch(
   () => props.tabs,
   () => nextTick(mark),

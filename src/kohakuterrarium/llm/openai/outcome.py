@@ -53,6 +53,11 @@ class ChatOutcome:
         if text or delta_field(message, "tool_calls"):
             self._answered = True
 
+    @property
+    def cut(self) -> bool:
+        """Whether the answer ended at a limit for its length."""
+        return self._finish == "length"
+
     def ensure_usable(self, model: str, max_tokens: int | None = None) -> None:
         """Raise unless the turn may use the text and tool calls of the answer."""
         if self._finish == "error":

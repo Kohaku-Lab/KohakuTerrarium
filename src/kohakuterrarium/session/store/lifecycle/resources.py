@@ -15,6 +15,8 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     discard_partial_open,
     release_writer_lock,
 )
+from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -27,12 +29,14 @@ class StoreResourceMixin:
     _writer_lock: Any
     _resource_lease: ResourceLease | None
     _companion_closers: list[Callable[[], None]]
-    fts: Any
+    _writes: HeldWrites
+    _hold: FileHold
 
     def _enroll_resources(self, *, writer_lock: bool) -> None:
         """Register, enroll, then take the optional writer lock."""
         self._resource_lease = None
         self._writer_lock = None
+        self._hold = FileHold(self._path)
         register_open_store(self._path, self)
         try:
             self._resource_lease = acquire_legacy(self._path, "open")
@@ -40,19 +44,21 @@ class StoreResourceMixin:
                 self._writer_lock = acquire_writer_lock(self._path)
         except BaseException:
             unregister_open_store(self._path, self)
+            self._hold.close()
             self._finish_resource_lease(True)
             raise
 
     def _discard_failed_open(self) -> None:
         """Drop partial native handles and finish occupancy with proven release."""
         released = False
-        # A read-only store never opens an FTS handle.
-        names = TABLE_ATTRS if self._readonly else (*TABLE_ATTRS, "fts")
+        self._writes.close()
+        self._hold.release()
         try:
             released = discard_partial_open(
-                [(name, getattr(self, name, None)) for name in names], self._path
+                [(name, getattr(self, name, None)) for name in TABLE_ATTRS], self._path
             )
         finally:
+            self._hold.close()
             try:
                 release_writer_lock(self._writer_lock)
             finally:
@@ -71,12 +77,13 @@ class StoreResourceMixin:
         """Close tables, companions, and the writer lock, then finish occupancy."""
         unregister_open_store(self._path, self)
         released = False
+        self._writes.close()
+        self._hold.release()
         try:
             tables = tuple(getattr(self, name) for name in TABLE_ATTRS)
-            released = close_tables(
-                tables, self.fts, self._writer_lock, self._companion_closers
-            )
+            released = close_tables(tables, self._writer_lock, self._companion_closers)
         finally:
             self._writer_lock = None
+            self._hold.close()
             self._finish_resource_lease(released)
             logger.debug("SessionStore closed", path=self._path)

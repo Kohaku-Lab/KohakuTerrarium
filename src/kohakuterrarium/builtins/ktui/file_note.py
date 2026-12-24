@@ -1,0 +1,94 @@
+"""The line of a note that a session has about itself."""
+
+from collections.abc import Iterator, Mapping
+from typing import Any
+
+from kohakuterrarium.builtins.ktui.words import many, say
+from kohakuterrarium.session.file_note import ANSWER_AGAIN, away_times, other_branch
+
+ENTRIES = ("{n} entry of the history", "{n} entries of the history")
+OTHERS = ("{n} other record", "{n} other records")
+
+
+ALONE = (
+    "{machine} went on by itself from {since} to {until}: {n} message.",
+    "{machine} went on by itself from {since} to {until}: {n} messages.",
+)
+
+
+def _away(note: Mapping[str, Any]) -> Iterator[str]:
+    since, until = away_times(note)
+    yield many(
+        note["messages"], *ALONE, machine=note["machine"], since=since, until=until
+    )
+    if (other := other_branch(note)) is not None:
+        command, away = other
+        words = "Shown with {command}." if away else "Back with {command}."
+        yield say(words, command=command)
+
+
+def _answering(note: Mapping[str, Any]) -> Iterator[str]:
+    yield say(
+        "{machine} was answering this when it went out of reach.",
+        machine=note["machine"],
+    )
+    if note.get("waits"):
+        yield say("If it finishes, the answer comes when it is back.")
+    yield say("{command} answers again here.", command=ANSWER_AGAIN)
+
+
+def file_note_line(note: Mapping[str, Any]) -> str:
+    """What a ``file_note`` says, as the web page says it."""
+    match note.get("kind"):
+        case "went_on":
+            said = [
+                say(
+                    "An older version of KT went on in the old file of this session. "
+                    "That part is now the session “{session}”.",
+                    session=note.get("session") or "",
+                )
+            ]
+        case "away":
+            said = [" ".join(_away(note))]
+        case "answering":
+            said = [" ".join(_answering(note))]
+        case "damaged" if note.get("from_old"):
+            said = [
+                say(
+                    "The file of this session was damaged. "
+                    "What could still be read, and what the older file has, is here."
+                )
+            ]
+        case "damaged":
+            said = [
+                say(
+                    "The file of this session was damaged. "
+                    "Everything that could still be read is here."
+                )
+            ]
+        case "cut_off":
+            said = [say("This turn was cut off before it was done.")]
+        case "not_saved":
+            said = [
+                say(
+                    "This session could not be saved: {error}. KT keeps trying by "
+                    "itself. If the session or KT is closed before that works, the "
+                    "latest messages are lost.",
+                    error=note.get("error") or "",
+                )
+            ]
+        case _:
+            parts = [
+                many(note[key], *words)
+                for key, words in (("entries", ENTRIES), ("others", OTHERS))
+                if note.get(key)
+            ]
+            if note.get("conversation"):
+                parts.append(
+                    say("the saved conversation, put together again from the history")
+                )
+            said = [say("Part of this session could not be read:")]
+            said += [f"· {part}" for part in parts]
+    if note.get("file"):
+        said.append(say("Untouched file: {file}", file=note["file"]))
+    return "\n".join(said)

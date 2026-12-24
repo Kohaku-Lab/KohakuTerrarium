@@ -100,11 +100,6 @@
   font-size: 0.75rem;
 }
 
-.reasoning-source {
-  margin-left: 0.25rem;
-  color: var(--kt-conversation-muted);
-}
-
 .kt-conversation-reasoning pre,
 .kt-conversation-banner pre {
   margin: 0.5rem 0 0;
@@ -130,9 +125,7 @@
   max-height: 15rem;
   overflow-y: auto;
   color: var(--kt-conversation-reasoning-text);
-  font-family:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
 }
 
@@ -333,6 +326,33 @@
   border-top: 1px dashed var(--kt-conversation-border);
 }
 
+.kt-conversation-file-note {
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 2px solid var(--kt-conversation-border);
+  color: var(--kt-conversation-muted);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+.kt-conversation-file-note__go {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--kt-conversation-accent);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.kt-conversation-file-note__go:hover {
+  text-decoration: underline;
+}
+
+.kt-conversation-file-note code {
+  overflow-wrap: anywhere;
+}
+
 .kt-conversation-file,
 .kt-conversation-channel {
   padding: 0.5rem 0.65rem;
@@ -343,7 +363,7 @@
 
 .kt-conversation-file {
   color: var(--kt-conversation-muted);
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
 }
 

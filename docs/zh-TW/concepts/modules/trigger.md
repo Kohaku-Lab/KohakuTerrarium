@@ -33,7 +33,7 @@ tags:
 - `to_resume_dict()` / `from_resume_dict()`，讓 trigger 能跨工作階段保存與恢復；
 - 一個 `trigger_id` 供定址使用（讓工具可以列出 / 取消它）。
 
-trigger manager 會為每個已註冊 trigger 啟動一個背景作業。每個作業都會反覆迭代 `fire()` 並推送事件。
+trigger manager 會為每個已註冊 trigger 啟動一個背景作業。每個作業都會反覆迭代 `fire()`，把每個事件立刻放進佇列，回合進行中也一樣。設了 `waits_for_turn = True` 的 trigger 類別（`timer`、`scheduler`、`context`）會等回應上一次觸發的回合結束後，才開始下一次等待，所以緩慢的回合不會積壓觸發。
 
 ## 我們怎麼實作它
 

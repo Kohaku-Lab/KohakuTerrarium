@@ -13,7 +13,6 @@ const MAX_CACHE = 100
 
 let loading = null
 let seq = 0
-let styleNonce = ""
 const svgs = new Map()
 const failures = new Map()
 
@@ -44,11 +43,6 @@ export function watchPageTheme(doc, fn) {
     themeObserver?.disconnect()
     themeObserver = null
   }
-}
-
-/** Mark the ``<style>`` inside each SVG with ``nonce`` (a host whose CSP allows styles by nonce). */
-export function setMermaidStyleNonce(nonce) {
-  styleNonce = typeof nonce === "string" && /^[A-Za-z0-9+/=_-]+$/.test(nonce) ? nonce : ""
 }
 
 function keyOf(source, theme) {
@@ -95,11 +89,8 @@ export async function renderMermaid(source, doc = null) {
   const id = `kt-mermaid-${++seq}`
   try {
     const { svg } = await mermaid.render(id, source)
-    const marked = styleNonce
-      ? svg.replace(/<style(?=[\s>])/g, `<style nonce="${styleNonce}"`)
-      : svg
-    remember(svgs, key, marked)
-    return marked
+    remember(svgs, key, svg)
+    return svg
   } catch (err) {
     doc?.getElementById(`d${id}`)?.remove()
     doc?.getElementById(id)?.remove()

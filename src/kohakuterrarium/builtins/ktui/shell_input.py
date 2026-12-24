@@ -7,7 +7,8 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.shell_extras import run_shell
+from kohakuterrarium.builtins.ktui.user_command import UserCommand
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
     inject_typed,
@@ -19,6 +20,17 @@ if TYPE_CHECKING:
 
 # messages of which the typed text is kept until they are surely taken
 KEEP_TYPED = 20
+# seconds after which a message whose turn has not begun is shown as waiting
+SHOWN_AFTER = 0.4
+
+
+def _show_waiting(
+    turn: asyncio.Task, target: "Entry", pending_id: str, content: Any
+) -> None:
+    """Shows a message in the queue when no turn has begun with it."""
+    command = isinstance(content, str) and content.startswith("/")
+    if not turn.done() and not command:
+        target.output.hold(pending_id, content)
 
 
 class ShellInput:
@@ -31,12 +43,27 @@ class ShellInput:
             return True
         return bool(task is not None and not task.done())
 
+    def last_command(self, entry: "Entry") -> UserCommand | None:
+        """The ``!`` command of ``entry`` that runs last: no turn began after it."""
+        view = entry.view
+        running = [job for job in view.jobs.values() if job.by_user]
+        if not running:
+            return None
+        turn = self.is_busy(entry)
+        if turn and not (view.processing and running[-1].started > view.turn_began):
+            return None
+        return running[-1].by_user
+
+    def _run_command(self, line: str) -> None:
+        if line:
+            self.spawn(UserCommand(self, self.focused, line).run())
+
     async def _submit(self, value: Any) -> None:
         if isinstance(value, dict):
             text, now = str(value.get("text", "")), bool(value.get("now"))
         else:
             text, now = str(value or ""), False
-        self.composing.submitted()
+        text = self.composing.submitted(text)
         self.history.add(text)
         if await self.messages.submit_edit(text):
             return
@@ -50,7 +77,7 @@ class ShellInput:
             self.spawn(self.show_help())
             return
         if text.startswith("!") and len(text) > 1:
-            self.spawn(run_shell(self, self.focused, text[1:].strip()))
+            self._run_command(text[1:].strip())
             return
         if await self.chrome.submit(text):
             return
@@ -62,7 +89,9 @@ class ShellInput:
             return
         if text.startswith("@") and self.multi:
             if match is None:
-                self.app.notify(f"no creature named @{name} · not sent", "error")
+                self.app.notify(
+                    say("no creature named @{name} · not sent", name=name), "error"
+                )
                 self.back_to_input(text)
                 return
             target, text = match, rest.strip()
@@ -98,7 +127,7 @@ class ShellInput:
         is what ↑ brings back."""
         if self.composing.has_draft:
             self.composer.update(history=self.history.recall(text))
-            self.app.notify("not sent · ↑ brings it back", "info")
+            self.app.notify(say("not sent · ↑ brings it back"), "info")
         else:
             self.composing.set_text(text)
 
@@ -144,8 +173,13 @@ class ShellInput:
             else inject_typed(target.creature, content, "cli", pending_id)
         )
         self._turns.add(turn)
+        # a session file that is locked holds the turn up for some seconds
+        late = asyncio.get_running_loop().call_later(
+            SHOWN_AFTER, _show_waiting, turn, target, pending_id, content
+        )
 
         def _sent(task: asyncio.Task) -> None:
+            late.cancel()
             self._turns.discard(task)
             self._sending[cid] = max(0, self._sending.get(cid, 1) - 1)
             self.refresh()
@@ -164,21 +198,21 @@ class ShellInput:
         if pending_id is None:
             unsent = entry.view.take_unsent()
             if unsent is None:
-                self.app.notify("nothing queued", "info")
+                self.app.notify(say("nothing queued"), "info")
             elif callable(cancel) and cancel(unsent["id"]):
                 if not getattr(self.engine, "keeps_running", False):
                     kept = KeptInput(entry.creature, unsent["id"])
-                    run_detached(kept.settle())
+                    run_detached(kept.withdraw())
                 self.composing.replace(unsent["preview"])
             self.refresh()
             return
         held = self.setup.forget(pending_id)
         if held or (callable(cancel) and cancel(pending_id)):
             if not held and not getattr(self.engine, "keeps_running", False):
-                run_detached(KeptInput(entry.creature, pending_id).settle())
-            self.app.notify("queued message cancelled", "info")
+                run_detached(KeptInput(entry.creature, pending_id).withdraw())
+            self.app.notify(say("queued message cancelled"), "info")
         else:
-            self.app.notify("too late: the creature already took it", "warning")
+            self.app.notify(say("too late: the creature already took it"), "warning")
         self.refresh()
 
     def _by_name(self, name: str) -> "Entry | None":

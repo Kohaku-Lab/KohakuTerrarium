@@ -63,6 +63,10 @@ class ManifestCreature:
     parent_elsewhere: str | None = None
     # What it was given as Python objects, which a file cannot hold.
     injected_runtime: tuple[str, ...] = ()
+    # What it still had to be given before it may work (``creature.settling``).
+    unsettled: dict[str, Any] | None = None
+    # The id of its picture.
+    look: str | None = None
 
     def unpack_config(self) -> AgentConfig:
         """Recreate the resolved agent config stored in this record."""
@@ -165,6 +169,9 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
     injected = data.get("injected_runtime") or ()
     if not isinstance(injected, (list, tuple)):
         raise _error("expected an array", f"{prefix}.injected_runtime")
+    unsettled = data.get("unsettled")
+    if unsettled is not None:
+        unsettled = dict(_mapping(unsettled, f"{prefix}.unsettled"))
 
     return ManifestCreature(
         creature_id=_string(_required(data, "creature_id"), f"{prefix}.creature_id"),
@@ -202,6 +209,8 @@ def _parse_creature(value: object, index: int) -> ManifestCreature:
         injected_runtime=tuple(
             _string(value, f"{prefix}.injected_runtime") for value in injected
         ),
+        unsettled=unsettled,
+        look=_optional_string(data.get("look"), f"{prefix}.look"),
     )
 
 
@@ -295,6 +304,10 @@ def _creature_dict(creature: ManifestCreature) -> dict[str, Any]:
         out["parent_elsewhere"] = creature.parent_elsewhere
     if creature.injected_runtime:
         out["injected_runtime"] = list(creature.injected_runtime)
+    if creature.unsettled is not None:
+        out["unsettled"] = creature.unsettled
+    if creature.look is not None:
+        out["look"] = creature.look
     return out
 
 
@@ -555,6 +568,8 @@ def capture_manifest(
                 "generation": (None if creature.is_privileged else creature.generation),
                 "parent_elsewhere": parent_elsewhere(engine, creature),
                 "injected_runtime": list(getattr(creature, "injected_runtime", ())),
+                "unsettled": getattr(creature, "unsettled", None),
+                "look": getattr(creature, "look", "") or None,
             }
         )
 
@@ -733,7 +748,7 @@ def save_manifest(store: "SessionStore", manifest: GraphManifest) -> None:
     payload = manifest_to_dict(manifest)
     try:
         store.meta[MANIFEST_KEY] = payload
-        flush = getattr(store, "flush", None)
+        flush = getattr(store, "flush_or_hold", None)
         if flush is not None:
             flush()
     except Exception as exc:

@@ -14,8 +14,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_ALL = 1_000_000
-
 
 @dataclass
 class Sum:
@@ -82,18 +80,23 @@ def start_of_day(now: datetime, days_ago: int = 0) -> datetime:
     return datetime(day.year, day.month, day.day).astimezone()
 
 
-def spent(session_dir: Path, now: datetime, days: int = 7) -> Spent:
-    """What the sessions of ``session_dir`` used today and on the days before it."""
+def spent(session_dirs: Iterable[Path], now: datetime, days: int = 7) -> Spent:
+    """What the sessions of these folders used today and on the days before it."""
     out = Spent(since=start_of_day(now, days - 1))
     start = out.since.timestamp()
-    index = get_session_index_default(session_dir)
-    reconcile_guarded(session_dir, index, full_rescan=False)
+    rows = []
+    for folder in session_dirs:
+        index = get_session_index_default(folder)
+        reconcile_guarded(folder, index, full_rescan=False)
+        rows += [
+            (index.path_of(row["filename"]), row)
+            for row in index.matching(every_file=True)
+        ]
     # The latest session comes first and keeps what others are copies of.
-    rows = index.list(limit=_ALL).rows
+    rows.sort(key=lambda one: one[1].get("last_active") or "", reverse=True)
     marks: set[tuple[Any, ...]] = set()
-    for row in rows:
-        path = _file(index.folders, row["filename"])
-        if path is None or row.get("file_mtime", 0) < start:
+    for path, row in rows:
+        if not path.is_file() or row.get("file_mtime", 0) < start:
             continue
         try:
             found = recorded_in(path)
@@ -113,11 +116,6 @@ def _new(found: Iterable[Used], start: float, marks: set) -> Iterable[Used]:
     fresh = [used for used in found if used.at >= start and used.mark not in marks]
     marks.update(used.mark for used in fresh)
     return fresh
-
-
-def _file(folders: Iterable[Path], filename: str) -> Path | None:
-    paths = (folder / filename for folder in folders)
-    return next((path for path in paths if path.is_file()), None)
 
 
 __all__ = ["Session", "Spent", "Sum", "spent", "start_of_day"]

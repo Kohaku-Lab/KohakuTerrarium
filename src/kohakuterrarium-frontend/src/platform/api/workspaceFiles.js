@@ -54,6 +54,17 @@ async function readBlob(params, { signal, type = "" } = {}) {
   }
 }
 
+/** Why the server does not give the file at its own address `url`, or null when it does. */
+export async function fileRefusal(url) {
+  try {
+    const headers = { Range: "bytes=0-0" }
+    await api.get(url.replace(/^\/api/, ""), { headers, responseType: "blob" })
+    return null
+  } catch (error) {
+    return toFileError(error)
+  }
+}
+
 /** Read a file's bytes as a Blob typed `type`, or with the server's type. */
 export async function readWorkspaceBlob(scope, path, options = {}) {
   return readBlob(query(scope, path), options)

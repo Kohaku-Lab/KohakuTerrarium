@@ -66,17 +66,17 @@ def test_accepts(line):
 @pytest.mark.parametrize(
     ("line", "reason"),
     [
-        ("kt terrarium run x.yaml", "invalid choice: 'terrarium'"),
+        ("kt terrarium run x.yaml", "no command 'terrarium'"),
         ("kt terrarium run <path> [flags]", "kt has no command 'terrarium'"),
-        ("# kt terrarium run x.yaml", "invalid choice: 'terrarium'"),
-        ("echo a | kt terrarium run x.yaml", "invalid choice: 'terrarium'"),
-        ("kt run x --mode tui \\\n  --seed hello", "arguments: --seed"),
+        ("# kt terrarium run x.yaml", "no command 'terrarium'"),
+        ("echo a | kt terrarium run x.yaml", "no command 'terrarium'"),
+        ("kt run x --mode tui \\\n  --seed hello", "Not understood: --seed"),
         ("kt run <path> --seed hello", "kt run has no --seed"),
         ("kt run <path> --mode web", "--mode does not take 'web'"),
-        ("kt serve --mode lab-host", "invalid choice: 'lab-host'"),
-        ("kt model default", "arguments are required: name"),
-        ("kt-ui x --mode tui", "arguments: --mode"),
-        ("kt ui resume --daemon", "arguments: --daemon"),
+        ("kt serve --mode lab-host", "no 'lab-host' here"),
+        ("kt model default", "Missing: name"),
+        ("kt-ui x --mode tui", "Not understood: --mode"),
+        ("kt ui resume --daemon", "Not understood: --daemon"),
     ],
 )
 def test_refuses(line, reason):
@@ -107,7 +107,7 @@ def test_reads_comments_of_example_files():
     (found,) = _check(
         "# Run:\n#   kt terrarium run x\nname: a\n", "examples/a/config.yaml"
     )
-    assert "invalid choice: 'terrarium'" in found
+    assert "no command 'terrarium'" in found
     assert _check("# all of it goes into the kt log here\n", "examples/a.yaml") == []
 
 

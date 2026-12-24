@@ -7,12 +7,13 @@ import threading
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from typing import Any
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 from kohakuterrarium.llm.codex import auth
 from kohakuterrarium.llm.codex.sign_in import browser
+from tests.helpers.local_http import LocalHTTPServer
 
 
 class FakeIssuer:
@@ -105,7 +106,7 @@ def occupied(port: int):
 def fake_codex_issuer(monkeypatch):
     """KT signs in at a local server and is called back at two free ports."""
     fake = FakeIssuer()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    server = LocalHTTPServer(("127.0.0.1", 0), _Handler)
     server.fake = fake
     fake.url = f"http://127.0.0.1:{server.server_address[1]}"
     monkeypatch.setattr(auth, "ISSUER", fake.url)

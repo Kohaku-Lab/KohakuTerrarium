@@ -3,6 +3,7 @@
 import argparse
 import sys
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.terrarium.engine.cli.ktui_support import ktui_unavailable
 from kohakuterrarium.utils.deferred import deferred
 
@@ -53,21 +54,30 @@ def run_command(args: argparse.Namespace) -> int:
         )
 
     return run_and_follow(
-        start, llm=args.llm, log_level=args.log_level, log_stderr=args.log_stderr
+        start,
+        llm=args.llm,
+        log_level=args.log_level or "INFO",
+        log_stderr=args.log_stderr,
     )
 
 
 def resume_command(args: argparse.Namespace) -> int:
     """``kt resume``."""
-    return resume_cli(
-        args.session,
-        args.pwd,
-        args.log_level,
-        last=args.last,
-        io_mode=args.mode,
-        llm=args.llm,
-        log_stderr=args.log_stderr,
-        missing_images=args.missing_images,
+
+    def start() -> int:
+        return resume_cli(
+            args.session,
+            args.pwd,
+            args.log_level,
+            last=args.last,
+            io_mode=args.mode,
+            llm=args.llm,
+            log_stderr=args.log_stderr,
+            missing_images=args.missing_images,
+        )
+
+    return run_and_follow(
+        start, llm=args.llm, log_level=args.log_level, log_stderr=args.log_stderr
     )
 
 
@@ -90,9 +100,9 @@ def web_command(args: argparse.Namespace) -> int:
 def _quit_app() -> int:
     ended, left = quit_waiting()
     if left:
-        print("KT is still open in a window; quit it there.")
+        print(say("KT is still open in a window; quit it there."))
         return 1
-    print("KT has ended." if ended else "KT was not running.")
+    print(say("KT has ended." if ended else "KT was not running."))
     return 0
 
 

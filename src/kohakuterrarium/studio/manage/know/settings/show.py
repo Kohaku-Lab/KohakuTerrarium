@@ -27,8 +27,8 @@ _HEAD = (
     "[kt_set] marks what you change yourself when the user asks for it."
 )
 _SET_NOW = (
-    "## In this KT now\n\nTell what of these answers the question, with its link and the "
-    "name the page has for it, in the user's language. A place that has no link here is "
+    "## In this KT now\n\nWhen they ask what is set or where: tell what of these answers "
+    "it, with its link and the name the page has for it, in the user's language. A place that has no link here is "
     "told in words. The user sets them; [kt_set] marks what you change yourself when "
     "the user asks for it."
 )
@@ -53,7 +53,7 @@ async def show(here: Here, name: str = "", search: str = "") -> str:
         return await _one(here, name)
     entries = visible(here)
     if search:
-        entries = _fitting(entries, search)
+        entries = _fitting(entries, search) or await _holding(here, entries, search)
         if not entries:
             return "No setting fits. at='settings' lists all; at='guide' may know more."
     values = await asyncio.gather(*(entry.value(here) for entry in entries))
@@ -153,6 +153,19 @@ def _fitting(entries: Iterable[Entry], search: str) -> list[Entry]:
             scored.append((score, entry))
     best = max((score for score, _ in scored), default=0)
     return [entry for score, entry in scored if score == best]
+
+
+async def _holding(here: Here, entries: list[Entry], search: str) -> list[Entry]:
+    """The groups with a word of ``search`` in what they hold, such as a provider."""
+    wanted = [word for word in guide.subjects(search) if len(word) > 2]
+    values = await asyncio.gather(*(entry.value(here) for entry in entries))
+    details = await asyncio.gather(*(entry.details(here) for entry in entries))
+    fitting = []
+    for entry, value, more in zip(entries, values, details):
+        held = "\n".join((value, *more)).lower()
+        if any(word in held for word in wanted):
+            fitting.append(entry)
+    return fitting
 
 
 __all__ = ["ENTRIES", "NOT_YOURS", "find", "set_now", "show", "visible", "where"]

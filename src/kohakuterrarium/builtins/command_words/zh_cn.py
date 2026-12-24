@@ -1,6 +1,9 @@
 """The answers of the slash commands in Simplified Chinese."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "会话已保存。要接着做：",
+    'Session "{title}" saved. To resume:': "会话“{title}”已保存。要接着做：",
     # Shared
     "{n} message": "{n} 条消息",
     "{n} messages": "{n} 条消息",
@@ -53,7 +56,7 @@ WORDS = {
     ),
     "List models or switch: /model [name]": "列出模型或切换：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
-        "在运行时列出、查看、启用/停用或编辑模块选项（插件 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …"
+        "在运行时列出、查看、启用/停用或编辑模块选项（插件 + 工具 + 供应商原生工具）。/module enable|disable|set|edit|reset <name> …"
     ),
     "List plugins or toggle enable/disable": "列出插件或切换启用/停用",
     "Regenerate the last assistant response with current settings": (
@@ -63,7 +66,7 @@ WORDS = {
         "检查缺失的历史图片并确认替换"
     ),
     "Open the interactive settings overlay (keys, providers, models, MCP)": (
-        "打开交互式设置面板（密钥、提供者、模型、MCP）"
+        "打开交互式设置面板（密钥、供应商、模型、MCP）"
     ),
     "List / enable / disable / show procedural skills": "列出 / 启用 / 停用 / 查看流程性技能",
     "Spawn a new creature from a recipe (privileged focus only)": (
@@ -76,7 +79,7 @@ WORDS = {
         "显示生物当前生效的系统提示（只读）。"
     ),
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
-        "查看或覆盖本会话的提供者原生工具选项（例如 /tool_options <tool> <option>=<value>）"
+        "查看或覆盖本会话的供应商原生工具选项（例如 /tool_options <tool> <option>=<value>）"
     ),
     "List active triggers (read-only).": "列出生效中的触发器（只读）。",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
@@ -197,8 +200,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "设置面板需要终端。在这里请打开应用的设置页。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "设置面板只在 Rich CLI 里有。\n可以在命令行用 `kt config` 做同样的修改，或\n直接编辑 ~/.kohakuterrarium/*.yaml。"
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "设置面板只在 Rich CLI 里有。\n可以在命令行用 `kt config` 做同样的修改，或\n直接编辑 {files}。"
     ),
     "Settings overlay unavailable in this frontend": "这个界面没有设置面板",
     "This creature does not expose get_system_prompt.": (
@@ -301,7 +304,7 @@ WORDS = {
     "Plugins": "插件",
     "Enabled": "已启用",
     "Disabled": "已停用",
-    "Native tools": "提供者原生工具",
+    "Native tools": "供应商原生工具",
     "Edit: {commands}": "编辑：{commands}",
     "Turn a tool off / on: {commands}": "停用 / 启用工具：{commands}",
     "{n} opt": "{n} 个选项",
@@ -338,13 +341,13 @@ WORDS = {
         "选一个插件来切换，或用 /plugin enable|disable <name>"
     ),
     "Tip: /module covers plugins + provider-native tools in one surface.": (
-        "提示：/module 可以一起管理插件与提供者原生工具。"
+        "提示：/module 可以一起管理插件与供应商原生工具。"
     ),
     "This creature does not expose native_tool_options.": (
         "这个生物没有提供 native_tool_options。"
     ),
     "Tool {name!r} is not a registered provider-native tool on this creature.": (
-        "{name!r} 不是这个生物的提供者原生工具。"
+        "{name!r} 不是这个生物的供应商原生工具。"
     ),
     "Reset {name} options.": "已重置 {name} 的选项。",
     "Cleared {name} options.": "已清除 {name} 的选项。",
@@ -354,7 +357,7 @@ WORDS = {
     "No registry available.": "这里没有工具列表。",
     "(defaults)": "（默认）",
     "No provider-native tools with editable options on this creature.": (
-        "这个生物没有选项可改的提供者原生工具。"
+        "这个生物没有选项可改的供应商原生工具。"
     ),
     "Edit with: /tool_options <tool> key=value …  (or --reset)": (
         "修改：/tool_options <tool> key=value …（或 --reset）"
@@ -555,4 +558,8 @@ WORDS = {
     "{name} is deleted.": "已删除 {name}。",
     "size unknown": "大小未知",
     "session {id}": "会话 {id}",
+    "No model is connected": "还没有连接模型",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "先用 {command} 连接模型，再把消息发一次。对话都还在。"
+    ),
 }

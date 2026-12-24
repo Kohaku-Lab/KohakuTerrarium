@@ -33,8 +33,10 @@ Serving 层和会话存储的结构请参见 [会话持久化概念](../concepts
 ## Response 惯例
 
 - 状态码：`200` 成功、`400` 输入错误、`404` 资源不存在、`409` 冲突、`500` server error。复制会话、创建生物或模块时是 `201`，关闭工作区时是 `204`。
+- `404` 带有标头 `X-KT-Unknown-Route: <版本>` 时，表示这个版本的 KT 没有这条路由；没有这个标头的 `404` 说的是要找的东西不存在。
 - Payload 除非另注明，都是 JSON。
 - 错误体为 `{"detail": "<message>"}`。Studio 层抛类型化的 `kohakuterrarium.errors` 异常；`api/app.py` 里的单一适配器负责映射（`NotFoundError` → 404、`ConflictError` → 409、`InvalidRequestError`/`ValueError` → 400、其他 `KTError` → 500）。
+- 该做事的机器没有回应时，错误体是 `{"code", "detail", "machine"}`，没有人知道事情做了没有：`machine_lost` (`502`，它不在了)、`machine_slow` (`504`，太久没有回应，可能还会完成)。`machine_starting` (`503`) 表示什么都还没做。启动时的 code 是 `start_cut_off` 与 `start_slow`，生物加入会话时是 `add_cut_off` 与 `add_slow`。`machine` 为 `_host` 时，是这台电脑上运行生物的进程；KT 会自己重新启动它。它一再结束而停下时，返回 `503` 和 `{"code": "node_stopped", "detail", "time"}`，`time` 是下次再试的时间。
 - 启动、恢复、结束与汇入会话可能需要一段时间。这些路由接受 `wait=false`：回答会是 `202` 和一个 `operation` id，
   之后用同一个请求加上 `operation=<id>` 读取进度，完成时读到结果。不写时，请求会等到完成。
 - 设置了管理令牌时，修改设置、包、机器或这份安装的路由需要 `X-Admin-Token` 请求头；见
@@ -99,7 +101,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。 |
+| `POST /api/sessions/active/creature` | 启动一只生物。内容：[`SessionStart`](#sessionstart)。返回会话，并带 `status: "running"`。负责启动的机器没有回应时，code 为 `start_cut_off` 或 `start_slow`（见 [Response 惯例](#response-惯例)）：如果启动了，机器回来或做完后它就会出现在列表里。 |
 | `POST /api/sessions/active/terrarium` | 启动一份配方，内容相同。 |
 | `GET /api/sessions/active` | 所有运行中的会话：`[{"session_id", "name", "running", "creatures", "node_id"}]`，其中 `creatures` 是数量。机器没有回答时，它的会话以最后已知的状态列出，响应头 `X-KT-Unanswered-Nodes` 写出那台机器。 |
 | `GET /api/sessions/active/{session_id}` | 一个会话，用它的 id，或其中一只生物的 id。 |
@@ -107,7 +109,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/sessions/active/{session_id}/end` | 结束对话：停止它，并从打开的对话中删除。 |
 | `POST /api/sessions/open/{conversation_id}/end` | 同上，用于可能没有在运行的对话；不会为此恢复它。 |
 | `GET /api/sessions/active/{session_id}/creatures` | 会话在所有机器上的生物。机器离线的生物带有 `away_since`（从 epoch 起的秒数，不知道时为 0）和 `held`：机器回来后会对它做什么（`stop`、`kill`、`pause` 或空）。 |
-| `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。 |
+| `POST /api/sessions/active/{session_id}/creatures` | 加入一只生物。内容：[`CreatureAdd`](#creatureadd)。没有回应时与启动相同，code 为 `add_cut_off` 或 `add_slow`。 |
 | `POST /api/sessions/active/{session_id}/creatures/{creature_id}/rename` | 重命名生物：`{name}`。 |
 | `POST /api/sessions/active/{session_id}/recipes` | 把一份配方加到运行中的会话：`{config_path}`。 |
 | `GET /api/sessions/restore-state` | 服务器重新启动后恢复了哪些会话，哪些没有成功。 |
@@ -132,7 +134,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，内容相同。 |
 | `POST {topology}/connect` | 连接两只生物：`{sender, receiver, channel?}`。来自两个会话的生物会让它们合成一个。 |
 | `POST {topology}/disconnect` | 切断连接，内容相同。 |
-| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道。返回 `{"session_id", "merged"}`。 |
+| `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把两个会话合成一个。查询参数：`channel`，要使用的现有频道；再给 `creature`（会话 b 的一个生物）和 `direction`（`send` 或 `listen`），就只把这个生物接到会话 a 的频道上，而且只接这一个方向。不给 `creature` 时，两个会话各取一个生物相连。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[输出接线](../guides/terrariums.md#输出接线)，或新增一条：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
 | `DELETE {wiring}/outputs/{edge_id}` | 删除一条接线。 |
 | `GET {wiring}/sinks`、`DELETE {wiring}/sinks/{sink_id}` | 接在生物上的其他输出。列表永远是空的。 |
@@ -180,7 +182,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 方法 + 路径 | 用途 |
 |---|---|
-| `GET {creature}/history` | 历史的一页。`{creature_id}` 可以是 `ch:<channel>`。查询参数：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 让每条分支路径只送一次。一次要求整份记录会被拒绝。 |
+| `GET {creature}/history` | 历史的一页。`{creature_id}` 可以是 `ch:<channel>`。查询参数：`limit`、`before`、`after`、`stream`、`history_id`、`since_event_id`；`shared_paths=true` 让每条分支路径只送一次。会话文件无法写入时 `saving` 为 false。一次要求整份记录会被拒绝。 |
 | `GET {creature}/history/detail` | 页面里只有预览的值：`stream`、`ref`、`history_id`。 |
 | `GET {creature}/events/{event_id}` | 一个事件的完整内容，例如工具的全部输出。 |
 | `GET {creature}/branches` | 每一轮的分支：`{"turns": [{"turn_index", "branches", "latest_branch"}]}`。 |
@@ -197,7 +199,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {creature}/model` | 切换模型：`{model}`。 |
 | `GET \| PUT {creature}/working-dir` | 工作目录：`{path, with_unused}`。 `with_unused` 让旁边在同一文件夹、还没开始工作的生物一起换。 |
 | `GET {creature}/plugins`、`POST {creature}/plugins/{plugin_name}/toggle` | 插件，以及打开或关闭其中一个：`{enabled}`。[模块](#运行中生物的模块)同时涵盖插件与工具。 |
-| `GET \| PUT {creature}/native-tool-options` | 由提供者运行的工具的选项：`{tool, values}`。 |
+| `GET \| PUT {creature}/native-tool-options` | 由供应商运行的工具的选项：`{tool, values}`。 |
 | `GET {creature}/triggers` | 作用中的触发器：`trigger_id`、`trigger_type`、`running`、`created_at`。 |
 | `GET {creature}/system-prompt` | 模型实际收到的 system prompt：`{"text"}`。 |
 | `GET {creature}/env` | 它的机器的 `{"pwd", "env"}`，不含看起来像凭证的值。受限账户不能使用。 |
@@ -207,7 +209,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 ## 首次设置
 
-从界面接上模型。没有账号时，打开服务器的人就能设置；有账号时需要管理员身份或管理令牌。`lang` 为 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
+从界面连接模型。没有账号时，打开服务器的人就能设置；有账号时需要管理员身份或管理令牌。`lang` 为 `en`、`zh-TW`、`zh-CN`、`ja`、`ko` 或 `de`。
 
 | 路由 | 作用 |
 |---|---|
@@ -216,7 +218,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST /api/setup/connect` | 检查一个选择，模型回答之后才保存。内容：`{kind, provider?, key?, base_url?, model?, api?, same_computer?}`。指定另一个应用的登录，就是允许 KT 读取它。以 JSON 行流式返回：`attempt`、`ping`、`notice`、`check`、`sign_in`、`note`，最后是 `models`、`problem` 或 `done`。关闭连接即取消。 |
 | `POST /api/setup/code` | 交出登录页面显示的代码：`{attempt, code}`。 |
 | `POST /api/setup/approvals` | 生物改东西之前是否先询问：`{choice}` 为 `ask` 或 `free`。`free` 对正在运行的生物也生效。 |
-| `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时接上的那只。返回 `{creature, folder, message}`。 |
+| `POST /api/setup/start` | 准备第一只生物：`{choice}` 为 `ready` 或 `own`；不填就用设置时连接的那只。返回 `{creature, folder, message}`。 |
 | `GET /api/setup/tutorial` | 练习用的会话与当前这一课：`{available, session_id, creature_id, demo, lesson, after, texts}`。 |
 | `POST /api/setup/tutorial` | 教学的一步：`{action, demo?, lesson?}`。`start` 打开练习会话，`act` 做这一课的动作，`done` 标记 `lesson` 完成，`next` 到下一课，`leave` 结束，`remove` 删除练习文件夹。返回同样的内容；`act` 之后 `todo` 是 `{session_id, send, open, card}`：要发给生物的消息，或要显示的东西，`card` 为 `{title, lines}`。 |
 | `POST /api/setup/answered` | 第一个问题已得到回答。 |
@@ -229,7 +231,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 
 | 路由 | |
 |---|---|
-| `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
+| `GET /api/audit` | `{findings, silent}`。每一项是 `{id, level, values, items, fix, title, meaning, node}`：`level` 为 `others`（别人能用到）或 `owner`；`items` 指出是哪里；随 KohakuTerrarium 附带且没有改过的包带有 `brought`；`node` 是已连接的机器，主机本身为空。`silent` 列出没有回应的机器。 |
 | `POST /api/audit/ask` | `{node?}` 上的新会话，在生物改动之前先询问。 |
 | `POST /api/audit/forget` | 会话对一个始终允许的工具再次询问：`{node?, creature, tool}`。 |
 | `PUT /api/auth/admin/registration` | 谁能创建账户，保存在 `config.toml`；需要管理员角色：`{mode}` 为 `open`、`invite_only` 或 `admin_only`。 |
@@ -257,7 +259,7 @@ Response：
   "sessions": [
     {
       "name": "...", "filename": "...", "config_type": "agent|terrarium",
-      "config_path": "...", "agents": [...], "terrarium_name": "...",
+      "config_path": "...", "agents": ["..."], "terrarium_name": "...",
       "status": "...", "created_at": "...", "last_active": "...",
       "preview": "...", "pwd": "...",
       "project": {"id": "p_1a2b3c4d5e6f", "name": "repo-x"},
@@ -281,7 +283,7 @@ Side effect：索引在第一次请求或 30 秒过后会重建。
 `id`、`conversation_id`、`runtime_id`、`saved_name`、`config_name`、`type`、
 `status`、`is_live`、`pwd`、`node_id`、`creatures`、`last_active` 和 `project`
 （`{"id", "name"}` 或 `null`，规则与 `GET /api/sessions` 相同），还有 `kept_by`：
-Gem 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。运行中的行另有 `turn`（`state`、
+Gems 自己住的会话是 `{"kind": "gem", "id"}`，其他是 `null`；`GET /api/sessions` 的行也有。运行中的行另有 `turn`（`state`、
 `started_at`、`ended_at`、`creature`，以及正在执行的工具或子代理名称 `job`，没有时为
 `null`；状态不明时整个为 `null`）、`waiting`（正在等用户回答的生物名称）与 `asks`（各自的问题：
 `creature`、`id`、`tool` 和 `subagent`（不是工具审批时为空），以及 `text`，即调用或问题的第一行，
@@ -297,11 +299,29 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 删除会话会涉及什么，用于删除前的确认：`files` 与 `bytes`（图片、视频和其他文件）、`shown_elsewhere`（另一个已保存的会话可能还要显示它们，因此会保留）、`pearls`、`node`（有副本的机器）和 `node_away`（为真时 `node` 只列出不在线的机器）。
 
+### `GET /api/sessions/left-files`
+
+会话留在磁盘上、已不属于任何已保存会话的文件：`{"items", "files", "bytes"}`，最大的排在最前。每一项有 `id`、`kind`、`name`、`title`（会话的名称，没有时是摘要或说的第一句话；已删除的则为空）、`creature`、`files`、`bytes`、`last_changed`、`maybe_shown` 和 `samples`（最多四张图片，形式为 `{"session", "artifact"}`）。`kind` 是 `deleted_session`；如果会话已在新文件里继续，而最初的会话文件已经不在，剩下的旧副本则是 `before_upgrade`。`maybe_shown` 为真时，另一个已保存的会话可能还会显示其中一些。
+
+### `POST /api/sessions/left-files/delete`
+
+删除 `{"ids": [...]}` 所列各项的文件。返回新的列表，没能删除的 id 在 `kept` 里。
+
+### `GET /api/sessions/old-files`
+
+已在旁边的新文件里继续的会话（`s.kohakutr` 旁边有 `s.kohakutr-v4`）留下的旧文件：`{"items", "bytes"}`，最大的排在最前。每一项有 `id`、`name`、`title` 和 `creature`（同上）、`bytes` 和 `last_active`（会话的）。KT 2.x 要靠旧文件才能打开会话，新文件损坏时 KT 也用它修复。旧文件后来又被写入过的会话不会列出。
+
+### `POST /api/sessions/old-files/delete`
+
+删除 `{"ids": [...]}` 所列各项的旧文件，会话本身保留。删除前会先把每个新文件完整读一遍。返回新的列表和 `kept`：`{"id", "name", "reason"}`，`reason` 是 `in_use`（正在使用）、`changed`（旧版 KT 写入过旧文件）或 `damaged`（新文件已损坏）。
+
 ### `POST /api/sessions/{session_name}/resume`
 
-恢复一个已存的会话。
+恢复一个已存的会话，以及团队中机器已连接的其他成员。
 
-- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。
+- Body：`on_node` 是你选择的机器。省略时，团队成员在自己的机器上恢复，其他会话在主机上恢复。
+- Response：`{"instance_id", "type": "agent"|"terrarium", "session_name"}`。`absent` 列出团队中机器不在线的
+  生物，格式与会话中的生物相同，并带有 `away_since`；机器回来后它们会加入。
 - 状态码：`200`、`400` (前缀有歧义)、`404`、`500`。
 
 ### `GET /api/sessions/{session_name}/history`
@@ -445,9 +465,12 @@ job 不存在时返回 404。
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，用户打开的页面发生的脚本错误（`version_id` 可以是 `latest`；行号未知时 `line` 为 0）。生物在下一次请求时读到。返回 `{"told"}`，较早的版本为 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得会话中所有生物的列表：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。几秒内读不到的生物不会列出。 |
 | `GET /api/pearls` | 所有已保存会话里每颗珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "total", "unread"}`。查询参数：`search`、`kind`、`limit`（默认 60，最多 1000）、`offset`，以及先查找新会话文件的 `refresh`。`unread` 是这次来不及读取的会话数；再请求一次就会接着读。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 这台电脑保存的珍珠最新版本，用 `GET /api/pearls` 中该行的 `session` 和 `creature` 指定：一个版本的字段，另有 `kind`、`number` 和 `artifact`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同样的名称删除，不论会话是否在运行。返回 `node` 与 `node_waits`：为真时，`node` 中的机器不在线或没有回应，会在回来后从自己的副本里删除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把该版本追加为最新版本，返回更新后的列表。已经是最新版本时返回 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加用户自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，返回更新后的列表。`based_on` 不是最新版本时返回 `409`，不保存任何内容。 |
 | `POST {base}` | 新建珍珠。Body `{"kind", "title", "content"}`；图片用 `{"kind": "image", "artifact"}`，`artifact` 是会话 artifacts 中图片的路径。返回更新后的列表和新的 `pearl_id`。已有珍珠包含该图片时返回那个珍珠。 |
+| `DELETE {base}/{pearl_id}` | 删除珍珠和它的所有版本，返回剩下的列表。每个列表里的 `deleted` 把已删除的 `pearl_id` 对应到它原有的 artifacts。聊天保留它的记录，生物在下一次请求时得知。没有这颗珍珠时返回 `404`。 |
 
 版本包含 `version_id`、`number`、`title`、`artifact`、`media_type`、`size`、`made_by`
 （`creature` 或 `user`）、`made_at` 和 `change`（`kind`：`made`、`edited`、
@@ -518,11 +541,12 @@ job 不存在时返回 404。
 
 生物在服务器里运行时为 `{"separate": false, "state": "ready"}`。否则 `state` 是
 `starting`、`ready`、`busy`、`restarting` 或 `stopped`，并带有 `since`（秒）、`crashes`、
-`exit_code` 和 `left_out`（没有重新打开的会话）。`WS /ws/changes` 以 `node` 这一类通知变化。
+`exit_code`、`left_out`（没有重新打开的会话）和 `next_try`（KT 何时再启动停下的进程，
+自 1970 年起的秒数，否则为 `null`）。`WS /ws/changes` 以 `node` 这一类通知变化。
 
 ### `POST /api/node/start`、`POST /api/node/restart`
 
-启动停下的进程，或关闭它的会话并在新进程里打开。两者的回应与 `GET /api/node` 相同；生物
+立刻启动停下的进程，或关闭它的会话并在新进程里打开。两者的回应与 `GET /api/node` 相同；生物
 在服务器里运行时为 `409`。
 
 ### `POST /api/sessions/{session_id}/creatures/{creature_id}/go-on`
@@ -530,14 +554,14 @@ job 不存在时返回 404。
 让生物接着做被中断的回合（其回合状态带有 `"cut_off": true`）。Response：
 `{"going": bool}`，没有这样的回合时为 `false`。
 
-## Gem
+## Gems
 
-调用者账号的 [Gem](../guides/gems.md)。开启账号时，未登录得到 401。
+调用者账号的 [Gems](../guides/gems.md)。开启账号时，未登录得到 401。
 
 | Method + path | 用途 |
 |---|---|
-| `GET /api/gems` | 账号的所有 Gem：状态、下次醒来、未完成项目、新结果，以及 `ringing`（`id`、`at`、`text`）：已经到通知时间的未读结果。 |
-| `POST /api/gems` | 新增一个：`name`、`purpose`、`looks_after`、`creature`、`model`、`color`、`settings`。它立刻醒来。 |
+| `GET /api/gems` | 账号的所有 Gems：状态、下次醒来、未完成项目、新结果，以及 `ringing`（`id`、`at`、`text`）：已经到通知时间的未读结果。 |
+| `POST /api/gems` | 新增一个：`name`、`purpose`、`looks_after`、`creature`、`model`、`look`、`settings`。它立刻醒来。 |
 | `GET /api/gems/options` | 节奏、可用的时间写法与默认设置。 |
 | `GET \| PATCH \| DELETE /api/gems/{gem_id}` | 读取（含所有设置）、修改给出的字段，或移除。会话留着。 |
 | `POST /api/gems/{gem_id}/open` | 加载它的会话；返回可对话的 `session_id` 与 `creature_id`。 |
@@ -548,7 +572,8 @@ job 不存在时返回 404。
 | `PATCH \| DELETE /api/gems/{gem_id}/work/{item_id}` | 修改或移除一项；空的 `wake` 取消它的时间。 |
 | `GET /api/gems/{gem_id}/results` | 它告诉用户的结果，最新的在前。 |
 | `POST /api/gems/{gem_id}/results/{result_id}/opened` | 标记为已读。 |
-| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gem 的机器人：状态、问题、地点、谁会被听到。所有者把代码发给机器人之前有 `pair`（`{code, url}`）。 |
+| `GET /api/gems/{gem_id}/chat` | 已安装的聊天应用与设置步骤，以及这个 Gems 的机器人：状态、问题、地点、谁会被听到。所有者把代码发给机器人之前有 `pair`（`{code, url}`）。 |
+| `GET /api/gems/{gem_id}/chat/symbols` · `GET /api/gems/{gem_id}/chat/symbols/picture` | 它的聊天应用里的表情与贴纸（`[{token, key}]`），以及其中一个（`key`）的原图。 |
 | `POST /api/gems/{gem_id}/chat/links` | 连接机器人：`app`、`token`、`language`。不行时是 400，并用一句话说明该按哪里。 |
 | `POST /api/gems/{gem_id}/chat/links/{link_id}/check` · `DELETE /api/gems/{gem_id}/chat/links/{link_id}` | 再问一次应用并重新连接；或移除机器人与它的 token。 |
 | `PATCH \| DELETE /api/gems/{gem_id}/chat/links/{link_id}/places/{place_id}` | 修改 `kind`（`mine`、`group`）、`everybody`、`people`（`{id: 名字}`）、`collect_seconds`（`null`：`mine` 为 2，`group` 为 10）、`shows_typing`；或忘掉这个地点。 |
@@ -557,7 +582,7 @@ job 不存在时返回 404。
 
 ## 共生者
 
-在 KT 外面管理调用者账号的整个 KT 的 Agent，见[共生者](../guides/symbionts.md#整个-kt)。账号和 laboratory host 的规则和 Gem 相同。
+在 KT 外面管理调用者账号的整个 KT 的 Agent，见[共生者](../guides/symbionts.md#整个-kt)。账号和 laboratory host 的规则和 Gems 相同。
 
 | 方法与路径 | 用途 |
 |---|---|
@@ -851,7 +876,7 @@ Response：`{"status": "removed", "provider"}`。
 
 #### `GET /api/settings/native-tools`
 
-由提供者运行的内置工具：`{"tools": [{"name", "provider_support", "description"}]}`。
+由供应商运行的内置工具：`{"tools": [{"name", "provider_support", "description"}]}`。
 
 #### `POST /api/settings/backends`
 
@@ -958,7 +983,7 @@ KT 几天后删除[自己的日志文件](configuration.md#日志文件-logsjson
 
 #### `GET /api/settings/ui-prefs`
 
-`{"values": {...}}`。`kt.everywhere` 记录 Gem 或外部 Agent 为用户的每个浏览器设置了哪些值：键，以及设置的时间（毫秒）。
+`{"values": {...}}`。`kt.everywhere` 记录 Gems 或外部 Agent 为用户的每个浏览器设置了哪些值：键，以及设置的时间（毫秒）。
 
 #### `POST /api/settings/ui-prefs`
 
@@ -1042,7 +1067,7 @@ Response：`{"status": "removed", "name"}`。
 
 ## WebSocket 端点
 
-帧是带有 `type` 的 JSON 对象。没有心跳，服务器也不会重连：连接关闭时，请重新连接。关闭代码 `1012` 表示生物的机器离线了。
+帧是带有 `type` 的 JSON 对象。没有心跳，服务器也不会重连：连接关闭时，请重新连接。关闭代码 `1012` 表示生物的机器离线了；原因为 `team changed` 时，表示会话在另一台机器上多了或少了生物。
 不能附上请求头的客户端先取得一次性票据：`POST /api/auth/socket-ticket`，内容是 `{"path": "/ws/..."}`，再用
 `?kt_ticket=<ticket>` 打开 socket。见[认证](../guides/authentication.md)。
 
@@ -1121,8 +1146,20 @@ Response：`{"status": "removed", "name"}`。
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
   `session:<id>`、`drives:<id>`、`prefs`（为用户的每个浏览器设置的值）、`settings`（整个 KT 的设置）、`packages`（已安装的套件）。未知的 kind 不会出现在应答中。
 - 送出：开始关注后发送 `{type: "watching", kinds}`，读取较慢的列表加入时会再发送一次；有变化时发送
-  `{type: "changed", kinds}`，最多每 4 秒一次；20 秒没有其他帧时发送 `{type: "alive"}`。
+  `{type: "changed", kinds}`；20 秒没有其他帧时发送 `{type: "alive"}`。列表每 4 秒读取一次；任何一台机器上的
+  回合开始、询问用户、继续或结束时，也会读取 `open_sessions`，最多每半秒一次。
 - 列表以连接用户的身份读取，访问范围与各路由相同。
+
+### `WS /ws/page`
+
+打开着的页面告诉该账号的管理者（Gems、外部 Agent）用户在哪里，并显示它们用 `kt_point` 指出的地方。不含用户输入的内容。
+
+- 送入：其中一项改变时 `{type: "here", place, layout, language, visible}`；
+  `{type: "answer", ask, controls}` 或 `{type: "answer", ask, shown}`；用户每走一步
+  `{type: "guide", guide, at, ended}`（`ended` 为空、`done` 或 `closed`）；链接 `/?open=PLACE&point=ID` 的指引用
+  `{type: "take", guide}` 取得。
+- 送出：`{type: "look", ask}` 询问画面上有哪些有名称的控件；`{type: "point", ask?, guide, steps}`，步骤为
+  `{control, text, done, unless?}`。回应 `take` 时没有 `ask`；指引已不存在时没有步骤。
 
 ### `WS /ws/logs`
 
@@ -1407,8 +1444,8 @@ Request / response 用到的 Pydantic 模型。
 - `text`：流式文字 chunk。
   - `content: str`。
 - `activity: assistant_message_edited`：`post_llm_call` 插件改写最终的助手消息时发出。
-- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_call`、`tool_result`、`token_usage`、`job_update`、`job_completed`、`model_switch`、`interrupt`、`regenerate`、`edit`、`rewind`、`promote`、`background_result`、`memory_compact`、`memory_search`、`memory_save`、`assistant_message_edited`。
-  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在提供方报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
+- `activity`：多种类型，以 `activity_type` 区分，例如 `session_info`、`tool_start`、`tool_done`、`tool_error`、`token_usage`、`subagent_start`、`subagent_done`、`trigger_fired`、`background_result`、`compact_start`、`compact_complete`、`processing_error`。
+  - 其他字段视 `activity_type` 而定：`args`、`job_id`、`tools_used`、`result`、`output`、`turns`、`duration`、`task`、`trigger_id`、`event_type`、`channel`、`sender`、`content`、`prompt_tokens`、`completion_tokens`、`total_tokens`、`cached_tokens`、`reasoning_tokens`（仅在供应商报告时）、`round`、`summary`、`messages_compacted`、`notes_chars`（`summary` 结尾有多少字符是记忆的笔记）、`session_id`、`model`、`agent_name`、`max_context`、`compact_threshold`、`error_type`、`error`、`messages_cleared`、`background`、`subagent`、`tool`、`interrupted`、`final_state`（`error`、`interrupted`、`cancelled` 或 `not_started`）、`waiting_for`、`waiting_for_tool`、`waiting_for_about`。
 - `processing_start`、`processing_end`。
 - `user_input`：`content: str | list[dict]`。
 - `channel_message`：`channel`、`sender`、`content`、`message_id`、`reply_to`、`quote`、`timestamp`。

@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from kohakuterrarium.builtins.ktui.keys.state import KeyState
-from kohakuterrarium.builtins.ktui.keys.words import word
+from kohakuterrarium.builtins.ktui.words import say
 
 SECONDS = 2.0
 STOP = "stop"
@@ -38,12 +38,12 @@ class Arm:
         self.what, self.target, self.until = "", "", 0.0
         return armed
 
-    def text(self, now: float, lang: str = "en") -> str:
+    def text(self, now: float) -> str:
         """What the second press would do, while it is waited for."""
         if self.what and now < self.until:
             if self.what == STOP:
-                return word("esc again stops {name}", lang).format(name=self.target)
-            return word("ctrl+c again leaves", lang)
+                return say("esc again stops {name}", name=self.target)
+            return say("ctrl+c again leaves")
         return ""
 
 
@@ -61,8 +61,8 @@ def escape(state: KeyState, arm: Arm, now: float) -> str:
         action = "cancel_edit"
     elif state.draft:
         action = "clear"
-    elif state.working:
-        return "stop" if arm.press(STOP, state.working, now) else "arm"
+    elif state.stops:
+        return "stop" if arm.press(STOP, state.stops, now) else "arm"
     else:
         action = "rest"
     arm.clear()
@@ -76,7 +76,7 @@ def ctrl_c(state: KeyState, arm: Arm, now: float, count: int = 1) -> str:
         return "leave"
     if state.typing and state.draft:
         action = "clear"
-    elif state.working:
+    elif state.stops:
         action = "stop"
     elif state.picking:
         action = "close"

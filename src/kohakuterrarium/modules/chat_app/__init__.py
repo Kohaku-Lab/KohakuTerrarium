@@ -6,15 +6,20 @@ from kohakuterrarium.modules.chat_app.base import (
     ChatEvent,
     ChatFile,
     ChatMessage,
+    ChatProblem,
     ChatRefused,
+    ChatSymbol,
     Connected,
     MessageRefused,
     Moved,
     NotNow,
     Outgoing,
     PlaceInfo,
+    Reacted,
+    SymbolsChanged,
     Typing,
 )
+from kohakuterrarium.modules.chat_app.names import replace_tokens
 
 __all__ = [
     "ChatAccount",
@@ -22,12 +27,17 @@ __all__ = [
     "ChatEvent",
     "ChatFile",
     "ChatMessage",
+    "ChatProblem",
     "ChatRefused",
+    "ChatSymbol",
     "Connected",
     "MessageRefused",
     "Moved",
     "NotNow",
     "Outgoing",
     "PlaceInfo",
+    "Reacted",
+    "SymbolsChanged",
     "Typing",
+    "replace_tokens",
 ]

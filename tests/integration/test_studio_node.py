@@ -6,6 +6,7 @@ answers must be the same. Every operation a node offers takes part, so a new
 one that is not called here fails the test.
 """
 
+import asyncio
 import json
 import re
 from dataclasses import asdict
@@ -20,7 +21,10 @@ from kohakuterrarium.computer.session import ComputerSession
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.modules.ui_owner import UICallContext
 from kohakuterrarium.session.history import paging
+from kohakuterrarium.session.parts import PART_KEY
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions import index_hooks
+from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.ownership import kin_elsewhere
 from kohakuterrarium.terrarium.service.node.registry import operation_names
@@ -111,6 +115,8 @@ class _Script:
             text = text.replace(json.dumps(spelling)[1:-1], "<root>")
         text = re.sub(r'"(free|modified)": \d+', r'"\1": <number>', text)
         text = re.sub(r"\d{4}-\d\d-\d\d[T ][\d:.]+(\+00:00|Z)?", "<time>", text)
+        # Each creature is given a figure at random.
+        text = re.sub(r'"look": "[\w-]+"', '"look": "<figure>"', text)
         text = re.sub(r"\b\d{9,}\.\d+\b|\b\d+\.\d+(e-\d+)?\b", "<number>", text)
         text = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "<id>", text)
         text = re.sub(r'"[\w-]{60,}=*"', '"<cursor>"', text)
@@ -131,6 +137,9 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     alice = started["creatures"][0]["creature_id"]
     engine.get_creature(alice).agent.plugins.register(_Counter())
     assert [t async for t in script.service.chat(alice, _LONG)]
+    # The summary is written after the answer has been given.
+    while not read_summary(engine._session_stores[sid]):
+        await asyncio.sleep(0.01)
     await engine._session_stores[sid].run(engine._session_stores[sid].flush)
 
     # What is running, and where.
@@ -177,6 +186,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
         await ask("sessions.view", name=sid, view=view, args=args)
     messages = await ask("sessions.messages", name=sid, agent="alice")
     assert "hello there" in str(messages[0])
+    assert await ask("sessions.prepare_search", name=sid, wait=20) == {}
     query = {"q": "hello", "mode": "fts", "k": 5, "agent": None}
     found = await ask(
         "sessions.search_history", name=sid, **query, types=["user"], tool=None
@@ -187,6 +197,17 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     path = await ask("sessions.path", name=sid)
     built = await ask("sessions.build_search_index", path=path, provider="none")
     assert built["agents"] == ["alice"]
+
+    # What another machine recorded of it alone.
+    part = await _recorded_elsewhere(engine._session_stores[sid], root / "part")
+    await ask("sessions.bring_in", session_id=sid, path=str(part), staged=True)
+    assert not part.parent.exists()
+    whole = await ask("sessions.history_page", name=sid, target="alice", **page)
+    [line] = [e for e in whole["events"] if e["type"] == "file_note"]
+    assert (line["machine"], line["messages"], line["turn"]) == ("desk", 2, 2)
+    told, *_ = await ask("sessions.messages", name=sid, agent="alice")
+    texts = [str(one["content"]) for one in told]
+    assert texts[texts.index("alone") + 1] == "I went on."
 
     # Its files, its sub-agents, its plugins.
     where = {"creature_id": alice, "path": "notes.txt", "private_closed": True}
@@ -267,6 +288,8 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.add_owner", name=sid, owner="7")
     renamed = await ask("sessions.rename", session_id=sid, name="Greeting")
     assert renamed["name"] == "Greeting"
+    alone = await ask("sessions.team", name=sid)
+    assert (Path(alone["path"]).is_file(), alone["team"]) == (True, {})
 
     # Who is in it.
     config = {"name": "bob", "config_data": {"name": "bob", "system_prompt": "hi"}}
@@ -291,6 +314,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     )
     await ask("sessions.move", **move, pwd=str(root / "not there"))
     await ask("sessions.clear_move_error", name=sid)
+    here = script.service
+    copies = {"session_ids": [sid], "version_id": "v_deleted"}
+    for operation, which in (
+        ("sessions.delete_pearl", {"name": sid}),
+        ("sessions.delete_pearl_copies", copies),
+    ):
+        made = await here.make_pearl(alice, kind="doc", title="Plan", content="# Plan")
+        pearl = {"creature": "alice", "pearl_id": made["pearl_id"]}
+        await ask(operation, **which, **pearl)
+        assert (await here.list_pearls(alice))["pearls"] == []
     chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)
     assert Path(set_to["pwd"]) == root / "elsewhere"
@@ -368,6 +401,28 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     assert kept == {"files": 0, "bytes": 0, "desks": 1}
     assert await place.desks() == []
     assert index_hooks.registry().keys().isdisjoint({sid, team["session_id"]})
+
+
+async def _recorded_elsewhere(store: SessionStore, folder: Path) -> Path:
+    """The file of a machine that had the session of ``store`` and one more turn."""
+    folder.mkdir()
+    part = SessionStore(folder / "part.kohakutr")
+    part.init_meta("of-desk", "agent", "", "/on/desk", ["alice"])
+    part.meta[PART_KEY] = {"session_id": store.session_id, "machine": "desk"}
+    for event in await store.run(store.get_events, "alice"):
+        part.append_event("alice", event["type"], dict(event))
+    said = (("user_message", "alone"), ("text_chunk", "I went on."))
+    for kind, text in said:
+        part.append_event(
+            "alice",
+            kind,
+            {"content": text},
+            turn_index=2,
+            branch_id=1,
+            parent_branch_path=[(1, 1)],
+        )
+    part.close()
+    return Path(part.path)
 
 
 async def _use_a_computer(ask, sid: str) -> FakePlace:

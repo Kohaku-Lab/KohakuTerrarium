@@ -791,7 +791,7 @@ class TestServingIntegration:
             assert kt_serve("start", "--dev", "--port", port)[0] == 0
             first = serve._load_state()
             assert answers(first["url"])
-            assert "daemon: running" in kt_serve("status")[1]
+            assert "KT server is running" in kt_serve("status")[1]
 
             made = httpx.post(
                 f"{first['url']}/api/sessions/active/creature",
@@ -808,8 +808,9 @@ class TestServingIntegration:
                     pass
                 replies.write_text('{"script": ["I go on."]}', encoding="utf-8")
                 code, out = kt_serve("restart", "--dev", "--port", port)
-            assert code == 0 and "Waiting for alice" in out, out
             log = serve.log_path().read_text(encoding="utf-8")
+            told = "alice" in out and "the work so far" in out
+            assert code == 0 and told, f"{out}\n{log}"
             assert log.count("Application shutdown complete") == 1
             second = serve._load_state()
             assert second["process"] != first["process"]
@@ -823,9 +824,12 @@ class TestServingIntegration:
             assert "a long story" in said and "word word" in said
 
             serve._save_state({k: v for k, v in second.items() if k != "process"})
-            code, out = kt_serve("stop", "--timeout", "0")
+            # It does not hear that it shall end.
+            with monkeypatch.context() as deaf:
+                deaf.setattr(serve, "_ask_to_end", lambda *_args: None)
+                code, out = kt_serve("stop", "--timeout", "0")
             assert "did not end within 0 seconds" in out
-            assert code == 0 and f"Stopped daemon pid {second['pid']}" in out
+            assert code == 0 and f"(process {second['pid']})" in out
             assert match(second["pid"], second["process"], None).ended
             assert not answers(second["url"])
         finally:
@@ -838,7 +842,7 @@ class TestServingIntegration:
             serve._save_state({**second, "pid": stranger.pid})
             code, out = kt_serve("stop")
             assert code == 0 and "left alone" in out
-            assert stranger.poll() is None and "stopped" in kt_serve("status")[1]
+            assert stranger.poll() is None and "not running" in kt_serve("status")[1]
         finally:
             stranger.kill()
             stranger.wait()

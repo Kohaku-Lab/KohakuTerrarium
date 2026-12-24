@@ -3,12 +3,12 @@
     <p v-if="!view" class="m-0 text-sm" :class="setup.failed ? 'text-[var(--kg-ink-coral)]' : 'text-warm-500'">{{ t(setup.failed ? "setup.unreachable" : "common.loading") }}</p>
     <template v-else-if="view.audience === 'guest' || connecting">
       <button v-if="view.audience !== 'guest' && !isCompact" type="button" class="kt-tap-around self-start flex items-center gap-1 bg-transparent border-none text-sm text-iolite" data-test="setup-section-back" @click="leave"><span class="i-carbon-chevron-left" />{{ t("common.back") }}</button>
-      <SetupScreen again class="!mx-0" />
+      <SetupScreen ref="screen" again class="!mx-0" />
     </template>
     <template v-else>
       <SettingsGroup data-place="first-model" :title="t('setup.model')">
-        <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.connected ? view.model || creatureName : ''">
-          <KButton data-test="setup-again" @click="connecting = true">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
+        <SettingsRow :title="view.connected ? t('setup.connected') : t('setup.notConnected')" :hint="view.connected ? nameOfModel(view.model) || creatureName : ''">
+          <KButton data-test="setup-again" @click="again">{{ t(view.connected ? "setup.again" : "setup.connect") }}</KButton>
         </SettingsRow>
         <SettingsRow v-for="login in view.logins" :key="login.source" :title="login.title.text" :hint="login.source === 'codex-cli' ? `${login.path} · ${t('setup.loginKept')}` : login.path">
           <KButton :data-test="`setup-withdraw-${login.source}`" :disabled="busy" @click="run(() => setupAPI.withdraw(login.source))">{{ t("setup.withdraw") }}</KButton>
@@ -44,9 +44,10 @@ import { ElMessageBox } from "element-plus"
 
 import KButton from "@/design/ActionButton.vue"
 import SetupScreen from "@/features/setup/screen/SetupScreen.vue"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { step } from "@/features/pointing/pointing"
 import { errorOf, openTutorial } from "@/features/setup/sessions"
-import { connecting, loadSetup, ownFolder, setup } from "@/features/setup/state"
+import { backToBefore, connecting, leaveConnecting, loadSetup, setup } from "@/features/setup/state"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { useInnerPage } from "@/features/settings/layout/innerPage"
@@ -60,16 +61,23 @@ import { setupAPI } from "@/features/setup/setupApi"
  * KT reads, whether creatures ask, and the tutorial with its practice folder.
  */
 const { t } = useI18n()
+const nameOfModel = useModelNames()
 const busy = ref(false)
 const error = ref("")
 const view = computed(() => setup.view)
 const creatureName = computed(() => view.value.defaults.creature_text.text)
 
 const { isCompact } = useDensity()
-const leave = () => (connecting.value = ownFolder.value = false)
+function again() {
+  leaveConnecting()
+  connecting.value = true
+}
+const screen = ref(null)
+const trying = computed(() => Boolean(screen.value?.trying))
+const leave = () => (trying.value ? screen.value.back() : backToBefore() || leaveConnecting())
 
-useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value })
-onBeforeUnmount(leave)
+useInnerPage({ back: leave, isOpen: () => isCompact.value && connecting.value, levels: () => (trying.value ? 2 : 1) })
+onBeforeUnmount(leaveConnecting)
 
 // A guide to a model points at what stands on that page.
 watchEffect(() => step.value?.control.startsWith("setup.") && (connecting.value = true))

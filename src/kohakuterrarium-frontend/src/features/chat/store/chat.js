@@ -9,6 +9,7 @@ import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { awayActions } from "./away"
 import { secondTabActions } from "./secondTab"
+import { shownTabActions } from "./shownTabs"
 import { unansweredActions } from "./unanswered"
 import { ackLiveWidget, closeAllLiveWidgets, closeLiveWidget, openLiveWidget } from "./liveWidgets"
 
@@ -41,6 +42,8 @@ import {
 } from "@/features/chat/store/commandResults"
 import { noteDelivery } from "@/features/chat/store/channelDelivery"
 import { channelRow } from "@/features/chat/store/channelRow"
+import { creatureNameFor } from "@/features/session/model/creatureKeys"
+import { cardSurface, isPearlDeletion, pictureCards } from "@/features/chat/store/pictureCards"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useConversationsStore } from "@/features/shell/store/conversations"
@@ -57,10 +60,13 @@ import { costIn, sumCosts, sumUsage } from "@/platform/cost/cost"
 import { createHistoryPageController } from "@/features/chat/store/history/pageController"
 import { carriedEvents } from "@/features/chat/store/carry"
 import { backgroundResultFields } from "@/features/chat/message/backgroundResult"
+import { fileNoteText, isSavingNote, questionIsShown } from "@/features/chat/message/fileNote.js"
 import { conflictCodeText, translate } from "@/platform/i18n/i18n"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
+import { withoutSymbolParts } from "@/features/chat/message/symbolParts"
 import { isProjectMovePendingError, PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { ensureBuiltinWidgetRenderers } from "@/features/chat/widgets/builtin"
+import { dropTypedAnswer } from "@/features/chat/widgets/legacy/typedAnswers"
 import {
   isOpenQuestion,
   legacyKindOf,
@@ -75,6 +81,8 @@ import { openSocket } from "@/platform/ws/wsUrl"
 
 const BRANCH_RESYNC_DELAY_MS = 350
 const RECONNECT_MS = 500
+// Why the server ends a chat connection whose session got or lost a part on another machine.
+const TEAM_CHANGED = "team changed"
 // A connection that stayed open this long, or brought a frame, works.
 const STEADY_MS = 5000
 // How often a held follow-up re-reads history to see whether its turn is still coming.
@@ -103,6 +111,9 @@ function _triggerMessage(data, id, timestamp) {
     why,
     channel,
     sender,
+    messageId: data.message_id || "",
+    replyTo: data.reply_to || "",
+    quote: data.quote || null,
     timestamp,
   }
 }
@@ -314,7 +325,7 @@ function _pearlMessage(evt) {
     versionId: evt.version_id,
     kind: evt.kind || "page",
     title: evt.title || "",
-    surface: evt.surface || "canvas",
+    surface: cardSurface(evt),
     change: evt.change || null,
     timestamp: evt.ts ? new Date(evt.ts * 1000).toISOString() : "",
   }
@@ -351,6 +362,10 @@ function _rememberSentInput(store, id) {
 function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   const reason = close.reason || ""
   if (message.role === "ui_event") {
+    if (reason === "replied" && close.action_id) {
+      _showAnswer(message, close, { recorded })
+      return
+    }
     const unanswered = reason === "timeout" || reason === "cancelled"
     if (message.replied && (recorded || !unanswered)) return
     if (unanswered) _takeBackAnswer(message)
@@ -362,11 +377,6 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
       message.cancelled = true
       return
     }
-    if (reason === "replied") {
-      message.repliedActionId = close.action_id || ""
-      message.repliedValues = close.values || null
-      message.repliedBy = close.by || ""
-    }
     if (reason === "replied" && recorded) message.replied = true
     else message.superseded = true
     return
@@ -374,6 +384,39 @@ function _closeWidgetMessage(message, close = {}, { recorded = false } = {}) {
   message.closed = true
   message.closeReason = reason
   message.awaiting = false
+}
+
+/** Show the answer that counted, which may be another than the one given here. */
+function _showAnswer(message, close, { recorded = false } = {}) {
+  const text = (values) => JSON.stringify(values || {})
+  const own =
+    message.replied &&
+    message.repliedActionId === close.action_id &&
+    text(message.repliedValues) === text(close.values)
+  message.repliedActionId = close.action_id
+  message.repliedValues = close.values || null
+  message.repliedBy = close.by || ""
+  message.cancelled = false
+  message.replied = recorded || own
+  message.superseded = !message.replied
+  message.answerCounted = own
+}
+
+/** What became of the answer given here: it counted, came second, or nobody waited for it. */
+function _answerAcked(message, eventId, status) {
+  if (status === "accepted") {
+    message.replied = true
+    message.superseded = false
+    message.answerCounted = true
+    dropTypedAnswer(eventId)
+  } else if (message.answerCounted) {
+    // One that counted was sent twice.
+  } else if (status === "superseded") {
+    if (message.replied) _takeBackAnswer(message)
+    message.superseded = true
+  } else if (status === "unknown") {
+    _answeredTooLate(message)
+  }
 }
 
 /** Nobody got the answer that ``message`` shows as given. */
@@ -385,7 +428,7 @@ function _takeBackAnswer(message) {
 
 /** The server knows of nobody who waits for the answer to ``message``. */
 function _answeredTooLate(message) {
-  _takeBackAnswer(message)
+  if (message.replied) _takeBackAnswer(message)
   if (isOpenQuestion(message)) message.cancelled = true
 }
 
@@ -413,7 +456,8 @@ function _applyWidgetRow(message, type, evt) {
   }
 }
 
-function normalizeMessageContent(content) {
+function normalizeMessageContent(given) {
+  const content = withoutSymbolParts(given)
   const rawContent = Array.isArray(content) ? snapshotContent(content) : content
   const contentParts = normalizeContentParts(rawContent)
   return {
@@ -943,9 +987,23 @@ function _answerForEvents(events, key, compute) {
   return answer
 }
 
-/** Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``. */
+const _objectNumbers = new WeakMap()
+let _lastObjectNumber = 0
+
+/** A number that stands for this very object, for the key of an answer; 0 for none. */
+function _numberOf(object) {
+  const raw = toRaw(object)
+  if (!raw) return 0
+  if (!_objectNumbers.has(raw)) _objectNumbers.set(raw, ++_lastObjectNumber)
+  return _objectNumbers.get(raw)
+}
+
+/**
+ * Whether the viewed branches of earlier turns lead to ``branchId`` of ``turnIndex``.
+ * Asked for every streamed frame; ``view`` and ``fallbackPath`` are replaced, never changed.
+ */
 function _branchMatchesViewedAncestors(events, view, turnIndex, branchId, fallbackPath) {
-  const key = `ancestors:${turnIndex}:${branchId}:${JSON.stringify(view || {})}:${JSON.stringify(fallbackPath || [])}`
+  const key = `ancestors:${turnIndex}:${branchId}:${_numberOf(view)}:${_numberOf(fallbackPath)}`
   return _answerForEvents(events, key, () =>
     _walkViewedAncestors(events, view, turnIndex, branchId, fallbackPath),
   )
@@ -1162,6 +1220,27 @@ function _errorOwnsResponse(rows, end, turnIndex, branchId) {
   return true
 }
 
+/** The events with ids in ``from..to`` that are on ``path``, or all of them without one. */
+function _idsOfPath(events, path, from, to) {
+  const on = path?.length ? new Map(branchPathPairs(path)) : null
+  return events
+    .filter((evt) => evt?.event_id >= from && evt.event_id <= to)
+    .filter((evt) => !on || on.get(evt.turn_index) === evt.branch_id)
+    .map((evt) => evt.event_id)
+}
+
+const _isAwayNote = (row) => row?.role === "file_note" && row.note?.kind === "away"
+
+/** Move the lines about what a machine did alone to the turn where the two parted. */
+function _placeAwayNotes(rows, branchSelection) {
+  for (const row of rows.filter(_isAwayNote)) {
+    row.currentBranch = branchSelection.get(row.note.turn)
+    rows.splice(rows.indexOf(row), 1)
+    const at = rows.findIndex((one) => one.turnIndex >= row.note.turn)
+    rows.splice(at < 0 ? rows.length : at, 0, row)
+  }
+}
+
 function _replayPreparedEvents(messages, prepared, tab = "") {
   // A terminal event is authoritative: liveness comes from the backend,
   // which withholds a job's terminal (``normalize_resumable_events`` with
@@ -1183,16 +1262,16 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const events = prepared.events
   const { byTurn, liveIds, branchSelection } = prepared.branchMetadata
 
-  // Pre-pass: compact_replace ranges hide every event whose event_id
-  // falls inside the replaced range. Mirrors Python replay_conversation
+  // Pre-pass: a shown compact_replace hides the events of its own branch whose
+  // event_id falls inside the replaced range. Mirrors Python replay_conversation
   // so resume + live show the same compact-summary bubble.
   const replacedIds = new Set()
   for (const evt of events) {
-    if (evt?.type === "compact_replace") {
+    if (evt?.type === "compact_replace" && liveIds.has(evt.event_id)) {
       const frm = evt.replaced_from_event_id
       const to = evt.replaced_to_event_id
       if (typeof frm === "number" && typeof to === "number") {
-        for (let i = frm; i <= to; i++) replacedIds.add(i)
+        for (const id of _idsOfPath(events, evt.compact_path, frm, to)) replacedIds.add(id)
       }
     }
   }
@@ -1211,6 +1290,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   const widgetMessages = new Map()
   // Closes that stand before the row of a widget: a new branch repeats that row.
   const earlyCloses = new Map()
+  const pictures = pictureCards()
 
   // Positional ids ("h_" + result.length) shift whenever an earlier
   // event is hidden (compact_replace ranges, branch filtering), which
@@ -1240,7 +1320,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
   // materialization merges or re-keys it (page-boundary text merge, cross-
   // page duplicate collapse). The fallback is the row's stable ``id``; the
   // viewport anchor resolves by key containment first.
+  /** Note that `evt` belongs to the row `target`; the first one gives the row its time. */
   function addHistoryKey(target, evt) {
+    if (target.timestamp === "" && Number.isFinite(evt?.ts)) {
+      target.timestamp = new Date(evt.ts * 1000).toISOString()
+    }
     const k = evt?._history_key != null ? String(evt._history_key) : null
     if (k == null) return
     if (!target._historyKeys) target._historyKeys = []
@@ -1685,8 +1769,9 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       if (target) _applyWidgetRow(target, t, evt)
       else if (t === "widget_close") earlyCloses.set(evt.widget_id, evt)
     } else if (t === "pearl_version") {
-      if (!evt.version_id) continue
+      if (!evt.version_id || isPearlDeletion(evt)) continue
       const message = _pearlMessage(evt)
+      pictures.add(evt)
       cur = null
       addHistoryKey(message, evt)
       result.push(message)
@@ -1937,7 +2022,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           // tool_result event row (session/output._handle_tool_done).
           // Forward it so updateTool's resultMeta picks it up — that's
           // what the canvas store later reads (Feat 1).
-          canvas_preview: evt.canvas_preview,
+          canvas_preview: pictures.named(evt.canvas_preview),
           change: evt.change,
           tool_metadata: evt.tool_metadata,
         },
@@ -2066,6 +2151,11 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         },
         evt,
       )
+    } else if (t === "file_note" && !questionIsShown(evt, events, branchSelection)) {
+      continue
+    } else if (t === "file_note") {
+      cur = null
+      pushKeyed({ id: stableId("note_"), role: "file_note", note: evt, timestamp: "" }, evt)
     } else if (t === "context_cleared") {
       cur = null
       pushKeyed(
@@ -2308,6 +2398,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     result.splice(insertAt, 0, ...segment)
     i = insertAt + segment.length
   }
+  _placeAwayNotes(result, branchSelection)
 
   return {
     messages: result,
@@ -2501,6 +2592,7 @@ const _chatStoreOptions = {
     /** @type {string | null} The conversation beside the active one, see chatSecondTab.js. */
     secondTab: null,
     secondTabShown: false,
+    shownTabs: [],
     /** @type {string[]} */
     tabs: [],
     /**
@@ -2540,6 +2632,8 @@ const _chatStoreOptions = {
     unreadCounts: {},
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
+    /** @type {?{tab: string, message?: string, answerTo?: string}} A chat being opened, at a message or at its answer to one */
+    landing: null,
     attentionByTab: {},
     /**
      * Per-tab raw event log cached from the last ``getHistory`` so
@@ -2580,6 +2674,7 @@ const _chatStoreOptions = {
       configName: "",
       configRef: "",
       compactThreshold: 0,
+      contextLimit: 0,
       // Lab cluster site that hosts this session ("_host" or
       // worker-id). Set from the session payload at attach time.
       homeNode: "_host",
@@ -2633,6 +2728,8 @@ const _chatStoreOptions = {
     _reconnectDelay: RECONNECT_MS,
     /** @type {(() => void) | null} Ends the wait for the session's machine. */
     _machineWatchStop: null,
+    /** @type {boolean} No connection was open yet since the session was opened here. */
+    awaitsFirstConnection: false,
     /** Whether the creature's machine spoke over the present connection. */
     _chatHeard: false,
     /** @type {number | null} Timer that asks again for the messages that wait. */
@@ -2657,11 +2754,15 @@ const _chatStoreOptions = {
     // Events the backend holds for the next round of a tab's creature; see
     // ``features/chat/store/inbound/waitingEvents.js``. Never part of the transcript.
     waitingByTab: {},
+    /** Tabs whose session file cannot be written now. */
+    unsavedByTab: {},
     // Tabs whose creature is on a machine that is away, with that machine; see ``away.js``.
     awayByTab: {},
     // The machine of each creature that is there, and the machines the open socket reaches.
     _machineByTab: {},
     _machinesOnSocket: null,
+    // Tabs whose creature was in the session and is not any more.
+    tabsLeft: [],
     /** @type {number} Monotonic token to ignore stale history/WS callbacks after instance switches */
     _instanceGeneration: 0,
     /** @type {Record<string, {active: boolean, expectedBranchByTurn?: Record<string, number>}>} Tabs needing canonical replay after regen/edit streaming finishes */
@@ -2814,9 +2915,11 @@ const _chatStoreOptions = {
      * ``chat.processingByTab[tab]`` directly.
      */
     processing: (state) => (state.activeTab ? !!state.processingByTab[state.activeTab] : false),
-    /** The conversations on screen: the active one and the one beside it. */
+    /** The conversations on screen: the active one, the one beside it and those shown elsewhere. */
     visibleTabs: (state) =>
-      [state.activeTab, state.secondTabShown ? state.secondTab : null].filter(Boolean),
+      [state.activeTab, state.secondTabShown ? state.secondTab : null, ...state.shownTabs].filter(
+        Boolean,
+      ),
     /** True when any tab is currently streaming. */
     anyProcessing: (state) => Object.values(state.processingByTab).some(Boolean),
     /**
@@ -2894,9 +2997,11 @@ const _chatStoreOptions = {
     },
     /** True when the tab's creature can mutate its conversation history
      *  (edit / regenerate / rewind). Absent capabilities mean supported —
-     *  older backends and remote fallbacks never had the field. */
+     *  older backends and remote fallbacks never had the field. A creature
+     *  that left the session cannot. */
     historyEditSupported: (state) => (tab) => {
       if (!tab) return true
+      if (state.tabsLeft.includes(tab)) return false
       return state.capabilitiesByTab[tab]?.history_edit !== false
     },
     /**
@@ -2932,6 +3037,7 @@ const _chatStoreOptions = {
     ...widgetStateActions,
     ...chatNameActions,
     ...secondTabActions,
+    ...shownTabActions,
     ...awayActions,
     ...unansweredActions,
     isWorkspaceMovePending(runtimeId) {
@@ -3009,6 +3115,7 @@ const _chatStoreOptions = {
       }
       if (this._instanceId !== instance.id) this._forgetSentInputs()
       this._cleanup()
+      this.awaitsFirstConnection = true
       const generation = ++this._instanceGeneration
       this._instanceId = instance.id
       this._instanceHostId = hostId
@@ -3030,9 +3137,11 @@ const _chatStoreOptions = {
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
       this.waitingByTab = {}
+      this.unsavedByTab = {}
       this.awayByTab = {}
       this._machineByTab = {}
       this._machinesOnSocket = null
+      this.tabsLeft = []
       this.processingByTab = {}
       this.modelRecoveryByTab = {}
       this.toolArgsProgressByTab = {}
@@ -3069,6 +3178,7 @@ const _chatStoreOptions = {
         configName: instance.creature_config_name || instance.creatures?.[0]?.config_name || "",
         configRef: instance.config_ref || instance.creatures?.[0]?.config_ref || "",
         compactThreshold: instance.compact_threshold || 0,
+        contextLimit: instance.context_limit || 0,
         maxContext: instance.max_context || 0,
         contextWindow: instance.context_window || null,
         // Cluster site this session runs on.  Backend payload now
@@ -3096,6 +3206,7 @@ const _chatStoreOptions = {
           maxContext: c.max_context || 0,
           contextWindow: c.context_window || null,
           compactThreshold: c.compact_threshold || 0,
+          contextLimit: c.context_limit || 0,
         }
         this.modelByTab[c.name] = info
         this.capabilitiesByTab[c.name] = c.capabilities || null
@@ -3106,6 +3217,7 @@ const _chatStoreOptions = {
         }
       }
       this._adoptCreatureUsage(instance)
+      this.takeKeptMessages()
 
       // Reset status store too. Actions run detached from any Vue
       // setup context, so ``injectScope()`` would return null —
@@ -3124,7 +3236,8 @@ const _chatStoreOptions = {
       if (instance.has_root) {
         defaultTab = "root"
       } else if (instance.creatures && instance.creatures.length > 0) {
-        defaultTab = instance.creatures[0].name
+        const { creatures } = instance
+        defaultTab = (creatures.find((c) => c.is_lead) || creatures[0]).name
       } else if (instance.channels && instance.channels.length > 0) {
         defaultTab = `ch:${instance.channels[0].name}`
       } else {
@@ -3298,7 +3411,7 @@ const _chatStoreOptions = {
         // Do NOT mark running parts as interrupted or remove running jobs.
         // The backend will send proper done/error events when jobs complete.
       } catch (err) {
-        console.error("Interrupt failed:", err)
+        this._tellFailed("chat.stopFailed", err)
       }
     },
 
@@ -3435,7 +3548,8 @@ const _chatStoreOptions = {
       }
       const connected = this._ws?.readyState === WebSocket.OPEN
       const away = !!this.awayByTab[tab] || this._isOffSocket(tab)
-      if (!tab.startsWith("ch:") && !connected && !away && !this.machineMissing) {
+      const held = !connected && !away && !this.machineMissing && this.awaitsFirstConnection
+      if (!tab.startsWith("ch:") && !connected && !held && !away && !this.machineMissing) {
         throw Error("Chat is not connected")
       }
 
@@ -3467,7 +3581,7 @@ const _chatStoreOptions = {
       if (viewing) payload.viewing = viewing
       // The server answers a command that has no route of its own from here.
       if (slashCommand) payload.language = useLocaleStore().locale
-      if (!connected || away) return this._sendWithoutChat(tab, msg, payload)
+      if ((!connected && !held) || away) return this._sendWithoutChat(tab, msg, payload)
 
       if (this.processingByTab[tab]) {
         // Don't put in main chat — hold in this tab's queue, shown
@@ -3596,6 +3710,7 @@ const _chatStoreOptions = {
           for (const tab of this.tabs) {
             if (allTabs || tab.startsWith("ch:")) enqueue(tab)
           }
+          loads.push(this._readWorkAgain(seen, generation))
           Promise.all(loads)
             .catch((err) => console.error("Terrarium history load failed:", err))
             .finally(() => {
@@ -3629,8 +3744,9 @@ const _chatStoreOptions = {
       ws.onopen = () => {
         if (generation !== this._instanceGeneration || ws !== this._ws) return
         this.wsStatus = "open"
+        this.awaitsFirstConnection = false
         openedAt = Date.now()
-        this._noteSocketOpen(reconnect)
+        this._noteSocketOpen()
         this._sendClientHello()
         if (!this._helloWatchStop) {
           this._helloWatchStop = markRaw(watchHelloRenderers(() => this._sendClientHello()))
@@ -3677,8 +3793,8 @@ const _chatStoreOptions = {
         }
         // Exponential backoff, capped at 10s; an open that is closed at once keeps it.
         if (openedAt && Date.now() - openedAt >= STEADY_MS) this._reconnectDelay = RECONNECT_MS
-        const delay = this._reconnectDelay
-        this._reconnectDelay = Math.min(delay * 2, 10000)
+        const delay = event?.reason === TEAM_CHANGED ? 0 : this._reconnectDelay
+        this._reconnectDelay = Math.min(this._reconnectDelay * 2, 10000)
         const again = () => {
           this._cancelReconnect()
           if (generation !== this._instanceGeneration || ws !== this._ws) return
@@ -4257,23 +4373,7 @@ const _chatStoreOptions = {
       const tab = source || ""
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === data.event_id)
-      if (!target) return
-      if (data.status === "accepted") {
-        // Confirms our optimistic update; idempotent.
-        target.replied = true
-        return
-      }
-      if (data.status === "superseded") {
-        // Another renderer beat us. Mark superseded only if we
-        // haven't already optimistically claimed replied — otherwise
-        // this is the post-success ack of a previous race that's no
-        // longer relevant.
-        if (!target.replied) {
-          target.superseded = true
-        }
-        return
-      }
-      if (data.status === "unknown") _answeredTooLate(target)
+      if (target) _answerAcked(target, data.event_id, data.status)
     },
 
     _findWidgetMessage(tab, eventId) {
@@ -4383,13 +4483,9 @@ const _chatStoreOptions = {
       if (kind !== "message") return
       switch (data.status) {
         case "accepted":
-          target.replied = true
-          break
         case "superseded":
-          if (!target.replied) target.superseded = true
-          break
         case "unknown":
-          _answeredTooLate(target)
+          _answerAcked(target, data.event_id, data.status)
           break
         case "dropped":
         case "rate_limited":
@@ -4400,7 +4496,9 @@ const _chatStoreOptions = {
       }
     },
 
+    /** Send a frame of a widget; false when it cannot reach its creature. */
     _sendWidgetFrame(frame) {
+      if (frame.target && this.machineAwayAt(frame.target)) return false
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
       try {
         this._ws.send(JSON.stringify({ ...frame, ts: Date.now() / 1000 }))
@@ -4442,6 +4540,7 @@ const _chatStoreOptions = {
      */
     submitUIReply(tab, eventId, actionId, values) {
       if (!this._ws || this._ws.readyState !== WebSocket.OPEN) return false
+      if (this.machineAwayAt(tab)) return false
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === eventId)
       if (target?.viaWidget) {
@@ -4685,6 +4784,8 @@ const _chatStoreOptions = {
         this.tokenUsage[source] = { ...this.tokenUsage[source], lastPrompt: data.context_tokens }
       }
 
+      if (at === "processing_complete") this._noteAnswers(source, data.answered)
+
       if (at === "memory_changed") {
         this.memoryRevision += 1
         return
@@ -4737,6 +4838,7 @@ const _chatStoreOptions = {
         if (data.max_context != null) info.maxContext = data.max_context
         if (data.context_window !== undefined) info.contextWindow = data.context_window
         if (data.compact_threshold != null) info.compactThreshold = data.compact_threshold
+        if (data.max_context != null) info.contextLimit = data.context_limit || data.max_context
         const tab = source || data.agent_name || ""
         if (tab && data.branch_view) this._adoptAuthoritativeBranchView(tab, data.branch_view)
         if (tab && data.token_usage)
@@ -4765,7 +4867,10 @@ const _chatStoreOptions = {
           if (data.agent_name) this.sessionInfo.agentName = data.agent_name
           if (data.config_name) this.sessionInfo.configName = data.config_name
           if (data.config_ref) this.sessionInfo.configRef = data.config_ref
-          if (data.max_context != null) this.sessionInfo.maxContext = data.max_context
+          if (data.max_context != null) {
+            this.sessionInfo.maxContext = data.max_context
+            this.sessionInfo.contextLimit = data.context_limit || data.max_context
+          }
           if (data.context_window !== undefined)
             this.sessionInfo.contextWindow = data.context_window
           if (data.compact_threshold != null)
@@ -4986,6 +5091,25 @@ const _chatStoreOptions = {
         return
       }
 
+      if (at === "file_note" && data.note?.kind === "away") {
+        const lang = useLocaleStore().current || "en"
+        const title = fileNoteText((key, params) => translate(lang, key, params), data.note)
+        useNotificationsStore().push({ level: "info", title, timeoutMs: 8000 })
+        this._resyncHistory(source)
+        return
+      }
+      if (at === "session_saved") {
+        this.unsavedByTab[source] = false
+        this._setMessages(source, [...msgs])
+        return
+      }
+
+      if (at === "file_note") {
+        if (data.note?.kind === "not_saved") this.unsavedByTab[source] = true
+        msgs.push({ id: "note_" + Date.now(), role: "file_note", note: data.note, timestamp: "" })
+        return
+      }
+
       if (at === "drive_turn") {
         msgs.push(_driveTurnMessage(data, "drv_" + Date.now(), new Date().toISOString()))
         return
@@ -5161,6 +5285,13 @@ const _chatStoreOptions = {
       if (this.runningJobs[jobId]) this.runningJobs[jobId].cancelling = true
     },
 
+    /** Tell the user that what they pressed was refused; `key` names the words, with {error}. */
+    _tellFailed(key, err) {
+      ElMessage.error(
+        translate(useLocaleStore().current || "en", key, { error: apiErrorDetail(err) }),
+      )
+    },
+
     /** Promote a running direct task to background via API. */
     async promoteTask(jobId) {
       if (!this._instanceId) return
@@ -5172,8 +5303,9 @@ const _chatStoreOptions = {
         if (!target || target.startsWith("ch:")) return
         const { terrariumAPI } = await import("@/platform/api/api")
         await terrariumAPI.promoteCreatureTask(this._instanceGraphId, target, jobId)
-      } catch (e) {
-        console.warn("Failed to promote task:", e)
+      } catch (err) {
+        if (this.runningJobs[jobId]) this.runningJobs[jobId].promotable = true
+        this._tellFailed("chat.promoteFailed", err)
       }
     },
 
@@ -5299,9 +5431,11 @@ const _chatStoreOptions = {
      *  for a nonexistent branch renders blank under strict selection,
      *  and the processing flag would spin forever. */
     _dropStaleBranchOp(tab, pending) {
-      const view = this.branchViewByTab[tab]
       for (const [turn, branch] of Object.entries(pending?.expectedBranchByTurn || {})) {
-        if (view && view[turn] === branch) delete view[turn]
+        if (this.branchViewByTab[tab]?.[turn] === branch) {
+          const { [turn]: _dropped, ...view } = this.branchViewByTab[tab]
+          this.branchViewByTab[tab] = view
+        }
         const streaming = this._streamingBranchByTab[tab]
         if (streaming && streaming.turnIndex === Number(turn) && streaming.branchId === branch) {
           delete this._streamingBranchByTab[tab]
@@ -5869,8 +6003,10 @@ const _chatStoreOptions = {
           carriedFrom: targetUserMsg?.locator?.branchId ?? knownLatestBranch,
         })
         if (injected) {
-          if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
-          this.branchViewByTab[tab][resolvedTurnIndex] = predictedBranch
+          this.branchViewByTab[tab] = {
+            ...this.branchViewByTab[tab],
+            [resolvedTurnIndex]: predictedBranch,
+          }
           this._streamingBranchByTab[tab] = {
             turnIndex: resolvedTurnIndex,
             branchId: predictedBranch,
@@ -6113,8 +6249,7 @@ const _chatStoreOptions = {
           requestId: owner.requestId,
         })
         if (injected) {
-          if (!this.branchViewByTab[tab]) this.branchViewByTab[tab] = {}
-          this.branchViewByTab[tab][turnIndex] = predictedBranch
+          this.branchViewByTab[tab] = { ...this.branchViewByTab[tab], [turnIndex]: predictedBranch }
           this._streamingBranchByTab[tab] = {
             turnIndex,
             branchId: predictedBranch,
@@ -6662,6 +6797,8 @@ const _chatStoreOptions = {
      * per-tab lookup indexes.
      */
     _setMessages(tab, next) {
+      const holds = this.unsavedByTab[tab] ? next?.findLast(isSavingNote) : null
+      next = next?.filter((row) => row === holds || !isSavingNote(row))
       const prev = this.messagesByTab[tab]
       if (Array.isArray(prev) && Array.isArray(next)) {
         const byId = new Map()
@@ -6684,16 +6821,18 @@ const _chatStoreOptions = {
         const said = new Set((next || []).map((row) => row.eventId).filter(Boolean))
         this.queuedMessagesByTab[tab] = queue.filter((message) => !said.has(message.eventId))
       }
+      this._settleArrived(tab)
     },
 
     _touchPearls(tab) {
       this.pearlRevisionByTab[tab] = (this.pearlRevisionByTab[tab] || 0) + 1
     },
 
-    /** A creature made a version: add its card to the branch on view. */
+    /** A creature made a version: add its card to the branch on view. A deletion has none. */
     _handlePearlVersion(source, data) {
       if (!source || !data.version_id) return
       this._touchPearls(source)
+      if (isPearlDeletion(data)) return
       if (!this._frameMatchesViewedBranch(source, data)) return
       const message = _pearlMessage(data)
       if (!(this.messagesByTab[source] || []).some((row) => row.id === message.id))
@@ -6980,6 +7119,20 @@ const _chatStoreOptions = {
       if (Array.isArray(last.parts)) {
         for (const p of last.parts) {
           if (p && p.type === "text") p._streaming = false
+        }
+      }
+    },
+
+    /** Mark the channel messages `ids` as answered in the chat of `source`. */
+    _noteAnswers(source, ids) {
+      if (!ids?.length) return
+      const name = creatureNameFor(source, this._rootSourceName)
+      for (const [tab, rows] of Object.entries(this.messagesByTab)) {
+        if (!tab.startsWith("ch:")) continue
+        for (const row of rows) {
+          const known = row.answeredBy || []
+          if (ids.includes(row.message_id) && !known.includes(name))
+            row.answeredBy = [...known, name]
         }
       }
     },
@@ -7389,6 +7542,7 @@ const _chatStoreOptions = {
       removeAttentionScope(scopeOfStoreId(this.$id) || "default")
       this.queuedMessagesByTab = {}
       this.waitingByTab = {}
+      this.unsavedByTab = {}
       this.processingByTab = {}
       this.eventsByTab = {}
       this.modelRecoveryByTab = {}
@@ -7422,6 +7576,7 @@ const _chatStoreOptions = {
         configName: "",
         configRef: "",
         compactThreshold: 0,
+        contextLimit: 0,
         maxContext: 0,
         contextWindow: null,
         homeNode: "_host",
@@ -7465,6 +7620,7 @@ const _chatStoreOptions = {
       clearTimeout(this._reviewTimer)
       this._reviewTimer = null
       this._chatHeard = false
+      this.awaitsFirstConnection = false
       this._machineLeftTold = false
       this._helloWatchStop?.()
       this._helloWatchStop = null
@@ -7986,6 +8142,7 @@ const _chatStoreOptions = {
       records,
       { payload = {}, fetchedAt, legacy, head, older } = {},
     ) {
+      if (typeof payload.saving === "boolean") this.unsavedByTab[tab] = !payload.saving
       if (older && !legacy && this._readsOlderHistoryLive(tab)) {
         return this._prependOlderHistory(tab, controller, records, older)
       }
@@ -8177,8 +8334,9 @@ const _chatStoreOptions = {
         openRow = replay.openRow
       }
       const freshIds = new Set(fresh.map((message) => message.id))
+      // A line about earlier turns may stand first, and has its place among older rows.
       let anchor =
-        existing.find((message) => message?._historyKeys?.length) ??
+        existing.find((message) => message?._historyKeys?.length && !_isAwayNote(message)) ??
         existing.find((message) => freshIds.has(message?.id))
       let at = fresh.length
       if (anchor) {
@@ -8203,7 +8361,10 @@ const _chatStoreOptions = {
           this._restoreTokenUsage(tab, prepared.events, true)
         }
       }
-      this.messagesByTab[tab] = [...fresh.slice(0, at), ...existing]
+      const above = fresh.slice(0, at)
+      const placed = new Set(above.filter(_isAwayNote).map((message) => message.id))
+      const below = placed.size ? existing.filter(({ id }) => !placed.has(id)) : existing
+      this.messagesByTab[tab] = [...above, ...below]
       this._rebuildMessageIndexes(tab)
       this.historyPageByTab[tab] = {
         ...controller.getState(),

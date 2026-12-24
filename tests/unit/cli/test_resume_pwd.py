@@ -42,9 +42,7 @@ class TestResolveMissingPwd:
         path = _make_store(tmp_path, str(tmp_path / "gone"))
         _fake_stdin(monkeypatch, tty=False)
         assert _resolve_missing_pwd(path, None) is False
-        assert (
-            "cannot resume without an explicit --pwd" in capsys.readouterr().out.lower()
-        )
+        assert "another one with --pwd" in capsys.readouterr().out
 
     def test_missing_dir_prompts_until_valid(self, tmp_path, monkeypatch):
         path = _make_store(tmp_path, str(tmp_path / "gone"))
@@ -66,9 +64,6 @@ class TestResolveMissingPwd:
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
         monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
-        monkeypatch.setattr(
-            resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
-        )
         monkeypatch.setattr(resume_mod, "_resolve_missing_pwd", lambda *_a: False)
 
         async def forbidden_run(*_args, **_kwargs):
@@ -86,9 +81,6 @@ class TestResolveMissingPwd:
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
         monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
-        monkeypatch.setattr(
-            resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
-        )
         monkeypatch.setattr(resume_mod, "_resolve_missing_pwd", lambda *_a: None)
 
         async def failed_run(*_args, **_kwargs):
@@ -108,9 +100,6 @@ class TestResolveMissingPwd:
         monkeypatch.setattr(resume_mod, "configure_utf8_stdio", lambda **_k: None)
         monkeypatch.setattr(resume_mod, "set_level", lambda *_a, **_k: None)
         monkeypatch.setattr(resume_mod, "resolve_session", lambda *_a, **_k: path)
-        monkeypatch.setattr(
-            resume_mod, "announce_migration_if_needed", lambda *_a, **_k: None
-        )
         monkeypatch.setattr(resume_mod, "_resolve_missing_pwd", lambda *_a: None)
 
         async def successful_run(*_args, **_kwargs):

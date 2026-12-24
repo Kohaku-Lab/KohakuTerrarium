@@ -10,7 +10,6 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from kohakuterrarium.api.auth import User, get_optional_user
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.first_list import tells_first_list
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
@@ -21,6 +20,8 @@ from kohakuterrarium.api.routes.persistence.resume.coordinator import (
     resume_coordinator,
     session_coordination_key,
 )
+from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
+from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
@@ -30,14 +31,19 @@ from kohakuterrarium.studio.persistence.projects import (
     live_locations,
 )
 from kohakuterrarium.studio.persistence.projects.paths import normalize_node
-from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index import (
+    get_session_index_default,
+)
 from kohakuterrarium.studio.persistence.session_index.entry import starter_name
 from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.persistence.store import resolve_session_path_in
-from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
+from kohakuterrarium.studio.persistence.teams import parts_of
+from kohakuterrarium.studio.persistence.viewer.paths import (
+    normalize_session_stem,
+    resolve_session_path,
+)
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.sessions.cluster.fold import cluster_groups
-from kohakuterrarium.studio.sessions.handles import Session
 from kohakuterrarium.studio.sessions.live.tracking import kept_by
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.file.look import file_key, is_dir, one_look
@@ -45,14 +51,6 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 router = APIRouter()
-
-
-def _comes_back(session: Session, fact: dict[str, Any]) -> bool:
-    """Whether a session is still being resumed; until then its saved row stands for it."""
-    return not fact.get("path") and (
-        fact.get("comes_back", False)
-        or not any(creature.get("running") for creature in session.creatures)
-    )
 
 
 def _live_rows(
@@ -70,16 +68,19 @@ def _live_rows(
             session = lifecycle.get_session(service, listing.session_id)
         except KeyError:
             continue
-        fact = facts.get(listing.session_id) or {}
+        fact = facts.get(listing.session_id)
         own = not normalize_node(listing.node_id)
-        if own and _comes_back(session, fact):
+        # One still being resumed, or here only since the facts were asked for: its
+        # saved row stands for it.
+        if own and (fact is None or fact.get("comes_back")):
             continue
+        fact = fact or {}
         meta: dict[str, Any] = {}
         saved_name: str | None = None
         if fact.get("path"):
             meta = fact["meta"]
             path = Path(fact["path"])
-            key = fact.get("key") or file_key(path)
+            key = fact.get("key") or session_key(path)
             live_paths.add(key)
             saved_name = normalize_session_stem(path)
         else:
@@ -90,12 +91,15 @@ def _live_rows(
                 saved_name = normalize_session_stem(Path(sent_name(remote_path)))
 
         # A folded live cluster has one listing but several persisted member
-        # files. Suppress every member mirror from the dormant half of the rail.
+        # files. Suppress each of them from the dormant half of the rail.
         for member_id in groups.get(listing.session_id, {listing.session_id}):
+            here = facts.get(member_id) or {}
+            if here.get("path"):
+                live_paths.add(here.get("key") or session_key(Path(here["path"])))
             member_meta = meta_registry.get(member_id) or {}
             member_path = str(member_meta.get("remote_session_path") or "")
             if member_path:
-                live_paths.add(file_key(member_path))
+                live_paths.add(session_key(member_path))
             member_conversation_id = str(member_meta.get("conversation_id") or "")
             if member_conversation_id:
                 live_conversation_ids.add(member_conversation_id)
@@ -178,6 +182,7 @@ def _dormant_row(
         ),
         "node_id": str(row.get("node_id", "") or "_host"),
         "creatures": [{"name": agent} for agent in agents],
+        "parts": row.get("parts") or [],
         "last_active": str(row.get("last_active", "") or ""),
         "pwd_change_pending": row.get("pwd_change_pending", False),
         "pwd_change_error": row.get("pwd_change_error"),
@@ -186,45 +191,14 @@ def _dormant_row(
     }
 
 
-def _saved_conversation_paths(path: Path, session_dir: Path) -> list[Path]:
-    """Resolve cluster members that share the selected saved conversation."""
-    selected = SessionStore.open_readonly(path)
-    try:
-        conversation_id = str(selected.meta.get("conversation_id") or "")
-        raw_members = selected.meta.get("cluster_members")
-    finally:
-        selected.close(update_status=False)
-
-    paths = [path]
-    if isinstance(raw_members, list):
-        for member in raw_members:
-            sid = member.get("sid") if isinstance(member, dict) else None
-            if not isinstance(sid, str) or not sid:
-                continue
-            candidate = resolve_session_path_in(
-                str(member.get("file") or sid), session_dir=session_dir
-            )
-            if candidate is None:
-                continue
-            candidate_store = SessionStore.open_readonly(candidate)
-            try:
-                candidate_id = str(candidate_store.meta.get("conversation_id") or "")
-            finally:
-                candidate_store.close(update_status=False)
-            if conversation_id and candidate_id == conversation_id:
-                paths.append(candidate)
-
-    unique: dict[str, Path] = {}
-    for candidate in paths:
-        unique.setdefault(file_key(candidate), candidate)
-    return list(unique.values())
-
-
 def _end_saved_conversation(path: Path, session_dir: Path) -> None:
-    """End every host-side member copy, rolling back partial marker writes."""
+    """End every part of the session's team, rolling back partial marker writes."""
+    parts = parts_of(
+        path, lambda name: resolve_session_path(name, session_dir, partial=False)
+    )
     updated: list[tuple[Path, bool, str]] = []
     try:
-        for member_path in _saved_conversation_paths(path, session_dir):
+        for member_path in [part.path for part in parts if part.path]:
             store = SessionStore(member_path)
             try:
                 original_open = bool(store.meta.get("conversation_open"))
@@ -277,7 +251,7 @@ def _open_rows(
     index = get_session_index_default(session_dir)
     reconcile_guarded(session_dir, index, full_rescan=False, running=live_paths)
     folder = file_key(session_dir)
-    dormant_rows: list[dict[str, Any]] = []
+    waiting: list[dict[str, Any]] = []
     kept = kept_names(session_dir, but=live_paths)
     for indexed in index.iter_entries():
         if indexed.get("conversation_open") is not True:
@@ -292,12 +266,15 @@ def _open_rows(
             continue
         if conversation_id in live_conversation_ids:
             continue
-        filename = os.path.normcase(str(indexed.get("filename") or ""))
+        filename = lasting_path(os.path.normcase(str(indexed.get("filename") or "")))
         if live_paths & {
             os.path.join(folder, filename),
             os.path.join(folder, "mirror", filename),
         }:
             continue
+        waiting.append(indexed)
+    dormant_rows: list[dict[str, Any]] = []
+    for indexed in index.as_one(waiting):
         row = _dormant_row(indexed, kept)
         if row["id"] in used_ids:
             continue
@@ -315,7 +292,7 @@ async def end_open_conversation(
     conversation_id: str,
     service: TerrariumService = Depends(get_service),
     session_dir: Path = Depends(resolve_request_session_dir),
-) -> dict[str, str]:
+) -> dict[str, Any]:
     """End a live or dormant conversation without implicitly resuming it."""
     rows = await asyncio.to_thread(
         build_open_session_rows, service, session_dir, await live_facts(service)
@@ -347,22 +324,21 @@ async def end_open_conversation(
         )
     )
 
-    async def _end() -> dict[str, str]:
-        runtime_id = row.get("runtime_id")
-        if runtime_id:
-            await lifecycle.end_session(service, str(runtime_id))
-            return {"status": "ended", "conversation_id": conversation_id}
+    async def _end() -> dict[str, Any]:
+        ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
+        if row.get("runtime_id"):
+            waiting = await lifecycle.end_session(service, str(row["runtime_id"]))
+            return {**ended, "waiting": waiting}
+        # A session of a machine that is away is saved under the id it runs by there.
+        if waiting := lifecycle.end_absent_part(service, saved_name):
+            return {**ended, "waiting": waiting}
 
-        saved_name = str(row.get("saved_name") or "")
         path = resolve_session_path_in(saved_name, session_dir=session_dir)
         if path is None:
             raise HTTPException(status_code=404, detail="saved conversation not found")
         await asyncio.to_thread(_end_saved_conversation, path, session_dir)
-        index = get_session_index_default(session_dir=session_dir)
-        await run_in_persistence_executor(
-            reconcile_guarded, session_dir, index, full_rescan=False
-        )
-        return {"status": "ended", "conversation_id": conversation_id}
+        await run_in_persistence_executor(_look_again, session_dir)
+        return ended
 
     try:
         return await resume_coordinator.run(
@@ -376,17 +352,43 @@ async def end_open_conversation(
         raise
 
 
+def _look_again(session_dir: Path) -> None:
+    """Bring the index up to what the files say now."""
+    index = get_session_index_default(session_dir)
+    reconcile_guarded(session_dir, index, full_rescan=False)
+
+
 def build_open_rows_with_projects(
     service: TerrariumService,
-    session_dir: Path,
+    folders: SessionFolders,
     facts: dict[str, dict[str, Any]],
     user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Open rows, each with ``project`` (``{"id", "name"}`` or ``None``)."""
     with one_look():
-        rows = build_open_session_rows(service, session_dir, facts)
+        rows = build_open_session_rows(service, folders.own, facts)
         view = build_view(
-            get_session_index_default(session_dir),
+            folders.index(),
+            user_id=user_id,
+            live=live_locations(rows),
+            strict=False,
+        )
+        annotate_rows(view, rows)
+    return rows
+
+
+def build_running_rows(
+    service: TerrariumService,
+    folders: SessionFolders,
+    facts: dict[str, dict[str, Any]],
+    user_id: int | None = None,
+) -> list[dict[str, Any]]:
+    """The rows of what runs, with their projects; waits for no look at the files."""
+    with one_look():
+        rows, _paths, _ids = _live_rows(service, facts)
+        rows.sort(key=lambda row: str(row.get("last_active", "")), reverse=True)
+        view = build_view(
+            folders.index(ready=False),
             user_id=user_id,
             live=live_locations(rows),
             strict=False,
@@ -483,13 +485,20 @@ async def _attach_turns(service: TerrariumService, rows: list[dict]) -> None:
 
 
 async def open_session_rows(
-    service: TerrariumService, session_dir: Path, user_id: int | None
+    service: TerrariumService,
+    folders: SessionFolders,
+    user_id: int | None,
+    *,
+    running: bool = False,
 ) -> list[dict]:
-    """The user's conversations that are live or not ended, with their running turns."""
+    """The user's conversations that are live or not ended, with their running turns.
+
+    ``running`` leaves out those that are not live.
+    """
     rows = await run_in_persistence_executor(
-        build_open_rows_with_projects,
+        build_running_rows if running else build_open_rows_with_projects,
         service,
-        session_dir,
+        folders,
         await live_facts(service),
         user_id,
     )
@@ -503,12 +512,17 @@ async def open_session_rows(
     return rows
 
 
-@router.get("/open", dependencies=[Depends(tells_first_list)])
+@router.get("/open")
 async def list_open_sessions(
-    session_dir: Path = Depends(resolve_request_session_dir),
+    folders: SessionFolders = Depends(get_session_folders),
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
+    running: bool = False,
 ):
-    """Return conversations that are live or not explicitly ended by the user."""
+    """Return conversations that are live or not explicitly ended by the user.
+
+    ``running=true`` gives only the live ones, also while the saved ones are still
+    being read after a start.
+    """
     user_id = user.id if user is not None else None
-    return await open_session_rows(service, session_dir, user_id)
+    return await open_session_rows(service, folders, user_id, running=running)

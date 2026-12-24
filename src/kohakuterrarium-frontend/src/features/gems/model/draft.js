@@ -26,6 +26,7 @@ export const emptyDraft = (t, taken) => ({
   name: freeName(taken),
   creature: "",
   model: "",
+  look: "",
   purpose: t("gems.setup.purposeStart"),
   looks_after: [],
   settings: {
@@ -34,6 +35,7 @@ export const emptyDraft = (t, taken) => ({
     own_ideas: "branch",
     steady_minutes: 60,
     app_notices: true,
+    compact_at: 100_000,
     ...QUIET,
   },
 })
@@ -44,6 +46,7 @@ const SETTINGS = [
   "own_ideas",
   "steady_minutes",
   "app_notices",
+  "compact_at",
   "quiet_from",
   "quiet_to",
 ]
@@ -55,6 +58,7 @@ export const draftOf = (gem) => ({
   name: gem.name,
   creature: gem.creature,
   model: gem.model,
+  look: gem.look || "",
   purpose: gem.purpose,
   looks_after: [...gem.looks_after],
   settings: Object.fromEntries(SETTINGS.map((key) => [key, copy(gem.settings[key])])),

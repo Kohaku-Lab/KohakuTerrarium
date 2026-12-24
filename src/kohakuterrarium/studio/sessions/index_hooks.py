@@ -10,7 +10,7 @@ from typing import Any
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndexHook,
-    _get_open_index,
+    open_session_index,
 )
 from kohakuterrarium.utils.logging import get_logger
 
@@ -39,11 +39,30 @@ def attach(sid: str, store: SessionStore, sess_dir: str | Path) -> None:
                 logger.warning(
                     "prior index-hook detach failed", error=str(exc), exc_info=True
                 )
-        index = _get_open_index(Path(sess_dir))
+        index = open_session_index(Path(sess_dir))
         _session_index_hooks[sid] = SessionIndexHook(store, index)
     except Exception as exc:  # noqa: BLE001
         logger.warning(
             "session-index hook attach failed", error=str(exc), exc_info=True
+        )
+
+
+def detach(sid: str) -> None:
+    """Write the last state of a session's row and stop following it (blocking)."""
+    hook = _session_index_hooks.pop(sid, None)
+    if hook is None:
+        return
+    try:
+        try:
+            hook.flush()
+        finally:
+            hook.detach()
+    except Exception as exc:  # noqa: BLE001 - the session itself has ended
+        logger.warning(
+            "Failed to detach session-index hook",
+            session_id=sid,
+            error=str(exc),
+            exc_info=True,
         )
 
 

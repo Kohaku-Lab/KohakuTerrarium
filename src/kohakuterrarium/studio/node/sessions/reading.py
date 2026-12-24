@@ -11,12 +11,14 @@ from typing import Any
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
 from kohakuterrarium.session.errors import SessionViewClosedError
 from kohakuterrarium.session.history.records import history_detail
+from kohakuterrarium.session.machines import TEAM_KEY
 from kohakuterrarium.session.readonly.live import read_beside
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.persistence.history import (
     history_index_from_store,
     history_page_from_store,
 )
+from kohakuterrarium.studio.persistence.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.service.node.registry import node_op
@@ -30,6 +32,16 @@ view_named = deferred("kohakuterrarium.studio.persistence.viewer.views:view_name
 async def session_path(service: Any, *, name: str) -> str:
     """The file a running session writes to."""
     return str(require_open_store(service.engine, name)[1].path)
+
+
+@node_op("sessions.team")
+async def session_team(service: Any, *, name: str) -> dict[str, Any]:
+    """``path``: the file a running session writes to; ``team``: whom it names as its team."""
+    _, store = require_open_store(service.engine, name)
+    return {
+        "path": str(store.path),
+        "team": named_by({TEAM_KEY: await store.run(store.meta.get, TEAM_KEY, None)}),
+    }
 
 
 @node_op("sessions.at_work")
@@ -83,7 +95,9 @@ async def session_messages(service: Any, *, name: str, agent: str | None) -> tup
 async def session_history_index(service: Any, *, name: str) -> dict[str, Any]:
     """Metadata and history targets of a running session."""
     _, store = require_open_store(service.engine, name)
-    return await store.run(history_index_from_store, store, Path(store.path).stem)
+    return await store.run(
+        history_index_from_store, store, normalize_session_stem(Path(store.path))
+    )
 
 
 @node_op("sessions.history_page")
@@ -101,7 +115,7 @@ async def session_history_page(
         history_page_from_store,
         store,
         session_id=graph_id,
-        session_name=Path(store.path).stem,
+        session_name=normalize_session_stem(Path(store.path)),
         target=target,
         live_job_ids=live_job_ids,
         is_processing=_is_processing(members, target),

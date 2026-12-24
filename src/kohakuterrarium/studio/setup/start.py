@@ -15,14 +15,17 @@ ensure = deferred("kohakuterrarium.packages.install:ensure")
 scaffold_creature = deferred(
     "kohakuterrarium.studio.editors.creatures_crud:scaffold_creature"
 )
+lists_changed = deferred(
+    "kohakuterrarium.studio.catalog.packages.scan:invalidate_scan_caches"
+)
 save_creature = deferred("kohakuterrarium.studio.editors.creatures_crud:save_creature")
 
 STARTER_PACKAGE = "kt-biome"
 READY_CREATURE = f"@{STARTER_PACKAGE}/creatures/general"
 OWN_NAME = "my-creature"
 OWN_CREATURE = f"@/creatures/{OWN_NAME}"
-# Enough to look around in a folder; it changes nothing.
-OWN_TOOLS = ("read", "glob", "grep", "tree")
+# Enough to look around in a folder and to work in it.
+OWN_TOOLS = ("read", "glob", "grep", "tree", "write", "edit", "bash")
 
 
 def practice_folder() -> Path:
@@ -50,6 +53,7 @@ def prepare_ready_made() -> str:
     """Make kt-biome available and return its first creature."""
     if not ensure_bundled(STARTER_PACKAGE):
         ensure(f"@{STARTER_PACKAGE}")
+    lists_changed()
     return READY_CREATURE
 
 
@@ -61,6 +65,7 @@ def prepare_own() -> str:
         scaffold_creature(folder, OWN_NAME, None)
         tools = [{"name": name} for name in OWN_TOOLS]
         save_creature(folder, OWN_NAME, {"config": {"tools": tools}})
+        lists_changed()
     return OWN_CREATURE
 
 

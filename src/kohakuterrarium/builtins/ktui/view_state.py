@@ -7,6 +7,8 @@ from typing import Any
 
 from kohakutui.ui import Node
 
+from kohakuterrarium.builtins.ktui.words import say
+
 # keys on a message in full-screen navigation (ctrl+↑ or a click): copy, edit, retry, versions
 USER_ACTIONS = [
     {"key": "c", "label": "copy", "value": "msg:copy"},
@@ -21,6 +23,11 @@ VERSION_ACTIONS = [
     {"key": "[", "label": "older version", "value": "msg:prev"},
     {"key": "]", "label": "newer version", "value": "msg:next"},
 ]
+
+
+def named(actions: list[dict]) -> list[dict]:
+    """``actions`` with their labels in the language of the user."""
+    return [{**action, "label": say(action["label"])} for action in actions]
 
 
 @dataclass
@@ -53,13 +60,15 @@ class Job:
     waiting_for: str = ""
     # that job's id
     holder: str = ""
+    # the ``UserCommand`` it is, when the user runs it and not the creature
+    by_user: Any = None
 
     @property
     def where(self) -> str:
         """Where it runs, or what it waits for."""
         if self.waiting_for:
-            return f"waiting for {self.waiting_for}"
-        return "background" if self.background else "foreground"
+            return say("waiting for {name}", name=self.waiting_for)
+        return say("background" if self.background else "foreground")
 
     def took(self) -> float:
         return (self.ended or time.monotonic()) - self.started

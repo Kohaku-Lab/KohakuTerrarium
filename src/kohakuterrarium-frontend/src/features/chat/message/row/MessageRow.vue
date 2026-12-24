@@ -7,6 +7,9 @@
   <!-- Context cleared banner -->
   <ConversationMessage v-else-if="message.role === 'clear'" :message="message" />
 
+  <!-- What happened to the session's file, or to the session on another machine -->
+  <ConversationMessage v-else-if="message.role === 'file_note'" v-show="!noteSettled" :message="message" :select-branch="(turn, branch) => chat.selectBranch(turn, branch, messageTab)" :answer-again="canRerun && !branchOperationBusy ? answerAgain : null" />
+
   <ConversationMessage v-else-if="message.role === 'compact'" :message="message" :render-text="renderSharedText" />
 
   <!-- Background result delivered -->
@@ -91,9 +94,10 @@
           <textarea ref="editTextareaEl" v-model="editText" class="message-edit-textarea message-edit-inline" :rows="Math.min(16, Math.max(6, editText.split('\n').length))" :disabled="editSaving" :readonly="editTextRestricted" @keydown.meta.enter="confirmEdit" @keydown.ctrl.enter="confirmEdit" @keydown.esc="cancelEdit" />
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="text-warm-400 dark:text-warm-500 mr-auto">{{ t("chat.row.editHint") }}</span>
+          <span v-if="awayAt" class="text-warm-500 mr-auto" data-test="edit-away">{{ t("machine.rerunThen", { machine: awayAt }) }}</span>
+          <span v-else class="text-warm-400 dark:text-warm-500 mr-auto">{{ t("chat.row.editHint") }}</span>
           <button class="px-2.5 py-1 rounded hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="editSaving" @click="cancelEdit">{{ t("common.cancel") }}</button>
-          <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" :aria-label="t('chat.row.saveRerunLabel')" :disabled="editSaving || branchOperationBusy || (!editText.trim() && editAttachments.length === 0 && !editTextRestricted)" @click="confirmEdit">
+          <button class="px-2.5 py-1 rounded bg-sapphire text-white hover:bg-sapphire-shadow disabled:opacity-60" :aria-label="t('chat.row.saveRerunLabel')" :disabled="editSaving || branchOperationBusy || !!awayAt || (!editText.trim() && editAttachments.length === 0 && !editTextRestricted)" @click="confirmEdit">
             {{ editSaving ? t("chat.row.starting") : t("chat.row.saveRerun") }}
           </button>
         </div>
@@ -130,10 +134,10 @@
           <span class="i-carbon-chevron-right text-xs" />
         </button>
       </div>
-      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyMessage')" @click="copyMessage">
-        <span class="i-carbon-copy text-xs" />
+      <button class="msg-action-btn" :title="t(copied ? 'chat.copyDone' : 'chat.copy')" :aria-label="t('chat.copyMessage')" data-test="copy-message" @click="copyMessage">
+        <span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" class="text-xs" />
       </button>
-      <button v-if="historyEditSupported" class="msg-action-btn" :title="t('chat.row.edit')" :aria-label="t('chat.row.editLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
+      <button v-if="canRerun" class="msg-action-btn" :title="t('chat.row.edit')" :aria-label="t('chat.row.editLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="startEdit">
         <span class="i-carbon-edit text-xs" />
       </button>
       <ActionButtons target="message" role="user" :context="actionContext" button-class="msg-action-btn" />
@@ -148,7 +152,8 @@
        in-progress batch doesn't reshuffle ``expandedTools`` state. -->
   <div v-else-if="message.role === 'error' || (message.role === 'assistant' && message.parts)" class="max-w-[90%] group relative">
     <div v-if="message.role === 'error'" class="kt-conversation-banner overflow-hidden chat-cv" :class="message.stopped ? 'is-stopped' : 'is-error'">
-      <div v-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
+      <NoModelRow v-if="noModel !== null" :reason="noModel" />
+      <div v-else-if="!errorHasMore" class="flex items-baseline gap-2 py-2 px-3" data-test="error-row">
         <span v-if="message.stopped" class="i-carbon-stop-outline text-sm shrink-0 self-center" />
         <span v-else class="font-bold text-sm">&#x2717;</span>
         <span class="font-semibold text-xs shrink-0">{{ errorTitle(t, message) }}</span>
@@ -161,7 +166,7 @@
         <span v-if="errorFirstLine" class="text-xs font-mono truncate max-w-[60%]" :class="errorDetailTone">{{ errorFirstLine }}</span>
         <span class="i-carbon-chevron-down opacity-60 transition-transform text-[10px]" :class="{ 'rotate-180': errorExpanded }" />
       </div>
-      <div v-if="errorHasMore && errorExpanded" class="px-3 pb-2 text-xs font-mono whitespace-pre-wrap" :class="errorDetailTone">
+      <div v-if="noModel === null && errorHasMore && errorExpanded" class="px-3 pb-2 text-xs font-mono whitespace-pre-wrap" :class="errorDetailTone">
         {{ errorText }}
       </div>
     </div>
@@ -187,15 +192,15 @@
           <span class="i-carbon-chevron-right text-xs" />
         </button>
       </div>
-      <button class="msg-action-btn" :title="t('chat.copy')" :aria-label="t('chat.copyResponse')" @click="copyAssistantText">
-        <span class="i-carbon-copy text-xs" />
+      <button class="msg-action-btn" :title="t(copied ? 'chat.copyDone' : 'chat.copy')" :aria-label="t('chat.copyResponse')" data-test="copy-response" @click="copyAssistantText">
+        <span :class="copied ? 'i-carbon-checkmark text-aquamarine' : 'i-carbon-copy'" class="text-xs" />
       </button>
       <!-- Regenerate: opens a new branch of this turn. Always visible
            on assistant messages — the previous duplicate "Retry"
            button was identical and only hid the affordance when an
            interrupt left the turn in a non-"last" state. Hidden when
            the tab's creature cannot mutate history (harness creatures). -->
-      <button v-if="historyEditSupported" class="msg-action-btn" :title="t('chat.row.regenerate')" :aria-label="t('chat.row.regenerateLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
+      <button v-if="canRerun" class="msg-action-btn" :title="t('chat.row.regenerate')" :aria-label="t('chat.row.regenerateLabel')" :disabled="branchOperationBusy" :aria-busy="branchOperationBusy" @click="regenerate">
         <span class="i-carbon-renew text-xs" />
       </button>
       <ActionButtons v-if="message.role === 'assistant'" target="message" role="assistant" :context="actionContext" button-class="msg-action-btn" />
@@ -237,7 +242,8 @@
 
   <!-- Widgets (renderer looked up in the widget registry) -->
   <template v-else-if="message.role === 'widget'">
-    <WidgetBlock v-if="!canvasPearl" :widget="widgetView" :host="widgetHost" />
+    <PearlCard v-if="deletedPage" :tab="messageTab" :pearl-id="message.eventId" :title="widgetView.title" />
+    <WidgetBlock v-else-if="!canvasPearl && !hasCards" :widget="widgetView" :host="widgetHost" />
     <PearlCard v-else-if="unrecordedVersion" :tab="messageTab" :pearl-id="canvasPearl.pearl_id" :version-id="unrecordedVersion.version_id" />
   </template>
 
@@ -246,8 +252,11 @@
 
 <script setup>
 import { computed, h, inject, provide, reactive, ref } from "vue"
+import { ElMessage } from "element-plus"
 
-import { errorTitle, stopReason } from "./messageError.js"
+import { errorTitle, noModelReason, stopReason } from "./messageError.js"
+import NoModelRow from "./NoModelRow.vue"
+import { isSettled } from "@/features/chat/message/fileNote.js"
 import AssistantText from "./AssistantText.vue"
 import CommandResultMessage from "@/features/chat/message/CommandResultMessage.vue"
 import ConversationMessage from "./ConversationMessage.js"
@@ -284,10 +293,7 @@ import { readSkillTurn } from "@/features/chat/message/skillTurn"
 
 const { t, locale } = useI18n()
 
-// Host seam: the pieces a host owns (copy platform, UI-event reply transport,
-// markdown origin). Absent =>
-// browser defaults, so the Dashboard leaves it uninstalled and the VS Code
-// webview installs the Host-backed implementations.
+// What the page around the row brings: copying, replies to UI events, the address links belong to.
 const hostActions = useMessageActions()
 const writeClipboard = hostActions?.writeClipboard || copyText
 const markdownOrigin = hostActions?.markdownOrigin ?? null
@@ -333,6 +339,7 @@ const bgResultGroups = computed(() => {
 })
 const errorExpanded = ref(false)
 
+const noModel = computed(() => noModelReason(props.message.content))
 const errorText = computed(() => (props.message.role === "error" ? (stopReason(t, props.message) || contentToText(props.message.content)).trim() : ""))
 // The row itself shows a short one-line error whole; only a longer one opens.
 const errorDetailTone = computed(() => (props.message.stopped ? "text-amber-shadow dark:text-amber" : "text-coral-shadow dark:text-coral-light/80"))
@@ -376,14 +383,10 @@ function renderSharedAssistantPart(part) {
 }
 
 function renderSharedUIEvent(message, reply) {
-  return h(UIEventBlock, { message, onReply: reply })
+  return h(UIEventBlock, { message, awayAt: awayAt.value, onReply: reply })
 }
 
 function renderSharedContentPart(part) {
-  // Media resolution is a host seam: the shared leaves consume the injected
-  // resolver (browser direct URL or Host-spooled webview URI). The Dashboard
-  // layers its own media routing through the resolver seam; the VS Code
-  // webview's ConversationMessage renders them without this hook.
   if (part.type === "image_url") {
     return h(MediaImage, {
       src: part.image_url?.url,
@@ -409,18 +412,21 @@ provide("messageTab", messageTab)
 // whose backend can edit its conversation history; read-only branch
 // navigation below stays visible either way.
 const historyEditSupported = computed(() => chat.historyEditSupported?.(messageTab.value) ?? true)
+// The machine that the creature of this conversation is on, while that is away: nothing reruns or is answered then.
+const awayAt = computed(() => chat.machineAwayAt?.(messageTab.value) || "")
+const canRerun = computed(() => historyEditSupported.value && !awayAt.value)
+const noteSettled = computed(() => isSettled(chat.messagesByTab[messageTab.value], props.messageIdx))
+const answerAgain = (turnIndex) => chat.regenerateLastResponse({ turnIndex, tabId: messageTab.value })
 const uiAddress = computed(() => ({ tab: messageTab.value, turn: props.message.turnIndex, branch: props.message.branchId }))
 
-// Phase B UI event reply: route through the host seam so the VS Code webview
-// keeps its accepted-reply transport (never a raw store bypass) while the
-// Dashboard keeps ``chat.submitUIReply``.
+// The answer to a UI event goes through the page around the row, else through the chat store.
 function onUIEventReply({ actionId, values }) {
   if (!props.message?.eventId) return
   if (hostActions?.submitReply) {
     hostActions.submitReply(props.message, actionId, values || {})
     return
   }
-  chat.submitUIReply(messageTab.value, props.message.eventId, actionId, values || {})
+  if (!chat.submitUIReply(messageTab.value, props.message.eventId, actionId, values || {})) ElMessage.error(t("touch.ask.notSent"))
 }
 
 // Widget transport: a renderer's messages and state go to the creature that
@@ -434,6 +440,10 @@ const canvasPearl = computed(() => {
   return pearlHost.store.find(pearlHost.creatureOf(messageTab.value), props.message.eventId)
 })
 const unrecordedVersion = computed(() => canvasPearl.value?.versions.filter((version) => !version.recorded).pop() || null)
+// A page the user deleted has nothing to run: its cards say so, or one in its place.
+const isDeletedPage = computed(() => !!pearlHost && props.message.role === "widget" && pearlHost.store.isDeleted(pearlHost.creatureOf(messageTab.value), props.message.eventId))
+const hasCards = computed(() => isDeletedPage.value && widgetView.value.surface === "canvas" && (chat.messagesByTab?.[messageTab.value] || []).some((one) => one.role === "pearl" && one.pearlId === props.message.eventId))
+const deletedPage = computed(() => isDeletedPage.value && !hasCards.value)
 const widgetHost = makeWidgetHost({
   store: chat,
   tab: () => messageTab.value,
@@ -493,7 +503,7 @@ const senderGem = computed(() => _gemForSender(props.message.sender))
 const clock = computed(() => clockOf(props.message, locale.value))
 
 // ── Message actions (copy / edit / regenerate / branch navigators) ──
-const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copyMessage, copyAssistantText, wholeAnswer, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
+const { editing, editText, editAttachments, editTextRestricted, editTextareaEl, editImageInputEl, editFileInputEl, editSaving, editError, branchOperationBusy, branchOperationError, branchOperationPhase, ownsBranchOperation, copied, copyMessage, copyAssistantText, wholeAnswer, startEdit, cancelEdit, onEditFileChange, removeEditAttachment, confirmEdit, regenerate, hasUserGroups, hasPrevUserGroup, hasNextUserGroup, goToPrevUserGroup, goToNextUserGroup, hasAssistantBranches, hasPrevAssistantBranch, hasNextAssistantBranch, goToPrevAssistantBranch, goToNextAssistantBranch } = useMessageRowActions({ props, chat, messageTab, writeClipboard, t })
 
 // On a touch screen a tap on one's own message shows its buttons, another hides them.
 const actionsAsked = ref(false)

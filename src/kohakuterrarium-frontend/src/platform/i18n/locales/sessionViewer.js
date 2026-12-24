@@ -29,6 +29,7 @@ export default {
     "sessionViewer.tree.parent": "Parent",
     "sessionViewer.tree.child": "Child fork",
     "sessionViewer.tree.attached": "Attached creature",
+    "sessionViewer.tree.merged": "Joined with this one",
     "sessionViewer.tree.atTurn": "at turn {n}",
     "sessionViewer.tree.standalone": "Standalone session — no forks or attached creatures.",
 
@@ -143,6 +144,12 @@ export default {
     "sessionViewer.find.search": "Search",
     "sessionViewer.find.allAgents": "All creatures",
     "sessionViewer.find.empty": "No matches.",
+    "sessionViewer.find.readingFound":
+      "{percent}% of this long session searched so far. More may follow.",
+    "sessionViewer.find.readingNone":
+      "Nothing found yet. {percent}% of this long session searched so far, the rest is still being read.",
+    "sessionViewer.find.readingMeaning":
+      "All of it is searched by words. By meaning: {percent}% so far.",
     "sessionViewer.find.hint": "Type a query and hit Enter to search this session.",
     "sessionViewer.find.failed": "Search failed",
     "sessionViewer.find.foundN": ({ n }) => `${n} match${n === 1 ? "" : "es"}`,
@@ -157,6 +164,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "Build embeddings",
 
     "sessionViewer.diff.pickOther": "Compare with",
+    "sessionViewer.diff.run": "Compare",
     "sessionViewer.diff.agent": "Creature",
     "sessionViewer.diff.empty": "Pick another session to see what changed.",
     "sessionViewer.diff.identical": "Identical conversation messages.",
@@ -202,6 +210,7 @@ export default {
     "sessionViewer.tree.parent": "來源",
     "sessionViewer.tree.child": "分支",
     "sessionViewer.tree.attached": "附屬生物",
+    "sessionViewer.tree.merged": "已併入這裡",
     "sessionViewer.tree.atTurn": "在第 {n} 輪",
     "sessionViewer.tree.standalone": "獨立的工作階段，沒有分支，也沒有附屬生物。",
 
@@ -313,6 +322,11 @@ export default {
     "sessionViewer.find.search": "搜尋",
     "sessionViewer.find.allAgents": "所有生物",
     "sessionViewer.find.empty": "沒有符合的結果。",
+    "sessionViewer.find.readingFound":
+      "這個工作階段很長，目前搜尋了 {percent}%，可能還有更多結果。",
+    "sessionViewer.find.readingNone":
+      "目前還沒找到。這個工作階段很長，已搜尋 {percent}%，其餘仍在讀取。",
+    "sessionViewer.find.readingMeaning": "已用文字搜尋全部內容。依語意搜尋：目前 {percent}%。",
     "sessionViewer.find.hint": "輸入文字後按 Enter，即可搜尋這個工作階段。",
     "sessionViewer.find.failed": "搜尋失敗",
     "sessionViewer.find.foundN": "{n} 筆結果",
@@ -326,6 +340,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "建立嵌入向量",
 
     "sessionViewer.diff.pickOther": "比較對象",
+    "sessionViewer.diff.run": "比較",
     "sessionViewer.diff.agent": "生物",
     "sessionViewer.diff.empty": "選另一個工作階段，看看有什麼不同。",
     "sessionViewer.diff.identical": "對話訊息完全相同。",
@@ -371,6 +386,7 @@ export default {
     "sessionViewer.tree.parent": "来源",
     "sessionViewer.tree.child": "分支",
     "sessionViewer.tree.attached": "附属生物",
+    "sessionViewer.tree.merged": "已并入这里",
     "sessionViewer.tree.atTurn": "在第 {n} 轮",
     "sessionViewer.tree.standalone": "独立的会话，没有分支，也没有附属生物。",
 
@@ -482,6 +498,10 @@ export default {
     "sessionViewer.find.search": "搜索",
     "sessionViewer.find.allAgents": "所有生物",
     "sessionViewer.find.empty": "没有匹配的结果。",
+    "sessionViewer.find.readingFound": "这个会话很长，目前搜索了 {percent}%，可能还有更多结果。",
+    "sessionViewer.find.readingNone":
+      "目前还没找到。这个会话很长，已搜索 {percent}%，其余仍在读取。",
+    "sessionViewer.find.readingMeaning": "已按文字搜索全部内容。按语义搜索：目前 {percent}%。",
     "sessionViewer.find.hint": "输入文字后按 Enter，即可搜索这个会话。",
     "sessionViewer.find.failed": "搜索失败",
     "sessionViewer.find.foundN": "{n} 条结果",
@@ -495,6 +515,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "构建嵌入向量",
 
     "sessionViewer.diff.pickOther": "对比对象",
+    "sessionViewer.diff.run": "对比",
     "sessionViewer.diff.agent": "生物",
     "sessionViewer.diff.empty": "选择另一个会话，看看有什么不同。",
     "sessionViewer.diff.identical": "对话消息完全相同。",
@@ -540,6 +561,7 @@ export default {
     "sessionViewer.tree.parent": "分岐元",
     "sessionViewer.tree.child": "分岐",
     "sessionViewer.tree.attached": "付属クリーチャー",
+    "sessionViewer.tree.merged": "ここに統合",
     "sessionViewer.tree.atTurn": "ターン {n}",
     "sessionViewer.tree.standalone": "単独のセッションです。分岐も付属クリーチャーもありません。",
 
@@ -654,6 +676,12 @@ export default {
     "sessionViewer.find.search": "検索",
     "sessionViewer.find.allAgents": "すべてのクリーチャー",
     "sessionViewer.find.empty": "一致するものはありません。",
+    "sessionViewer.find.readingFound":
+      "長いセッションのため、検索できたのは {percent}% です。結果が増えることがあります。",
+    "sessionViewer.find.readingNone":
+      "まだ見つかりません。長いセッションのため、検索できたのは {percent}% で、残りを読み込んでいます。",
+    "sessionViewer.find.readingMeaning":
+      "文字での検索はすべて終わりました。意味での検索は {percent}% です。",
     "sessionViewer.find.hint": "検索語を入力して Enter を押すと、このセッションを検索します。",
     "sessionViewer.find.failed": "検索に失敗しました",
     "sessionViewer.find.foundN": "{n} 件一致",
@@ -668,6 +696,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
 
     "sessionViewer.diff.pickOther": "比較対象",
+    "sessionViewer.diff.run": "比較",
     "sessionViewer.diff.agent": "クリーチャー",
     "sessionViewer.diff.empty": "別のセッションを選ぶと、違いが表示されます。",
     "sessionViewer.diff.identical": "会話のメッセージは同じです。",
@@ -713,6 +742,7 @@ export default {
     "sessionViewer.tree.parent": "원본",
     "sessionViewer.tree.child": "분기",
     "sessionViewer.tree.attached": "딸린 크리처",
+    "sessionViewer.tree.merged": "여기에 합쳐짐",
     "sessionViewer.tree.atTurn": "턴 {n}에서",
     "sessionViewer.tree.standalone": "독립된 세션입니다. 분기도 딸린 크리처도 없습니다.",
 
@@ -827,6 +857,12 @@ export default {
     "sessionViewer.find.search": "검색",
     "sessionViewer.find.allAgents": "모든 크리처",
     "sessionViewer.find.empty": "일치하는 결과가 없습니다.",
+    "sessionViewer.find.readingFound":
+      "긴 세션이라 지금까지 {percent}%를 검색했습니다. 결과가 더 나올 수 있습니다.",
+    "sessionViewer.find.readingNone":
+      "아직 찾지 못했습니다. 긴 세션이라 지금까지 {percent}%를 검색했고 나머지를 읽고 있습니다.",
+    "sessionViewer.find.readingMeaning":
+      "단어 검색은 모두 끝났습니다. 의미 검색은 지금까지 {percent}%입니다.",
     "sessionViewer.find.hint": "검색어를 입력하고 Enter를 누르면 이 세션을 검색합니다.",
     "sessionViewer.find.failed": "검색 실패",
     "sessionViewer.find.foundN": "{n}건 일치",
@@ -841,6 +877,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "임베딩 빌드",
 
     "sessionViewer.diff.pickOther": "비교 대상",
+    "sessionViewer.diff.run": "비교",
     "sessionViewer.diff.agent": "크리처",
     "sessionViewer.diff.empty": "다른 세션을 선택하면 달라진 점을 볼 수 있습니다.",
     "sessionViewer.diff.identical": "대화 메시지가 같습니다.",
@@ -886,6 +923,7 @@ export default {
     "sessionViewer.tree.parent": "Ursprung",
     "sessionViewer.tree.child": "Abzweigung",
     "sessionViewer.tree.attached": "Angehängte Kreatur",
+    "sessionViewer.tree.merged": "Hiermit vereint",
     "sessionViewer.tree.atTurn": "bei Runde {n}",
     "sessionViewer.tree.standalone":
       "Eigenständige Sitzung ohne Abzweigungen und angehängte Kreaturen.",
@@ -1003,6 +1041,12 @@ export default {
     "sessionViewer.find.search": "Suchen",
     "sessionViewer.find.allAgents": "Alle Kreaturen",
     "sessionViewer.find.empty": "Keine Treffer.",
+    "sessionViewer.find.readingFound":
+      "Von dieser langen Sitzung sind bisher {percent} % durchsucht. Es können noch Treffer dazukommen.",
+    "sessionViewer.find.readingNone":
+      "Noch nichts gefunden. Von dieser langen Sitzung sind bisher {percent} % durchsucht, der Rest wird noch gelesen.",
+    "sessionViewer.find.readingMeaning":
+      "Nach Wörtern ist alles durchsucht. Nach Bedeutung bisher {percent} %.",
     "sessionViewer.find.hint":
       "Suchbegriff eingeben und Enter drücken, um diese Sitzung zu durchsuchen.",
     "sessionViewer.find.failed": "Suche fehlgeschlagen",
@@ -1018,6 +1062,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
 
     "sessionViewer.diff.pickOther": "Vergleichen mit",
+    "sessionViewer.diff.run": "Vergleichen",
     "sessionViewer.diff.agent": "Kreatur",
     "sessionViewer.diff.empty": "Wähle eine andere Sitzung, um die Unterschiede zu sehen.",
     "sessionViewer.diff.identical": "Die Nachrichten sind gleich.",

@@ -20,7 +20,6 @@ from kohakuterrarium.studio.manage.targets import (
     session_name,
     session_path,
 )
-from kohakuterrarium.studio.manage.watch.clock import Clock
 from kohakuterrarium.studio.manage.watch.watcher import Watcher
 from kohakuterrarium.studio.sessions.registry import session_pwd
 from kohakuterrarium.studio.symbionts.approvals import decide
@@ -31,6 +30,7 @@ from kohakuterrarium.studio.symbionts.tools import tools
 from kohakuterrarium.terrarium.guest.requests import WAIT_AT_MOST
 from kohakuterrarium.terrarium.guest.seat import LEAVES_AFTER as AWAY_AFTER
 from kohakuterrarium.terrarium.guest.talk import answer_text
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -325,7 +325,7 @@ class LivingSymbiont:
         session_id = find_running(self._service, name)
         path = session_path(self._service, session_id) if session_id else ""
         if not path:
-            path = str(await saved_file(self._reach.session_dir, name) or "")
+            path = str(await saved_file(self._reach, name) or "")
         if not path:
             raise NotFoundError(f"No session is called {name!r}.")
         if on:

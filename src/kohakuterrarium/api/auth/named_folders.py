@@ -16,8 +16,17 @@ def open_folders(paths: HostPaths, user: User) -> list[dict[str, str]]:
     ]
 
 
+class FolderRefused(ValueError):
+    """A named folder that an account cannot be given, with a ``code`` for the page."""
+
+    def __init__(self, code: str, folder: str, message: str) -> None:
+        super().__init__(f"{message}: {folder}")
+        self.code = code
+        self.folder = folder
+
+
 def checked_folders(entries: list[str]) -> list[str]:
-    """``entries`` without blanks and repeats; ``ValueError`` for a wrong one.
+    """``entries`` without blanks and repeats; ``FolderRefused`` for a wrong one.
 
     Only folders of this server can be looked at. The machine that has another one
     judges it when it is used.
@@ -30,12 +39,14 @@ def checked_folders(entries: list[str]) -> list[str]:
         try:
             folder = coerce_fs_path(path)
         except (OSError, RuntimeError, ValueError) as exc:
-            raise ValueError(f"Not a folder: {entry}") from exc
+            raise FolderRefused("folder_missing", entry, "Not a folder") from exc
         if not folder.is_absolute() or not folder.is_dir():
-            raise ValueError(f"Not a folder on this server: {entry}")
+            raise FolderRefused("folder_missing", entry, "Not a folder on this server")
         if folder.resolve() not in HostPaths(limited=True, named=[path]).folders():
-            raise ValueError(f"This folder holds KohakuTerrarium's data: {entry}")
+            raise FolderRefused(
+                "folder_closed", entry, "This folder holds KohakuTerrarium's data"
+            )
     return kept
 
 
-__all__ = ["checked_folders", "open_folders"]
+__all__ = ["FolderRefused", "checked_folders", "open_folders"]

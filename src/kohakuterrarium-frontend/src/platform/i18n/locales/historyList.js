@@ -1,4 +1,4 @@
-/** Texts of the History list on the touch screens. */
+/** Texts of the History list, most of them for the touch screens. */
 export default {
   en: {
     "history.today": "Today",
@@ -15,6 +15,9 @@ export default {
     "history.interrupted": "Interrupted",
     "history.actionsOf": "More about {name}",
     "history.unanswered": "Not answered",
+    "history.failed": "ended with an error",
+    "history.readingAfterUpdate": "Reading your sessions once after the update: {done} of {total}",
+    "history.readingFiles": "Reading your sessions: {done} of {total}",
   },
   "zh-TW": {
     "history.today": "今天",
@@ -31,6 +34,9 @@ export default {
     "history.interrupted": "已中斷",
     "history.actionsOf": "{name} 的更多操作",
     "history.unanswered": "沒有回答",
+    "history.failed": "以錯誤結束",
+    "history.readingAfterUpdate": "更新後讀取一次你的工作階段：{done} / {total}",
+    "history.readingFiles": "正在讀取你的工作階段：{done} / {total}",
   },
   "zh-CN": {
     "history.today": "今天",
@@ -47,6 +53,9 @@ export default {
     "history.interrupted": "已中断",
     "history.actionsOf": "{name} 的更多操作",
     "history.unanswered": "没有回答",
+    "history.failed": "以错误结束",
+    "history.readingAfterUpdate": "更新后读取一次你的会话：{done} / {total}",
+    "history.readingFiles": "正在读取你的会话：{done} / {total}",
   },
   ja: {
     "history.today": "今日",
@@ -63,6 +72,10 @@ export default {
     "history.interrupted": "中断",
     "history.actionsOf": "{name} のその他の操作",
     "history.unanswered": "未回答",
+    "history.failed": "エラーで終了",
+    "history.readingAfterUpdate":
+      "更新後に一度だけセッションを読み込んでいます：{total} 件中 {done} 件",
+    "history.readingFiles": "セッションを読み込んでいます：{total} 件中 {done} 件",
   },
   ko: {
     "history.today": "오늘",
@@ -79,6 +92,9 @@ export default {
     "history.interrupted": "중단됨",
     "history.actionsOf": "{name} 더 보기",
     "history.unanswered": "답변하지 않음",
+    "history.failed": "오류로 끝남",
+    "history.readingAfterUpdate": "업데이트 후 한 번 세션을 읽는 중: {total}개 중 {done}개",
+    "history.readingFiles": "세션을 읽는 중: {total}개 중 {done}개",
   },
   de: {
     "history.today": "Heute",
@@ -95,5 +111,9 @@ export default {
     "history.interrupted": "Unterbrochen",
     "history.actionsOf": "Mehr zu {name}",
     "history.unanswered": "Nicht beantwortet",
+    "history.failed": "mit einem Fehler beendet",
+    "history.readingAfterUpdate":
+      "Deine Sitzungen werden nach dem Update einmal gelesen: {done} von {total}",
+    "history.readingFiles": "Deine Sitzungen werden gelesen: {done} von {total}",
   },
 }

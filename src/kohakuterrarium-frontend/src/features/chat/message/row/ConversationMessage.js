@@ -7,6 +7,7 @@ import { triggerRenderers } from "@/ext/kinds/renderers.js"
 import { RESTARTED } from "@/features/chat/store/inbound/inboundMessage"
 import { widgetHidden } from "@/ext/kinds/widgets.js"
 import { skippedReason, writerWords } from "@/features/chat/message/compaction"
+import { fileNoteText, otherBranch } from "@/features/chat/message/fileNote.js"
 import { deliverySummary } from "@/features/chat/message/backgroundResult.js"
 
 import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
@@ -49,17 +50,37 @@ export default defineComponent({
     renderTool: { type: Function, default: null },
     renderUiEvent: { type: Function, default: null },
     renderContentPart: { type: Function, default: null },
+    selectBranch: { type: Function, default: null },
+    // Has the question of a ``file_note`` answered again; the button is shown with it.
+    answerAgain: { type: Function, default: null },
     bare: { type: Boolean, default: false },
   },
   emits: ["reply", "widget-message", "widget-state"],
   setup(props, { emit }) {
     const t = useSharedT()
     const compactExpanded = ref(false)
+    const branchButton = (message) => {
+      const other = props.selectBranch && otherBranch(message)
+      if (!other) return null
+      const onClick = () => props.selectBranch(message.note.turn, other.branch)
+      const key = other.away ? "chat.fileNote.show" : "chat.fileNote.back"
+      const label = t(key, { count: message.note.messages })
+      return h("button", { type: "button", class: "kt-conversation-file-note__go", onClick }, label)
+    }
+    const againButton = (message) =>
+      message.note.kind === "answering" && props.answerAgain
+        ? h(
+            "button",
+            {
+              type: "button",
+              class: "kt-conversation-file-note__go",
+              onClick: () => props.answerAgain(message.note.turn),
+            },
+            t("chat.fileNote.answerAgain"),
+          )
+        : null
     const expandedReasoning = reactive(new Set())
-    // Per-message tool/batch disclosure. The Dashboard injects its own
-    // ``renderContentPart`` and keeps its ``expandedTools`` map; this state is
-    // the default for any host that renders the shared leaves directly (the
-    // VS Code webview), so the two hosts share one production tool surface.
+    // Which tools of the message are open, where the caller keeps no such list itself.
     const expandedTools = reactive({})
     const compactContentId = `kt-compact-summary-${++compactSummaryId}`
     const assistantParts = computed(() => {
@@ -151,12 +172,7 @@ export default defineComponent({
                     "reasoning-summary-row inline-flex items-center gap-2 min-w-0 align-middle",
                 },
                 [
-                  h("span", [
-                    t("chat.row.thinking"),
-                    part.source
-                      ? h("span", { class: "reasoning-source" }, ` · ${part.source}`)
-                      : null,
-                  ]),
+                  h("span", t("chat.row.thinking")),
                   h(
                     "span",
                     {
@@ -278,6 +294,18 @@ export default defineComponent({
             "span",
             `${t("chat.row.cleared")}${message.messagesCleared ? ` — ${t("chat.row.messagesCleared", { count: message.messagesCleared })}` : ""}`,
           ),
+        ])
+      } else if (role === "file_note") {
+        content = h("div", { class: "kt-conversation-file-note" }, [
+          h("div", [
+            fileNoteText(t, message.note),
+            " ",
+            branchButton(message),
+            againButton(message),
+          ]),
+          message.note.file
+            ? h("div", [`${t("chat.fileNote.file")} `, h("code", message.note.file)])
+            : null,
         ])
       } else if (role === "compact") {
         const hasSummary = Boolean(message.summary)

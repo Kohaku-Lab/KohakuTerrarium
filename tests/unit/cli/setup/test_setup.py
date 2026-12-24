@@ -8,9 +8,12 @@ import pytest
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.setup import command, prompts
 from kohakuterrarium.cli.setup.prompts import Left
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.errors import PackageError
 from kohakuterrarium.llm.profiles import backends, login_consent
 from kohakuterrarium.llm.profiles.api_keys import stored_key
 from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.packages.resolve import resolve_package_path
 from kohakuterrarium.studio.setup import approvals, start, state
 from kohakuterrarium.studio.setup.detect import local_servers, logins
 from kohakuterrarium.studio.setup.flow import SetupFlow
@@ -77,20 +80,29 @@ def _setup(*flags: str) -> int:
     return command.setup_cli(args)
 
 
+def _numbers(printed: str, title: str) -> list[str]:
+    rows = [row for row in printed.splitlines() if row.endswith(title)]
+    return [row.strip().split(".")[0] for row in rows]
+
+
 def _number(capsys, title: str) -> str:
     """The number setup prints before ``title``."""
-    printed = capsys.readouterr().out
-    line = next(row for row in printed.splitlines() if row.endswith(title))
-    return line.strip().split(".")[0]
+    return _numbers(capsys.readouterr().out, title)[0]
 
 
 def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     server, answers, opened, capsys, tmp_path, monkeypatch
 ):
+    """The ready-made creatures cannot be fetched either, and an own one is taken."""
+
+    def ensure(spec):
+        raise PackageError("no network")
+
+    monkeypatch.setattr(start, "ensure", ensure)
     monkeypatch.chdir(tmp_path)
     assert _setup() == 1
     choice = _number(capsys, "Paste an API key")
-    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", "2", ""]
+    answers += [choice, "sk-proj-wrong-0123456789", "1", KEY, "2", "1", "2", ""]
     assert _setup() == 0
     printed = capsys.readouterr().out
     assert "OpenAI does not accept this key" in printed
@@ -100,8 +112,22 @@ def test_a_wrong_key_is_corrected_in_place_and_the_first_session_opens(
     assert get_default_model() == "openai/gpt-5.6-sol"
     assert "Do creatures ask before they change something?" in printed
     assert not approvals.asks() and approvals.answered()
+    assert "kt-biome could not be installed" in printed and "no network" in printed
     assert opened == [(start.OWN_CREATURE, tmp_path)]
     assert answers == []
+
+
+def test_how_to_begin_is_not_asked_of_who_has_chosen_already(
+    server, answers, opened, capsys, tmp_path, monkeypatch
+):
+    monkeypatch.chdir(tmp_path)
+    state.update(begun=True, start="own")
+    assert _setup() == 1
+    answers += [_number(capsys, "Paste an API key"), KEY, "1", ""]
+    assert _setup() == 0
+    assert opened == [(start.OWN_CREATURE, tmp_path)] and answers == []
+    config = load_agent_config(resolve_package_path(start.OWN_CREATURE))
+    assert {"read", "write", "edit", "bash"} <= {tool.name for tool in config.tools}
 
 
 @pytest.mark.parametrize("typed", ["nas:8000", "x.example/v1"])
@@ -139,6 +165,29 @@ def test_leaving_saves_nothing_and_says_how_to_continue(
     assert _setup() == 1
     assert "Continue with: kt setup" in capsys.readouterr().out
     assert get_default_model() == "" and opened == []
+
+
+def test_later_can_be_chosen_wherever_setup_asks_how_to_go_on(
+    server, answers, opened, capsys, tmp_path, monkeypatch
+):
+    """Before a model is connected and after it: what is connected stays."""
+    monkeypatch.chdir(tmp_path)
+    assert _setup() == 1
+    printed = capsys.readouterr().out
+    later = _numbers(printed, "Not now")
+    key = _numbers(printed, "Paste an API key")
+    answers += later
+    assert _setup() == 1
+    assert "Continue with: kt setup" in capsys.readouterr().out
+    assert get_default_model() == ""
+
+    answers += [*key, KEY, "1"]
+    assert _setup() == 0
+    printed = capsys.readouterr().out
+    later = _numbers(printed, "Not now")
+    answers += ["y", *key, KEY, later[-1]]
+    assert _setup() == 0
+    assert get_default_model() == "openai/gpt-5.6-sol" and opened == []
 
 
 def test_a_borrowed_login_is_read_when_it_is_picked(server, answers, capsys):

@@ -38,7 +38,7 @@
         <span class="text-xs text-warm-500">{{ error }}</span>
         <button type="button" :class="GHOST" @click="fetchSessions(true)"><span class="i-carbon-renew" />{{ t("common.retry") }}</button>
       </div>
-      <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center text-sm text-warm-500">{{ t("sessions.loading") }}</div>
+      <div v-else-if="loading && !rows.length" class="kt-v2-card p-8 text-center text-sm text-warm-500 tabular-nums" data-test="history-loading">{{ line }}</div>
       <div v-else-if="!rows.length" class="kt-v2-card p-8 text-center flex flex-col gap-1" data-test="history-empty">
         <span class="text-sm text-warm-600 dark:text-warm-300">{{ filtered ? t("sessions.noMatch", { query: search }) : project ? t("lab.history.projectEmpty") : t("sessions.noSaved") }}</span>
         <span v-if="!filtered && !project" class="text-xs text-warm-500">{{ t("sessions.noSavedHint") }}</span>
@@ -58,35 +58,39 @@
             <div class="min-w-0">
               <div class="history-head flex items-center gap-x-2 gap-y-0.5 min-w-0">
                 <span class="history-label text-[13px] font-medium text-warm-800 dark:text-warm-100" :title="r.label" data-test="history-label">{{ r.label }}</span>
-                <span v-if="r.status" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"><span class="w-1.5 h-1.5 rounded-full bg-current" />{{ t(`lab.history.status.${r.status}`) }}</span>
-                <span v-if="r.gemId" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gem</span>
+                <span v-if="r.status" class="shrink-0 text-[10px] px-1.5 rounded flex items-center gap-1" :class="STATUS_CHIP[r.status]" :title="r.status === 'running' ? '' : t(`lab.history.status.${r.status}Hint`)" :data-test="`history-status-${r.status}`"
+                  ><span class="shrink-0 w-1.5 h-1.5 rounded-full bg-current" /><span class="truncate max-w-40">{{ r.status === "away" && awayOn(r) ? t("lab.history.status.awayOn", { machine: awayOn(r) }) : t(`lab.history.status.${r.status}`) }}</span></span
+                >
+                <span v-if="r.status === 'running' && awayOn(r)" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded" :class="STATUS_CHIP.away" :title="awayOn(r)" data-test="history-part-away">{{ t("lab.history.status.awayOn", { machine: awayOn(r) }) }}</span>
+                <span v-if="r.gemId" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" data-test="history-gem">Gems</span>
                 <span v-if="r.startedBy" class="shrink-0 max-w-40 truncate text-[10px] px-1.5 rounded bg-taaffeite/10 text-taaffeite-shadow dark:text-taaffeite-light" data-test="history-started-by">{{ t("symbionts.startedBy", { name: r.startedBy }) }}</span>
-                <span v-if="r.labelFrom !== 'recipe' && r.recipe" class="history-recipe kt-v2-edge max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.recipe">{{ r.recipe }}</span>
+                <span v-if="r.chip" class="history-recipe kt-v2-edge max-w-40 truncate text-[10px] px-1.5 rounded border font-mono text-warm-500" :title="r.chip" data-test="history-chip">{{ r.chip }}</span>
                 <KeptFromChip v-if="r.keptFrom" :machine="r.keptFrom" />
                 <span v-else-if="r.forkedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-iolite/10 text-iolite dark:text-iolite-light" :title="r.forkedFrom">{{ t("lab.history.fork") }}</span>
                 <span v-if="r.forks" class="shrink-0 text-[10px] px-1.5 rounded bg-aquamarine/10 text-aquamarine-shadow dark:text-aquamarine-light">{{ t("lab.history.forks", { n: r.forks }) }}</span>
-                <span v-if="r.migratedFrom" class="shrink-0 text-[10px] px-1.5 rounded bg-amber/10 text-amber-shadow dark:text-amber-light">{{ t("lab.history.migrated", { v: r.migratedFrom }) }}</span>
               </div>
-              <div v-if="r.line" class="text-[12px] text-warm-600 dark:text-warm-300 truncate" :title="r.line" data-test="history-line">
-                {{ r.line }}<span v-if="r.line === r.summary && r.summaryFrom" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${r.summaryFrom}`) }}</span>
+              <div v-if="r.line || r.failed" class="text-[12px] text-warm-600 dark:text-warm-300 truncate" :title="r.line" data-test="history-line">
+                {{ r.line }}<span v-if="r.line === r.summary && r.summaryFrom" class="text-[11px] text-warm-400"> · {{ t(`lab.history.summary.${r.summaryFrom}`) }}</span
+                ><span v-if="r.failed" class="text-coral" data-test="history-failed">{{ r.line ? " · " : "" }}{{ t("history.failed") }}</span>
               </div>
               <div class="flex items-center gap-1.5 min-w-0 text-[11px] text-warm-500">
-                <span v-if="r.config" class="font-mono shrink-0">{{ r.config }}</span>
-                <span v-if="r.agents" class="shrink-0">{{ r.config ? "· " : "" }}{{ t("sessions.agentCount", { count: r.agents }) }}</span>
-                <span v-if="r.turns" class="shrink-0">{{ r.config || r.agents ? "· " : "" }}{{ t("lab.history.turns", { n: r.turns }) }}</span>
+                <span v-for="(fact, i) in factsOf(r)" :key="fact.id" class="shrink-0" :data-test="`history-${fact.id}`"
+                  >{{ i ? "· " : "" }}<span :class="fact.id === 'config' ? 'font-mono' : ''">{{ fact.text }}</span></span
+                >
                 <button v-if="r.projectName" type="button" class="kt-tap-around kt-v2-edge min-w-0 max-w-48 flex items-center gap-1 px-1.5 rounded border hover:border-iolite/50 hover:text-iolite" :title="r.pwd || r.projectName" data-test="history-project-chip" @click="project = r.projectId">
                   <span class="i-carbon-folder shrink-0" /><span class="truncate">{{ r.projectName }}</span>
                 </button>
-                <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ r.config || r.agents || r.turns ? "· " : "" }}{{ r.pwdName }}</span>
+                <span v-else-if="r.pwdName" class="font-mono truncate" :title="r.pwd">{{ factsOf(r).length ? "· " : "" }}{{ r.pwdName }}</span>
               </div>
               <p v-if="takeoverOf(r)" class="m-0 mt-1 text-xs text-warm-500" data-test="history-takeover">{{ takeoverOf(r) }}</p>
+              <p v-if="resuming === r.key && resumeNote(t, r.key)" class="m-0 mt-1 text-xs text-warm-500" role="status" data-test="history-resume-note">{{ resumeNote(t, r.key) }}</p>
             </div>
             <span class="history-when text-[11px] text-warm-500 tabular-nums" data-test="history-when" :title="r.lastActive">{{ whenLabel(r.lastActive, t) }}</span>
             <div class="history-actions flex items-center gap-1.5">
               <button type="button" :class="GHOST" data-test="history-view" @click="act('view', r)">
                 <span class="i-carbon-view" /><span class="history-word">{{ t("common.view") }}</span>
               </button>
-              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50 flex items-center justify-center gap-1.5" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
+              <button type="button" class="h-8 px-3 rounded-lg text-xs bg-iolite text-white enabled:hover:bg-iolite-shadow flex items-center justify-center gap-1.5" :class="resuming && resuming !== r.key ? 'opacity-50' : ''" :disabled="!!resuming" data-test="history-resume" @click="act('resume', r)"><span :class="resuming === r.key ? 'i-carbon-renew animate-spin' : r.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ resuming === r.key ? resumeLabel(t, resuming) : t(r.live ? "common.open" : "common.resume") }}</button>
               <el-dropdown trigger="click" @command="(command) => act(command, r)">
                 <button type="button" :class="GHOST" :title="t('common.more')" data-test="history-more"><span class="i-carbon-overflow-menu-horizontal" /></button>
                 <template #dropdown>
@@ -104,6 +108,7 @@
             </div>
             <div v-if="expanded.has(r.key)" class="history-detail mt-2 mb-1 flex flex-col gap-2" data-test="history-detail">
               <HistoryQuote :session-key="r.key" :reload-key="r.lastActive" />
+              <p v-if="r.migratedFrom" class="m-0 text-[11px] text-warm-500">{{ t("lab.history.migrated") }}</p>
             </div>
           </li>
         </template>
@@ -126,10 +131,11 @@ import BuildEmbeddingsModal from "@/features/history/viewer/modals/BuildEmbeddin
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import HistoryQuote from "@/features/history/list/HistoryQuote.vue"
 import KeptFromChip from "@/features/history/list/KeptFromChip.vue"
-import { groupByProject, whenLabel } from "@/features/history/list/historyRows"
+import { awayOn, groupByProject, machineOf, whenLabel } from "@/features/history/list/historyRows"
+import { useIndexReading } from "@/features/history/list/useIndexReading"
 import { PAGE, SORTS, useSavedSessions } from "@/features/history/list/useSavedSessions"
 import { NO_PROJECT } from "@/features/shell/store/projects"
-import { resumeLabel } from "@/platform/api/resumeProgress"
+import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -148,17 +154,30 @@ const STATUS_CHIP = {
   crashed: "bg-coral/10 text-coral-shadow dark:text-coral-light",
   shutdown: "bg-amber/10 text-amber-shadow dark:text-amber-light",
   away: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
+  coming: "bg-warm-500/10 text-warm-600 dark:text-warm-300",
 }
 
 const { t } = useI18n()
 const cluster = useClusterStore()
 const { rows, total, offset, loading, error, search, sort, project, projectOptions, grouped, resumeOn, resuming, embeddings, filtered, fetchSessions, page, takeoverOf, act } = useSavedSessions(() => props.tab)
+const { line } = useIndexReading(() => loading.value)
 
 const expanded = ref(new Set())
 const entries = computed(() => {
   if (!grouped.value) return rows.value.map((row) => ({ key: row.key, row }))
   return groupByProject(rows.value).flatMap((head) => [{ key: `head:${head.id}`, head }, ...head.rows.map((row) => ({ key: row.key, row }))])
 })
+
+/** The config unless the label says it, the size of a team, the turns, the machines it is on. */
+function factsOf(row) {
+  const machine = machineOf(row)
+  return [
+    { id: "config", text: row.config === row.label ? "" : row.config },
+    { id: "members", text: row.agents > 1 ? t("sessions.agentCount", { count: row.agents }) : "" },
+    { id: "turns", text: row.turns ? t("lab.history.turns", { n: row.turns }) : "" },
+    { id: "machine", text: machine && t("lab.rail.projects.onNode", { node: machine }) },
+  ].filter((fact) => fact.text)
+}
 
 function toggle(key) {
   const next = new Set(expanded.value)

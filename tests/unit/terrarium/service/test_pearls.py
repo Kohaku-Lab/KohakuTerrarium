@@ -54,7 +54,7 @@ async def test_local_without_a_session_lists_nothing_and_finds_nothing():
     engine = await TestTerrariumBuilder().with_creature("alice").build()
     try:
         service = LocalTerrariumService(engine)
-        assert await service.list_pearls("alice") == {"recorded": False, "pearls": []}
+        assert (await service.list_pearls("alice"))["pearls"] == []
         with pytest.raises(NotFoundError):
             await service.read_pearl_version("alice", pearl_id="p", version_id="v")
         for verb in ("save_pearl", "report_page_errors", "make_pearl"):

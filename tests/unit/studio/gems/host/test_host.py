@@ -89,7 +89,7 @@ async def test_a_change_holds_at_once_and_is_stored(life, ruby):
     assert ruby.next().at == MONDAY + 12 * HOUR
     assert ruby.folder.load().name == "Rubin"
     await life.pass_time(2 * 3600)
-    assert "You are Rubin, a Gem" in life.minds.prompts[-1]
+    assert "You are Rubin, a Gems" in life.minds.prompts[-1]
 
 
 async def test_one_process_at_a_time_lets_it_live(life, ruby):
@@ -105,6 +105,30 @@ async def test_one_process_at_a_time_lets_it_live(life, ruby):
     await second.tend()
     assert [g.name for g in second.living()] == ["Ruby"] and not second.elsewhere()
     await second.stop()
+
+
+async def test_a_gem_from_before_the_accounts_lives_beside_one_of_the_same_name(
+    life, ruby
+):
+    """Somebody made it again, because it slept: both live, each in its own folder."""
+    await life.host.stop()
+    before, own = life.folder / "sessions", life.folder / "users" / "1" / "sessions"
+    alone = GemHost(life.service, Reach(session_dir=own), life.clock)
+    made = await alone.create({"name": "Ruby"})
+    await life.settled()
+    await alone.stop()
+    host = GemHost(
+        life.service, Reach(session_dir=own, earlier_dirs=(before,)), life.clock
+    )
+    await host.start()
+    places = {gem.gem.id: gem.folder.path for gem in host.living()}
+    assert places == {"ruby": made.folder.path, "ruby-2": ruby.folder.path}
+    host.change("ruby-2", {"name": "Rubin"})
+    await host.tend()
+    assert len(host.living()) == 2
+    await host.stop()
+    await life.host.start()
+    assert [gem.name for gem in life.host.living()] == ["Rubin"]
 
 
 async def test_a_broken_file_does_not_stop_the_others(life, ruby):

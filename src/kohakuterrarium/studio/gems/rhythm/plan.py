@@ -6,6 +6,7 @@ so nothing that is missing, failed or far away can leave a Gem without a next ti
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import timedelta, tzinfo
 from itertools import islice
 
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -49,6 +50,8 @@ class Cause:
     at: float
     reason: str
     item: str = ""
+    # The time of day of the rhythm it is, if it is one.
+    slot: str = ""
 
 
 def slot_times(settings: GemSettings) -> tuple[str, ...]:
@@ -104,10 +107,13 @@ def _is_given(item: WorkItem, last_wake: float) -> bool:
 
 def next_wake(gem: Gem, items: Iterable[WorkItem], now: float) -> Cause:
     """The next cause; while the Gem rests, not before the end of the rest."""
+    items = list(items)
     first = min(causes(gem, items, now), key=lambda cause: cause.at)
     rest = gem.state.rest_until
     if rest is not None and first.at < rest:
-        return Cause(rest, first.reason, first.item)
+        over = [cause for cause in due(gem, items, rest) if cause.at <= rest]
+        last = (over or [first])[-1]
+        return Cause(rest, last.reason, last.item)
     return first
 
 
@@ -117,9 +123,16 @@ def next_morning(settings: GemSettings, now: float) -> float:
 
 
 def due(gem: Gem, items: Iterable[WorkItem], now: float) -> list[Cause]:
-    """What one wake at ``now`` takes care of, with what would follow it closely."""
+    """What one wake at ``now`` takes care of, with what would follow it closely.
+
+    Of several times of day only the one that came last counts, and the end of a week.
+    """
     until = now + gem.settings.merge_minutes * 60
     found = [cause for cause in causes(gem, items, now) if cause.at <= until]
+    zone = zone_of(gem.settings.timezone)
+    slots = {cause.slot for cause in found if cause.slot}
+    last = max(slots, key=lambda slot: _last_time(slot, until, zone), default="")
+    found = [c for c in found if c.slot in ("", last) or c.reason == WEEK]
     if len(found) > 1:
         found = [c for c in found if c.reason != FLOOR] or found
     return sorted(found, key=lambda cause: cause.at)
@@ -137,7 +150,14 @@ def _slots(settings: GemSettings, used: float) -> Iterator[Cause]:
             reason = MORNING
         elif clock_time == times[-1]:
             reason = WEEK if local(at, zone).weekday() == 6 else EVENING
-        yield Cause(at, reason)
+        yield Cause(at, reason, slot=clock_time)
+
+
+def _last_time(clock_time: str, until: float, zone: tzinfo | None) -> float:
+    """When the clock showed that time last, up to ``until``."""
+    day = local(until, zone).date()
+    at = on_day(day, clock_time, zone)
+    return at if at <= until else on_day(day - timedelta(days=1), clock_time, zone)
 
 
 __all__ = ["Cause", "SLOTS", "causes", "due", "next_morning", "next_wake", "slot_times"]

@@ -38,7 +38,7 @@ change is a version the user can go back to.
 
 ## Limits
 
-- A page loads only scripts, styles and fonts of the allowed hosts.
+- A page loads only from the allowed hosts and no files; pictures are `data:` URLs.
 - Only its maker edits a pearl.
 
 ## Reference

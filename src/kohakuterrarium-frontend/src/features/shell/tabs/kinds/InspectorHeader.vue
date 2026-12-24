@@ -9,7 +9,7 @@
       <span class="text-warm-600 dark:text-warm-400">{{ statusLabel }}</span>
     </div>
     <div class="flex items-center gap-3 text-xs text-warm-500 mt-1">
-      <span v-if="model">{{ model }}</span>
+      <span v-if="model" :title="model">{{ nameOfModel(model) }}</span>
       <span v-if="contextPercent > 0">{{ t("shell.watch.context", { n: contextPercent }) }}</span>
       <span v-if="tokenCount > 0">{{ t("shell.watch.tokens", { n: tokenCount.toLocaleString() }) }}</span>
       <span v-if="tokenCount > 0" :title="costTitle" data-test="watch-cost">{{ costWords.main.text }}</span>
@@ -22,6 +22,7 @@
 <script setup>
 import { computed } from "vue"
 
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import { percentOf } from "@/features/session/model/status/statusModel"
 import { useNow } from "@/platform/time/useNow"
 import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
@@ -32,6 +33,7 @@ import { costIn } from "@/platform/cost/cost"
 import { useCostWords } from "@/platform/cost/costWords"
 import { useI18n } from "@/platform/i18n/i18n"
 
+const nameOfModel = useModelNames()
 const props = defineProps({
   target: { type: String, required: true },
   instance: { type: Object, default: null },
@@ -79,8 +81,9 @@ const creatureInfo = computed(() => (creatureTab.value && chat.modelByTab[creatu
 const model = computed(() => creatureInfo.value.llmName || creatureInfo.value.model || chat.sessionInfo.llmName || chat.sessionInfo.model || props.instance?.llm_name || props.instance?.model || "")
 
 const contextPercent = computed(() => {
-  const maxContext = creatureInfo.value.maxContext || chat.sessionInfo.maxContext || props.instance?.max_context || 0
-  return percentOf(chat.tokenUsage[creatureTab.value]?.lastPrompt || 0, maxContext)
+  const own = creatureInfo.value
+  const limit = own.contextLimit || own.maxContext || chat.sessionInfo.contextLimit || chat.sessionInfo.maxContext || props.instance?.max_context || 0
+  return percentOf(chat.tokenUsage[creatureTab.value]?.lastPrompt || 0, limit)
 })
 
 const wordsOf = useCostWords()

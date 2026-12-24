@@ -42,8 +42,8 @@ with tables:
 - `events`: append-only log of every event (text chunk, tool call,
   tool result, trigger fire, channel message, token usage). Never
   rewritten.
-- `conversation`: one row per (agent, turn-boundary) snapshot of the
-  message list (via msgpack, preserves tool-call structures).
+- `messages`: the message list saved last for each agent and branch, in
+  shared segments (via msgpack, preserves tool-call structures).
 - `state`: the notes of the memory, for a quick start, and per-agent
   counters. The log of `memory_changed` events is what counts. Kept notes are
   files outside the session; it only records which of them the creature read.
@@ -63,10 +63,10 @@ with tables:
 ### Resume path
 
 1. Load `meta` → session id, config path, creature list.
-2. Load `conversation[agent]` snapshot → rebuild the agent's
+2. Load the saved conversation of the agent → rebuild the agent's
    `Conversation` object.
 3. Load `state[agent]:*` → restore the memory.
-4. Load events with `type == "trigger_state"` → re-create triggers via
+4. Load `state[agent:triggers]` → re-create triggers via
    `from_resume_dict`.
 5. Replay events to the output module's `on_resume` → paints
    scrollback for TTY users.
@@ -83,19 +83,78 @@ answers with their tools, widgets and pearls, and messages that joined the turn.
 The repeated rows carry `carried: true` and no token counts. Token and tool
 counts, the timeline, linked chat apps and unfinished jobs pass over them.
 
-### Branch paths on disk (format v3)
+### Branch paths on disk
 
 Every event belongs to a lineage: the `(turn, branch)` pairs it descends from.
-Format v2 wrote that whole list into each event, so a session's size grew with
-events times turns. Format v3 writes each distinct lineage step once, as a node
-in the `event_paths` table, and an event carries only its node's id. A node's id
-is derived from what it stands for, so two writers that record the same lineage
-name it alike. Reads give events back with `parent_branch_path` as before;
-nothing above the store sees the difference.
+Each distinct lineage step is stored once, as a node in the `event_paths` table,
+and an event carries only its node's id. A node's id is derived from what it
+stands for, so two writers that record the same lineage name it alike. Reads give
+events back with `parent_branch_path`; nothing above the store sees the
+difference.
 
-A v2 file is never rewritten in place. Resuming one writes a `.kohakutr.v3`
-copy beside it (every table is carried over, only event rows change) and leaves
-the original for older installations, which refuse to write a v3 file.
+### Conversations on disk
+
+A saved conversation is cut into segments of 32 messages. Each segment is stored
+once in the `messages` table, under a hash of its content, and a row per saved
+conversation lists the segments it is made of. The end that is still growing
+stays in the row. A save therefore writes what changed since the last one, not
+the whole conversation, and branches share the segments they have in common. A
+very large message, such as one with an image, is a segment of its own. A segment
+that no row lists any more is emptied in the same commit. The event log remains
+the second source: a segment that cannot be read costs the snapshots that use it,
+not the history.
+
+### When something reaches the disk
+
+SQLite writes every page a commit touches as a whole, so what a session writes
+depends on the number of commits and the size of a page. Session files have
+pages of 4 KB, and events that come close together share one commit:
+
+- A user message, a tool result and the end of a turn are on disk when they are
+  recorded, together with everything recorded before them.
+- Any other event follows within 0.1 seconds.
+- Text that is still streaming is kept every 0.8 seconds or 512 characters. A
+  long text is kept in pieces, so only its end is written again.
+
+A crash therefore loses at most the last moment of an answer that was cut off
+anyway.
+
+### Session formats
+
+New sessions are written in format 4. Formats 2 (branch paths in full in every
+event) and 3 (branch paths as nodes) store every conversation whole. A session in
+an older format is never rewritten in place. Opening it to continue writes a
+`.kohakutr-v4` file beside it, with its Drives and artifacts, and continues
+there. The new file is built out of sight and gets its name only when it is
+complete. The conversations are read back and compared; the session opens in any
+case, and a line in the chat says what could not be read and where the untouched
+source is. Damaged rows are left out the same way.
+
+A session file that is damaged is found when the session is opened to be continued.
+It is put aside as `<name>.damaged-<n>` and a new one is made from everything that
+can still be read. A file that is only locked or cannot be reached is left as it is.
+
+While the file cannot be written, because the disk is full or another program has
+it locked, the conversation goes on in memory: messages are shown and answered, and
+one line in the chat says what is wrong. KT tries again every second and then writes
+everything. Only what was said since is lost if the session or KT is closed before that. A locked file
+holds up the first message for about five seconds, the ones after it not at all.
+
+The source stays for KohakuTerrarium 2.x. That is why the name ends in `-v4` and
+not in `.v4`: 2.2 refuses a session with a `.vN` file it does not know. The new
+file notes the state of every older one; what 2.x adds to one of them later becomes
+a session of its own.
+
+A session that is running, in this process or another one, keeps its format and
+is converted the next time it is opened.
+
+The web page and the terminal show the steps while a session is opened; the
+terminal shows them in one line, and only when it takes longer than a second.
+
+Before a file is opened for writing, its format is read. A file of a newer format
+than this installation knows, or with an unreadable one, is refused and stays as it
+is; one without a mark counts as format 1. Reading alone (`read_only=True`) is not
+refused.
 
 ### Search path
 

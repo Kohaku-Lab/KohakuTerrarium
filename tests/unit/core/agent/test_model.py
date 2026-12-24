@@ -13,6 +13,7 @@ from kohakuterrarium.builtins.outputs.none import NoneOutput
 from kohakuterrarium.core.agent import model as am
 from kohakuterrarium.core.agent import model_name
 from kohakuterrarium import Agent, Terrarium
+from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.agent.history.compact import AgentCompactMixin
 from kohakuterrarium.core.agent.history.selection import (
@@ -170,7 +171,8 @@ async def test_replaced_clients_stay_open_for_borrowers_and_close_on_stop(
         if fail_first_close:
             with pytest.raises(RuntimeError, match="client close failed"):
                 await agent.stop()
-            assert all(p._client.is_closed() for p in providers[1:])
+            others = [p for p in providers if p._client is not original._client]
+            assert others and all(p._client.is_closed() for p in others)
         await agent.stop()
         assert all(p._client.is_closed() for p in providers)
         await agent.stop()
@@ -214,10 +216,7 @@ def _build_agent(
     if has_compact:
         a.compact_manager = types.SimpleNamespace(
             _llm=a.llm,
-            config=types.SimpleNamespace(
-                threshold=0.8,
-                max_tokens=8000,
-            ),
+            config=CompactConfig(max_tokens=8000, threshold=0.8),
         )
     else:
         a.compact_manager = None
@@ -230,6 +229,7 @@ def _build_agent(
         variation_selections={},
     )
     a._llm_selector = None
+    a._llm_is_given = False
     a._llm_identifier = ""
     a.session_store = None
     a._new_llm = new_llm

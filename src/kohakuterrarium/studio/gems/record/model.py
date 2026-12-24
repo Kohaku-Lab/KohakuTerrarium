@@ -25,6 +25,9 @@ class GemState:
     failures: int = 0
     unfinished: list[str] = field(default_factory=list)
     error: str = ""
+    # The process it lives in, and whether its session is being loaded there.
+    boot_id: str = ""
+    loads: bool = False
     # The wake that is running: {"at", "reasons"}.
     open_wake: dict[str, Any] | None = None
     # The last news a finished wake has told it.
@@ -45,7 +48,8 @@ class Gem:
     name: str
     creature: str = ""
     model: str = ""
-    color: str = ""
+    # The id of its picture; see ``kohakuterrarium.looks``.
+    look: str = ""
     purpose: str = ""
     looks_after: list[str] = field(default_factory=list)
     settings: GemSettings = field(default_factory=GemSettings)
@@ -64,7 +68,7 @@ class Gem:
             name=str(saved.get("name") or saved["id"]),
             creature=str(saved.get("creature") or ""),
             model=str(saved.get("model") or ""),
-            color=str(saved.get("color") or ""),
+            look=str(saved.get("look") or ""),
             purpose=str(saved.get("purpose") or ""),
             looks_after=[str(place) for place in saved.get("looks_after") or []],
             settings=GemSettings.from_dict(saved.get("settings")),

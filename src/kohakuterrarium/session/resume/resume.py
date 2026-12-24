@@ -2,6 +2,7 @@
 
 import importlib
 import os
+from contextlib import nullcontext
 from functools import cached_property, partial
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -23,11 +24,20 @@ from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.modules.input.base import InputModule
 from kohakuterrarium.modules.output.base import OutputModule
 from kohakuterrarium.packages.resolve import resolve_any_path
+from kohakuterrarium.session.file_note import is_over
+from kohakuterrarium.session.repair.note import note_unreadable
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
     index_parent_paths,
     normalize_resumable_events,
     resolve_selected_branches,
+)
+from kohakuterrarium.session.pearls.deletion import record_hidden
+from kohakuterrarium.session.resume.count import (
+    PREPARED,
+    READ,
+    REBUILT,
+    RestoreCount,
 )
 from kohakuterrarium.session.resume.memory import restore_scratchpad
 from kohakuterrarium.session.resume.open import (
@@ -114,6 +124,16 @@ class _LoadedConversation(NamedTuple):
     branch_view: dict[int, int] | None = None
 
 
+def _unread_events(
+    store: SessionStore, agent_name: str, log: list[dict] | None = None
+) -> int:
+    """How many rows of the log are damaged; ``log`` is what was read of it."""
+    if log is None:
+        log = store.get_events(agent_name)
+    end = store.event_sequence(agent_name)
+    return len(store.event_seqs(agent_name, 0, end)) - len(log)
+
+
 def _load_conversation_with_replay_fallback(
     store: SessionStore,
     agent_name: str,
@@ -149,7 +169,10 @@ def _load_conversation_result(
             replayed = replayed_messages_for(
                 store, agent_name, events, branch_view=branch_view
             )
-            return _LoadedConversation(replayed, bool(replayed), branch_view)
+            # A conversation that was emptied stays empty; one whose events are
+            # damaged is what was saved of it.
+            if replayed or snapshot is None or not _unread_events(store, agent_name):
+                return _LoadedConversation(replayed, bool(replayed), branch_view)
     except (KeyError, TypeError, AttributeError):
         pass
     if not events:
@@ -244,12 +267,16 @@ class SavedConversation:
     """One creature's saved conversation, read and prepared once for a resume.
 
     Each part is worked out when first asked for and kept, so that checking a
-    session and restoring it share one read of its event log.
+    session and restoring it share one read of its event log. ``count`` hears
+    how far that is.
     """
 
-    def __init__(self, store: SessionStore, namespace: str) -> None:
+    def __init__(
+        self, store: SessionStore, namespace: str, count: RestoreCount | None = None
+    ) -> None:
         self._store = store
         self._namespace = namespace
+        self._count = count
         self._read_at = self._position()
 
     def _position(self) -> tuple[int, dict[int, int] | None]:
@@ -258,6 +285,19 @@ class SavedConversation:
             store.event_sequence(namespace),
             load_persisted_branch_view(store, namespace),
         )
+
+    def _step(self, start: float, end: float) -> Any:
+        if self._count is None:
+            return nullcontext()
+        return self._count.step(self._namespace, start, end)
+
+    def _reached(self, share: float) -> None:
+        if self._count is not None:
+            self._count.reach(self._namespace, share)
+
+    def installed(self) -> None:
+        """Its creature has the conversation."""
+        self._reached(1)
 
     def is_current(self) -> bool:
         """Whether the log and the branch selection are as they were read."""
@@ -281,7 +321,15 @@ class SavedConversation:
     @cached_property
     def log(self) -> list[dict]:
         """The whole event log."""
-        return self._store.get_events(self._namespace)
+        with self._step(0, READ):
+            return self._store.get_events(self._namespace)
+
+    @property
+    def unread_events(self) -> int:
+        """How many rows of the whole log are damaged; 0 when only a part was read."""
+        if self.window is not None:
+            return 0
+        return _unread_events(self._store, self._namespace, self.log)
 
     @property
     def events(self) -> list[dict]:
@@ -305,37 +353,39 @@ class SavedConversation:
         """The checkpoint of the selected branch, brought up to date."""
         if self.window is not None:
             return self.window.prepared
-        return prepare_saved_snapshot(
-            self._store,
-            self._namespace,
-            self.events,
-            parent_paths=self._parent_paths,
-            selected=self.selected,
-            records=self._records,
-        )
+        events = self.events
+        with self._step(READ, PREPARED):
+            return prepare_saved_snapshot(
+                self._store,
+                self._namespace,
+                events,
+                parent_paths=self._parent_paths,
+                selected=self.selected,
+                records=self._records,
+            )
 
     @cached_property
     def loaded(self) -> _LoadedConversation:
         """The messages of the checkpoint, or of what stands in for one."""
         if self.prepared is not None:
             return _LoadedConversation(self.prepared["messages"])
-        return _load_conversation_result(
-            self._store, self._namespace, self.events, None
-        )
+        with self._step(PREPARED, REBUILT):
+            return _load_conversation_result(
+                self._store, self._namespace, self.events, None
+            )
 
     def final_messages(self) -> list[dict]:
         """The messages a resume ends up with."""
-        return (
-            final_resume_history(
-                self._store,
-                self._namespace,
-                self.events,
-                self.prepared,
-                self.selected,
-                loaded=self.loaded,
-            )
-            or []
+        messages = final_resume_history(
+            self._store,
+            self._namespace,
+            self.events,
+            self.prepared,
+            self.selected,
+            loaded=self.loaded,
         )
+        self._reached(REBUILT)
+        return messages or []
 
 
 def final_resume_history(
@@ -353,15 +403,15 @@ def final_resume_history(
     if prepared is not None:
         return loaded.messages
     persisted = load_persisted_branch_view(store, namespace)
+    replay_view = persisted if events else None
+    if loaded.full_replay and loaded.branch_view == replay_view:
+        return loaded.messages
     if not (
         snapshot_mismatches_path(store, namespace, sorted(selected.items()))
         or snapshot_needs_settled_tool_replay(
             events, persisted, snapshot=loaded.messages
         )
     ):
-        return loaded.messages
-    replay_view = persisted if events else None
-    if loaded.full_replay and loaded.branch_view == replay_view:
         return loaded.messages
     return (
         replayed_messages_for(store, namespace, events, branch_view=replay_view)
@@ -460,16 +510,12 @@ def _apply_restore_elision(agent: Any) -> None:
     if config is None or not getattr(config, "elide_tool_results", False):
         return
     compact = getattr(agent, "compact_manager", None)
-    compact_max = (
-        compact.config.max_tokens
-        if compact is not None
-        and compact.config.enabled
-        and getattr(compact.config, "max_tokens", 0)
+    starts_at = (
+        compact.config.starts_at
+        if compact is not None and compact.config.enabled
         else 0
     )
-    if compact_max and estimate_tokens(controller.conversation) >= int(
-        compact_max * compact.config.threshold
-    ):
+    if starts_at and estimate_tokens(controller.conversation) >= starts_at:
         read_known_files(agent)
         elide_stale_tool_results(controller.conversation)
 
@@ -490,11 +536,14 @@ def inject_saved_state(
     store: SessionStore,
     agent_name: str,
     saved: SavedConversation | None = None,
+    *,
+    keep_model: bool = False,
 ) -> None:
     """Restore identity, conversation, prompt, branch, scratchpad and pending work.
 
     ``saved`` is the conversation as already read from ``store`` for this
     resume; without it, or when the store moved on since, it is read here.
+    ``keep_model`` says that the caller chose the model, so the saved one is not used.
     """
     built_prompt = agent.controller.conversation.get_system_message()
     align_agent_name(agent, agent_name)
@@ -544,28 +593,31 @@ def inject_saved_state(
         _restore_turn_branch_state(agent, store, agent_name, events)
 
     persisted = load_persisted_branch_view(store, agent_name)
-    if prepared is None and (
-        snapshot_mismatches_branch(store, agent, agent_name)
-        or snapshot_needs_settled_tool_replay(
-            events, persisted, snapshot=saved_messages
+    replay_view = persisted if events else None
+    already_installed = (
+        loaded.full_replay
+        and agent.controller.conversation is installed
+        and loaded.branch_view == replay_view
+    )
+    if (
+        prepared is None
+        and not already_installed
+        and (
+            snapshot_mismatches_branch(store, agent, agent_name)
+            or snapshot_needs_settled_tool_replay(
+                events, persisted, snapshot=saved_messages
+            )
         )
     ):
-        replay_view = load_persisted_branch_view(store, agent_name) if events else None
-        already_installed = (
-            loaded.full_replay
-            and agent.controller.conversation is installed
-            and loaded.branch_view == replay_view
+        logger.info("Replaying target branch for resume", agent=agent_name)
+        replayed = replayed_messages_for(
+            store, agent_name, events, branch_view=replay_view
         )
-        if not already_installed:
-            logger.info("Replaying target branch for resume", agent=agent_name)
-            replayed = replayed_messages_for(
-                store, agent_name, events, branch_view=replay_view
+        if replayed:
+            agent.controller.conversation = _build_conversation(
+                with_system_prompt(replayed, built_prompt)
             )
-            if replayed:
-                agent.controller.conversation = _build_conversation(
-                    with_system_prompt(replayed, built_prompt)
-                )
-                _apply_restore_elision(agent)
+            _apply_restore_elision(agent)
 
     pad = agent.session.scratchpad
     pad_data = store.load_scratchpad(agent_name)
@@ -589,7 +641,9 @@ def inject_saved_state(
         resume_events = store.get_resumable_events(agent_name)
     else:
         resume_events = normalize_resumable_events(
-            dedupe_adjacent_duplicate_events(events)
+            dedupe_adjacent_duplicate_events(
+                [event for event in events if not is_over(event, None)]
+            )
         )
     if resume_events:
         agent._pending_resume_events = resume_events
@@ -604,12 +658,18 @@ def inject_saved_state(
 
     # Restore persisted model/plugin selections before the store is attached.
     try:
-        restore_selections(agent, store)
+        restore_selections(agent, store, keep_model=keep_model)
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
     rebuild_system_prompt(agent, store)
 
     stage_resume_compact_state(agent, store, agent_name, prepared)
+    unread = 0 if clean_checkpoint else saved.unread_events
+    note = note_unreadable(store, agent_name, entries=unread)
+    if note is not None and window is None:
+        agent._pending_resume_events = [*resume_events, note]
+    if saved is not None:
+        saved.installed()
 
 
 def _rebuild_agent(
@@ -726,6 +786,7 @@ def _attach_resumed_agent(
     if mark_conversation_open:
         _mark_conversation_open(store)
         store.update_status("running")
+        record_hidden(store)
     agent.attach_session_store(store)
 
     logger.info("Agent resumed", agent=agent_name, session=str(session_path))

@@ -14,6 +14,7 @@ from kohakuterrarium.core.agent.mcp import (
     inject_mcp_tools_into_prompt,
     register_tools_for_servers,
 )
+from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.compact.manager import CompactConfig, CompactManager
 from kohakuterrarium.core.controller.plugins import register_plugin_and_package_commands
 from kohakuterrarium.core.events import EventNotice
@@ -140,7 +141,9 @@ class AgentStartupMixin:
                     "event_type": event.type,
                     "channel": channel,
                     "sender": sender,
+                    "message_id": ctx.get("message_id", ""),
                     "content": content[:2000],
+                    **quoted(ctx),
                 },
             )
 
@@ -195,6 +198,7 @@ class AgentStartupMixin:
             default_compact_max = self.llm._profile_max_context
         compact_cfg = CompactConfig(
             max_tokens=compact_data.get("max_tokens", default_compact_max),
+            at_most=compact_data.get("at_most"),
             threshold=compact_data.get("threshold", CompactConfig.threshold),
             target=compact_data.get("target", CompactConfig.target),
             keep_recent_turns=compact_data.get(

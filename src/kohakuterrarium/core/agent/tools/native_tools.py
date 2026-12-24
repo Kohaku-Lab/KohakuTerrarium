@@ -10,6 +10,7 @@ scratchpad values are migrated when applied.
 import json
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.tools.native_validation import validate_native_tool_options
 from kohakuterrarium.utils.logging import get_logger
 
@@ -204,7 +205,7 @@ class NativeToolOptions:
         key = self._state_key()
         wrote_canonical = False
         if store is not None:
-            store.state[key] = dict(self._values)
+            keep_setting(store, key, dict(self._values))
             wrote_canonical = True
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None

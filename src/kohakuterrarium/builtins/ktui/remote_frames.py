@@ -3,14 +3,22 @@
 questions, ``<ui>`` block state, channel messages and errors.
 """
 
+from collections import deque
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.builtins.ktui.file_note import file_note_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.modules.output.event import OutputEvent
+from kohakuterrarium.session.file_note import AWAY, FILE_NOTE
 from kohakuterrarium.terrarium.events import EngineEvent, EventKind
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
+
+logger = get_logger(__name__)
 
 # frame fields that are not activity metadata
 FRAME_KEYS = {"type", "activity_type", "name", "detail", "id", "source", "ts"}
@@ -32,6 +40,14 @@ class FrameDispatch:
     on_refused: Any
     spawn: Any
     refresh_creatures: Any
+    follow_members: Any
+    read_again: Any
+
+    def __init__(self) -> None:
+        # draws the conversation of a creature that is new here
+        self.on_join: Callable[[RemoteCreature], Awaitable[Any]] | None = None
+        # what creatures did that are not drawn yet, by name
+        self._early: dict[str, deque[dict]] = {}
 
     def _publish(self, ev: EngineEvent) -> None:
         raise NotImplementedError
@@ -61,8 +77,43 @@ class FrameDispatch:
     def input_waits(self, machine: str) -> None:
         self.on_state(
             "warning",
-            f"not on {machine} yet: the message arrives there once it is back",
+            say(
+                "not on {where} yet: the message arrives there once it is back",
+                where=machine,
+            ),
         )
+
+    def _answer_settled(self, frame: dict) -> None:
+        """An answer arrived; what was typed for one that did not is shown again."""
+        typed = self.typed_answers.pop(frame.get("event_id"), "")
+        if frame.get("status") in (None, "accepted", "ok"):
+            return
+        said = say("reply not taken ({status})", status=frame.get("status"))
+        if typed:
+            said = say("your answer did not arrive: {text}", text=typed)
+        self.on_state("warning", said)
+
+    async def _look_for(self, name: str) -> None:
+        """Read who is in the session; frames of one that is not are dropped."""
+        try:
+            await self.follow_members()
+        finally:
+            if self._by_name(name) is None:
+                self._early.pop(name, None)
+
+    async def _meet(self, creature: "RemoteCreature") -> None:
+        """Draw a creature that is new here: its history, then what it did since."""
+        name = creature.name
+        try:
+            if self.on_join is not None:
+                await self.on_join(creature)
+            while frames := self._early.get(name):
+                try:
+                    await self._show(creature, frames.popleft())
+                except Exception as exc:
+                    logger.warning("remote frame failed", error=str(exc), exc_info=True)
+        finally:
+            self._early.pop(name, None)
 
     async def dispatch(self, frame: dict) -> None:
         kind = str(frame.get("type", ""))
@@ -72,6 +123,9 @@ class FrameDispatch:
         if kind == "input_waits":
             self.input_waits(frame.get("machine", ""))
             return
+        if kind == "ui_reply_ack":
+            self._answer_settled(frame)
+            return
         refused = str(frame.get("event_id") or "") if kind == "error" else ""
         if refused:
             self.on_refused(refused)
@@ -80,11 +134,22 @@ class FrameDispatch:
             # it may be about a creature that is no longer here
             self.spawn(self.refresh_creatures())
             return
-        creature = self._by_name(str(frame.get("source", "")))
-        out = creature.agent.output_router.default_output if creature else None
-        if creature is None or out is None:
-            return
+        name = str(frame.get("source", ""))
+        creature = self._by_name(name)
+        if name in self._early:
+            self._early[name].append(frame)
+        elif creature is not None:
+            await self._show(creature, frame)
+        elif name:
+            self._early[name] = deque([frame])
+            self.spawn(self._look_for(name))
+
+    async def _show(self, creature: "RemoteCreature", frame: dict) -> None:
+        kind = str(frame.get("type", ""))
         agent = creature.agent
+        out = agent.output_router.default_output
+        if out is None:
+            return
         turn, branch = frame.get("turn_index"), frame.get("branch_id")
         if isinstance(turn, int) and isinstance(branch, int):
             agent._turn_index, agent._branch_id = turn, branch
@@ -117,6 +182,15 @@ class FrameDispatch:
                 if isinstance(frame.get("result"), list):
                     frame["result"] = await self.inline_parts(frame["result"])
                 self._activity(creature, out, frame)
+                running = frame.get("processing")
+                if isinstance(running, bool) and running != agent.processing:
+                    # a turn began or ended while the link came up
+                    agent.processing = running
+                    await (
+                        out.on_processing_start()
+                        if running
+                        else out.on_processing_end()
+                    )
             case "image":
                 meta = dict(frame.get("meta") or {})
                 if frame.get("detail"):
@@ -168,8 +242,6 @@ class FrameDispatch:
                 )
             case "ui_supersede":
                 out.on_supersede(frame.get("event_id"))
-            case "ui_reply_ack" if frame.get("status") not in (None, "accepted", "ok"):
-                self.on_state("warning", f"reply not taken ({frame.get('status')})")
             case "error":
                 self.on_state("error", f"{creature.name}: {frame.get('content', '')}")
 
@@ -179,6 +251,11 @@ class FrameDispatch:
         info = str(frame.get("detail", "") or "")
         detail = f"[{name}] {info}" if name and name != "unknown" else info
         md = {k: v for k, v in frame.items() if k not in FRAME_KEYS}
+        if kind == FILE_NOTE and (md.get("note") or {}).get("kind") == AWAY:
+            # Its place is where the two parted, which only the whole history has.
+            self.on_state("warning", file_note_line(md["note"]))
+            self.read_again()
+            return
         out.on_activity_with_metadata(kind, detail, md)
         if kind == "session_info":
             agent = creature.agent
@@ -198,6 +275,7 @@ class FrameDispatch:
             "content": frame.get("content", ""),
             "message_id": frame.get("message_id", ""),
             "timestamp": frame.get("timestamp"),
+            "quote": frame.get("quote"),
         }
         # every new socket sends the channel history again: each message counts once
         mid = str(message["message_id"] or "")

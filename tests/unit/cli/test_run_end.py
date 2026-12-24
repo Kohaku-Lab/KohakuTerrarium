@@ -1,12 +1,15 @@
 """What ``kt run`` does with its session file when the run ends."""
 
 import asyncio
+import sqlite3
+from contextlib import closing
 
 import pytest
 import yaml
 
 from kohakuterrarium.cli import run, run_end
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.sessions.summary.edit import set_title
 from kohakuterrarium.terrarium.creature.kept_inputs import KeptInput
@@ -96,6 +99,10 @@ async def _add_a_creature(engine, host, store):
     await engine.add_creature(config, graph=host.graph_id, name="second", start=False)
 
 
+async def _remove_it(engine, host, store):
+    await engine.remove_creature(host)
+
+
 async def _add_a_channel(engine, host, store):
     await engine.add_channel(host.graph_id, "room")
 
@@ -151,6 +158,7 @@ def test_a_run_in_which_nothing_happened_leaves_no_file(
         _name,
         _write_in_a_channel,
         _add_a_creature,
+        _remove_it,
         _add_a_channel,
         _set_a_goal,
         _come_from_another,
@@ -164,7 +172,8 @@ def test_a_session_with_anything_of_the_user_stays_and_is_announced(
     (kept,) = sessions.glob("*.kohakutr")
     said = capsys.readouterr().out
     assert said.count("saved. To resume:") == 1
-    assert kept.stem in said
+    title = read_session_meta(kept, keys=("name",)).get("name")
+    assert (title or kept.stem) in said
 
 
 def test_a_file_the_user_named_stays_though_nothing_happened(
@@ -206,6 +215,33 @@ def test_a_look_that_is_cancelled_keeps_the_file(
     assert "Session saved" in capsys.readouterr().out
 
 
+def test_a_mere_start_fills_no_table_that_counts_as_use(
+    sessions, creature, monkeypatch
+):
+    filled = set()
+
+    async def look(engine, host, store):
+        await asyncio.sleep(0)
+        await store.run(store.flush)
+        with closing(sqlite3.connect(store.path)) as db:
+            names = [
+                name
+                for (name,) in db.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                )
+            ]
+            filled.update(
+                name
+                for name in names
+                if db.execute(f'SELECT EXISTS (SELECT 1 FROM "{name}")').fetchone()[0]
+            )
+
+    _run(monkeypatch, creature, look)
+    assert filled <= {"kohakuvault_meta", "meta", "state", "events"}
+    assert "events" in filled
+    assert not list(sessions.glob("*.kohakutr*"))
+
+
 class TestRemoveUnused:
     def _file(self, folder):
         path = folder / "graph_1_abcdef01.kohakutr"
@@ -219,6 +255,14 @@ class TestRemoveUnused:
         path = self._file(tmp_path)
         store = SessionStore(path)
         store.append_event("a", "processing_start", {})
+        store.close()
+        assert run_end.remove_unused(path) is False
+        assert path.exists()
+
+    def test_a_conversation_without_any_event_keeps_it(self, tmp_path):
+        path = self._file(tmp_path)
+        store = SessionStore(path)
+        store.save_conversation("a", [{"role": "user", "content": "hi"}])
         store.close()
         assert run_end.remove_unused(path) is False
         assert path.exists()

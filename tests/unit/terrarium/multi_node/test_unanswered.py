@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes import nodes
 from kohakuterrarium.api.routes.sessions_v2 import active
+from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.api.ws import changes
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
@@ -144,7 +145,9 @@ async def test_a_silent_worker_does_not_make_the_lists_change(
     await active.active_session_rows(service)
     names = ["runtime_graph", "active_sessions", "open_sessions", "projects"]
     names += [f"session:{alice.graph_id}", f"session:{lost}"]
-    watch = changes.Watch(changes.Caller(None, None, tmp_path, ()))
+    watch = changes.Watch(
+        changes.Caller(None, None, SessionFolders(tmp_path), ()), lambda: None
+    )
     watch.choose(names)
     assert await watch.settle() == (True, [])
     assert watch.kinds == names

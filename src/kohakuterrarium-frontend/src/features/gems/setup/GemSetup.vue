@@ -3,7 +3,7 @@
     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div class="max-w-xl mx-auto px-4 sm:px-6 py-6 flex flex-col gap-5">
         <header class="flex items-center gap-4">
-          <GemFace :size="isCompact ? 64 : 84" part="whole" state="waiting" />
+          <GemFace class="text-warm-500" :look="draft.look" :size="isCompact ? 64 : 84" :figure="isCompact ? 72 : 104" state="waiting" />
           <div class="min-w-0">
             <h1 class="m-0 text-lg font-semibold text-warm-800 dark:text-warm-100">{{ t(`gems.setup.step${step + 1}`) }}</h1>
             <p class="m-0 mt-1 kt-text-body text-warm-600 dark:text-warm-400">{{ about }}</p>
@@ -16,7 +16,7 @@
         </ol>
         <template v-if="ready">
           <WhoPart v-if="step === 0" v-model:draft="draft" v-bind="who" />
-          <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" />
+          <CarePart v-else-if="step === 1" v-model:draft="draft" :projects="choices.projects" :git="choices.git" />
           <DayPart v-else-if="step === 2" v-model:draft="draft" :slots="choices.slots" :standard="choices.standard" />
           <TellPart v-else v-model:draft="draft" v-model:chat="wantsChat" v-model:with-computer="withComputer" asks-for-chat />
         </template>
@@ -40,7 +40,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue"
+import { computed, ref, toRefs, watch } from "vue"
+import { ElMessage } from "element-plus"
 
 import { useDensity } from "@/platform/device/useDensity"
 import { gemsAPI } from "@/features/gems/api"
@@ -51,8 +52,10 @@ import DayPart from "@/features/gems/setup/DayPart.vue"
 import WhoPart from "@/features/gems/setup/WhoPart.vue"
 import { useChoices } from "@/features/gems/setup/useChoices"
 import { reachText } from "@/features/gems/setup/words"
-import { useGemsStore } from "@/features/gems/store/gems"
+import { NEW_GEM, useGemsStore } from "@/features/gems/store/gems"
 import TellPart from "@/features/gems/tell/TellPart.vue"
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
+import { useHostsStore } from "@/platform/hosts/hosts"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { setAutostart } from "@/platform/desktop/hostBridge"
@@ -71,27 +74,50 @@ const QUIET = `${BUTTON} text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 d
 const { t } = useI18n()
 const { isCompact } = useDensity()
 const { choices, ready } = useChoices()
-const step = ref(0)
-const draft = ref(
-  emptyDraft(
-    t,
-    useGemsStore().gems.map((gem) => gem.name),
-  ),
+const gems = useGemsStore()
+const host = useHostsStore().activeHostId
+// Leaving the page, to connect a model for example, keeps what is filled in.
+if (gems.begun?.host !== host)
+  gems.begun = {
+    host,
+    step: 0,
+    draft: emptyDraft(
+      t,
+      gems.gems.map((gem) => gem.name),
+    ),
+    wantsChat: false,
+    withComputer: false,
+  }
+const serverStart = useServerStartStore()
+const { step, draft, wantsChat, withComputer } = toRefs(gems.begun)
+watch(
+  () => gems.beginChat,
+  (asked) => {
+    if (asked !== NEW_GEM) return
+    gems.beginChat = ""
+    wantsChat.value = true
+  },
+  { immediate: true },
 )
-const wantsChat = ref(false)
-const withComputer = ref(false)
 const starting = ref(false)
 const error = ref("")
 const who = computed(() => ({ creatures: choices.creatures, models: choices.models, standard: choices.standard }))
 const canStart = computed(() => ready.value && !starting.value && canSend(draft.value))
 const about = computed(() => t(step.value === 1 ? reachText(choices.everywhere) : `gems.setup.step${step.value + 1}About`))
 
+/** Have the server or the desktop app start at login; without that the Gem lives all the same. */
+async function startWithComputer() {
+  if (serverStart.canOffer) await serverStart.change(true).catch((err) => ElMessage.error(apiErrorDetail(err)))
+  else if (await setAutostart(true)) await patchShellSetting({ startHidden: true })
+}
+
 async function start() {
   starting.value = true
   error.value = ""
   try {
     const made = await gemsAPI.create(draft.value)
-    if (withComputer.value && (await setAutostart(true))) await patchShellSetting({ startHidden: true })
+    if (withComputer.value) await startWithComputer()
+    gems.begun = null
     emit("made", made, wantsChat.value)
   } catch (err) {
     error.value = apiErrorDetail(err)

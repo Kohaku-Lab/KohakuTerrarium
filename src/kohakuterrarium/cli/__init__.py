@@ -4,6 +4,7 @@ import argparse
 import sys
 
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.interpreter import executable_is_stub
@@ -14,6 +15,8 @@ from kohakuterrarium.utils.startup_trace import mark as mark_startup
 TERMINAL_DOORS = ("ui", "cli", "tui")
 # ``kt link`` with any other word is the ``kt-link`` command.
 LINK_USER_COMMANDS = ("invite", "list", "remove", "-h", "--help")
+# Names a command had before, which still work.
+FORMER_NAMES = {"gem": "gems"}
 # Commands whose questions may meet Ctrl-C or a closed standard input.
 PROMPTING_COMMANDS = frozenset(
     {"admin", "config", "history", "login", "memory", "service"}
@@ -49,7 +52,7 @@ def _run(args: argparse.Namespace) -> int:
     except (EOFError, KeyboardInterrupt):
         if args.command not in PROMPTING_COMMANDS:
             raise
-        print("\nCancelled: no answer was given.", file=sys.stderr)
+        print(say("\nCancelled: no answer was given."), file=sys.stderr)
         return 1
 
 
@@ -61,6 +64,7 @@ def main() -> int:
         argv = ["app"]
     if not argv:
         return _start()
+    argv[0] = FORMER_NAMES.get(argv[0], argv[0])
     if argv[0] in TERMINAL_DOORS:
         # the terminal front doors parse the rest themselves (their --help included)
         return _run(argparse.Namespace(command=argv[0], argv=argv[1:]))

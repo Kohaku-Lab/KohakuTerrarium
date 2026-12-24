@@ -10,6 +10,7 @@ import { closeOwnerSocket, setOwnerSocketFactory } from "@/ext/host/ownerSocket"
 import { useOwner } from "@/ext/sdk/index"
 import { contributionComponents, extState, runtime } from "@/ext/host/state"
 import { SCOPE_INJECT_KEY } from "@/platform/scope/useScope"
+import { useChatStore } from "@/features/chat/store/chat"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import api from "@/platform/api/api"
 
@@ -55,6 +56,36 @@ describe("ExtensionContribution", () => {
       session_id: "graph_1",
       creature_id: "alice",
     })
+  })
+
+  it("shows a panel again by itself once the machine of its creature is back", async () => {
+    const lost = { response: { status: 404, data: { detail: { error: "owner_not_loaded" } } } }
+    api.post.mockRejectedValue(lost)
+    contributionComponents.set("ext:alpha/p", { template: "<div class='real'>panel</div>" })
+    const chat = useChatStore("graph_1")
+    chat.activeTab = "alice"
+    chat.awayByTab = { alice: "desk" }
+    const wrapper = mountIn({ kind: "panel", id: "p", label: "P", owner: "plugin:counter" })
+    await flushPromises()
+    expect(wrapper.find("[data-test=ext-owner-absent]").text()).toContain("desk")
+
+    api.post.mockResolvedValue({ data: { state: {} } })
+    chat.awayByTab = {}
+    await flushPromises()
+    expect(wrapper.find(".real").exists()).toBe(true)
+  })
+
+  it("says above a page that it was made for another version, and leaves the page there", async () => {
+    contributionComponents.set("ext:alpha/s", { template: "<div class='real'>page</div>" })
+    const about = { package: "alpha", version: "0.3.2", contributes: [], handle: {} }
+    const page = { kind: "settings", id: "s", label: "S", owner: "package:alpha" }
+    for (const fits of [true, false]) {
+      extState.packages = [{ ...about, fits }]
+      const wrapper = mountIn(page)
+      await flushPromises()
+      expect(wrapper.find(".real").exists()).toBe(true)
+      expect(wrapper.find("[data-test=ext-made-for-other]").exists()).toBe(!fits)
+    }
   })
 
   it("shows the panel with owner state once the plugin is loaded", async () => {

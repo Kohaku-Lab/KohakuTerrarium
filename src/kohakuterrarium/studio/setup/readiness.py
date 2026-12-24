@@ -5,7 +5,7 @@ from kohakuterrarium.llm.profiles.backends import load_yaml_store
 from kohakuterrarium.llm.profiles.resolve import get_default_model, provider_available
 from kohakuterrarium.packages.locations import get_package_root
 from kohakuterrarium.studio.setup.known_programs import PROGRAMS
-from kohakuterrarium.studio.setup.state import SetupState
+from kohakuterrarium.studio.setup.state import SetupState, load, update
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.saved_sessions import any_saved_session
 
@@ -51,4 +51,11 @@ def needed(state: SetupState) -> bool:
     return state.begun or not any_saved_session()
 
 
-__all__ = ["connected", "needed", "own_creature", "usable_model"]
+def stay_open() -> None:
+    """Called before a Gem begins its session: that one does not end the first run."""
+    known = load()
+    if not known.begun and needed(known):
+        update(begun=True)
+
+
+__all__ = ["connected", "needed", "own_creature", "stay_open", "usable_model"]

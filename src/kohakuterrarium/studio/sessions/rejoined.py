@@ -11,14 +11,18 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.external.access import normalize_capabilities
 from kohakuterrarium.studio.sessions.deleting import delete_waiting_copies
+from kohakuterrarium.studio.sessions.pearl_copies import delete_waiting_pearls
 from kohakuterrarium.studio.sessions.registry import (
     meta_for,
     register_session_meta,
 )
 from kohakuterrarium.studio.sessions.remote_meta import copy_usage_meta, take_status
+from kohakuterrarium.studio.sessions.stop.remote import mark_members, stop_members
+from kohakuterrarium.studio.sessions.store_attach import mirror_dir
 from kohakuterrarium.terrarium.multi_node.bridges import learn_bridges
 from kohakuterrarium.terrarium.multi_node.left_behind import carry_out
 from kohakuterrarium.terrarium.multi_node.record import is_being_resumed, record_of
+from kohakuterrarium.terrarium.multi_node.replication import forget_graphs
 from kohakuterrarium.terrarium.multi_node.retire import retire_taken
 from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
@@ -41,10 +45,11 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
     """Enter what a worker that joined runs and this host does not know: its sessions
     and the teams they form with sessions on other nodes.
 
-    The sessions deleted here while it was away are deleted there first. A worker
+    The sessions and pearls deleted here while it was away are deleted there first. A worker
     that does not answer is asked again for as long as it is connected.
     """
     await delete_waiting_copies(service, node_id)
+    await delete_waiting_pearls(service, node_id)
     while node_id in service.connected_nodes():
         creatures = await service.list_creatures()
         if node_id not in service.unanswered_nodes():
@@ -54,6 +59,25 @@ async def learn_sessions(service: "MultiNodeTerrariumService", node_id: str) -> 
             await _join_teams(service, node_id)
             return
         await asyncio.sleep(ASK_AGAIN_SECONDS)
+
+
+async def stop_returned(
+    service: "MultiNodeTerrariumService", session_id: str, node_id: str, end: bool
+) -> None:
+    """Stop a session of a worker that is back, or ``end`` its conversation.
+
+    The files of one that does not run any more are marked.
+    """
+    meta = meta_for(service)
+    how = {"meta": meta, "mirror_dir": mirror_dir(service), "end_conversation": end}
+    if graph_homes(service).get(session_id) != node_id:
+        await mark_members(service, [session_id], **how)
+        meta.pop(session_id, None)
+        forget_graphs(service, [session_id])
+        return
+    if session_id not in meta:
+        await _enter(service, node_id, await service.list_creatures())
+    await stop_members(service, [session_id], **how)
 
 
 async def follow_sessions(
@@ -226,4 +250,4 @@ def _entry(
     return entry
 
 
-__all__ = ["follow_sessions", "learn_sessions"]
+__all__ = ["follow_sessions", "learn_sessions", "stop_returned"]

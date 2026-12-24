@@ -38,6 +38,8 @@ REFUSAL = {
 # What a client needs before it can log in, or to log out.
 PUBLIC = {
     "/api/auth/capabilities",
+    # makes the first administrator, for somebody at the computer or with a token
+    "/api/auth/first-admin",
     "/api/auth/host",
     "/api/auth/login",
     "/api/auth/logout",
@@ -66,6 +68,7 @@ FOR_USERS = {
     # A session, project or saved session the caller names.
     "/api/sessions/": "session",
     "/api/persistence/": "session",
+    "/api/pearls/": "session",
     "/api/projects": "session",
     "/api/projects/": "session",
     "/ws/files/": "session",
@@ -79,6 +82,7 @@ FOR_USERS = {
     "/api/gems/": "own Gems",
     "/api/symbionts/": "own Symbionts",
     "/api/auth/login": "own account",
+    "/api/auth/first-admin": "own account",
     "/api/auth/logout": "own account",
     "/api/auth/register": "own account",
     "/api/auth/me/password": "own account",
@@ -111,6 +115,8 @@ FOR_USERS = {
     "/ws/daemon/logs": "no change",
     "/ws/logs": "no change",
     "/ws/runtime/graph": "no change",
+    # Where the user is in their own page, for the managers of their account.
+    "/ws/page": "own account",
     # An agent outside KT, in the session its invitation names.
     "/api/link/": "session",
     # Files of the host: every user reaches what the server process reaches.
@@ -120,6 +126,8 @@ FOR_USERS = {
     "/api/catalog/manifest/sync": "files",
     "/api/catalog/modules/": "files",
     "/api/catalog/workspace/": "files",
+    "/api/registry/x/copy": "files",
+    "/api/catalog/packages/x/copy": "files",
     "/api/studio/creatures": "files",
     "/api/studio/creatures/": "files",
     "/api/studio/modules/": "files",

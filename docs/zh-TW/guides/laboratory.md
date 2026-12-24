@@ -21,13 +21,13 @@ Laboratory 層讓一個**主機**行程協調執行在遠端 **worker** 機器
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
 | 讓其他機器加入 | | | 在第一台機器上 `kt serve start --mode lab-host` |
-| 加入一台機器 | 設定 → **站點** → **啟動用戶端…** 會寫出指令 | | 在第二台機器上 `kt lab-client` |
+| 加入一台機器 | 設定 → **機器** → **啟動用戶端…** 會寫出指令 | | 在第二台機器上 `kt lab-client` |
 | 在那台機器上啟動生物 | **新工作階段** → **執行於** | | |
-| 給它自己的金鑰 | 設定 → **提供者** → **管理位置** | | 在那台機器上以它的 `KT_CONFIG_DIR` 執行 `kt login` |
-| 中斷或封鎖 | 設定 → **站點** → 那台機器的選單 | | |
-| 讓被封鎖的機器重新加入 | 設定 → **站點** → 那一列 → **解除封鎖** | | |
+| 給它自己的金鑰 | 設定 → **供應商** → **管理位置** | | 在那台機器上以它的 `KT_CONFIG_DIR` 執行 `kt login` |
+| 中斷或封鎖 | 設定 → **機器** → 那台機器的選單 | | |
+| 讓被封鎖的機器重新加入 | 設定 → **機器** → 那一列 → **解除封鎖** | | |
 
-伺服器以 `--mode lab-host` 執行時，才會出現 **站點**、**執行於** 與 **管理位置**。
+伺服器以 `--mode lab-host` 執行時，才會出現 **機器**、**執行於** 與 **管理位置**。
 
 ## 何時使用
 
@@ -65,7 +65,7 @@ kt serve start --mode lab-host \
 旗標：
 
 - `--mode lab-host`：在正常 web stack 之外接受 worker 連線。
-  生物照常在主機上執行，除非你為牠選擇一個 worker。
+  生物照常在主機上執行，除非你為它選擇一個 worker。
 - `--lab-bind host:port`：worker 連線到的 WebSocket 端點。
   使用 worker 可達的 bind 位址；生產環境請放在 nginx /
   Cloudflare 後面做 TLS 終結。
@@ -109,8 +109,7 @@ kt lab-client \
   時，這是唯一合理的做法。
 - `--session-dir`：選用 override；預設 `<home-dir>/sessions`。
 
-worker 連上時，主機會記錄一條 CONTROL `register_creature`
-trace，dashboard 的 site 選單會出現新項目。
+worker 連上後，會出現在設定 → **機器**，以及每一個**執行於**清單裡。
 
 第一次連線就被拒絕的 worker 會帶著原因停止。連上過的 worker
 在每次斷線後都會一直重試，主機拒絕它時也一樣：token 改變後它
@@ -124,12 +123,15 @@ KohakuTerrarium on the host"。所以更新時先更新主機。`GET
 /api/lab/status` 會給出主機和每個已連線 worker 的 `lab_version` 與
 `kt_version`。
 
+還在執行 KohakuTerrarium 2 的 worker 可以連線，它的工作階段也能閱讀，
+但要等那台機器更新 KohakuTerrarium 之後，上面的 creature 才會回應。
+
 ## 登入時啟動 worker
 
-在 Windows 和 macOS 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開
+在 Windows、macOS 和 Linux 上，worker 可以在你每次登入那台電腦時自己連回來。沒有打開
 之前它是關著的。打開的方式有三種：
 
-- 設定 → **站點**：每台連線中的機器有一個開關。
+- 設定 → **機器**：每台連線中的機器有一個開關。
 - **啟動用戶端…** 視窗：勾選之後會寫出下面的指令。
 - 在 worker 的電腦上：
 
@@ -142,9 +144,12 @@ kt service uninstall --client --name gpu1
 `install` 會立刻在背景啟動 worker。`uninstall` 會結束它，並保留它的資料夾。設定
 裡的開關只改變下次登入時的行為，執行中的 worker 會繼續。
 
-- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線。不需要系統管理員權限。
+- 需要登入：電腦重新開機後，在你登入之前 worker 不會在線；你登出時它也會結束。不
+  需要系統管理員權限。
+- 在 Linux 上也可以不必登入：`sudo loginctl enable-linger <使用者>` 會讓它在登出後
+  （包括 ssh）繼續執行，並隨電腦啟動。`install` 會印出這個指令。
 - 位址、token 和名稱存在 worker 資料夾的 `client.yaml`。系統的啟動項目和執行中
-  worker 的指令列裡都沒有 token。在 macOS 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
+  worker 的指令列裡都沒有 token。在 macOS 和 Linux 上只有你能讀這個檔案；在 Windows 上它的存取權限和所在
   資料夾相同。
 - 資料夾是 `~/.kohakuterrarium`；同一台電腦的另一個 worker 用
   `~/.kohakuterrarium-workers/<名稱>`。加上 `--home-dir` 時，是那個資料夾底下以
@@ -157,10 +162,15 @@ kt service uninstall --client --name gpu1
   token 再執行一次 `install`。你自己指定給主機的 token 在主機重新啟動後會再次
   生效，所以輪換出來的不會傳給它們。
 
-Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它；
+Windows 把項目存在你使用者的 `Run` 機碼，也可以在「啟動應用程式」清單裡關掉它，
+那裡的名稱是 **KohakuTerrarium worker**（用 pip 直接裝進 Python、沒有用虛擬環境時是 **pythonw**）；
 macOS 存在 `~/Library/LaunchAgents`。在 macOS 的「登入項目」裡關掉也有效，但
-`status` 和設定頁仍會顯示為開啟。在 Linux 上，同一個指令會安裝
-[systemd unit](deployment-systemd.md)，需要 root，並隨電腦啟動 worker。
+`status` 和設定頁仍會顯示為開啟。Linux 把它存成你使用者的 systemd unit，放在
+`~/.config/systemd/user`；`systemctl --user disable` 可以關掉它。這需要你自己登入
+（在螢幕前或透過 ssh，不能用 `su`），容器裡沒有這個功能。
+
+在 Linux 上，同一個指令加上 `sudo` 則會安裝[整台電腦的 unit](deployment-systemd.md)。
+它隨電腦啟動，並在 `/var/lib` 底下有自己的資料夾。
 
 ## 機器之間的加密
 
@@ -177,7 +187,7 @@ worker 使用 `wss://` 位址。對 KohakuTerrarium 來說 VPN 和其他網路�
 
 ## 每個 worker 的 provider 憑證
 
-`Settings → Providers` 有一個 **Manage on:** 下拉，用來挑選
+設定 → **供應商** 有一個**管理位置**選單，用來挑選
 你正在編輯哪個節點的憑證儲存。
 
 - **Host**：key + Codex token 落在主機（lab-host 行程的
@@ -210,11 +220,15 @@ worker 只能向主機要求執行生物所需的內容，對其他 worker 只�
 
 ## 在 worker 上生成生物
 
-### 從 UI
+### 從頁面
 
-在 dashboard 的「New creature」modal 中，**Site** 選單顯示
-每一個連線中的 worker 加上 `Host`。挑選 worker、照常設定、
-按下 Spawn。前端會送：
+在**新工作階段**裡，**執行於**列出主機和連線中的 worker，預設選主機。選中的 worker 斷線時，
+請再選一次才能啟動。挑選 worker、選擇生物、按下**啟動**。可選的生物會從那個 worker 重新載入：
+它安裝的套件，以及它的本地設定位置（那個 worker 上的 `KT_CREATURES_DIRS`、`./creatures` 與
+`./agents`）。換 worker 會清除先前的選擇。載入失敗時，視窗會說明原因，不顯示選項。
+
+`GET /api/configs/creatures?on_node=<worker>` 給出同一份清單；不帶 `on_node` 是主機的清單。
+頁面會送：
 
 ```http
 POST /api/sessions/active/creature
@@ -225,6 +239,11 @@ POST /api/sessions/active/creature
 ```
 
 不帶 `on_node` 或寫 `_host` 時，生物在主機上執行。
+
+`config_path` 也可以是套件參照，例如 `@kt-biome/creatures/general`。選中的 worker 用它自己安裝的
+套件解析；主機不需要有同樣的套件或目錄。請在那個 worker 上用 `kt install @kt-biome` 安裝；
+有自訂 home 時，`KT_CONFIG_DIR` 要和 worker 的 `--home-dir` 相同。啟動生物不會自動安裝缺少的套件。
+一般的檔案路徑必須是 worker 上的絕對路徑。
 
 ### 從 HTTP API
 
@@ -313,7 +332,7 @@ async def main():
         on_node="worker-gpu-1",
         is_privileged=True,
     )
-    print(info.creature_id, info.graph_id, info.home_node)
+    print(info.creature_id, info.graph_id, service.home_of(info.creature_id))
 
     # 5. 透過 Protocol 驅動 chat。
     async for token in service.chat(info.creature_id, "hello"):
@@ -358,7 +377,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-4o-mini",
+    llm_profile="openai/gpt-5.4-mini",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```
@@ -415,18 +434,20 @@ POST /api/sessions/{primary_sid}/resume
 }
 ```
 
-當你省略 `members` 時，route 會從 primary 持久化的
-`cluster_members` meta 自動探索 members；這份資料在
-`stop_session` 時被存下，所以 cluster 拓樸可以撐過完整的重啟。
+省略 `members` 時，route 會從已儲存的 session 讀取成員。團隊執行期間，主機把團隊記在每個
+成員的檔案裡，所以斷電也不會遺失任何一個。`on_node` 也省略時，每個成員在自己的機器上恢復。
+
+機器沒有連線的成員不會拖住其他成員：其他成員一起恢復，回應用 `absent` 列出缺少的生物，
+等它們的機器回來後會自動加入。session 已被你刪除的成員會略過。把 session 帶到
+另一台機器上恢復時，它不帶原來的團隊。
 
 已經在執行的 session，不論在主機還是 worker 上，都不會再 resume 一次：回應就是
 正在執行的那個 session，帶有 `"already_running": true`，`on_node` 是它所在的機器，
 不論請求指定了哪台機器或哪個資料夾。團隊中仍在執行的成員保持原樣，其他成員會加入
 它們。
 
-> Resume 要求每一個指定的 worker 都已連線。如果有一個離線，
-> 你會拿到 `404 not a connected lab node`；重連 worker 後再試，
-> 或指定另一個 worker。
+> 你自己指定的機器必須已連線。如果它不在線，你會拿到 `404 not a connected lab node`；
+> 重新連線後再試，或指定另一台。
 
 線路上實際發生什麼（完整機制見[概念文件](../concepts/laboratory.md)）：
 主機打開每個 member 的鏡像檔案、checkpoint 記憶體裡的寫入、
@@ -441,7 +462,8 @@ POST /api/sessions/{primary_sid}/resume
 任何連接埠。
 
 - session 自己保存的圖片和其他檔案（`<session>.artifacts/`）會隨 session 的紀錄一起
-  複製到主機，worker 離線時仍然看得到。
+  複製到主機，worker 離線時仍然看得到。還沒來得及複製的會說明其機器未連線，
+  機器回來後自動顯示。
 - 訊息中以路徑指定的圖片，在該對話所在的機器上讀取，絕不讀取主機的磁碟。那台機器離線時
   會直接說明。
 - session 換到另一台機器繼續時，圖片會在生物啟動之前送達。超過 8 MB 的檔案在啟動後
@@ -460,8 +482,8 @@ POST /api/sessions/{primary_sid}/resume
 
 - 它的生物、生物的 id 和 session 仍然屬於它。其他 worker 報出同樣的
   名字會被忽略，新的生物會拿到別的 id。
-- 橫跨到它的團隊，在它回來後立刻又是一個團隊。如果它的程序重新啟動過，等你恢復
-  在那裡執行的 session 之後，團隊就會恢復。
+- 橫跨到它的團隊，在它回來後立刻又是一個團隊。如果它的程序重新啟動過，
+  或者主機也重新啟動過，主機會在那裡恢復執行中的團隊所缺少的成員。
 - 期間記錄的內容會補送到主機的鏡像。
 - `group_status` 仍然列出它的生物：依最後已知的狀態，並附上它離線的時間。其他群組工具
   不會做需要它的變更，並會說明原因；下一點除外。
@@ -470,12 +492,23 @@ POST /api/sessions/{primary_sid}/resume
   生物要求的，而你在這期間把那隻生物設為特權，就不會動它；工作階段在這之後重新恢復過的
   生物也不會被停止。還在等那台機器的停止，可以用啟動取消；暫停則用繼續取消。除此之外，
   啟動和繼續都需要那台機器在線。
+- 也可以停止或結束它的整個工作階段。工作階段在其他機器上的部分立即停止，在這台機器上的
+  部分等它回來後才停止，主機重新啟動過也一樣。在那之前，工作階段會標出「回來後就會停止」
+  或「回來後就會結束」；按「繼續執行」、啟動其中一隻生物，或在另一台機器上恢復它，都可以取消。
 - 團隊的其他部分繼續執行時，它的生物仍會以灰色留在團隊和關係圖裡，標出從何時起不在線，
   以及它回來後會做什麼。停止、啟動和移除都和其他生物一樣。關係圖不會顯示它們的輸出接到哪裡。
+- 在瀏覽器和 ktui 裡，這種生物的對話顯示主機鏡像裡已有的內容，並標出內容截至什麼時間。
+  鏡像裡沒有的，等 worker 回來後就會顯示。
+- 它的[珍珠](canvas.md)和這個工作階段的記憶筆記也能從鏡像讀取，重新載入頁面後也一樣。你修改的文字會留在
+  瀏覽器裡，等 worker 回來後儲存。筆記要等它回來才能修改；drive、外掛，以及留給之後
+  工作階段的筆記，都只在 worker 上。
+- 子代理的對話也能從鏡像讀取。子代理結束後，它的對話會傳送一次，排在其他所有內容之後，所以線路慢時
+  可能要等一會兒；還沒送到的，等 worker 回來後就會顯示。KohakuTerrarium 版本較舊的 worker 不會傳送。
 - 傳給它的生物的頻道訊息、`group_send` 訊息和接線輸出會在傳送方的機器上等待，
   等它回來後依序送達，每則只送一次。等待沒有時間限制，
   訊息儲存在磁碟上，傳送方的機器重新啟動也不會遺失；重新啟動之後，直接訊息和接線輸出
-  在傳送方的 session 恢復後繼續送出。如果接收方已被移除或不再監聽，會告訴傳送方。
+  在傳送方的 session 恢復後繼續送出。生物在重新啟動後立刻在頻道裡說的話，如果其他機器
+  還沒重新開始監聽，也會同樣等待。如果接收方已被移除或不再監聽，會告訴傳送方。
   `group_status` 會讓生物看到它有幾則訊息在等待、傳給誰。
 - 已儲存的 session 列表把在那裡執行的標為 `機器不在線`。worker 回來後會
   恢復為執行中；如果它的程序是被強制結束的，則顯示為中斷。
@@ -492,16 +525,30 @@ answer" 結束。worker 傳來的任何內容都算動靜，所以慢速線路�
 如果 worker 的 KohakuTerrarium 版本較舊，卡住時還沒送達的內容會遺失。
 
 你不必等它：把它的 session 在另一個已連線的 worker 上 resume 即可。
-從那時起，這個 session 就屬於那個 worker。原來的 worker 回來後會停下
-自己的那一份，並寫進自己的記錄檔；如果那一份在主機鏡像的結尾之後還做了事，就會完整地存成
-另一個獨立的 session，名稱是原來的標題加上 worker（`會議記錄 (worker-1)`），可以像其他
-session 一樣打開和 resume。兩份不會合併。
+從那時起，這個 session 就屬於那個 worker（或主機）。原來的 worker 回來後會停下自己的那一份，
+並寫進自己的記錄檔。它獨自做的事會成為同一個對話裡的一個分支；即使它的行程中途結束過，或者
+這個 session 那時已經停止，也是一樣：
 
-主機重新啟動後就不再記得這些。worker 重新連線時，主機會向它詢問正在執行的
-session，以及它們和其他機器共用的頻道，所以它們會帶著原來的名稱回到列表裡，也回到
-原來的團隊。主機自己的 session 在 resume 之後會重新加入團隊。儲存的 session 仍然寫著它屬於哪個
-worker，所以有兩份同時在執行時，另一份會停下，並且一定會存成獨立的
-session。
+- 如果 worker 正在回答時離線了，你的問題下面會有一行說明（`bay 正在回答這則訊息時離線了。`），
+  直到有了答案或又說了別的話為止。不想等它，可以用瀏覽器裡的**在這裡重新回答**，或終端機裡的 `/regen`。
+- 如果對話已經在別處繼續，顯示的仍然是那一邊。兩邊分開的地方會有一行說明發生了什麼
+  （`bay 離線時自己繼續了對話（14:02 – 14:40）：6 則訊息。`），並可以切換到另一個分支再回來：
+  瀏覽器裡是**顯示**和**返回**，終端機裡是那一行寫出的 `/branch` 指令。
+- 如果之後沒有人說過話，對話就直接接著 worker 做的內容繼續，前面有同樣的一行。
+- 每次離線都有自己的一行和分支，每個生物也各有自己的。只執行團隊一部分的 worker，只帶回它
+  自己那些生物的對話。
+- 圖片和珍珠會一起帶回來。生物改過的檔案留在那個 worker 的資料夾裡，分支結尾有一條說明告訴生物
+  這件事。它的 drive、記憶和子代理在這期間的對話留在那個 worker 的檔案裡。
+
+如果 session 在這期間與別的合併或分開了，就沒有一個可以加上分支的對話。這時它會成為一個以 worker
+命名的已儲存 session（`會議記錄 (worker-1)`）；KohakuTerrarium 版本較舊的 worker 也是如此。
+已經刪除的 session 不會留下任何內容。
+
+主機重新啟動後，看到的幾乎一樣。主機在自己的 session 資料夾裡記著哪些 session 在哪台機器上
+執行，以及每台機器最後在線的時間，所以那時不在線的 worker 會照原樣顯示：它的生物仍在原來的
+團隊裡，標出同一個離線時間。如果主機是突然中斷的，這個時間最多會早五分鐘。worker 重新連線時，
+主機會向它詢問正在執行的 session，以及它們和其他機器共用的頻道。主機自己的 session 在 resume 之後會重新加入團隊。儲存的 session 仍然寫著它屬於哪個
+worker，所以有兩份同時在執行時，另一份會停下，它獨自做的事同樣會成為一個分支。
 
 ## 常見工作流
 
@@ -517,15 +564,15 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
-# 在 dashboard 的 New-creature site 選單中挑「gpu-box」。
+# 在頁面上：新工作階段、執行於、gpu-box。
 ```
 
 ### 在 worker 上用 Codex
 
 要讓 worker 擁有自己的 Codex 登入，請在 worker 上登入：
 
-1. Settings → Providers → 把 **Manage on:** 設為你的 worker。
-2. 按 **Codex login**。會顯示 worker 的網址和代碼；在任何裝置上
+1. 設定 → **供應商** → 把**管理位置**設為你的 worker。
+2. 按 **Codex** 旁邊的**登入**。會顯示 worker 的網址和代碼；在任何裝置上
    輸入代碼即可。
 3. 登入資訊會落在
    `<worker --home-dir>/codex-auth.json`。
@@ -549,19 +596,12 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
 
 ```bash
 # 在主機上
-curl http://localhost:8001/api/runtime/graph | jq '.nodes'
-
-# 應該列出主機與每個連線中的 worker，各自附上 creature roster。
+curl http://localhost:8001/api/lab/status          # 連線中的 worker，以及離線的
+curl http://localhost:8001/api/runtime/graph \
+  | jq '.graphs[].creatures[] | {name, home_node}' # 每隻生物和牠的機器
 ```
 
-```python
-from kohakuterrarium.api.deps import get_service
-svc = get_service()
-print(list(svc.connected_nodes()))      # ['worker-1', 'worker-2']
-print(svc._cluster_links)               # set of frozenset((node, gid)) pairs
-```
-
-如果一個 worker 出現在 `connected_nodes()` 但它的生物看不到：
+如果一個 worker 已連線但看不到它的生物：
 看看 worker 的 stderr：大部分啟動時的 adapter 錯誤是在
 worker 側以 WARNING 等級記錄，不會出現在主機的 log 裡。
 
@@ -571,8 +611,8 @@ worker 側以 WARNING 等級記錄，不會出現在主機的 log 裡。
 |---------|--------------|
 | 生物執行在主機而不是 worker 上 | 請求沒有帶 `on_node`。請選擇該 worker；recipe 會完整執行在所選的機器上，不會自動拆分到多台機器。 |
 | Worker 連上後立刻斷線 | Token 不符。Hello/Welcome handshake 會以 INFO 等級記錄拒絕。 |
-| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 鏡像檔案比 1.5.x 的 meta-sync 順序還舊。重新 spawn 生物並從新檔案 resume。 |
-| Codex `re-login due to process mismatch` 錯誤 | worker 自己的 Codex 登入已在別處更新。在 **worker 上**透過 Settings → Providers（Manage on: 設為該 worker）登入 Codex。 |
+| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 存下的檔案沒有記錄是哪一隻生物。請重新啟動那隻生物。 |
+| Codex `re-login due to process mismatch` 錯誤 | worker 自己的 Codex 登入已在別處更新。在 **worker 上**透過設定 → **供應商**（**管理位置**設為該 worker）登入 Codex。 |
 | `worker 'X' is not a connected lab node`（resume 時） | Worker 斷線了。用 `kt lab-client …` 重連後重試。 |
 | 遠端 spawn 時 `add_creature("./creature/")` 路徑形式失敗 | worker 看不到這個路徑。請共享檔案系統，或先呼叫 `studio.deploy.deploy_creature_to_node(...)`。 |
 

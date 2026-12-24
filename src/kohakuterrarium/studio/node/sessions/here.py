@@ -22,13 +22,13 @@ from kohakuterrarium.studio.node.sessions.handles import (
 from kohakuterrarium.studio.sessions.handles import Session, SessionListing
 from kohakuterrarium.terrarium.graph.topology import successor
 from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
-from kohakuterrarium.terrarium.service.node.calls import follow_job
+from kohakuterrarium.terrarium.service.node.calls import hear_job
 from kohakuterrarium.terrarium.service.node.jobs import job_result
 from kohakuterrarium.terrarium.service.node.link import NodeLostError
 from kohakuterrarium.terrarium.service.node.registry import operation
 from kohakuterrarium.terrarium.service.node.stream import NodeStream
 from kohakuterrarium.utils.deferred import deferred
-from kohakuterrarium.utils.progress import report_progress
+from kohakuterrarium.utils.progress import reporter
 
 HOST_NODE = "_host"
 
@@ -69,20 +69,16 @@ async def job_here(service: Any, name: str, /, **args: Any) -> Any:
     here = local_service(service)
     if here is not None:
         _load_operations()
-        return await operation(name).run(here, progress=_pass_on, **args)
+        return await operation(name).run(here, progress=reporter(), **args)
     state = await service.start_job(name, args, node=HOST_NODE)
     try:
-        async for state in follow_job(service, state):
-            if state["progress"]:
-                _pass_on(**state["progress"])
+        state = await hear_job(service, state)
     except NotFoundError as exc:
         # A process that started again does not know the job.
-        raise NodeLostError("The node stopped while it worked on this") from exc
+        raise NodeLostError(
+            "The node stopped while it worked on this", node=HOST_NODE
+        ) from exc
     return job_result(state)
-
-
-def _pass_on(phase: str, done: int | None = None, total: int | None = None) -> None:
-    report_progress(phase, done, total)
 
 
 def _facts(service: Any, session_id: str) -> Mapping[str, Any] | None:

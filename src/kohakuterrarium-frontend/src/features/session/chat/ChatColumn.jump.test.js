@@ -22,8 +22,13 @@ const button = () => {
   return { exists: () => !!el, trigger: (name) => el.dispatchEvent(new Event(name)) }
 }
 
-function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) {
-  state.composer = { inputText: ref(""), composerEl: ref(null), sideConversation: {} }
+function show({ nearBottom = false, messages = [{ id: 1 }], page = null, slots = {} } = {}) {
+  state.composer = {
+    inputText: ref(""),
+    composerEl: ref(null),
+    sideConversation: {},
+    gone: ref(false),
+  }
   state.ctx = {
     chat: reactive({
       activeTab: "alice",
@@ -53,6 +58,7 @@ function show({ nearBottom = false, messages = [{ id: 1 }], page = null } = {}) 
     followAfterSend: vi.fn(),
   }
   wrapper = shallowMount(ChatColumn, {
+    slots,
     global: { stubs: { JumpToLatest: false, Teleport: false, Transition: true } },
   })
 }
@@ -88,6 +94,53 @@ describe("ChatColumn jump to latest", () => {
     state.ctx.chat.machineMissing = true
     await flushPromises()
     expect(says()).toBe(false)
+  })
+
+  it("offers no retry for the messages of a creature that left the session", async () => {
+    show()
+    state.viewport.earlierState.value = "failed"
+    state.viewport.hasOlderHistory.value = true
+    const top = () => wrapper.findComponent({ name: "ChatTranscriptSection" }).props()
+    await flushPromises()
+    expect(top()).toMatchObject({ earlierState: "failed", canLoadEarlier: true })
+    state.composer.gone.value = true
+    await flushPromises()
+    expect(top()).toMatchObject({ earlierState: "gone", earlierStatus: "", canLoadEarlier: false })
+    // Those that the page holds already can still be shown.
+    state.viewport.windowStart.value = 5
+    await flushPromises()
+    expect(top().canLoadEarlier).toBe(true)
+  })
+
+  it("does not greet in the empty chat of a creature that left", async () => {
+    show({ messages: [] })
+    state.viewport.earlierState.value = "failed"
+    state.composer.gone.value = true
+    await flushPromises()
+    expect(wrapper.findComponent({ name: "ChatEmptyHero" }).exists()).toBe(false)
+  })
+
+  it("sends a phone to the answer below only while the machine can take it", async () => {
+    const approval = {
+      id: 1,
+      role: "ui_event",
+      interactive: true,
+      uiEventType: "confirm",
+      payload: { tool: "write", args: [], options: [{ id: "allow_once" }, { id: "deny" }] },
+    }
+    show({ messages: [approval], slots: { above: "<p />" } })
+    state.ctx.chat.awayName = ""
+    state.ctx.chat.machineAwayAt = () => state.ctx.chat.awayName
+    state.ctx.chat.viewsRunningBranch = () => true
+    state.viewport.processing.value = true
+    const section = () => wrapper.findComponent({ name: "ChatTranscriptSection" })
+    const drawn = () => section().props("renderMessage")(approval, {}).type.__name
+    await flushPromises()
+    expect(drawn()).toBe("WaitsBelow")
+    state.ctx.chat.awayName = "desk"
+    await flushPromises()
+    expect(drawn()).toBe("ChatMessage")
+    expect(section().props("processingLabel")).not.toBe("chat.processingAsk")
   })
 
   it("says that a question waits for the user, not that the creature writes", async () => {

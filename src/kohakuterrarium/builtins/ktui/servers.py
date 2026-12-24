@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.host_api import is_loopback
@@ -78,16 +79,25 @@ def _client(url: str) -> "httpx.AsyncClient":
     return httpx.AsyncClient(base_url=url, headers=headers, timeout=timeout)
 
 
-async def stop_session(url: str, session_id: str) -> str | None:
-    """Stops a running session in the server (as the web's "stop session"); the error, or
-    None when it stopped."""
+async def stop_session(url: str, session_id: str) -> tuple[str | None, str]:
+    """Stops a running session in the server (as the web's "stop session").
+
+    Returns the error, or None when it stopped, and which part of it stops only once
+    its machine is back (empty when all of it stopped)."""
     try:
         async with _client(url) as http:
             response = await http.delete(f"/api/sessions/active/{session_id}")
             response.raise_for_status()
-    except httpx.HTTPError as exc:
-        return str(exc) or type(exc).__name__
-    return None
+            waiting = response.json().get("waiting") or []
+    except (httpx.HTTPError, ValueError) as exc:
+        return str(exc) or type(exc).__name__, ""
+    parts = [
+        say("{name} on {machine}", name=one["name"], machine=one["machine"])
+        for one in waiting
+    ]
+    if not parts:
+        return None, ""
+    return None, say("{names} stops once it is back", names=", ".join(parts))
 
 
 async def running_sessions(url: str) -> list[dict]:

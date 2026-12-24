@@ -25,6 +25,8 @@ Runs a command and returns its combined output and exit status.
   the ambient `$SHELL` is not consulted.
 - Without `timeout`, a command still running after 60 seconds goes on in the
   background; its result arrives in a later turn. (In a sub-agent it ends.)
+- A command has no input: a program that asks gets the end of it at once.
+  Answer in the command: `git commit -m …`, `npm init -y`, `echo y | …`.
 - Until it exits, a command holds the lock that `bash`, `write`, `edit` and
   `multi_edit` calls share, in the background too. Reads do not wait for it.
 - A call that waits 60 seconds for the lock does not start and names the job that
@@ -39,6 +41,12 @@ Runs a command and returns its combined output and exit status.
 1. `KT_<SHELL>_PATH`, e.g. `KT_BASH_PATH`
 2. `KT_SHELL_PATH`
 3. Platform discovery
+
+### What a command leaves running
+
+A program that is still running when its command has finished goes on, such as a
+server started with `&`. A stop or a `timeout` ends the command and everything
+it started.
 
 ### Missing shells
 

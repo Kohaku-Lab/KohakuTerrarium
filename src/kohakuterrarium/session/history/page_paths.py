@@ -61,6 +61,19 @@ def share_paths(records: list[dict]) -> tuple[list[dict], list[list]]:
     return out, table
 
 
+def whole_paths(page: dict[str, Any]) -> list[dict]:
+    """The events of a page from :func:`share_page_paths`, or of any other, with their
+    branch paths."""
+    paths: list[list] = []
+    for kept, added in page["history_page"].get(TABLE_FIELD) or ():
+        paths.append([*(paths[-1][:kept] if paths else ()), *added])
+    events = []
+    for event in page["events"]:
+        ref = event.pop(REF_FIELD, None)
+        events.append(event if ref is None else {**event, PATH_FIELD: paths[ref]})
+    return events
+
+
 def share_page_paths(page: dict[str, Any]) -> dict[str, Any]:
     """An event page as its response carries it when the client shares paths."""
     events, table = share_paths(page["events"])

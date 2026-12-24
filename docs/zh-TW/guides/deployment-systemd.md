@@ -18,15 +18,19 @@ tags:
 - Python（只有 Python 3.12 以上經過測試），並已安裝 `kohakuterrarium` 與 `kt` / `kt-aio` 指令腳本（在 `PATH` 中）：
 
   ```bash
-  sudo pip install --break-system-packages kohakuterrarium==1.5.0
+  sudo pip install --break-system-packages kohakuterrarium
   # 或
   python3 -m venv /opt/kohakuterrarium
-  /opt/kohakuterrarium/bin/pip install kohakuterrarium==1.5.0
+  /opt/kohakuterrarium/bin/pip install kohakuterrarium
   sudo ln -s /opt/kohakuterrarium/bin/kt /usr/local/bin/kt
   sudo ln -s /opt/kohakuterrarium/bin/kt-aio /usr/local/bin/kt-aio
   ```
 
 - root 權限（install / uninstall 會寫入 `/etc/systemd/system/` 與 `/etc/kohakuterrarium/`）。
+
+只想用自己的使用者執行 worker 時，這些都不需要：不加 `sudo` 的 `kt service install --client` 會裝一個[登入時啟動](laboratory.md#登入時啟動-worker)的 worker。
+
+KohakuTerrarium 也可以裝在你自己的 home 裡，例如用一行指令安裝之後。`sudo` 在那裡找不到它，請給完整路徑：`sudo ~/.local/bin/kt service install …`。其他使用者讀不到你的 home，所以這樣的服務以你的身分執行，而不是用它自己的使用者。
 
 ## 三種部署模式
 
@@ -47,9 +51,9 @@ sudo systemctl status kohakuterrarium-all.service
 安裝器會寫入：
 
 - `/etc/systemd/system/kohakuterrarium-all.service`：unit 檔
-- `/etc/kohakuterrarium/all.env`：`KT_HOST_TOKEN` + `KT_CONFIG_DIR`
+- `/etc/kohakuterrarium/all.env`：`KT_HOST_TOKEN`
 
-兩者均屬 root、權限 `0600`：token 不會出現在行程參數中,只存在於受保護的 `EnvironmentFile` 中。
+後者屬 root、權限 `0600`：token 只在這裡，既不在 unit 裡，也不在行程參數裡。AIO 服務還會把它的 token 寫到自己的 log 和資料夾裡的 `host-token`。
 
 確認健康端點：
 
@@ -124,7 +128,7 @@ NoNewPrivileges=yes
 SystemCallArchitectures=native
 ```
 
-`DynamicUser=yes` 會在啟動時配發暫時 UID;`StateDirectory` 即是該 user 的可寫 home（`/var/lib/kohakuterrarium-host`）。配合 `ProtectSystem=strict`,該服務在其狀態目錄外沒有任何寫權限：即便被攻破,也無法竄改系統其餘部分。
+`DynamicUser=yes` 會在啟動時配發暫時 UID;`StateDirectory` 即是該 user 的可寫 home（`/var/lib/kohakuterrarium-host`）。用 `--home-dir` 指定的目錄在 `/var/lib` 底下時也是如此；在別處的目錄會在每次啟動時交給該 UID，並同樣可寫。配合 `ProtectSystem=strict`,該服務在其狀態目錄外沒有任何寫權限：即便被攻破,也無法竄改系統其餘部分。
 
 如需偏離（例如為共用資料集目錄加 `ReadWritePaths=`),請用 `sudo systemctl edit kohakuterrarium-host.service`，不要修改安裝器寫出的檔案,下次 `kt service install --host` 會覆寫你的修改。
 
@@ -141,6 +145,14 @@ cat ./kohakuterrarium-host.service
 
 用它稽核安裝器會寫什麼,再把檔案放進你自己的配置管理 repo 中,透過 Ansible / Chef / Salt 散佈,避免在每台機器跑安裝器。
 
+## 更換設定
+
+用另一個 token 或位址再次執行 `kt service install` 會寫入新的設定。執行中的服務在你重新啟動它之前仍用舊的；安裝器會印出重新啟動的指令。同一台電腦的所有 worker 共用 `client.env`：
+
+```bash
+sudo systemctl restart 'kohakuterrarium-client@*.service'
+```
+
 ## 狀態 + log
 
 ```bash
@@ -153,22 +165,19 @@ sudo journalctl -u kohakuterrarium-host.service -f --output cat
 ## 解除安裝
 
 ```bash
-# 停用並解除,然後移除
-sudo systemctl disable --now kohakuterrarium-client@worker-b.service
-sudo systemctl disable --now kohakuterrarium-client@worker-a.service
-sudo systemctl disable --now kohakuterrarium-host.service
 sudo kt service uninstall --client --name worker-b
 sudo kt service uninstall --client --name worker-a
 sudo kt service uninstall --host
 ```
 
-client-instance 解除安裝會感知實例名稱：移除 *最後一個* 實例時也會移除 `@.service` 範本;移除中間實例則保留範本,其他 worker 不受影響。
+每個指令都會停止服務，移除它的 unit 和 `/etc/kohakuterrarium/` 裡的檔案，並詢問是否連同對話紀錄一起移除它的資料夾。worker 共用的 `@.service` 範本與 `client.env` 會隨最後一個 worker 一起移除。
 
 ## 故障排除
 
-- **unit 啟動報「executable not found」** → `kt` / `kt-aio` 不在 root 的 `PATH` 上。要麼系統級安裝,要麼依上文建立 `/usr/local/bin/` 連結。安裝器在 install 時解析 `kt` / `kt-aio` 的絕對路徑,所以 venv-on-PATH 的安裝使用者也可用。
+- **`sudo: kt: command not found`** → `kt` 不在 root 的 `PATH` 上。給出完整路徑（`which kt`），或依上文建立 `/usr/local/bin/` 連結。
+- **unit 以 `status=203/EXEC` 失敗** → 服務讀不到 `kt` 或它的 Python，例如其中之一在 `/root` 底下。請把兩者裝在所有使用者都能讀的地方。
 - **`/healthz` 200 但 `/readyz` 503 超過 30s** → Lab 傳輸沒綁定。`journalctl -u kohakuterrarium-host -e` 看是否出現 `address already in use`，連接埠 `8100` 可能被佔用。
-- **worker 實例連不上** → 查 per-instance env 檔案：`sudo cat /etc/kohakuterrarium/client.<name>.env`。token 與 URL 必須與 host 一致。
+- **worker 實例連不上** → 查它的設定：`sudo cat /etc/kohakuterrarium/client.env`，以及你自己建立過的 `client.<name>.env`。token 與 URL 必須與 host 一致；改動後請重新啟動 worker。
 
 ## 鎖定 API：透過 systemd credentials 啟用 `[auth]`
 
@@ -189,9 +198,12 @@ python -c "import secrets;print(secrets.token_hex(32))" | \
 
 sudo systemctl daemon-reload
 sudo systemctl restart kohakuterrarium-host
+```
 
-# 建立第一個管理員(互動式密碼提示)。
-sudo -u kohakuterrarium-host kt admin users add operator --role admin
+接著打開網頁：它會要求主機權杖，然後讓你建立第一個管理員。也可以用指令，資料夾是 `--home-dir` 指定的那個：
+
+```bash
+sudo env KT_CONFIG_DIR=/var/lib/kohakuterrarium/host kt admin users add operator --role admin
 ```
 
 drop-in 使用 systemd 的 ``LoadCredential=`` 指令：密鑰讀入 unit

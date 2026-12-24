@@ -67,7 +67,7 @@ src/kohakuterrarium-frontend/src/
 負責，元件在第一次使用時才載入：
 
 - `TABS`：工作階段的一整頁。
-- `WIDGETS`：工具列的浮動小工具；釘住後佔滿側邊檢視。
+- `WIDGETS`：工具列的視窗，浮在聊天上；釘住後放在側邊檢視。
 - `SIDES`：聊天旁邊的檢視。
 
 `provideSessionV2` 把工作階段的 context (`features/session/model/sessionContext.js`) 交給每個部分：instance、目前頁面，以及打開
@@ -84,7 +84,7 @@ src/kohakuterrarium-frontend/src/
 
 由 `features/chat/store/chat.js` 管理。串流文字 chunk、工具的開始與結束、token 用量、session info 與壓縮事件。
 
-上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`chatRecovery.js` 拒絕過時的 request / sequence 標記，並在回合結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入事件重播環，也不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
+上游模型的恢復以暫時的 `type: "model_recovery"` frame 表示，帶有 `source`、`turn_index`、`branch_id`、`request_id`、`request_started_at`、`sequence` 與 `phase`（`"waiting"`、`"reconnecting"` 或 `null`）。本機與遠端接上時，`session_info.model_recovery` 欄位帶有目前的快照。`features/chat/store/recovery.js` 拒絕過時的 request / sequence 標記，並在回合結束時清除；chat store 只在所看的分支上顯示。這些 frame 不進入事件重播環，也不進入工作階段的對話記錄。它們描述的是與模型的連線，與瀏覽器的 `wsStatus` 無關。
 
 ### Logs (`/ws/logs`)
 Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line 會解析成 `{source, ts, level, module, text}`。
@@ -128,8 +128,8 @@ Server 程序的 log tail。訊息：`{type: "meta"|"line"|"error", ...}`。Line
 
 `platform/theme/theme.js` 管 dark/light 模式。元件用 `useThemeStore().dark` 反應式讀取。CSS 以 `html.dark` class 做暗色覆寫。UnoCSS 的 `dark:` prefix 整個 app 都通。
 
-Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 token，不自己建立另一個配色範圍。VS Code 提供自己的範圍，把 token 對應到編輯器的主題變數。
+Studio 在它的 `ChatTranscriptSection` 實例上加 `kt-conversation-host`，提供共用的對話配色。共用的對話元件沿用宿主的 token，不自己建立另一個配色範圍。
 
 在 scoped 的 Vue 樣式裡使用全域暗色選擇器時，把完整的選擇器放進 `:global(...)`，例如 `:global(html.dark .kt-chat-composer__shell)`。把 `:global(.dark) :deep(...)` 組合起來，可能編譯成單獨的 `.dark` 規則而失去目標元件的選擇器。
 
-Vditor 與 xterm.js 各自有主題系統，兩邊都 watch `themeStore.dark`、呼叫它們各自的主題切換 API。
+Vditor 與 xterm.js 各自有主題系統，兩邊都 watch `theme.dark` (`platform/theme/theme.js`)、呼叫它們各自的主題切換 API。

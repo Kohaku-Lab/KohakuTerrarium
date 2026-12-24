@@ -8,6 +8,7 @@ from typing import Any
 
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index.exchange import (
     primary_agent,
@@ -32,7 +33,7 @@ def build_exchanges_payload(
     if agent is not None and agent not in agents:
         raise NotFoundError(f"Agent not found in session: {agent}")
     agent = agent or primary_agent(meta)
-    messages = store.load_conversation(agent) if agent else None
+    messages = said_with(store, agent) if agent else None
     every = recent_exchanges(messages, len(messages or []), EXCHANGE_TEXT_LIMIT)
     count = max(1, min(int(limit), MAX_EXCHANGES))
     summary = saved_summary(meta)
@@ -46,6 +47,6 @@ def build_exchanges_payload(
         "stop_reason": run_state.saved_stop_reason(
             {**meta, "node_id": meta.get("on_node")}
         ),
-        "turn_count": len(every),
+        "turn_count": every[-1]["turn"] if every else 0,
         "exchanges": every[-count:],
     }

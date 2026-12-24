@@ -6,10 +6,12 @@ import pytest
 from kohakutui import App
 
 import kohakuterrarium.builtins.ktui.launcher as mod
-from kohakuterrarium.builtins.ktui import servers
+from kohakuterrarium.builtins.ktui import servers, starting
+from kohakuterrarium.cli.select.select import Runnable, RunnableGroup
 from kohakuterrarium.computer.desks import note_used
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.protocol import Desk
+from kohakuterrarium.session.pearls.record import new_version
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.deletion import session_ids, waiting_copies
 from tests.helpers.fake_computer import FakePlace
@@ -46,6 +48,8 @@ def _saved(folder, name, files=()):
     store.init_meta(name, "agent", "/p", "/w", ["ann"])
     for file in files:
         store.write_artifact(file, b"x" * 2048)
+        pearl = new_version(file, "image", "Cat", file, media_type="image/png")
+        store.append_event("ann", "pearl_version", pearl)
     store.append_event("ann", "user_input", {"content": "hello"})
     store.close()
     return path
@@ -73,8 +77,7 @@ def dialog(monkeypatch, tmp_path):
 async def test_the_files_of_a_deleted_session_go_only_when_chosen(dialog, tmp_path):
     picture = "generated_images/cat.png"
     paths = {
-        name: _saved(tmp_path, name, [picture, "apps/widgets/p.json"])
-        for name in ("one", "two", "three")
+        name: _saved(tmp_path, name, [picture]) for name in ("one", "two", "three")
     }
     shown = await dialog("one")
     assert "pictures, videos and other files: 1 (2 KB)" in shown
@@ -125,3 +128,25 @@ async def test_the_files_on_another_machine_can_go_too(dialog, tmp_path):
         assert "w1 may have pictures" in shown and "with these" in shown
     asked = {copy.session_ids: copy.artifacts for copy in waiting_copies(tmp_path)}
     assert asked == {("far",): True, ("away",): False}
+
+
+async def test_what_can_be_started_stands_under_a_name_that_says_so(monkeypatch):
+    """Not under the names of the packages it comes from."""
+    ready = [
+        RunnableGroup(source, (Runnable(f"/{name}", name, "creature", source),))
+        for source, name in (("local", "helper"), ("kt-biome", "swe"))
+    ]
+
+    async def none_running(url):
+        return []
+
+    monkeypatch.setattr(mod, "running_sessions", none_running)
+    monkeypatch.setattr(mod, "recent_sessions", list)
+    monkeypatch.setattr(starting, "enumerate_runnables", lambda: ready)
+    app = App(backend="test", size=(100, 24), interrupt="event")
+    task = asyncio.create_task(mod.launch("http://127.0.0.1:1", app))
+    await wait_until(lambda: "swe" in "\n".join(app.screen()))
+    shown = "\n".join(app.screen())
+    assert shown.count("start something new") == 1 and "kt-biome · " in shown
+    app.inject({"key": "esc"})
+    assert await asyncio.wait_for(task, 5) is None

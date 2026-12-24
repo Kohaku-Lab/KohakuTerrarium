@@ -5,6 +5,7 @@ import { onMounted, reactive, ref } from "vue"
 import { gemsAPI } from "@/features/gems/api"
 import { nameOf } from "@/features/gems/model/diary"
 import { configAPI, projectsAPI, settingsAPI } from "@/platform/api/api"
+import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
 
 const LOCAL = "_host"
 
@@ -16,13 +17,14 @@ export function useChoices() {
     projects: [],
     slots: {},
     everywhere: true,
+    git: false,
   })
   const ready = ref(false)
 
   // One list that cannot be had leaves the others usable.
   const ask = (request, take) => request.then(take, () => {})
 
-  onMounted(async () => {
+  async function load() {
     await Promise.all([
       ask(configAPI.listCreatures(), (rows) => (choices.creatures = rows || [])),
       ask(configAPI.getModels(), (rows) => {
@@ -38,12 +40,16 @@ export function useChoices() {
           .filter((one) => !one.hidden && (one.node || LOCAL) === LOCAL)
           .map((one) => ({ path: one.path, name: one.name || nameOf(one.path) }))
       }),
-      ask(gemsAPI.options(), ({ rhythms, everywhere }) => {
+      ask(gemsAPI.options(), ({ rhythms, everywhere, git }) => {
+        choices.git = git === true
         choices.everywhere = everywhere !== false
         choices.slots = Object.fromEntries(rhythms.map((one) => [one.id, one.slots]))
       }),
     ])
     ready.value = true
-  })
+  }
+
+  onMounted(load)
+  useServerChanged(["settings", "packages"], load)
   return { choices, ready }
 }

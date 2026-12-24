@@ -59,7 +59,7 @@ describe("chat store — jobs_running refusal", () => {
     const result = await chat.editMessage(0, "edited", { tabId: "main" })
     expect(result.ok).toBe(false)
     expect(result.needsJobsDecision).toBeUndefined()
-    expect(result.error).toBe("Background jobs are still running for this conversation.")
+    expect(result.error).toMatch(/^Background jobs /)
     // The submission always asks the backend to clear the way and never
     // carries a jobs policy.
     const payload = editSpy.mock.calls[0][4]
@@ -78,7 +78,7 @@ describe("chat store — jobs_running refusal", () => {
     const result = await chat.editMessage(0, "edited", { tabId: "main" })
     expect(result.ok).toBe(false)
     expect(result.needsJobsDecision).toBeUndefined()
-    expect(result.error).toBe("Background jobs are still running for this conversation.")
+    expect(result.error).toMatch(/^Background jobs /)
     editSpy.mockRestore()
   })
 

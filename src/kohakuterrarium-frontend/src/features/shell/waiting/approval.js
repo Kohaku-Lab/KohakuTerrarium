@@ -107,7 +107,10 @@ export function pathEnd(path, max = 40) {
 /** The first words of a question, for a row. */
 export function promptSummary(message) {
   const approval = approvalOf(message)
-  if (approval) return approval.lines.find((line) => line.trim()) || ""
+  if (approval) {
+    const lines = message.payload.args.flatMap(({ value }) => value.split("\n"))
+    return lines.find((line) => line.trim())?.trim() || ""
+  }
   const payload = message?.payload || {}
   return String(payload.prompt || payload.title || "").split("\n")[0]
 }

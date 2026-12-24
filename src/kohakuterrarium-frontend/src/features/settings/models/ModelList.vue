@@ -2,15 +2,15 @@
   <div class="h-full flex flex-col min-h-0" data-test="model-list">
     <div class="kt-v2-line border-b p-3 flex flex-col gap-2 shrink-0">
       <div class="flex items-center gap-2">
-        <el-input :model-value="query" size="small" clearable class="flex-1" :placeholder="t('settings.models.search')" data-model-search @update:model-value="(value) => emit('update:query', value)">
+        <el-input :model-value="query" size="small" clearable class="flex-1" data-control="model.search" :placeholder="t('settings.models.search')" data-model-search @update:model-value="(value) => emit('update:query', value)">
           <template #prefix><span class="i-carbon-search" /></template>
         </el-input>
         <el-dropdown trigger="click" @command="onNew">
-          <KButton variant="primary" size="sm" data-model-new><span class="i-carbon-add" />{{ t("settings.models.new") }}<span class="i-carbon-chevron-down" /></KButton>
+          <KButton variant="primary" size="sm" data-control="model.new" data-model-new><span class="i-carbon-add" />{{ t("settings.models.new") }}<span class="i-carbon-chevron-down" /></KButton>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="discover"><span class="i-carbon-search mr-2" />{{ t("discovery.title") }}</el-dropdown-item>
-              <el-dropdown-item command="blank">{{ t("settings.models.newBlank") }}</el-dropdown-item>
+              <el-dropdown-item command="discover" data-control="model.find"><span class="i-carbon-search mr-2" />{{ t("discovery.title") }}</el-dropdown-item>
+              <el-dropdown-item command="blank" data-control="model.blank">{{ t("settings.models.newBlank") }}</el-dropdown-item>
               <el-dropdown-item command="existing" data-model-from-existing>{{ t("settings.models.newFromExisting") }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -24,21 +24,21 @@
       <section v-for="group in groups" :key="group.provider" class="mb-3" :data-provider="group.provider">
         <h3 class="px-2 py-1 flex items-center gap-2 kt-text-caption uppercase tracking-wider text-warm-500">
           <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="group.ready ? 'bg-aquamarine' : 'bg-warm-300 dark:bg-warm-600'" :title="t(group.ready ? 'settings.models.ready' : group.missing ? 'switcher.providerMissing' : 'settings.models.noKey')" />
-          <span class="flex-1 min-w-0 truncate">{{ group.provider }}</span>
+          <span class="flex-1 min-w-0 [overflow-wrap:anywhere]">{{ group.provider }}</span>
           <span>{{ group.presets.length }}</span>
         </h3>
         <div v-for="preset in group.presets" :key="presetKey(preset)" class="group relative">
-          <button type="button" class="w-full min-h-14 px-3 py-2 rounded-lg text-left flex flex-col gap-0.5 transition-colors" :class="[presetKey(preset) === selectedKey ? 'bg-iolite/10' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800', preset.available === false && 'opacity-75']" :aria-current="presetKey(preset) === selectedKey ? 'true' : undefined" data-model-row @click="emit('select', preset)">
-            <span class="flex items-center gap-1.5 min-w-0 pr-7">
-              <span class="kt-text-body font-medium truncate" :class="presetKey(preset) === selectedKey ? 'text-iolite dark:text-iolite-light' : 'text-warm-800 dark:text-warm-100'">{{ preset.name }}</span>
+          <button type="button" :data-control="`model.pick:${group.provider}/${preset.name}`" class="w-full min-h-14 px-3 py-2 rounded-lg text-left flex flex-col gap-0.5 transition-colors" :class="[presetKey(preset) === selectedKey ? 'bg-iolite/10' : 'hover:bg-warm-200/60 dark:hover:bg-warm-800', preset.available === false && 'opacity-75']" :aria-current="presetKey(preset) === selectedKey ? 'true' : undefined" data-model-row @click="emit('select', preset)">
+            <span class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0 pr-7">
+              <span class="kt-text-body font-medium [overflow-wrap:anywhere]" :class="presetKey(preset) === selectedKey ? 'text-iolite dark:text-iolite-light' : 'text-warm-800 dark:text-warm-100'">{{ preset.name }}</span>
               <span v-if="preset.is_default" class="chip-aqua shrink-0">{{ t("settings.models.isDefault") }}</span>
               <span v-if="preset.provider_missing" class="chip-amber shrink-0" data-provider-missing>{{ t("switcher.providerMissing") }}</span>
               <span v-if="preset.source === 'user'" class="chip-iolite shrink-0">{{ t("settings.models.user") }}</span>
             </span>
-            <span class="kt-text-caption font-mono text-warm-500 truncate">{{ preset.model }}</span>
-            <span class="kt-text-caption text-warm-400 truncate">{{ meta(preset) }}</span>
+            <span class="kt-text-caption font-mono text-warm-700 dark:text-warm-300 truncate" :title="preset.model">{{ preset.model }}</span>
+            <span class="kt-text-caption text-warm-700 dark:text-warm-300 truncate">{{ meta(preset) }}</span>
           </button>
-          <el-dropdown trigger="click" class="absolute top-2 right-2" @command="(command) => onRow(command, preset)">
+          <el-dropdown trigger="click" class="!absolute top-2 right-2" @command="(command) => onRow(command, preset)">
             <button type="button" class="btn-icon !w-7 !h-7 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100" :aria-label="t('settings.models.actions')" data-model-menu><span class="i-carbon-overflow-menu-horizontal" /></button>
             <template #dropdown>
               <el-dropdown-menu>

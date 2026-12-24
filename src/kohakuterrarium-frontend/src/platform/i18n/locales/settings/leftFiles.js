@@ -1,0 +1,189 @@
+// Texts about files on the disk the user may delete: of deleted sessions, and old ones.
+export default {
+  en: {
+    "settings.stored.title": "Left on the disk",
+    "settings.left.row": "Files of deleted sessions",
+    "settings.left.hint":
+      "Pictures, videos and other files that stayed on the computer KT runs on when their session was deleted. They stay until you delete them, and cannot be brought back after that. What is left on your other machines is not listed.",
+    "settings.left.ask": "Delete all of it ({what})? It cannot be brought back.",
+    "settings.left.none": "There are none",
+    "settings.left.files": ({ n, size }) => `${n} ${n === 1 ? "file" : "files"}, ${size}`,
+    "settings.left.sessions": ({ n }) => `from ${n} ${n === 1 ? "session" : "sessions"}`,
+    "settings.stored.show": "Show list",
+    "settings.stored.hide": "Hide list",
+    "settings.stored.all": "Delete all",
+    "settings.stored.gone": "Deleted",
+    "settings.stored.deleteOf": "Delete the files of {name}",
+    "settings.left.before": "Older copies from before its upgrade; the session does not need them.",
+    "settings.left.maybe": "Another session may still show some of them.",
+    "settings.left.kept": "Some files could not be deleted. A program may be using them.",
+    "settings.old.row": "Old files of upgraded sessions",
+    "settings.old.hint":
+      "A session you continue in KT 3 goes on in a new file, and its old file stays beside it. KT 2.x can open only the old file, and KT repairs a damaged session with it. Once you delete it, neither works any more; the session itself stays.",
+    "settings.old.ask":
+      "Delete the old files of all sessions in this list? KT 2.x can then no longer open these sessions. The sessions themselves stay.",
+    "settings.old.sessions": ({ n, size }) => `${n} ${n === 1 ? "session" : "sessions"}, ${size}`,
+    "settings.old.file": "Old file, {size}",
+    "settings.old.used": "session last used {age}",
+    "settings.old.kept.in_use": ({ n }) =>
+      `${n === 1 ? "One old file" : `${n} old files`} stayed: a program is using ${n === 1 ? "it" : "them"}.`,
+    "settings.old.kept.changed": ({ n }) =>
+      `${n === 1 ? "One old file" : `${n} old files`} stayed: an older KT has written to ${n === 1 ? "it" : "them"} since the upgrade.`,
+    "settings.old.kept.damaged": ({ n }) =>
+      `${n === 1 ? "One old file" : `${n} old files`} stayed: the new file is damaged. Open the session, and KT repairs it from the old file.`,
+  },
+  "zh-TW": {
+    "settings.stored.title": "留在磁碟上的",
+    "settings.left.row": "已刪除工作階段的檔案",
+    "settings.left.hint":
+      "刪除工作階段時，留在執行 KT 的這台電腦上的圖片、影片與其他檔案，不包含你的其他機器。你不刪除，它們就會一直留著；刪除後無法復原。",
+    "settings.left.ask": "要全部刪除（{what}）嗎？刪除後無法復原。",
+    "settings.left.none": "沒有",
+    "settings.left.files": "{n} 個檔案，{size}",
+    "settings.left.sessions": "來自 {n} 個工作階段",
+    "settings.stored.show": "顯示清單",
+    "settings.stored.hide": "收起清單",
+    "settings.stored.all": "全部刪除",
+    "settings.stored.gone": "已刪除",
+    "settings.stored.deleteOf": "刪除 {name} 的檔案",
+    "settings.left.before": "升級前的舊副本：工作階段不需要它們。",
+    "settings.left.maybe": "其他工作階段可能還會顯示其中一些。",
+    "settings.left.kept": "有些檔案沒刪掉，可能有程式正在使用。",
+    "settings.old.row": "升級後的舊工作階段檔",
+    "settings.old.hint":
+      "在 KT 3 繼續的工作階段會改用新檔案，舊檔案留在旁邊。KT 2.x 只能開啟舊檔案，工作階段損壞時 KT 也靠它修復。刪除後這兩件事都做不到了；工作階段本身不受影響。",
+    "settings.old.ask":
+      "要刪除清單中所有工作階段的舊檔案嗎？之後 KT 2.x 就無法再開啟這些工作階段。工作階段本身會保留。",
+    "settings.old.sessions": "{n} 個工作階段，{size}",
+    "settings.old.file": "舊檔案，{size}",
+    "settings.old.used": "工作階段上次使用：{age}",
+    "settings.old.kept.in_use": "有 {n} 個沒刪除：有程式正在使用。",
+    "settings.old.kept.changed": "有 {n} 個沒刪除：升級之後，舊版 KT 又寫入過。",
+    "settings.old.kept.damaged":
+      "有 {n} 個沒刪除：新檔案已損壞。開啟該工作階段，KT 會用舊檔案修復。",
+  },
+  "zh-CN": {
+    "settings.stored.title": "留在磁盘上的",
+    "settings.left.row": "已删除会话的文件",
+    "settings.left.hint":
+      "删除会话时，留在运行 KT 的这台电脑上的图片、视频和其他文件，不包含你的其他机器。你不删除，它们就会一直留着；删除后无法恢复。",
+    "settings.left.ask": "要全部删除（{what}）吗？删除后无法恢复。",
+    "settings.left.none": "没有",
+    "settings.left.files": "{n} 个文件，{size}",
+    "settings.left.sessions": "来自 {n} 个会话",
+    "settings.stored.show": "显示列表",
+    "settings.stored.hide": "收起列表",
+    "settings.stored.all": "全部删除",
+    "settings.stored.gone": "已删除",
+    "settings.stored.deleteOf": "删除 {name} 的文件",
+    "settings.left.before": "升级前的旧副本：会话不需要它们。",
+    "settings.left.maybe": "其他会话可能还会显示其中一些。",
+    "settings.left.kept": "有些文件没删掉，可能有程序正在使用。",
+    "settings.old.row": "升级后的旧会话文件",
+    "settings.old.hint":
+      "在 KT 3 继续的会话会改用新文件，旧文件留在旁边。KT 2.x 只能打开旧文件，会话损坏时 KT 也靠它修复。删除后这两件事都做不到了；会话本身不受影响。",
+    "settings.old.ask":
+      "要删除列表中所有会话的旧文件吗？之后 KT 2.x 就无法再打开这些会话。会话本身会保留。",
+    "settings.old.sessions": "{n} 个会话，{size}",
+    "settings.old.file": "旧文件，{size}",
+    "settings.old.used": "会话上次使用：{age}",
+    "settings.old.kept.in_use": "有 {n} 个没删除：有程序正在使用。",
+    "settings.old.kept.changed": "有 {n} 个没删除：升级之后，旧版 KT 又写入过。",
+    "settings.old.kept.damaged": "有 {n} 个没删除：新文件已损坏。打开该会话，KT 会用旧文件修复。",
+  },
+  ja: {
+    "settings.stored.title": "ディスクに残っているもの",
+    "settings.left.row": "削除したセッションのファイル",
+    "settings.left.hint":
+      "セッションを削除したときに、KT を実行しているコンピューターに残った画像、動画、その他のファイルです。ほかのマシンに残ったものは含みません。削除するまで残り、削除すると元に戻せません。",
+    "settings.left.ask": "すべて削除しますか（{what}）？元に戻せません。",
+    "settings.left.none": "ありません",
+    "settings.left.files": "{n} 件のファイル、{size}",
+    "settings.left.sessions": "{n} 件のセッションから",
+    "settings.stored.show": "一覧を表示",
+    "settings.stored.hide": "一覧を隠す",
+    "settings.stored.all": "すべて削除",
+    "settings.stored.gone": "削除しました",
+    "settings.stored.deleteOf": "{name} のファイルを削除",
+    "settings.left.before": "アップグレード前の古いコピーです。セッションには必要ありません。",
+    "settings.left.maybe": "ほかのセッションが一部をまだ表示する可能性があります。",
+    "settings.left.kept":
+      "削除できなかったファイルがあります。ほかのプログラムが使用中かもしれません。",
+    "settings.old.row": "アップグレードしたセッションの古いファイル",
+    "settings.old.hint":
+      "KT 3 で続けたセッションは新しいファイルに移り、古いファイルは隣に残ります。KT 2.x が開けるのは古いファイルだけで、セッションが壊れたときの修復にも使います。削除するとどちらもできなくなりますが、セッション自体は残ります。",
+    "settings.old.ask":
+      "一覧にあるすべてのセッションの古いファイルを削除しますか？KT 2.x ではこれらのセッションを開けなくなります。セッション自体は残ります。",
+    "settings.old.sessions": "{n} 件のセッション、{size}",
+    "settings.old.file": "古いファイル、{size}",
+    "settings.old.used": "セッションの最終使用: {age}",
+    "settings.old.kept.in_use": "{n} 件は残りました。プログラムが使用中です。",
+    "settings.old.kept.changed":
+      "{n} 件は残りました。アップグレード後に古い KT が書き込んでいます。",
+    "settings.old.kept.damaged":
+      "{n} 件は残りました。新しいファイルが壊れています。セッションを開くと、KT が古いファイルから修復します。",
+  },
+  ko: {
+    "settings.stored.title": "디스크에 남은 것",
+    "settings.left.row": "삭제한 세션의 파일",
+    "settings.left.hint":
+      "세션을 삭제할 때 KT가 실행 중인 컴퓨터에 남은 이미지, 동영상 및 기타 파일입니다. 다른 컴퓨터에 남은 것은 포함하지 않습니다. 직접 삭제할 때까지 남아 있으며, 삭제하면 되돌릴 수 없습니다.",
+    "settings.left.ask": "모두 삭제할까요({what})? 되돌릴 수 없습니다.",
+    "settings.left.none": "없음",
+    "settings.left.files": "파일 {n}개, {size}",
+    "settings.left.sessions": "세션 {n}개에서 남음",
+    "settings.stored.show": "목록 보기",
+    "settings.stored.hide": "목록 숨기기",
+    "settings.stored.all": "모두 삭제",
+    "settings.stored.gone": "삭제됨",
+    "settings.stored.deleteOf": "{name}의 파일 삭제",
+    "settings.left.before": "업그레이드 전의 옛 사본입니다. 세션에는 필요하지 않습니다.",
+    "settings.left.maybe": "다른 세션이 일부를 아직 보여 줄 수 있습니다.",
+    "settings.left.kept": "삭제하지 못한 파일이 있습니다. 다른 프로그램이 사용 중일 수 있습니다.",
+    "settings.old.row": "업그레이드한 세션의 옛 파일",
+    "settings.old.hint":
+      "KT 3에서 이어 간 세션은 새 파일로 옮겨 가고, 옛 파일은 그 옆에 남습니다. KT 2.x는 옛 파일만 열 수 있고, 세션이 손상되면 KT가 옛 파일로 복구합니다. 삭제하면 둘 다 할 수 없지만 세션 자체는 그대로 남습니다.",
+    "settings.old.ask":
+      "목록에 있는 모든 세션의 옛 파일을 삭제할까요? 그러면 KT 2.x에서 이 세션들을 더 이상 열 수 없습니다. 세션 자체는 그대로 남습니다.",
+    "settings.old.sessions": "세션 {n}개, {size}",
+    "settings.old.file": "옛 파일, {size}",
+    "settings.old.used": "세션 마지막 사용: {age}",
+    "settings.old.kept.in_use": "{n}개는 남았습니다. 프로그램이 사용 중입니다.",
+    "settings.old.kept.changed": "{n}개는 남았습니다. 업그레이드 후에 옛 KT가 내용을 썼습니다.",
+    "settings.old.kept.damaged":
+      "{n}개는 남았습니다. 새 파일이 손상되었습니다. 세션을 열면 KT가 옛 파일로 복구합니다.",
+  },
+  de: {
+    "settings.stored.title": "Noch auf der Festplatte",
+    "settings.left.row": "Dateien gelöschter Sitzungen",
+    "settings.left.hint":
+      "Bilder, Videos und andere Dateien, die beim Löschen ihrer Sitzung auf dem Computer geblieben sind, auf dem KT läuft. Sie bleiben, bis du sie löschst, und lassen sich danach nicht zurückholen. Was auf deinen anderen Rechnern liegt, steht nicht hier.",
+    "settings.left.ask": "Alles löschen ({what})? Es lässt sich nicht zurückholen.",
+    "settings.left.none": "Keine vorhanden",
+    "settings.left.files": ({ n, size }) => `${n} ${n === 1 ? "Datei" : "Dateien"}, ${size}`,
+    "settings.left.sessions": ({ n }) => `von ${n} ${n === 1 ? "Sitzung" : "Sitzungen"}`,
+    "settings.stored.show": "Liste zeigen",
+    "settings.stored.hide": "Liste ausblenden",
+    "settings.stored.all": "Alle löschen",
+    "settings.stored.gone": "Gelöscht",
+    "settings.stored.deleteOf": "Dateien von {name} löschen",
+    "settings.left.before": "Ältere Kopien von vor dem Upgrade; die Sitzung braucht sie nicht.",
+    "settings.left.maybe": "Eine andere Sitzung zeigt manche davon vielleicht noch.",
+    "settings.left.kept":
+      "Manche Dateien konnten nicht gelöscht werden. Vielleicht benutzt sie gerade ein Programm.",
+    "settings.old.row": "Alte Dateien aktualisierter Sitzungen",
+    "settings.old.hint":
+      "Eine Sitzung, die du in KT 3 fortsetzt, läuft in einer neuen Datei weiter; ihre alte Datei bleibt daneben. KT 2.x kann nur die alte öffnen, und KT repariert damit eine beschädigte Sitzung. Nach dem Löschen geht beides nicht mehr; die Sitzung selbst bleibt.",
+    "settings.old.ask":
+      "Die alten Dateien aller Sitzungen in dieser Liste löschen? KT 2.x kann diese Sitzungen dann nicht mehr öffnen. Die Sitzungen selbst bleiben.",
+    "settings.old.sessions": ({ n, size }) => `${n} ${n === 1 ? "Sitzung" : "Sitzungen"}, ${size}`,
+    "settings.old.file": "Alte Datei, {size}",
+    "settings.old.used": "Sitzung zuletzt benutzt {age}",
+    "settings.old.kept.in_use": ({ n }) =>
+      `${n === 1 ? "Eine alte Datei ist" : `${n} alte Dateien sind`} geblieben: Ein Programm benutzt sie gerade.`,
+    "settings.old.kept.changed": ({ n }) =>
+      `${n === 1 ? "Eine alte Datei ist" : `${n} alte Dateien sind`} geblieben: Ein älteres KT hat seit dem Upgrade hineingeschrieben.`,
+    "settings.old.kept.damaged": ({ n }) =>
+      `${n === 1 ? "Eine alte Datei ist" : `${n} alte Dateien sind`} geblieben: Die neue Datei ist beschädigt. Öffne die Sitzung, dann repariert KT sie mit der alten.`,
+  },
+}

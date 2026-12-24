@@ -31,7 +31,7 @@ curl -fsSL https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manif
 irm https://github.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/install.ps1 | iex
 ```
 
-裝完會接著開啟 `kt setup`，幫你接上模型並開始第一次對話。之後如果找不到 `kt`，請開一個新的終端機。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令](terminal-commands.md)。
+裝完會接著開啟 `kt setup`，幫你連接模型並開始第一次對話。之後如果找不到 `kt`，請開一個新的終端機。用 `kt self-update` 更新，用 `kt self-uninstall` 移除；細節見[終端機指令](terminal-commands.md)。
 
 目前提供 Linux x64 / arm64（需要 glibc 2.28 以上：Debian 10、Ubuntu 20.04、RHEL 8 或更新；不含 Alpine）、Apple 晶片的 macOS、Windows x64。其他平台請用 pip。
 
@@ -77,7 +77,7 @@ kt setup
 
 還沒有帳號的話，選清單最後的示範：在練習資料夾裡上五堂短課，回答是事先寫好的。用自己的模型上同樣的課：`kt setup --tutorial`。
 
-網頁介面與桌面應用程式在第一次對話得到回答之前，會在開始頁問同樣的事；那裡和「設定 → 提供者」頂端的「一步一步帶我做」會逐步帶你走完一種方式：ChatGPT 訂閱、從安裝開始的 Claude Code 或 Google Antigravity、OpenRouter 金鑰，或其他供應商。之後在「設定 → 設定與導覽」裡可以改。啟用帳號的伺服器只有管理員能設定，其他人會看到主機還沒準備好。
+網頁介面與桌面應用程式在第一次對話得到回答之前，會在開始頁問同樣的事；那裡和「設定 → 供應商」頂端的「一步一步帶我做」會逐步帶你走完一種方式：ChatGPT 訂閱、從安裝開始的 Claude Code 或 Google Antigravity、OpenRouter 金鑰，或其他供應商。之後在「設定 → 設定與導覽」裡可以改。啟用帳號的伺服器只有管理員能設定，其他人會看到主機還沒準備好。
 
 空的對話會在標題下面寫出生物工作的資料夾。送出第一則訊息之前，可以在那裡換另一個；旁邊還沒開始工作的生物會跟著換。之後在工作階段設定的「工作區」裡，可以更改單隻生物的資料夾。
 
@@ -94,7 +94,7 @@ kt list
 
 已安裝套件會放在 `~/.kohakuterrarium/packages/<name>/`，並以 `@<package>/path` 語法引用。
 
-## 4. 驗證模型提供者
+## 4. 驗證模型供應商
 
 選一種：
 
@@ -106,14 +106,14 @@ kt model default codex/gpt-6-sol
 
 ChatGPT 的登入頁會在瀏覽器中開啟，完成後自動回到 KT；登入資訊存到 `~/.kohakuterrarium/codex-auth.json`。透過 SSH 或在沒有桌面的機器上，會改為給出一個網址和一個代碼，可在任何裝置上輸入；`kt login codex --device-auth` 可直接使用這種方式。
 
-**相容 OpenAI 的提供者（API key）**
+**相容 OpenAI 的供應商（API key）**
 ```bash
 kt config key set openai          # 會提示你輸入 key
 kt config llm add                 # 互動式預設建立器
 kt model default <preset-name>
 ```
 
-**其他提供者**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是內建後端。詳情請見 `kt config provider list` 與[設定](configuration.md)。
+**其他供應商**：`anthropic`、`openrouter`、`gemini`、`kimi-code`、`glm-coding` 等都是內建後端。詳情請見 `kt config provider list` 與[設定](configuration.md)。
 
 ## 5. 執行一隻生物
 
@@ -142,7 +142,7 @@ kt-ui @kt-biome/creatures/swe --llm anthropic/claude-opus-5.6
 ```bash
 kt resume --last                # 最近一次
 kt resume                       # 互動式選擇器
-kt resume swe_20240101_1234     # 依名稱前綴
+kt resume 購物清單              # 依標題或檔名
 ```
 
 agent 會根據儲存的設定重建、重播對話、重新註冊可恢復的觸發器，並還原記憶與頻道歷史。完整持久化模型請見[工作階段](sessions.md)。
@@ -181,10 +181,10 @@ kt serve stop
 - **`kt login codex` 沒有開啟瀏覽器。** 在同一台電腦的瀏覽器中開啟 CLI 印出的網址，或用 `kt login codex --device-auth`，在任何裝置上輸入代碼。瀏覽器會回到這台電腦的 1455 或 1457 埠；兩個都被占用時，KT 會自動改用代碼。
 - **`kt web` 沒有提供內容／`/` 回傳 404。** 前端尚未建置。執行 `npm install --prefix src/kohakuterrarium-frontend && npm run build --prefix src/kohakuterrarium-frontend`。從 PyPI 安裝時通常已內建建置好的資產。
 - **寫入 `~/.kohakuterrarium/` 時出現 `Permission denied`。** 框架會在首次執行時建立該目錄。若它已存在但屬於其他使用者（常見於 `sudo pip install` 之後），請修正權限：`chown -R $USER ~/.kohakuterrarium`。
-- **`kt run` 顯示 "no model set"。** 還沒有接上模型。請執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
+- **`kt run` 顯示 "no model set"。** 還沒有連接模型。請執行 `kt setup` 或 `kt model default <name>`，或傳入 `--llm <name>`。
 - **生物說沒有可用的模型，或說你沒有登入 Codex。** 設定好 key 或執行 `kt login codex`，再送出一次訊息：已經開啟的工作階段會直接用上，對話會保留。
 - **不確定模型能不能用。** `kt doctor` 檢查憑證是否存在；`kt doctor --ping` 會用它們發出一次真實請求。
-- **`ModuleNotFoundError: pywebview`。** `pywebview` 是核心 PyPI 依賴的一部分；如果缺少它，請重新安裝/升級 `kohakuterrarium`，或改用 `kt web`。
+- **`kt app` 說需要 pywebview。** 它是核心 PyPI 依賴的一部分；如果缺少它，請重新安裝/升級 `kohakuterrarium`，或改用 `kt web`。
 
 ## 另請參見
 

@@ -1,5 +1,7 @@
 """Settings of the page itself, and of using KT from other devices."""
 
+from typing import Any
+
 from kohakuterrarium.llm.profiles import secret_store
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
@@ -9,7 +11,7 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     on_off,
     setting,
 )
-from kohakuterrarium.studio.manage.know.settings.write import page
+from kohakuterrarium.studio.manage.know.settings.write import page, system
 
 WAYS = {
     "home": "home network",
@@ -34,6 +36,12 @@ def _display(here: Here) -> str:
 
 def _open_file(here: Here) -> str:
     return on_off(here.prefs.get(page.OPEN_FILE_KEY, "1") != "0")
+
+
+def _pictures(here: Here) -> str:
+    if here.prefs.get(page.PICTURES_KEY, "1") == "0":
+        return "off"
+    return f"on, {here.prefs.get(page.PICTURES_SIZE_KEY) or 'small'} in the chat"
 
 
 def _attention(here: Here) -> str:
@@ -67,6 +75,34 @@ def _desktop_values(here: Here) -> list[str]:
         "Where API keys are kept is set by the user on the page. For `kt` in a terminal: "
         "`kt shims install`, `kt shims uninstall`."
     ]
+
+
+def _start(here: Here) -> dict[str, Any]:
+    """The state of the start at login; empty for a KT that no such server runs."""
+    server = here.reach.own_server()
+    now = server.state() if server is not None else {}
+    return now if now.get("supported") else {}
+
+
+def _at_login(here: Here) -> str:
+    if not (now := _start(here)):
+        return "not possible in this KT"
+    return on_off(now["on"]) + (", but it points to nothing" if now["gone"] else "")
+
+
+def _about_the_start(here: Here) -> list[str]:
+    now = _start(here)
+    lines = []
+    if now.get("gone"):
+        lines.append(
+            f"{now['gone']} is gone; switched off and on again it is repaired."
+        )
+    if command := now.get("to_outlive_logout"):
+        lines.append(
+            "KT ends when its user logs out of the computer. To keep it running, they "
+            f"type once in a terminal there: {command}"
+        )
+    return lines
 
 
 def _outside(here: Here) -> str:
@@ -119,6 +155,18 @@ ENTRIES = (
     ),
     setting(
         "appearance",
+        "pictures",
+        "The figures that show in the chat and in the graph what a creature is doing, "
+        "and how large the one in the chat is.",
+        _pictures,
+        "settings",
+        host=False,
+        words=("figure", "character", "avatar", "look", "desk pet"),
+        write=page.PICTURES,
+        own=True,
+    ),
+    setting(
+        "appearance",
         "open-file",
         "Whether a message tells the creature which file and marked lines are open "
         "beside the chat.",
@@ -155,6 +203,19 @@ ENTRIES = (
         cards=("startup", "shortcuts", "app-updates", "backend", "integration"),
         write=page.DESKTOP,
         own=True,
+    ),
+    setting(
+        "startup",
+        "at-login",
+        "Whether the KT server starts by itself when its user logs in to the computer "
+        "it runs on, so that Gems and Drives go on after a restart. Off at first; the "
+        "desktop app has its own in tray.",
+        _at_login,
+        "serving",
+        more=_about_the_start,
+        words=("autostart", "boot", "restart"),
+        there=lambda here: bool(_start(here)),
+        write=system.AT_LOGIN,
     ),
     setting(
         "remote",

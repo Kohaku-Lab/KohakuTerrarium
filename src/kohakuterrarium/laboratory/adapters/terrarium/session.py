@@ -1,6 +1,6 @@
 """Expose a worker's live session stores through ``terrarium.session``.
 
-The adapter supports history, search, store discovery, and adoption of a
+The adapter supports history, store discovery, and adoption of a
 ``.kohakutr`` file that the controller has already copied to the worker.
 """
 
@@ -18,6 +18,7 @@ from kohakuterrarium.errors import error_text
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.protocols import LabRegistrar
+from kohakuterrarium.session.files import same_session, session_key
 from kohakuterrarium.session.occupancy.family import acquire_family
 from kohakuterrarium.session.occupancy.mutation import (
     await_mutation,
@@ -27,10 +28,12 @@ from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import MissingResumeImagesError
 from kohakuterrarium.session.resume.staged import STAGING_FOLDER
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
 from kohakuterrarium.session.store.owners import add_owners
+from kohakuterrarium.session.unanswered import note_unanswered
 from kohakuterrarium.studio.sessions.naming import name_in_meta
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY, parse_manifest
@@ -48,15 +51,12 @@ from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.terrarium.service.node.registry import NodeOperation
 from kohakuterrarium.utils.file.path import real_path
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import progress_sink
 
 logger = get_logger(__name__)
 
 _RESUME_TOKEN_TTL_SECONDS = 300.0
 _MAX_RESUME_TOKENS = 256
-
-
-def _path_key(path: str | Path) -> str:
-    return os.path.normcase(str(real_path(Path(path).expanduser())))
 
 
 def _transfer_path(engine: Terrarium, raw_path: object) -> Path:
@@ -158,8 +158,6 @@ class TerrariumSessionAdapter:
         match msg.type:
             case "history":
                 return self._op_history(msg.body)
-            case "search":
-                return self._op_search(msg.body)
             case "stores":
                 return self._op_stores(msg.body)
             case "workspace_preflight":
@@ -203,18 +201,6 @@ class TerrariumSessionAdapter:
             events = events[:limit]
         return {"events": events}
 
-    def _op_search(self, body: dict[str, Any]) -> dict[str, Any]:
-        session_id = body.get("session_id")
-        query = body.get("query")
-        if not isinstance(session_id, str) or not session_id:
-            raise ValueError("session_id is required")
-        if not isinstance(query, str) or not query:
-            raise ValueError("query is required")
-        store = self._resolve_store(session_id)
-        k = int(body.get("k") or 10)
-        hits = store.search(query, k=k)
-        return {"hits": hits}
-
     def _op_stores(self, body: dict[str, Any]) -> dict[str, Any]:
         # Only attached stores are authoritative for sessions owned by this worker.
         stores = getattr(self._engine, "_session_stores", {}) or {}
@@ -236,14 +222,14 @@ class TerrariumSessionAdapter:
         return result
 
     def _op_set_lifecycle(self, body: dict[str, Any]) -> dict[str, Any]:
-        path = Path(str(body.get("session_path") or body.get("path") or ""))
+        path = current_file(str(body.get("session_path") or body.get("path") or ""))
         if not path.is_file():
             raise ValueError("set_lifecycle requires an existing session_path")
         is_open = bool(body.get("conversation_open"))
         status = str(body.get("status") or ("running" if is_open else "completed"))
         stores = getattr(self._engine, "_session_stores", {}) or {}
         store = next(
-            (item for item in stores.values() if Path(item.path) == path),
+            (item for item in stores.values() if same_session(item.path, path)),
             None,
         )
         owns_store = store is None
@@ -282,7 +268,7 @@ class TerrariumSessionAdapter:
             if not path or not Path(path).is_file():
                 raise ValueError("unload retry requires the saved session_path")
             if any(
-                _path_key(item.path) == _path_key(path)
+                session_key(item.path) == session_key(path)
                 for item in self._engine._session_stores.values()
             ):
                 raise ValueError("session is attached to a different graph")
@@ -293,7 +279,7 @@ class TerrariumSessionAdapter:
                 "ok": True,
                 "removed": sorted(c.creature_id for c in manifest.creatures),
             }
-        if path and (store is None or _path_key(store.path) != _path_key(path)):
+        if path and (store is None or session_key(store.path) != session_key(path)):
             raise ValueError("session_path does not match the live graph")
         removed = await unload_session_graph(self._engine, graph_id)
         if self._session_attacher is not None:
@@ -308,7 +294,8 @@ class TerrariumSessionAdapter:
 
         ``known`` counts the events that worker started with. What this copy has
         beyond them becomes a saved session of its own, kept from ``label``. ``title``
-        is what the user calls the session.
+        is what the user calls the session. A host that asks with ``as_part`` gets it as
+        a part of the session instead, once it answers what it wants of an ended one.
         """
         graph_id = str(body.get("graph_id") or "")
         store = self._engine._session_stores.get(graph_id)
@@ -318,7 +305,7 @@ class TerrariumSessionAdapter:
             body.get("resumed_on") or "another one",
         )
         await self._op_unload({"graph_id": graph_id})
-        if store is None or self._session_attacher is None:
+        if store is None or self._session_attacher is None or body.get("as_part"):
             return {"ok": True, "saved_as": None}
         known = body.get("known")
         if known is not None and not await asyncio.to_thread(
@@ -351,7 +338,9 @@ class TerrariumSessionAdapter:
 
     def _reject_active_transfer(self, path: Path) -> None:
         stores = getattr(self._engine, "_session_stores", {}) or {}
-        if any(_path_key(store.path) == _path_key(path) for store in stores.values()):
+        if any(
+            session_key(store.path) == session_key(path) for store in stores.values()
+        ):
             raise ValueError("delete_transfer refuses an active session store")
 
     def _op_delete_transfer(self, body: dict[str, Any]) -> dict[str, Any]:
@@ -389,7 +378,7 @@ class TerrariumSessionAdapter:
             self._resume_tokens.pop(next(iter(self._resume_tokens)))
         self._resume_tokens[token] = (
             graph_id,
-            _path_key(path),
+            session_key(path),
             now + _RESUME_TOKEN_TTL_SECONDS,
         )
 
@@ -398,7 +387,7 @@ class TerrariumSessionAdapter:
         if claim is None or claim[2] <= time.monotonic():
             self._resume_tokens.pop(token, None)
             return ""
-        if claim[1] != _path_key(path):
+        if claim[1] != session_key(path):
             raise ValueError("resume_token does not match session_path")
         return claim[0]
 
@@ -597,6 +586,7 @@ class TerrariumSessionAdapter:
                     image_repair_confirmation=body.get("image_repair_confirmation"),
                     graph_id=body.get("graph_id"),
                     closed_members=body.get("closed_members") or (),
+                    io="hosted",
                 )
         except MissingResumeImagesError as exc:
             return {"missing_resume_images": exc.report.detail()}
@@ -604,6 +594,8 @@ class TerrariumSessionAdapter:
         if resume_token is not None:
             self._remember_resume_token(resume_token, sid, local)
         store = getattr(self._engine, "_session_stores", {}).get(sid)
+        if store is not None and (cut := body.get("cut")):
+            note_unanswered(store, machine=cut["machine"], waits=cut["waits"])
         meta = store.load_meta() if store is not None else {}
         creatures = [
             {
@@ -641,8 +633,12 @@ async def _resume_job(
     local: Path,
     body: dict[str, Any],
 ) -> dict[str, Any]:
+    def report(phase: str, done: int | None, total: int | None) -> None:
+        progress(phase=phase, done=done, total=total)
+
     try:
-        return await adapter._answered("resume", adapter._adopt(local, body))
+        with progress_sink(report):
+            return await adapter._answered("resume", adapter._adopt(local, body))
     finally:
         adapter._resuming.pop(body.get("resume_token"), None)
 

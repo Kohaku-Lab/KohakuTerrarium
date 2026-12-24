@@ -1,13 +1,24 @@
 """Read-only observation of a creature's processing lifecycle."""
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.modules.output.event import OutputEvent
 
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def fails_turn(activity_type: str, metadata: dict) -> bool:
+    """Whether an activity means that the turn it came up in went wrong."""
+    return (
+        activity_type in ("processing_error", "turn_error")
+        and not metadata.get("stopped")
+        and metadata.get("error_type") != "CompactError"
+    )
 
 
 class TurnObserver(BaseOutputModule):
@@ -15,7 +26,8 @@ class TurnObserver(BaseOutputModule):
 
     ``outcome`` says how the last turn ended: ``completed``, ``interrupted``,
     ``stopped`` (a plugin ended it) or ``failed``. An error outranks a stop,
-    and a stop outranks an interrupt.
+    and a stop outranks an interrupt. ``on_change`` is called when a turn begins or
+    ends and when a question may have been asked or answered.
     """
 
     started_at: str | None = None
@@ -23,6 +35,18 @@ class TurnObserver(BaseOutputModule):
     outcome: str = "completed"
     # How many turns have begun; two of them may carry the same times.
     number: int = 0
+
+    def __init__(self, on_change: Callable[[], None] | None = None) -> None:
+        super().__init__()
+        self._on_change = on_change
+
+    @property
+    def in_turn(self) -> bool:
+        return self.started_at is not None and self.ended_at is None
+
+    def _tell(self) -> None:
+        if self._on_change is not None:
+            self._on_change()
 
     async def write(self, content: str) -> None:
         pass
@@ -32,10 +56,18 @@ class TurnObserver(BaseOutputModule):
         self.started_at = utc_now()
         self.ended_at = None
         self.outcome = "completed"
+        self._tell()
 
     async def on_processing_end(self) -> None:
-        if self.started_at is not None and self.ended_at is None:
+        if self.in_turn:
             self.ended_at = utc_now()
+            self._tell()
+
+    async def on_widget(self, event: OutputEvent) -> None:
+        self._tell()
+
+    def on_widget_close(self, event: OutputEvent) -> None:
+        self._tell()
 
     def on_activity(self, activity_type: str, detail: str) -> None:
         self.on_activity_with_metadata(activity_type, detail, {})
@@ -43,14 +75,13 @@ class TurnObserver(BaseOutputModule):
     def on_activity_with_metadata(
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
-        if self.started_at is None or self.ended_at is not None:
+        if not self.in_turn:
             return
-        if activity_type in ("processing_error", "turn_error"):
-            if metadata.get("stopped"):
-                if self.outcome != "failed":
-                    self.outcome = "stopped"
-            elif metadata.get("error_type") != "CompactError":
-                self.outcome = "failed"
+        if fails_turn(activity_type, metadata):
+            self.outcome = "failed"
+        elif activity_type in ("processing_error", "turn_error"):
+            if metadata.get("stopped") and self.outcome != "failed":
+                self.outcome = "stopped"
         elif activity_type == "interrupt" and self.outcome == "completed":
             self.outcome = "interrupted"
 

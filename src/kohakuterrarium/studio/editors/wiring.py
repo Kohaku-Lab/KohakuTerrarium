@@ -57,15 +57,6 @@ def detect_config_var(py_path: Path) -> str | None:
         return None
 
 
-def first_class_name(source: str) -> str | None:
-    """The first module-level class defined in ``source``."""
-    try:
-        tree = ast.parse(source)
-    except SyntaxError:
-        return None
-    return next((n.name for n in tree.body if isinstance(n, ast.ClassDef)), None)
-
-
 def config_var_of(source: str) -> str | None:
     """The first module-level name of ``source`` bound to ``SubAgentConfig(...)``."""
     try:

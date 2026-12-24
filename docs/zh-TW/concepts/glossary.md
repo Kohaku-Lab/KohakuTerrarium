@@ -80,13 +80,13 @@ session 或圖的共用 environment 裡。一個 `send_channel` 工具加上
 
 ## Skill mode / Skill 模式
 
-設定旋鈕 (`tool_doc_mode: standard | static`)，決定 system prompt 要不要一開始就放上完整的工具說明 (`static`，比較大) 或只放名字加一行描述、等 agent 需要時用 `info` 框架指令擴展 (`dynamic`，比較小)。純粹的取捨；其他行為沒變。完整說明：[提示詞組合](impl-notes/prompt-aggregation.md)。
+設定旋鈕 (`tool_doc_mode: brief | standard | full`)，決定 system prompt 要不要一開始就放上完整的工具說明 (`full`，比較大)，或只放名字加一行描述，附上 (`standard`) 或不附 (`brief`) 簡短指引，等 agent 需要時用 `info` 查看。純粹的取捨；其他行為沒變。完整說明：[提示詞組合](impl-notes/prompt-aggregation.md)。
 
 ## Framework commands / 框架指令
 
 LLM 在一個回合中可以發出的行內指示，用來和框架溝通而不發動一次完整的工具 round-trip。它們和工具呼叫**用同一套語法家族**：生物設定的 `tool_format` (bracket / XML / native) 是哪一種，它們就長什麼樣。「指令」這個詞指的是**意圖** (和框架對話，而不是執行工具)，不是說它有另一套語法。
 
-預設 bracket 格式裡：
+`tool_format: bracket` 時如下（`native` 的生物用的是 `info` 與 `skill` 工具）：
 
 - `[/info]工具或子代理名[info/]`：按需載入某個工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：讀取執行中或已完成的背景 job 輸出 (body 支援 `--lines N` 與 `--offset M` 旗標)。
@@ -122,9 +122,8 @@ dashboard 是它眾多 adapter 之一。完整說明：[Studio](studio.md)。
 把一個全新的 [Terrarium](#terrarium--生態瓶) 引擎填入特定多生物設定的
 YAML 設定檔。引擎本身永遠存在；配方只是「加入這些生物、宣告這些頻道、
 接好這些邊、可選地把一隻提升為 [root](#root--root-關鍵字)」的指令序列。
-配方在 resume 時是真理來源：當一份保存的多生物 session 被開起來時，
-引擎會從 session metadata 裡記的 recipe 路徑重建拓樸，而**不是**用一
-份凍結的圖快照。
+已儲存的工作階段有自己的圖與設定：恢復時不會重新讀取配方，所以配方的
+修改只影響新的工作階段。
 
 ## Graph / 圖
 
@@ -183,7 +182,7 @@ session store 複製到每一邊。所有記帳都自動完成；observer 在
 
 ## Package / 套件
 
-一個可安裝的資料夾，裝著生物、生態瓶、自訂工具、外掛、LLM 預設、Python 相依，並以 `kohaku.yaml` manifest 描述。透過 `kt install` 安裝到 `~/.kohakuterrarium/packages/`。在設定和 CLI 裡用 `@<pkg>/<path>` 語法參照。完整說明：[套件使用指南](../guides/packages.md)。
+一個可安裝的資料夾，裝著生物、生態瓶、自訂工具、外掛、LLM 預設集、Python 相依，並以 `kohaku.yaml` manifest 描述。透過 `kt install` 安裝到 `~/.kohakuterrarium/packages/`。在設定和 CLI 裡用 `@<pkg>/<path>` 語法參照。完整說明：[套件使用指南](../guides/packages.md)。
 
 ## kt-biome
 

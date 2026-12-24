@@ -11,6 +11,7 @@ vi.mock("element-plus", () => ({
 }))
 
 import { useI18n } from "@/platform/i18n/i18n"
+import { keepText, readTexts } from "@/features/canvas/waiting/waitingTexts"
 import { deleteSession } from "./deleteSession"
 
 const nothing = {
@@ -78,6 +79,21 @@ describe("deleting a session", () => {
     expect(api.delete).toHaveBeenLastCalledWith("assistant_e907267a", { artifacts: false })
   })
 
+  it("names what is written in its pearls and not saved, which goes with it", async () => {
+    const text = { basedOn: "v1", title: "Shopping", content: "flour", waits: true }
+    keepText("s1", "pearl:bay:p1", text)
+    keepText("s2", "pearl:bay:p2", text)
+    api.delete.mockRejectedValueOnce(new Error("in use"))
+    await ask({}, (question) => {
+      expect(part(question, "unsaved").text()).toContain("Shopping")
+    })
+    expect(readTexts("s1")).toEqual({ "pearl:bay:p1": text })
+    await ask({})
+    expect(readTexts("s1")).toEqual({})
+    expect(readTexts("s2")).toEqual({ "pearl:bay:p2": text })
+    await ask({}, (question) => expect(part(question, "unsaved").exists()).toBe(false))
+  })
+
   it("shows a box only where it does something", async () => {
     await ask({}, (question) => {
       for (const name of ["files", "files-shared", "pearls", "machine"])
@@ -86,10 +102,13 @@ describe("deleting a session", () => {
     await ask({ files: 2, shown_elsewhere: true, pearls: 1 }, (question) => {
       expect(part(question, "files").exists()).toBe(false)
       expect(part(question, "files-shared").text()).toContain("stay on the disk")
-      expect(part(question, "pearls").text()).toContain("A fork keeps its own")
+      expect(part(question, "pearls").text()).toContain("Its pearl goes")
+    })
+    await ask({ pearls: 12 }, (question) => {
+      expect(part(question, "pearls").text()).toContain("12 pearls")
     })
     await ask(null, (question) => expect(part(question, "files").exists()).toBe(false))
-    expect(api.delete).toHaveBeenCalledTimes(3)
+    expect(api.delete).toHaveBeenCalledTimes(4)
   })
 
   it("names the desktops in the same box, and alone when the files must stay", async () => {
@@ -121,6 +140,12 @@ describe("deleting a session", () => {
     )
     expect(messages.success).toHaveBeenLastCalledWith(
       "Session deleted · The copy on studio-pc is deleted the next time it connects",
+    )
+    const team = { node: "studio-pc", node_away: true, nodes_now: ["_host", "box"] }
+    await ask(team, (question) =>
+      expect(part(question, "machine").text()).toBe(
+        `The part on host, box is deleted now. ${waits}`,
+      ),
     )
   })
 

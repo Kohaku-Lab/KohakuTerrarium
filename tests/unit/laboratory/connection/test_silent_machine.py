@@ -1,7 +1,10 @@
 """Reads of what runs on a machine from which nothing comes any more."""
 
+import asyncio
 import os
+import socket
 import time
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
@@ -9,6 +12,8 @@ from fastapi import HTTPException
 from kohakuterrarium.api.routes.sessions_v2.creatures.chat import creature_history
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.app.heard import NodeSilentError
+from kohakuterrarium.laboratory._internal.transport import ws
+from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
@@ -69,6 +74,27 @@ async def test_reads_of_a_silent_machine_end_soon_and_name_it(tmp_path):
             await w1.stop()
             for engine in engines.values():
                 await engine.shutdown()
+
+
+async def test_a_closing_end_waits_for_what_has_not_left_yet(monkeypatch):
+    """The short wait for the goodbye of a silent machine is not for a slow line."""
+    monkeypatch.setattr(ws, "GOODBYE_SECONDS", 0.05)
+    monkeypatch.setattr(ws, "UNSENT_SECONDS", 40)
+    transport, message = WebSocketTransport(), os.urandom(2_000_000)
+    server = await transport.serve("127.0.0.1:0")
+    async with Wire(SimpleNamespace(_server=server)) as wire:
+        wire.pace = (400_000, 0.02)
+        sender = await transport.connect(wire.address)
+        receiver = await anext(server.connections())
+        # Else the system takes the whole message over at once.
+        line = sender._ws.transport.get_extra_info("socket")
+        line.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 16_384)
+        sending = asyncio.create_task(sender.send_frame(message))
+        await asyncio.sleep(0.05)
+        closing = asyncio.create_task(sender.close())
+        assert await receiver.recv_frame() == message
+        await asyncio.gather(closing, sending)
+        await server.close()
 
 
 async def test_a_slow_answer_is_waited_for_while_the_machine_is_heard():

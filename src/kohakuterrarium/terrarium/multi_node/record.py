@@ -6,9 +6,10 @@ against the worker that ran it before.
 """
 
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from kohakuterrarium.terrarium.graph.topology import note_ended
 from kohakuterrarium.terrarium.multi_node.cluster import groups_of
@@ -101,6 +102,8 @@ class HostRecord:
     processes: dict[str, str] = field(default_factory=dict)
     # Workers that joined and are still asked what they run.
     joining: set[str] = field(default_factory=set)
+    # One for each start or resume whose sessions may run before their team is known.
+    gathering: set[object] = field(default_factory=set)
     # Workers that told the teams they had before this host started.
     told_teams: set[str] = field(default_factory=set)
     # The worker a saved session names, empty when none; asked in a dispute.
@@ -111,6 +114,16 @@ class HostRecord:
     saved_ends: Callable[[str, str], Mapping[str, int] | None] = (
         lambda _graph_id, _node_id: None
     )
+
+    @contextmanager
+    def gathers(self) -> Iterator[None]:
+        """While sessions come back, any of them may miss members of its team."""
+        mark = object()
+        self.gathering.add(mark)
+        try:
+            yield
+        finally:
+            self.gathering.discard(mark)
 
     def leave(self, service: "MultiNodeTerrariumService", node_id: str) -> None:
         """Keep what the service knows of a worker that goes away."""
@@ -260,7 +273,8 @@ class HostRecord:
 
         ``creatures`` maps each of its creatures to what it does to that one once it is
         back (``stop``, ``kill``, ``pause`` or nothing). ``removed`` are the sessions it
-        still has whose creatures were all removed.
+        still has whose creatures were all removed, and ``stopping`` maps those that
+        stop as a whole to ``stop_session`` or ``end_session``.
         """
         found = []
         for node, at in sorted(self.left.items()):
@@ -279,6 +293,7 @@ class HostRecord:
                         for one in there
                     },
                     "removed": sorted(removed),
+                    "stopping": self.removed_creatures.session_stops(graphs - removed),
                 }
             )
         return found
@@ -303,7 +318,7 @@ class HostRecord:
 
     def team_of(self, service: "MultiNodeTerrariumService", graph_id: str) -> set[str]:
         """The graphs of one team, those of absent workers included."""
-        links = {*service._cluster_links, *self.links}
+        links = {*getattr(service, "_cluster_links", ()), *self.links}
         for members in groups_of(links).values():
             if graph_id in members:
                 return members
@@ -351,9 +366,30 @@ def record_of(service: object) -> HostRecord:
     return getattr(service, "_record", None) or HostRecord()
 
 
+class TeamKeeper(Protocol):
+    """Keeps in the saved sessions which of them, on which machines, are a team."""
+
+    def look(self) -> None:
+        """Save soon what changed."""
+
+    async def settled(self) -> None:
+        """Return once everything that changed is saved."""
+
+    async def close(self) -> None:
+        """Save what there is, and nothing after that."""
+
+
+def teams_changed(service: object) -> None:
+    """Have the files of sessions follow, where somebody keeps the teams in them."""
+    teams = getattr(service, "saved_teams", None)
+    if teams is not None:
+        teams.look()
+
+
 def awaited_graphs(service: object) -> set[str]:
-    """Graphs of teams that ended with their worker's process and can be resumed."""
-    return {graph_id for _node, graph_id in record_of(service).awaited}
+    """Graphs whose worker is away, or that ended with its process and can be resumed."""
+    record = record_of(service)
+    return {graph for _node, graph in {*record.awaited, *record.away.values()}}
 
 
 def is_being_resumed(service: object, graph_id: str) -> bool:
@@ -371,6 +407,10 @@ class GraphHeld:
     resumed: Resumed | None
     deleted_channels: tuple[DeletedChannel, ...] = ()
     removed_creatures: tuple[RemovedCreature, ...] = ()
+    links: Mapping[Link, int] = field(default_factory=dict)
+    subscriptions: Mapping[Subscription, int] = field(default_factory=dict)
+    unheard: frozenset[Bridge] = frozenset()
+    awaited: frozenset[tuple[str, str]] = frozenset()
 
 
 def held_before(service: object, graph_id: str) -> GraphHeld:
@@ -379,13 +419,38 @@ def held_before(service: object, graph_id: str) -> GraphHeld:
     away = {one: held for one, held in record.away.items() if held[1] == graph_id}
     deleted = tuple(record.deleted_channels.of([graph_id]))
     removed = tuple(record.removed_creatures.of([graph_id]))
-    return GraphHeld(graph_id, away, record.resumed.get(graph_id), deleted, removed)
+    links = {
+        link: refs
+        for link, refs in record.links.items()
+        if any(graph == graph_id for _node, graph in link)
+    }
+    return GraphHeld(
+        graph_id,
+        away,
+        record.resumed.get(graph_id),
+        deleted,
+        removed,
+        links,
+        {key: n for key, n in record.subscriptions.items() if key[2] == graph_id},
+        frozenset(
+            one
+            for one in record.unheard
+            if any(graph == graph_id for _node, graph in one.link)
+        ),
+        frozenset(end for end in record.awaited if end[1] == graph_id),
+    )
 
 
 def put_back(service: object, held: GraphHeld) -> None:
     """Undo :func:`resumed_on`, and what was forgotten of the graph since."""
     record = record_of(service)
     record.away |= held.away
+    for link, refs in held.links.items():
+        record.links.setdefault(link, refs)
+    for key, count in held.subscriptions.items():
+        record.subscriptions.setdefault(key, count)
+    record.unheard |= held.unheard
+    record.awaited |= held.awaited
     for note in held.deleted_channels:
         record.deleted_channels.add(note)
     for note in held.removed_creatures:
@@ -399,12 +464,23 @@ def put_back(service: object, held: GraphHeld) -> None:
 def resumed_on(
     service: Any, graph_id: str, node_id: str, known: Mapping[str, int] | None = None
 ) -> None:
-    """Record that the user resumed a graph on ``node_id``; no other worker has it now."""
+    """Record that the user resumed a graph on ``node_id``; no other worker has it now.
+
+    One that was on another machine before is no part of its team any more.
+    """
     record = getattr(service, "_record", None)
     if record is None:
         return
     record.resumed[graph_id] = Resumed(node_id, known)
+    process = record.processes.get(node_id, "")
+    record.removed_creatures.resumed(graph_id, node_id, process)
     record.away = {one: at for one, at in record.away.items() if at[1] != graph_id}
+    record.links = {
+        link: refs
+        for link, refs in record.links.items()
+        if not any(graph == graph_id and node != node_id for node, graph in link)
+    }
+    teams_changed(service)
     for key, entries in list(service._creature_name_cache.items()):
         moved = {one for one in entries if one[0] == graph_id and one[1] != node_id}
         for _graph, node, creature_id in moved:
@@ -421,10 +497,12 @@ __all__ = [
     "GraphHeld",
     "HostRecord",
     "Resumed",
+    "TeamKeeper",
     "awaited_graphs",
     "held_before",
     "is_being_resumed",
     "put_back",
     "record_of",
     "resumed_on",
+    "teams_changed",
 ]

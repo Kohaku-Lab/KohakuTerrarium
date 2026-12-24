@@ -5,6 +5,8 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,11 +14,15 @@ from kohakuterrarium.cli._config_layers import (
     apply_cli_to_overrides,
     load_layered_config,
 )
+from kohakuterrarium.cli.words import say, serve as sentences, told
+from kohakuterrarium.cli.words.layout import facts
 from kohakuterrarium.cli.version import get_git_info, get_package_version
 from kohakuterrarium.utils.config_dir import server_run_dir
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
+from kohakuterrarium.utils.file.private import write_private_text
 from kohakuterrarium.utils.interpreter import python_command
-from kohakuterrarium.utils.logging import enable_stderr_logging
+from kohakuterrarium.utils.logging import enable_stderr_logging, get_logger
 from kohakuterrarium.utils.process_identity import (
     Match,
     created_at,
@@ -24,7 +30,10 @@ from kohakuterrarium.utils.process_identity import (
     is_running,
     match,
 )
+from kohakuterrarium.utils.switches import AUTO_RESUME
 
+at_login_line = deferred("kohakuterrarium.cli.at_login.switch:at_login_line")
+serve_at_login_cli = deferred("kohakuterrarium.cli.at_login.switch:serve_at_login_cli")
 serve_tunnel_cli = deferred("kohakuterrarium.cli.serve_tunnel:serve_tunnel_cli")
 require_scripted_server = deferred(
     "kohakuterrarium.llm.scripted_server:require_scripted_server"
@@ -36,6 +45,25 @@ if sys.platform == "win32":
     from kohakuterrarium.utils.stop_event import ask_to_stop
 
 KILLED_WITHIN_SECONDS = 5.0
+START_LOCK_SECONDS = 90.0
+
+# The options of ``kt serve start`` that a restart keeps, as they are when not given.
+KEPT_OPTIONS = {
+    "host": "127.0.0.1",
+    "port": 8001,
+    "dev": False,
+    "log_level": "INFO",
+    "mode": "standalone",
+    "lab_bind": "",
+    "lab_token": "",
+    "home_dir": "",
+}
+
+logger = get_logger(__name__)
+
+
+class StartBusy(RuntimeError):
+    """Another start of the background server did not finish in time."""
 
 
 def pid_path() -> Path:
@@ -51,6 +79,29 @@ def state_path() -> Path:
 def log_path() -> Path:
     """The background server's output."""
     return server_run_dir() / "web.log"
+
+
+@contextmanager
+def start_lock() -> Iterator[None]:
+    """Hold off other starts of the background server, so that two at once make one server.
+
+    Raises :class:`StartBusy` when another start does not finish in time.
+    """
+    server_run_dir().mkdir(parents=True, exist_ok=True)
+    lock = FileLock(server_run_dir() / "start.lock")
+    deadline = time.time() + START_LOCK_SECONDS
+    while True:
+        try:
+            lock.acquire()
+            break
+        except FileLockBusy:
+            if time.time() > deadline:
+                raise StartBusy("another start of the KT server did not finish")
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        lock.release()
 
 
 def loopback_url(url: str) -> str:
@@ -78,8 +129,8 @@ def _load_state() -> dict:
 def _save_state(data: dict) -> None:
     """Persist daemon state as JSON."""
     server_run_dir().mkdir(parents=True, exist_ok=True)
-    with open(state_path(), "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2, sort_keys=True)
+    text = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+    write_private_text(state_path(), text)
 
 
 def _remove_runtime_files() -> None:
@@ -116,24 +167,88 @@ def _find_server(state: dict, pid: int) -> Match:
 def explain_mismatch(pid: int, found: Match) -> str:
     """Say what became of a recorded server whose process id names something else."""
     created = created_at(pid)
-    since = f" (started {created.astimezone():%Y-%m-%d %H:%M:%S})" if created else ""
+    since = say(" (started {time})", time=_clock(created)) if created else ""
     if found is Match.OTHER:
-        return (
-            f"The server that was recorded has ended; its process id {pid} now belongs "
-            f"to another process{since}, which is left alone."
+        return say(
+            "The server that was recorded has ended; its process id {pid} now belongs "
+            "to another process{since}, which is left alone.",
+            pid=pid,
+            since=since,
         )
     by_hand = f"taskkill /PID {pid} /T /F" if sys.platform == "win32" else f"kill {pid}"
-    return (
-        f"Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it "
-        f"is left alone. If it is, end it with: {by_hand}\n"
-        f"If it is not, delete {state_path()}"
+    unclear = say(
+        "Cannot tell whether process {pid}{since} is the KohakuTerrarium server, so it "
+        "is left alone. If it is, end it with: {command}",
+        pid=pid,
+        since=since,
+        command=by_hand,
     )
+    return f"{unclear}\n{say('If it is not, delete {path}', path=state_path())}"
+
+
+def _clock(at: datetime) -> str:
+    """A time as the clock of this computer shows it."""
+    return f"{at.astimezone():%Y-%m-%d %H:%M:%S}"
+
+
+def _print_facts(*rows: tuple[str, object]) -> None:
+    print("\n".join(facts((say(name), value) for name, value in rows)))
+
+
+def _given_options(args: argparse.Namespace) -> dict:
+    """What the command line of a start asked for, which its restart asks for again."""
+    given = {name: getattr(args, name, None) for name in KEPT_OPTIONS}
+    if given["home_dir"]:
+        given["home_dir"] = str(Path(given["home_dir"]).absolute())
+    return {
+        name: value
+        for name, value in given.items()
+        if value not in (None, KEPT_OPTIONS[name])
+    }
+
+
+@contextmanager
+def _recorded_here(args: argparse.Namespace) -> Iterator[str | None]:
+    """Record this process as the server. Yields the file, or None when another server is
+    recorded or the file cannot be written; the server runs all the same."""
+    mine = False
+    try:
+        with start_lock():
+            runtime = _current_runtime()
+            if not runtime["alive"] and runtime["found"] is not Match.UNKNOWN:
+                _write_started_state(
+                    pid=os.getpid(),
+                    host=args.host,
+                    port=args.port,
+                    dev=args.dev,
+                    log_level=args.log_level,
+                    log="",
+                    given=_given_options(args),
+                )
+                mine = True
+    except (StartBusy, OSError) as exc:
+        logger.warning("this server is not recorded", error=str(exc))
+    # The web server hands a SIGTERM on once it has shut down; that is an ordinary end.
+    before = signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        yield str(state_path()) if mine else None
+    finally:
+        signal.signal(signal.SIGTERM, before)
+        if mine and _load_state().get("pid") == os.getpid():
+            _remove_runtime_files()
 
 
 def _write_started_state(
-    *, pid: int, host: str, port: int, dev: bool, log_level: str
+    *,
+    pid: int,
+    host: str,
+    port: int,
+    dev: bool,
+    log_level: str,
+    log: str | None = None,
+    given: dict | None = None,
 ) -> None:
-    """Persist the initial state for a spawned daemon."""
+    """Persist the initial state of a server; one in a terminal has an empty ``log``."""
     git = get_git_info()
     _save_state(
         {
@@ -144,12 +259,13 @@ def _write_started_state(
             "url": f"http://{host}:{port}",
             "dev": dev,
             "log_level": log_level,
+            "given": given or {},
             "started_at": _utc_now_iso(),
             "cwd": str(Path.cwd()),
             "python": sys.executable,
-            "log_path": str(log_path()),
+            "log_path": str(log_path()) if log is None else log,
             "version": get_package_version(),
-            "git_commit": git.get("short_commit", "") or git.get("summary", ""),
+            "git_commit": git.get("short_commit", ""),
         }
     )
     server_run_dir().mkdir(parents=True, exist_ok=True)
@@ -278,14 +394,14 @@ def _apply_host_layered_config(args: argparse.Namespace) -> None:
     home = cfg.get("home_dir") or ""
     if home and not getattr(args, "home_dir", ""):
         args.home_dir = home
-    if str(cfg.get("auto_resume", True)).strip().lower() in ("0", "false", "off", "no"):
+    if AUTO_RESUME.understood(cfg.get("auto_resume")) is False:
         args.no_resume = True
 
 
 def _print_notes(state: dict) -> None:
     """Print what the running server says about who can reach it."""
     for note in state.get("notes") or []:
-        print(f"  {note}")
+        print(f"  {told(note, sentences.WORDS, say)}")
 
 
 def _use_home_dir(args: argparse.Namespace) -> None:
@@ -309,6 +425,7 @@ def _serve_tunnel(args: argparse.Namespace) -> int:
 
 def serve_start_cli(args: argparse.Namespace) -> int:
     """Start the web server in foreground or daemon mode."""
+    given = _given_options(args)
     _apply_host_layered_config(args)
     # Set the config home before spawning so the child inherits it.
     _use_home_dir(args)
@@ -318,32 +435,49 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         # Logging may already be initialized, so install stderr output directly.
         os.environ.setdefault("KT_LOG_STDERR", "1")
         enable_stderr_logging(args.log_level)
-        return run_server_internal(
-            argparse.Namespace(
-                host=args.host,
-                port=args.port,
-                dev=args.dev,
-                log_level=args.log_level,
-                state_path=None,
-                mode=getattr(args, "mode", "standalone"),
-                lab_bind=getattr(args, "lab_bind", None) or None,
-                lab_token=getattr(args, "lab_token", None) or None,
+        with _recorded_here(args) as recorded:
+            return run_server_internal(
+                argparse.Namespace(
+                    host=args.host,
+                    port=args.port,
+                    dev=args.dev,
+                    log_level=args.log_level,
+                    state_path=recorded,
+                    in_terminal=True,
+                    mode=getattr(args, "mode", "standalone"),
+                    lab_bind=getattr(args, "lab_bind", None) or None,
+                    lab_token=getattr(args, "lab_token", None) or None,
+                )
             )
-        )
 
+    try:
+        with start_lock():
+            return _start_in_background(args, given)
+    except StartBusy as e:
+        print(say(str(e)))
+        return 1
+
+
+def _start_in_background(args: argparse.Namespace, given: dict) -> int:
+    """Start the server of ``args`` unless one runs, and say where it listens."""
     runtime = _current_runtime()
     if runtime["alive"]:
         state = runtime["state"]
         require_scripted_server(loopback_url(str(state.get("url", ""))))
-        print("KohakuTerrarium web daemon is already running")
+        print(say("The KT server is running already."))
         if state.get("idle_exit"):
             print(
-                "  (started on demand by kt-ui: it stops by itself once unused; "
-                "`kt serve restart` makes it stay)"
+                say(
+                    "It was started for a command and stops by itself when nobody uses "
+                    "it. To make it stay: {command}",
+                    command="kt serve restart",
+                )
             )
-        print(f"  pid:  {runtime['pid']}")
-        print(f"  url:  {state.get('url', '')}")
-        print(f"  log:  {state.get('log_path', log_path())}")
+        _print_facts(
+            ("address", state.get("url")),
+            ("process", runtime["pid"]),
+            ("log", state.get("log_path", log_path())),
+        )
         return 0
 
     if runtime["found"] is Match.UNKNOWN:
@@ -369,28 +503,33 @@ def serve_start_cli(args: argparse.Namespace) -> int:
         port=args.port,
         dev=args.dev,
         log_level=args.log_level,
+        given=given,
     )
     status = _wait_until_bound(pid)
     if status == "dead":
-        print("Failed to start KohakuTerrarium web daemon — subprocess exited.")
-        print(f"Check log: {log_path()}")
+        print(say("The KT server did not start; its log says why."))
+        _print_facts(("log", log_path()))
         _remove_runtime_files()
         return 1
 
     state = _load_state()
     if status == "slow":
         # A live subprocess that has not published a port is still a valid cold start.
-        print("KohakuTerrarium web daemon starting (still booting)")
-        print(f"  pid:  {pid}")
-        print(f"  url:  {state.get('url', '') or f'http://{args.host}:{args.port}'}")
-        print(f"  log:  {log_path()}")
-        print("  note: run 'kt serve status' in a few seconds to confirm.")
+        print(
+            say(
+                "The KT server is still starting. Look again in a few seconds: {command}",
+                command="kt serve status",
+            )
+        )
+        _print_facts(
+            ("address", state.get("url") or f"http://{args.host}:{args.port}"),
+            ("process", pid),
+            ("log", log_path()),
+        )
         return 0
 
-    print("KohakuTerrarium web daemon started")
-    print(f"  pid:  {pid}")
-    print(f"  url:  {state.get('url', '')}")
-    print(f"  log:  {log_path()}")
+    print(say("The KT server runs in the background now."))
+    _print_facts(("address", state.get("url")), ("process", pid), ("log", log_path()))
     _print_notes(state)
     return 0
 
@@ -406,27 +545,28 @@ def serve_stop_cli(args: argparse.Namespace) -> int:
         if runtime["found"] is Match.OTHER:
             print(explain_mismatch(pid, runtime["found"]))
         _remove_runtime_files()
-        print("KohakuTerrarium web daemon is not running.")
+        print(say("The KT server is not running."))
         return 0
 
     try:
         _ask_to_end(runtime["state"], pid)
     except OSError as e:
-        print(f"Failed to stop daemon: {e}")
+        print(say("The KT server could not be stopped: {error}", error=e))
         return 1
 
     if not _has_ended(runtime["state"], pid, float(args.timeout), tell=True):
-        print(f"It did not end within {args.timeout:g} seconds, so it is ended now.")
+        late = "It did not end within {seconds} seconds, so it is ended now."
+        print(say(late, seconds=f"{args.timeout:g}"))
         try:
             _end_at_once(pid)
         except OSError:
             pass
         if not _has_ended(runtime["state"], pid, KILLED_WITHIN_SECONDS):
-            print(f"Daemon pid {pid} did not stop.")
+            print(say("The KT server (process {pid}) did not end.", pid=pid))
             return 1
 
     _remove_runtime_files()
-    print(f"Stopped daemon pid {pid}.")
+    print(say("The KT server has stopped (process {pid}).", pid=pid))
     return 0
 
 
@@ -453,16 +593,18 @@ def _end_at_once(pid: int) -> None:
 
 
 def _has_ended(state: dict, pid: int, seconds: float, tell: bool = False) -> bool:
-    """Wait until the server has ended; ``tell`` prints whose work it saves meanwhile."""
+    """Wait until the server has ended; ``tell`` prints whose work that ends."""
     deadline = time.monotonic() + seconds
-    while not _find_server(state, pid).ended:
-        if time.monotonic() >= deadline:
-            return False
-        if tell and (names := _load_state().get("ending")):
-            print(f"Waiting for {', '.join(names)} to stop and save the work so far.")
+    while True:
+        ended = _find_server(state, pid).ended
+        if tell and (names := ", ".join(_load_state().get("ending") or [])):
+            stopped = "Stopped {names} at work and saved the work so far."
+            waiting = "Waiting for {names} to stop and save the work so far."
+            print(say(stopped if ended else waiting, names=names))
             tell = False
+        if ended or time.monotonic() >= deadline:
+            return ended
         time.sleep(0.1)
-    return True
 
 
 def serve_status_cli() -> int:
@@ -471,42 +613,56 @@ def serve_status_cli() -> int:
     state = runtime["state"]
     pid = runtime["pid"]
     if not pid:
-        print("KohakuTerrarium web daemon: stopped")
-        print(f"  log: {log_path()}")
+        print(say("The KT server is not running."))
+        print("  " + say("Start it: {command}", command="kt serve start"))
+        _print_at_login()
         return 0
 
     if not runtime["alive"]:
-        ended = runtime["found"].ended
-        print(f"KohakuTerrarium web daemon: {'stale state' if ended else 'unknown'}")
-        print(f"  previous pid: {pid}")
+        ended = "The KT server is not running. The last one ended without notice."
+        unclear = "It is not clear whether the KT server is running."
+        print(say(ended if runtime["found"].ended else unclear))
         if runtime["found"] is not Match.GONE:
-            print(f"  {explain_mismatch(pid, runtime['found'])}")
-        if state.get("url"):
-            print(f"  url:          {state['url']}")
-        print(f"  log:          {state.get('log_path', log_path())}")
+            print(explain_mismatch(pid, runtime["found"]))
+        _print_facts(
+            ("address", state.get("url")),
+            ("process", pid),
+            ("log", state.get("log_path", log_path())),
+        )
         return 1
 
-    print("KohakuTerrarium web daemon: running")
-    print(f"  pid:          {pid}")
-    if state.get("url"):
-        print(f"  url:          {state['url']}")
-    if state.get("started_at"):
-        print(f"  started at:   {state['started_at']}")
-    if state.get("version"):
-        print(f"  version:      {state['version']}")
-    if state.get("git_commit"):
-        print(f"  git commit:   {state['git_commit']}")
-    print(f"  log:          {state.get('log_path', log_path())}")
+    print(say("The KT server is running."))
+    _print_facts(
+        ("address", state.get("url")),
+        ("process", pid),
+        ("since", _since(state)),
+        ("version", state.get("version")),
+        ("source code", state.get("git_commit")),
+        ("log", state.get("log_path", log_path())),
+    )
     _print_notes(state)
+    _print_at_login()
     return 0
+
+
+def _since(state: dict) -> str:
+    try:
+        return _clock(datetime.fromisoformat(state["started_at"]))
+    except (KeyError, TypeError, ValueError):
+        return ""
+
+
+def _print_at_login() -> None:
+    if line := at_login_line():
+        print(f"  {line}")
 
 
 def serve_logs_cli(args: argparse.Namespace) -> int:
     """Print or follow the managed daemon log."""
     if not log_path().exists():
-        print(f"Log file not found: {log_path()}")
+        print(say("There is no log yet: {path}", path=log_path()))
         return 1
-    print(f"Log file: {log_path()}")
+    _print_facts(("log", log_path()))
     with open(log_path(), encoding="utf-8", errors="replace") as f:
         if args.follow:
             while True:
@@ -524,25 +680,15 @@ def serve_logs_cli(args: argparse.Namespace) -> int:
 
 
 def serve_restart_cli(args: argparse.Namespace) -> int:
-    """Restart the daemon while preserving start options."""
-    stop_args = argparse.Namespace(timeout=args.timeout)
-    stop_code = serve_stop_cli(stop_args)
+    """Restart the daemon with the options it was started with; those given now win."""
+    kept = {**KEPT_OPTIONS, **(_load_state().get("given") or {})}
+    stop_code = serve_stop_cli(argparse.Namespace(timeout=args.timeout))
     if stop_code not in (0,):
         return stop_code
-    # Preserve all start options so restart cannot silently change server mode.
-    start_args = argparse.Namespace(
-        host=args.host,
-        port=args.port,
-        dev=args.dev,
-        log_level=args.log_level,
-        mode=getattr(args, "mode", "standalone"),
-        lab_bind=getattr(args, "lab_bind", ""),
-        lab_token=getattr(args, "lab_token", ""),
-        home_dir=getattr(args, "home_dir", ""),
-        foreground=getattr(args, "foreground", False),
-        no_resume=getattr(args, "no_resume", False),
-    )
-    return serve_start_cli(start_args)
+    for name, value in kept.items():
+        if getattr(args, name, None) is None:
+            setattr(args, name, value)
+    return serve_start_cli(args)
 
 
 def run_server_internal(args: argparse.Namespace) -> int:
@@ -553,6 +699,7 @@ def run_server_internal(args: argparse.Namespace) -> int:
         dev=args.dev,
         log_level=args.log_level,
         state_path=getattr(args, "state_path", None),
+        in_terminal=getattr(args, "in_terminal", False),
         mode=getattr(args, "mode", "standalone"),
         lab_bind=getattr(args, "lab_bind", None),
         lab_token=getattr(args, "lab_token", None),
@@ -576,5 +723,7 @@ def serve_cli(args: argparse.Namespace) -> int:
         return serve_logs_cli(args)
     if sub == "tunnel":
         return _serve_tunnel(args)
-    print("Usage: kt serve [start|stop|restart|status|logs|tunnel]")
+    if sub == "at-login":
+        _use_home_dir(args)
+        return serve_at_login_cli(args)
     return 0

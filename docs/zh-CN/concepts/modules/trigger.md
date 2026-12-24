@@ -33,7 +33,7 @@ tags:
 - `to_resume_dict()` / `from_resume_dict()`，让 trigger 能跨会话保存与恢复；
 - 一个 `trigger_id` 供定址使用（让工具可以列出 / 取消它）。
 
-trigger manager 会为每个已注册 trigger 启动一个背景作业。每个作业都会反覆迭代 `fire()` 并推送事件。
+trigger manager 会为每个已注册 trigger 启动一个背景作业。每个作业都会反复迭代 `fire()`，把每个事件立刻放进队列，回合进行中也一样。设了 `waits_for_turn = True` 的 trigger 类别（`timer`、`scheduler`、`context`）会等回应上一次触发的回合结束后，才开始下一次等待，所以缓慢的回合不会积压触发。
 
 ## 我们怎么实现它
 
@@ -46,11 +46,11 @@ trigger manager 会为每个已注册 trigger 启动一个背景作业。每个�
 
 框架也内建了时钟对齐的 `SchedulerTrigger`，但它是以 setup tool `add_schedule` 的形式暴露，而不是 `triggers:` 里的配置期类型。
 
-接收端常见的 `TriggerEvent` 类型有：`user_input`（来自 input 模块）、`timer`、`channel_message`（来自 channel trigger）、`tool_complete`、`sub-agent_output`、`creature_output`（另一只生物透过 `output_wiring` 在回合结束时送出的输出；这是框架自动发出的，不是由模块触发），以及 `error`。
+接收端常见的 `TriggerEvent` 类型有：`user_input`（来自 input 模块）、`timer`、`channel_message`（来自 channel trigger）、`tool_complete`、`subagent_output`、`creature_output`（另一只生物透过 `output_wiring` 在回合结束时送出的输出；这是框架自动发出的，不是由模块触发），以及 `error`。
 
 `TriggerManager`（`core/trigger_manager.py`）拥有这些执行中的作业，会把完成结果接回 Agent 的事件 callback，并把 trigger 状态持久化到会话储存中，让 `kt resume` 可以重新建立它们。
 
-配置期的 trigger 宣告在 `config.triggers[]`。运行时 trigger 也可以由 Agent 自己安装：每个通用 trigger 类别（`universal = True` + `setup_*` metadata）都会被包成它自己的工具（`add_timer`、`watch_channel`、`add_schedule`），生物可在 `tools: [{ name: add_timer, type: trigger }]` 下列出它；也能透过 `Agent.add_trigger(...)` 以编程方式安装。
+配置期的 trigger 宣告在 `config.triggers[]`。运行时 trigger 也可以由 Agent 自己安装：每个通用 trigger 类别（`universal = True` + `setup_*` metadata）都会被包成它自己的工具（`add_timer`、`watch_channel`、`add_schedule`），生物可在 `tools: [{ name: add_timer, type: trigger }]` 下列出它；也能透过 `agent.add_trigger(...)` 以编程方式安装。
 
 ## 因此你可以做什么
 

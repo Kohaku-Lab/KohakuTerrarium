@@ -15,7 +15,7 @@ from kohakuterrarium.core.agent.history.selection import (
 )
 from kohakuterrarium.core.agent.observability import shown_name
 from kohakuterrarium.core.tools.provider_tools import sync_provider_tools
-from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.errors import LLMNotConfiguredError, ProviderMissingError
 from kohakuterrarium.external.access import check_model_selection
 from kohakuterrarium.llm.base import fork_llm
@@ -65,8 +65,16 @@ class AgentModelMixin:
         # Selector string, when one was given — feeds llm_identifier()
         # and compact-LLM resolution.  Instance injections leave it None.
         self._llm_selector = llm if isinstance(llm, str) else None
+        # The caller gave the model itself, not a name of one.
+        self._llm_is_given = llm is not None and not isinstance(llm, str)
+        # A provider that another creature also uses, which closes it.
+        self._shared_llm: Any = None
         # Canonical provider/name[@variations] id; lazy via llm_identifier().
         self._llm_identifier = ""
+
+    def share_llm(self) -> None:
+        """Leave the present provider open at the end: another creature uses it too."""
+        self._shared_llm = self.llm
 
     def _bind_model_session(self, provider: Any) -> str:
         """Bind the main provider to this chat, including after a model switch."""
@@ -177,6 +185,7 @@ class AgentModelMixin:
             retired.append(self.compact_manager._llm)
 
         self._llm_identifier = identifier
+        self._llm_is_given = False
         self.llm = new_llm
         self.controller.llm = new_llm
         sync_provider_tools(self)
@@ -210,7 +219,6 @@ class AgentModelMixin:
         # ``llm_name`` in the session_info metadata now carries the full
         # ``provider/name@variations`` form so every display surface can
         # show it verbatim.
-        new_max, compact_at = context_window(self)
         self.output_router.notify_activity(
             "session_info",
             f"Model switched to {identifier}",
@@ -219,9 +227,7 @@ class AgentModelMixin:
                 "llm_name": identifier,
                 "agent_name": shown_name(self),
                 "session_id": self._bind_model_session(self.llm),
-                "max_context": new_max,
-                "context_window": model_context_window(self),
-                "compact_threshold": compact_at,
+                **context_figures(self),
             },
         )
 
@@ -230,7 +236,8 @@ class AgentModelMixin:
 
         ``selector`` is the user's choice, and raises when it cannot be built.
         Without one it is the small model of the agent's provider, else the agent's
-        own with the least reasoning, or ``None`` when neither can be built.
+        own with the least reasoning, or ``None`` when neither can be built. A model
+        that the caller gave is only copied: its name may stand for another one.
         """
         if selector:
             llm = create_llm_from_profile_name(selector)
@@ -238,6 +245,8 @@ class AgentModelMixin:
             parallel = runs_in_parallel(provider)
             return BackgroundModel(llm, selector, is_own=False, parallel=parallel)
         own = model_identity_for(self.llm)
+        if self._llm_is_given:
+            own = ModelIdentity(model=own.model)
         selector = small_preset(own)
         if selector and selector != f"{own.provider}/{own.preset}":
             try:
@@ -297,8 +306,13 @@ class AgentModelMixin:
         return self.name_model(find_model_name(request))
 
     def model_request(self) -> dict[str, Any] | None:
-        """What the model's name is looked up by; None once the name is known."""
-        if self._llm_identifier:
+        """What the model's name is looked up by; None once the name is known.
+
+        A model that the caller gave is called what it calls itself.
+        """
+        if self._llm_is_given and not self._llm_identifier:
+            self.name_model(getattr(self.llm, "_llm_identifier", ""))
+        if self._llm_identifier or self._llm_is_given:
             return None
         controller_data: dict[str, Any] = {
             "llm": self._llm_selector or self.config.llm_profile or None,
@@ -310,5 +324,5 @@ class AgentModelMixin:
 
     def name_model(self, found: str) -> str:
         """Keep the name that was looked up, else the raw id of the bound model."""
-        self._llm_identifier = found or getattr(self.llm, "model", "")
+        self._llm_identifier = found or model_identity_for(self.llm).model or ""
         return self._llm_identifier

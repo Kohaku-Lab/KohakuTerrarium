@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from operator import attrgetter
 from typing import Any
 
+from kohakuterrarium.cli.parser.base import Parser
 from kohakuterrarium.utils.deferred import load
 
 _CLI = "kohakuterrarium.cli"
@@ -80,7 +81,7 @@ COMMANDS: dict[str, Command] = {
     "marketplace": Command("package:add_marketplace", "marketplace:marketplace_cli"),
     "mcp": Command("mcp:add_mcp", "identity.mcp:mcp_cli"),
     "drive": Command("drive:add_drive_subparser", "drive:drive_cli"),
-    "gem": Command("gem:add_gem_subparser", "gem.gem:gem_cli"),
+    "gems": Command("gem:add_gem_subparser", "gem.gem:gem_cli"),
     "config": Command("config:add_config_subparser", "config.config:config_cli"),
     "serve": Command("server:add_serve_subparser", "serve:serve_cli"),
     "lab-client": Command("lab:add_lab_client_subparser", "lab_client:lab_client_cli"),
@@ -95,14 +96,18 @@ COMMANDS: dict[str, Command] = {
         "program:add_self_uninstall_subparser", "self_uninstall:self_uninstall_cli"
     ),
     "__run-server": Command("server:add_run_server", "serve:run_server_internal"),
+    "__serve-at-login": Command("server:add_run_at_login", "at_login.run:run_at_login"),
 }
 
 
 def build_parser(only: str | None = None) -> argparse.ArgumentParser:
     """The ``kt`` argument parser, with every command or with one of them."""
-    parser = argparse.ArgumentParser(
+    parser = Parser(
         prog="kt",
-        description="KohakuTerrarium - Universal Agent Framework",
+        description=(
+            "KohakuTerrarium (KT): creatures, each with a model, tools and a folder, "
+            "work for you alone or together. New here? Start with: kt setup"
+        ),
     )
     parser.add_argument(
         "--version",
@@ -114,7 +119,9 @@ def build_parser(only: str | None = None) -> argparse.ArgumentParser:
         action="store_true",
         help="Show additional details for commands that support verbose output",
     )
-    subparsers = parser.add_subparsers(dest="command", help="Commands")
+    subparsers = parser.add_subparsers(
+        dest="command", title="commands", metavar="COMMAND"
+    )
     wanted = [COMMANDS[only]] if only in COMMANDS else COMMANDS.values()
     added: set[str] = set()
     for command in wanted:

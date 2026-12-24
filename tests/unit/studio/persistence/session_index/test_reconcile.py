@@ -2,6 +2,7 @@
 
 import errno
 import os
+import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from contextlib import closing
@@ -10,7 +11,9 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.studio.persistence.session_index.reconcile as reconcile_mod
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.persistence.session_index.reconcile import (
     ReconcileReport,
     _extract_text_preview,
@@ -107,7 +110,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
 ):
     captured = threading.Event()
     release = threading.Event()
-    original = reconcile_mod.canonical_files
+    original = reconcile_mod.session_file_groups
 
     def paused_walk(directory):
         paths = original(directory)
@@ -115,7 +118,7 @@ def test_scan_does_not_delete_session_created_after_directory_walk(
         assert release.wait(10)
         return paths
 
-    monkeypatch.setattr(reconcile_mod, "canonical_files", paused_walk)
+    monkeypatch.setattr(reconcile_mod, "session_file_groups", paused_walk)
     with ThreadPoolExecutor(max_workers=1) as pool:
         scan = pool.submit(reconcile, idx, session_dir)
         try:
@@ -666,6 +669,16 @@ class TestReconcile:
         assert reconcile(idx, session_dir, running=running).deleted == 0
         assert idx.names() == {"alice", "bob"}
 
+    def test_a_running_session_is_left_alone_in_whichever_file_it_is(
+        self, idx, session_dir
+    ):
+        old = _make_session(session_dir, "alice")
+        new = Path(shutil.copy(old, f"{old}-v{FORMAT_VERSION}"))
+        for running in ({session_key(old)}, {session_key(new)}):
+            assert reconcile(idx, session_dir, running=running).read == 0
+        assert reconcile(idx, session_dir).read == 1
+        assert idx.all_filenames() == [new.name]
+
     def test_what_an_open_session_wrote_is_read_from_beside_its_file(
         self, idx, session_dir
     ):
@@ -704,49 +717,11 @@ class TestReconcile:
 # ── worker budget ─────────────────────────────────────────────────
 
 
-class TestWorkerBudget:
-    def test_descriptor_limit_bounds_workers(self, monkeypatch):
-        monkeypatch.setattr(reconcile_mod.os, "cpu_count", lambda: 64)
-        monkeypatch.setattr(reconcile_mod, "soft_fd_limit", lambda: 256)
-        assert reconcile_mod._worker_budget() == 6
-
-    def test_generous_limit_uses_fixed_cap(self, monkeypatch):
-        monkeypatch.setattr(reconcile_mod.os, "cpu_count", lambda: 64)
-        monkeypatch.setattr(reconcile_mod, "soft_fd_limit", lambda: 65536)
-        assert reconcile_mod._worker_budget() == 8
-
-    def test_cpu_count_bounds_workers(self, monkeypatch):
-        monkeypatch.setattr(reconcile_mod.os, "cpu_count", lambda: 2)
-        monkeypatch.setattr(reconcile_mod, "soft_fd_limit", lambda: 65536)
-        assert reconcile_mod._worker_budget() == 2
-
-    def test_unknown_limit_uses_fixed_cap(self, monkeypatch):
-        monkeypatch.setattr(reconcile_mod.os, "cpu_count", lambda: 64)
-        monkeypatch.setattr(reconcile_mod, "soft_fd_limit", lambda: None)
-        assert reconcile_mod._worker_budget() == 8
-
-    def test_tiny_limit_still_runs_one_reader(self, monkeypatch):
-        monkeypatch.setattr(reconcile_mod.os, "cpu_count", lambda: 64)
-        monkeypatch.setattr(reconcile_mod, "soft_fd_limit", lambda: 64)
-        assert reconcile_mod._worker_budget() == 1
-
-    def test_reconcile_pool_honours_budget(self, idx, session_dir, monkeypatch):
-        for i in range(4):
-            _make_session(session_dir, f"s{i}")
-        sizes: list[int | None] = []
-        real_executor = reconcile_mod.ThreadPoolExecutor
-
-        class RecordingExecutor(real_executor):
-            def __init__(self, max_workers=None, **kwargs):
-                sizes.append(max_workers)
-                super().__init__(max_workers=max_workers, **kwargs)
-
-        monkeypatch.setattr(reconcile_mod, "ThreadPoolExecutor", RecordingExecutor)
-        monkeypatch.setattr(reconcile_mod, "_worker_budget", lambda: 2)
-        report = reconcile(idx, session_dir, full=True)
-        assert report.read == 4
-        assert idx.list().total == 4
-        assert sizes == [2]
+@pytest.mark.parametrize("limit, readers", [(None, 2), (65536, 2), (64, 1)])
+def test_a_low_descriptor_limit_leaves_one_reader(monkeypatch, limit, readers):
+    monkeypatch.setattr(reconcile_mod.os, "cpu_count", lambda: 64)
+    monkeypatch.setattr(reconcile_mod, "soft_fd_limit", lambda: limit)
+    assert reconcile_mod._worker_budget() == readers
 
 
 def test_listing_preview_prefers_latest_snapshot_user_message(session_dir):

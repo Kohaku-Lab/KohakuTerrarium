@@ -7,6 +7,7 @@ pointer swap) is the real launcher code against a temp config dir.
 
 import io
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -163,7 +164,7 @@ class TestPrepare:
 
         assert _paths.bundled_release_dir() == named
 
-    def test_cli_handoff_resolves_pth_dependencies(self, monkeypatch, headless):
+    def test_cli_handoff_resolves_pth_dependencies(self, monkeypatch, headless, caplog):
         bundled = headless / "bundled-release"
         bundled.mkdir()
         _make_release_tarball(
@@ -197,10 +198,14 @@ class TestPrepare:
         monkeypatch.setenv("PYTHONPATH", "")
         monkeypatch.delenv("PYTHONNOUSERSITE", raising=False)
         monkeypatch.delenv("KT_LAUNCHER_EXEC", raising=False)
-        code = bootloader.main(["arg with spaces"])
+        log = logging.getLogger("kt-launcher")
+        monkeypatch.setattr(log, "handlers", [*log.handlers, caplog.handler])
+        code = bootloader.main(["arg with spaces", "--token", "s3cret"])
 
         assert code == 0, completed[0].stderr
-        assert completed[0].stdout.strip() == "release ['arg with spaces']"
+        told = "release ['arg with spaces', '--token', 's3cret']"
+        assert completed[0].stdout.strip() == told
+        assert "arg with spaces" in caplog.text and "s3cret" not in caplog.text
 
     def test_windows_waits_on_the_cli_instead_of_exec(self, monkeypatch):
         monkeypatch.setattr(bootloader, "_IS_WINDOWS", True)

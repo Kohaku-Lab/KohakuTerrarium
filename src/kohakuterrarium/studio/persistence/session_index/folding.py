@@ -1,0 +1,180 @@
+"""List several saved sessions as one: those merged into it, and those of its team."""
+
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+from kohakuterrarium.session import run_state
+from kohakuterrarium.session.resume.joined import home_of
+from kohakuterrarium.studio.persistence.teams import team_of
+
+Row = dict[str, Any]
+Place = tuple[str, str]
+
+# Where the sessions a listed row stands for were, for project filters and counts.
+PLACES = "_places"
+# The rows of the sessions of a team, each on a machine of its own.
+PARTS = "parts"
+# How well a row answers a search; more is better.
+SCORE = "_fts_score"
+
+_PART_KEYS = ("name", "node_id", "agents", "status", "lifecycle", "merged_into")
+# What a list says about the talk of a session: all of it is that of one creature.
+_TALK = ("preview", "last_user", "last_reply", "turn_count")
+_SUMMARY = ("summary", "summary_source")
+
+
+def fold(rows: Iterable[Row], every: Iterable[Row]) -> list[Row]:
+    """``rows`` with each session replaced by the one it is listed as, once.
+
+    A session that was merged is listed as the one it went into, when that is there;
+    a team as one row. ``every`` is all rows of the index. The first row of several
+    for one session gives the score.
+    """
+    by_name = _named(every)
+    teams = _teams(by_name)
+    homes = {name: _listed_as(name, by_name, teams) for name in by_name}
+    places: dict[str, list[Place]] = {}
+    for name, row in by_name.items():
+        places.setdefault(homes[name], []).append(_place_of(row))
+    listed: dict[str, Row] = {}
+    for row in rows:
+        name = str(row.get("name") or "")
+        home = homes.get(name, name)
+        if home not in listed:
+            shown = row if home == name else by_name[home]
+            if len(team := teams.get(home, ())) > 1:
+                shown = _one_row([by_name[one] for one in team])
+            score = {key: row[key] for key in (SCORE,) if key in row}
+            where = places.get(home) or [_place_of(row)]
+            listed[home] = {**shown, **score, PLACES: where}
+    return list(listed.values())
+
+
+def fold_words(found: Iterable[Iterable[Row]], every: Iterable[Row]) -> list[Row]:
+    """The listed rows that answer every word of a search, each in any of their sessions.
+
+    ``found`` has the rows of each word. The scores of the words are added up.
+    """
+    words = [{row["name"]: row for row in fold(rows, every)} for rows in found]
+    if not words:
+        return []
+    return [
+        {**row, SCORE: sum(word[name].get(SCORE, 0.0) for word in words)}
+        for name, row in words[0].items()
+        if all(name in word for word in words)
+    ]
+
+
+def merged_under(name: str, every: Iterable[Row]) -> list[Row]:
+    """The sessions merged into ``name`` or its team, those active last first."""
+    by_name = _named(every)
+    teams = _teams(by_name)
+    home = _listed_as(name, by_name, teams)
+    parts = {name, *teams.get(home, ())}
+    found = [
+        row
+        for other, row in by_name.items()
+        if other not in parts and _listed_as(other, by_name, teams) == home
+    ]
+    return sorted(found, key=lambda row: row.get("last_active") or "", reverse=True)
+
+
+def places_of(row: Row) -> list[Place]:
+    """Every ``(node_id, pwd)`` a listed row stands for."""
+    return row.get(PLACES) or [_place_of(row)]
+
+
+def nodes_of(row: Row) -> set[str]:
+    """The machines of a listed row: its own, or all of its team."""
+    return {str(one.get("node_id") or "") for one in row.get(PARTS) or (row,)}
+
+
+def judge(row: Row) -> None:
+    """Say of a listed team how it stands: it runs when one of its parts does."""
+    for part in row.get(PARTS) or ():
+        live = (part.get("lifecycle") or {}).get("live")
+        if live and part.get("stop_reason") is None:
+            row["stop_reason"], row["lifecycle"] = None, part["lifecycle"]
+            return
+
+
+def with_stop_reasons(row: Row) -> Row:
+    """A listed row with ``stop_reason``, judged now, also for each of its parts."""
+    parts = [
+        {**part, "stop_reason": run_state.saved_stop_reason(part)}
+        for part in row.get(PARTS) or ()
+    ]
+    row = {**row, "stop_reason": run_state.saved_stop_reason(row), PARTS: parts}
+    judge(row)
+    return row
+
+
+def _named(rows: Iterable[Row]) -> dict[str, Row]:
+    return {str(row.get("name") or ""): row for row in rows}
+
+
+def _teams(by_name: Mapping[str, Row]) -> dict[str, tuple[str, ...]]:
+    """The members of the team of each session that is in one, the leading one first."""
+
+    def look(name: str) -> dict[str, str] | None:
+        row = by_name.get(name)
+        return None if row is None else row.get("team") or {}
+
+    teams: dict[str, tuple[str, ...]] = {}
+    for name, row in by_name.items():
+        if row.get("team") and name not in teams:
+            members = tuple(team_of(name, look)[0])
+            teams |= dict.fromkeys(members, members)
+    return teams
+
+
+def _one_row(parts: list[Row]) -> Row:
+    """The row of a team: that of the leading session with what the others add."""
+    lead = parts[0]
+    talk = next((one for one in parts if one.get("turn_count")), lead)
+    told = next((one for one in parts if one.get("summary")), lead)
+    return {
+        **lead,
+        **{key: talk.get(key) for key in _TALK},
+        **{key: told.get(key) for key in _SUMMARY},
+        "title": next((one["title"] for one in parts if one.get("title")), ""),
+        "agents": _union(parts, "agents"),
+        "owners": _union(parts, "owners"),
+        "last_active": max(str(one.get("last_active") or "") for one in parts),
+        "last_turn_failed": any(one.get("last_turn_failed") for one in parts),
+        "conversation_open": any(one.get("conversation_open") for one in parts),
+        PARTS: [{key: one.get(key) for key in _PART_KEYS} for one in parts],
+    }
+
+
+def _union(parts: list[Row], key: str) -> list[str]:
+    return list(dict.fromkeys(one for part in parts for one in part.get(key) or ()))
+
+
+def _place_of(row: Row) -> Place:
+    return str(row.get("node_id") or ""), str(row.get("pwd") or "")
+
+
+def _listed_as(
+    name: str, by_name: Mapping[str, Row], teams: Mapping[str, tuple[str, ...]]
+) -> str:
+    def following(one: str) -> str | None:
+        after = by_name[one].get("merged_into") if one in by_name else None
+        return after if after in by_name else None
+
+    home = home_of(name, following)
+    return teams.get(home, (home,))[0]
+
+
+__all__ = [
+    "PARTS",
+    "PLACES",
+    "SCORE",
+    "fold",
+    "fold_words",
+    "judge",
+    "merged_under",
+    "nodes_of",
+    "places_of",
+    "with_stop_reasons",
+]

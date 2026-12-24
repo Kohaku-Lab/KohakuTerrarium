@@ -16,8 +16,7 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# SessionStore KVault table attributes in close order; the FTS TextVault is
-# handled apart.
+# SessionStore table attributes in close order.
 TABLE_ATTRS: tuple[str, ...] = (
     "events",
     "event_paths",
@@ -27,6 +26,7 @@ TABLE_ATTRS: tuple[str, ...] = (
     "subagents",
     "jobs",
     "conversation",
+    "messages",
     "turn_rollup",
 )
 
@@ -47,7 +47,7 @@ def acquire_writer_lock(path: str) -> FileLock:
     """Acquire the writer lock for session ``path``.
 
     Return the held lock for release at store close. If another writer owns it,
-    raise :class:`SessionLockedError` with the holder process identifier. A
+    raise :class:`SessionLockedError` with the holder's name and process identifier. A
     holder in this same process is reported as such: the message points at the
     live session rather than at a second instance that does not exist.
     """
@@ -59,13 +59,13 @@ def acquire_writer_lock(path: str) -> FileLock:
         if holder is not None and holder == os.getpid():
             raise SessionLockedError(
                 f"Session is open in this process (pid {holder}): {path}. "
-                f"Stop the session before deleting it.",
+                f"Stop it first.",
                 holder_pid=holder,
             ) from exc
+        name = lock.read_holder_name() or "another process"
         raise SessionLockedError(
-            f"Session is already open for writing by another process "
-            f"(pid {holder}): {path}. Close the other instance, or "
-            f"open it read-only to view.",
+            f"Session is already open for writing in {name} (pid {holder}): {path}. "
+            f"Close it there, or open it read-only to view.",
             holder_pid=holder,
         ) from exc
     return lock
@@ -79,11 +79,10 @@ def release_writer_lock(lock: "FileLock | None") -> None:
 
 def close_tables(
     tables,
-    fts,
     lock: "FileLock | None",
     companion_closers: Iterable[Callable[[], None]] = (),
 ) -> bool:
-    """Close companions (LIFO), then every table and the FTS index; release the lock.
+    """Close companions (LIFO), then every table; release the lock.
 
     A table close failure propagates after the remaining tables were attempted.
     The writer lock is released even if cleanup fails. Return True only when
@@ -98,9 +97,7 @@ def close_tables(
             except Exception:
                 released = False
                 logger.warning("Companion closer failed at close", exc_info=True)
-        for table in (*tables, fts):
-            if table is None:
-                continue
+        for table in tables:
             try:
                 if not dispose(table):
                     released = False

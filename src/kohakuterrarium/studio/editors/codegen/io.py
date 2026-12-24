@@ -6,7 +6,7 @@ other source; unsupported shapes fall back to raw mode.
 """
 
 from kohakuterrarium.studio.editors.codegen.common import (
-    first_class,
+    module_class,
     parse,
     read_method_body,
 )
@@ -52,12 +52,14 @@ def render_new(form: dict) -> str:
     )
 
 
-def update_existing(source: str, form: dict, execute_body: str | None) -> str:
+def update_existing(
+    source: str, form: dict, execute_body: str | None, class_name: str = ""
+) -> str:
     """Write what the form changed into the source, leaving the rest of it.
 
     ``body`` of the form stands in for a missing ``execute_body``.
     """
-    read = parse_back(source)
+    read = parse_back(source, class_name=class_name)
     tree, klass = open_class(source, read)
     edits = form_edits(read["form"], form)
 
@@ -70,13 +72,13 @@ def update_existing(source: str, form: dict, execute_body: str | None) -> str:
     return tree.code
 
 
-def parse_back(source: str) -> dict:
+def parse_back(source: str, class_name: str = "") -> dict:
     try:
         tree = parse(source)
     except Exception as e:
         return _raw_envelope(f"parse failed: {e}")
 
-    klass = first_class(tree)
+    klass = module_class(tree, "", class_name)
     if klass is None:
         return _raw_envelope("no class found")
 

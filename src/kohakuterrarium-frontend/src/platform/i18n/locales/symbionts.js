@@ -3,10 +3,10 @@ export default {
   en: {
     "symbionts.kind": "The whole KT",
     "symbionts.kind.hint":
-      "Manages KT from outside, like a Gem: it starts sessions, talks with every creature and hears how they went.",
+      "Manages KT from outside, like a Gems: it starts sessions, talks with every creature and hears how they went.",
     "symbionts.invite": "Invite an agent to manage KT",
     "symbionts.intro":
-      "Claude Code, Codex or any agent that can run a command manages KT from its own program, like a Gem: it starts sessions, talks with every creature and hears how they went.",
+      "Claude Code, Codex or any agent that can run a command manages KT from its own program, like a Gems: it starts sessions, talks with every creature and hears how they went.",
     "symbionts.manages": "Manages KT from outside",
     "symbionts.startedBy": "started by {name}",
     "symbionts.unread": "{n} new",
@@ -42,14 +42,15 @@ export default {
     "symbionts.did.finished": "finished on its list",
     "symbionts.did.changed": "changed something",
     "symbionts.did.set": "changed a setting",
+    "symbionts.did.point": "showed how",
   },
   "zh-TW": {
     "symbionts.kind": "整個 KT",
     "symbionts.kind.hint":
-      "從外面管理 KT，位置和 Gem 相同：它開工作階段、和每隻生物說話，並得知結果。",
-    "symbionts.invite": "請外面的代理來管理 KT",
+      "從外面管理 KT，位置和 Gems 相同：它開工作階段、和每隻生物說話，並得知結果。",
+    "symbionts.invite": "請外面的 agent（如 Claude Code）來管理 KT",
     "symbionts.intro":
-      "Claude Code、Codex 或任何能跑指令的代理都能從自己的程式管理 KT，就像 Gem 一樣：開工作階段、和每隻生物說話、得知結果。",
+      "Claude Code、Codex 或任何能跑指令的 agent 都能從自己的程式管理 KT，就像 Gems 一樣：開工作階段、和每隻生物說話、得知結果。",
     "symbionts.manages": "在 KT 外面管理 KT",
     "symbionts.startedBy": "由 {name} 開的",
     "symbionts.unread": "{n} 則新的",
@@ -85,13 +86,15 @@ export default {
     "symbionts.did.finished": "清單上完成",
     "symbionts.did.changed": "改了設定",
     "symbionts.did.set": "改了設定",
+    "symbionts.did.point": "示範了怎麼做",
   },
   "zh-CN": {
     "symbionts.kind": "整个 KT",
-    "symbionts.kind.hint": "从外面管理 KT，位置和 Gem 相同：它开会话、和每个生物说话，并得知结果。",
-    "symbionts.invite": "请外面的 Agent 来管理 KT",
+    "symbionts.kind.hint":
+      "从外面管理 KT，位置和 Gems 相同：它开会话、和每个生物说话，并得知结果。",
+    "symbionts.invite": "请外面的 Agent（如 Claude Code）来管理 KT",
     "symbionts.intro":
-      "Claude Code、Codex 或任何能跑命令的 Agent 都能从自己的程序管理 KT，就像 Gem 一样：开启会话、和每个生物说话、得知结果。",
+      "Claude Code、Codex 或任何能跑命令的 Agent 都能从自己的程序管理 KT，就像 Gems 一样：开启会话、和每个生物说话、得知结果。",
     "symbionts.manages": "在 KT 外面管理 KT",
     "symbionts.startedBy": "由 {name} 开的",
     "symbionts.unread": "{n} 条新的",
@@ -127,14 +130,15 @@ export default {
     "symbionts.did.finished": "清单上完成",
     "symbionts.did.changed": "改了设置",
     "symbionts.did.set": "改了设置",
+    "symbionts.did.point": "示范了怎么做",
   },
   ja: {
     "symbionts.kind": "KT 全体",
     "symbionts.kind.hint":
-      "Gem と同じ立場で外から KT を管理します。セッションを始め、すべてのクリーチャーと話し、結果を受け取ります。",
+      "Gems と同じ立場で外から KT を管理します。セッションを始め、すべてのクリーチャーと話し、結果を受け取ります。",
     "symbionts.invite": "外部のエージェントに KT の管理を任せる",
     "symbionts.intro":
-      "Claude Code、Codex など、コマンドを実行できるエージェントが、Gem のように自分のプログラムから KT を管理します。セッションを開始し、すべてのクリーチャーと会話し、結果を受け取ります。",
+      "Claude Code、Codex など、コマンドを実行できるエージェントが、Gems のように自分のプログラムから KT を管理します。セッションを開始し、すべてのクリーチャーと会話し、結果を受け取ります。",
     "symbionts.manages": "外から KT を管理",
     "symbionts.startedBy": "{name} が開始",
     "symbionts.unread": "新着 {n}",
@@ -170,14 +174,15 @@ export default {
     "symbionts.did.finished": "リストで完了",
     "symbionts.did.changed": "変更",
     "symbionts.did.set": "設定を変更",
+    "symbionts.did.point": "やり方を案内",
   },
   ko: {
     "symbionts.kind": "KT 전체",
     "symbionts.kind.hint":
-      "Gem처럼 밖에서 KT를 관리합니다. 세션을 시작하고, 모든 크리처와 대화하며, 결과를 전달받습니다.",
+      "Gems처럼 밖에서 KT를 관리합니다. 세션을 시작하고, 모든 크리처와 대화하며, 결과를 전달받습니다.",
     "symbionts.invite": "외부 에이전트를 KT 관리자로 초대",
     "symbionts.intro":
-      "Claude Code, Codex 등 명령을 실행할 수 있는 에이전트가 Gem처럼 자기 프로그램에서 KT를 관리합니다. 세션을 시작하고, 모든 크리처와 대화하며, 결과를 전해 듣습니다.",
+      "Claude Code, Codex 등 명령을 실행할 수 있는 에이전트가 Gems처럼 자기 프로그램에서 KT를 관리합니다. 세션을 시작하고, 모든 크리처와 대화하며, 결과를 전해 듣습니다.",
     "symbionts.manages": "밖에서 KT를 관리",
     "symbionts.startedBy": "{name}이(가) 시작함",
     "symbionts.unread": "새 메시지 {n}",
@@ -213,14 +218,15 @@ export default {
     "symbionts.did.finished": "목록에서 완료",
     "symbionts.did.changed": "변경함",
     "symbionts.did.set": "설정 변경",
+    "symbionts.did.point": "방법을 안내함",
   },
   de: {
     "symbionts.kind": "Das ganze KT",
     "symbionts.kind.hint":
-      "Verwaltet KT von außen, wie ein Gem: Er startet Sitzungen, spricht mit jeder Kreatur und erfährt, wie es ausging.",
+      "Verwaltet KT von außen, wie ein Gems: Er startet Sitzungen, spricht mit jeder Kreatur und erfährt, wie es ausging.",
     "symbionts.invite": "Einen Agenten einladen, KT zu verwalten",
     "symbionts.intro":
-      "Claude Code, Codex oder jeder Agent, der einen Befehl ausführen kann, verwaltet KT aus seinem eigenen Programm, wie ein Gem: Er startet Sitzungen, spricht mit jeder Kreatur und erfährt, wie es ausging.",
+      "Claude Code, Codex oder jeder Agent, der einen Befehl ausführen kann, verwaltet KT aus seinem eigenen Programm, wie ein Gems: Er startet Sitzungen, spricht mit jeder Kreatur und erfährt, wie es ausging.",
     "symbionts.manages": "Verwaltet KT von außen",
     "symbionts.startedBy": "gestartet von {name}",
     "symbionts.unread": "{n} neu",
@@ -256,5 +262,6 @@ export default {
     "symbionts.did.finished": "auf der Liste erledigt",
     "symbionts.did.changed": "hat etwas geändert",
     "symbionts.did.set": "hat eine Einstellung geändert",
+    "symbionts.did.point": "hat gezeigt, wie es geht",
   },
 }

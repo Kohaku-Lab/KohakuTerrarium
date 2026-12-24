@@ -64,10 +64,10 @@ in the live tail; summarisation does not pause the controller.
 - `events`: append-only event log
 - `state`: memory notes, counters, per-agent state
 - `channels`: message history
-- `conversation`: latest snapshot for fast resume
+- `messages`: latest snapshots for fast resume, in shared segments
 - `subagents`: conversation snapshots for sub-agents
 - `jobs`: tool/subagent execution records
-- `fts`: full-text index over events
+- `history_blocks`: full-text index over events, built by the first search
 - (vector index, optional, when embeddings are built)
 
 ### Compaction contract
@@ -79,7 +79,10 @@ never summarised), optional `compact_model` (who summarises; without it
 the model for compaction in Settings, else the creature's own).
 
 At the end of every turn, if `prompt_tokens >= threshold * max_tokens`,
-the compact manager kicks off a background task.
+the compact manager kicks off a background task. `at_most`, a number of tokens,
+lets it start earlier than this share of the window. When a compaction leaves
+more than two thirds of `at_most`, the context first grows by half again before
+the next one.
 
 Before each request the manager also checks that the context fits
 `max_tokens`. A history rebuilt by an edit, a rerun, a branch switch, a

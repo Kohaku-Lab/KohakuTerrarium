@@ -4,12 +4,12 @@ import pytest
 
 from kohakuterrarium.session.history import branch_paths
 from kohakuterrarium.session.history import replay as history
+from kohakuterrarium.session.store.events import duplicates
 
 from kohakuterrarium.session.history.replay import (
     InvalidBranchViewError,
     _coerce_path,
     index_parent_paths,
-    _path_matches,
     resolve_selected_branches,
     collect_branch_metadata,
     collect_user_groups,
@@ -47,23 +47,6 @@ class TestCoercePath:
 
     def test_non_iterable_returns_empty(self):
         assert _coerce_path(42) == ()
-
-
-# ── _path_matches ─────────────────────────────────────────────────
-
-
-class TestPathMatches:
-    def test_empty_path_always_matches(self):
-        assert _path_matches((), {0: 1, 1: 2}) is True
-
-    def test_match_when_selected_agrees(self):
-        assert _path_matches(((0, 1),), {0: 1}) is True
-
-    def test_no_match_when_selected_differs(self):
-        assert _path_matches(((0, 1),), {0: 2}) is False
-
-    def test_missing_turn_treated_as_match(self):
-        assert _path_matches(((0, 1),), {}) is True
 
 
 # ── replay_conversation ───────────────────────────────────────────
@@ -1721,14 +1704,14 @@ class TestDedupe:
         self, monkeypatch
     ):
         encoded = []
-        original = history._event_signature_value
+        original = duplicates._event_signature_value
 
         def counting(value):
             if isinstance(value, list):
                 encoded.append(value)
             return original(value)
 
-        monkeypatch.setattr(history, "_event_signature_value", counting)
+        monkeypatch.setattr(duplicates, "_event_signature_value", counting)
         path = [[turn, 1] for turn in range(1, 400)]
         same_text = [list(pair) for pair in path]
         events = [

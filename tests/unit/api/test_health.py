@@ -110,6 +110,7 @@ class TestLabStatus:
                 "sessions": ["g1"],
                 "removed": [],
                 "creatures": {},
+                "stopping": {},
             }
         ]
 

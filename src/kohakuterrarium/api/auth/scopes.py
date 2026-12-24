@@ -23,7 +23,7 @@ from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.node import make_node
 from kohakuterrarium.laboratory.node.host import HostNode
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
-from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.config_dir import config_dir, saved_sessions_dir
 from kohakuterrarium.utils.file.scope import FolderScope
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
@@ -35,7 +35,8 @@ _ANONYMOUS_KEY = "_anon"
 
 def _user_session_dir(user_id: int | None) -> Path:
     """Return the shared session directory or the user's isolated directory."""
-    return (user_data_dir(user_id) or config_dir()) / "sessions"
+    data_dir = user_data_dir(user_id)
+    return saved_sessions_dir() if data_dir is None else data_dir / "sessions"
 
 
 def user_data_dir(user_id: int | None) -> Path | None:
@@ -101,6 +102,7 @@ class Scopes:
         limited_resolver: Callable[[int | None], bool] | None = None,
         limits_resolver: Callable[[int | None], Limits] | None = None,
         rights_resolver: Callable[..., CommandAuthority | None] | None = None,
+        folders_resolver: Callable[[int | None], Any] | None = None,
     ) -> None:
         self._max_active = max(1, int(max_active))
         # Gives each engine a Drive configuration of its own.
@@ -113,6 +115,8 @@ class Scopes:
         self._limits_resolver = limits_resolver
         # The rights an account has when a message it typed goes out after a wait.
         self._rights_resolver = rights_resolver
+        # The folders of an account for sessions that come back by themselves.
+        self._folders_resolver = folders_resolver
         # The event loop the engines run in, once the app has started.
         self.loop: asyncio.AbstractEventLoop | None = None
         self._nodes: dict[str, HostNode] = {}
@@ -179,6 +183,11 @@ class Scopes:
             data_dir=str(data_dir) if data_dir else None,
             host_resources=host_resources,
             limits=limits,
+            **(
+                {"folders": partial(self._folders_resolver, user_id)}
+                if self._folders_resolver
+                else {}
+            ),
             **(self._drive_resolver() if self._drive_resolver else {}),
         )
         if self._rights_resolver is not None:

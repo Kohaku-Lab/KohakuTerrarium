@@ -94,9 +94,10 @@ function buildHistoryPageParams({ limit, before, after, history_id, stream } = {
   return params
 }
 
-/** How often a running operation is read again. */
+/** How long to wait before a failed read of a running operation is tried again. */
 export const OPERATION_POLL_MS = 1000
-export const RESUME_POLL_MS = OPERATION_POLL_MS
+/** The pause after an answer; the server itself holds each read for up to a second. */
+export const OPERATION_PAUSE_MS = 100
 // Consecutive failed reads a running operation survives before it is reported lost.
 const OPERATION_POLL_RETRIES = 5
 
@@ -115,7 +116,8 @@ async function followOperation(config, onStatus) {
   while (response.status === 202) {
     const status = response.data
     onStatus?.(status)
-    await new Promise((resolve) => setTimeout(resolve, OPERATION_POLL_MS))
+    const pause = failures ? OPERATION_POLL_MS : OPERATION_PAUSE_MS
+    await new Promise((resolve) => setTimeout(resolve, pause))
     try {
       response = await api.request({
         ...config,
@@ -415,11 +417,16 @@ export const terrariumAPI = {
    * user dragged FROM an existing channel — otherwise the merge would
    * spawn a parallel channel alongside the user's, which is the
    * wrong UX. */
-  async mergeGraphs(aSessionId, bSessionId, channel = null) {
-    const url =
-      `/sessions/topology/${encodeTarget(aSessionId)}/merge/${encodeTarget(bSessionId)}` +
-      (channel ? `?channel=${encodeURIComponent(channel)}` : "")
-    const { data } = await api.post(url)
+  /**
+   * Let one creature of another session "send" or "listen" on a channel; its session becomes
+   * part of the one of the channel.
+   */
+  async joinByChannel(sessionId, channel, creature, direction) {
+    const { data } = await api.post(
+      `/sessions/topology/${encodeTarget(sessionId)}/merge/${encodeTarget(creature.sessionId)}`,
+      null,
+      { params: { channel, creature: creature.id, direction } },
+    )
     return data
   },
 
@@ -1033,10 +1040,16 @@ export const sessionAPI = {
     return data
   },
 
-  /** Conversations that are still open, whether live or dormant. */
-  async listOpen() {
-    const { data } = await api.get("/sessions/open")
+  /** Conversations that are still open, whether live or dormant; `running` gives the live ones. */
+  async listOpen({ running = false } = {}) {
+    const { data } = await api.get("/sessions/open", running ? { params: { running } } : undefined)
     return data
+  },
+
+  /** How far the server's first look at its session files is, or null. */
+  async indexReading() {
+    const { data } = await api.get("/sessions/reading")
+    return data?.reading || null
   },
 
   /**
@@ -1059,8 +1072,21 @@ export const sessionAPI = {
     return data
   },
 
+  /** A session whose machine is away, as the server knew it last; 404 for another. */
+  async getAway(id) {
+    const { data } = await api.get(`/sessions/active/${encodeTarget(id)}/away`)
+    return data
+  },
+
   async stopActive(id) {
-    await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    const { data } = await detached.delete(`/sessions/active/${encodeTarget(id)}`)
+    return data
+  },
+
+  /** Take back that a session stops or ends once its machine is back. */
+  async keepActive(id) {
+    const { data } = await api.post(`/sessions/active/${encodeTarget(id)}/keep`)
+    return data
   },
 
   /** Add a creature from a config path into a running session. */
@@ -1137,7 +1163,7 @@ export const sessionAPI = {
   /** Inspect saved workspaces without creating a runtime. */
   async preflightResume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {
@@ -1156,7 +1182,7 @@ export const sessionAPI = {
   /** @returns {Promise<{instance_id: string, type: string, session_name: string}>} */
   async resume(sessionName, opts = {}) {
     const body = {}
-    if (opts.onNode && opts.onNode !== "_host") body.on_node = opts.onNode
+    if (opts.onNode) body.on_node = opts.onNode
     if (opts.members) body.members = opts.members
     if (opts.pwd) body.pwd = opts.pwd
     if (opts.workspaceOverrides) {
@@ -1179,16 +1205,36 @@ export const sessionAPI = {
    * Search what a session has said and done.
    * @param {string} sessionName
    * @param {{q: string, mode?: string, k?: number, agent?: string,
-   *          types?: string[]}} opts  ``types``: only these types of event
+   *          types?: string[], wait?: number}} opts  ``types``: only these types of
+   *          event; ``wait``: seconds until it answers with what is read so far, and
+   *          ``reading: {done, total}``
    */
-  async searchHistory(sessionName, { q, mode = "auto", k = 10, agent = null, types = [] } = {}) {
+  async searchHistory(
+    sessionName,
+    { q, mode = "auto", k = 10, agent = null, types = [], wait } = {},
+  ) {
     const params = new URLSearchParams({ q, mode, k })
     if (agent) params.set("agent", agent)
     for (const type of types) params.append("type", type)
+    if (wait !== undefined) params.set("wait", wait)
     return historySearchRequest(sessionName, ["/search", "/memory/search"], {
       params,
       timeout: SLOW_READ_TIMEOUT_MS,
     })
+  },
+
+  /**
+   * Have a session's history read for the searches to come.
+   * @param {string} sessionName
+   * @param {number} wait  seconds until it answers
+   * @returns {Promise<{done?: number, total?: number}>}  how far it is, empty when complete
+   */
+  async prepareSearch(sessionName, wait = 0) {
+    const { data } = await api.post(`/sessions/${sessionName}/search/prepare`, null, {
+      params: { wait },
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
   },
 
   /**
@@ -1276,15 +1322,16 @@ export const sessionAPI = {
     return withBranchPaths(data)
   },
 
-  /** Delete a session; `artifacts` includes its pictures, videos and other files. */
+  /** Delete a session, a team on all its machines; `artifacts` includes its pictures, videos and other files. */
   async delete(sessionName, { artifacts = false } = {}) {
-    const { data } = await detached.delete(`/sessions/${sessionName}`, { params: { artifacts } })
+    const params = { artifacts, team: true }
+    const { data } = await detached.delete(`/sessions/${sessionName}`, { params })
     return data
   },
 
   /** What deleting a session concerns: its other files, its pearls, its machine. */
   async describeDeletion(sessionName) {
-    const { data } = await api.get(`/sessions/${sessionName}/deletion`)
+    const { data } = await api.get(`/sessions/${sessionName}/deletion`, { params: { team: true } })
     return data
   },
 
@@ -1348,6 +1395,15 @@ export const sessionAPI = {
     if (agent) params.agent = agent
     const { data } = await api.get(`/sessions/${sessionName}/summary`, {
       params,
+      timeout: SLOW_READ_TIMEOUT_MS,
+    })
+    return data
+  },
+
+  /** What the sub-agents of a session used, as `totals.subagents` of the summary. */
+  async getSubagentUsage(sessionName) {
+    const { data } = await api.get(`/sessions/${sessionName}/summary`, {
+      params: { only: "subagents" },
       timeout: SLOW_READ_TIMEOUT_MS,
     })
     return data
@@ -1776,6 +1832,19 @@ export const registryAPI = {
     const { data } = await api.post("/registry/update-all", undefined, DEPENDENCY_INSTALL)
     return data
   },
+  /** Its creatures and modules, `{kind, name, path}` each, and what a change of it means. */
+  async parts(name) {
+    const { data } = await api.get(`/registry/${encodeURIComponent(name)}/parts`)
+    return data
+  },
+  /** Copy a creature or module into the caller's own project: `{kind, name, path}` there. */
+  async copyPart(name, kind, part) {
+    const { data } = await api.post(`/registry/${encodeURIComponent(name)}/copy`, {
+      kind,
+      name: part,
+    })
+    return data
+  },
   /** List files inside an installed package. */
   async listFiles(name) {
     const { data } = await api.get(`/registry/${encodeURIComponent(name)}/files`)
@@ -1981,7 +2050,7 @@ const NODE_STATUS_CALLS = 3
  * Cluster (lab-host) nodes API.
  *
  * The lab-host mode exposes a list of connected sites (host + workers).
- * In standalone mode every endpoint returns 404 — callers must catch.
+ * In standalone mode every endpoint but `labStatus` returns 404: ask that one first.
  * See ``api/routes/nodes.py`` for the backend.
  *
  * Wire field is ``node_id`` (immutable contract).  Frontend code uses

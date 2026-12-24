@@ -24,7 +24,7 @@ export function useLabBench() {
 
   const sessions = computed(() => {
     // Who keeps a session stands in the list of conversations.
-    if (!conversations.asked) return []
+    if (!conversations.runningKnown) return []
     // One that waits for its machine is listed with that machine.
     return buildSessions(live.model).filter(
       (s) => s.status !== "away" && !conversations.keptRuntimeIds.has(s.id),
@@ -40,7 +40,7 @@ export function useLabBench() {
   }))
   // Null until the feed's first snapshot, so that snapshot is not read as the running set changing.
   const runningKey = computed(() =>
-    live.snapshot && conversations.asked ? sessions.value.map((s) => s.id).join(",") : null,
+    live.snapshot && conversations.runningKnown ? sessions.value.map((s) => s.id).join(",") : null,
   )
 
   onMounted(() => {
@@ -60,6 +60,6 @@ export function useLabBench() {
     digests,
     totals,
     runningKey,
-    loading: computed(() => live.loading || !conversations.asked),
+    loading: computed(() => live.loading || !conversations.runningKnown),
   }
 }

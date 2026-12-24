@@ -169,6 +169,11 @@ def _formatted_events(
                 append_multimodal(event.prompt_override, event.content)
             else:
                 parts.append(TextPart(text=event.prompt_override))
+        elif isinstance(event.content, list) and any(
+            isinstance(part, (ImagePart, FilePart)) for part in event.content
+        ):
+            parts.append(TextPart(text=f"[{event.type}]"))
+            parts.extend(normalize_content_parts(event.content))
         else:
             content_text = event.get_text_content()
             parts.append(TextPart(text=f"[{event.type}] {content_text}"))

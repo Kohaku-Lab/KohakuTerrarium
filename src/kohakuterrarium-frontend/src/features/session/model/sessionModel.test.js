@@ -95,12 +95,26 @@ describe("conversationOptions", () => {
 })
 
 describe("channelMembers", () => {
+  it("tells of a member whose machine is away since when, and what waits for it", () => {
+    const away = { status: "away", awaySince: null, held: "stop", silent: false }
+    const instance = { creatures: [{ name: "ren", ...away, listen_channels: ["tasks"] }] }
+    const [ren] = channelMembers(instance, "tasks")
+    expect(ren.status).toBe("away")
+    expect(ren.absence).toEqual({ awaySince: null, held: "stop", silent: false })
+  })
+
   it("lists senders and listeners of one channel with their roles, privileged first", () => {
     const instance = {
       creatures: [
         { name: "worker", running: false, listen_channels: ["tasks"], send_channels: ["report"] },
         { name: "root", is_privileged: true, status: "running", send_channels: ["tasks"] },
-        { name: "alpha", status: "running", send_channels: ["tasks"], listen_channels: ["tasks"] },
+        {
+          name: "alpha",
+          status: "running",
+          home_node: "desk",
+          send_channels: ["tasks"],
+          listen_channels: ["tasks"],
+        },
         { name: "idle", status: "running", listen_channels: ["other"] },
       ],
     }
@@ -113,6 +127,7 @@ describe("channelMembers", () => {
         guest: false,
         sends: true,
         listens: false,
+        site: "",
       },
       {
         name: "alpha",
@@ -122,6 +137,7 @@ describe("channelMembers", () => {
         guest: false,
         sends: true,
         listens: true,
+        site: "desk",
       },
       {
         name: "worker",
@@ -131,6 +147,7 @@ describe("channelMembers", () => {
         guest: false,
         sends: false,
         listens: true,
+        site: "",
       },
     ])
     const aliased = channelMembers(

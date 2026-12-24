@@ -16,7 +16,7 @@ from kohakuterrarium.computer.access import COMPUTER_SERVICE
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.places.protocol import Desk, Place, usual_key
 from kohakuterrarium.computer.settings import load_settings
-from kohakuterrarium.llm.model_registry import known_model
+from kohakuterrarium.llm.model_registry import sees_pictures
 from kohakuterrarium.modules.plugin.base import (
     BasePlugin,
     PluginContext,
@@ -90,10 +90,7 @@ class ComputerPlugin(BasePlugin):
     def sees(self) -> bool:
         """Whether the model takes pictures; one KohakuTerrarium does not know does."""
         context = self._context
-        model = context.model_identity.model if context is not None else None
-        facts = known_model(model) if model else None
-        kinds = facts.input_modalities if facts is not None else ()
-        return not kinds or "image" in kinds
+        return sees_pictures(context.model_identity.model if context else None)
 
     def places(self) -> tuple[str, ...]:
         if self._context is None or not host_resources_allowed(self._context):

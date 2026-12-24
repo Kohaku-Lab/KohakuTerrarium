@@ -87,6 +87,7 @@ def build_compact_manager(
     cm = CompactManager(
         CompactConfig(
             max_tokens=int(data.get("max_tokens") or default_max),
+            at_most=data.get("at_most"),
             threshold=float(data.get("threshold", 0.75)),
             target=float(data.get("target", CompactConfig.target)),
             keep_recent_turns=int(data.get("keep_recent_turns", 4)),

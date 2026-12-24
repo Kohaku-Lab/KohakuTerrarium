@@ -2,22 +2,29 @@
 
 import asyncio
 import base64
+import json
 import logging
 import threading
 from pathlib import Path
 
 import pytest
+from kohakuvault import DataPacker
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.lifecycle.version import (
+    FORMAT_VERSION,
+    require_writable_format,
+)
+from kohakuterrarium.session.json_safe import json_safe
 from kohakuterrarium.session.sync import (
     NAMESPACE,
     SessionEventTee,
     SessionMirrorWriter,
     _agent_from_key,
     _is_file_name,
-    _json_safe,
     withdraw_session,
 )
 from tests.helpers.waiting import wait_until
@@ -35,28 +42,28 @@ class TestAgentFromKey:
 
 class TestJsonSafe:
     def test_primitives_passthrough(self):
-        assert _json_safe(None) is None
-        assert _json_safe(1) == 1
-        assert _json_safe(1.5) == 1.5
-        assert _json_safe(True) is True
-        assert _json_safe("hi") == "hi"
+        assert json_safe(None) is None
+        assert json_safe(1) == 1
+        assert json_safe(1.5) == 1.5
+        assert json_safe(True) is True
+        assert json_safe("hi") == "hi"
 
     def test_bytes_b64_wrapped(self):
-        out = _json_safe(b"raw")
+        out = json_safe(b"raw")
         assert out == {"__bytes_b64__": base64.b64encode(b"raw").decode("ascii")}
 
     def test_dict_recurses(self):
-        out = _json_safe({"k": b"v"})
+        out = json_safe({"k": b"v"})
         assert out["k"]["__bytes_b64__"] == base64.b64encode(b"v").decode("ascii")
 
     def test_list_recurses(self):
-        out = _json_safe([b"a", "b", 3])
+        out = json_safe([b"a", "b", 3])
         assert out[0]["__bytes_b64__"] == base64.b64encode(b"a").decode("ascii")
         assert out[1] == "b"
         assert out[2] == 3
 
     def test_tuple_becomes_list(self):
-        out = _json_safe(("x", 1))
+        out = json_safe(("x", 1))
         assert out == ["x", 1]
 
     def test_unknown_type_repr(self):
@@ -64,7 +71,7 @@ class TestJsonSafe:
             def __repr__(self):
                 return "_Junk()"
 
-        out = _json_safe(_Junk())
+        out = json_safe(_Junk())
         assert out == "_Junk()"
 
 
@@ -359,7 +366,7 @@ class TestSessionMirrorWriter:
         Exercises the wire-payload shapes most likely to trip up
         ``store.append_event`` on the controller mirror: nested dicts,
         mixed-type lists, ``None`` values, base64-wrapped bytes (the
-        ``__bytes_b64__`` shape :func:`_json_safe` produces), empty
+        ``__bytes_b64__`` shape :func:`json_safe` produces), empty
         content.  Each dispatch must complete without raising and the
         event must land in the mirror store.
         """
@@ -568,11 +575,16 @@ class _Link:
         self.open = asyncio.Event()
         self.metas = []
         self.running = set()
+        # Whether what is sent passes through the packing of the wire.
+        self.packed = False
 
     async def notify(self, *, to_node, namespace, type, body):
         await self.open.wait()
         if type == "meta":
             self.metas.append(body["meta"])
+        if self.packed:
+            wire = DataPacker("msgpack")
+            body = wire.unpack(wire.pack(body), 0)
         task = asyncio.create_task(self.mirror._dispatch(_message(type, body)))
         self.running.add(task)
         task.add_done_callback(self.running.discard)
@@ -624,6 +636,32 @@ class TestMirrorCatchesUp:
             assert self._said(mirror.store_for("s"), name) == self._said(store, name)
         assert mirror.store_for("s").meta["title"] == "kept too"
         tee.detach()
+
+    @pytest.mark.parametrize("live", [True, False])
+    async def test_keys_arrive_in_the_order_they_had(self, pair, live):
+        store, mirror, link = pair
+        link.packed = True
+        asked = {"pattern": "x", "path": ".", "glob": {"b": 1, "a": 2}}
+        block = {"type": "tool_use", "id": "c1", "input": asked}
+        message = {"role": "assistant", "content": "", "blocks": [block]}
+
+        def record():
+            store.append_event("a", "tool_call", {"args": asked})
+            store.append_event("a", "assistant_message", {"message": message})
+
+        if not live:
+            record()
+        tee = SessionEventTee("s", store, link, held=None if live else {})
+        tee.attach()
+        link.open.set()
+        if live:
+            record()
+        copy = mirror.store_for("s")
+        await wait_until(lambda: len(copy.get_events("a")) == 2, what="mirror")
+        tee.detach()
+        call, answer = copy.get_events("a")
+        assert json.dumps(call["args"]) == json.dumps(asked)
+        assert json.dumps(answer["message"]["blocks"]) == json.dumps([block])
 
     @pytest.mark.parametrize("count", [1024, 1025, 1500, 3000])
     async def test_a_burst_that_finds_the_sender_idle_arrives_whole(self, pair, count):
@@ -762,6 +800,17 @@ class TestMirrorCatchesUp:
         assert mirror.store_for("s").meta["cluster_members"] == ["current"]
         tee.detach()
 
+    async def test_a_controller_that_knows_no_format_4_can_go_on(self, pair):
+        """It gives its copy the format it is told, and refuses one it does not know."""
+        store, _mirror, link = pair
+        link.open.set()
+        store.meta["format_version"] = 4
+        tee = SessionEventTee("s", store, link)
+        tee.attach()
+        await wait_until(lambda: link.metas, timeout=5, what="metadata")
+        assert link.metas[0]["format_version"] == 3
+        tee.detach()
+
     async def test_attached_agents_keep_their_own_namespace(self, pair):
         store, mirror, link = pair
         link.open.set()
@@ -834,6 +883,58 @@ class TestWithdraw:
         mirror.store_for("s")
         await self._ask(mirror, ["a"])
         assert (tmp_path / "mirror" / "s.kohakutr").exists()
+
+    @pytest.mark.parametrize("theirs", [2, 3, FORMAT_VERSION + 1])
+    @pytest.mark.parametrize("own", [None, 3])
+    async def test_a_mirror_keeps_the_format_of_its_own_file(
+        self, mirror, tmp_path, theirs, own
+    ):
+        copy = tmp_path / "mirror" / "s.kohakutr"
+        if own is not None:
+            store = SessionStore(str(copy))
+            store.meta["format_version"] = own
+            store.close()
+        body = {"session_id": "s", "meta": {"agents": ["a"], "format_version": theirs}}
+        await mirror._dispatch(_message("meta", body, "w1"))
+        await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
+        store = mirror.store_for("s")
+        assert store.meta["format_version"] == (own or FORMAT_VERSION)
+        assert len(store.get_events("a")) == 1
+        mirror.close()
+        # Opened for writing later, by the KT that made it.
+        require_writable_format(copy)
+
+    @pytest.mark.parametrize("elsewhere", [False, True])
+    async def test_a_converted_session_is_known_by_its_newest_file(
+        self, tmp_path, elsewhere
+    ):
+        """This machine took the session of w1 over, converted it and restarted."""
+        folder = tmp_path if elsewhere else tmp_path / "mirror"
+        old = folder / "s.kohakutr"
+        new = old.with_name(f"{old.name}-v{FORMAT_VERSION}")
+        for path, version, meta in (
+            (old, 3, given_to({}, "w1")),
+            (new, FORMAT_VERSION, given_to(given_to({}, "w1"), "_host")),
+        ):
+            path.parent.mkdir(exist_ok=True)
+            store = SessionStore(str(path))
+            store.meta.update({**meta, "format_version": version})
+            store.append_event("a", "user_message", {"content": "hi"})
+            store.close()
+        mirror = SessionMirrorWriter(_FakeNode(), tmp_path / "mirror")
+        if elsewhere:
+            mirror.continue_in("s", old)
+        assert mirror.path_of("s") == new
+        assert mirror.owner_of("s") == "_host"
+        await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
+        assert len(mirror.store_for("s").get_events("a")) == 1, "w1 has lost it"
+        mirror.hand_over("s", "w1", by=self)
+        await mirror._dispatch(_message("event", _event("s", "a"), "w1"))
+        mirror.close()
+        for path, count in ((old, 1), (new, 2)):
+            store = SessionStore(str(path), read_only=True)
+            assert len(store.get_events("a")) == count
+            store.close()
 
     async def test_a_saved_file_stays(self, mirror, tmp_path):
         saved = tmp_path / "s.kohakutr"
@@ -943,6 +1044,8 @@ class TestSessionIdsFromWorkers:
     async def test_anything_but_a_file_name_is_refused(
         self, tmp_path, caplog, kind, session_id
     ):
+        tmp_path /= "own"
+        tmp_path.mkdir()
         session_id = session_id.format(here=tmp_path)
         victim = tmp_path / "s.kohakutr"
         store = SessionStore(str(victim))

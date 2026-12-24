@@ -7,6 +7,8 @@ const parts = (names) => names.split(" ").join("|")
 
 /** What must not be reached from main.js through static imports, by name. */
 export const LATER = {
+  "shell of one kind of device":
+    /\/src\/features\/(?:lab\/(?:desktop|touch)|shell\/(?:rail|tabs\/strip|touch))\/.*\.vue/,
   settings:
     /\/src\/features\/(?:drives\/settings\/|settings\/(?:(?:account|lab|layout|modals|models|modules|providers|sections|software)\/|[^/]+\.vue|remote\/(?!DeviceRequest).*\.vue|audit\/(?!AuditCount).*\.vue))/,
   "setup guide": /\/src\/features\/setup\/(?:lessons|screen|settings)\//,
@@ -17,7 +19,7 @@ export const LATER = {
   "editor and library": /\/src\/features\/(?:catalog\/[^/]+\.vue|editor\/[^/]+$|chat\/subagent\/)/,
   "folder picker": /\/DirectoryPickerDialog\.vue/,
   "desktop and overlay settings": /\/(?:DesktopFirstRun|OverlaysSettings)\.vue/,
-  "other languages": /\/src\/platform\/i18n\/locales\/.*(?:zh-CN|zh-TW|ja|ko|de)\b/,
+  "other languages": /\/src\/platform\/i18n\/locales\/(?:.*[/=.])?(?:zh-CN|zh-TW|ja|ko|de)\b/,
   "Element Plus part": new RegExp(
     `/element-plus/es/components/(?:${parts("autocomplete checkbox collapse date-picker date-picker-panel dialog drawer dropdown input-number popover popper progress radio select select-v2 slider switch table tabs tag time-picker tooltip virtual-list")})/`,
   ),

@@ -5,13 +5,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.builtins.ktui.format import duration, tokens
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.cost import (
     add_cost,
     cost_fields,
     estimated_cost,
     no_cost,
 )
-from kohakuterrarium.utils.counted import counted
 
 # Reports of a sub-agent: each holds all it used so far.
 CHILD_KINDS = frozenset(
@@ -35,14 +35,37 @@ class Usage:
     cached: int = 0
     last_prompt: int = 0
     max_context: int = 0
+    # What the conversation is kept to, where that is less than the model holds.
+    context_limit: int = 0
     cost: dict[str, float] = field(default_factory=no_cost)
     # The last report of each sub-agent, by its job.
     children: dict[str, dict[str, Any]] = field(default_factory=dict)
 
+    def take_sizes(self, info: Mapping[str, Any]) -> None:
+        """Take over the context sizes of a ``session_info``, if it has them."""
+        if most := int(info.get("max_context", 0) or 0):
+            self.max_context = most
+            self.context_limit = int(info.get("context_limit", 0) or 0) or most
+
     def context_pct(self) -> int | None:
-        if not self.max_context or not self.last_prompt:
+        limit = self.context_limit or self.max_context
+        if not limit or not self.last_prompt:
             return None
-        return min(100, self.last_prompt * 100 // self.max_context)
+        return min(100, self.last_prompt * 100 // limit)
+
+    def context_words(self) -> str:
+        """How full the conversation is, and of what; empty when not known."""
+        pct, limit = self.context_pct(), self.context_limit or self.max_context
+        if pct is None:
+            return ""
+        if limit >= self.max_context:
+            return say("{pct}% of {most}", pct=pct, most=tokens(limit))
+        return say(
+            "{pct}% of {most} (the model holds {holds})",
+            pct=pct,
+            most=tokens(limit),
+            holds=tokens(self.max_context),
+        )
 
     def add(self, call: Mapping[str, Any]) -> None:
         """Count one request. A record without a cost is estimated by the model."""
@@ -90,14 +113,17 @@ class Usage:
         return total
 
 
+IN_AND_OUT = "in {prompt} · out {out}"
+
+
 def used(report: Mapping[str, Any]) -> str:
     """The tokens of a report, as in ``in 12.0k (cache 9.0k) · out 1.2k``, or nothing."""
     prompt, out = report.get("prompt_tokens"), report.get("completion_tokens")
     if not (prompt or out):
         return ""
     cached = report.get("cached_tokens")
-    share = f" (cache {tokens(cached)})" if cached else ""
-    return f"in {tokens(prompt)}{share} · out {tokens(out)}"
+    said = say("in {prompt} (cache {cached}) · out {out}") if cached else IN_AND_OUT
+    return say(said, prompt=tokens(prompt), cached=tokens(cached), out=tokens(out))
 
 
 def child_stats(report: Mapping[str, Any]) -> str:
@@ -105,12 +131,12 @@ def child_stats(report: Mapping[str, Any]) -> str:
     turns, tools = report.get("turns"), report.get("tools_used")
     took = report.get("duration")
     parts = (
-        counted(turns, "turn") if turns else "",
-        counted(len(tools), "tool") if tools else "",
+        many(turns, "{n} turn", "{n} turns") if turns else "",
+        many(len(tools), "{n} tool", "{n} tools") if tools else "",
         used(report),
         duration(took) if took else "",
     )
-    return " · ".join(p for p in parts if p) or "done"
+    return " · ".join(p for p in parts if p) or say("done")
 
 
 def _total(report: Mapping[str, Any]) -> int:
@@ -129,9 +155,9 @@ def _to_pay(cost: Mapping[str, float], digits: int) -> list[str]:
 def money_in_short(cost: Mapping[str, float]) -> str:
     """``money`` for a narrow place: no API price, no count of tokens."""
     parts = _to_pay(cost, 2)
-    parts += ["subscription"] if cost["covered_tokens"] else []
+    parts += [say("subscription")] if cost["covered_tokens"] else []
     if cost["unpriced_tokens"]:
-        parts.append("unknown" if parts else "price unknown")
+        parts.append(say("unknown") if parts else say("price unknown"))
     return " · ".join(parts)
 
 
@@ -140,13 +166,16 @@ def money(cost: Mapping[str, float], digits: int = 4) -> str:
     parts = _to_pay(cost, digits)
     if cost["covered_tokens"]:
         by_api = cost["covered_usd"]
-        shown = f"${by_api:.{digits}f} if paid by API" if by_api else ""
+        known = f"{by_api:.{digits}f}"
+        shown = say("${by_api} if paid by API", by_api=known) if by_api else ""
         if parts:
-            parts.append(f"subscription: {shown or 'used too, API price unknown'}")
+            shown = shown or say("used too, API price unknown")
+            parts.append(say("subscription: {shown}", shown=shown))
+        elif shown:
+            parts.append(say("part of your subscription ({shown})", shown=shown))
         else:
-            known = f" ({shown})" if shown else ""
-            parts.append(f"part of your subscription{known}")
+            parts.append(say("part of your subscription"))
     if cost["unpriced_tokens"]:
         count = tokens(int(cost["unpriced_tokens"]))
-        parts.append(f"price unknown for {count} tokens")
+        parts.append(say("price unknown for {count} tokens", count=count))
     return " · ".join(parts)

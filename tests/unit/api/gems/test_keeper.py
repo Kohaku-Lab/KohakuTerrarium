@@ -85,6 +85,15 @@ def test_a_gem_over_http_and_after_a_restart(folder):
         _until(lambda: not keeper.may_have_any())
         offer = client.get(f"{GEMS}/options").json()
         assert offer["defaults"]["rhythm"] == "day" and offer["everywhere"] is True
+        assert offer["git"] is False
+        (folder / "notes").mkdir()
+        client.post("/api/projects", json={"path": str(folder / "notes")})
+        assert client.get(f"{GEMS}/options").json()["git"] is False
+        for part in ("objects", "refs"):
+            (folder / "site" / ".git" / part).mkdir(parents=True)
+        (folder / "site" / ".git" / "HEAD").write_text("ref: refs/heads/main")
+        client.post("/api/projects", json={"path": str(folder / "site")})
+        assert client.get(f"{GEMS}/options").json()["git"] is True
         assert client.post(GEMS, json={"name": ""}).status_code == 400
         body = {"name": "Ruby", "creature": str(folder / "jewel")}
         made = client.post(GEMS, json=body).json()

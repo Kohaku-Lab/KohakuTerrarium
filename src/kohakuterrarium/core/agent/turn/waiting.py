@@ -8,6 +8,7 @@ import asyncio
 from typing import Any
 
 from kohakuterrarium.core.agent.tools.runtime_tools import _make_job_label
+from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.event_inbox import EventEnvelope
 from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.pending_input import pending_id_of
@@ -73,6 +74,7 @@ def describe_waiting(env: EventEnvelope) -> dict[str, Any]:
         "editable": kind == "user"
         and bool(pending_id)
         and isinstance(event.content, str),
+        **quoted(ctx),
     }
 
 
@@ -117,6 +119,12 @@ class AgentWaitingMixin:
     def waiting_events(self) -> list[dict[str, Any]]:
         """What is not sent, and the queued events that wait for a turn."""
         return [*map(describe_unsent, self._unsent.values()), *self._queued_events()]
+
+    @property
+    def unrecorded_contents(self) -> list[Any]:
+        """What the events hold that wait or belong to the running turn."""
+        running = getattr(self, "_active_event_run", None) or ()
+        return [env.event.content for env in (*self._event_inbox.envelopes(), *running)]
 
     def _queued_events(self) -> list[dict[str, Any]]:
         """Queued events no turn has taken yet; empty while nothing holds them."""

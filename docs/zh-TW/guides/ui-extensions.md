@@ -34,14 +34,14 @@ tags:
 | `tool-renderer` | 取代聊天裡那個工具的呼叫／結果區塊內容 | `tool` | 一隻生物 |
 | `trigger-renderer` | 取代聊天裡那個觸發器的事件區塊內容 | `trigger` | 一隻生物 |
 | `widget` | 繪製 renderer id 等於這項貢獻 `renderer` 的每個聊天小工具 | 任何 | 小工具打開的地方 |
-| `command` | 指令面板的一項，可附組合鍵 | `package` | 整個主機 |
+| `command` | 搜尋（Ctrl+K）裡的一個指令，可附組合鍵 | `package` | 整個主機 |
 | `overlay` | 浮在整個應用上方的視窗，每一頁都在，瀏覽器與桌面應用都一樣 | `package` | 整個主機 |
 | `status-item` | 工作階段頂端列的一段 | `package` | 整個主機 |
 | `message-renderer` | 取代助理回答裡以它的 `renderer` id 命名、已結束的程式碼圍欄 | 任何 | 畫出回答的地方 |
 | `message-decorator` | 訊息上方或下方的額外顯示，在文字之外 | `package` | 整個主機 |
 | `file-view` | 工作區檔案的唯讀檢視，依檔名樣式選用，和程式碼編輯器並存 | `package` | 整個主機 |
 | `graph-badge` | 圖節點（生物、頻道或群組）上的小元件 | `package` | 整個主機 |
-| `graph-panel` | 圖 dock 裡所選節點詳細資料的一段 | `package` | 整個主機 |
+| `graph-panel` | 圖節點詳細資料的一段 | `package` | 整個主機 |
 | `tray-item` | 桌面應用系統匣選單的一項 | `package` | 整個主機 |
 | `notification-channel` | 有事需要使用者時收到通知的處理函式 | `package` | 整個主機 |
 | `action` | 訊息、輸入框、分頁、側欄項目、檔案、圖節點或連線上的按鈕或選單項 | `package` | 整個主機 |
@@ -284,7 +284,7 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 
 ### 指令與快捷鍵
 
-`command` 貢獻在指令面板（Ctrl+K）加一項，並可附一個應用內的組合鍵：
+`command` 貢獻在搜尋（Ctrl+K）裡加一個指令，並可附一個應用內的組合鍵：
 
 ```yaml
 contributes:
@@ -300,7 +300,7 @@ contributes:
 kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 ```
 
-套件載入之前，面板裡就有這一項；執行指令（或按下快捷鍵）會載入套件，再呼叫處理函式。處理函式失敗時顯示錯誤 toast。在 macOS 上 `Ctrl` 也對應 `Cmd`。應用程式（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或較早的指令已使用的快捷鍵會被忽略，並在 console 警告。這些快捷鍵在應用視窗有焦點時有效；全系統的快捷鍵是桌面外殼的功能。
+套件載入之前就找得到這個指令；執行指令（或按下快捷鍵）會載入套件，再呼叫處理函式。處理函式失敗時顯示錯誤 toast。在 macOS 上 `Ctrl` 也對應 `Cmd`。應用程式（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或較早的指令已使用的快捷鍵會被忽略，並在 console 警告。這些快捷鍵在應用視窗有焦點時有效；全系統的快捷鍵是桌面外殼的功能。
 
 ### Dock 面板
 
@@ -462,7 +462,7 @@ kt.registerFileView("table", {
 
 ### 圖的標記與面板
 
-`graph-badge` 是圖節點上的小元件；`graph-panel` 是圖 dock 裡所選節點詳細資料的一段。兩者都透過 `useGraphNode()` 讀取節點，並寫明適用的節點類型。
+`graph-badge` 是圖節點上的小元件；`graph-panel` 是打開的生物或頻道的**詳細**裡的一段，群組則在它的卡片裡。兩者都透過 `useGraphNode()` 讀取節點，並寫明適用的節點類型。
 
 ```yaml
 - kind: graph-badge
@@ -674,6 +674,8 @@ class PackageUI:
     async def ui_state(self, context):
         return {"bots": await context.node.call("bots")}
 ```
+
+如果 `kohaku.yaml` 的 `framework` 沒有包含正在執行的 KohakuTerrarium 版本，套件的頁面上方會有一行說明，並帶你去更新。頁面照常可用。
 
 - 函式的第一個參數是引擎，其餘是關鍵字參數。參數與回傳值都是 JSON 資料。只能呼叫這個模組自己定義的公開函式；沒有的名字是 `NotFoundError`。
 - 30 秒沒有回答就會拋出錯誤。`kohakuterrarium.errors` 的錯誤會原樣到達（在路由裡 `NotFoundError` 是 404、`InvalidRequestError` 是 400、`ConflictError` 是 409）。

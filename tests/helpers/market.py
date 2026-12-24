@@ -1,0 +1,48 @@
+"""A marketplace of one package, on a loopback port."""
+
+import functools
+import json
+import threading
+from contextlib import contextmanager
+from http.server import SimpleHTTPRequestHandler
+from pathlib import Path
+
+from tests.helpers.git_tree import Tree
+from tests.helpers.local_http import LocalHTTPServer
+
+
+class _Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *_args) -> None:
+        pass
+
+
+@contextmanager
+def market(folder: Path, name: str, files: dict[str, str], description: str = ""):
+    """The address of a marketplace that offers ``@name`` in version 1.0.0."""
+    # ``kt install`` takes an address for git when it ends in ``.git``.
+    package = Tree(folder / f"{name}.git")
+    for path, text in files.items():
+        package.write(path, text)
+    package.commit()
+    package.git("tag", "v1.0.0")
+    site = folder / "market"
+    site.mkdir()
+    entry = {
+        "name": name,
+        "description": description,
+        "repo": package.root.as_uri(),
+        "versions": [{"tag": "v1.0.0"}],
+    }
+    # JSON is YAML too.
+    (site / "registry.yaml").write_text(
+        json.dumps({"packages": [entry]}), encoding="utf-8"
+    )
+    server = LocalHTTPServer(
+        ("127.0.0.1", 0), functools.partial(_Quiet, directory=str(site))
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}/registry.yaml"
+    finally:
+        server.shutdown()
+        server.server_close()

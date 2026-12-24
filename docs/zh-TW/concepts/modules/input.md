@@ -35,8 +35,7 @@ tags:
 
 內建輸入模組：
 
-- **`cli`**：由 `prompt_toolkit` 驅動的行編輯器。支援歷史紀錄、
-  slash commands、多行輸入與貼上。
+- **`cli`**：從標準輸入一行一行讀取；以 `/` 開頭的是 slash command。
 - **`cli_nonblocking`**：和 `cli` 表面相近，但會在每次按鍵之間把控制權還給
   event loop，讓 trigger 在輸入過程中也能觸發。
 - **`tui`**：當生物在 Textual 下執行時，TUI composer 就是輸入來源。

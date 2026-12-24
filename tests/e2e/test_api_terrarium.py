@@ -728,6 +728,15 @@ class TestApiTerrariumJourney:
                 _stream_turn(chat_ws, "keep Carol's history", target="carol")
                 == _REPLY_TWO
             )
+            # A channel made while the chat is open: its first message arrives there.
+            topology = f"/api/sessions/topology/{session_id}/channels"
+            assert client.post(topology, json={"name": "late"}).status_code == 200
+            resp = client.post(
+                f"{topology}/late/send", json={"content": "hello", "sender": "human"}
+            )
+            assert resp.status_code == 200
+            late = _drain_until(chat_ws, lambda f: f.get("channel") == "late")
+            assert (late["type"], late["content"]) == ("channel_message", "hello")
 
         with SessionReader(tmp_path / "sessions" / f"{session_id}.kohakutr") as reader:
             carol_events = reader.events("carol")
@@ -875,8 +884,10 @@ class TestApiTerrariumJourney:
         #    so stopping it clears the whole active list.
         resp = client.delete(f"/api/sessions/active/{survivor}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert not resp.json()["waiting"]
         assert client.get("/api/sessions/active").json() == []
+        # Neither it nor the session that became part of it comes back by itself.
+        assert client.get("/api/sessions/restore-state").json()["rows"] == []
 
         # 10. Saved-session lifecycle for a recipe terrarium — the flow
         #     a user runs daily: spawn → stop → it shows in the saved
@@ -893,6 +904,17 @@ class TestApiTerrariumJourney:
         replay_id = resp.json()["terrarium_id"]
         # One graph store file appeared for the new session.
         assert (session_dir / f"{replay_id}.kohakutr").exists()
+        # Channels made while it runs: one is written to and gets a new name, one is
+        # written to and removed, and one is never used.
+        channels = f"/api/sessions/topology/{replay_id}/channels"
+        for name in ("draft", "gone", "quiet"):
+            assert client.post(channels, json={"name": name}).status_code == 200
+        for name in ("draft", "gone"):
+            sent = {"content": f"about {name}", "sender": "human"}
+            assert client.post(f"{channels}/{name}/send", json=sent).status_code == 200
+        renamed = client.post(f"{channels}/draft/rename", json={"name": "plan"})
+        assert renamed.status_code == 200
+        assert client.delete(f"{channels}/gone").status_code == 200
         resp = client.delete(f"/api/sessions/active/{replay_id}")
         assert resp.status_code == 200
 
@@ -901,6 +923,17 @@ class TestApiTerrariumJourney:
         saved_by_name = {s["name"]: s for s in resp.json()["sessions"]}
         assert replay_id in saved_by_name
         assert saved_by_name[replay_id]["config_type"] == "terrarium"
+        saved = client.get(f"/api/sessions/{replay_id}/history").json()
+        assert saved["targets"][:2] == ["alice", "bob"]
+        assert sorted(saved["targets"][2:]) == [
+            "ch:gone",
+            "ch:plan",
+            "ch:quiet",
+            "ch:relay",
+        ]
+        for name, said in (("plan", "about draft"), ("gone", "about gone")):
+            page = client.get(f"/api/sessions/{replay_id}/history/ch:{name}").json()
+            assert [one["content"] for one in page["messages"]] == [said]
 
         files_before = sorted(f.name for f in session_dir.glob("*.kohakutr"))
         resp = client.post(f"/api/sessions/{replay_id}/resume")
@@ -913,6 +946,28 @@ class TestApiTerrariumJourney:
         # The resume reused the SAVED store — the session dir carries
         # exactly the same file set as before the resume.
         assert sorted(f.name for f in session_dir.glob("*.kohakutr")) == files_before
+
+        # Removing its creatures one by one ends the session like stopping it does.
+        members = client.get(f"/api/sessions/active/{live_id}/creatures").json()
+        last = members[-1]["name"]
+        for member in members:
+            url = f"/api/sessions/active/{live_id}/creatures/{member['creature_id']}"
+            assert client.delete(url).status_code == 200
+        saved = client.get("/api/sessions", params={"refresh": "true"}).json()
+        row = next(s for s in saved["sessions"] if s["name"] == replay_id)
+        assert (row["status"], row["stop_reason"]) == ("paused", "user")
+        assert "running" not in client.get("/api/sessions/stats").json()["by_status"]
+        opened = client.get("/api/sessions/open").json()
+        assert {o["status"] for o in opened} == {"paused"}
+        assert client.get("/api/sessions/active").json() == []
+        # No session is brought back at the next start of the server.
+        assert client.get("/api/sessions/restore-state").json()["rows"] == []
+        # It opens again, and the creature that was in it to the end runs.
+        resp = client.post(f"/api/sessions/{replay_id}/resume")
+        assert resp.status_code == 200, resp.text
+        live_id = resp.json()["instance_id"]
+        members = client.get(f"/api/sessions/active/{live_id}/creatures").json()
+        assert {m["name"]: m["running"] for m in members}[last] is True
 
         resp = client.delete(f"/api/sessions/active/{live_id}")
         assert resp.status_code == 200

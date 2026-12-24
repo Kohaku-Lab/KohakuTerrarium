@@ -20,6 +20,8 @@ from kohakuterrarium.utils.logging import (
     get_logger,
     set_level,
 )
+from kohakuterrarium.utils.process_name import set_process_name
+from kohakuterrarium.utils.switches import LOG_STDERR
 
 logger = get_logger(__name__)
 
@@ -27,12 +29,16 @@ logger = get_logger(__name__)
 CLOSE_SECONDS = 30.0
 
 
-def _take_order() -> tuple[NodeOrder, int]:
+def _take_order() -> tuple[NodeOrder, int] | None:
     """The order, and the pipe whose end tells that the host is gone.
 
-    Programs that creatures start get an empty stdin instead of the pipe.
+    None when the host ended without an order. Programs that creatures start get an
+    empty stdin instead of the pipe.
     """
-    order = NodeOrder.from_line(sys.stdin.buffer.readline())
+    line = sys.stdin.buffer.readline()
+    if not line:
+        return None
+    order = NodeOrder.from_line(line)
     pipe = os.dup(0)
     empty = os.open(os.devnull, os.O_RDONLY)
     os.dup2(empty, 0)
@@ -64,8 +70,6 @@ async def _run(order: NodeOrder, pipe: int) -> None:
             pass
 
     signal.signal(signal.SIGTERM, end)
-    # Ctrl+C reaches every process of a terminal, and the host decides what it means.
-    signal.signal(signal.SIGINT, lambda *_: None)
     threading.Thread(target=_watch_host, args=(pipe, end), daemon=True).start()
     await run_node(order, ends)
 
@@ -73,13 +77,18 @@ async def _run(order: NodeOrder, pipe: int) -> None:
 def main() -> int:
     # It would send programs that creatures start to the environment of this one.
     os.environ.pop(VENV_LAUNCHER, None)
-    order, pipe = _take_order()
+    # Ctrl+C reaches every process of a terminal, and the host decides what it means.
+    signal.signal(signal.SIGINT, lambda *_: None)
+    if (taken := _take_order()) is None:
+        return 0
+    order, pipe = taken
     run_state.BOOT_ID = order.boot_id
     run_state.SERVER_KEY = order.server_key
+    set_process_name(order.process_name)
     configure_utf8_stdio(log=True)
     enable_file_logging(order.log_name)
     set_level(order.log_level)
-    if os.environ.get("KT_LOG_STDERR"):
+    if LOG_STDERR.read(False):
         enable_stderr_logging(order.log_level)
     raise_fd_limit(log=True)
     tune_server_interpreter()

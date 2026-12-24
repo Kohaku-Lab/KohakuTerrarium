@@ -1,7 +1,8 @@
 <template>
   <div :draggable="!editingName" class="group flex items-center gap-2 px-3 py-1.5 hover:bg-warm-300/50 dark:hover:bg-warm-700/50 cursor-pointer" :class="{ 'opacity-70': resuming }" @click="onRowClick" @contextmenu.prevent="openMenu(contextMenuAnchor($event))">
     <!-- Status dot -->
-    <span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
+    <LookPair v-if="faces.length" :creatures="faces" class="[--look-under:var(--kt-shell-rail)] dark:[--look-under:#272421]"><span class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" /></LookPair>
+    <span v-else class="w-2 h-2 rounded-full shrink-0" :class="statusDot" :data-test="instance.is_live ? 'project-session-running' : undefined" />
 
     <div class="flex-1 min-w-0">
       <button type="button" class="block w-full min-w-0 text-left disabled:cursor-wait" :title="label || instance.config_name" :disabled="resuming" @click.stop="onRowClick">
@@ -11,7 +12,7 @@
           <span class="truncate">{{ t(statusKey) }}</span>
           <span v-if="elapsed" class="shrink-0 tabular-nums" data-test="rail-turn-elapsed">{{ elapsed }}</span>
         </span>
-        <span v-if="away" class="block truncate text-[10px] text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ t("lab.history.status.away") }}</span>
+        <span v-if="away" class="block truncate text-[10px] text-warm-500" :title="awaySentence(away)" data-test="rail-away">{{ sessionLine(useClusterStore().stoppingOf(instance.saved_name)) }}</span>
       </button>
       <WaitingLine :asks="asks" :name="shownName" class="w-full text-[10px]" @pick="waiting.show" />
     </div>
@@ -36,8 +37,11 @@ import { computed, ref } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
+import { useWaitingToast } from "@/features/cluster/away/useWaitingToast"
 import InlineName from "@/design/InlineName.vue"
 import RailContextMenu from "@/features/shell/rail/RailContextMenu.vue"
+import LookPair from "@/features/looks/figure/LookPair.vue"
+import { looksShown } from "@/features/looks/store/shown"
 import WaitingLine from "@/features/shell/waiting/WaitingLine.vue"
 import { railMenuItems } from "@/features/shell/rail/railMenu"
 import { popOutInstance } from "@/features/shell/popout/useDesktopPopout"
@@ -62,7 +66,7 @@ const menuPosition = ref(null)
 const editingName = ref(false)
 const sessionTitle = useSessionTitle({ savedName: () => props.instance.saved_name })
 
-const { awaySentence } = useMachineTexts()
+const { awaySentence, sessionLine } = useMachineTexts()
 const away = computed(() => (props.instance.is_live ? null : useClusterStore().awayOf(props.instance.saved_name)))
 const runtimeTarget = computed(() => (props.instance.is_live ? props.instance.runtime_id : away.value ? props.instance.saved_name : null))
 const surfaces = computed(() => (runtimeTarget.value ? tabs.surfaceTabsForTarget(runtimeTarget.value) : {}))
@@ -74,6 +78,7 @@ const { state: turnState, elapsed } = useRailTurn(() => props.instance)
 const shownName = computed(() => sessionTitle.label.value || props.label || props.instance.config_name || "")
 const waiting = useWaiting()
 const asks = computed(() => (runtimeTarget.value ? asksOf(waiting.items.value, runtimeTarget.value) : []))
+const faces = computed(() => (looksShown.value ? (props.instance.creatures || []).filter((one) => one.look) : []))
 const statusDot = computed(() => {
   if (!props.instance.is_live) return "bg-warm-400"
   return (
@@ -169,6 +174,8 @@ function onDetach() {
   menuPosition.value = null
 }
 
+const sayWhatWaits = useWaitingToast()
+
 async function endConversation() {
   const instance = props.instance
   const initialTarget = runtimeTarget.value
@@ -185,7 +192,8 @@ async function endConversation() {
 
   const target = runtimeTarget.value || initialTarget
   try {
-    await conversations.endConversation(instance)
+    const ended = await conversations.endConversation(instance)
+    sayWhatWaits(ended?.waiting, "machine.endedLater")
     if (target) tabs.detach(target)
   } catch (error) {
     console.error(t("shell.rail.endError"), error)

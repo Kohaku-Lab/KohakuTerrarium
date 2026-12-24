@@ -11,20 +11,38 @@ KohakuVault's WAL and busy retries. Entry updates are last-writer-wins.
 
 from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from threading import RLock
+from threading import Event, RLock
 from typing import Any
 
 from kohakuvault import KVault, TextVault
 
-from kohakuterrarium.session import run_state
+from kohakuterrarium.session.files import (
+    lasting_path,
+    name_with_version,
+    version_in_name,
+)
+from kohakuterrarium.session.machines import MIRROR_FOLDER
 from kohakuterrarium.session.vault.handles import dispose
-from kohakuterrarium.session.vault.io import read_prefix, read_values, scan_keys
+from kohakuterrarium.session.vault.io import read_prefix, scan_keys
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
+from kohakuterrarium.session.search.query import typing_expressions
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
 )
+from kohakuterrarium.studio.persistence.session_index.folding import (
+    PLACES,
+    SCORE,
+    fold,
+    fold_words,
+    merged_under,
+    nodes_of,
+    places_of,
+    with_stop_reasons,
+)
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -37,6 +55,16 @@ def _iter_kv_keys(kv: KVault) -> Iterator[str]:
     """Every key of ``kv`` as a filename string."""
     for k in scan_keys(kv):
         yield k.decode("utf-8") if isinstance(k, (bytes, bytearray)) else str(k)
+
+
+@dataclass(frozen=True, slots=True)
+class IndexReading:
+    """How far the first look at the session files of this process has come."""
+
+    done: int
+    total: int
+    # The files are read because this KT keeps another index than the one before.
+    after_update: bool
 
 
 class SessionIndexPage:
@@ -100,6 +128,9 @@ class SessionIndex:
         self._close_lock = RLock()
         self._reconcile_lock = RLock()
         self._startup_reconciled = False
+        # Set while that first look reads files.
+        self.reading: IndexReading | None = None
+        self._ending = Event()
         self._revision = 0
         self._entry_revisions: dict[str, int] = {}
         self._clear_revision = 0
@@ -109,8 +140,10 @@ class SessionIndex:
         # FTS column definitions are fixed at table creation. Purging stale
         # schemas before opening prevents TextVault from reusing an incompatible
         # table that would fail on the next upsert.
-        self._purge_if_stale_schema(sidecar_path)
-        self._entries = KVault(self._path, table="entries")
+        self._hold = FileHold(sidecar_path)
+        self.replaces_older = self._purge_if_stale_schema(sidecar_path)
+        shrink_pages(sidecar_path)
+        self._entries = KVault(self._path, table="entries", page_size=PAGE_SIZE)
         self._entries.enable_auto_pack()
         self._search = TextVault(
             self._path,
@@ -118,12 +151,13 @@ class SessionIndex:
             columns=list(SEARCH_COLUMNS),
         )
         self._search.enable_auto_pack()
-        self._meta = KVault(self._path, table="meta")
+        self._meta = KVault(self._path, table="meta", page_size=PAGE_SIZE)
         self._meta.enable_auto_pack()
-        self._pearls = KVault(self._path, table="pearls")
+        self._pearls = KVault(self._path, table="pearls", page_size=PAGE_SIZE)
         self._pearls.enable_auto_pack()
         self._closed = False
         self._stamp_schema()
+        self._hold.take()
 
     def _stamp_schema(self) -> None:
         """Persist schema telemetry and the authoritative FTS column order.
@@ -137,15 +171,17 @@ class SessionIndex:
             self._meta.put("search_columns", list(SEARCH_COLUMNS))
 
     @staticmethod
-    def _purge_if_stale_schema(sidecar_path: Path) -> None:
+    def _purge_if_stale_schema(sidecar_path: Path) -> bool:
         """Delete sidecars whose stored FTS column order is not current.
+
+        ``True`` when the one before was of another version.
 
         A meta-only probe avoids opening the search table. Missing, unreadable,
         reordered, or changed columns, and any schema-version mismatch,
         invalidate the database and its WAL/SHM companions.
         """
         if not sidecar_path.exists():
-            return
+            return False
         stored: Any = None
         stored_version: Any = None
         meta = None
@@ -175,7 +211,7 @@ class SessionIndex:
             and isinstance(stored, list)
             and stored == list(SEARCH_COLUMNS)
         ):
-            return
+            return False
         logger.info(
             "Session index schema drift; purging sidecar",
             stored_version=stored_version,
@@ -194,6 +230,7 @@ class SessionIndex:
                     path=str(target),
                     error=str(exc),
                 )
+        return stored_version not in (None, SCHEMA_VERSION)
 
     def submit_update(self, entry: SessionIndexEntry) -> Future:
         """Queue a captured entry on the index's single shared writer.
@@ -213,8 +250,10 @@ class SessionIndex:
     def upsert(self, entry: SessionIndexEntry) -> None:
         """Insert or update an entry and its FTS row by filename.
 
-        Existing search row IDs are reused to keep the index compact. A missing
-        or externally removed search row is recreated transparently.
+        Existing search row IDs are reused to keep the index compact, and a row
+        with the same text is left alone. A missing or externally removed
+        search row is recreated transparently. The first entry of a converted
+        session takes the place of the one of its older file.
         """
         with self._write_lock:
             cols = entry.to_search_columns()
@@ -223,7 +262,8 @@ class SessionIndex:
             rowid = int((existing or {}).get("_search_rowid", 0))
             if rowid:
                 try:
-                    self._search.update(id=rowid, texts=cols, value=entry.filename)
+                    if self._search.get_by_id(rowid)[0] != cols:
+                        self._search.update(rowid, cols, entry.filename)
                     entry._search_rowid = rowid
                 except Exception as exc:  # noqa: BLE001
                     logger.warning(
@@ -240,6 +280,16 @@ class SessionIndex:
                     self._search.insert(cols, value=entry.filename)
                 )
             self._entries.put(entry.filename, asdict(entry))
+            if existing is None:
+                self._drop_older(entry.filename)
+
+    def _drop_older(self, filename: str) -> None:
+        """Remove the rows of the session of ``filename`` in older formats."""
+        version = version_in_name(Path(filename))
+        older = [name_with_version(filename, one) for one in range(1, version)]
+        for other in [lasting_path(filename), *older] if version else []:
+            if self.fingerprint(other) is not None:
+                self.delete(other)
 
     def _scan_revision(self) -> int:
         """Return the process-local mutation watermark for a directory scan."""
@@ -346,6 +396,14 @@ class SessionIndex:
         for entry in self._entry_rows():
             yield _strip_internal(entry)
 
+    def as_one(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """``rows`` of :meth:`iter_entries` with those of one team as one row."""
+        kept = {str(row.get("filename") or "") for row in rows}
+        entries = [
+            one for one in self._entry_rows() if str(one.get("filename") or "") in kept
+        ]
+        return [_strip_internal(row) for row in fold(entries, entries)]
+
     def names(self) -> set[str]:
         """The names sessions of this folder are opened by."""
         return {str(entry.get("name") or "") for entry in self._entry_rows()}
@@ -358,12 +416,22 @@ class SessionIndex:
         """The session folder it lists, as the one part of a list of folders."""
         return (Path(self._path).parent,)
 
+    def path_of(self, filename: str) -> Path:
+        """Where a listed file lies: in the folder, or with those of other machines."""
+        folder = Path(self._path).parent
+        here, mirrored = folder / filename, folder / MIRROR_FOLDER / filename
+        return mirrored if mirrored.is_file() and not here.is_file() else here
+
     def location_counts(self) -> dict[tuple[str, str], tuple[int, str]]:
-        """Session count and latest ``last_active`` per ``(node_id, pwd)``.
+        """Listed sessions and latest ``last_active`` per ``(node_id, pwd)``.
 
         One pass over the entry table; project grouping folds these pairs.
         """
-        return count_locations(self._entry_rows())
+        return count_locations(self.matching())
+
+    def merged_under(self, name: str) -> list[dict[str, Any]]:
+        """The sessions that were merged into ``name`` and are listed as that one."""
+        return [_strip_internal(row) for row in merged_under(name, self._entry_rows())]
 
     def matching(
         self,
@@ -374,17 +442,52 @@ class SessionIndex:
         node_id: str | None = None,
         locations: set[tuple[str, str]] | None = None,
         reach: int = 20,
+        every_file: bool = False,
     ) -> list[dict[str, Any]]:
-        """Every stored row a query selects, for :func:`page_of`.
+        """Every row a query selects, for :func:`page_of`.
 
-        ``reach`` is the last row the caller shows; a search reads enough hits for it.
+        A session that was merged into another one is found as that one, and a team on
+        several machines as one row, by the words of any of them, unless
+        ``every_file``. ``reach`` is the last row the caller shows; a search reads
+        enough hits for it.
         """
         q = (search or "").strip()
-        rows = self._search_rows(q, reach) if q else self._entry_rows()
+        rows = every = list(self._entry_rows())
+        if q and every_file:
+            rows = self._hits(" AND ".join(typing_expressions(q)), every, reach)
+        elif q:
+            words = typing_expressions(q)
+            rows = fold_words([self._hits(w, every, reach) for w in words], every)
+        elif not every_file:
+            rows = fold(every, every)
         return [
             row
             for row in rows
             if row and self._passes(row, status, config_type, node_id, locations)
+        ]
+
+    def _hits(
+        self, expression: str, every: list[dict[str, Any]], reach: int
+    ) -> list[dict[str, Any]]:
+        """The rows of ``every`` a full-text search finds, best first, with a score."""
+        if not expression:
+            return []
+        # Over-fetch before facet filtering. The requested page size prevents
+        # full-index programmatic searches from truncating at the HTTP-oriented
+        # baseline of 2,000 hits.
+        hits = [
+            (value, score)
+            for _rowid, score, value in self._search.search(
+                expression, k=max(2_000, reach * 5, len(every)), escape=False
+            )
+            if isinstance(value, str) and value
+        ]
+        # Orphaned FTS rows are absent here; reconciliation owns their cleanup.
+        found = {str(row.get("filename") or ""): row for row in every}
+        return [
+            {**found[name], SCORE: float(score)}
+            for name, score in hits
+            if name in found
         ]
 
     def list(
@@ -432,30 +535,9 @@ class SessionIndex:
             return False
         if config_type is not None and e.get("config_type") != config_type:
             return False
-        if node_id is not None and e.get("node_id") != node_id:
+        if node_id is not None and node_id not in nodes_of(e):
             return False
-        if locations is not None:
-            where = (str(e.get("node_id") or ""), str(e.get("pwd") or ""))
-            return where in locations
-        return True
-
-    def _search_rows(self, q: str, reach: int) -> Iterator[dict[str, Any]]:
-        """Stored rows of the full-text hits, most relevant first, with their score."""
-        # Over-fetch before facet filtering. The requested page size prevents
-        # full-index programmatic searches from truncating at the HTTP-oriented
-        # baseline of 2,000 hits.
-        hits = [
-            (value, score)
-            for _rowid, score, value in self._search.search(q, k=max(2_000, reach * 5))
-            if isinstance(value, str) and value
-        ]
-        # Orphaned FTS rows are absent here; reconciliation owns their cleanup.
-        found = dict(
-            read_values(self._entries, [f for f, _ in hits], what="index entry")
-        )
-        for fname, score in hits:
-            if entry := found.get(fname):
-                yield {**entry, "_fts_score": float(score)}
+        return locations is None or not locations.isdisjoint(places_of(e))
 
     def meta_get(self, key: str, default: Any = None) -> Any:
         return self._meta.get(key, default)
@@ -478,7 +560,9 @@ class SessionIndex:
 
         Explicitly deleting native wrappers forces refcount-driven cleanup,
         which prevents lingering Windows handles from blocking later opens.
+        A look at the session files that still runs ends early.
         """
+        self._ending.set()
         with self._close_lock, self._reconcile_lock:
             with self._writer_lock:
                 if self._closed:
@@ -494,11 +578,13 @@ class SessionIndex:
 
     def _close_tables(self) -> None:
         """Dispose native handles after the shared writer has drained."""
+        self._hold.release()
         for table in (self._entries, self._search, self._meta, self._pearls):
             try:
                 dispose(table)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("close table failed", error=str(exc), exc_info=True)
+        self._hold.close()
 
     @property
     def path(self) -> str:
@@ -508,12 +594,15 @@ class SessionIndex:
 def count_locations(
     rows: Iterable[dict[str, Any]],
 ) -> dict[tuple[str, str], tuple[int, str]]:
-    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``."""
+    """Number of rows and latest ``last_active`` per ``(node_id, pwd)``.
+
+    A row counts once in every place it stands for.
+    """
     out: dict[tuple[str, str], tuple[int, str]] = {}
     for row in rows:
-        key = (str(row.get("node_id") or ""), str(row.get("pwd") or ""))
-        count, latest = out.get(key, (0, ""))
-        out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
+        for key in dict.fromkeys(places_of(row)):
+            count, latest = out.get(key, (0, ""))
+            out[key] = (count + 1, max(latest, str(row.get("last_active") or "")))
     return out
 
 
@@ -527,7 +616,7 @@ def page_of(
     """
     sort = sort if sort in _VALID_SORT_KEYS else "last_active"
     if sort == "relevance":
-        rows = sorted(rows, key=lambda e: -e.get("_fts_score", 0.0))
+        rows = sorted(rows, key=lambda e: -e.get(SCORE, 0.0))
         if order == "asc":
             rows.reverse()
     else:
@@ -540,6 +629,7 @@ def _strip_internal(e: dict[str, Any]) -> dict[str, Any]:
     """A stored row as a public listing row, with ``stop_reason`` judged now."""
     e = dict(e)
     e.pop("_search_rowid", None)
-    e.pop("_fts_score", None)
-    e["stop_reason"] = run_state.saved_stop_reason(e)
-    return e
+    e.pop(SCORE, None)
+    e.pop(PLACES, None)
+    e.pop("team", None)
+    return with_stop_reasons(e)

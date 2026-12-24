@@ -1,12 +1,21 @@
 """How much the artifacts of a session are, and whether other sessions may show them."""
 
 import os
+import shutil
+from collections.abc import Iterable, Iterator
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.session.files import session_key
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
-from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    artifacts_folder,
+    is_incoming,
+    was_deleted,
+)
 from kohakuterrarium.studio.persistence.viewer.paths import (
     all_session_files,
     normalize_session_stem,
@@ -25,7 +34,7 @@ _KEYS = (
 )
 
 
-class _Relations:
+class Relations:
     """The names of one saved session, and those of the sessions it records."""
 
     def __init__(self, path: Path) -> None:
@@ -67,7 +76,7 @@ def shown_elsewhere(targets: list[Path]) -> bool:
     Forks, merged, split and team sessions may name files of each other. The
     answer is also True when that cannot be told.
     """
-    if not any(_has_files(artifacts_folder(path)) for path in targets):
+    if not any(has_files(artifacts_folder(path)) for path in targets):
         return False
     return is_shared(targets)
 
@@ -84,30 +93,81 @@ def is_shared(targets: list[Path]) -> bool:
         return True
 
 
-def count_files(folder: Path) -> tuple[int, int]:
-    """How many files of a session its artifact folder holds, and their size.
+def count_files(paths: Iterable[Path]) -> tuple[int, int]:
+    """How many artifacts sessions have, and what they take on the disk.
 
-    The records KT keeps of the pages are not counted.
+    One that a session has beside its older file as well is one artifact.
     """
-    count = size = 0
-    for root, _folders, files in os.walk(folder):
-        if Path(root) == folder / "apps" / "widgets":
-            continue
-        for name in files:
+    found: set[tuple[str, str]] = set()
+    size = 0
+    for path in {*paths}:
+        folder = artifacts_folder(path)
+        for file in session_files_in(folder):
             try:
-                size += os.path.getsize(os.path.join(root, name))
+                size += file.stat().st_size
             except OSError:
                 continue
-            count += 1
-    return count, size
+            found.add((session_key(path), file.relative_to(folder).as_posix()))
+    return len(found), size
 
 
-def _has_files(folder: Path) -> bool:
-    return any(files for _root, _folders, files in os.walk(folder))
+def session_files_in(folder: Path) -> Iterator[Path]:
+    """The files of a session in its artifact folder.
+
+    The records KT keeps of the pages, marks of deleted files, and what is still on
+    its way in are left out.
+    """
+    for root, _folders, files in os.walk(folder):
+        place = Path(root).relative_to(folder).as_posix()
+        if place == "apps/widgets" or is_incoming(place):
+            continue
+        for name in files:
+            if not name.endswith(DELETED_SUFFIX):
+                yield Path(root) / name
+
+
+def files_gone_on(older: Path, newer: Path) -> list[Path]:
+    """The files of the folder ``older`` that a session has in ``newer`` since its upgrade.
+
+    One the user deleted there counts too.
+    """
+    names = (
+        (path, path.relative_to(older).as_posix()) for path in session_files_in(older)
+    )
+    return [
+        path
+        for path, name in names
+        if (newer / name).is_file() or was_deleted(newer, name)
+    ]
+
+
+def remove_gone_on(older: Path, files: Iterable[Path]) -> None:
+    """Delete ``files`` of the folder ``older``, and the folder when it has no other."""
+    for path in files:
+        path.unlink(missing_ok=True)
+    if older.is_dir() and not any(session_files_in(older)):
+        shutil.rmtree(older)
+
+
+def has_files(folder: Path) -> bool:
+    """Whether an artifact folder holds more than what is still on its way in."""
+    return any(
+        files and not is_incoming(Path(root).relative_to(folder).as_posix())
+        for root, _folders, files in os.walk(folder)
+    )
+
+
+def remove_incoming(folder: Path) -> None:
+    """Remove from an artifact folder what is still on its way in."""
+    for item in list(folder.iterdir()) if folder.is_dir() else ():
+        if is_incoming(item.name):
+            shutil.rmtree(item, ignore_errors=True)
+    with suppress(OSError):  # It holds something else, or is not there.
+        folder.rmdir()
 
 
 def _is_related(targets: list[Path]) -> bool:
-    own = [_Relations(path) for path in targets]
+    own = [Relations(path) for path in targets]
     names = set().union(*(one.names for one in own))
     related = set().union(*(one.related for one in own)) - names
     gone = {path.resolve() for path in targets}
@@ -120,7 +180,7 @@ def _is_related(targets: list[Path]) -> bool:
     folders = {path.parent for path in targets}
     roots = {one.parent if one.name == "mirror" else one for one in folders}
     found = {path for root in roots for path in all_session_files(root)}
-    others = [_Relations(path) for path in found if path.resolve() not in gone]
+    others = [Relations(path) for path in found if path.resolve() not in gone]
     if any(one.names & (names | related) or one.related & names for one in others):
         return True
     # A session between this one and another may have been deleted before.
@@ -130,4 +190,14 @@ def _is_related(targets: list[Path]) -> bool:
     )
 
 
-__all__ = ["count_files", "is_shared", "shown_elsewhere"]
+__all__ = [
+    "Relations",
+    "count_files",
+    "files_gone_on",
+    "has_files",
+    "is_shared",
+    "remove_gone_on",
+    "remove_incoming",
+    "session_files_in",
+    "shown_elsewhere",
+]

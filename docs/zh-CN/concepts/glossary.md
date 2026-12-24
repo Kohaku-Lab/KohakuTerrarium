@@ -64,7 +64,7 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Environment / 环境
 
-整个生态瓶**共享** 的状态：共享频道 registry 加上选用的共享 context dict。生物预设私有、共享需明确 opt-in：它们只看得到自己明确 listen 的共享频道。完整说明：[会话与环境](modules/session-and-environment.md)。
+整个生态瓶**共享** 的状态：共享频道 registry 加上选用的共享 context dict。生物默认私有、共享需明确 opt-in：它们只看得到自己明确 listen 的共享频道。完整说明：[会话与环境](modules/session-and-environment.md)。
 
 ## Memory / 记忆
 
@@ -80,13 +80,13 @@ LLM 可以带参数调用的具名能力。shell 指令、文件编辑、网页�
 
 ## Skill mode / Skill 模式
 
-配置旋钮 (`tool_doc_mode: standard | static`)，决定 system prompt 要不要一开始就放上完整的工具说明 (`static`，比较大) 或只放名字加一行描述、等 Agent 需要时用 `info` 框架指令扩展 (`dynamic`，比较小)。纯粹的取舍；其他行为没变。完整说明：[提示词组合](impl-notes/prompt-aggregation.md)。
+配置旋钮 (`tool_doc_mode: brief | standard | full`)，决定 system prompt 要不要一开始就放上完整的工具说明 (`full`，比较大)，或只放名字加一行描述，附上 (`standard`) 或不附 (`brief`) 简短指引，等 Agent 需要时用 `info` 查看。纯粹的取舍；其他行为没变。完整说明：[提示词组合](impl-notes/prompt-aggregation.md)。
 
 ## Framework commands / 框架指令
 
 LLM 在一个回合中可以发出的行内指示，用来和框架沟通而不发动一次完整的工具 round-trip。它们和工具调用 **用同一套语法家族**：生物配置的 `tool_format` (bracket / XML / native) 是哪一种，它们就长什么样。「指令」这个词指的是 **意图** (和框架对话，而不是执行工具)，不是说它有另一套语法。
 
-预设 bracket 格式里：
+`tool_format: bracket` 时如下（`native` 的生物用的是 `info` 与 `skill` 工具）：
 
 - `[/info]工具或子代理名[info/]`：按需加载某个工具或子代理的完整文件。
 - `[/read_job]job_id[read_job/]`：读取执行中或已完成的背景 job 输出 (body 支持 `--lines N` 与 `--offset M` 旗标)。
@@ -122,9 +122,8 @@ dashboard 是它众多 adapter 之一。完整说明：[Studio](studio.md)。
 把一个全新的 [Terrarium](#terrarium--生态瓶) 引擎填入特定多生物
 设定的 YAML 配置档。引擎本身永远存在；配方只是「加入这些生物、
 宣告这些频道、接好这些边、可选地把一只提升为 [root](#root--root-关键字)」
-的指令序列。配方在 resume 时是真理来源：当一份保存的多生物 session
-被开起来时，引擎会从 session metadata 里记的 recipe 路径重建拓扑，而
-**不是**用一份冻结的图快照。
+的指令序列。已保存的会话有自己的图与配置：恢复时不会重新读取
+配方，所以配方的修改只影响新的会话。
 
 ## Graph / 图
 

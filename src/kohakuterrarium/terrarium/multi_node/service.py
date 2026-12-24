@@ -22,7 +22,7 @@ node owns the creature (chat) or fan out across all nodes
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Collection
+from collections.abc import AsyncIterator, Callable, Collection
 from functools import partial
 from typing import Any
 
@@ -68,8 +68,14 @@ from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.claims import IdClaim
 from kohakuterrarium.terrarium.multi_node.group.host import GroupHost
 from kohakuterrarium.terrarium.multi_node.group.settle import change_one_machine
+from kohakuterrarium.terrarium.multi_node.joining import wire_from_elsewhere
 from kohakuterrarium.terrarium.multi_node.names import NodeNames
-from kohakuterrarium.terrarium.multi_node.record import HOST_NODE, HostRecord
+from kohakuterrarium.terrarium.multi_node.record import (
+    HOST_NODE,
+    HostRecord,
+    TeamKeeper,
+    teams_changed,
+)
 from kohakuterrarium.terrarium.multi_node.runtime_options import (
     MultiNodeRuntimeOptionsMixin,
 )
@@ -167,6 +173,8 @@ class MultiNodeTerrariumService(
         self._demux = StreamDemux(host)
         # Writes the copies of the workers' sessions, when somebody keeps them.
         self.mirror: SessionMirrorWriter | None = None
+        # Set where the sessions are saved.
+        self.saved_teams: TeamKeeper | None = None
         # Per worker, why it did not answer the last creature list.
         self._unanswered: dict[str, str] = {}
         # (worker, id) of what a worker names although another one runs it.
@@ -176,6 +184,8 @@ class MultiNodeTerrariumService(
         self._retiring: dict[tuple[str, str], asyncio.Task] = {}
         # Every node by name, this computer among them.
         self._remotes: dict[str, TerrariumService] = {}
+        # Called with the name of a worker that joined.
+        self.on_remote: list[Callable[[str], None]] = []
         if self.local is not None:
             self._remotes[HOST_NODE] = self.local
         self.messages = MessagesToWorkers(host, self._remotes, self._home_for)
@@ -269,6 +279,8 @@ class MultiNodeTerrariumService(
         remote = RemoteTerrariumService(self._host, node_id, demux=self._demux)
         self._remotes[node_id] = remote
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
+        for tell in tuple(self.on_remote):
+            tell(node_id)
         for creature in self.local.engine.list_creatures() if self.local else ():
             # Its spawn tool names machines from the first worker on.
             sync_group_tools(creature)
@@ -299,6 +311,7 @@ class MultiNodeTerrariumService(
         self.group.kin.forget(node_id)
         self._drive_routes.purge_node(node_id)
         self._membership_epoch = getattr(self, "_membership_epoch", 0) + 1
+        teams_changed(self)
 
     def connected_nodes(self) -> tuple[str, ...]:
         """The connected workers; this computer is not among them."""
@@ -331,7 +344,9 @@ class MultiNodeTerrariumService(
 
         Thin delegator to :func:`multi_node_routing.list_creatures_fanout`.
         """
-        return await list_creatures_fanout(self, nodes)
+        listed = await list_creatures_fanout(self, nodes)
+        teams_changed(self)
+        return listed
 
     async def list_graphs(self) -> tuple[GraphTopology, ...]:
         results: list[GraphTopology] = []
@@ -404,14 +419,17 @@ class MultiNodeTerrariumService(
         on_node: str = HOST_NODE,
         name: str | None = None,
         enroll: bool = False,
+        defaults: dict[str, Any] | None = None,
     ) -> CreatureInfo:
         """Spawn a creature, routed to ``on_node``.
 
         ``on_node`` is this computer or one of :meth:`connected_nodes`.
         ``name`` is the user's chosen display-name override, threaded to
-        the target node so the spawned creature carries it.
+        the target node so the spawned creature carries it. A worker gives it the
+        module ``defaults`` before it starts.
         """
         svc = self.service_for(on_node)
+        more = {"defaults": defaults} if defaults else {}
         info = await svc.add_creature(
             config,
             graph_id=graph_id,
@@ -423,6 +441,7 @@ class MultiNodeTerrariumService(
             llm=llm,
             name=name,
             enroll=enroll,
+            **more,
         )
         if on_node == HOST_NODE:
             return info
@@ -444,6 +463,7 @@ class MultiNodeTerrariumService(
         if config_name:
             self._creature_name_cache.setdefault(config_name, set()).add(identity)
         self._record.add_creature(on_node, info)
+        teams_changed(self)
 
     async def remove_creature(
         self, creature_id: str, *, subtree: bool = False
@@ -472,6 +492,7 @@ class MultiNodeTerrariumService(
                 self._creature_name_cache[key] = retained
             else:
                 self._creature_name_cache.pop(key, None)
+        teams_changed(self)
 
     async def set_spawn_budget(
         self, creature_id: str, **limits: int | float | str
@@ -483,10 +504,10 @@ class MultiNodeTerrariumService(
     async def start_creature(self, creature_id: str) -> None:
         if await self.group.start(creature_id):
             return
-        await self._route_per_creature(
-            creature_id, lambda svc: svc.start_creature(creature_id)
-        )
-        self._record.removed_creatures.withdraw(creature_id)
+        async with self._record.removed_creatures.set_aside(creature_id):
+            await self._route_per_creature(
+                creature_id, lambda svc: svc.start_creature(creature_id)
+            )
 
     async def stop_creature(self, creature_id: str) -> list[dict[str, str]]:
         waiting = await self.group.stop(creature_id)
@@ -506,6 +527,8 @@ class MultiNodeTerrariumService(
         self.messages.close()
         await self.group.kin.close()
         await self.team_sync.close()
+        if (teams := getattr(self, "saved_teams", None)) is not None:
+            await teams.close()
         if self.local is not None:
             await self.local.shutdown()
 
@@ -891,6 +914,7 @@ class MultiNodeTerrariumService(
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         """Wire one creature half of a channel edge on its home node.
 
@@ -909,6 +933,12 @@ class MultiNodeTerrariumService(
         back to an auto-named ``a_to_b`` channel that ignored the
         user's name.
         """
+        if join and enabled:
+            async with self._cluster_lock():
+                await wire_from_elsewhere(
+                    self, graph_id, creature_id, channel, direction
+                )
+            return
         if creature_id == "root":
             node_id = await self._resolve_graph_home(graph_id)
             if enabled:

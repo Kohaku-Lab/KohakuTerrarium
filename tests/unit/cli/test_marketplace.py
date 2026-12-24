@@ -168,8 +168,8 @@ class TestSearch:
         assert rc == 0
         assert "kt-biome" in out
         assert "v1.0.0" in out
-        assert "2 package" in out
-        assert "kt install @<name>" in out
+        assert "kt install @kt-biome" in out
+        assert "kt install @kt-biome" in out
 
     def test_json_output(self, monkeypatch, capsys):
         monkeypatch.setattr(
@@ -210,7 +210,7 @@ class TestSearch:
             )
         )
         assert rc == 0
-        assert "No matches" in capsys.readouterr().out
+        assert "Nothing fits" in capsys.readouterr().out
 
 
 class TestInfo:

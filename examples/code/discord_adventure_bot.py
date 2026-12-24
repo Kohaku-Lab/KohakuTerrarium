@@ -75,10 +75,8 @@ async def create_npc(
     """
     config = load_agent_config("@kt-biome/creatures/general")
 
-    # NPCs only converse, so remove orchestration capabilities and use a small model.
+    # NPCs only converse, so remove orchestration capabilities.
     config.name = f"npc-{name}"
-    config.model = "openai/gpt-4.1-mini"
-    config.tool_format = "native"
     config.tools = []
     config.subagents = []
     config.system_prompt = (

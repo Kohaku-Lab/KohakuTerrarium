@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4">
+  <div class="h-full min-h-0 overflow-hidden flex flex-col gap-3 p-4 max-sm:px-0">
     <!-- Picker row -->
     <div class="flex flex-wrap items-center gap-2 text-[12px]">
       <span class="text-warm-400">{{ t("sessionViewer.diff.pickOther") }}:</span>
@@ -10,12 +10,12 @@
       <el-select v-if="agents.length > 1" v-model="agent" size="small" clearable style="width: 140px">
         <el-option v-for="a in agents" :key="a" :value="a" :label="a" />
       </el-select>
-      <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.pickOther") }}</el-button>
+      <el-button size="small" type="primary" :loading="loading" :disabled="!otherName" @click="run">{{ t("sessionViewer.diff.run") }}</el-button>
     </div>
 
     <!-- Body -->
     <div class="flex-1 min-h-0 overflow-y-auto">
-      <div v-if="error" class="card p-4 text-coral text-sm">{{ error }}</div>
+      <div v-if="error" class="card p-4 text-coral-shadow dark:text-coral-light text-sm">{{ error }}</div>
       <div v-else-if="loading" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.diff.loading") }}</div>
       <div v-else-if="!result" class="card p-4 text-secondary text-sm">{{ t("sessionViewer.diff.empty") }}</div>
 
@@ -40,7 +40,7 @@
 
         <!-- B only -->
         <div v-if="result.b_only.length" class="card p-3 flex flex-col gap-2">
-          <div class="text-[11px] uppercase tracking-wider text-coral">
+          <div class="text-[11px] uppercase tracking-wider text-coral-shadow dark:text-coral-light">
             {{ t("sessionViewer.diff.removed") }} <span class="text-warm-400">({{ result.b.session_name }})</span>
           </div>
           <DiffList :rows="result.b_only" tone="remove" />

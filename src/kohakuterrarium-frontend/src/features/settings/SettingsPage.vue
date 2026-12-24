@@ -1,6 +1,6 @@
 <template>
   <div class="kt-v2 settings-page">
-    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" device @update:model-value="selectSection">
+    <SettingsLayout :groups="groups" :model-value="activeTab" :reveal-request="revealRequest" :elsewhere="elsewhere" device @update:model-value="selectSection">
       <template v-for="section in activeSections" :key="section.id">
         <!-- ════════════════════════ Registered (non-inline) sections ════════════════════════ -->
         <SectionShell v-if="!section.inline" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -23,7 +23,7 @@
             <section class="kt-v2-card p-4 provider-section" data-place="keys" data-provider-section="keys">
               <h3 class="provider-section-title">{{ t("settings.providers.keysTitle") }}</h3>
               <div class="provider-section-hint flex items-start justify-between gap-3">
-                <p class="min-w-0 break-words">{{ t("settings.keys.storageHint") }}</p>
+                <p class="min-w-0 break-words">{{ keysPlace ? t("settings.keys.storageHint", { place: keysPlace }) : t("settings.keys.inKeychain") }}</p>
                 <button v-if="foldableKeyCount" type="button" class="provider-fold-toggle" :aria-expanded="showUnconfiguredKeys" :aria-label="foldToggleLabel" :title="foldToggleLabel" data-control="keys.unfold" data-test="keys-fold-toggle" @click="showUnconfiguredKeys = !showUnconfiguredKeys">
                   <span class="w-4 h-4" :class="showUnconfiguredKeys ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" aria-hidden="true" />
                 </button>
@@ -41,18 +41,18 @@
             <section class="kt-v2-card p-4 provider-section" data-place="own-providers" data-provider-section="custom">
               <div class="flex items-center justify-between gap-3">
                 <h3 class="provider-section-title">{{ t("settings.providers.customTitle") }}</h3>
-                <el-button size="small" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
+                <el-button size="small" data-control="provider.add" @click="toggleBackendForm">{{ showBackendForm ? t("common.cancel") : t("settings.providers.addCustom") }}</el-button>
               </div>
               <p class="provider-section-hint">{{ t("settings.providers.customHint") }}</p>
               <p v-if="!customBackends.length && !showBackendForm" class="kt-text-caption text-warm-400 py-4">{{ t("settings.providers.noCustom") }}</p>
               <div v-for="backend in customBackends" :key="backend.name" class="custom-provider-entry">
-                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
+                <component :is="isOAuthBackend(backend) ? OAuthProviderRow : ProviderKeyRow" v-model="keyInput" :backend="backend" :is-new="backend.name === justSaved" :node="providerNode" :editing="editingKey === backend.name" @login="runCodexLogin" @edit="startEditKey(backend.name)" @save="saveKey(backend.name)" @cancel="editingKey = ''" @delete="deleteKey(backend.name)">
                   <template #actions>
                     <el-button size="small" @click="startEditBackend(backend)">{{ t("common.edit") }}</el-button>
                     <el-button size="small" :aria-label="t('settings.providers.removeProvider')" @click="deleteBackend(backend.name)"><span class="i-carbon-trash-can" /></el-button>
                   </template>
                 </component>
-                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 pt-3">
+                <div v-if="showBackendForm && editingBackendName === backend.name" class="border-t border-warm-100 dark:border-warm-800 py-3">
                   <BackendForm :form="backendForm" :native-tool-catalog="nativeToolCatalog" :is-editing="true" @save="saveBackend" @cancel="closeBackendForm" @update-field="onBackendFormUpdate" />
                 </div>
               </div>
@@ -68,7 +68,7 @@
         </SectionShell>
 
         <!-- ════════════════════════ Models ════════════════════════ -->
-        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" @configure="configureDiscovery" />
+        <ModelsSection v-if="section.id === 'models'" data-place="models" :title="sectionTitle(section)" :hint="sectionHint(section)" :backends="backends" :stored-in="presetsPlace" @configure="configureDiscovery" />
 
         <!-- ════════════════════════ MCP Servers ════════════════════════ -->
         <SectionShell v-if="section.id === 'mcp'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
@@ -89,8 +89,8 @@
                   </el-popconfirm>
                 </div>
               </div>
-              <div class="kt-text-caption text-warm-500 font-mono">
-                <span v-if="server.command">{{ server.command }} {{ (server.args || []).join(" ") }}</span>
+              <div class="kt-text-caption text-warm-500 font-mono [overflow-wrap:anywhere]">
+                <span v-if="server.command">{{ server.command }} {{ argsText(server.args) }}</span>
                 <span v-if="server.url">{{ server.url }}</span>
               </div>
             </div>
@@ -102,30 +102,30 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.name") }}</label>
-                  <el-input v-model="mcpForm.name" size="small" placeholder="my-server" />
+                  <el-input v-model="mcpForm.name" data-control="mcp.name" size="small" placeholder="my-server" />
                 </div>
                 <div>
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.transport") }}</label>
-                  <el-select v-model="mcpForm.transport" size="small" class="w-full">
+                  <el-select v-model="mcpForm.transport" data-control="mcp.transport" size="small" class="w-full">
                     <el-option v-for="option in MCP_TRANSPORT_OPTIONS" :key="option.value" :value="option.value" :label="t(option.labelKey)" />
                   </el-select>
                   <p class="kt-text-caption text-warm-500 mt-1" data-test="mcp-add-transport-hint">{{ t(transportOption(mcpForm.transport).hintKey) }}</p>
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.command") }}</label>
-                  <el-input v-model="mcpForm.command" size="small" placeholder="npx" />
+                  <el-input v-model="mcpForm.command" data-control="mcp.command" size="small" placeholder="npx" />
                 </div>
                 <div v-if="mcpForm.transport === 'stdio'">
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.args") }}</label>
-                  <el-input v-model="mcpForm.argsStr" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
+                  <el-input v-model="mcpForm.argsStr" data-control="mcp.args" size="small" placeholder="-y @modelcontextprotocol/server-filesystem ./" />
                 </div>
                 <div v-if="mcpForm.transport !== 'stdio'" class="sm:col-span-2" data-test="mcp-add-url">
                   <label class="kt-text-caption text-warm-500 mb-1 block">{{ t("settings.mcp.url") }}</label>
-                  <el-input v-model="mcpForm.url" size="small" placeholder="https://mcp.example.com/mcp" />
+                  <el-input v-model="mcpForm.url" data-control="mcp.url" size="small" placeholder="https://mcp.example.com/mcp" />
                 </div>
               </div>
               <div class="flex gap-2 mt-3">
-                <el-button type="primary" size="small" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" @click="addMCPServer">
+                <el-button type="primary" size="small" :disabled="!mcpForm.name || (mcpForm.transport === 'stdio' ? !mcpForm.command : !mcpForm.url)" data-control="mcp.add" @click="addMCPServer">
                   {{ t("settings.mcp.addServerButton") }}
                 </el-button>
               </div>
@@ -155,8 +155,7 @@
             <SessionSummaryPanel />
             <SettingsGroup data-place="image-context">
               <SettingsRow :title="t('settings.imageContext.title')">
-                <el-input-number v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" data-test="image-context-count" />
-                <KButton variant="primary" :disabled="imageContext.busy || !imageContext.ready || !Number.isSafeInteger(imageContext.count) || imageContext.count < 1" data-test="image-context-save" @click="updateImageContext({ write: true })">{{ t("common.save") }}</KButton>
+                <el-input-number v-if="imageContext.ready" v-model="imageContext.count" :min="1" :max="Number.MAX_SAFE_INTEGER" :precision="0" :disabled="imageContext.busy" :aria-label="t('settings.imageContext.title')" data-test="image-context-count" @change="saveImageContext" />
               </SettingsRow>
             </SettingsGroup>
             <SpawnSettingsPanel />
@@ -168,9 +167,10 @@
         <!-- ════════════════════════ Software: version, updates, install details ════════════════════════ -->
         <SoftwareSection v-if="section.id === 'software'" />
 
-        <!-- ════════════════════════ Storage: config files ════════════════════════ -->
+        <!-- ════════════════════════ Storage: left files, config files ════════════════════════ -->
         <SectionShell v-if="section.id === 'storage'" :title="sectionTitle(section)" :hint="sectionHint(section)" bare>
-          <AdvancedPanel data-place="config-files" />
+          <LeftFilesGroup />
+          <AdvancedPanel v-if="auth.mayChangeHost" data-place="config-files" class="mt-6" />
         </SectionShell>
 
         <AuditSection v-if="section.id === 'audit'" data-place="audit" :title="sectionTitle(section)" :hint="sectionHint(section)" />
@@ -179,6 +179,7 @@
         <AppearanceSection v-if="section.id === 'appearance'" />
         <NotificationsSection v-if="section.id === 'notifications'" />
         <DesktopAppSettings v-if="section.id === 'desktop'" />
+        <StartupSection v-if="section.id === 'startup'" />
         <RemoteSection v-if="section.id === 'remote'" />
       </template>
     </SettingsLayout>
@@ -195,6 +196,7 @@ import AccountSection from "@/features/accounts/account/AccountSection.vue"
 import AccountUsagePanel from "@/features/settings/account/AccountUsagePanel.vue"
 import AdvancedPanel from "@/features/settings/sections/AdvancedPanel.vue"
 import ModuleSettings from "@/features/settings/modules/ModuleSettings.vue"
+import LeftFilesGroup from "@/features/settings/storage/LeftFilesGroup.vue"
 import AuditSection from "@/features/settings/audit/AuditSection.vue"
 import BackendForm from "@/features/settings/providers/BackendForm.vue"
 import CodexLoginModal from "@/features/settings/providers/CodexLoginModal.vue"
@@ -221,11 +223,15 @@ import NodeScope from "@/features/cluster/NodeScope.vue"
 import SitesPane from "@/features/settings/sections/SitesPane.vue"
 import { registerBuiltinSettingsSections } from "@/features/settings/builtinSections"
 import RemoteSection from "@/features/settings/remote/RemoteSection.vue"
+import StartupSection from "@/features/settings/startup/StartupSection.vue"
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import SessionSummaryPanel from "@/features/settings/sections/SessionSummaryPanel.vue"
 import NodeSettingsPanel from "@/features/settings/NodeSettingsPanel.vue"
 import SpawnSettingsPanel from "@/features/settings/SpawnSettingsPanel.vue"
 import SoftwareSection from "@/features/settings/software/SoftwareSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
+import { LOOSE, score } from "@/features/shell/palette/find/match"
+import { usePlaces } from "@/features/shell/palette/find/places"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { activeSection, selectSection } from "@/features/settings/store/settingsNav"
 import { visibleSettingsGroups } from "@/features/settings/store/settingsSectionRegistry"
@@ -236,6 +242,8 @@ import { invalidateProviderModels } from "@/platform/api/providerModels"
 
 const auth = useAuthStore()
 import { configAPI, settingsAPI } from "@/platform/api/api"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
 import { MCP_TRANSPORT_OPTIONS, transportOption } from "@/features/settings/modules/mcpTransports"
 
 const { t } = useI18n()
@@ -246,6 +254,17 @@ const props = defineProps({
 })
 
 registerBuiltinSettingsSections()
+const serverStart = useServerStartStore()
+serverStart.follow()
+onShownAgain(serverStart.follow)
+const places = usePlaces()
+void places.load()
+const isSettings = (entry) => entry.id === "place:settings"
+/** Pages, Gems and the like that answer a search here. */
+function elsewhere(text) {
+  const entries = [...places.gems.value, ...places.pages.value, places.invite.value].filter((entry) => !isSettings(entry) && score(entry, text) > LOOSE)
+  return entries.sort((a, b) => score(b, text) - score(a, text))
+}
 const groups = computed(() => visibleSettingsGroups())
 const sections = computed(() => groups.value.flatMap((group) => group.sections))
 const currentSection = computed(() => sections.value.find((section) => section.id === activeSection.value) || sections.value[0] || null)
@@ -271,25 +290,41 @@ watch(
 const hosts = useHostsStore()
 const imageContext = ref({})
 const imageCount = (file) => (file.content.trim() ? JSON.parse(file.content).count : 50)
-async function updateImageContext({ write = false } = {}) {
-  if (write && !imageContext.value.ready) return
-  const form = reactive({ count: write ? imageContext.value.count : undefined, ready: write, busy: true })
+async function loadImageContext() {
+  const form = reactive({ count: undefined, ready: false, busy: true })
   imageContext.value = form
   if (activeTab.value !== "runtime") return
   try {
-    const result = await (write ? settingsAPI.writeConfigFile("image-context", JSON.stringify({ count: form.count })) : settingsAPI.readConfigFile("image-context"))
-    if (!write) form.count = imageCount(result)
-    form.stored = form.count
+    form.count = form.stored = imageCount(await settingsAPI.readConfigFile("image-context"))
     form.ready = true
-    if (write && form === imageContext.value) ElMessage.success(t("common.status.done"))
   } catch (error) {
     if (form === imageContext.value) ElMessage.error(String(error.response?.data?.detail || error.message))
   } finally {
     form.busy = false
   }
 }
-watch(() => [activeTab.value, hosts.activeHostId, hosts.activeBaseURL, hosts.activeUserToken], updateImageContext, { immediate: true, flush: "sync" })
-onShownAgain(updateImageContext)
+/** Keep the number as soon as it is changed; one that is refused, or an emptied field, goes back to what is stored. */
+async function saveImageContext(count) {
+  const form = imageContext.value
+  if (!form.ready || form.busy || count === form.stored) return
+  if (!Number.isSafeInteger(count) || count < 1) {
+    form.count = form.stored
+    return
+  }
+  form.busy = true
+  try {
+    await settingsAPI.writeConfigFile("image-context", JSON.stringify({ count }))
+    form.stored = count
+    if (form === imageContext.value) ElMessage.success(t("common.status.done"))
+  } catch (error) {
+    form.count = form.stored
+    if (form === imageContext.value) ElMessage.error(String(error.response?.data?.detail || error.message))
+  } finally {
+    form.busy = false
+  }
+}
+watch(() => [activeTab.value, hosts.activeHostId, hosts.activeBaseURL, hosts.activeUserToken], loadImageContext, { immediate: true, flush: "sync" })
+onShownAgain(loadImageContext)
 /** Take a number somebody else set, unless one is being typed here. */
 async function followImageContext() {
   const form = imageContext.value
@@ -316,6 +351,12 @@ const keyInput = ref("")
 // own ``--home-dir`` instead of the host's.
 const providerNode = ref("_host")
 
+// Where the server keeps them; empty: keys are in the keychain of the system.
+const KEYS_FILE = "api_keys.yaml"
+const PRESETS_FILE = "llm_profiles.yaml"
+const keysPlace = ref(KEYS_FILE)
+const presetsPlace = ref(PRESETS_FILE)
+
 function configureDiscovery(name) {
   providerNode.value = "_host"
   selectSection("providers")
@@ -326,6 +367,7 @@ async function loadKeys() {
   try {
     const data = await settingsAPI.getKeys(providerNode.value)
     providerKeys.value = data.providers || []
+    keysPlace.value = data.stored_in ?? KEYS_FILE
   } catch {
     providerKeys.value = []
   }
@@ -408,6 +450,7 @@ watch(providerNode, () => {
 // ───────── Backends / providers ─────────
 
 const backends = ref([])
+const justSaved = ref("")
 const showBackendForm = ref(false)
 const editingBackendName = ref("")
 const backendForm = reactive({
@@ -461,12 +504,18 @@ const shownKeyBackends = computed(() => (showUnconfiguredKeys.value ? keyBackend
 const packageBackends = computed(() => backendsWithAuth.value.filter((b) => b.source === "package"))
 const customBackends = computed(() => backendsWithAuth.value.filter((b) => !b.built_in && !packageBackends.value.includes(b)))
 
+/** Tell why a list stays empty; an account that may not read it is told by the page. */
+function sayNotLoaded(err) {
+  if (err?.response?.status !== 403) ElMessage.error(t("settings.listNotLoaded", { error: apiErrorDetail(err) }))
+}
+
 async function loadBackends() {
   try {
     const data = await settingsAPI.getBackends()
     backends.value = data.backends || []
-  } catch {
-    /* ignore */
+    presetsPlace.value = data.stored_in || PRESETS_FILE
+  } catch (err) {
+    sayNotLoaded(err)
   }
 }
 
@@ -540,6 +589,7 @@ async function saveBackend() {
       ...(backendForm.backend_type === "openai" ? { api_dialect: backendForm.api_dialect } : savedBackend?.backend_type === "openai" ? { api_dialect: null } : {}),
     })
     ElMessage.success(t("settings.provider.saved", { name: backendName }))
+    if (!editingBackendName.value) justSaved.value = backendName
     closeBackendForm()
     await loadBackends()
     await loadKeys()
@@ -592,8 +642,8 @@ async function loadMCP() {
   try {
     const data = await settingsAPI.listMCP()
     mcpServers.value = data.servers || []
-  } catch {
-    /* ignore */
+  } catch (err) {
+    sayNotLoaded(err)
   }
 }
 
@@ -605,7 +655,7 @@ async function addMCPServer() {
       name: mcpForm.name,
       transport: mcpForm.transport,
       command: stdio ? mcpForm.command : "",
-      args: stdio && mcpForm.argsStr ? mcpForm.argsStr.split(/\s+/).filter(Boolean) : [],
+      args: stdio ? argsOf(mcpForm.argsStr) : [],
       url: stdio ? "" : mcpForm.url,
     }
     await settingsAPI.addMCP(payload)

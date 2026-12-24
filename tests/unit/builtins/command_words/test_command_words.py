@@ -1,6 +1,7 @@
 """The commands say each sentence in every language, and English without one."""
 
 import ast
+import re
 from pathlib import Path
 from string import Formatter
 from types import SimpleNamespace
@@ -29,8 +30,11 @@ SOURCES = [
     *(ROOT / "builtins/plugins").rglob("*.py"),
     ROOT / "builtins/command_words/__init__.py",
     ROOT / "builtins/command_words/drive.py",
+    ROOT / "builtins/command_words/turn_error.py",
+    ROOT / "terrarium/engine/cli/ktui_support.py",
     ROOT / "terrarium/creature/ops.py",
     ROOT / "terrarium/drive/status_change.py",
+    ROOT / "terrarium/engine/cli/ktui_support.py",
     ROOT / "core/memory/render.py",
     ROOT / "core/memory/model.py",
 ]
@@ -156,3 +160,50 @@ def test_a_change_of_a_drive_names_who_did_it():
     assert last_change(Say("zh-TW"), change).startswith("由使用者暫停, ")
     assert last_change(Say("de"), by_creature).startswith("Pausiert von scout, ")
     assert last_change(Say("de"), None) == "-"
+
+
+def _texts_of(path: Path) -> list[str]:
+    """What a person or a creature can read of a file: all of a page, the strings of code."""
+    text = path.read_text(encoding="utf-8")
+    if "Gem" not in text and "kt gem" not in text:
+        return []
+    if path.suffix != ".py":
+        return [text]
+    tree = ast.parse(text)
+    notes = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        )
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+    }
+    return [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in notes
+        # the name of the class, in an annotation or ``__all__``
+        and node.value != "Gem"
+    ]
+
+
+def test_gems_have_the_name_of_the_product_also_when_one_is_meant():
+    files = [
+        path
+        for path in (*ROOT.rglob("*.py"), *ROOT.rglob("*.md"), *ROOT.rglob("*.json"))
+        if not {"web_dist", "bundled_docs"} & set(path.parts)
+    ]
+    files += (Path(__file__).parents[4] / "docs").rglob("*.md")
+    single = re.compile(r"(?<![A-Za-z])Gem(?![A-Za-z])|kt gem(?![A-Za-z])")
+    texts = {path: _texts_of(path) for path in files}
+    assert sum(map(bool, texts.values())) > 50
+    wrong = {
+        f"{path}: {text[max(0, found.start() - 30) : found.end() + 30]}"
+        for path, read in texts.items()
+        for text in read
+        for found in single.finditer(text)
+    }
+    assert wrong == set()

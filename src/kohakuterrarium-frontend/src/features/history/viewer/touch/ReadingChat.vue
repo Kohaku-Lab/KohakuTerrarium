@@ -18,6 +18,7 @@ import { createBrowserMediaResolver, provideMediaResolver } from "@/features/cha
 import { useChatStore } from "@/features/chat/store/chat"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
+import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { useV2T } from "@/features/session/model/v2Strings"
 import StripTabs from "@/features/session/touch/StripTabs.vue"
@@ -38,7 +39,7 @@ const { t } = useI18n()
 const tt = useV2T()
 const chat = useChatStore(props.scope)
 provide("chatStore", chat)
-provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) })))
+provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) }), useAwayMedia()))
 
 const tabKey = computed(() => chat.activeTab || null)
 const viewport = useTranscriptViewport({ chat, tabKey, instanceId: computed(() => props.scope) })

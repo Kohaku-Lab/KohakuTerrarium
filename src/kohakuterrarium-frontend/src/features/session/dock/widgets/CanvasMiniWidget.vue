@@ -14,7 +14,7 @@
         </div>
         <div class="flex items-center gap-1 px-1.5 py-1 min-w-0 w-full">
           <span :class="entry.icon" class="text-[11px] text-warm-400 shrink-0" />
-          <span class="flex-1 text-[11px] text-warm-700 dark:text-warm-200 truncate">{{ entry.name }}</span>
+          <span class="flex-1 text-[11px] text-warm-700 dark:text-warm-200 truncate" :title="entry.name">{{ entry.name }}</span>
           <span v-if="entry.pearl && entry.pearl.versions.length > 1" class="shrink-0 text-[10px] text-warm-400">{{ t("pearl.version", { n: entry.pearl.latest.number }) }}</span>
         </div>
       </button>

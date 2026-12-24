@@ -15,7 +15,7 @@
           <dd class="inline m-0">{{ plainLine(row.lastReply) }}</dd>
         </div>
       </dl>
-      <button type="button" class="w-full min-h-12 px-4 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow flex items-center justify-center gap-2 text-[15.5px] font-semibold disabled:opacity-60" :disabled="busy" data-test="history-resume" @click="$emit('act', 'resume')"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : row.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, row.key) : t(row.live ? "common.open" : "common.resume") }}</button>
+      <button type="button" class="w-full min-h-12 px-4 py-1.5 rounded-xl border-0 bg-iolite text-white active:bg-iolite-shadow flex items-center justify-center gap-2 text-[15.5px] font-semibold" :disabled="busy" data-test="history-resume" @click="$emit('act', 'resume')"><span :class="busy ? 'i-carbon-circle-dash animate-spin' : row.live ? 'i-carbon-chat' : 'i-carbon-play'" />{{ busy ? resumeLabel(t, row.key) : t(row.live ? "common.open" : "common.resume") }}</button>
     </div>
     <button v-for="entry in entries" :key="entry.id" type="button" :class="[SHEET_ROW, entry.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :disabled="busy" :data-test="`history-act-${entry.id}`" @click="$emit('act', entry.id)"><span :class="[SHEET_ICON, entry.icon, entry.red ? '!text-coral' : '']" />{{ t(entry.text) }}</button>
   </AppSheet>
@@ -27,7 +27,7 @@ import { computed } from "vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { plainLine } from "@/features/chat/message/plainText"
 import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
-import { machineOf } from "@/features/history/list/touch/rowParts"
+import { machineOf } from "@/features/history/list/historyRows"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import { resumeLabel } from "@/platform/api/resumeProgress"
@@ -45,16 +45,16 @@ const props = defineProps({
 })
 defineEmits(["close", "act"])
 
-const HINTS = ["crashed", "shutdown", "away"]
+const HINTS = ["crashed", "shutdown", "coming", "away"]
 
 const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
 const about = computed(() => {
   const { row } = props
   const machine = machineOf(row)
-  const what = [recentTitle(row), row.recipe, row.agents && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
+  const what = [recentTitle(row), row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
   const where = [row.projectName || row.pwd, machine && t("lab.rail.projects.onNode", { node: machine }), row.lastActive && momentLabel(row.lastActive, locale.value)]
-  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gem", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.migratedFrom && t("lab.history.migrated", { v: row.migratedFrom })]
+  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.migratedFrom && t("lab.history.migrated")]
   return [what, where, from].map((line) => [...new Set(line.filter(Boolean))].join(" · ")).filter(Boolean)
 })
 const note = computed(() => {

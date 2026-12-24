@@ -10,6 +10,7 @@ from typing import Any, TypeVar
 from kohakuterrarium.session.errors import EventRowsRemovedError, SessionViewClosedError
 from kohakuterrarium.session.store.events.discovery import discover_namespaces
 from kohakuterrarium.session.store.events.read import EventReadMixin
+from kohakuterrarium.session.store.events.tally import TurnTally, usage_among
 from kohakuterrarium.session.vault.io import (
     FIRST_READ_CHUNK,
     READ_CHUNK,
@@ -33,14 +34,16 @@ class LiveReadView(EventReadMixin):
     """An open store as it was at one moment, for a reader on another thread.
 
     Construction runs on the store's worker and fixes the metadata, the turn
-    rollups, the chosen branches, and which event rows exist. The payloads of those rows, which are
-    never rewritten, are then read in short slices, so work queued on the
-    store meanwhile runs between slices.
+    rollups, the chosen branches, and which event rows exist. The payloads of
+    those rows, which are never rewritten, are then read in short slices, so
+    work queued on the store meanwhile runs between slices. What was used is
+    that of the moment it is asked for.
     """
 
     def __init__(self, store: Any) -> None:
         self._store = store
         store._flush_events_cache()
+        self.unsaved_since = store.unsaved_since
         self._keys = scan_keys(store.events)
         self._meta = dict(read_prefix(store.meta, what="meta key"))
         self._rollups = list(read_prefix(store.turn_rollup, what="turn rollup row"))
@@ -88,28 +91,46 @@ class LiveReadView(EventReadMixin):
         prefix = f"{agent}:e".encode("utf-8")
         at = bisect_left(self._sorted_keys, prefix)
         end = bisect_left(self._sorted_keys, prefix + _AFTER)
+        for key, event in self._read(self._keys, at, end):
+            if since_event_id is not None:
+                eid = event.get("event_id") if isinstance(event, dict) else None
+                if not isinstance(eid, int) or eid <= since_event_id:
+                    continue
+            yield key, event
+
+    def usage_events(self, agent: str) -> tuple[list[dict], TurnTally]:
+        """The events that say what ``agent`` used so far, and what its turns did."""
+        kept = self._on_worker(self._store.kept_usage, agent)
+        if kept is None:
+            return usage_among(self.get_events(agent))
+        keys, tally = kept
+        return [event for _, event in self._read(keys, 0, len(keys))], tally
+
+    def _on_worker(self, fn: Callable[..., _T], /, *args: Any) -> _T:
+        """What ``fn`` returns on the store's worker."""
+        try:
+            queued = self._store.submit(fn, *args)
+        except RuntimeError as exc:
+            raise SessionViewClosedError(str(exc)) from exc
+        return queued.result()
+
+    def _read(self, keys: list[Any], at: int, end: int) -> Iterator[tuple[Any, Any]]:
+        """The rows of ``keys`` from ``at`` to ``end``, slice by slice."""
         # The first slice is one small chunk, for a reader that stops early.
         stop = min(at + FIRST_READ_CHUNK, end)
         while at < end:
-            try:
-                queued = self._store.submit(self._read_slice, at, stop)
-            except RuntimeError as exc:
-                raise SessionViewClosedError(str(exc)) from exc
-            rows, at = queued.result()
+            rows, at = self._on_worker(self._read_slice, keys, at, stop)
             stop = end
-            for key, event in rows:
-                if since_event_id is not None:
-                    eid = event.get("event_id") if isinstance(event, dict) else None
-                    if not isinstance(eid, int) or eid <= since_event_id:
-                        continue
-                yield key, event
+            yield from rows
 
-    def _read_slice(self, at: int, end: int) -> tuple[list[tuple[Any, Any]], int]:
+    def _read_slice(
+        self, wanted: list[Any], at: int, end: int
+    ) -> tuple[list[tuple[Any, Any]], int]:
         """Rows from position ``at``, and where the next slice starts (blocking)."""
         until = time.monotonic() + SLICE_SECONDS
         rows: list[tuple[Any, Any]] = []
         while at < end:
-            keys = self._keys[at : min(at + READ_CHUNK, end)]
+            keys = wanted[at : min(at + READ_CHUNK, end)]
             unreadable: list[Any] = []
             found = list(
                 read_values(

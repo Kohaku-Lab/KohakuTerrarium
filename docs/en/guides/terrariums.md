@@ -17,7 +17,7 @@ A `terrarium.yaml` config is a **recipe**: a sequence of "add these creatures, d
 
 Concept primer: [terrarium](../concepts/multi-agent/terrarium.md), [privileged node](../concepts/multi-agent/privileged-node.md), [dynamic graph](../concepts/multi-agent/dynamic-graph.md), [channel](../concepts/modules/channel.md).
 
-We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's four terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
+We treat terrarium as a **proposed architecture** for horizontal multi-agent: the pieces work together (wiring + channels + hot-plug + observation + lifecycle pings to root), and kt-biome's three terrariums exercise them end to end. What we're still learning is the idiom; see [position, honestly](#position-honestly) below and the [ROADMAP](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/ROADMAP.md).
 
 ## Where to set it
 
@@ -213,7 +213,7 @@ from kohakuterrarium import Terrarium
 async with Terrarium() as engine:
     await engine.apply_recipe("@kt-biome/terrariums/swe_team")
     tester = await engine.add_creature(
-        "@kt-biome/creatures/swe", creature_id="tester",
+        "@kt-biome/creatures/swe", name="tester",
     )
     # tester lands in its own singleton graph; connect() merges it in.
     swe = engine["swe"]
@@ -231,7 +231,7 @@ Hot-plug is useful for provisioning ad-hoc specialists without restarting. Exist
 
 ## Observer for debugging
 
-Channel observation is a non-destructive tap on channel traffic. Unlike a consumer, an observer reads without competing for queue messages. Programmatic code can subscribe to the engine event stream and filter for channel messages:
+Watching a channel takes nothing from it: every listener still gets every message. Programmatic code can subscribe to the engine event stream and filter for channel messages:
 
 ```python
 from kohakuterrarium import EventFilter, EventKind
@@ -240,7 +240,7 @@ async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE}))
     print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
-The dashboard exposes this idea as an attach policy: it observes traffic without consuming the underlying channel messages.
+On the web page and in ktui, the channel itself shows its traffic live.
 
 ## Programmatic terrariums
 
@@ -303,7 +303,7 @@ Stay on **channels** when:
 - The traffic is broadcast / status / team-chat: optional, observed by many.
 - You want group-chat shape where many creatures may send, any may listen.
 
-Both mechanisms compose freely in one terrarium. kt-biome's `auto_research` uses wiring for the ratchet edges (ideator → coder → runner → analyzer) and channels for the analyzer's keep-vs-discard decision and for team-chat status.
+Both mechanisms compose freely in one terrarium. [`auto_research`](examples.md) uses wiring for the ratchet edges (ideator → coder → runner → analyzer) and channels for the analyzer's keep-vs-discard decision and for team-chat status.
 
 ### How the receiver sees a wiring event
 

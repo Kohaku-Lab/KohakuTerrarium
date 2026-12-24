@@ -9,6 +9,7 @@ through ``store.run`` so they land on the store's affinity thread.
 from collections.abc import Callable
 from typing import Any
 
+from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.studio.identity.session_summary import (
     COMPACTION,
     HEURISTIC,
@@ -113,7 +114,7 @@ async def summarize(
         return None
     if not is_due(current, turns, settings.every_n_turns, reason):
         return None
-    messages = await store.run(store.load_conversation, primary)
+    messages = await store.run(said_with, store, primary)
     configured = LLM if settings.source == OFF else settings.source
     if reason != MANUAL and kept_by(store.path, meta.get("started_by")):
         # What a Gem lives in is not listed, so nobody reads its summary.

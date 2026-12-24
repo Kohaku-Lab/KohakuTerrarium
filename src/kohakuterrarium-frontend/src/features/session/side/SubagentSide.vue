@@ -1,7 +1,6 @@
 <template>
   <div class="h-full flex flex-col min-h-0" data-test="v2-side-subagent">
     <div v-if="!bare" class="shrink-0 flex items-center gap-2 px-3 h-9 border-b kt-v2-line text-[11px] text-warm-500">
-      <span class="i-carbon-bot text-taaffeite" />
       <span class="font-mono truncate">{{ tabLabel(payload.parent || "root", ctx.chat._rootSourceName) }} / {{ payload.name || "?" }}</span>
       <span v-if="payload.live && running" class="px-1.5 rounded-full bg-aquamarine/15 text-aquamarine-shadow dark:text-aquamarine-light text-[10px]">{{ t("side.subagent.live") }}</span>
       <span class="flex-1" />
@@ -71,6 +70,9 @@ const blocks = computed(() => subagentBlocks(messages.value))
 // Running while its job is still in the chat store's running list.
 const running = computed(() => !!(props.payload.jobId && ctx.chat.runningJobs?.[props.payload.jobId]))
 
+// The machine of the sub-agent, while it is away; it may not have sent the transcript.
+const away = computed(() => ctx.chat.machineAwayAt?.(props.payload.parent || "root") || "")
+
 // The run as a call of the chat, which knows what it has used.
 const call = computed(() => {
   const { jobId, parent } = props.payload
@@ -115,7 +117,7 @@ async function fetchOnce(silent) {
     error.value = ""
   } catch (err) {
     if (mine !== generation || silent) return
-    error.value = err?.response?.data?.detail || t("side.subagent.unavailable")
+    error.value = away.value ? tGlobal("machine.away", { machine: away.value }) : err?.response?.data?.detail || t("side.subagent.unavailable")
   } finally {
     if (mine === generation && !silent) loading.value = false
   }
@@ -159,6 +161,7 @@ watch(
   },
   { immediate: true },
 )
+watch(away, () => error.value && load(false))
 watch(running, (now) => {
   if (now) startPolling()
 })

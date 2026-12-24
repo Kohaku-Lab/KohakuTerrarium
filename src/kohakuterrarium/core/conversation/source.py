@@ -108,16 +108,12 @@ def prepare_branch_source(
     config = getattr(agent.controller, "config", None)
     compact = getattr(agent, "compact_manager", None)
     if config is not None and getattr(config, "elide_tool_results", False):
-        maximum = (
-            compact.config.max_tokens
-            if compact is not None
-            and compact.config.enabled
-            and getattr(compact.config, "max_tokens", 0)
+        starts_at = (
+            compact.config.starts_at
+            if compact is not None and compact.config.enabled
             else 0
         )
-        if maximum and estimate_tokens(candidate) >= int(
-            maximum * compact.config.threshold
-        ):
+        if starts_at and estimate_tokens(candidate) >= starts_at:
             elide_stale_tool_results(candidate)
     selected = prepared["selected"]
     turn = max(selected, default=0)

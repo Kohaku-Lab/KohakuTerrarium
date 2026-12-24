@@ -11,6 +11,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence.saved import router
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
@@ -19,10 +20,12 @@ from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
 from tests.helpers.lab_sockets import join, laboratory
+from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(60)
 
@@ -49,9 +52,13 @@ async def end(worker, *, orderly):
     await worker.engine.shutdown()
 
 
+@pytest.mark.parametrize("written", [True, False])
 async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, written
 ):
+    """Also when it died before the last events it had sent were in its own file."""
+    if not written:
+        monkeypatch.setattr(SessionStore, "DEFAULT_FLUSH_EVERY_N_SECONDS", 0)
     async with laboratory() as (host,):
         service = MultiNodeTerrariumService(host=host)
         mirror = SessionMirrorWriter(host, tmp_path / "mirror")
@@ -115,6 +122,52 @@ async def test_the_list_tells_a_running_session_from_one_whose_machine_died(
             await shows({**stopped, "dave": "shutdown"})
         finally:
             await client.aclose()
+            await worker.node.stop()
+            await worker.engine.shutdown()
+            mirror.close()
+
+
+async def test_a_worker_that_ends_soon_after_a_crash_says_first_what_became_of_all(
+    tmp_path, monkeypatch
+):
+    """Of every session the crash ended, not only of the one it is sending."""
+    async with laboratory() as (host,):
+        service = MultiNodeTerrariumService(host=host)
+        mirror = SessionMirrorWriter(host, tmp_path / "mirror")
+        worker = await start_worker(host, tmp_path / "w1", monkeypatch, "first")
+        try:
+            service.add_remote("w1")
+            graphs = [
+                (
+                    await service.add_creature(AgentConfig(name=name), on_node="w1")
+                ).graph_id
+                for name in ("alice", "carol")
+            ]
+            for graph_id in graphs:
+                await wait_until(lambda: mirror.path_of(graph_id).exists())
+            await end(worker, orderly=False)
+
+            begun, ending = asyncio.Event(), asyncio.Event()
+            complete = _worker_session.complete_mirror
+
+            async def held(node, session_id, path, **more):
+                begun.set()
+                await ending.wait()
+                return await complete(node, session_id, path, **more)
+
+            monkeypatch.setattr(_worker_session, "complete_mirror", held)
+            worker = await start_worker(host, tmp_path / "w1", monkeypatch, "second")
+            await asyncio.wait_for(begun.wait(), 10)
+            leaving = asyncio.create_task(end(worker, orderly=True))
+            await asyncio.sleep(0)
+            ending.set()
+            await leaving
+            told = [
+                run_state.read_lifecycle(mirror.store_for(graph_id).meta)
+                for graph_id in graphs
+            ]
+            assert [one["stop_reason"] for one in told] == ["crash", "crash"]
+        finally:
             await worker.node.stop()
             await worker.engine.shutdown()
             mirror.close()

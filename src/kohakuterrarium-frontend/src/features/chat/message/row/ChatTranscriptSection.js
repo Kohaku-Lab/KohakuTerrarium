@@ -2,6 +2,7 @@ import { cloneVNode, defineComponent, h } from "vue"
 
 import "./chat-transcript-section.css"
 import { endsAnswer } from "@/features/chat/message/answers.js"
+import { provideDecisions } from "@/features/chat/tools/decisions.js"
 import { provideMessageEditDrafts } from "./messageEditDrafts"
 import {
   inboundGrouper,
@@ -71,7 +72,7 @@ export default defineComponent({
     canLoadEarlier: { type: Boolean, default: false },
     earlierCount: { type: Number, default: 0 },
     earlierLabel: { type: String, default: "" },
-    // "loading", "failed", "more" or "start" replaces the button by a line that tells the state.
+    // "loading", "failed", "away", "more" or "start" replaces the button by a line that tells the state.
     earlierState: { type: String, default: "" },
     earlierStatus: { type: String, default: "" },
     retryLabel: { type: String, default: "" },
@@ -90,6 +91,7 @@ export default defineComponent({
   ],
   setup(props, { emit }) {
     provideMessageEditDrafts()
+    const { isDecision } = provideDecisions(() => props.messages)
     let viewport = null
     let previousKeys = new WeakMap()
     const groupOf = inboundGrouper()
@@ -193,7 +195,7 @@ export default defineComponent({
         )
       }
       const isEffectivelyEmpty =
-        !["loading", "failed"].includes(props.earlierState) &&
+        !["loading", "failed", "away", "gone"].includes(props.earlierState) &&
         props.messages.length === 0 &&
         totalCount === 0 &&
         props.earlierCount === 0
@@ -256,6 +258,7 @@ export default defineComponent({
         return { key, explicit }
       })
       for (const [start, end] of inboundRuns(props.messages, inboundOf)) {
+        const inToolRow = isDecision(props.messages[start])
         for (const { key, explicit } of rowKeys.slice(start, end)) {
           if (explicit == null) continue
           content.push(
@@ -267,6 +270,7 @@ export default defineComponent({
             }),
           )
         }
+        if (inToolRow) continue
         const message =
           end - start > 1 ? groupOf(props.messages.slice(start, end)) : props.messages[start]
         const absoluteIndex = props.messageOffset + end - 1

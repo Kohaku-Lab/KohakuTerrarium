@@ -6,11 +6,16 @@ import { lazyView, loadView } from "@/platform/pageVersion/lazyView"
 
 const isTouch = () => useShellKind().compact.value
 const lazyPart = (loader) => lazyView(loader, { prefetch: isTouch })
+const firstPart = (name) =>
+  lazyView(async () => ({ default: (await import("@/features/shell/touch/touchScreen"))[name] }), {
+    prefetch: isTouch,
+    early: true,
+  })
 const lazySheet = (loader, frameProps) =>
   lazyView(loader, { prefetch: isTouch, frame: AppSheet, frameProps })
 
-export const TouchShell = lazyPart(() => import("@/features/shell/touch/TouchShell.vue"))
-export const LabTouch = lazyPart(() => import("@/features/lab/touch/LabTouch.vue"))
+export const TouchShell = firstPart("TouchShell")
+export const LabTouch = firstPart("LabTouch")
 export const FolderSheet = lazySheet(
   () => import("@/features/shell/newSession/touch/FolderSheet.vue"),
   { full: true, depth: 2 },
@@ -29,9 +34,4 @@ export async function loadSessionShell() {
     isTouch() ? loadView(TouchSession) : null,
   ])
   return shell
-}
-
-/** Load what the first touch screen draws; nothing on a desktop. */
-export async function loadFirstTouchScreen() {
-  if (isTouch()) await Promise.all([TouchShell, LabTouch].map(loadView))
 }

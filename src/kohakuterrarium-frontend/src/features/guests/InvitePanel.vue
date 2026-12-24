@@ -49,6 +49,7 @@ import { symbiontsAPI } from "@/features/symbionts/api"
 import { useSymbiontsStore } from "@/features/symbionts/store/symbionts"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { useHostsStore } from "@/platform/hosts/hosts"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { guestsAPI, isLoopback } from "@/features/guests/guestsApi"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -87,7 +88,7 @@ const symbionts = useSymbiontsStore()
 const invited = computed(() => guests.value.filter((guest) => !symbionts.forgotten.includes(guest.id)))
 const openInvitations = ref(0)
 
-const address = computed(() => hosts.activeBaseURL || window.location.origin)
+const address = computed(() => hosts.activeBaseURL || pageOrigin())
 const expires = computed(() => dateText(new Date((made.value?.expires_at || 0) * 1000), CLOCK))
 
 const errorText = (err) => err?.response?.data?.detail || err?.message || String(err)

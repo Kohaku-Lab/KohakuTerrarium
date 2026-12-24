@@ -1,4 +1,5 @@
 import { hasDesktopHost } from "@/platform/desktop/hostBridge.js"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"])
 
@@ -13,4 +14,4 @@ export const sameComputer = (address) => {
 
 /** The same for the chosen server; the desktop window is always beside its own KT. */
 export const besideServer = (host) =>
-  sameComputer(host?.url || window.location.origin) || (!host && hasDesktopHost())
+  sameComputer(host?.url || pageOrigin()) || (!host && hasDesktopHost())

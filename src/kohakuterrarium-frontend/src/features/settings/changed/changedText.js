@@ -1,6 +1,7 @@
 /** What a manager changed in the settings, in the words the page has for it. */
 
 import { LOCALE_DISPLAY_NAMES } from "@/platform/i18n/locale"
+import "@/platform/i18n/gemsTexts"
 import "@/platform/i18n/settingsTexts"
 
 // `group.value` as `kt_set` names them. What is missing here is a name itself: a
@@ -34,6 +35,8 @@ export const LABELS = {
   "approvals.ask": "settings.changed.approvals",
   "logs.keep_days": "settings.logs.keep",
   "open-file.tell": "settings.workspace.openFile",
+  "pictures.shown": "looks.title",
+  "pictures.size": "looks.size",
   "node.process": "settings.node.title",
   "updates.at_start": "software.mode.title",
   "updates.channel": "software.channel.title",
@@ -42,6 +45,15 @@ export const LABELS = {
   "computer-places.places": "computer.places.title",
   "computer-places.network": "computer.new.network",
   "computer-places.project_folder": "computer.new.project_folder",
+  "gems.name": "gems.setup.name",
+  "gems.purpose": "gems.setup.purpose",
+  "gems.model": "gems.setup.model",
+  "gems.looks_after": "gems.setup.attention",
+  "gems.creature": "gems.setup.creature",
+  "gems.rhythm": "gems.setup.rhythm",
+  "gems.slots": "gems.setup.times",
+  "gems.own_ideas": "gems.setup.ideas",
+  "gems.compact_at": "gems.setup.length",
   "tray.tray": "settings.desktop.trayTitle",
   "tray.start_at_login": "settings.desktop.autostartTitle",
   "tray.start_hidden": "settings.desktop.startHiddenTitle",
@@ -51,6 +63,7 @@ export const LABELS = {
   "tray.answer_from_notifications": "settings.desktop.notifyActionsTitle",
   "tray.window_material": "settings.desktop.materialTitle",
   "tray.explorer_menu": "settings.desktop.explorerTitle",
+  "at-login.start_at_login": "settings.desktop.autostartTitle",
 }
 
 const VALUES = {
@@ -71,10 +84,24 @@ const VALUES_OF = {
     smaller: "settings.prefs.readingSize.smaller",
     larger: "settings.prefs.readingSize.larger",
   },
+  "pictures.size": {
+    small: "looks.size.small",
+    medium: "looks.size.medium",
+    large: "looks.size.large",
+  },
   "session-summary.source": {
     llm: "settings.sessionSummary.source.llm",
     compaction: "settings.sessionSummary.source.compaction",
     heuristic: "settings.sessionSummary.source.heuristic",
+  },
+  "gems.rhythm": {
+    day: "gems.rhythm.day",
+    patrol: "gems.rhythm.patrol",
+    steady: "gems.rhythm.steady",
+  },
+  "gems.own_ideas": {
+    branch: "gems.setup.ideas.branch",
+    in_place: "gems.setup.ideas.in_place",
   },
   "node.process": { same: "settings.node.same", separate: "settings.node.separate" },
   "updates.at_start": {
@@ -100,10 +127,25 @@ const VALUES_OF = {
   },
 }
 
+/** The title of a group, before labels that say too little without it. */
+const TITLES = {
+  logs: "settings.logs.title",
+  spawn: "settings.spawn.title",
+  "session-summary": "settings.sessionSummary.title",
+  "computer-places": "computer.places.title",
+}
+
 function valueText(id, value, t) {
   if (id === "look.language") return LOCALE_DISPLAY_NAMES[value] || value
   const key = VALUES_OF[id]?.[value] || VALUES[value]
   return key ? t(key) : value
+}
+
+/** Whose value it is and which: `Ruby slots` of a Gem is `["Ruby", "slots"]`. */
+function ownerAndKey(setting, name, t) {
+  const at = setting === "gems" ? name.lastIndexOf(" ") : -1
+  if (at >= 0) return [name.slice(0, at), name.slice(at + 1)]
+  return [TITLES[setting] ? t(TITLES[setting]) : "", name]
 }
 
 /** One `set` entry of a diary or a timeline, `label: old → new` for each value. */
@@ -111,8 +153,10 @@ export function changedText(entry, t) {
   if (!entry.changes) return entry.text
   return entry.changes
     .map(({ name, was, now }) => {
-      const id = `${entry.setting}.${name}`
-      const label = LABELS[id] ? t(LABELS[id]) : name
+      const [owner, key] = ownerAndKey(entry.setting, name, t)
+      const id = `${entry.setting}.${key}`
+      const own = LABELS[id] ? t(LABELS[id]) : name
+      const label = LABELS[id] ? [...new Set([owner, own])].filter(Boolean).join(" · ") : name
       return `${label}: ${valueText(id, was, t)} → ${valueText(id, now, t)}`
     })
     .join("; ")

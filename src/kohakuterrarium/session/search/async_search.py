@@ -112,6 +112,8 @@ class LiveHistoryIndex:
         self._model = _ModelThread()
         self._embedder: BaseEmbedder | None = None
         self._jobs: dict[str, _Job] = {}
+        # Searches that wait for the index right now.
+        self._awaited = 0
         self._closed = False
         store.register_companion_closer(self.close)
 
@@ -200,8 +202,35 @@ class LiveHistoryIndex:
     async def _index_events(self, names: list[str]) -> None:
         await self._store.run(self._history.drop_former_vectors)
         for name in names:
+            started = time.monotonic()
             while await self._store.run(self._history.index_step, name):
                 self._advance("events")
+                if not self._awaited:
+                    # Leave the store idle as long as the step kept it busy.
+                    await asyncio.sleep(time.monotonic() - started)
+                started = time.monotonic()
+
+    async def prepare(
+        self, names: list[str], wait: float = 0.0
+    ) -> tuple[int, int] | None:
+        """Have the events of ``names`` indexed; what is left after ``wait`` seconds.
+
+        That is ``(indexed, recorded)`` events, or None when all are indexed. The
+        work goes on, slower while nobody waits for it.
+        """
+        self._awaited += wait > 0
+        try:
+            ended = await self._bring_up(
+                "events", lambda: self._index_events(names), time.monotonic() + wait
+            )
+        except IndexBusyError:
+            ended = False
+        finally:
+            self._awaited -= wait > 0
+        if ended:
+            return None
+        done, total = await self._store.run(self._history.event_coverage, names)
+        return (done, total) if done < total else None
 
     async def _load_model(self, create: Callable, config: dict | None) -> None:
         embedder = await asyncio.wrap_future(self._model.submit(create, config))
@@ -254,27 +283,28 @@ class LiveHistoryIndex:
         agent: str | None = None,
         wanted: HistoryFilter | None = None,
         semantic_fallback: bool = False,
+        wait: float | None = None,
     ) -> tuple[SearchHits, str | None]:
         """Search the history of ``names``; ``(hits, notice)``.
 
         A model that fails or is too slow leaves a keyword search, except in
-        ``semantic`` mode without ``semantic_fallback``, which raises.
+        ``semantic`` mode without ``semantic_fallback``, which raises. With
+        ``wait`` a history not indexed after so many seconds is searched by
+        keywords as far as it is; ``hits.reading`` then says how far, and
+        ``hits.meaning`` how far a model is that needs longer.
         """
         if mode not in _MODES:
             raise ValueError(f"Unknown search mode {mode!r}")
         wanted = wanted or HistoryFilter.of(agent=agent)
         deadline = time.monotonic() + SEARCH_WAIT
         notices: list[str | None] = []
-        try:
-            indexed = await self._bring_up(
-                "events", lambda: self._index_events(names), deadline
-            )
-        except IndexBusyError:
-            indexed = False
-        if not indexed:
-            notices.append(await self._store.run(self._events_notice, names))
+        reading = await self.prepare(names, SEARCH_WAIT if wait is None else wait)
+        if wait is not None:
+            deadline = time.monotonic() + wait
+        if reading:
+            notices.append(_reading_notice(*reading))
         meaning = None
-        if mode != "fts":
+        if mode != "fts" and not (reading and wait is not None):
             try:
                 meaning, notice = await self._search_meaning(
                     query,
@@ -298,9 +328,19 @@ class LiveHistoryIndex:
             hits = await self._store.run(self._history.results, meaning)
         else:
             hits = await self._store.run(self._by_both, query, meaning, k, wanted)
+        hits.reading = reading
+        if wait is not None and mode != "fts" and not reading:
+            hits.meaning = await self._meaning_left()
         self._tidy_later()
         notices.append(hits.warning)
         return hits, "\n".join(notice for notice in notices if notice) or None
+
+    async def _meaning_left(self) -> tuple[int, int] | None:
+        """How many rows have a vector while the model is at work, else None."""
+        jobs = [self._jobs[kind] for kind in _MODEL_JOBS if kind in self._jobs]
+        if all(job.task.done() for job in jobs):
+            return None
+        return await self._store.run(self._history.vector_coverage)
 
     def _by_keyword(self, query: str, k: int, wanted: HistoryFilter) -> SearchHits:
         return self._history.keyword_results(
@@ -356,12 +396,12 @@ class LiveHistoryIndex:
             notice += f": {failure}" if failure else "; the rest is being indexed."
         return scan.hits() if scan is not None else [], notice
 
-    def _events_notice(self, names: list[str]) -> str:
-        done, total = self._history.event_coverage(names)
-        return (
-            f"The history index is still being built: the oldest {done} of {total} "
-            "events are searched. Search again later for the rest."
-        )
+
+def _reading_notice(done: int, total: int) -> str:
+    return (
+        f"The history index is still being built: the oldest {done} of {total} "
+        "events are searched. Search again later for the rest."
+    )
 
 
 def _note_failure(task: asyncio.Task) -> None:

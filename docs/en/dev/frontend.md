@@ -75,7 +75,7 @@ src/kohakuterrarium-frontend/src/
 component draws what, and each loads on first use:
 
 - `TABS`: a whole page of the session.
-- `WIDGETS`: a floating widget of the dock; pinned, it fills the side view.
+- `WIDGETS`: a window of the dock, which lies over the chat; pinned, it stands in the side view.
 - `SIDES`: a view beside the chat.
 
 `provideSessionV2` gives every part the session's context (`features/session/model/sessionContext.js`): the instance, the
@@ -97,7 +97,7 @@ Upstream model recovery uses transient `type: "model_recovery"` frames with
 `source`, `turn_index`, `branch_id`, `request_id`, `request_started_at`,
 `sequence`, and `phase` (`"waiting"`, `"reconnecting"`, or `null`). The
 `session_info.model_recovery` field carries the current snapshot on local and
-remote attach. `chatRecovery.js` rejects stale request/sequence markers and
+remote attach. `features/chat/store/recovery.js` rejects stale request/sequence markers and
 clears at turn end; the chat store gates display by the viewed branch. These
 frames are excluded from the event replay ring and session transcript. They
 describe the model connection, independently of the browser's `wsStatus`.
@@ -201,7 +201,6 @@ mode overrides. UnoCSS `dark:` prefix works throughout.
 Studio applies `kt-conversation-host` to its `ChatTranscriptSection` instance
 to supply the shared conversation palette. The shared transcript component
 inherits its host's tokens; it does not establish another palette scope.
-VS Code supplies its own scope and maps tokens to editor theme variables.
 
 For global dark selectors in scoped Vue styles, keep the complete selector
 inside `:global(...)`, for example
@@ -210,4 +209,4 @@ inside `:global(...)`, for example
 target component selector.
 
 Vditor and xterm.js have their own theme systems; both watch
-`themeStore.dark` and call their respective theme-switch APIs.
+`theme.dark` (`platform/theme/theme.js`) and call their respective theme-switch APIs.

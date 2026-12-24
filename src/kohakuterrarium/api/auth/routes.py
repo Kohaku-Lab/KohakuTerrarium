@@ -20,6 +20,7 @@ import kohakuterrarium.api.auth.tokens as tokens_db
 import kohakuterrarium.api.auth.users as users_db
 from kohakuterrarium import __version__
 from kohakuterrarium.api.auth.account_changes import account_changes
+from kohakuterrarium.api.auth.caller import is_at_the_computer
 from kohakuterrarium.api.auth.config import AuthConfig
 from kohakuterrarium.api.auth.config_write import write_auth_section
 from kohakuterrarium.api.auth.db import connection
@@ -31,13 +32,18 @@ from kohakuterrarium.api.auth.dependencies import (
     holds_admin_token,
 )
 from kohakuterrarium.api.auth.entrance_mark import device_of
+from kohakuterrarium.api.auth.first_admin import COMMAND, needs_admin
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.auth.invitations import Invitation
 from kohakuterrarium.api.auth.kinds import TRUSTED, Kind
 from kohakuterrarium.api.auth.middleware import host_cookie, sends_host_token
 from kohakuterrarium.api.auth.page_mark import page_of
 from kohakuterrarium.api.auth.models import User
-from kohakuterrarium.api.auth.named_folders import checked_folders, open_folders
+from kohakuterrarium.api.auth.named_folders import (
+    FolderRefused,
+    checked_folders,
+    open_folders,
+)
 from kohakuterrarium.api.auth.socket_ticket import TICKET_SECONDS
 from kohakuterrarium.utils.logging import get_logger
 
@@ -48,6 +54,10 @@ router = APIRouter()
 
 _CAPABILITIES_SCHEMA = 1
 _HOST_COOKIE_SECONDS = 30 * 24 * 3600
+_HAS_ADMIN = {
+    "error": "has_admin",
+    "message": "this server needs no first administrator",
+}
 
 
 # Public authentication-policy discovery.
@@ -93,12 +103,30 @@ def describe_host(
             path="/",
         )
     hidden = cfg.multi_user == "required" and user is None
+    first_admin = _first_admin_answer(request, cfg)
     return {
         "name": "" if hidden else platform.node(),
         "version": __version__,
         "admin_token": admin_token,
         "user": _user_public(user) if user is not None else None,
+        **({"first_admin": first_admin} if first_admin else {}),
     }
+
+
+def _may_make_first_admin(request: Request, cfg: AuthConfig) -> bool:
+    """Whether the caller sits at this computer or has a token of the server."""
+    return (
+        is_at_the_computer(request)
+        or (cfg.admin_token_enabled and holds_admin_token(request))
+        or (cfg.host_token_enabled and sends_host_token(request.scope, cfg.host_token))
+    )
+
+
+def _first_admin_answer(request: Request, cfg: AuthConfig) -> str:
+    """``make`` or, for a caller who may not, ``ask``; empty when there is one."""
+    if not needs_admin(cfg):
+        return ""
+    return "make" if _may_make_first_admin(request, cfg) else "ask"
 
 
 # Request and response payloads.
@@ -133,6 +161,11 @@ class LoginRequest(BaseModel):
             "an additional plaintext bearer token alongside the cookie."
         ),
     )
+
+
+class FirstAdminRequest(LoginRequest):
+    username: str = Field(..., min_length=2, max_length=64)
+    password: str = Field(..., min_length=1)
 
 
 class TokenCreateRequest(BaseModel):
@@ -185,8 +218,20 @@ def _named_folders(entries: list[str]) -> list[str]:
     """The folders an administrator named; 400 for one that cannot be used."""
     try:
         return checked_folders(entries)
-    except ValueError as exc:
-        raise HTTPException(400, str(exc)) from exc
+    except FolderRefused as exc:
+        detail = {"error": exc.code, "folder": exc.folder, "message": str(exc)}
+        raise HTTPException(400, detail) from exc
+
+
+def _name_refused(exc: users_db.UserError, username: str) -> HTTPException:
+    """The answer to a user name that is taken or not allowed."""
+    taken = isinstance(exc, users_db.UsernameInUseError)
+    detail = {
+        "error": "username_taken" if taken else "username_invalid",
+        "username": username.strip(),
+        "message": str(exc),
+    }
+    return HTTPException(409 if taken else 400, detail)
 
 
 def _user_public(user: User) -> dict[str, object]:
@@ -243,6 +288,22 @@ def _maybe_mint_api_token(
         return ""
     plaintext, _ = tokens_db.create_token(conn, user.id, _AUTO_API_TOKEN_NAME)
     return plaintext
+
+
+def _start_session(
+    conn, response: Response, user: User, client_kind: str, cfg: AuthConfig
+) -> dict[str, object]:
+    """Log ``user`` in: the cookie on ``response``, and what the answer says."""
+    session_id, expires_at = sessions_db.create_session(
+        conn, user.id, expire_hours=cfg.session_expire_hours
+    )
+    users_db.touch_last_login(conn, user.id)
+    bearer = _maybe_mint_api_token(conn, user, client_kind)
+    _set_session_cookie(response, session_id, expires_at)
+    payload: dict[str, object] = {"user": _user_public(user), "expires_at": expires_at}
+    if bearer:
+        payload["token"] = bearer
+    return payload
 
 
 def _registration_allowed_or_raise(
@@ -326,10 +387,8 @@ def register(
                 folders=invite.folders if invite else (),
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
-        except users_db.UsernameInUseError as e:
-            raise HTTPException(409, str(e)) from e
-        except users_db.InvalidUsernameError as e:
-            raise HTTPException(400, str(e)) from e
+        except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
+            raise _name_refused(e, req.username) from e
 
         if invite_token:
             # Only one concurrent registration can satisfy the claim predicate.
@@ -345,17 +404,45 @@ def register(
                     },
                 )
 
-        session_id, expires_at = sessions_db.create_session(
-            conn, user.id, expire_hours=auth_config.session_expire_hours
-        )
-        users_db.touch_last_login(conn, user.id)
-        bearer = _maybe_mint_api_token(conn, user, req.client_kind)
+        return _start_session(conn, response, user, req.client_kind, auth_config)
 
-    _set_session_cookie(response, session_id, expires_at)
-    payload: dict[str, object] = {"user": _user_public(user), "expires_at": expires_at}
-    if bearer:
-        payload["token"] = bearer
-    return payload
+
+@router.post("/first-admin")
+def make_first_admin(
+    req: FirstAdminRequest,
+    request: Request,
+    response: Response,
+    auth_config: AuthConfig = Depends(get_auth_config),
+) -> dict[str, object]:
+    """Create the first administrator and start a session; 404 once there is one.
+
+    Only for somebody at this computer, or with the admin or host token.
+    """
+    if not needs_admin(auth_config):
+        raise HTTPException(404, _HAS_ADMIN)
+    if not _may_make_first_admin(request, auth_config):
+        detail = {
+            "error": "first_admin_elsewhere",
+            "message": f"make the first administrator on the computer of the server: {COMMAND}",
+        }
+        raise HTTPException(403, detail)
+    with connection() as conn:
+        try:
+            user = users_db.create_user(
+                conn,
+                req.username,
+                req.password,
+                role="admin",
+                bcrypt_rounds=auth_config.bcrypt_rounds,
+                only_first_admin=True,
+            )
+        except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
+            raise _name_refused(e, req.username) from e
+        except users_db.AdminExistsError as e:
+            raise HTTPException(404, _HAS_ADMIN) from e
+        answer = _start_session(conn, response, user, req.client_kind, auth_config)
+    account_changes(request.app).look_soon()
+    return answer
 
 
 @router.post("/login")
@@ -384,17 +471,7 @@ def login(
                     "message": "invalid username or password",
                 },
             )
-        session_id, expires_at = sessions_db.create_session(
-            conn, user.id, expire_hours=auth_config.session_expire_hours
-        )
-        users_db.touch_last_login(conn, user.id)
-        bearer = _maybe_mint_api_token(conn, user, req.client_kind)
-
-    _set_session_cookie(response, session_id, expires_at)
-    payload: dict[str, object] = {"user": _user_public(user), "expires_at": expires_at}
-    if bearer:
-        payload["token"] = bearer
-    return payload
+        return _start_session(conn, response, user, req.client_kind, auth_config)
 
 
 @router.post("/logout")
@@ -558,10 +635,8 @@ def admin_create_user(
                 folders=folders,
                 bcrypt_rounds=auth_config.bcrypt_rounds,
             )
-        except users_db.UsernameInUseError as e:
-            raise HTTPException(409, str(e)) from e
-        except users_db.InvalidUsernameError as e:
-            raise HTTPException(400, str(e)) from e
+        except (users_db.UsernameInUseError, users_db.InvalidUsernameError) as e:
+            raise _name_refused(e, req.username) from e
     return {"user": _user_public(created)}
 
 

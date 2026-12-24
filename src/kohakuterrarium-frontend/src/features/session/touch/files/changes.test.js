@@ -28,6 +28,7 @@ describe("changes", () => {
   it("makes one path of its spellings and shows it below its folder", () => {
     expect(fullPath("C:\\work\\app", "src/../lib/./a.py")).toBe("C:/work/app/lib/a.py")
     expect(fullPath("/srv/app", "/etc/x")).toBe("/etc/x")
+    expect(fullPath("/", "src/a.py")).toBe("/src/a.py")
     expect(fullPath("\\\\box\\share", "a")).toBe("//box/share/a")
     expect(pathBelow("c:\\WORK\\app", "C:/work/app/lib/a.py")).toBe("lib/a.py")
     expect(pathBelow("/srv/app", "/srv/application/a")).toBe("/srv/application/a")

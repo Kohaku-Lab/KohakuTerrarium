@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full min-h-0 overflow-y-auto p-4 flex flex-col gap-4">
+  <div class="h-full min-h-0 overflow-y-auto p-4 max-sm:px-0 flex flex-col gap-4">
     <!-- Header row: aggregate toggle (default ON) + agent picker (when single-mode) -->
     <div class="flex flex-wrap items-center gap-3 text-[12px]">
       <el-checkbox v-model="aggregateMode">{{ t("sessionViewer.cost.aggregate") }}</el-checkbox>
@@ -36,14 +36,14 @@
           <span class="ml-auto font-mono">{{ t("sessionViewer.cost.range", { n: lastTurnIndex }) }}</span>
         </div>
         <div class="flex items-end gap-px h-32 min-w-0">
-          <button v-for="t2 in turns" :key="t2.turn_index" class="flex-1 min-w-[3px] rounded-t transition-colors" :class="barClass(t2)" :style="{ height: heightFor(t2) }" :title="tooltipFor(t2)" @click="toggleTurn(t2.turn_index)" />
+          <button v-for="t2 in turns" :key="t2.turn_index" class="flex-1 min-w-[3px] max-w-10 rounded-t transition-colors" :class="barClass(t2)" :style="{ height: heightFor(t2) }" :title="tooltipFor(t2)" @click="toggleTurn(t2.turn_index)" />
         </div>
       </div>
 
       <!-- All-turns list with expandable per-agent breakdown -->
       <div class="card p-3 flex flex-col gap-1">
         <div class="text-[11px] uppercase tracking-wider text-warm-400 mb-1">{{ t("sessionViewer.cost.perTurn") }}</div>
-        <div class="grid grid-cols-[3rem_1fr_5rem_5rem_5rem_5rem_2rem] items-center gap-2 text-[10px] text-warm-400 px-1 pb-1 border-b border-warm-200 dark:border-warm-700">
+        <div class="cost-row grid items-center gap-2 text-[10px] text-warm-400 px-1 pb-1 border-b border-warm-200 dark:border-warm-700">
           <span>#</span>
           <span></span>
           <span class="text-right">{{ t("common.in") }}</span>
@@ -53,27 +53,27 @@
           <span></span>
         </div>
         <template v-for="t2 in turns" :key="t2.turn_index">
-          <button class="grid grid-cols-[3rem_1fr_5rem_5rem_5rem_5rem_2rem] items-center gap-2 text-[12px] text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
+          <button class="cost-row grid items-center gap-2 text-[12px] text-left px-1 py-1.5 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="toggleTurn(t2.turn_index)">
             <span class="font-mono text-warm-500">#{{ t2.turn_index }}</span>
-            <span class="flex items-center gap-2 min-w-0">
+            <span class="flex max-sm:flex-wrap items-center gap-2 max-sm:gap-0.5 min-w-0">
               <span v-if="t2.has_error" class="px-1 py-0 rounded bg-coral/15 text-coral-shadow dark:text-coral-light text-[10px] font-mono">{{ t("sessionViewer.mark.error") }}</span>
               <span v-if="t2.compacted" class="px-1 py-0 rounded bg-amber/15 text-amber-shadow dark:text-amber-light text-[10px] font-mono">{{ t("sessionViewer.mark.compact") }}</span>
               <span v-if="(t2.breakdown || []).length > 1" class="text-warm-400 text-[10px]">{{ t("sessionViewer.cost.nAgents", { n: t2.breakdown.length }) }}</span>
             </span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_in) }}</span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300">{{ formatTokens(t2.tokens_out) }}</span>
-            <span class="text-right font-mono" :class="t2.tokens_cached ? 'text-aquamarine' : 'text-warm-400'">{{ formatTokens(t2.tokens_cached) }}</span>
+            <span class="text-right font-mono" :class="t2.tokens_cached ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ formatTokens(t2.tokens_cached) }}</span>
             <span class="text-right font-mono text-warm-700 dark:text-warm-300"><CostShort :record="t2" /></span>
             <span class="i-carbon-chevron-right transition-transform shrink-0 justify-self-end" :class="expandedTurns.has(t2.turn_index) ? 'rotate-90 text-iolite' : 'text-warm-400'" />
           </button>
           <!-- Per-agent breakdown when expanded -->
           <div v-if="expandedTurns.has(t2.turn_index) && (t2.breakdown || []).length" class="ml-4 mb-2 pl-3 border-l border-warm-200 dark:border-warm-700 flex flex-col gap-0.5">
-            <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="grid grid-cols-[3rem_1fr_5rem_5rem_5rem_5rem_2rem] items-center gap-2 text-[11px] py-0.5">
-              <span class="font-mono text-[10px]" :class="b.kind === 'attached' ? 'text-aquamarine' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
-              <span class="font-mono text-warm-500 truncate">{{ b.agent }}</span>
+            <div v-for="(b, i) in t2.breakdown" :key="`${t2.turn_index}-${b.agent}-${i}`" class="cost-row grid items-center gap-2 text-[11px] py-0.5">
+              <span class="font-mono text-[10px]" :class="b.kind === 'attached' ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ kindText(b.kind) }}</span>
+              <span class="cost-agent font-mono text-warm-500 truncate">{{ b.agent }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_in) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400">{{ formatTokens(b.tokens_out) }}</span>
-              <span class="text-right font-mono" :class="b.tokens_cached ? 'text-aquamarine' : 'text-warm-400'">{{ formatTokens(b.tokens_cached) }}</span>
+              <span class="text-right font-mono" :class="b.tokens_cached ? 'text-aquamarine-shadow dark:text-aquamarine-light' : 'text-warm-400'">{{ formatTokens(b.tokens_cached) }}</span>
               <span class="text-right font-mono text-warm-600 dark:text-warm-400"><CostShort :record="b" /></span>
               <span></span>
             </div>
@@ -210,3 +210,22 @@ const Stat = (props) => {
 }
 Stat.props = ["label", "value"]
 </script>
+
+<style scoped>
+.cost-row {
+  grid-template-columns: 3rem 1fr repeat(4, 5rem) 2rem;
+}
+@media (max-width: 639px) {
+  .cost-row {
+    grid-template-columns: 2rem minmax(0, 1fr) repeat(3, 3rem) 3.5rem 1rem;
+    column-gap: 0.25rem;
+  }
+  /* The name has the first line, the numbers stay under their headings. */
+  .cost-agent {
+    grid-column: 2 / -1;
+  }
+  .cost-agent + span {
+    grid-column: 3;
+  }
+}
+</style>

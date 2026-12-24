@@ -18,6 +18,7 @@ from kohakuterrarium.core.agent.observability import (
     wire_scratchpad_observer,
 )
 from kohakuterrarium.core.config.history import history_embedding
+from kohakuterrarium.core.constants import NO_MODEL
 from kohakuterrarium.core.conversation.context_snapshot import (
     ContextSnapshot,
     capture_agent_context,
@@ -27,7 +28,7 @@ from kohakuterrarium.core.conversation.pinned import (
     sync_with_store as sync_pinned_with_store,
 )
 from kohakuterrarium.core.known_files.record import load_known_files
-from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.modules.plugin.creature import CreatureInfo
 from kohakuterrarium.session.attach.agent import attach_to_session as _attach_to_session
 from kohakuterrarium.session.attach.agent import (
@@ -74,6 +75,11 @@ class AgentSessionMixin:
         self._resume_events_loader = None
         self._resume_events = events
 
+    @property
+    def _resume_events_wait(self) -> bool:
+        """Whether there is saved history to replay, without reading it."""
+        return self._resume_events_loader is not None or bool(self._resume_events)
+
     def _defer_resume_events(self, loader: Callable[[], list[dict]]) -> None:
         """Have ``loader`` supply the replayable history when it is first wanted."""
         self._resume_events = None
@@ -103,16 +109,17 @@ class AgentSessionMixin:
         model = (
             getattr(self.llm, "model", "")
             or getattr(getattr(self.llm, "config", None), "model", "")
-            or "(no model)"
+            or NO_MODEL
         )
-        max_context, compact_at = context_window(self)
         # ``llm_name`` carries the canonical ``provider/name[@variations]``
         # identifier so CLI banners, the web ModelSwitcher pill, and
         # future ``/model`` invocations all show the same selector form.
         # Falls back to whatever the user originally specified if
         # resolution failed (shouldn't happen at this point but we're
         # conservative — the event still fires with best-effort data).
-        llm_identifier = self.llm_identifier() or selected_llm_name
+        llm_identifier = self.llm_identifier()
+        if not llm_identifier and not self._llm_is_given:
+            llm_identifier = selected_llm_name
         self.output_router.notify_activity(
             "session_info",
             "",
@@ -121,9 +128,7 @@ class AgentSessionMixin:
                 "model": model,
                 "llm_name": llm_identifier,
                 "agent_name": shown_name(self),
-                "max_context": max_context,
-                "context_window": model_context_window(self),
-                "compact_threshold": compact_at,
+                **context_figures(self),
             },
         )
 
@@ -151,6 +156,7 @@ class AgentSessionMixin:
         if store is None:
             if self._session_output is not None:
                 self.output_router.remove_secondary(self._session_output)
+                self._session_output.stop_watching()
                 self._session_output = None
         elif (
             self._session_output is None
@@ -158,6 +164,7 @@ class AgentSessionMixin:
         ):
             if self._session_output is not None:
                 self.output_router.remove_secondary(self._session_output)
+                self._session_output.stop_watching()
             self._session_output = SessionOutput(
                 self.config.name, store, self, capture_activity=capture_activity
             )

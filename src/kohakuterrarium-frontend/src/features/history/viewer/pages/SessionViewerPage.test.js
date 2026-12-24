@@ -18,6 +18,8 @@ import { defineComponent, h, reactive, watch } from "vue"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useTurnRollupStore } from "@/features/chat/store/turnRollup"
+import MachineNotice from "@/features/cluster/away/MachineNotice.vue"
+import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useProjectsStore } from "@/features/shell/store/projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { ElMessageBox } from "element-plus"
@@ -67,6 +69,7 @@ vi.mock("@/platform/api/api", () => {
     getHistoryDetail: vi.fn(),
     getExchanges: vi.fn(),
     setTitle: vi.fn(),
+    setSummaryText: vi.fn(),
   }
   // The real chat / trace hierarchy imports these peers; only sessionAPI
   // is exercised here.
@@ -180,6 +183,32 @@ async function clickTab(wrapper, label) {
   await button.trigger("click")
   await flushPromises()
 }
+
+describe("the saved copy of a session whose machine is away", () => {
+  const since = new Date(2026, 1, 3, 14, 2).getTime()
+
+  it("says which machine and since when, until that is back", async () => {
+    testRoute.params = { name: "s1" }
+    const cluster = useClusterStore()
+    cluster.mode = "lab-host"
+    cluster.connected = []
+    cluster.away = [{ nodeId: "desk", since, sessions: ["s1"] }]
+    const saved = mountPage({}, { real: false })
+    await flushPromises()
+    const notice = mount(MachineNotice, {
+      props: { machine: cluster.away[0], sessionName: "s1", strip: true },
+    })
+    const line = saved.find("[data-test='saved-away']")
+    expect(line.text()).toContain("desk")
+    expect(line.text()).toBe(notice.find("[data-test='machine-sentence']").text())
+    notice.unmount()
+
+    cluster.connected = ["desk"]
+    cluster.away = []
+    await flushPromises()
+    expect(saved.find("[data-test='saved-away']").exists()).toBe(false)
+  })
+})
 
 let storage
 beforeEach(() => {
@@ -384,6 +413,30 @@ describe("SessionViewerPage — real viewer workflow", () => {
       expect(w.get('[data-test="viewer-title"]').text()).toBe(expected)
       expect(w.get('[data-test="tree-focus"]').text()).toBe(expected)
     }
+    // Without a name it is called by its summary, as in History, and an edited one shows at once.
+    const summarized = (summary) => {
+      const meta = { agents: ["solo"], config_type: "agent" }
+      sessionAPI.getHistoryIndex.mockResolvedValue({ meta, summary, targets: [] })
+      sessionAPI.getExchanges.mockResolvedValue({
+        title: "",
+        summary,
+        summary_source: "user",
+        exchanges: [],
+      })
+    }
+    summarized("Run the **tools**")
+    useSessionDetailStore(file).requestReload()
+    await flushPromises()
+    expect(w.get("h1").text()).toBe("Run the tools")
+    expect(w.get("h1 + p").text()).toContain("Creature solo · ")
+    expect(w.get('[data-test="tree-focus"]').text()).toBe("solo")
+    ElMessageBox.prompt.mockResolvedValue({ value: "Count rows" })
+    summarized("Count rows")
+    await w.get('[data-test="viewer-edit-summary"]').trigger("click")
+    await flushPromises()
+    expect(w.get("h1").text()).toBe("Count rows")
+    expect(w.get('[data-test="viewer-title"]').text()).toBe("Count rows")
+    expect(w.get('[data-test="viewer-summary"]').text()).not.toContain("Count rows")
   })
 
   it("opens ?tab=conv with zero summary and loads only legal history targets", async () => {

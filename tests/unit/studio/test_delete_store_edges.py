@@ -263,7 +263,7 @@ class TestDeleteIndexAndFuzzyResolve:
         def boom_index(_session_dir):
             raise RuntimeError("index unavailable")
 
-        monkeypatch.setattr(store_mod, "get_session_index_default", boom_index)
+        monkeypatch.setattr(store_mod, "open_session_index", boom_index)
         deleted = store_mod.delete_session_files("alice")
         assert path in deleted or any(p.name.startswith("alice") for p in deleted)
         _assert_gone(path)

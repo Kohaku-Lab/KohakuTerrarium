@@ -29,7 +29,7 @@ tags:
 
 ## 官方套件包：`kt-biome`
 
-大多數人安裝的第一個套件是 `kt-biome`：展示用套件包，內含 `swe`、`reviewer`、`researcher`、`ops`、`creative`、`general`、`root` 等生物、`swe_team` 與 `deep_research` 等生態瓶，還有幾個外掛。
+大多數人安裝的第一個套件是 `kt-biome`：展示用套件包，內含生物 `swe`、`researcher`、`general`，生態瓶 `swe_team`、`deep_research`、`adaptive_team`，還有幾個外掛與工具。
 
 ```bash
 kt install @kt-biome
@@ -64,9 +64,9 @@ plugins:
     class: MyGuard
 
 io:
-  - name: discord_input
-    module: my_pack.io.discord
-    class: DiscordInput
+  - name: mail_input
+    module: my_pack.io.mail
+    class: MailInput
 
 triggers:
   - name: webhook
@@ -89,8 +89,8 @@ user_commands:
     class: DeployCommand
 
 prompts:
-  - name: git-safety
-    path: prompts/git-safety.md
+  - name: house-rules
+    path: prompts/house-rules.md
 
 framework_hints:
   framework.execution_model: |
@@ -98,6 +98,9 @@ framework_hints:
 
 llm_presets:
   - name: my-custom-model
+    provider: openrouter
+    model: qwen/qwen3-8b
+    max_context: 40960
 
 python_dependencies:
   - httpx>=0.27
@@ -110,14 +113,14 @@ python_dependencies:
 my-pack/
   kohaku.yaml
   creatures/researcher/config.yaml
-  terrariums/research_team/config.yaml
-  prompts/git-safety.md
+  terrariums/research_team/terrarium.yaml
+  prompts/house-rules.md
   skills/repo-surgery/SKILL.md
   my_pack/                     # installable python package
     __init__.py
     tools/my_tool.py
     plugins/my_guard.py
-    io/discord.py
+    io/mail.py
     triggers/webhook.py
     commands/handoff.py
     user_commands/deploy.py
@@ -128,17 +131,17 @@ Python 模組用點分路徑解析 (`my_pack.tools.my_tool:MyTool`)。設定檔�
 `python_dependencies` (加上 `requirements.txt`，若存在的話) 由
 `kt install` 透過 `sys.executable -m pip` 安裝，也就是裝進
 KohakuTerrarium 自己所在的環境。在 launcher 管理的安裝（桌面應用）
-裡，如果解譯器的 site-packages 不可寫，會改裝進 KohakuTerrarium
+裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，會改裝進 KohakuTerrarium
 私有的按 ABI 劃分的目錄（設定目錄下的 `runtime/package-deps/<abi>`），
 並以目前 release 自帶的套件庫版本作為約束。傳 `--no-deps` 可以跳過；
 依賴安裝失敗會拋 `PackageError`，不會降級成警告。
 
-### 較新的 manifest 槽位
+### 其他 manifest 槽位
 
-除了 `tools`、`plugins` 與 `llm_presets`，套件現在還可以提供：
+除了 `tools`、`plugins` 與 `llm_presets`，套件還可以提供：
 
 - `io:`：由套件解析的輸入 / 輸出模組類別
-- `chat_apps:`：用來聯絡 Gem 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
+- `chat_apps:`：用來聯絡 Gems 的聊天應用（[自訂模組](custom-modules.md#聊天應用)）
 - `triggers:`：由套件解析的觸發器類別
 - `skills:`：生物可以發現的程序性 skill 包 (`SKILL.md`)
 - `commands:`：控制器的 `##name##` 指令
@@ -195,7 +198,7 @@ class MyProvider(BaseLLMProvider):
         yield "..."
 
     @classmethod
-    def doctor(cls) -> str:          # 選填：由 `kt doctor` 顯示
+    def doctor(cls) -> str:          # 選填：由 `kt doctor --llm my-transport/my-model` 顯示
         return "ready"
 ```
 
@@ -273,8 +276,8 @@ kt uninstall my-pack
 `Terrarium.from_recipe(...)`、`compose.agent(...)`、
 `Studio.sessions.start_creature(...)`。參照到未安裝的套件會拋
 `kt.errors.PackageNotInstalledError` (指名套件、附上 `kt install`
-提示)；格式錯誤的參照 (裸 `@`、跳脫套件根目錄的路徑) 拋
-`kt.errors.PackageRefError`。
+提示)；離開套件目錄的路徑拋 `kt.errors.PackageRefError`。
+`@/creatures/x` 沒有套件名稱，指的是你自己專案（Studio 編輯的那個）裡的生物。
 
 ## 程式化 API：`kohakuterrarium.packages`
 
@@ -309,7 +312,7 @@ for pkg in packages.list_packages():
 依賴政策：安裝函式都吃 `deps="auto" | "never"`
 (`"auto"` 是預設，用 `sys.executable -m pip` 安裝；`"never"`
 跳過 Python 依賴，等同 `--no-deps`)。launcher 管理的安裝裡，如果
-解譯器的 site-packages 不可寫，會改裝進私有的按 ABI 劃分的目錄，
+解譯器的 site-packages 不可寫或屬於 macOS 應用程式，會改裝進私有的按 ABI 劃分的目錄，
 並約束到 release 自帶的版本。失敗拋出 `PackageError` 家族的
 型別化錯誤 (`PackageRefError`、`PackageNotInstalledError`、
 `PackagePathNotFoundError`)，為了方便也從這個門面 re-export。
@@ -404,11 +407,11 @@ kt edit @my-pack/creatures/researcher
 
 ### 版本管理
 
-讓 `version:` 跟 git tag 保持同步。`kt update` 會把市集套件換成上述規則選出的版本；一般的 git clone 則做 `git pull`；鎖定在某個 tag 的使用者可以手動 checkout：
+讓 `version:` 跟 git tag 保持同步。`kt update` 會把市集套件換成上述規則選出的版本；一般的 git clone 則做 `git pull`。指名版本安裝的套件（`kt install @pkg@v1.2.0`）會留在那個版本，`kt update` 會這樣告訴你；要換版本就再安裝一次：
 
 ```bash
-cd ~/.kohakuterrarium/packages/my-pack
-git checkout v0.1.0
+kt install @my-pack@v0.2.0   # exactly this version, and stay on it
+kt install @my-pack          # the newest one, and `kt update` works again
 ```
 
 ## 執行期的擴充探索
@@ -426,7 +429,7 @@ tools:
 ```yaml
 input:
   type: package
-  name: discord_input
+  name: mail_input
 
 triggers:
   - type: package
@@ -436,7 +439,7 @@ triggers:
 提示詞片段透過 Jinja include 解析：
 
 ```md
-{% include "git-safety" %}
+{% include "house-rules" %}
 ```
 
 控制器 / 使用者指令則從套件 manifest 探索，不從生物資料夾。
@@ -447,8 +450,10 @@ triggers:
 
 - **`@my-pack/...` 解析失敗。** 先 `kt list` 確認套件有裝。Editable 安裝的話，檢查 `.link` 檔指向的目錄還存在。
 - **`kt update my-pack` 說 "skipped"。** Editable 和非 git 的套件不能透過 `kt update` 更新。Editable 直接改原始目錄，複製安裝就重裝。
-- **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
-- **套件工具被內建工具遮蔽。** 內建工具優先解析。想讓你的版本勝出，就改名。
+- **`kt update` 說 "installed at pinned version"。** 你安裝時指名了那個版本。執行 `kt install @my-pack@<新版本>`，要最新的就用 `kt install @my-pack`。
+- **`kt update` 說 "local modifications"。** 有東西（多半是 Studio 編輯器）改了已安裝套件裡的檔案。提交或捨棄這些修改，或重新安裝。
+- **`python_dependencies` 沒裝起來。** 確認 `kt install` 在目前環境有安裝套件的權限 (用 virtualenv 或 `pip install --user`)。在 launcher 管理的安裝裡，如果解譯器的 site-packages 不可寫或屬於 macOS 應用程式，依賴會裝進設定目錄下的 `runtime/package-deps/<abi>`，確認該設定目錄可寫。套件要求的版本和 release 自帶的套件庫版本衝突時，會拋出附衝突說明的 `PackageError`。
+- **套件工具被內建工具遮蔽。** 沒有 `type: package` 的項目是內建工具。加上 `type: package`，或替你的工具改名。
 
 ## 另見
 

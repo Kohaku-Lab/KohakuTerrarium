@@ -16,6 +16,7 @@ export const gemRow = (values = {}) => ({
     own_ideas: "branch",
     steady_minutes: 60,
     app_notices: true,
+    compact_at: 100_000,
     quiet_from: "22:00",
     quiet_to: "08:00",
   },
@@ -35,6 +36,7 @@ export function fakeGemsAPI() {
     list: vi.fn(empty),
     options: vi.fn(async () => ({
       everywhere: true,
+      git: true,
       rhythms: [
         { id: "patrol", slots: ["09:00", "15:00", "21:00"] },
         { id: "day", slots: ["09:00", "21:00"] },

@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-6" data-test="computer-settings">
-    <div class="flex items-center max-md:flex-wrap">
+    <div class="flex items-center gap-2 max-md:flex-wrap">
       <NodeScope v-model="node" />
       <KButton class="ml-auto max-md:ml-0" size="sm" icon="i-carbon-renew" data-test="computer-reload" @click="look">{{ t("common.refresh") }}</KButton>
     </div>
@@ -139,10 +139,10 @@ async function acceptLicences() {
   )
 }
 
-/** Setting a place up means that creatures shall use it. */
+/** Setting a place up means that creatures shall use it; bringing it up to date does not. */
 async function begin(place, accepted) {
   error.value = ""
-  if (!place.chosen) await choose(place, true)
+  if (!place.chosen && place.status !== "ready") await choose(place, true)
   if (!error.value) await run(() => computerAPI.setUp(node.value, place.id, accepted))
 }
 

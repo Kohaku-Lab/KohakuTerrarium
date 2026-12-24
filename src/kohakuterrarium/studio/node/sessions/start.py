@@ -14,10 +14,7 @@ from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
 from kohakuterrarium.studio.sessions.handles import Session, now_iso
-from kohakuterrarium.studio.sessions.module_defaults import (
-    initialize_modules,
-    session_defaults,
-)
+from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.studio.sessions.naming import persist_session_name
 from kohakuterrarium.studio.sessions.registry import meta_for, stores_for
 from kohakuterrarium.studio.sessions.store_attach import (
@@ -29,7 +26,10 @@ from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.node.registry import node_op
-from kohakuterrarium.terrarium.session.autosession import end_failed_session
+from kohakuterrarium.terrarium.session.autosession import (
+    announce_opening,
+    end_failed_session,
+)
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.mobile_sandbox import default_workdir
 
@@ -57,8 +57,35 @@ async def start_creature(
     pwd: str | None = None,
     name: str | None = None,
     watched: bool = False,
+    comes_back: bool = True,
 ) -> Session:
-    """Start a session of one creature; a failed start leaves nothing behind."""
+    """Start a session of one creature; a failed start leaves nothing behind.
+
+    ``comes_back`` as in :func:`~kohakuterrarium.studio.sessions.live.starting.starting`.
+    """
+    _live.track(service.engine)
+    with _live.starting(comes_back=comes_back):
+        return await _start_creature(
+            service,
+            config_path=config_path,
+            config=config,
+            llm=llm,
+            pwd=pwd,
+            name=name,
+            watched=watched,
+        )
+
+
+async def _start_creature(
+    service: Any,
+    *,
+    config_path: str | None,
+    config: Any,
+    llm: str | None,
+    pwd: str | None,
+    name: str | None,
+    watched: bool,
+) -> Session:
     source = config_path or config
     if source is None:
         raise ValueError("Must provide config_path or config")
@@ -76,15 +103,18 @@ async def start_creature(
         is_privileged=True,
         strict=False,
         name=name,
-        io="none",
+        io="hosted",
         start=False,
+        settings={"defaults": defaults},
     )
     cid = creature.creature_id
     try:
         await attach_session_store_for_creature(
             engine, creature, config_path=config_path or ""
         )
-        await initialize_modules(service, cid, defaults)
+        if name and name.strip():
+            persist_session_name(service, creature.graph_id, creature.name)
+        await engine.settle(cid)
         await engine.start(cid)
     except BaseException:
         await _undo_start(service, engine, [creature])
@@ -96,9 +126,6 @@ async def start_creature(
         "pwd": pwd or str(default_workdir()),
         "created_at": now_iso(),
     }
-    if name and name.strip():
-        persist_session_name(service, sid, creature.name)
-    _live.track(engine)
     _summary.track(engine)
     logger.info("Creature session started", session_id=sid, creature_id=cid)
     return session_handle(engine, sid)
@@ -115,6 +142,29 @@ async def start_terrarium(
     watched: bool = False,
 ) -> Session:
     """Apply a recipe into a fresh graph and start every creature."""
+    _live.track(service.engine)
+    with _live.starting():
+        return await _start_terrarium(
+            service,
+            config_path=config_path,
+            config=config,
+            pwd=pwd,
+            name=name.strip() if name else "",
+            llm=llm,
+            watched=watched,
+        )
+
+
+async def _start_terrarium(
+    service: Any,
+    *,
+    config_path: str | None,
+    config: TerrariumConfig | None,
+    pwd: str | None,
+    name: str,
+    llm: str | None,
+    watched: bool,
+) -> Session:
     defaults = session_defaults(watched)
     engine = service.engine
     if engine.host_resources:
@@ -137,7 +187,8 @@ async def start_terrarium(
         strict=False,
         session=False,
         start=False,
-        io="none",
+        io="hosted",
+        settings={"defaults": defaults},
     )
     sid = graph.graph_id
     # In the order the recipe added them: a root starts last.
@@ -150,18 +201,22 @@ async def start_terrarium(
     try:
         sess_dir = session_dir()
         path = Path(sess_dir) / f"{sid}.kohakutr"
-        is_new = not path.exists()
-        store = await _recipe_store(path, cfg, config_path=config_path, pwd=pwd)
+        if is_new := not path.exists():
+            announce_opening(engine, sid, path)
+        store = await _recipe_store(
+            path, cfg, config_path=config_path, pwd=pwd, name=name
+        )
         try:
             await engine.attach_session(sid, store)
         except BaseException:
             store.close(update_status=False)
             raise
+        engine._owned_sessions.add(sid)
         created = str(store.path) if is_new else None
         stores_for(service)[sid] = store
         _index_hooks.attach(sid, store, sess_dir)
         for cid in graph.creature_ids:
-            await initialize_modules(service, cid, defaults)
+            await engine.settle(cid)
     except Exception as exc:
         if defaults:
             await _undo_start(service, engine, members, created)
@@ -178,28 +233,31 @@ async def start_terrarium(
         raise
 
     meta_for(service)[sid] = {
-        "name": (name.strip() if name and name.strip() else cfg.name),
+        "name": name or cfg.name,
         "config_path": config_path or "",
         "pwd": pwd or str(default_workdir()),
         "created_at": now_iso(),
         "has_root": cfg.root is not None,
     }
-    if name and name.strip():
-        persist_session_name(service, sid, name.strip())
-    _live.track(engine)
     _summary.track(engine)
     logger.info("Terrarium session started", session_id=sid)
     return session_handle(engine, sid)
 
 
 async def _recipe_store(
-    path: Path, cfg: TerrariumConfig, *, config_path: str | None, pwd: str | None
+    path: Path,
+    cfg: TerrariumConfig,
+    *,
+    config_path: str | None,
+    pwd: str | None,
+    name: str,
 ) -> SessionStore:
     """Create the session file of a recipe, with what the recipe says about itself."""
     path.parent.mkdir(parents=True, exist_ok=True)
     return await open_owned_store(
         _open_recipe_store,
         path,
+        name,
         session_id=path.stem,
         config_type="terrarium",
         config_path=config_path or "",
@@ -225,11 +283,13 @@ async def _recipe_store(
     )
 
 
-def _open_recipe_store(path: Path, **meta: Any) -> SessionStore:
-    """Open a recipe's session file and write its metadata (blocking)."""
+def _open_recipe_store(path: Path, name: str, **meta: Any) -> SessionStore:
+    """Open a recipe's session file, write its metadata and its ``name`` (blocking)."""
     store = SessionStore(path, writer_lock=True)
     try:
         store.init_meta(**meta)
+        if name:
+            store.meta["name"] = name
     except BaseException:
         store.close(update_status=False)
         raise

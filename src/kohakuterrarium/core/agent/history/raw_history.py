@@ -22,6 +22,10 @@ from kohakuterrarium.core.conversation.snapshot import (
     replayed_compact_state,
 )
 from kohakuterrarium.llm.message import dicts_to_messages
+from kohakuterrarium.session.history.prefix_window import (
+    check_stand_ins,
+    refuse_stand_ins,
+)
 from kohakuterrarium.session.history.replay import (
     compact_covered_event_ids,
     normalize_tool_call_events,
@@ -143,6 +147,90 @@ def _accepted_native_prefix(
     return detached
 
 
+def _native_source(
+    native: Conversation,
+    target: UserMessageSelector,
+    prefix: RawHistoryPrefix,
+    source: PreparedHistorySource,
+) -> PreparedHistorySource:
+    return PreparedHistorySource(
+        native,
+        target.turn_index,
+        target.branch_id,
+        _parent_of(prefix, target),
+        source.cutoff,
+        deepcopy(source.compact_state),
+    )
+
+
+def _parent_of(
+    prefix: RawHistoryPrefix, target: UserMessageSelector
+) -> tuple[tuple[int, int], ...]:
+    return tuple(
+        (turn, branch)
+        for turn, branch in prefix.branch_view.items()
+        if 0 < turn < target.turn_index and branch > 0
+    )
+
+
+def prepare_held_prefix(
+    agent: RawHistoryAgent,
+    target: UserMessageSelector,
+    *,
+    branch_view: dict[int, int] | None = None,
+    source: PreparedHistorySource,
+) -> PreparedHistorySource | None:
+    """The canonical prefix while the conversation of ``source`` still holds the target.
+
+    Reads the target and the summaries through the index of the log. ``None``
+    says that only the whole log can answer.
+    """
+    store, name = agent.session_store, agent.config.name
+    digest_of = getattr(store, "event_digest", None)
+    if not callable(digest_of):
+        return None
+    digest = digest_of(name)
+    with store.digest_lock:
+        if not (digest.regular and digest.complete):
+            return None
+        summary_seqs = digest.summaries_below()
+    targets = store.user_message_events(name, target.turn_index, target.branch_id)
+    if [event.get("event_id") for event in targets] != [target.event_id]:
+        return None
+    summaries = store.get_events_at_seqs(name, summary_seqs).values()
+    events = sorted([*summaries, *targets], key=lambda event: event["event_id"])
+    prefix = select_raw_history_prefix(
+        events, selector=target, branch_view=branch_view, copy=False
+    )
+    native = _accepted_native_prefix(agent, prefix, events, source)
+    return None if native is None else _native_source(native, target, prefix, source)
+
+
+def shown_message(
+    agent: RawHistoryAgent, turn_index: int, branch_view: dict[int, int]
+) -> tuple[UserMessageSelector, dict[int, int]] | None:
+    """The message of ``turn_index`` that ``branch_view`` shows, and all it shows.
+
+    ``None`` when the index of the log cannot tell.
+    """
+    store, name = agent.session_store, agent.config.name
+    digest_of = getattr(store, "event_digest", None)
+    if not callable(digest_of):
+        return None
+    digest = digest_of(name)
+    with store.digest_lock:
+        if not (digest.regular and digest.complete):
+            return None
+        shown = digest.select(branch_view)
+    if turn_index not in shown:
+        return None
+    said = store.user_message_events(name, turn_index, shown[turn_index])
+    if len(said) != 1:
+        return None
+    named = UserMessageSelector(said[0]["event_id"], turn_index, shown[turn_index])
+    return named, shown
+
+
 def prepare_raw_prefix_for_target(
     agent: RawHistoryAgent,
     target: UserMessageSelector,
@@ -154,8 +242,8 @@ def prepare_raw_prefix_for_target(
 ) -> PreparedHistorySource:
     """Prepare a detached canonical prefix without adopting history state.
 
-    ``events`` and ``records`` are the agent's log and checkpoints, for a caller
-    that has read them.
+    ``events`` and ``records`` are the agent's log, or the window of it that
+    ends with the target, and its checkpoints, for a caller that has read them.
     """
     if agent.session_store is None:
         raise ValueError("raw persisted history is unavailable")
@@ -172,21 +260,9 @@ def prepare_raw_prefix_for_target(
         branch_view=branch_view,
         copy=False,
     )
-    parent = tuple(
-        (turn, branch)
-        for turn, branch in prefix.branch_view.items()
-        if 0 < turn < target.turn_index and branch > 0
-    )
     native = _accepted_native_prefix(agent, prefix, all_events, source)
     if native is not None:
-        return PreparedHistorySource(
-            native,
-            target.turn_index,
-            target.branch_id,
-            parent,
-            source.cutoff,
-            deepcopy(source.compact_state),
-        )
+        return _native_source(native, target, prefix, source)
     target_path: set[tuple[int, int]] = {
         (turn, branch)
         for turn, branch in prefix.branch_view.items()
@@ -220,11 +296,13 @@ def prepare_raw_prefix_for_target(
         agent.config.name,
         all_events,
         prefix.branch_view,
-        replay=replay_with_settled_tools,
+        replay=refuse_stand_ins(replay_with_settled_tools),
         needs_replay=snapshot_needs_settled_tool_replay,
         before_turn=target.turn_index,
         records=records,
     )
+    if prepared is None:
+        check_stand_ins(raw_events, prefix.branch_view)
     messages = (
         prepared["messages"]
         + replay_conversation([prefix.target], include_metadata=True)
@@ -262,7 +340,7 @@ def prepare_raw_prefix_for_target(
         copy_conversation(conversation),
         target.turn_index,
         target.branch_id,
-        parent,
+        _parent_of(prefix, target),
         prepared.get("context_cutoff_event_id", 0) if prepared is not None else 0,
         deepcopy(
             prepared["compact_state"] if prepared else replayed_compact_state(messages)

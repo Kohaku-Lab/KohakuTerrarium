@@ -22,6 +22,7 @@ KohakuTerrarium 默认以无身份验证模式运行，适合桌面应用在 loo
 | 设置或更换管理员令牌 | **管理** → **安全** | `kt admin set-admin-token` |
 | 启用账户 | | `config.toml` 的 `multi_user` |
 | 添加账户、选择它能做什么 | **管理** → **用户** | `kt admin users add`、`trust`、`limit` |
+| 给忘记密码的人设新密码 | | `kt admin users reset-password` |
 | 让别人自己创建账户 | **管理** → **邀请** | `kt admin invitations create` |
 | 让应用连到另一台服务器 | 侧边栏的服务器名称 → **添加服务器** | |
 
@@ -279,6 +280,8 @@ LLM 密钥、配置文件和 MCP 服务器是**共享的**（管理员只需要�
 新会话从服务器的工作目录开始。
 
 **Studio 项目。** 每个账户在 Studio 中有自己打开的项目，打开项目不会改变别人看到的内容。
+已安装的包里的生物和模块是大家共用的：编辑页会写明这一点，也有按钮可以复制它。受限账户按**做一份我自己的**，它就会复制到这个账户自己的项目里。
+其他账户共用服务器的本地项目，所以他们看到的按钮是**做一份来修改**，复制出来的大家都看得到。
 两个账户可以打开同一个文件夹，也包括服务器的本地项目。
 
 **会话名称。** 请求中的会话名称指用户自己的会话。运营者还可以按名称打开共享会话文件夹中的
@@ -354,7 +357,7 @@ kt admin set-admin-token
 #    multi_user = "required"
 #    registration = "invite_only"
 
-# 3. 创建第一个管理员用户（交互式密码提示）。
+# 3. 创建第一个管理员（会询问密码；网页上也可以做）。
 kt admin users add operator --role admin
 
 # 4. 为家庭成员生成邀请。
@@ -367,18 +370,33 @@ kt serve start --host 0.0.0.0
 把链接 ``<KT 的地址>/#invite=<令牌>`` 发给每位家庭成员，打开后就能取名字、设密码。
 在管理页面创建的邀请会直接显示成这条链接。
 
-## 把现有单用户主机迁移到多用户
+坐在服务器那台电脑前的人，或持有主机令牌或管理员令牌的人，可以在网页上创建第一个管理员。
+如果你自己的代理没有表明自己是代理（没有 `X-Forwarded-For` 之类的头），每个访客看起来都像坐在
+那台电脑前：请在把代理开放给别人之前先创建第一个管理员，或设置主机令牌并加上
+`loopback_bypass = false`。
 
-当你在原本单用户的主机上启用 L4 时，现有的 ``ui_prefs.json`` 和
-``sessions/`` **不会**被自动移动。请显式声明它们的归属：
+`kt admin` 使用 `~/.kohakuterrarium`。如果服务器以 `--home-dir` 启动，请先把 `KT_CONFIG_DIR` 设成同一个
+文件夹：
 
 ```bash
-# 把共享状态的 UI 偏好 + .kohakutr 会话移到某用户的命名空间。
-kt admin migrate --from-shared-state --to-user operator
+KT_CONFIG_DIR=/srv/kt kt admin users add operator --role admin
 ```
 
-这是有意为之：多用户升级中的自动迁移可能把某人的会话移到错误的
-命名空间。
+在 PowerShell 中，请先运行 `$env:KT_CONFIG_DIR = "D:\kt"`，再运行命令。
+
+## 把现有单用户主机迁移到多用户
+
+要求账号时，第一个管理员拥有原本就在的东西：会话、Gems、Symbiont 与机器。文件留在原处；再把账号关掉时，所有人又都能使用它们。
+
+要把会话、项目和网页的偏好设置交给另一个账号，就搬过去：
+
+```bash
+kt admin migrate --from-shared-state --to-user NAME --dry-run   # 只说会搬什么
+kt admin migrate --from-shared-state --to-user NAME
+```
+
+请先停止 KT：开着的会话不会被搬走，命令会说是哪些。原本在运行的会话、Gems 与 Symbiont，
+会在 KT 再次启动时于新位置恢复。
 
 ## 加密原语
 
@@ -393,7 +411,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 
 ## 威胁模型
 
-**设置 → 检查** 列出主机现在开放的内容，例如别人不用登录就能连到的服务器、开放的注册，每一项都有一个按钮。`kt doctor` 会打印同一份清单。
+**设置 → 检查** 列出主机现在开放的内容，例如别人不用登录就能连到的服务器、开放的注册，每一项都有一个按钮。`kt doctor` 会打印同一份清单；服务器要求账号时，只打印这台机器本身开放的事。
 
 | 威胁 | 防御层 |
 |---|---|
@@ -413,7 +431,7 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
 
 ## TLS
 
-框架在 1.5.0 中**不**自己终止 TLS。运营者在前面放置反向代理
+框架**不**自己终止 TLS。运营者在前面放置反向代理
 （Caddy / nginx / Traefik）来处理 HTTPS。参见
 [反向代理部署](deployment-reverse-proxy.md)。
 
@@ -425,5 +443,3 @@ API 令牌和邀请由 CSPRNG 生成并以哈希形式存储，DB 泄漏无法�
   命令传递 ``[auth]`` 配置
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止 +
   CORS 白名单用于托管的静态前端
-
-要把本机已登录的 Antigravity CLI（``agy``）当作外部生物使用，请安装官方的 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) 包。

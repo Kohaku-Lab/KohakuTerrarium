@@ -38,7 +38,7 @@ class GemsPlugin(BasePlugin):
     """The side of a Gem that is inside its creature."""
 
     name = "gems"
-    description = "Makes a creature a Gem: it manages the whole KT and wakes by itself."
+    description = "The tools of a Gems, which has them by itself. In another creature it does nothing."
     priority = 40
     doc_prefix = "gems"
 

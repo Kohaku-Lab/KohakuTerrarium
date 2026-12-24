@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from kohakuvault.errors import KohakuVaultError
+
 from kohakuterrarium.errors import SessionError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import (
@@ -24,6 +26,7 @@ from kohakuterrarium.session.store.lifecycle.open import (
 )
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
+from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.terrarium.graph.topology import TopologyDelta, TopologyState
 from kohakuterrarium.terrarium.session.files import (
     delete_store_files,
@@ -174,8 +177,10 @@ def _discard(item: _Fresh) -> None:
 def _publish(item: _Fresh) -> SessionStore:
     """Give a finished partial file its session name and reopen it (blocking)."""
     partial = partial_path(item.path)
+    item.store.flush()
     item.store.close(update_status=False)
     item.store = None
+    require_whole(partial)
     if artifacts_folder(partial).is_dir():
         os.replace(artifacts_folder(partial), artifacts_folder(item.path))
     os.replace(partial, item.path)
@@ -203,7 +208,7 @@ async def topology_change(
         yield
         return
     async with engine._topology_lock:
-        prepared = PreparedCopies()
+        prepared, done = PreparedCopies(), False
         delta = plan_change(engine, graph_ids, change)
         try:
             if delta is not None:
@@ -215,6 +220,7 @@ async def topology_change(
                     engine._topology.reserved_graph_ids = delta.new_graph_ids[1:]
             engine._prepared_copies = prepared
             yield
+            done = True
         finally:
             engine._prepared_copies = None
             engine._merging_graphs = ()
@@ -222,6 +228,8 @@ async def topology_change(
             engine._retired_stores.extend(prepared.retired)
             if prepared.fresh:
                 await finish_owned(asyncio.to_thread(prepared.discard_unclaimed))
+            if not done:
+                await drain_retired(engine)
 
 
 async def close_retired(engine: "Terrarium") -> None:
@@ -259,6 +267,13 @@ def plan_change(
     return delta if delta.kind in ("merge", "split") else None
 
 
+def _write_through(store: SessionStore) -> None:
+    """Write to the file of ``store``, also when nothing waits; a failure propagates."""
+    if (version := store.meta.get("format_version")) is not None:
+        store.meta["format_version"] = version
+    store.flush()
+
+
 async def _prepare(
     engine: "Terrarium", delta: TopologyDelta, prepared: PreparedCopies
 ) -> None:
@@ -270,6 +285,9 @@ async def _prepare(
     }
     if not sources:
         return
+    # A file that cannot be written now ends the change before anything is copied.
+    for source in sources:
+        await source.run(_write_through, source)
     # A merge has one target; a split gives each child its own.
     if delta.kind == "merge":
         targets = [(gid, store_path_for(engine, gid)) for gid in delta.new_graph_ids]
@@ -316,7 +334,7 @@ async def _warm_fresh(
     ]
     try:
         item.store = await open_owned_store(_publish, item)
-    except OSError:
+    except (OSError, KohakuVaultError):
         # The change then copies on its own; a held file only costs the head start.
         logger.warning("Session copy was not published", path=str(path), exc_info=True)
         prepared.fresh.remove(item)

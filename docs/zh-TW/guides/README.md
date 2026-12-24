@@ -16,7 +16,7 @@ tags:
 ## 入門
 
 - [快速開始](getting-started.md)：安裝框架、安裝 kt-biome、跑起一個 agent。
-- [模型與金鑰](models-and-keys.md)：連接提供者、存放金鑰或登入、選擇模型。
+- [模型與金鑰](models-and-keys.md)：連接供應商、存放金鑰或登入、選擇模型。
 - [改東西前先詢問](asking-before-changes.md)：生物在執行指令或改檔案之前要不要先問你。
 - [應用程式的設定](settings.md)：主題、語言、通知、記錄檔、資料夾，以及哪些東西對外開放。
 - [費用](cost.md)：一個工作階段花了多少，以及怎麼少花一點。
@@ -30,23 +30,23 @@ tags:
 - [生態瓶](terrariums.md)：橫向多代理，頻道、輸出接線、特權節點、熱插拔、觀察。
 - [組合代數](composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 與 async callable 串起來。
 - [程式化使用](programmatic-usage.md)：在你自己的 Python 程式碼裡驅動 `Terrarium`、`Creature`、`Studio` 與底層 `Agent`。
-- [Programmatic Drive](programmatic-drive.md)：持久承諾執行期——啟用它、建立/管理 Drive、提議完成、sidecar 持久化、resume。
+- [Programmatic Drive](programmatic-drive.md)：目標與其他長期工作背後的執行期，從 Python 使用：建立/管理 Drive、提議完成、sidecar 持久化、resume。
 - [Studio](studio.md)：目錄、身分、工作階段、儲存與編輯器的管理層。
-- [Goal](goal.md)：`/goal` 作為 Drive 之上的選用組合——註冊項與外掛開關、命令集、完成語義。
+- [Goal](goal.md)：`/goal`：生物會跨越許多輪持續進行、直到達成的事。
 - [Drive 身分恢復](drive-identity-recovery.md)：停止工作階段時 Drive 保留什麼，以及逾時後怎麼再停止一次。
-- [Gem](gems.md)：照看你整個 KT、會自己醒來的生物。
+- [Gems](gems.md)：照看你整個 KT、會自己醒來的生物。
 
 ## 存續
 
 - [工作階段與恢復](sessions.md)：`.kohakutr` 檔案怎麼運作、如何恢復生物、怎麼重播對話歷史。
-- [歷史搜尋](history-search.md)：工作階段上的 FTS5 + vector 搜尋、embedding 提供者、檢索模式。
+- [歷史搜尋](history-search.md)：工作階段上的 FTS5 + vector 搜尋、embedding 供應商、檢索模式。
 
 ## 擴充
 
 - [外掛](plugins.md)：lifecycle hook 與 prompt 貢獻的用法、組合、時機。
 - [子代理](sub-agents.md)：內建與內聯專家、執行期預算外掛和自動壓縮。
 - [外部生物](external-creatures.md)：把外部 agent harness 當作生物執行；介面、host 服務、後端綁定。
-- [共生者](symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的代理進入工作階段，或讓它管理整個 KT。
+- [共生者](symbionts.md)：用 `kt-link` 邀請 Claude Code、Codex 或其他 KT 外面的 agent 進入工作階段，或讓它管理整個 KT。
 - [自訂模組](custom-modules.md)：自訂輸入、觸發器、工具、輸出、子代理的寫法與註冊。
 - [MCP](mcp.md)：連接 Model Context Protocol 伺服器，把它們的工具暴露給生物。
 - [MCP 伺服器](mcp-server.md)：向外部 MCP 用戶端提供 KT 工具與本機任務委派。
@@ -67,6 +67,7 @@ tags:
 - [systemd 部署](deployment-systemd.md)：透過 `kt service install` 安裝為強化後的 systemd 服務。
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 終止的 nginx 與 Cloudflare Tunnel 設定。
 - [桌面應用程式](desktop-app.md)：已安裝的應用程式與 `kt app`、終端機指令、本機服務如何受保護、首次執行的放行。
+- [VS Code](vscode.md)：在程式碼旁邊和生物一起工作，從編輯器安裝與啟動。
 - [應用更新](app-update.md)：桌面 app 透過托管 venv 自我更新（不用重下載安裝器）。
 - [前端版面](frontend-layout.md)：網頁介面裡一個工作階段的各個頁面。
 - [同時看兩個對話](multi-chat.md)：在第一個對話旁邊打開第二個。

@@ -1,4 +1,4 @@
-"""Replace a file as a whole, so that a reader or a crash never meets half of it."""
+"""Replace a file as a whole, so that no reader or crash meets half of it, and read one."""
 
 import ctypes
 import json
@@ -7,7 +7,7 @@ import stat
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 PATIENCE = 10
 
@@ -66,6 +66,23 @@ def _replace_keeping_access(source: str, target: Path) -> None:
     _replace(source, target)
 
 
+def open_to_read(path: Path, *, encoding: str | None = None) -> IO[Any]:
+    """Open ``path`` for its bytes, or its text in ``encoding`` (requires blocking).
+
+    Windows refuses for a moment after the file was renamed to ``path``.
+    """
+    mode = "r" if encoding else "rb"
+    left = PATIENCE if os.name == "nt" else 0
+    while True:
+        try:
+            return path.open(mode, encoding=encoding)
+        except PermissionError:
+            if not left:
+                raise
+        left -= 1
+        time.sleep(0.02)
+
+
 def write_json(path: Path, value: Any) -> None:
     """Replace ``path`` with ``value`` as readable JSON (requires blocking)."""
     text = json.dumps(value, ensure_ascii=False, indent=2)
@@ -75,9 +92,10 @@ def write_json(path: Path, value: Any) -> None:
 def read_json(path: Path) -> Any:
     """The JSON of ``path``; ``None`` when it is missing or cannot be read."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        with open_to_read(path, encoding="utf-8") as file:
+            return json.load(file)
     except (OSError, ValueError):
         return None
 
 
-__all__ = ["read_json", "write_atomic", "write_json"]
+__all__ = ["open_to_read", "read_json", "write_atomic", "write_json"]

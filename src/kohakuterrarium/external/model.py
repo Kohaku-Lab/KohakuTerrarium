@@ -11,7 +11,7 @@ from typing import Any
 from kohakuterrarium.bootstrap.llm import config_names_llm
 from kohakuterrarium.core.agent.history.selection import persist_model_selection
 from kohakuterrarium.core.agent.observability import shown_name
-from kohakuterrarium.core.token_ledger import context_window, model_context_window
+from kohakuterrarium.core.token_ledger import context_figures
 from kohakuterrarium.errors import (
     ExternalBackendBindingError,
     ExternalCreatureUnsupportedError,
@@ -151,7 +151,6 @@ class ExternalModelMixin:
         self.subagent_manager.llm = handle
         self._llm_selector = selector
         self._llm_identifier = handle._llm_identifier
-        max_context, compact_at = context_window(self)
         self.output_router.notify_activity(
             "session_info",
             f"Model switched to {handle._llm_identifier}",
@@ -160,9 +159,7 @@ class ExternalModelMixin:
                 "llm_name": handle._llm_identifier,
                 "agent_name": shown_name(self),
                 "session_id": self._bind_model_session(handle),
-                "max_context": max_context,
-                "context_window": model_context_window(self),
-                "compact_threshold": compact_at,
+                **context_figures(self),
             },
         )
 

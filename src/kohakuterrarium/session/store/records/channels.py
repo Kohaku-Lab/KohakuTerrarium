@@ -2,25 +2,12 @@
 
 import threading
 import time
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.channel import is_message
-from kohakuterrarium.session.store.events.flush import insert_fts_rows
 from kohakuterrarium.session.store.events.counters import restore_suffix_counters
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
-
-
-def _fts_row(channel: str, key: str, data: Any) -> tuple[str, dict] | None:
-    """The full-text row of one message, or None when it has no text to index."""
-    content = data.get("content", "") if isinstance(data, dict) else ""
-    if not isinstance(content, str) or len(content) <= 10:
-        return None
-    return content, {
-        "channel_key": key,
-        "channel": channel,
-        "sender": data.get("sender", ""),
-        "type": "channel",
-    }
 
 
 def message_window(
@@ -40,14 +27,27 @@ def message_window(
 class ChannelRecordsMixin:
     """Append-only channel messages with per-channel sequence keys."""
 
-    # Tables opened by the handle part.
+    # Opened by the handle part.
     channels: Any
-    fts: Any
 
     def _init_channels(self) -> None:
         self._channel_seq: dict[str, int] = {}
         # Held while a message takes its number and is written.
         self._channel_lock = threading.Lock()
+        self._channel_subscribers: list[Callable[[], None]] = []
+
+    def subscribe_channels(self, callback: Callable[[], None]) -> None:
+        """Have ``callback`` called whenever channel messages were written."""
+        self._channel_subscribers.append(callback)
+
+    def unsubscribe_channels(self, callback: Callable[[], None]) -> None:
+        """Remove a callback; one that is not registered is no error."""
+        if callback in self._channel_subscribers:
+            self._channel_subscribers.remove(callback)
+
+    def _tell_channels(self) -> None:
+        for told in tuple(self._channel_subscribers):
+            told()
 
     def _restore_channel_counters(self) -> None:
         restore_suffix_counters(self.channels, ":m", self._channel_seq)
@@ -65,12 +65,14 @@ class ChannelRecordsMixin:
             seq = self._next_channel_seq(channel)
             key = f"{channel}:m{seq:06d}"
             self.channels[key] = data
-
-        # The channel row commits now, so its FTS row does too.
-        row = _fts_row(channel, key, data)
-        if self.fts is not None and row is not None:
-            insert_fts_rows(self.fts, [row])
+        self._tell_channels()
         return key
+
+    def put_channel_message(self, channel: str, seq: int, data: dict) -> None:
+        """Write a message under the number it has in the file it is copied from."""
+        with self._channel_lock:
+            self.channels[f"{channel}:m{seq:06d}"] = data
+            self._channel_seq[channel] = max(self._channel_seq.get(channel, 0), seq + 1)
 
     def append_channel_messages(self, channel: str, messages: list[dict]) -> list[int]:
         """Append messages of another store unchanged. Returns their sequences."""
@@ -81,11 +83,7 @@ class ChannelRecordsMixin:
             self.channels.put_many(
                 [(f"{channel}:m{seq:06d}", data) for seq, data in placed]
             )
-        if self.fts is not None:
-            rows = (
-                _fts_row(channel, f"{channel}:m{seq:06d}", data) for seq, data in placed
-            )
-            insert_fts_rows(self.fts, [row for row in rows if row is not None])
+        self._tell_channels()
         return [seq for seq, _ in placed]
 
     def channel_ends(self) -> dict[str, int]:

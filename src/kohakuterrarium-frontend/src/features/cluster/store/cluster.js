@@ -16,7 +16,8 @@
  * Machines that are not there:
  *   - ``away`` lists the ones that were connected and left, with the ids
  *     of their sessions, those whose creatures were ``removed`` and its
- *     other ``creatures`` with what it does to each once it is back
+ *     other ``creatures`` with what it does to each once it is back,
+ *     and ``stopping`` for sessions that stop or end as a whole then
  *     (``GET /api/lab/status``); it is read again
  *     whenever the running sessions change.
  *   - ``silent`` names the ones that are connected and do not answer.
@@ -76,7 +77,7 @@ export const useClusterStore = defineStore("cluster", () => {
     latestToken.value = tok || ""
   }
 
-  /** @type {import('vue').Ref<Array<{nodeId: string, since: number|null, sessions: string[], removed: string[], creatures: Record<string, string>|null}>>} */
+  /** @type {import('vue').Ref<Array<{nodeId: string, since: number|null, sessions: string[], removed: string[], creatures: Record<string, string>|null, stopping: Record<string, string>}>>} */
   const away = ref([])
   /** Ids of the connected machines as the lab status says, or null before the first answer. */
   const connected = ref(null)
@@ -97,8 +98,8 @@ export const useClusterStore = defineStore("cluster", () => {
   /** Changes whenever a machine leaves, comes back, or loses a session to another one. */
   const awayKey = computed(() =>
     away.value
-      .map(({ nodeId, sessions, creatures }) =>
-        [nodeId, ...sessions, ...Object.entries(creatures || {}).flat()].join(" "),
+      .map(({ nodeId, sessions, creatures, stopping }) =>
+        [nodeId, ...sessions, ...Object.entries({ ...creatures, ...stopping }).flat()].join(" "),
       )
       .join("|"),
   )
@@ -123,6 +124,12 @@ export const useClusterStore = defineStore("cluster", () => {
     return away.value.some((machine) => machine.removed?.includes(sessionId))
   }
 
+  /** What a session does once its machine is back: "stop_session", "end_session" or "". */
+  function stoppingOf(sessionId) {
+    const machine = away.value.find((one) => one.stopping?.[sessionId])
+    return machine?.stopping[sessionId] || ""
+  }
+
   function isSilent(nodeId) {
     return silent.value.includes(nodeId)
   }
@@ -131,17 +138,12 @@ export const useClusterStore = defineStore("cluster", () => {
     silent.value = isCluster.value ? nodeIds : []
   }
 
-  /** Ask which machines are connected and which are away. Keeps the last answer on a failure. */
-  async function refreshAway() {
+  /** The lab's status; who is connected and who is away is kept from the newest answer. */
+  async function askStatus() {
     const mine = ++statusRequest
     const scope = getRuntimeScope()
-    let status
-    try {
-      status = await nodesAPI.labStatus()
-    } catch {
-      return
-    }
-    if (mine !== statusRequest || scope !== getRuntimeScope()) return
+    const status = await nodesAPI.labStatus()
+    if (mine !== statusRequest || scope !== getRuntimeScope()) return status
     connected.value = (status?.clients || []).map((client) => client.node_id)
     away.value = (status?.away || [])
       .filter((machine) => !connected.value.includes(machine.node_id))
@@ -151,8 +153,13 @@ export const useClusterStore = defineStore("cluster", () => {
         sessions: machine.sessions || [],
         removed: machine.removed || [],
         creatures: machine.creatures || null,
+        stopping: machine.stopping || {},
       }))
+    return status
   }
+
+  /** Ask which machines are connected and which are away. Keeps the last answer on a failure. */
+  const refreshAway = () => askStatus().catch(() => {})
 
   function forgetAway() {
     statusRequest += 1
@@ -170,27 +177,29 @@ export const useClusterStore = defineStore("cluster", () => {
     return siteById.value[nodeId] || null
   }
 
+  /** No other machine can connect here. */
+  function alone() {
+    mode.value = "standalone"
+    sites.value = []
+    forgetAway()
+    lastHydratedAt.value = Date.now()
+  }
+
   async function hydrate() {
     error.value = ""
-    // The status is a cheap answer; the node list waits for silent machines.
-    const known = isCluster.value ? refreshAway() : null
-    // Mode discovery: ``/api/nodes`` is lab-host-only — backend
-    // returns 404 in standalone mode (see api/routes/nodes.py:34).  A
-    // successful response with at least one site is the cluster
-    // signal.  This keeps the cluster store isolated from the studio
-    // API surface.
+    let known = null
     let resp
     try {
+      if (isCluster.value) {
+        // The status is a cheap answer; the node list waits for silent machines.
+        known = refreshAway()
+      } else if ((await askStatus())?.mode !== "lab-host") {
+        return alone()
+      }
       resp = await nodesAPI.list()
     } catch (e) {
-      const status = e?.response?.status
-      if (status === 404) {
-        mode.value = "standalone"
-        sites.value = []
-        forgetAway()
-        lastHydratedAt.value = Date.now()
-        return
-      }
+      // Without a lab there is no node list any more.
+      if (e?.response?.status === 404) return alone()
       // Other failures (5xx / network): leave previous mode + sites
       // in place so a transient hiccup doesn't flap the UI.
       error.value = e?.message || String(e)
@@ -207,7 +216,7 @@ export const useClusterStore = defineStore("cluster", () => {
     silent.value = sites.value
       .filter((site) => site.status === "unreachable")
       .map((site) => site.nodeId)
-    await (known || refreshAway())
+    await known
     lastHydratedAt.value = Date.now()
   }
 
@@ -287,6 +296,7 @@ export const useClusterStore = defineStore("cluster", () => {
     // actions
     awayOf,
     isRemoved,
+    stoppingOf,
     isSilent,
     setSilent,
     refreshAway,

@@ -24,16 +24,17 @@ KohakuTerrarium 附带以下运行时插件。它们在框架里没有任何特�
 | [`persistent`](#persistent) | 50 | `contribute_tools`、`contribute_user_commands`、`get_prompt_content`、`get_tool_visibility`、`on_event`、`on_turn_end`、`on_interrupt`、`on_compact_end` | `/persistent`：让 agent 持续处理任务、自行唤醒，直到任务完成的模式。 |
 | [`compact.auto`](#compactauto) | 30 | `post_llm_call`、`on_load` | 在高 token LLM 调用之后触发 context 压缩。 |
 | [`permgate`](#permgate) | 100 | `pre_tool_execute`、`on_load` | 交互式用户批准工具调用。 |
-| [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `show_app`：模型写的 HTML 应用，显示在网页界面。 |
+| [`ui.apps`](#uiapps) | 50 | `contribute_tools`、`presentation_contribution` | 加入 `canvas`：聊天旁边的网页、文档、代码与图片。 |
 | [`ui.declarative`](#uideclarative) | 50 | `presentation_contribution`、`pre_llm_call` | 行内 UI：回答里的 `<ui>` 组件（渲染器 `kt.ui`）。 |
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | 加入 `adjust_view`：agent 提出视图修改，由用户套用（渲染器 `kt.view`）。默认关闭。 |
 | [`browser`](#browser) | 0 | `contribute_tools`、`runtime_services`、`pre_tool_execute`、`get_prompt_content`、`on_disable` | 由六个 `browser_*` 工具驱动的交互式 Chromium。 |
 | [`computer`](#computer) | 0 | `contribute_tools`、`runtime_services`、`pre_llm_call`、`get_prompt_content`、`get_tool_visibility` | 生物自己的桌面，以 `computer_look` 与 `computer_do` 操作。 |
-| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gem](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gem 打开；在其他生物里不增加任何东西。 |
+| `goal` | 50 | `contribute_user_commands`、`get_prompt_content` | `/goal`：生物会跨越许多轮持续进行的事。见 [Goal](../guides/goal.md)。 |
+| `gems` | 40 | `contribute_tools`、`get_prompt_content`、`get_tool_visibility` | [Gems](../guides/gems.md) 的工具（`kt_*`）与提示词。由 KT server 为 Gems 打开；在其他生物里不增加任何东西。 |
 
 `pre_*` hook 由 priority 低的先运行。上面的顺序是默认的注册顺序。
 
-`computer`、`persistent`、`repeat_guard`、`ui.apps` 与 `ui.declarative` **默认打开**，其他插件默认关闭。`computer` 在设置里打开一个地方之前不加入任何东西。`persistent` 只有在用户用 `/persistent on` 打开模式期间才加入提示词与工具。`repeat_guard` 不加入提示词，也不加入工具；两个 `ui.*` 在连着的客户端画得出它们的渲染器之前不加入任何东西，所以无头的生物不会从它们得到提示词或工具。在 `plugins:` 里加一项就能关闭：
+`computer`、`persistent`、`repeat_guard`、`ui.apps` 与 `ui.declarative` **默认打开**，生态瓶里每只生物的 `goal` 也是；其他插件默认关闭。`computer` 在设置里打开一个地方之前不加入任何东西。`persistent` 只有在用户用 `/persistent on` 打开模式期间才加入提示词与工具。`repeat_guard` 不加入提示词，也不加入工具；两个 `ui.*` 在连着的客户端画得出它们的渲染器之前不加入任何东西，所以无头的生物不会从它们得到提示词或工具。在 `plugins:` 里加一项就能关闭：
 
 ```yaml
 plugins:
@@ -194,8 +195,6 @@ plugins:
 | `turn_budget` | `[soft, hard]` ints 或 null | null | LLM 回合数上限。soft = 警告；hard = 阻挡。hard 为 `0` 时不阻挡，每 `soft` 个回合再警告一次；其他轴也一样。 |
 | `tool_call_budget` | `[soft, hard]` ints 或 null | null | 总工具调用数上限。 |
 | `walltime_budget` | `[soft, hard]` 秒 或 null | null | 模型调用所花秒数的上限；不含工具与等待审批的时间。 |
-| `subagent_turn_budget` | `[soft, hard]` ints 或 null | null | 单一子代理运行的回合数上限。 |
-| `inject_alert` | bool | true | 越过 soft 阈值时把警告注入下一条 system / user 消息。 |
 
 任何轴跨越 hard 阈值时，下一个 `pre_tool_execute` /
 `pre_llm_call` / `pre_subagent_run` 会抛 `PluginBlockError`，错误消息
@@ -378,7 +377,7 @@ host-loop 检查，因此仍需 `compact.auto` 才能自动压缩。两种情况
 字符会写成跳脱序列。超过 64 KB 的值会截断：该项带有 `truncated: true` 与
 `size`（整个值的字节数），`detail` 在那个值的最后一行写明，整份内容的
 `truncated` 也为 true。选项为 `allow_once`、
-`allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Never ask again」）。
+`allow_session`（「Always allow」）、`deny` 与 `never_ask`（「Allow everything, never ask again」）。
 `allow_session` 让整个会话不再询问该工具：其中每只生物与子代理都算，恢复后也一样。
 `never_ask` 让[整个 KT](../guides/asking-before-changes.md) 不再询问。其他任何结果（拒绝、取消、
 `timeout_s` 内没有响应、bus 错误）都会抛 `PluginBlockError`，让 agent
@@ -417,15 +416,15 @@ plugins:
 
 ## `ui.apps`
 
-加入 `show_app` 工具：代理把一份 HTML 文档当作交互应用，显示在网页界面的 canvas 或聊天里。行内 UI 不够用时，用这个整页的方式。工具、它的指引与它在 `## Presenting your answer` 里的部分，只有在连着的客户端画得出 `kt.app` 时模型才看得到。实现：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 与 `src/kohakuterrarium/builtins/tools/app/show.py`。
+加入 `canvas` 工具：代理在网页界面的 canvas 上制作网页（交互的 HTML）、文档、代码与图片，每次修改都是一个版本。行内 UI 不够用时，用网页这个整页的方式。工具、它的指引与它在 `## Presenting your answer` 里的部分，只有在连着的客户端画得出 `kt.app` 时模型才看得到；在 `tools:` 里写一个 `canvas` 条目，工具就在每个客户端都保留，没写的选项沿用这里的。实现：`src/kohakuterrarium/builtins/plugins/apps/plugin.py` 与 `src/kohakuterrarium/builtins/tools/canvas/tool.py`。
 
 ### Options
 
 | Option | 类型 | 默认 | 用途 |
 |---|---|---|---|
-| `allowed_hosts` | str / list[str] | `common` | 应用可以从哪些主机加载脚本、样式、字体与图片：预设组名称（`common`、`fonts`、`tailwind`）与主机名称。`[]` = 没有网络。`connect-src` 一律是 `'none'`。 |
-| `default_surface` | `canvas` / `chat` | `canvas` | 新的应用在哪里打开。 |
-| `max_document_kb` | int | 256 | 应用文档的大小上限。 |
+| `allowed_hosts` | str / list[str] | `common` | 网页可以从哪些主机加载脚本、样式、字体与图片：预设名称（`common`、`fonts`、`tailwind`）与主机名称。`[]` = 没有网络。`connect-src` 一律是 `'none'`。 |
+| `default_surface` | `canvas` / `chat` | `canvas` | 新的网页在哪里打开。 |
+| `max_document_kb` | int | 256 | 网页、文档或代码的大小上限。 |
 
 ### 示例
 
@@ -446,7 +445,6 @@ plugins:
 
 - 连着的客户端报告 `kt.ui` 时（发送 `client_hello` 后的网页界面、Rich CLI 与 TUI），插件在 `## Presenting your answer` 加入行内组件的部分：各组件何时使用、写法、常用组件的属性与一个示例。较少用的组件（`accordion`、`timeline`、`tree`、`gallery`、`quiz`、`timer`、`html`……）只用一行列出名称；`info("ui:<name>")` 返回它们的属性与示例。模型不能调用 `info` 时，每个组件都会完整写出。无头的生物不会得到这个部分。
 - 无法转换或验证的块会画成错误框；下一次模型请求带一条注记，写明是哪个块与它的错误，并附上错误提到的每个组件的属性（与一个示例）。
-- VS Code 的聊天里不能运行应用框架，所以 `show_app` 的应用或行内的 `html` 块会在自己的编辑器标签页打开，套用固定的政策，没有网络连接。应用的桥接由扩展功能转送，而且每次 `kt.send` 都先问用户（「Send」或「Always for this app」），因为那个分页里的每段脚本都是模型写的。
 - 按钮或表单的 `send` 会把文字作为用户的下一条消息发送。
 
 这个插件没有选项（旧的 `default_surface` 选项会被接受并忽略）。见[聊天小工具指南](../guides/chat-widgets.md#行内-ui)。
@@ -484,7 +482,7 @@ plugins:
 - 重新生成与编辑打开的回合没有新消息，工具在那里回答 `unavailable`。
 - 生物不会得知用户的「复原」；它的下一个提议会以 `stale` 回答并附上当前状态。
 - 连接到同一只生物的窗口彼此信任。发起请求的窗口由客户端辨识，服务器并不强制，所以其他已连接的客户端也可能回答列出或提议。
-- 只要有任何已连接的客户端会绘制 `kt.view`，工具就会提供。从不绘制它的客户端（VS Code 聊天、终端）发送的消息，会在 5 秒的列出等待后得到 "no window answered"。
+- 只要有任何已连接的客户端会绘制 `kt.view`，工具就会提供。从不绘制它的客户端（终端）发送的消息，会在 5 秒的列出等待后得到 "no window answered"。
 - 列出、提议与回复像其他 widget 一样记录在 session 中。不保留的是之后再套用某个提议的方式：重放的提议会被隐藏，也无法回答。
 
 ### 示例

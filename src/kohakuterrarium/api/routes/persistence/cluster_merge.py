@@ -15,8 +15,32 @@ from kohakuterrarium.studio.persistence.viewer.rollups import (
     _usage_from_event,
     cost_notes,
     no_usage,
+    sum_turns,
     usage_totals,
 )
+
+
+def merge_exchanges(per_member: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    """The last exchanges of the first member that somebody talked to."""
+    answers = [payload for _member_sid, payload in per_member]
+    return next((one for one in answers if one.get("exchanges")), answers[0])
+
+
+def merge_exports(
+    per_member: list[tuple[str, dict[str, Any]]], kind: str
+) -> dict[str, Any]:
+    """One document with the transcripts of all members, one after the other."""
+    first, *others = (payload for _member_sid, payload in per_member)
+    if kind != "html":
+        # Each ends with a new line; Markdown takes another one between two parts.
+        between = "\n" if kind == "md" else ""
+        return {**first, "body": between.join(p["body"] for p in (first, *others))}
+    head, end, foot = first["body"].rpartition("</body>")
+    more = (
+        payload["body"].partition("<body>")[2].rpartition("</body>")[0]
+        for payload in others
+    )
+    return {**first, "body": "".join((head, *more, end, foot))}
 
 
 def merge_tree(
@@ -176,85 +200,21 @@ def merge_turns(
     from_turn: int | None,
     to_turn: int | None,
 ) -> dict[str, Any]:
-    """Merge cluster turn rows into a stable paginated sequence.
+    """One page of the aggregated turns of all members, each turn summed over them.
 
-    Turn indices are member-local, so agent or member identity breaks ties.
-    Pagination is applied after merging to make ``offset`` and ``limit`` refer
-    to the combined result rather than to each member independently.
+    Every member gives all of its turns: the page is cut here.
     """
-    rows: list[dict[str, Any]] = []
-    for member_sid, payload in per_member:
-        for row in payload.get("turns") or []:
-            tagged = dict(row)
-            tagged.setdefault("member_sid", member_sid)
-            rows.append(tagged)
-    rows.sort(
-        key=lambda r: (
-            int(r.get("turn_index") or 0),
-            str(r.get("agent") or r.get("member_sid") or ""),
-        )
+    rows = sum_turns(
+        row for _member_sid, payload in per_member for row in payload["turns"]
     )
-    total = sum(
-        int(payload.get("total", len(payload.get("turns") or [])))
-        for _member_sid, payload in per_member
-    )
-    page = rows[offset : offset + limit]
     return {
         "session_name": session_name,
         "agent": None,
         "aggregate": True,
-        "turns": page,
-        "total": total,
+        "turns": rows[offset : offset + limit],
+        "total": len(rows),
         "offset": offset,
         "limit": limit,
         "from_turn": from_turn,
         "to_turn": to_turn,
-    }
-
-
-def merge_events(
-    per_member: list[tuple[str, dict[str, Any]]],
-    session_name: str,
-    *,
-    limit: int,
-) -> dict[str, Any]:
-    """Merge cluster event rows into a stable chronological sequence.
-
-    Event IDs are monotonic only within one store, so member identity is part
-    of both the deduplication key and the timestamp tie-breaker. The requested
-    limit applies to the combined sequence.
-    """
-    rows: list[dict[str, Any]] = []
-    seen: set[tuple[str, int]] = set()
-    for member_sid, payload in per_member:
-        for ev in payload.get("events") or []:
-            eid = ev.get("event_id")
-            key = (member_sid, int(eid) if isinstance(eid, int) else -1)
-            if key in seen:
-                continue
-            seen.add(key)
-            tagged = dict(ev)
-            tagged.setdefault("member_sid", member_sid)
-            rows.append(tagged)
-    rows.sort(
-        key=lambda e: (
-            float(e.get("ts") or 0.0),
-            str(e.get("member_sid") or ""),
-            int(e.get("event_id") or 0),
-        )
-    )
-    page = rows[:limit]
-    return {
-        "session_name": session_name,
-        "agent": None,
-        "events": page,
-        "count": len(page),
-        "limit": limit,
-        "next_cursor": None,
-        "filters": {
-            "turn_index": None,
-            "types": None,
-            "from_ts": None,
-            "to_ts": None,
-        },
     }

@@ -1,10 +1,14 @@
 """Plain stdout output with streaming and resume-history support."""
 
+import errno
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import TextIO
 
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
+from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
 from kohakuterrarium.session.history.inbound import as_shown
 from kohakuterrarium.session.history.replay import (
     dedupe_adjacent_duplicate_events,
@@ -14,17 +18,35 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
+_FULL = frozenset({errno.ENOSPC, errno.EDQUOT})
+
+
+@contextmanager
+def _full_disk_is_no_error() -> Iterator[None]:
+    """Go on when the output is a file on a full disk; the stream keeps the text."""
+    try:
+        yield
+    except OSError as error:
+        if error.errno not in _FULL:
+            raise
+
 
 def _write_safe(stream: TextIO, text: str) -> None:
-    """Write text without letting console encoding mismatches crash streaming."""
-    try:
-        stream.write(text)
-        return
-    except UnicodeEncodeError:
-        pass
+    """Write text without letting console encoding or a full disk end the turn."""
+    with _full_disk_is_no_error():
+        try:
+            stream.write(text)
+            return
+        except UnicodeEncodeError:
+            pass
 
-    encoding = getattr(stream, "encoding", None) or "utf-8"
-    stream.write(text.encode(encoding, errors="replace").decode(encoding))
+        encoding = getattr(stream, "encoding", None) or "utf-8"
+        stream.write(text.encode(encoding, errors="replace").decode(encoding))
+
+
+def _flush_safe(stream: TextIO) -> None:
+    with _full_disk_is_no_error():
+        stream.flush()
 
 
 def _group_resume_events(events: list[dict]) -> list[dict]:
@@ -113,7 +135,7 @@ class StdoutOutput(BaseOutputModule):
         output += content + self.suffix
 
         _write_safe(sys.stdout, output)
-        sys.stdout.flush()
+        _flush_safe(sys.stdout)
 
         self._has_output = True
         self._streaming = False
@@ -129,7 +151,7 @@ class StdoutOutput(BaseOutputModule):
         _write_safe(sys.stdout, chunk + self.stream_suffix)
 
         if self.flush_on_stream:
-            sys.stdout.flush()
+            _flush_safe(sys.stdout)
 
         self._streaming = True
         self._has_output = True
@@ -138,7 +160,7 @@ class StdoutOutput(BaseOutputModule):
         """Flush stdout and add suffix if streaming."""
         if self._streaming:
             _write_safe(sys.stdout, self.suffix)
-        sys.stdout.flush()
+        _flush_safe(sys.stdout)
         self._streaming = False
 
     def reset(self) -> None:
@@ -150,13 +172,15 @@ class StdoutOutput(BaseOutputModule):
         self, activity_type: str, detail: str, metadata: dict
     ) -> None:
         """Present side-conversation notices independently of assistant framing."""
+        if activity_type == FILE_NOTE:
+            _write_safe(sys.stderr, f"\n{detail}\n")
         if activity_type not in ("btw_started", "btw_result"):
             return
         job_id = metadata.get("job_id", "")
         status = "error" if metadata.get("error") else "side conversation"
         text = detail or str(metadata.get("error") or "")
         _write_safe(sys.stdout, f"\n[btw {job_id} · {status}]\n{text}\n[/btw]\n")
-        sys.stdout.flush()
+        _flush_safe(sys.stdout)
 
     async def on_resume(self, events: list[dict]) -> None:
         """Render a bounded summary of live session history after resume."""
@@ -182,8 +206,11 @@ class StdoutOutput(BaseOutputModule):
                 if turn["tools"]:
                     tools_str = f" [used {', '.join(turn['tools'])}]"
                 _write_safe(sys.stdout, f"Assistant:{tools_str} {text_preview}\n")
+        for event in events:
+            if event.get("type") == FILE_NOTE:
+                _write_safe(sys.stdout, f"{file_note_text(event)}\n")
         _write_safe(sys.stdout, "--- End of history ---\n\n")
-        sys.stdout.flush()
+        _flush_safe(sys.stdout)
 
 
 class PrefixedStdoutOutput(StdoutOutput):

@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   setTitle: vi.fn(),
   setSummaryText: vi.fn(),
   refreshSummary: vi.fn(),
+  indexReading: vi.fn(),
 }))
 const instances = vi.hoisted(() => ({ fetchOne: vi.fn(), fetchAll: vi.fn() }))
 const cluster = vi.hoisted(() => ({
@@ -38,7 +39,10 @@ vi.mock("@/platform/api/api", () => ({
 vi.mock("@/features/shell/store/instances", () => ({ useInstancesStore: () => instances }))
 vi.mock("@/features/cluster/store/cluster", () => ({ useClusterStore: () => cluster }))
 vi.mock("@/platform/i18n/i18n", () => ({
-  useI18n: () => ({ t: (key) => key, locale: { value: "en" } }),
+  useI18n: () => ({
+    t: (key, { done, total } = {}) => (total ? `${key} ${done}/${total}` : key),
+    locale: { value: "en" },
+  }),
 }))
 vi.mock("element-plus", () => ({
   ElMessage: { success: messages.success, error: messages.error },
@@ -135,6 +139,35 @@ const liveRow = (over = {}) => ({
   ...over,
 })
 
+describe("HistoryPage: a server that reads its session files first", () => {
+  afterEach(() => vi.useRealTimers())
+
+  it("counts them until the list is there, then asks no more", async () => {
+    vi.useFakeTimers()
+    let answer
+    api.list.mockImplementation(() => new Promise((done) => (answer = done)))
+    const reading = (done) => ({ done, total: 2000, after_update: true })
+    api.indexReading.mockResolvedValueOnce(reading(640)).mockRejectedValueOnce(new Error("busy"))
+    api.indexReading.mockResolvedValue(reading(1280))
+    const w = mountPage()
+    const said = () => w.find('[data-test="history-loading"]').text()
+    await flushPromises()
+    expect(said()).toBe("sessions.loading")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(said()).toBe("history.readingAfterUpdate 640/2,000")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(said()).toBe("history.readingAfterUpdate 640/2,000")
+    await vi.advanceTimersByTimeAsync(500)
+    expect(said()).toBe("history.readingAfterUpdate 1,280/2,000")
+    answer({ sessions: [{ name: "saved" }], total: 1 })
+    await flushPromises()
+    expect(row(w, "saved").exists()).toBe(true)
+    const asked = api.indexReading.mock.calls.length
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.indexReading.mock.calls.length).toBe(asked)
+  })
+})
+
 describe("HistoryPage: a session that runs", () => {
   it("offers Open, which goes to the running one and resumes nothing", async () => {
     useConversationsStore().rows = [liveRow()]
@@ -162,6 +195,24 @@ describe("HistoryPage: a session that runs", () => {
   })
 })
 
+describe("HistoryPage: a running team", () => {
+  it("names its machines, and the one that is away", async () => {
+    useConversationsStore().rows = [liveRow()]
+    const parts = [
+      { name: "saved", node_id: "bay", lifecycle: { live: true } },
+      { name: "other", node_id: "box", stop_reason: "away" },
+    ]
+    api.list.mockResolvedValue({
+      sessions: [{ name: "saved", lifecycle: { live: true }, parts }],
+      total: 1,
+    })
+    const w = mountPage()
+    await flushPromises()
+    expect(row(w, "saved").find('[data-test="history-machine"]').exists()).toBe(true)
+    expect(row(w, "saved").find('[data-test="history-part-away"]').attributes("title")).toBe("box")
+  })
+})
+
 describe("HistoryPage: a session the open list does not know yet", () => {
   it("reads the open list again, so that Open replaces Resume", async () => {
     const conversations = useConversationsStore()
@@ -182,6 +233,35 @@ describe("HistoryPage: a session the open list does not know yet", () => {
     await w.find("[data-test='history-refresh']").trigger("click")
     await flushPromises()
     expect(fetchAll).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("HistoryPage: a server that brings its sessions back", () => {
+  it("says so until each one runs, or did not come back, then asks no more", async () => {
+    vi.useFakeTimers()
+    const listed = (...reasons) => ({
+      sessions: ["saved", "other"].map((name, i) => ({ name, stop_reason: reasons[i] })),
+      total: 2,
+    })
+    api.list.mockResolvedValue(listed("coming", "coming"))
+    const w = mountPage()
+    await flushPromises()
+    const says = (name, status) => row(w, name).find(`[data-test="history-status-${status}"]`)
+    expect(says("saved", "coming").exists() && says("other", "coming").exists()).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(10000)
+    expect(api.list).toHaveBeenCalledTimes(1)
+    useConversationsStore().rows = [liveRow()]
+    await flushPromises()
+    expect(says("saved", "running").exists() && says("other", "coming").exists()).toBe(true)
+    expect(api.list).toHaveBeenCalledTimes(2)
+
+    api.list.mockResolvedValue(listed(null, "crash"))
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(says("other", "crashed").exists()).toBe(true)
+    expect(api.list).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(api.list).toHaveBeenCalledTimes(3)
   })
 })
 
@@ -357,10 +437,22 @@ describe("HistoryPage: what each session is", () => {
     agents: ["a", "b"],
   }
 
-  it("shows name, status, recipe chip, summary line and turns", async () => {
+  it("shows name, status, summary line and turns, a creature once, and a turn that failed", async () => {
+    const solo = {
+      agents: ["solo"],
+      config_path: "/c/solo",
+      summary: "Count",
+      last_user: "again",
+      last_turn_failed: true,
+    }
     api.list.mockResolvedValue({
-      sessions: [labelled, { name: "probe_aa11bb22", agents: ["probe"], last_user: "hello" }],
-      total: 2,
+      sessions: [
+        labelled,
+        { name: "probe_aa11bb22", agents: ["probe"], last_user: "hello" },
+        { ...solo, name: "solo_1" },
+        { ...solo, name: "solo_2", config_path: "/c/swe", last_user: "" },
+      ],
+      total: 4,
     })
     const w = mountPage()
     await flushPromises()
@@ -375,6 +467,27 @@ describe("HistoryPage: what each session is", () => {
     expect(bare.text()).not.toContain("aa11bb22")
     expect(bare.find('[data-test="history-label"]').attributes("title")).toBe("probe")
     expect(bare.find('[data-test="history-line"]').text()).toBe("hello")
+    const once = row(w, "solo_1")
+    expect(once.text().match(/solo/g)).toHaveLength(1)
+    expect(once.find('[data-test="history-members"]').exists()).toBe(false)
+    expect(once.find('[data-test="history-line"]').text()).toBe("again · history.failed")
+    const other = row(w, "solo_2")
+    expect(other.find('[data-test="history-chip"]').text()).toBe("solo")
+    expect(other.find('[data-test="history-config"]').text()).toBe("swe")
+    expect(other.find('[data-test="history-line"]').text()).toBe("history.failed")
+    expect(r.find('[data-test="history-failed"]').exists()).toBe(false)
+  })
+
+  it("says only in an opened row that a session came from an older version", async () => {
+    api.list.mockResolvedValue({
+      sessions: [{ name: "saved", migrated_from_version: 2 }],
+      total: 1,
+    })
+    const w = mountPage()
+    await flushPromises()
+    expect(w.text()).not.toContain("lab.history.migrated")
+    await row(w, "saved").find('[data-test="history-expand"]').trigger("click")
+    expect(row(w, "saved").text()).toContain("lab.history.migrated")
   })
 
   it("expands to quote the latest exchanges, and collapses again", async () => {
@@ -454,10 +567,12 @@ describe("HistoryPage: row actions", () => {
     expect(w.find('[data-test="build"]').attributes("data-session")).toBe("saved")
     messages.confirm.mockRejectedValueOnce(new Error("cancel"))
     await row(w, "saved").find('[data-cmd="delete"]').trigger("click")
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(api.delete).not.toHaveBeenCalled()
     messages.confirm.mockResolvedValueOnce()
     await row(w, "saved").find('[data-cmd="delete"]').trigger("click")
+    await vi.dynamicImportSettled()
     await flushPromises()
     expect(messages.confirm.mock.lastCall[0].props).toMatchObject({ label: "Saved team" })
     expect(api.delete).toHaveBeenCalledWith("saved", { artifacts: false })

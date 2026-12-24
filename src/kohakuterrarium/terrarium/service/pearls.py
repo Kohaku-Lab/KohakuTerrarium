@@ -8,6 +8,7 @@ from kohakuterrarium.utils.deferred import deferred
 
 creature_pearls = deferred("kohakuterrarium.terrarium.creature.pearls:creature_pearls")
 make_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:make_pearl")
+delete_pearl = deferred("kohakuterrarium.terrarium.creature.pearls:delete_pearl")
 pearl_content = deferred("kohakuterrarium.terrarium.creature.pearls:pearl_content")
 pearl_version = deferred("kohakuterrarium.terrarium.creature.pearls:pearl_version")
 report_page_errors = deferred(
@@ -67,6 +68,10 @@ class PearlServiceProtocol(Protocol):
         title: str,
         content: str | None = None,
         artifact: str | None = None,
+    ) -> dict[str, Any]: ...
+
+    async def delete_pearl(
+        self, creature_id: str, *, pearl_id: str, version_id: str = ""
     ) -> dict[str, Any]: ...
 
 
@@ -145,6 +150,12 @@ class LocalPearlServiceMixin:
             *self._pearl_source(creature_id), kind, title, content, artifact
         )
 
+    async def delete_pearl(
+        self, creature_id: str, *, pearl_id: str, version_id: str = ""
+    ) -> dict[str, Any]:
+        source = self._pearl_source(creature_id)
+        return await delete_pearl(*source, pearl_id, version_id)
+
 
 class RemotePearlServiceMixin:
     async def list_pearls(self, creature_id: str, **kwargs) -> dict[str, Any]:
@@ -171,6 +182,9 @@ class RemotePearlServiceMixin:
 
     async def make_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:
         return await self._pearl_request("make_pearl", creature_id, kwargs)
+
+    async def delete_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:
+        return await self._pearl_request("delete_pearl", creature_id, kwargs)
 
     async def _pearl_request(self, verb: str, creature_id: str, kwargs: dict) -> dict:
         return await self._checked_req(verb, {"creature_id": creature_id, **kwargs})
@@ -210,4 +224,9 @@ class MultiNodePearlServiceMixin:
     async def make_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:
         return await self._route_per_creature(
             creature_id, lambda svc: svc.make_pearl(creature_id, **kwargs)
+        )
+
+    async def delete_pearl(self, creature_id: str, **kwargs) -> dict[str, Any]:
+        return await self._route_per_creature(
+            creature_id, lambda svc: svc.delete_pearl(creature_id, **kwargs)
         )

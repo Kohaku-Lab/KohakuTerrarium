@@ -1,6 +1,7 @@
 <template>
   <div class="flex flex-col gap-2" data-test="delete-session-question">
     <p class="m-0 break-words">{{ t("sessions.deleteConfirm", { name: label }) }}</p>
+    <p v-if="unsaved" class="m-0 break-words" data-test="delete-unsaved">{{ t("sessionDelete.unsaved", { titles: unsaved }) }}</p>
     <template v-if="about">
       <p v-if="about.files && about.shown_elsewhere" class="m-0 text-xs text-secondary" data-test="delete-files-shared">{{ t("sessionDelete.shared") }}</p>
       <div v-if="offers.length" class="flex flex-col gap-0.5">
@@ -12,8 +13,8 @@
         </label>
         <p class="m-0 pl-5.5 text-xs text-secondary">{{ t("sessionDelete.filesStay") }}</p>
       </div>
-      <p v-if="about.pearls" class="m-0 text-xs text-secondary" data-test="delete-pearls">{{ t("sessionDelete.pearls") }}</p>
-      <p v-if="about.node" class="m-0 text-xs text-secondary" data-test="delete-machine">{{ t(about.node_away ? "sessionDelete.machineAway" : "sessionDelete.machine", { machine: about.node }) }}</p>
+      <p v-if="about.pearls" class="m-0 text-xs text-secondary" data-test="delete-pearls">{{ t("sessionDelete.pearls", { n: about.pearls }) }}</p>
+      <p v-if="about.node" class="m-0 text-xs text-secondary" data-test="delete-machine">{{ machines }}</p>
     </template>
   </div>
 </template>
@@ -22,6 +23,7 @@
 import { computed, onMounted, ref } from "vue"
 
 import { sessionAPI } from "@/platform/api/api"
+import { textTitles } from "@/features/canvas/waiting/waitingTexts"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -30,6 +32,7 @@ const props = defineProps({ name: { type: String, required: true }, label: { typ
 defineEmits(["artifacts"])
 const { t } = useI18n()
 const about = ref(null)
+const unsaved = textTitles(props.name, { all: true })
 const files = computed(() => (about.value?.shown_elsewhere ? 0 : about.value?.files))
 /** What the box deletes: its files, the desktops of its creatures, what a machine that is away may have. */
 const offers = computed(() => {
@@ -41,6 +44,14 @@ const offers = computed(() => {
   } else if (desks) lines.push(t("sessionDelete.desks", { n: desks }))
   if (away && !shown && !files.value) lines.push(t("sessionDelete.filesAway", { machine: node }))
   return lines
+})
+/** Which copies on machines go now, and which once their machine is back. */
+const machines = computed(() => {
+  const { node, node_away: away, nodes_now: now } = about.value
+  const line = t(away ? "sessionDelete.machineAway" : "sessionDelete.machine", { machine: node })
+  if (!now?.length) return line
+  const names = now.map((one) => (one === "_host" ? t("cluster.site.host") : one))
+  return `${t("sessionDelete.machineNow", { machines: names.join(", ") })} ${line}`
 })
 
 onMounted(async () => {

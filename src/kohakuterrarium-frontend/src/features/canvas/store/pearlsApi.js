@@ -8,8 +8,14 @@ import { imageUrl } from "@/platform/api/workspaceFiles"
 
 const base = ({ session, creature }) =>
   `/sessions/${encodeURIComponent(session)}/creatures/${encodeURIComponent(creature)}/pearls`
+const saved = ({ session, creature, pearl_id: pearlId }) =>
+  `/pearls/${[session, creature, pearlId].map(encodeURIComponent).join("/")}`
 const one = (scope, pearlId, versionId) =>
   `${base(scope)}/${encodeURIComponent(pearlId)}/versions/${encodeURIComponent(versionId)}`
+
+/** Where the picture of an image pearl of a saved session is. */
+export const savedPicture = ({ session, artifact }) =>
+  `/api/sessions/${encodeURIComponent(session)}/artifacts/${artifact.split("/").map(encodeURIComponent).join("/")}`
 
 export const pearlsAPI = {
   /** `{recorded, pearls}` by creature id for a whole session; a creature that could not be read soon is left out. */
@@ -44,6 +50,18 @@ export const pearlsAPI = {
   /** Append `{based_on, content, title}` as the user's version; 409 when a newer one than `based_on` exists. */
   async save(scope, pearlId, own) {
     return (await api.post(`${base(scope)}/${encodeURIComponent(pearlId)}/versions`, own)).data
+  },
+  /** Delete a pearl with every version; returns the updated list. */
+  async remove(scope, pearlId) {
+    return (await api.delete(`${base(scope)}/${encodeURIComponent(pearlId)}`)).data
+  },
+  /** The newest version that this computer has of `{session, creature, pearl_id}`, by their saved names. */
+  async saved(pearl) {
+    return (await api.get(saved(pearl))).data
+  },
+  /** Delete a pearl of any session; with `node_waits`, the machines in `node` do it once they are back. */
+  async removeSaved(pearl) {
+    return (await api.delete(saved(pearl))).data
   },
   /** Tell the creature the script errors `[{message, line}]` of its page; `false` for an earlier version. */
   async failed(scope, pearlId, versionId, errors) {

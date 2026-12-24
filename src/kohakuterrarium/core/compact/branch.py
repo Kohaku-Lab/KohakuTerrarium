@@ -58,9 +58,12 @@ def compact_source_path_from_event(
     for item in raw:
         if not isinstance(item, (list, tuple)) or len(item) != 2:
             return None
-        if any(type(value) is not int or value <= 0 for value in item):
+        turn, branch = item
+        if type(turn) is not int or type(branch) is not int:
             return None
-        pairs.add(tuple(item))
+        if turn <= 0 or branch <= 0:
+            return None
+        pairs.add((turn, branch))
     return pairs
 
 

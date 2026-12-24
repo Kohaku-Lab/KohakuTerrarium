@@ -20,17 +20,6 @@
           <span class="i-carbon-launch text-xs mr-1" />
           {{ entry.action.label || entry.action.id }}
         </el-link>
-        <!-- A host that owns a backend URL installs a platform link opener:
-             a relative/external card link is resolved Host-side and opened
-             only on this user click, never by navigating the webview. -->
-        <el-link v-else-if="entry.kind === 'host'" :href="entry.href" target="_blank" rel="noopener" type="primary" underline="hover" class="card-link" @click="onOpenHostLink($event, entry.action.url)">
-          <span class="i-carbon-launch text-xs mr-1" />
-          {{ entry.action.label || entry.action.id }}
-        </el-link>
-        <span v-else-if="entry.kind === 'unavailable'" class="card-link card-link-unavailable" :title="entry.action.url" role="status">
-          <span class="i-carbon-warning-alt text-xs mr-1" />
-          {{ entry.action.label || entry.action.id }} ({{ t("chat.link.unavailable") }})
-        </span>
         <el-button v-else-if="entry.kind === 'button'" :type="confirmButtonType(entry.action.style)" @click="host.send(entry.action.id, {})">
           {{ entry.action.label || entry.action.id }}
         </el-button>
@@ -45,60 +34,29 @@ import { computed } from "vue"
 import { ElButton, ElLink } from "element-plus"
 
 import { confirmButtonType, optionLabel, useResolution } from "./legacyShared.js"
-import { resolvePlatformLink, shouldOpenThroughHost } from "@/platform/links/externalLinks.js"
+import { resolvePlatformLink } from "@/platform/links/externalLinks.js"
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { usePlatformLinkOpener } from "@/platform/links/platformLink.js"
-import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
-import { useI18n } from "@/platform/i18n/i18n"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 
 const props = defineProps({
   widget: { type: Object, required: true },
   host: { type: Object, required: true },
 })
 
-const { t } = useI18n()
 const spec = computed(() => props.widget.spec || {})
 const { isResolved, repliedActionId } = useResolution(props)
 
-const platformOrigin = usePlatformOrigin()
-const platformLinkOpener = usePlatformLinkOpener()
-// A host that installed an opener owns relative/external card links; without one
-// the browser keeps native navigation (and a genuinely unknown origin shows the
-// visible unavailable affordance).
-const hostOpensLinks = typeof platformLinkOpener === "function"
-const markdownOrigin = computed(() => {
-  if (props.host.origin) return props.host.origin
-  if (platformOrigin !== undefined) return platformOrigin
-  return typeof window !== "undefined" ? window.location.origin : null
-})
+const markdownOrigin = computed(() => props.host.origin || pageOrigin())
 
-// Resolve every card action through the one shared link policy. A link action
-// the installed platform opener must handle (a relative reference or an
-// absolute http(s) URL) is routed to the opener on click so the raw target is
-// resolved Host-side; otherwise a safely resolvable target is an anchor, a
-// relative target with a genuinely unknown origin renders a VISIBLE unavailable
-// affordance rather than being silently dropped, and a `javascript:`/`data:`
-// target is dropped entirely. Non-link actions stay buttons.
+// A link leads to its address, or is left out when its scheme is not safe; the other actions are buttons.
 const resolvedActions = computed(() =>
   (spec.value.actions || []).map((action) => {
     if (action.style !== "link") return { action, kind: "button" }
     const resolved = resolvePlatformLink(action.url, markdownOrigin.value)
-    if (hostOpensLinks && shouldOpenThroughHost(action.url)) {
-      return { action, kind: "host", href: resolved.href || String(action.url ?? "") }
-    }
-    if (resolved.href) return { action, kind: "link", href: resolved.href }
-    return { action, kind: resolved.unavailable ? "unavailable" : "drop" }
+    return resolved.href ? { action, kind: "link", href: resolved.href } : { action, kind: "drop" }
   }),
 )
 
 const hasActions = computed(() => (spec.value.actions || []).length > 0)
 const anyInlineField = computed(() => (spec.value.fields || []).some((f) => f.inline))
-
-// A host-owned card link: suppress the webview's own navigation and hand the
-// raw model-authored target to the installed opener, which resolves it against
-// the live backend URL. The opener surfaces a localized failure itself.
-function onOpenHostLink(event, target) {
-  event?.preventDefault?.()
-  if (typeof platformLinkOpener === "function") platformLinkOpener(target)
-}
 </script>

@@ -1,13 +1,15 @@
 """The chat apps of a Gem: its bots, their places and who is heard there."""
 
+import base64
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from kohakuterrarium.api.managers.keeper import AccountManagers
 from kohakuterrarium.api.remote_access.pairing.qr import qr_path
 from kohakuterrarium.api.routes.gems import get_gems
+from kohakuterrarium.utils.media_types import media_type
 
 router = APIRouter()
 
@@ -37,6 +39,28 @@ async def show_chat(
 ) -> dict[str, Any]:
     chat = await gems.ask("chat", gem_id=gem_id)
     return {**chat, "links": [_with_code(link) for link in chat["links"]]}
+
+
+@router.get("/{gem_id}/chat/symbols")
+async def chat_symbols(
+    gem_id: str, gems: AccountManagers = Depends(get_gems)
+) -> list[dict[str, str]]:
+    """The emoji and stickers of its chat apps: ``token`` in a text, ``key``."""
+    return await gems.ask("chat_symbols", gem_id=gem_id)
+
+
+@router.get("/{gem_id}/chat/symbols/picture")
+async def chat_symbol_picture(
+    gem_id: str, key: str, gems: AccountManagers = Depends(get_gems)
+) -> Response:
+    found = await gems.ask("chat_symbol_picture", gem_id=gem_id, key=key)
+    if not found["content"]:
+        raise HTTPException(404, "There is no such picture")
+    return Response(
+        base64.b64decode(found["content"]),
+        media_type=media_type(f"symbol.{found['kind']}"),
+        headers={"Cache-Control": "private, max-age=86400"},
+    )
 
 
 @router.post("/{gem_id}/chat/links")

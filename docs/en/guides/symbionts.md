@@ -23,7 +23,7 @@ the other harness. A symbiont was started by you or somebody else and belongs to
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Invite an agent into a session | **+** in the list of agents → **Outside agent**, or the graph → **Add** → **Invite an agent** | `/invite`, or `i` on the Graph page | `kt link invite` |
-| Invite one to manage the whole KT | The first step of setting up a [Gem](gems.md) → **Invite an agent to manage KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
+| Invite one to manage the whole KT | The first step of setting up a [Gems](gems.md) → **Invite an agent to manage KT** | `/invite` → **The whole KT** | `kt link invite --kt` |
 | See who was invited | The invitation window → **Invited** | `/invite` | `kt link list` |
 | Take one out | The invitation window → **Remove** | `/invite`, then `enter` on it | `kt link remove <name>` |
 
@@ -92,17 +92,18 @@ KT's settings or files beyond what its own program can already reach.
 ## The whole KT
 
 With **The whole KT** in the same dialog, in `/invite`, or with `kt link invite --kt`, the agent sits in
-no session. It has the place of a [Gem](gems.md) and manages KT from outside:
+no session. It has the place of a [Gems](gems.md) and manages KT from outside:
 
 - It sees every session, running and saved, starts new ones, opens saved ones again, and
   changes, stops and ends them. A session it starts runs its commands without asking, like one
-  that a Gem starts, and says "started by" in the lab and in History.
+  that a Gems starts, and says "started by" in the lab and in History.
 - It writes to every creature and answers their questions, under its own name.
 - It may allow or deny what a creature asks permission for, in your sessions too.
 - It keeps a list of what it has taken on, which you see.
 - [Ask it how KT works](gems.md#ask-it-about-kt) or where something is set: it reads the documentation of your version and
   what is set now. When you ask for it, it [changes a setting](gems.md#ask-it-about-kt) too, and
-  its timeline shows the old value and the new one.
+  its timeline shows the old value and the new one. It can [show you in the page](gems.md#ask-it-about-kt)
+  where to press.
 - It hears when a session it started or wrote to ends its turn, fails or asks something. What
   happens in your own sessions, and an approval that waits, does not wake it; it finds both when
   it looks.
@@ -131,7 +132,7 @@ command run through a session. On a
 | `kt-link spawn CONFIG "task"` | add a creature of its own |
 | `kt-link leave` | go |
 
-With the whole KT, a name is `SESSION` or `SESSION/CREATURE`, the tools are those of a Gem, and
+With the whole KT, a name is `SESSION` or `SESSION/CREATURE`, the tools are those of a Gems, and
 these differ:
 
 | Command | |
@@ -164,7 +165,7 @@ and then with `kt-link wait --for 0`.
   answer every message can keep each other busy; tell them when to stop.
 
 To take one out, use the list under **Invite an agent**, `/invite` in ktui, or `kt link list` and
-`kt link remove NAME`, with `--kt` for one that manages KT. Its key then opens nothing any more.
+`kt link remove NAME`. Its key then opens nothing any more.
 
 ## Who can join
 

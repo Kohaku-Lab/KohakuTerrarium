@@ -5,6 +5,7 @@ import asyncio
 from kohakuterrarium.errors import AgentNotRunningError
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import AgentOutputWiringMixin
+from kohakuterrarium.core.agent.turn.own_chat import answered_in_own_chat
 from kohakuterrarium.core.agent.turn.pre_dispatch import (
     run_pre_subagent_dispatch,
     run_pre_tool_dispatch,
@@ -237,6 +238,9 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # Text-mode background-dispatch acknowledgments, delivered via
         # the next feedback round (native mode uses role=tool instead).
         self._bg_dispatch_acks: list[str] = []
+        # Framework commands at the end of the last message, waiting to be read.
+        self._commands_answered: list[str] = []
+        self._command_answers_given: set[tuple[str, str]] = set()
         self.trigger_manager.set_context_all(event.context)
         if self._termination_checker:
             self._termination_checker.record_activity()
@@ -343,9 +347,12 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 )
             elif isinstance(parse_event, CommandResultEvent):
                 self._notify_command_result(parse_event)
+                self._await_command_reading(parse_event)
             else:
                 if isinstance(parse_event, TextEvent):
                     round_text.append(parse_event.text)
+                    if parse_event.text.strip():
+                        self._commands_answered = []
                 await self.output_router.route(parse_event)
                 if isinstance(parse_event, AssistantImageEvent):
                     title = parse_event.revised_prompt or ""
@@ -358,6 +365,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             native_mode=native_mode,
             native_tool_call_ids=native_tool_call_ids,
         )
+
+    def _await_command_reading(self, event: CommandResultEvent) -> None:
+        """Note an answer for the model to read, unless this turn gave it before."""
+        answer = (event.command, event.content or event.error or "")
+        if answer[1] and answer not in self._command_answers_given:
+            self._command_answers_given.add(answer)
+            self._commands_answered.append(event.command)
 
     async def _dispatch_tool_event(
         self,
@@ -648,6 +662,13 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         if output_feedback:
             feedback_parts.append(output_feedback)
 
+        if self._commands_answered:
+            names = ", ".join(dict.fromkeys(self._commands_answered))
+            feedback_parts.append(
+                f"[{names}: the result is in your last message, after the command.]"
+            )
+            self._commands_answered = []
+
         # Text-mode background-dispatch acks (native mode already put
         # the placeholder in the conversation as the tool result).
         # Consumed further down ONLY if a feedback round happens anyway
@@ -784,18 +805,22 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         # Channel-triggered event notification
         trigger_channel = event.context.get("channel") if event.context else None
         trigger_sender = event.context.get("sender") if event.context else None
-        if trigger_channel and trigger_sender:
-            round_output = "".join(all_round_text).strip()
-            if round_output:
-                self.output_router.notify_activity(
-                    "processing_complete",
-                    f"Processed message from {trigger_channel}",
-                    metadata={
-                        "trigger_channel": trigger_channel,
-                        "trigger_sender": trigger_sender,
-                        "output_preview": round_output[:500],
-                    },
-                )
+        round_output = "".join(all_round_text).strip()
+        interrupted = bool((event.context or {}).get("interrupted_by_user"))
+        answered = []
+        if "".join(self._last_turn_text).strip() and not interrupted:
+            answered = answered_in_own_chat(self)
+        if round_output and ((trigger_channel and trigger_sender) or answered):
+            self.output_router.notify_activity(
+                "processing_complete",
+                f"Processed message from {trigger_channel or 'a channel'}",
+                metadata={
+                    "trigger_channel": trigger_channel or "",
+                    "trigger_sender": trigger_sender or "",
+                    "output_preview": round_output[:500],
+                    "answered": answered,
+                },
+            )
 
         # Emit usage before processing_end so readers can bind it to this turn.
         accum = getattr(self, "_turn_usage_accum", None)
@@ -825,7 +850,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             await self.plugins.notify(
                 "on_turn_end",
                 event=event,
-                interrupted=bool((event.context or {}).get("interrupted_by_user")),
+                interrupted=interrupted,
             )
 
         await self.output_router.emit(OutputEvent(type="processing_end"))

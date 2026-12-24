@@ -31,11 +31,11 @@ Legend:
 | `kt config llm default <name>` | Settings → Models → preset editor → **Set as default** | ✅ |
 | `kt model list/show/default` | Settings → **Models** (aliases of `config llm *`) | ✅ |
 | `kt config key list/set` | Settings → Providers → inline key field | ✅ |
-| `kt config key delete` | Settings → Providers → trashcan next to a saved key | ✅ |
+| `kt config key delete` | Settings → Providers → **···** beside the key → **Delete API key** | ✅ |
 | `kt login codex` | Settings → Providers → Codex row → **Log in** | ✅ |
 | `kt login <openai/anthropic/...>` | Settings → Providers → inline key field (those providers use API keys, not OAuth) | ✅ |
-| `kt config mcp list/add/delete` | Settings → **MCP servers** | ✅ |
-| `kt config mcp edit` | Settings → MCP servers → row **Edit** button → modal | ✅ |
+| `kt config mcp list/add/delete` | Settings → **MCP Servers** | ✅ |
+| `kt config mcp edit` | Settings → MCP Servers → row **Edit** button → modal | ✅ |
 | `kt config spawn show/set` | Settings → **Creature runtime** → Room for spawned creatures | ✅ |
 | `kt config node show/set` | Settings → **Creature runtime** → Where creatures run | ✅ |
 | `kt config logs show/set` | Settings → **Software** → Log files | ✅ |
@@ -63,7 +63,7 @@ Legend:
 | `kt edit @pkg/...` | Library → Installed → **Edit files**, or **Open in Studio** for a linked package | ✅ |
 | `kt extension list` | Library → **Modules** | ✅ |
 | `kt extension info <name>` | Library → Modules → the module | ✅ |
-| `kt mcp list --agent <path>` | Settings → MCP → row **Edit** modal → "Used by" list | ✅ |
+| `kt mcp list --agent <path>` | Settings → MCP Servers → row **Edit** → the creatures that use it | ✅ |
 
 ## Update / self-update
 
@@ -86,18 +86,18 @@ Legend:
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt host` / `kt serve start --mode lab-host` | Settings → **Sites** (visible only in lab-host mode) | ⚠️ (you still launch the host process from the CLI / `kt service`) |
-| `kt client` / `kt lab-client` | Settings → Sites → **Spawn client…** writes the exact command | ⚠️ (you paste it on the worker host's terminal) |
-| Disconnect a worker | Settings → Sites → row menu → **Disconnect** | ✅ |
-| Block a worker | Settings → Sites → row menu → **Block** | ✅ |
-| Unblock a worker | Settings → Sites → the row of the blocked worker → **Unblock** | ✅ |
-| Rotate pairing token | Settings → Sites → **Rotate pairing token** | ✅ |
+| `kt host` / `kt serve start --mode lab-host` | Settings → **Machines** (visible only in lab-host mode) | ⚠️ (you still launch the host process from the CLI / `kt service`) |
+| `kt client` / `kt lab-client` | Settings → Machines → **Spawn client…** writes the exact command | ⚠️ (you paste it on the worker host's terminal) |
+| Disconnect a worker | Settings → Machines → row menu → **Disconnect** | ✅ |
+| Block a worker | Settings → Machines → row menu → **Block** | ✅ |
+| Unblock a worker | Settings → Machines → the row of the blocked worker → **Unblock** | ✅ |
+| Rotate pairing token | Settings → Machines → **Rotate pairing token** | ✅ |
 
 ## Deployment / OS service
 
 | `kt` verb | UI surface | Status |
 |---|---|---|
-| `kt service install/uninstall/status/edit` | Settings → **Sites**, the switch of a worker (Windows, macOS) | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
+| `kt service install/uninstall/status/edit` | Settings → **Machines**, the switch of a worker | 🔧 The rest by design: systemd unit installation runs as root on a server. Operators use the CLI or Ansible / Docker. |
 
 ## See also
 

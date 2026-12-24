@@ -6,7 +6,8 @@ announced by a notice above the input, which keeps the keys and the draft. F2 (o
 as a dialog at the input; esc or "Later" closes that again with the agent still waiting. alt+j
 announces the next one. When an item goes away the keys return to the input and the next one
 is only announced. Answers go back to the waiting router as a ``UIReply``; a supersede or the
-event's own timeout removes the item.
+event's own timeout removes the item. A text typed for a question is there again when it is
+opened again, and is shown in the conversation when the question goes without it.
 """
 
 import asyncio
@@ -15,12 +16,12 @@ import time
 import uuid
 from typing import TYPE_CHECKING, Any
 
+from kohakutui import Event
 from kohakutui.ui import Cell, Node, Text
 
-from kohakuterrarium.builtins.ktui.keys.words import word
 from kohakuterrarium.builtins.ktui.pending import LATER, SHOW_ALL, Pending, clip_rows
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
-from kohakuterrarium.studio.setup.texts import system_language
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -32,6 +33,11 @@ logger = get_logger(__name__)
 # F2 this soon after the announced item changed by itself was meant for the one before
 SETTLE_SECONDS = 0.5
 NOTICE_ROWS = 5
+
+
+def away_at(pending: Pending) -> str:
+    """The machine of who asks, while that is away; empty when it can be answered."""
+    return getattr(pending.router, "away_at", "")
 
 
 class LocalRouter:
@@ -62,11 +68,18 @@ class Interactions:
         self._clipped = False
         self._open: tuple[Pending, asyncio.Task] | None = None
         self._timers: dict[str, asyncio.TimerHandle] = {}
+        # answered here, until it is known which answer counted
+        self._sent: dict[str, tuple[Pending, str, dict]] = {}
         self._tasks: set[asyncio.Task] = set()
 
     @property
     def count(self) -> int:
         return len(self.items)
+
+    @property
+    def answerable(self) -> int:
+        """How many can be answered now: not those of a machine that is away."""
+        return sum(not away_at(p) for p in self.items)
 
     def find(self, item_id: str) -> Pending | None:
         return next((p for p in self.items if p.id == item_id), None)
@@ -81,7 +94,7 @@ class Interactions:
         if event.timeout_s:
             loop = asyncio.get_running_loop()
             self._timers[pending.id] = loop.call_later(
-                event.timeout_s, self.supersede, pending.id, "timed out"
+                event.timeout_s, self.supersede, pending.id, say("timed out")
             )
         self.app.bell()
         if self.current is None:
@@ -123,13 +136,46 @@ class Interactions:
         return reply.values.get("selected")
 
     def supersede(
-        self, event_id: str | None, reason: str = "answered elsewhere"
+        self, event_id: str | None, reason: str = say("answered elsewhere")
     ) -> None:
+        self._sent.pop(str(event_id), None)
         pending = self.find(str(event_id))
         if pending is None:
             return
         self._drop(pending)
-        pending.view.render("notice", f"{pending.title} · {reason}", "muted", None)
+        pending.view.render("notice", f"{pending.title} · {say(reason)}", "muted", None)
+        self._show_unsent(pending)
+
+    def answered(self, event_id: str, action_id: str, values: dict) -> None:
+        """A question has its answer; one that was not given here is shown."""
+        sent, *given = self._sent.pop(event_id, (None,))
+        pending = self.find(event_id)
+        shown = pending or sent
+        if shown is None or given == [action_id, values]:
+            return
+        said = say(
+            "answered elsewhere: {answer}", answer=shown.answer(action_id, values)
+        )
+        shown.view.render("notice", f"{shown.title} · {said}", "muted", None)
+        if pending is not None:
+            self._drop(pending)
+            self._show_unsent(pending)
+
+    def left(self, view: "CreatureView") -> None:
+        """Lets go what a creature asked that is no longer in the session."""
+        for pending in [p for p in self.items if p.view is view]:
+            if not isinstance(pending.router, LocalRouter):
+                self._drop(pending)
+                self._show_unsent(pending, self.shell.focused.view)
+
+    def _show_unsent(
+        self, pending: Pending, view: "CreatureView | None" = None
+    ) -> None:
+        """Writes what was typed for a question that went without it, to be copied."""
+        text, pending.typed = pending.typed or "", None
+        if text.strip():
+            said = say("not sent: {text}", text=text)
+            (view or pending.view).render("notice", said, "warning", None)
 
     def _drop(self, pending: Pending) -> None:
         if pending not in self.items:
@@ -155,6 +201,14 @@ class Interactions:
         self._changed = time.monotonic()
         self.redraw()
 
+    def machines_changed(self) -> None:
+        """A machine left or is back: what can be answered now is announced first."""
+        if self.current is not None and self._open is None and away_at(self.current):
+            ready = next((p for p in self.items if not away_at(p)), self.current)
+            self._announce(ready)
+        else:
+            self.redraw()
+
     def redraw(self) -> None:
         """The notice, fitted to the screen: the question, what it is about, how to answer."""
         if self._notice is not None:
@@ -173,10 +227,10 @@ class Interactions:
         self._clipped = hidden > 0
         lines = [Text(body)] if body else []
         if hidden:
-            plural = "s" if hidden > 1 else ""
-            lines.append(Text(f"… {hidden} more line{plural}", tone="muted"))
+            more = many(hidden, "… {n} more line", "… {n} more lines")
+            lines.append(Text(more, tone="muted"))
         lines.append(Text(self._hint(pending, opened), tone="muted"))
-        place = f"{self.items.index(pending) + 1} of {self.count}"
+        place = say("{at} of {n}", at=self.items.index(pending) + 1, n=self.count)
         spec = Cell(
             role="system",
             icon="!",
@@ -191,12 +245,15 @@ class Interactions:
         self._notice = self.app.live.add(spec, index=0)
 
     def _hint(self, pending: Pending, opened: bool) -> str:
-        lang = system_language()
-        said = [word("answer below" if opened else "F2 to answer", lang)]
+        machine = away_at(pending)
+        if machine:
+            said = [say("answer once {machine} is back", machine=machine)]
+        else:
+            said = [say("answer below") if opened else say("F2 to answer")]
         if self.count > 1 and not opened:
-            said.append(word("alt+j the next one", lang))
-        if until := pending.deadline():
-            said.append(word("answer by {time}", lang).format(time=until))
+            said.append(say("alt+j the next one"))
+        if not machine and (until := pending.deadline()):
+            said.append(say("answer by {time}", time=until))
         return " · ".join(said)
 
     def _room(self, opened: bool) -> tuple[int, int]:
@@ -221,15 +278,18 @@ class Interactions:
         if self._open is not None:
             return
         if self.current is None:
-            self.app.notify("nothing is waiting for you", "info")
+            self.app.notify(say("nothing is waiting for you"), "info")
         elif time.monotonic() - self._changed < SETTLE_SECONDS:
-            self.app.notify("that one just came up · F2 again opens it", "info")
+            self.app.notify(say("that one just came up · F2 again opens it"), "info")
         else:
             self.open(self.current)
 
     def open(self, pending: Pending | None) -> None:
         """Opens ``pending``'s dialog in place of the open one."""
         if pending is None or pending not in self.items:
+            return
+        if away_at(pending):
+            self.app.notify(self._hint(pending, False), "info")
             return
         self._close_dialog()
         self.current = pending
@@ -242,7 +302,7 @@ class Interactions:
     def next(self) -> None:
         """alt+j: announces the item after the current one (an open dialog closes)."""
         if self.current is None:
-            self.app.notify("nothing is waiting for you", "info")
+            self.app.notify(say("nothing is waiting for you"), "info")
             return
         self._close_dialog()
         at = self.items.index(self.current)
@@ -267,9 +327,18 @@ class Interactions:
 
     async def _ask(self, pending: Pending) -> None:
         answer: Any = SHOW_ALL
+
+        def typed(event: Event) -> None:
+            if "draft" in (event.value or {}):
+                pending.typed = str(event.value["draft"])
+
+        def opened(node: Node) -> None:
+            self.app.on("change", node)(typed)
+
         try:
             while answer == SHOW_ALL:
-                answer = await self.shell.dialog(pending.dialog(self._clipped))
+                spec = pending.dialog(self._clipped)
+                answer = await self.shell.dialog(spec, on_open=opened)
                 if answer == SHOW_ALL:
                     if self.shell.mode == "fullscreen":
                         # read there, answered from there
@@ -278,17 +347,24 @@ class Interactions:
                     else:
                         self._show_all(pending)
         finally:
+            self.app.off(typed)
             if self._open is not None and self._open[1] is asyncio.current_task():
                 self._open = None
         if pending not in self.items:
             return
+        if away_at(pending) and answer not in (None, LATER):
+            self.app.notify(self._hint(pending, False), "warning")
+            if pending.event.type == "ask_text":
+                pending.typed = str(answer)
+            answer = LATER
         if answer is None or answer == LATER:
             self.redraw()
             return
 
         match pending.event.type:
             case "ask_text":
-                self._reply(pending, "submit", {"text": str(answer)})
+                pending.typed = str(answer)
+                self._reply(pending, "submit", {"text": pending.typed})
             case "selection":
                 # like the web and kt-cli: a list for multi-select, one id otherwise
                 selected = (
@@ -319,6 +395,8 @@ class Interactions:
             logger.warning("ktui reply without a router", event_id=pending.id)
             return
         reply = UIReply(event_id=pending.id, action_id=action_id, values=values)
+        if not isinstance(router, LocalRouter):
+            self._sent[pending.id] = (pending, action_id, values)
         try:
             submit = getattr(router, "submit_reply_with_status", None)
             if callable(submit):
@@ -326,8 +404,18 @@ class Interactions:
             else:
                 accepted, status = bool(router.submit_reply(reply)), "unknown"
             if not accepted:
-                self.app.notify(f"{pending.title} · too late ({status})", "warning")
+                self._sent.pop(pending.id, None)
+                self.app.notify(
+                    say(
+                        "{title} · too late ({status})",
+                        title=pending.title,
+                        status=status,
+                    ),
+                    "warning",
+                )
+                self._show_unsent(pending)
         except Exception as exc:
             logger.warning(
                 "ktui reply failed", event_id=pending.id, error=str(exc), exc_info=True
             )
+            self._show_unsent(pending)

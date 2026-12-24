@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.packages.install import changes_on_update
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.packages.walk import package_snapshot
 from kohakuterrarium.studio.catalog.catalog_sources import load_workspace_manifest
@@ -18,12 +19,22 @@ from kohakuterrarium.studio.catalog.packages.scan import (
     package_ref,
 )
 from kohakuterrarium.studio.editors import creatures_crud, modules_crud
+from kohakuterrarium.studio.editors.codegen.module_class import (
+    class_of_module,
+    classes_of,
+)
 from kohakuterrarium.studio.editors.workspace import wiring as workspace_wiring
-from kohakuterrarium.studio.editors.utils_paths import ensure_in_root, sanitize_name
+from kohakuterrarium.studio.editors.utils_paths import (
+    ensure_in_root,
+    free_name,
+    sanitize_name,
+)
 from kohakuterrarium.studio.editors.workspace.manifest import (
     KNOWN_KINDS,
     compute_effective,
+    detect_class_name,
     find_module_file,
+    forget_file,
     load_sidecar_doc,
     modules_summary,
     read_sidecar_schema,
@@ -74,6 +85,13 @@ class LocalWorkspace:
     def ref_prefix(self) -> str | None:
         """The ``@pkg`` reference of the root, or None outside every package."""
         return package_ref(self.root_path)
+
+    def package(self) -> dict | None:
+        """The installed package the root belongs to; None for a folder or a project."""
+        name = (self.ref_prefix() or "")[1:].partition("/")[0]
+        if not name:
+            return None
+        return {"name": name, "on_update": changes_on_update(name)}
 
     def ref_for(self, path: Path, prefix: str | None) -> str:
         """The reference a config uses for ``path``: ``@pkg/rel`` or absolute."""
@@ -236,6 +254,12 @@ class LocalWorkspace:
         invalidate_scan_caches()
         return self.load_creature(name)
 
+    def take_copy(self, source: "LocalWorkspace", name: str) -> dict:
+        """Copy the creature ``name`` of ``source`` in, under a name that is free here."""
+        folder = source.load_creature(name)["path"]
+        free = free_name(name, lambda new: (self.creatures_dir / new).exists())
+        return self.fork_creature(free, folder)
+
     def save_creature(self, name: str, body: dict) -> dict:
         creatures_crud.save_creature(self.creatures_dir, name, body)
         invalidate_scan_caches()
@@ -287,7 +311,7 @@ class LocalWorkspace:
         schema = read_sidecar_schema(path) if kind == "plugins" else None
         source = path.read_text(encoding="utf-8")
         return {
-            **modules_crud.read_module(kind, source, schema),
+            **modules_crud.read_module(kind, source, schema, self._class(kind, name)),
             "kind": kind,
             "name": name,
             "path": str(path.relative_to(self.root_path)).replace("\\", "/"),
@@ -296,7 +320,8 @@ class LocalWorkspace:
     def view_module(self, kind: str, name: str, data: dict) -> dict:
         """Unsaved ``data`` as source and as form; see ``modules_crud``."""
         path = self._find_module_file(kind, sanitize_name(name))
-        return modules_crud.view_module(kind, name, data, path)
+        declared = self._class(kind, name) if path is not None else ""
+        return modules_crud.view_module(kind, name, data, path, declared)
 
     def scaffold_module(
         self,
@@ -320,6 +345,9 @@ class LocalWorkspace:
     def module_wiring(self, kind: str, name: str) -> dict:
         return workspace_wiring.module_wiring(self, kind, name)
 
+    def loads_as_copy(self, kind: str, name: str) -> bool:
+        return workspace_wiring.loads_as_copy(self, kind, name)
+
     def module_users(self, kind: str, name: str) -> list[str]:
         return workspace_wiring.module_users(self, kind, name)
 
@@ -329,18 +357,83 @@ class LocalWorkspace:
     def unplug_module(self, kind: str, name: str, creatures: list[str]) -> list[str]:
         return workspace_wiring.unplug_module(self, kind, name, creatures)
 
+    def take_module_copy(self, source: "LocalWorkspace", kind: str, name: str) -> dict:
+        """Copy the module ``kind/name`` of ``source`` in, under a name that is free here."""
+        path = source._find_module_file(kind, sanitize_name(name))
+        if path is None:
+            raise FileNotFoundError(f"{kind}/{name}")
+        free = free_name(
+            name, lambda new: self._find_module_file(kind, new) is not None
+        )
+        modules_crud.copy_module(path, self.module_kind_dir(kind), free)
+        self._keep_class(kind, free, source._class(kind, name))
+        invalidate_scan_caches()
+        return self.load_module(kind, free)
+
+    def parts(self) -> list[dict]:
+        """What of the workspace can be copied: ``{kind, name, path}``, creatures too.
+
+        A module also says whether its copy loads by itself (``copy_loads``).
+        """
+        with package_snapshot():
+            creatures = [
+                {"kind": "creatures", "name": Path(c["path"]).name, "path": c["path"]}
+                for c in self.list_creatures()
+            ]
+            modules = [
+                {
+                    "kind": kind,
+                    "name": m["name"],
+                    "path": self.root_path / m["path"],
+                    "copy_loads": self.loads_as_copy(kind, m["name"]),
+                }
+                for kind in KNOWN_KINDS
+                for m in modules_summary(self, kind, self.list_modules(kind))
+                if m.get("editable") and m.get("path")
+            ]
+        return [
+            {**p, "path": Path(p["path"]).relative_to(self.root_path).as_posix()}
+            for p in creatures + modules
+        ]
+
     def save_module(self, kind: str, name: str, data: dict) -> dict:
         kind_dir = self.module_kind_dir(kind)
         existing = self._find_module_file(kind, sanitize_name(name))
         fallback = kind_dir / f"{sanitize_name(name)}.py"
-        modules_crud.save_module(
-            kind, name, data, existing_path=existing, fallback_path=fallback
+        declared = self._class(kind, name) if existing is not None else ""
+        was_here = existing is not None and declared in _class_names(existing)
+        path = modules_crud.save_module(
+            kind,
+            name,
+            data,
+            existing_path=existing,
+            fallback_path=fallback,
+            declared=declared,
         )
+        if was_here and declared not in _class_names(path):
+            new = (data.get("form") or {}).get("class_name")
+            self._keep_class(
+                kind, name, class_of_module(path.read_text("utf-8"), kind, new)
+            )
         return self.load_module(kind, name)
+
+    def _class(self, kind: str, name: str) -> str:
+        return workspace_wiring.declared_class(self, kind, sanitize_name(name))
+
+    def _keep_class(self, kind: str, name: str, class_name: str | None) -> None:
+        """Let the manifest name ``class_name`` when the file alone does not tell it."""
+        path = self._find_module_file(kind, name)
+        if class_name not in _class_names(path):
+            return
+        if self._class(kind, name) or detect_class_name(path, kind) != class_name:
+            sync_manifest_entry(
+                self.root_path, kind, name, path, KNOWN_KINDS, class_name
+            )
 
     def delete_module(self, kind: str, name: str) -> None:
         path = self._find_module_file(kind, sanitize_name(name))
         modules_crud.delete_module(kind, name, path)
+        forget_file(self.root_path, path)
 
     def load_module_doc(self, kind: str, name: str) -> dict:
         name = sanitize_name(name)
@@ -368,6 +461,10 @@ class LocalWorkspace:
         return find_module_file(
             self.root_path, self.module_kind_dir(kind), kind, name, self
         )
+
+
+def _class_names(path: Path) -> set[str]:
+    return {klass.name for klass in classes_of(path.read_text(encoding="utf-8"))}
 
 
 def _find_config_file(creature_dir: Path) -> Path | None:

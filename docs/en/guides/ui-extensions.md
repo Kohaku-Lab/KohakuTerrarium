@@ -37,14 +37,14 @@ This guide covers:
 | `tool-renderer` | replaces the body of that tool's call/result block in chat | `tool` | one creature |
 | `trigger-renderer` | replaces the body of that trigger's event block in chat | `trigger` | one creature |
 | `widget` | draws every chat widget whose renderer id is the contribution's `renderer` | any | wherever the widget opens |
-| `command` | a command palette entry with an optional key combination | `package` | host-wide |
+| `command` | a command in the search (Ctrl+K), with an optional key combination | `package` | host-wide |
 | `overlay` | a floating window above the whole app, on every page and in the browser as well as the desktop app | `package` | host-wide |
 | `status-item` | a segment in the bar at the top of a session | `package` | host-wide |
 | `message-renderer` | replaces a closed code fence named after its `renderer` id inside an assistant reply | any | wherever replies are drawn |
 | `message-decorator` | extra display above or below a message, outside its text | `package` | host-wide |
 | `file-view` | a read-only view of a workspace file, chosen by file name pattern, beside the code editor | `package` | host-wide |
 | `graph-badge` | a small component on a graph node (creature, channel or group) | `package` | host-wide |
-| `graph-panel` | a section in the graph dock's details for the selected node | `package` | host-wide |
+| `graph-panel` | a section in the details of a graph node | `package` | host-wide |
 | `tray-item` | an entry in the desktop app's tray menu | `package` | host-wide |
 | `notification-channel` | a handler told whenever something needs the user | `package` | host-wide |
 | `action` | a button or menu entry on a message, the composer, a tab, a rail item, a file or a graph node or edge | `package` | host-wide |
@@ -432,7 +432,7 @@ host.
 
 ### Commands and shortcuts
 
-A `command` contribution adds an entry to the command palette (Ctrl+K) and,
+A `command` contribution adds a command to the search (Ctrl+K) and,
 optionally, an in-app key combination:
 
 ```yaml
@@ -449,7 +449,7 @@ contributes:
 kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 ```
 
-The palette entry exists before the package loads; running the command (or
+The command is found before the package loads; running the command (or
 pressing its shortcut) loads the package, then calls the handler. A failing
 handler shows an error toast. `Ctrl` also matches `Cmd` on macOS. A shortcut
 that the app (`Ctrl+K`, `Ctrl+Shift+0`, `Ctrl+1`…`Ctrl+6`)
@@ -647,8 +647,8 @@ agent edit or the user's typing updates the view.
 ### Graph badges and panels
 
 A `graph-badge` is a small component on graph nodes; a `graph-panel` is a
-section in the graph dock's details for the selected node. Both read the node
-through `useGraphNode()` and name the node kinds they apply to.
+section under **Details** of an opened creature or channel, or in the card of
+a group. Both read the node through `useGraphNode()` and name the node kinds they apply to.
 
 ```yaml
 - kind: graph-badge
@@ -924,6 +924,9 @@ class PackageUI:
     async def ui_state(self, context):
         return {"bots": await context.node.call("bots")}
 ```
+
+A page of a package says in one line above it when `framework` in `kohaku.yaml` does not
+name the running version of KohakuTerrarium, and how to update. It works all the same.
 
 - A function takes the engine first, then keyword arguments. Arguments and
   answers are JSON data. Only public functions that the module itself defines

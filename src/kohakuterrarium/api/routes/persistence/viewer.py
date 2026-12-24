@@ -7,80 +7,49 @@ preserves the public URLs.
 A running session is asked of the node that writes it; a saved one is read from
 its file in a worker thread, without changing ``last_active``.
 
-In multi-node mode, each cluster member writes to a per-worker store mirrored
-at ``<session_dir>/mirror/<member_sid>.kohakutr``. Viewer routes resolve every
-member store and merge payloads according to each endpoint's response shape;
-reading only the primary mirror would omit peer activity.
+A team on several machines has one session file for each of them, here a copy at
+``<session_dir>/mirror/``. Every route reads all of them and joins the answers.
 """
 
 import asyncio
+import sys
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 import kohakuterrarium.studio.persistence.viewer.diff as _diff
 from kohakuterrarium.api.deps import get_service
+from kohakuterrarium.api.routes.persistence._executor import (
+    run_in_persistence_executor,
+)
 from kohakuterrarium.api.routes.persistence.cluster_merge import (
-    merge_events,
+    merge_exchanges,
+    merge_exports,
     merge_summary,
     merge_tree,
     merge_turns,
 )
+from kohakuterrarium.api.routes.persistence.saved_parts import (
+    first_that_has,
+    member_files_or_404,
+    read_part,
+)
 from kohakuterrarium.api.session_folders import SessionFolders, get_session_folders
-from kohakuterrarium.studio.persistence.live import SessionNotLiveError, ask_live
-from kohakuterrarium.studio.persistence.viewer.timeline import merge_timeline_payloads
-from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
+from kohakuterrarium.session.machines import MIRROR_FOLDER
+from kohakuterrarium.studio.persistence.session_index import (
+    get_session_index_default,
+)
+from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.service import TerrariumService
 from kohakuterrarium.utils.deferred import deferred
 
 read_view = deferred("kohakuterrarium.studio.persistence.viewer.views:read_view")
 
 router = APIRouter()
-
-
-Member = tuple[str, Path]
-
-
-def member_files(
-    session_name: str, service: TerrariumService, folders: SessionFolders
-) -> list[Member]:
-    """The session files of a session: one, or one per member of a cluster.
-
-    Members without a mirror yet are left out so the others remain viewable.
-    """
-    primary = cluster_fold.sid_to_primary(service).get(session_name, session_name)
-    members = cluster_fold.cluster_groups(service).get(primary, {session_name})
-    found = ((member, folders.find(member)) for member in sorted(members))
-    return [(member, path) for member, path in found if path is not None]
-
-
-async def member_files_or_404(
-    session_name: str, service: TerrariumService, folders: SessionFolders
-) -> list[Member]:
-    members = await asyncio.to_thread(member_files, session_name, service, folders)
-    if not members:
-        raise HTTPException(404, f"Session not found: {session_name}")
-    return members
-
-
-def views_of_members(
-    members: list[Member], view: str, args: dict[str, Any]
-) -> list[tuple[str, Any]]:
-    """The view of each member file, in order.
-
-    A member that cannot be read, or has no such agent, is left out: an agent
-    may exist in only a part of the cluster.
-    """
-    found: list[tuple[str, Any]] = []
-    for member, path in members:
-        try:
-            found.append((member, read_view(path, view, args)))
-        except Exception:  # noqa: BLE001 - member isolation is required
-            continue
-    return found
 
 
 async def session_view(
@@ -93,22 +62,37 @@ async def session_view(
     merge: Callable[[list[tuple[str, Any]]], Any] | None = None,
     member_args: dict[str, Any] | None = None,
 ) -> Any:
-    """A view of a running or saved session.
+    """A view of a running or saved session, of all machines of its team.
 
-    ``merge`` joins the views of a cluster, built with ``member_args`` where they
-    differ; without it the first member, which holds the primary agent, answers.
+    ``merge`` joins the views of a team, built with ``member_args`` where they
+    differ. A part that cannot be read, or has no such agent, is left out. Without
+    ``merge`` it is the view of one agent, and the first part that has it answers.
     """
-    try:
-        return await ask_live(
-            service, "sessions.view", session_name, view=view, args=args
+    members = await member_files_or_404(session_name, service, folders)
+    alone = len(members) == 1
+    asked = args if alone or member_args is None else member_args
+
+    def ask(name: str, path: Path) -> Any:
+        read = partial(read_view, path, view, asked)
+        return read_part(
+            service, name, "sessions.view", {"view": view, "args": asked}, read
         )
-    except SessionNotLiveError:
-        members = await member_files_or_404(session_name, service, folders)
-    if merge is None or len(members) == 1:
-        return await asyncio.to_thread(read_view, members[0][1], view, args)
-    return merge(
-        await asyncio.to_thread(views_of_members, members, view, member_args or args)
+
+    if alone:
+        return await ask(session_name, members[0][1])
+    if merge is None:
+        return await first_that_has([partial(ask, *member) for member in members])
+    answers = await asyncio.gather(
+        *(ask(name, path) for name, path in members), return_exceptions=True
     )
+    found = [
+        (name, answer)
+        for (name, _path), answer in zip(members, answers, strict=True)
+        if not isinstance(answer, BaseException)
+    ]
+    if not found:
+        raise answers[0]
+    return merge(found)
 
 
 @router.get("/{session_name}/tree")
@@ -117,7 +101,8 @@ async def get_session_tree(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    return await session_view(
+    """The session with its forks, attached agents and what was merged into it."""
+    tree = await session_view(
         service,
         folders,
         session_name,
@@ -125,21 +110,52 @@ async def get_session_tree(
         {},
         merge=lambda parts: merge_tree(parts, session_name),
     )
+    members = await member_files_or_404(session_name, service, folders)
+    merged = await run_in_persistence_executor(_merged_nodes, members[0][1])
+    edges = [
+        {"from": node["id"], "to": tree["session_id"], "type": "merge"}
+        for node in merged
+    ]
+    return {
+        **tree,
+        "nodes": [*tree["nodes"], *merged],
+        "edges": [*tree["edges"], *edges],
+    }
+
+
+def _merged_nodes(path: Path) -> list[dict[str, Any]]:
+    """The sessions the list shows under this one, each with its ``row`` of the list."""
+    mirrored = path.parent.name == MIRROR_FOLDER
+    folder = path.parent.parent if mirrored else path.parent
+    index = get_session_index_default(folder)
+    return [
+        {
+            "id": row["name"],
+            "type": "session",
+            "label": row["title"] or row["name"],
+            "is_merged_stub": True,
+            "row": {key: value for key, value in row.items() if key != "owners"},
+        }
+        for row in index.merged_under(normalize_session_stem(path))
+    ]
 
 
 @router.get("/{session_name}/summary")
 async def get_session_summary(
     session_name: str,
     agent: str | None = None,
+    only: Literal["subagents"] | None = None,
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
+    """Totals and hot turns; ``only=subagents`` gives just what those used, at once."""
+    view, args = ("subagent_usage", {}) if only else ("summary", {"agent": agent})
     return await session_view(
         service,
         folders,
         session_name,
-        "summary",
-        {"agent": agent},
+        view,
+        args,
         merge=lambda parts: merge_summary(parts, session_name),
     )
 
@@ -154,7 +170,9 @@ async def get_session_exchanges(
 ) -> dict[str, Any]:
     """The last ``limit`` quoted exchanges of the primary (or given) agent."""
     args = {"agent": agent, "limit": limit}
-    return await session_view(service, folders, session_name, "exchanges", args)
+    return await session_view(
+        service, folders, session_name, "exchanges", args, merge=merge_exchanges
+    )
 
 
 @router.get("/{session_name}/turns")
@@ -179,16 +197,15 @@ async def get_session_turns(
         "offset": offset,
         "aggregate": aggregate,
     }
-    # The window is cut after the merge, so each member gives all rows up to its
-    # end; a member without the asked agent must not be refused.
-    whole_window = {**args, "limit": offset + limit, "offset": 0, "aggregate": True}
+    if not aggregate:
+        return await session_view(service, folders, session_name, "turns", args)
     return await session_view(
         service,
         folders,
         session_name,
         "turns",
         args,
-        member_args=whole_window,
+        member_args={**args, "limit": sys.maxsize, "offset": 0},
         merge=lambda parts: merge_turns(
             parts,
             session_name,
@@ -208,14 +225,15 @@ async def get_session_export(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> Response:
-    """Stream a session transcript in ``md``, ``html``, or ``jsonl``.
-
-    Cluster exports contain only the first resolved member. Combining members
-    requires format-specific framing rather than raw concatenation.
-    """
+    """Stream a session transcript in ``md``, ``html``, or ``jsonl``."""
     kind = format.lower()
     export = await session_view(
-        service, folders, session_name, "export", {"format": kind, "agent": agent}
+        service,
+        folders,
+        session_name,
+        "export",
+        {"format": kind, "agent": agent},
+        merge=lambda parts: merge_exports(parts, kind),
     )
     return Response(
         content=export["body"],
@@ -231,16 +249,22 @@ async def _messages(
     folders: SessionFolders,
     session_name: str,
     agent: str | None,
-    missing: str,
 ) -> tuple:
     """One side of a comparison: ``(messages, session name, agent)``."""
-    try:
-        return await ask_live(service, "sessions.messages", session_name, agent=agent)
-    except SessionNotLiveError:
-        path = await asyncio.to_thread(folders.find, session_name)
-    if path is None:
-        raise HTTPException(404, f"{missing}: {session_name}")
-    return await asyncio.to_thread(_diff._load_messages, path, agent)
+    members = await member_files_or_404(session_name, service, folders)
+    return await first_that_has(
+        [
+            partial(
+                read_part,
+                service,
+                name if len(members) > 1 else session_name,
+                "sessions.messages",
+                {"agent": agent},
+                partial(_diff._load_messages, path, agent),
+            )
+            for name, path in members
+        ]
+    )
 
 
 @router.get("/{session_name}/diff")
@@ -251,14 +275,13 @@ async def get_session_diff(
     service: TerrariumService = Depends(get_service),
     folders: SessionFolders = Depends(get_session_folders),
 ) -> dict[str, Any]:
-    """Return a structured diff against another session.
+    """Return a structured diff of one conversation against another session.
 
-    Cluster sessions compare only their first resolved member because a
-    multi-member diff requires an explicit member-pair selection policy.
+    Without ``agent`` it is that of the first agent of each.
     """
     one, two = await asyncio.gather(
-        _messages(service, folders, session_name, agent, "Session not found"),
-        _messages(service, folders, other, agent, "Other session not found"),
+        _messages(service, folders, session_name, agent),
+        _messages(service, folders, other, agent),
     )
     return await asyncio.to_thread(_diff.merge_diff_payload, one, two)
 
@@ -279,7 +302,6 @@ async def get_session_timeline(
         session_name,
         "timeline",
         {"agent": agent, "limit": limit},
-        merge=lambda parts: merge_timeline_payloads(parts, session_name, limit=limit),
     )
 
 
@@ -312,5 +334,4 @@ async def get_session_events(
         session_name,
         "events",
         args,
-        merge=lambda parts: merge_events(parts, session_name, limit=limit),
     )

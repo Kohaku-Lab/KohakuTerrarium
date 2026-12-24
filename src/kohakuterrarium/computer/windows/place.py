@@ -23,6 +23,10 @@ from kohakuterrarium.computer.places.protocol import (
 )
 from kohakuterrarium.computer.places.setup import SetUp
 from kohakuterrarium.computer.shared.connection import HandConnection
+from kohakuterrarium.computer.shared.reader_package import (
+    ReaderPackage,
+    runtime_for_here,
+)
 from kohakuterrarium.computer.windows.package import DriverPackage, wheel_for_here
 from kohakuterrarium.computer.windows.screen import WindowsScreen
 from kohakuterrarium.utils.config_dir import config_path
@@ -31,7 +35,7 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 FINISH_S = 10.0
-SIZE_MB = 110
+SIZE_MB, READER_MB = 170, 90
 STEPS = frozenset(
     {"click", "drag", "scroll", "key", "type", "wait", "check", "repeat", "picture"}
     | {"run"}
@@ -42,8 +46,9 @@ ABOUT = (
     "ask for it: computer_look with `window` and its title lays it on your screen. "
     "`run` is PowerShell in the project folder and reaches the user's files. Clicks, straight drags, typing and single "
     "keys work; shortcuts with Ctrl or Alt, the wheel and menus mostly do not, so use "
-    "buttons in the window or a script instead. Words cannot be read out"
+    "buttons in the window or a script instead"
 )
+NO_WORDS = ". Words cannot be read out"
 # Kept from the environment of KohakuTerrarium; the rest may hold keys.
 KEPT = (
     *("PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "OS"),
@@ -90,9 +95,6 @@ class WindowsPlace:
     """Desks that exist while their programs run; the files are the user's."""
 
     id = "windows.background"
-    features = Features(
-        steps=STEPS, words=False, about=ABOUT, walled=False, with_user=True
-    )
 
     def __init__(
         self, folder: Path | None = None, start_hand: StartHand = _start_hand
@@ -111,6 +113,22 @@ class WindowsPlace:
     def package(self) -> DriverPackage:
         return DriverPackage(self.folder)
 
+    @property
+    def reader(self) -> ReaderPackage:
+        return ReaderPackage(self.folder)
+
+    @property
+    def features(self) -> Features:
+        words = self.reader.there
+        return Features(
+            steps=STEPS,
+            words=words,
+            about=ABOUT if words else ABOUT + NO_WORDS,
+            walled=False,
+            keeps=False,
+            with_user=True,
+        )
+
     async def state(self) -> PlaceState:
         if sys.platform != "win32":
             detail = "this computer does not run Windows"
@@ -119,10 +137,13 @@ class WindowsPlace:
             detail = "there is no driver for the processor of this computer"
             return PlaceState(NOT_HERE, "no_driver", detail)
         if self._work.running:
-            return PlaceState(SETTING_UP, "installing", self._work.stage)
-        if await asyncio.to_thread(lambda: self.package.there):
+            stage, usable = self._work.stage, self.package.there
+            return PlaceState(SETTING_UP, "installing", stage, usable=usable)
+        if not self.package.there:
+            return PlaceState(CAN_SET_UP, "driver_missing", self._work.fault, SIZE_MB)
+        if self.reader.there or runtime_for_here() is None:
             return PlaceState(READY)
-        return PlaceState(CAN_SET_UP, "driver_missing", self._work.fault, SIZE_MB)
+        return PlaceState(READY, "words_missing", self._work.fault, READER_MB)
 
     async def set_up(self, report: Report) -> None:
         await self._work.run(self._set_up, report)
@@ -132,6 +153,8 @@ class WindowsPlace:
             raise PlaceUnavailableError("there is no driver for this computer")
         if not self.package.there:
             await self.package.get(wheel, report)
+        if (runtime := runtime_for_here()) is not None and not self.reader.there:
+            await self.reader.get(runtime, report)
 
     async def open(self, desk: Desk) -> WindowsScreen:
         if not desk.network:
@@ -174,6 +197,7 @@ class WindowsPlace:
             await hand.close()
 
     async def clear(self) -> None:
+        self._work.forget()
         for name in list(self._running):
             await self.remove(name)
         await asyncio.to_thread(self.package.delete)
@@ -200,7 +224,10 @@ class WindowsPlace:
             **SILENT,
             **dict.fromkeys(HOMES, home),
             FOR_WHOM: sys.executable,
-            "PYTHONPATH": os.pathsep.join((str(CODE), str(self.package.path))),
+            "PYTHONPATH": os.pathsep.join(
+                str(path) for path in (CODE, self.package.path, self.reader.path)
+            ),
+            "KT_READER": str(self.reader.networks),
         }
 
 

@@ -1,6 +1,6 @@
 ---
 title: Goal
-summary: /goal as an optional composition over the Drive runtime — two independent toggles (a goal registration and GoalPlugin), the command set, ownership, user-confirm completion, budgets that pause not complete, and honest recovery.
+summary: Give a creature a piece of work it keeps at over many turns. The /goal command, who may change a goal, when it counts as completed, budgets, and what happens after a stop or a crash.
 tags:
   - guides
   - goal
@@ -9,42 +9,41 @@ tags:
 
 # Goal
 
-`/goal` is **not** a framework feature. It is one optional composition
-built entirely on top of the generic [Drive](../concepts/multi-agent/drive.md)
-runtime, shipped as a **built-in** plugin + registration:
-`GoalPlugin` (`kohakuterrarium.builtins.plugins.goal`) and
-`GoalDriveRegistration` (`kohakuterrarium.terrarium.drive.goal`). Both
-ship in-tree but **disabled by default** — you enable them per creature,
-exactly like the other built-in plugins (sandbox / budget / permgate /
-compact). Drive does the durable work; Goal adds a human-friendly slash
-command and a kind called `goal`. Because it is only a composition,
-everything `/goal` does is also reachable through the generic Drive tools
+A goal is something a creature keeps working on over many turns until it is
+reached. Type this in the chat of any creature:
+
+```text
+/goal set autonomy=continue_when_ready make every test in this folder pass
+```
+
+Without `autonomy=continue_when_ready` it works for one turn and waits for `/goal resume`.
+
+`/goal` needs no setup: it is on in the page, the desktop app, ktui, `kt run` and
+a `Terrarium` of your own. It is a composition on top of the generic
+[Drive](../concepts/multi-agent/drive.md) runtime: `GoalPlugin`
+(`kohakuterrarium.builtins.plugins.goal`) adds the command, and
+`GoalDriveRegistration` (`kohakuterrarium.terrarium.drive.goal`) the kind of Drive
+called `goal`. Everything `/goal` does is also reachable through the Drive tools
 and APIs in the [programmatic guide](programmatic-drive.md).
 
 ## Where to set it
 
-A goal is something a creature keeps working on over many turns until it is reached.
-
 | To do | Web page, desktop app | ktui | Command line, files |
 |---|---|---|---|
-| Allow goals on this KT | Settings → **Creature runtime** → **Registrations** → `goal` | | `kt config drive set registration:goal on` |
-| Give a creature `/goal` | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
+| Allow goals on this KT, or not | Settings → **Creature runtime** → **Kinds of Drives** → `goal` | | `kt config drive set registration:goal off` |
+| Take `/goal` from a creature | The session's **Settings** → **Tools & Plugins** → **Plugins** → `goal` | `/plugin` → `goal` | `plugins:` in its config |
 | Set a goal | `/goal <objective>` in the chat, or **Drives** → **Create Goal** | `/goal <objective>`, or `n` on the Work page (`alt+3`) | |
 | Pause, change or end it | **Drives** | Work | `kt drive` |
 
 ## Two independent toggles
 
-The single most important thing to understand: Goal is **two separate
-switches**, and neither implies the other.
+Goal is **two separate switches**, both on. Turning one off leaves the other as it is.
 
-| Toggle | What it is | How you enable it |
+| Toggle | What it is | Where it is switched |
 |---|---|---|
-| The `goal` **registration** | The deterministic `kind="goal"` policy: schema, autonomy-aware readiness, projection, terminal verifier. | Enable the built-in `goal` registration in [Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml), or pass `GoalDriveRegistration()` to `Terrarium(drive_registrations=[...])`. |
-| `GoalPlugin` | The optional built-in plugin that contributes the `/goal` command and a short Goal-semantics prompt fragment. | Enable it in the plugin panel (`/plugin`, the settings of the session), list it in a creature's `plugins:` config, or `agent.add_plugin(GoalPlugin())`. |
+| The `goal` **registration** | The deterministic `kind="goal"` policy: schema, autonomy-aware readiness, projection, terminal verifier. | [Drive settings](../reference/configuration.md#drive-settings-drive-settingsyaml); in Python, `Terrarium(drive_registrations=[...])` without it. |
+| `GoalPlugin` | The built-in plugin that contributes the `/goal` command and a short Goal-semantics prompt fragment. | The plugin panel (`/plugin`, the settings of the session), or `enabled: false` in a creature's `plugins:`. A bare `Agent` outside a `Terrarium` starts without it. |
 
-- **Enabling `GoalPlugin` does not enable the `goal` registration**, and
-  vice versa. They are two independent built-in toggles — one lives in
-  the plugin panel, the other in Drive settings.
 - **Registration disabled** → `drive_create(kind="goal")` and `/goal
   set` fail closed with a clear message; any Goal records already in the
   store stay inspectable.
@@ -57,48 +56,35 @@ registration) is an operator/Settings decision, while `/goal` UX is a
 per-creature plugin decision. One is *what kinds the node may run*; the
 other is *whether this creature offers the slash command*.
 
-## Enabling
+## Switching it off
 
-Both toggles ship in-tree; there is **no install step**. Enable the
-registration for the runtime through the managed Settings surface (which
-writes `drive-settings.yaml`):
+For everything on this KT, in the settings or in the file they write:
 
 ```yaml
 # ~/.kohakuterrarium/drive-settings.yaml
-runtime:
-  enabled: true
 registrations:
-  goal:
+  generic:
     enabled: true
+  goal:
+    enabled: false
 ```
 
-Then opt a creature into `/goal` by enabling the built-in plugin — in the
-plugin panel (`/plugin`, or the settings of the session), or by listing it in
-the creature's config:
+For one creature, in its config:
 
 ```yaml
-# a creature config.yaml
 plugins:
-  - name: goal          # resolves to the built-in GoalPlugin
+  - name: goal
+    enabled: false
 ```
 
-Or do both explicitly in Python, with no Settings file at all:
+In Python, name the kinds an engine may run:
 
 ```python
 from kohakuterrarium import Terrarium
-from kohakuterrarium.builtins.plugins.goal import GoalPlugin
-from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
-from kohakuterrarium.terrarium.drive.goal import GoalDriveRegistration
+from kohakuterrarium.terrarium.drive.registration.registration import GenericDriveRegistration
 
-async with Terrarium(
-    drive_config=DriveRuntimeConfig(enabled=True),
-    drive_registrations=[GoalDriveRegistration()],   # the registration toggle
-) as engine:
-    creature = await engine.add_creature(
-        "@kt-biome/creatures/general",
-        plugins=[GoalPlugin()],                       # the plugin toggle
-        start=True,
-    )
+async with Terrarium(drive_registrations=[GenericDriveRegistration()]) as engine:
+    creature = await engine.add_creature("@kt-biome/creatures/general")
 ```
 
 ## The `/goal` command set
@@ -183,9 +169,9 @@ revision. This restores eligibility; delivery still follows the existing autonom
 and budget rules. A manual Goal that consumed its initial opportunity still
 needs a wake such as `/goal resume` for another delivery.
 
-`continue_when_ready` alone does not override `waiting`. The optional
+`continue_when_ready` alone does not override `waiting`. 
 [`registrations.goal.unconditional_wake`](../reference/configuration.md#drive-settings-drive-settingsyaml)
-compatibility setting can restore automatic unconditional wake for Goals.
+lets Goals wake by themselves without such a condition.
 
 A goal that is paused, blocked, or cancelled can be made to run again by you, by
 the creature it is assigned to, by a creature above that one in the team, and by

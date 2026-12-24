@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import enabled_actions
+from kohakuterrarium.builtins.ktui.board import stop_job
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.pages.frame import HEAD, ListDetail
@@ -29,10 +30,12 @@ from kohakuterrarium.builtins.ktui.pages.work.memory import (
     NoteDetail,
 )
 from kohakuterrarium.builtins.ktui.pages.work.output import JobDetail
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
+    from kohakuterrarium.builtins.ktui.view_state import Job
 
 logger = get_logger(__name__)
 
@@ -53,6 +56,8 @@ class WorkPage:
         self.at = ""
         self._groups: Groups = []
         self._detail: tuple[str, Detail] | None = None
+        # the entry of the call read last and the call, which its creature may keep no more
+        self._call: tuple[str, Job | None] = ("", None)
 
     # -- showing --------------------------------------------------------
 
@@ -69,6 +74,7 @@ class WorkPage:
     def hide(self) -> None:
         if self.frame.shown:
             self._close_detail()
+            self._call = ("", None)
             self.frame.hide()
             self.shell.interactions.redraw()
 
@@ -110,7 +116,9 @@ class WorkPage:
 
     def _read(self) -> None:
         self.drives.poll(self.shell.refresh)
-        self._groups = groups(self.shell, self.drives.rows)
+        at, call = self._call
+        read = call if at == self.at else None
+        self._groups = groups(self.shell, self.drives.rows, self.at, read)
 
     def _actions(self) -> list[str]:
         return [e.action for _, entries in self._groups for e in entries]
@@ -158,8 +166,10 @@ class WorkPage:
                 if trace is not None:
                     return TraceDetail(shell, trace, entry.view)
             case "job" if entry is not None:
-                job = entry.view.job(job_id)
+                at, call = self._call
+                job = entry.view.job(job_id) or (call if at == item else None)
                 if job is not None:
+                    self._call = (item, job)
                     return JobDetail(shell, job, entry.view.name, cid)
             case "art" if entry is not None and job_id.isdigit():
                 art = entry.view.artifacts
@@ -206,7 +216,7 @@ class WorkPage:
             can.add("stop")
             if job.holder:
                 can.add("stop_holder")
-            if not job.background:
+            if not (job.background or job.by_user):
                 can.add("background")
         row = self._drive(rest) if kind == "drive" else None
         if row is not None:
@@ -259,7 +269,7 @@ class WorkPage:
                 self._stop(cid, self._job().holder)
             case "background" if "background" in can:
                 if not shell.entries[cid].agent._promote_handle(self._job().job_id):
-                    text = "this one cannot move to the background"
+                    text = say("this one cannot move to the background")
                     shell.app.notify(text, "warning")
             case "chat" if "chat" in can:
                 shell.chrome.open(f"creature:{cid}")
@@ -309,8 +319,8 @@ class WorkPage:
     def _stop(self, cid: str, job_id: str) -> None:
         entry = self.shell.entries[cid]
         name = entry.view.job_name(job_id)
-        entry.agent._cancel_job(job_id, name)
-        self.shell.app.notify(f"stopping {name}", "info")
+        stop_job(entry, job_id, name)
+        self.shell.app.notify(say("stopping {name}", name=name), "info")
 
     async def new_goal(self) -> None:
         """For the creature of the conversation."""

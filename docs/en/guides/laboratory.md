@@ -23,13 +23,13 @@ To open this KT in the browser of another computer, with the creatures staying h
 | To do | Web page, desktop app | ktui | Command line |
 |---|---|---|---|
 | Let other machines join | | | `kt serve start --mode lab-host` on the first machine |
-| Join a machine | Settings → **Sites** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
+| Join a machine | Settings → **Machines** → **Spawn client…** writes the command | | `kt lab-client` on the second machine |
 | Start a creature on it | **New session** → **Run on** | | |
 | Give it its own keys | Settings → **Providers** → **Manage on** | | `kt login` on that machine, with its `KT_CONFIG_DIR` |
-| Disconnect or block it | Settings → **Sites** → the machine's menu | | |
-| Let a blocked machine join again | Settings → **Sites** → its row → **Unblock** | | |
+| Disconnect or block it | Settings → **Machines** → the machine's menu | | |
+| Let a blocked machine join again | Settings → **Machines** → its row → **Unblock** | | |
 
-**Sites**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
+**Machines**, **Run on** and **Manage on** appear on a server that runs with `--mode lab-host`.
 
 ## When to use it
 
@@ -115,8 +115,8 @@ Flags:
 - `--session-dir`: optional override; defaults to
   `<home-dir>/sessions`.
 
-When the worker connects, the host logs a CONTROL `register_creature`
-trace and the dashboard's site picker gains a new entry.
+When the worker connects, it appears under Settings → **Machines** and in
+every **Run on** list.
 
 A worker refused on its first attempt stops with the reason. One that
 has been connected keeps trying after every loss, also while the host
@@ -130,12 +130,15 @@ is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
 
+A worker that still runs KohakuTerrarium 2 connects and its sessions can be
+read, but its creatures do not answer until KohakuTerrarium is updated there.
+
 ## Start a worker when you log in
 
-On Windows and macOS a worker can come back by itself whenever you log in to its
+On Windows, macOS and Linux a worker can come back by itself whenever you log in to its
 computer. It is off until you switch it on, in one of three ways:
 
-- Settings → **Sites**: a switch for each connected machine.
+- Settings → **Machines**: a switch for each connected machine.
 - The **Spawn client…** dialog: tick the box, and it writes the command below.
 - On the worker's computer:
 
@@ -149,10 +152,13 @@ kt service uninstall --client --name gpu1
 keeps its folder. The switch in Settings changes only what happens at the next
 login; the worker runs on.
 
-- It needs a login: after a restart the worker is away until you log in. It needs
-  no administrator rights.
+- It needs a login: after a restart the worker is away until you log in, and it ends
+  when you log out. It needs no administrator rights.
+- On Linux it can do without a login: `sudo loginctl enable-linger <user>` lets it run
+  on after a logout, over ssh too, and starts it with the computer. `install` prints
+  the command.
 - Address, token and name are kept in `client.yaml` of the worker's folder. The token
-  is neither in the entry of the system nor in the command line of the running worker. On macOS only you
+  is neither in the entry of the system nor in the command line of the running worker. On macOS and Linux only you
   can read the file; on Windows it has the access rights of its folder.
 - The folder is `~/.kohakuterrarium`, and `~/.kohakuterrarium-workers/<name>` for
   another worker on the same computer. With `--home-dir` it is the folder with the
@@ -167,11 +173,18 @@ login; the worker runs on.
   yourself applies again when the host restarts, so it is not passed on.
 
 Windows keeps the entry in the `Run` key of your user, where the list of startup
-apps can also switch it off; macOS keeps it in
+apps shows it as **KohakuTerrarium worker** (as **pythonw** where KT was
+installed with pip into a Python outside of a virtual environment) and can
+switch it off; macOS keeps it in
 `~/Library/LaunchAgents`. Switching it off under Login Items of macOS works too, but
-`status` and Settings still show it as on. On Linux the
-same command installs a [systemd unit](deployment-systemd.md), which needs root and
-starts the worker with the computer.
+`status` and Settings still show it as on. Linux keeps it as a systemd unit of your
+user in `~/.config/systemd/user`; `systemctl --user disable` switches it off. That needs
+a login of your own, at the screen or over ssh, not through `su`, and does not exist in
+a container.
+
+On Linux the same command with `sudo` installs a
+[unit of the whole computer](deployment-systemd.md) instead. That one starts with the
+computer and has a folder of its own below `/var/lib`.
 
 ## Encryption between the machines
 
@@ -231,20 +244,19 @@ host start a child on another worker, but not on the host itself.
 
 ## Spawn a creature on a worker
 
-### From the UI
+### From the page
 
-In the dashboard's "New creature" modal, the **Run on** picker shows
+In **New session**, **Run on** shows
 the host and the connected workers. The host is selected at first. If the
 selected worker disconnects, choose a site again before
-starting. Pick a worker, configure as usual, click Start.
+starting. Pick a worker, choose the creature, click **Start**.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
 `./agents` on that worker). Switching workers clears the previous choice.
-If discovery fails, the modal reports the error instead of showing host choices;
-older workers without the discovery operation need to be updated.
+If that fails, the window says why and shows no choices.
 
 The same list is available through `GET /api/configs/creatures?on_node=<worker>`.
-Omitting `on_node` preserves host-local discovery. The frontend posts:
+Without `on_node` it is the list of the host. The page posts:
 
 ```http
 POST /api/sessions/active/creature
@@ -354,7 +366,7 @@ async def main():
         on_node="worker-gpu-1",
         is_privileged=True,
     )
-    print(info.creature_id, info.graph_id, info.home_node)
+    print(info.creature_id, info.graph_id, service.home_of(info.creature_id))
 
     # 5. Drive chat over the Protocol.
     async for token in service.chat(info.creature_id, "hello"):
@@ -402,7 +414,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-4o-mini",
+    llm_profile="openai/gpt-5.4-mini",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```
@@ -461,18 +473,22 @@ POST /api/sessions/{primary_sid}/resume
 }
 ```
 
-The route auto-discovers `members` from the primary's persisted
-`cluster_members` meta when you omit it, saved at `stop_session`
-time so cluster topology survives a complete restart.
+When you omit `members` the route reads them from the saved session. The host keeps
+the team in the file of every member while it runs, so a power cut loses nobody.
+Omit `on_node` too, and each member resumes on its own machine.
+
+Members whose machine is not connected do not hold up the others: these resume
+together, the answer names the missing creatures in `absent`, and each joins by
+itself when its machine is back. A member whose session you deleted is left out.
+A session you bring to another machine than its own comes back without its team.
 
 A session that runs already, here or on a worker, is not resumed again: the answer
 is the running session, with `"already_running": true` and its machine in
 `on_node`, whatever machine or folder the request names. Members of a team that
 still run stay as they are, and the others join them.
 
-> Resume requires every named worker to be connected. If one is
-> offline you get `404 not a connected lab node`; reconnect the
-> worker and retry, or name another worker.
+> A machine you name yourself must be connected. If it is offline you get
+> `404 not a connected lab node`; reconnect it and retry, or name another one.
 
 What actually happens on the wire (see the [concept doc](../concepts/laboratory.md)
 for the full mechanism): the host opens each member's mirror file,
@@ -489,6 +505,8 @@ over the connection the worker opened. No port has to be opened on a worker.
 
 - Pictures and other files a session keeps (`<session>.artifacts/`) are copied to
   the host with the session's record. They stay visible while the worker is away.
+  One that had not been copied yet says that its machine is not connected, and
+  appears once the machine is back.
 - A picture that a message names by its path is read on the machine of its
   conversation, never from the host's disk. While that machine is away it says so.
 - When a session goes on on another machine, its pictures are there before its
@@ -510,8 +528,8 @@ again by itself. Until then the host remembers what it runs:
 
 - Its creatures, their ids and its sessions stay its own. Another worker
   that names one of them is ignored, and new creatures get other ids.
-- A team that spans it is a team again as soon as it is back. When its process was
-  started again, the team is back once you resume the sessions that ran there.
+- A team that spans it is a team again as soon as it is back. When its process
+  was started again, or the host too, the host resumes there what the running team misses.
 - What was recorded meanwhile is sent to the host's mirror.
 - `group_status` still lists its creatures, as they were known last and with
   the time it left. The other group tools change nothing that needs it, and say
@@ -522,15 +540,32 @@ again by itself. Until then the host remembers what it runs:
   you made privileged meanwhile is left alone when another creature had asked for it,
   and one whose session was resumed since is not stopped. Starting takes back a stop
   that waits for the machine, and resuming a pause; otherwise both need the machine.
+- Its sessions can be stopped or ended as a whole. What a session has on other machines
+  stops at once; the part on this one does when it is back, also after a restart of the
+  host. Until then the session shows `stops once it is back` or `ends once it is back`;
+  **Keep it running**, starting one of its creatures or resuming it on another machine
+  takes that back.
 - In a team that goes on without it, and in the graph, its creatures stay visible in
   grey with `away since` and what waits for them. Stop, start and remove are there as
   for any other creature. The graph does not show which outputs they are wired to.
+- The chat of such a creature, in the browser and in ktui, shows what the host's mirror
+  has of it, with the time up to which that reaches. What the mirror does not have
+  shows once the worker is back.
+- Its [pearls](canvas.md) and the memory notes of the session can be read from the mirror
+  too, also after a reload. A text you change is kept in your browser and saved once the
+  worker is back. Notes can be changed only then; drives, plugins and notes for later
+  sessions are on the worker alone.
+- The conversation of a sub-agent can be read from the mirror as well. It is sent once,
+  when the sub-agent has ended, after everything else, so over a slow line it can take
+  a while; what had not arrived shows once the worker is back. A worker with an older
+  KohakuTerrarium sends none.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of
   the sender's machine; a direct message or a wired output then goes on once the
-  sender's session is resumed. The sender is told when the receiver was removed
-  or no longer listens. `group_status` shows a creature how many of its messages
+  sender's session is resumed. What a creature says on a channel right after a
+  restart, before the other machines listen again, waits in the same way. The
+  sender is told when the receiver was removed or no longer listens. `group_status` shows a creature how many of its messages
   wait, and for whom.
 - The list of saved sessions marks what ran there as `machine away`. Once the
   worker is back they are running again, or, if its process was killed, `cut
@@ -553,17 +588,40 @@ the rights your account has when it goes out, and it is gone when you delete the
 KohakuTerrarium, what had not arrived when it hung is lost.
 
 You need not wait for it: resume its session on another connected worker.
-The session belongs to that worker from then on. When the first one comes
-back, it stops its copy and says so in its log. If that copy did anything after the host's mirror
-ends, all of it is kept as a separate saved session, with the title of the session
-and the name of the worker (`Meeting notes (worker-1)`), which you can open and resume like any other. The two
-are never merged.
+The session belongs to that worker, or to the host, from then on. When the first one
+comes back, it stops its copy and says so in its log. What it did alone becomes a branch
+of the same conversation, also when its process was ended meanwhile, and also when the
+session is stopped by then:
 
-The host remembers this until it is restarted. After a restart it asks each worker
-that connects which sessions it runs and which channels they share with other
-machines, so they are back in the lists under their names and in their teams. A
-session of the host itself joins its team again when it is resumed. The saved session still says which worker it belongs to, so of two running copies the
-other one stops, and is always kept as a separate session.
+- If the worker was in the middle of an answer, a line under your question says so (`bay was
+  answering this when it went out of reach.`) until an answer is there or something else is
+  said. **Answer again here** in the browser, or `/regen` in a terminal, does not wait for it.
+- When the conversation went on elsewhere, that branch stays the shown one. A line at the
+  place where the two parted says what happened (`bay went on by itself from 14:02 to
+  14:40: 6 messages.`) and leads to the other branch and back: **Show them** and **Back**
+  in the browser, the `/branch` command it names in a terminal.
+- When nothing was said since, the conversation simply goes on with what the worker did,
+  with the same line before it.
+- Every absence gets its own line and branch, each creature its own. A worker that has a
+  part of a team brings back the conversations of its creatures only.
+- Pictures and pearls come along. The files the creature changed stay in the folder on
+  that worker, and a note at the end of the branch tells the creature so. Its drives,
+  its memory and the conversations its sub-agents had meanwhile stay in the file on that
+  worker.
+
+If the session was joined with another or divided meanwhile, there is no one conversation
+to add a branch to. Then it becomes a saved session with the name of the worker
+(`Meeting notes (worker-1)`), as it does from a worker with an older KohakuTerrarium. For
+a session that you deleted, nothing is kept.
+
+A restart of the host changes little. It keeps in its session folder which sessions
+ran on which machine and when each machine was last there, so a worker that is away
+then is shown as before: its creatures in their teams, away since the same time. After
+a host that ended without warning, that time is up to five minutes early. Each worker
+that connects is asked which sessions it runs and which channels they share with other
+machines. A session of the host itself joins its team again when it is resumed. The
+saved session still says which worker it belongs to, so of two running copies the
+other one stops, and what it did alone becomes a branch in the same way.
 
 ## Common workflows
 
@@ -579,15 +637,15 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
-# In the dashboard pick "gpu-box" in the New-creature site picker.
+# In the page: New session, Run on, gpu-box.
 ```
 
 ### Codex on a worker
 
 To give a worker a Codex login of its own, log in on the worker:
 
-1. Settings → Providers → set **Manage on:** to your worker.
-2. Click **Codex login**. It shows an address and a code of the worker; enter
+1. Settings → **Providers** → set **Manage on** to your worker.
+2. Click **Log in** next to **Codex**. It shows an address and a code of the worker; enter
    the code on any device.
 3. The login lands in
    `<worker --home-dir>/codex-auth.json`.
@@ -613,20 +671,12 @@ proxies stdin/stdout/stderr.
 
 ```bash
 # On the host
-curl http://localhost:8001/api/runtime/graph | jq '.nodes'
-
-# Should list both host and every connected worker, each with
-# its creature roster.
+curl http://localhost:8001/api/lab/status          # the workers that are connected, and those away
+curl http://localhost:8001/api/runtime/graph \
+  | jq '.graphs[].creatures[] | {name, home_node}' # each creature and its machine
 ```
 
-```python
-from kohakuterrarium.api.deps import get_service
-svc = get_service()
-print(list(svc.connected_nodes()))      # ['worker-1', 'worker-2']
-print(svc._cluster_links)               # set of frozenset((node, gid)) pairs
-```
-
-If a worker shows up in `connected_nodes()` but its creatures
+If a worker is connected but its creatures
 aren't visible: check the worker's stderr; most boot-time
 adapter errors are logged at WARNING level on the worker side and
 won't appear in the host's logs.
@@ -637,7 +687,7 @@ won't appear in the host's logs.
 |---------|--------------|
 | A creature runs on the host instead of a worker | The request named no `on_node`. Pick the worker under **Run on**. A recipe runs wholly on the machine you pick; it is not split across machines automatically. |
 | Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
-| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The mirror file pre-dates 1.5.x meta-sync ordering. Spawn the creature fresh and resume from the new file. |
+| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The saved file does not say which creature it belongs to. Start the creature again. |
 | Codex `re-login due to process mismatch` errors | The worker's own Codex login was renewed elsewhere. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
 | `worker 'X' is not a connected lab node` (resume) | Worker disconnected. Reconnect via `kt lab-client …` and retry. |
 | Path-form `add_creature("./creature/")` fails on a remote spawn | The worker can't see that path. Either share the filesystem or `studio.deploy.deploy_creature_to_node(...)` first. |

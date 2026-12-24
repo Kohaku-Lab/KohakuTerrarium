@@ -2,18 +2,31 @@
 
 import csv
 import io
+import os
 import subprocess
+from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw
 from Xlib import X, Xatom, error
+from Xlib.ext import res
+
+from kohakuterrarium.computer.linux.hand.hands import HandError
+from kohakuterrarium.computer.shared.reader import Reader, open_reader
 
 PNG_LEVEL = 1
 VIEW_QUALITY = 70
+READER_FOLDER = Path(os.environ.get("KT_READER", "/opt/kt-reader"))
 # tesseract reads interface text better when it is larger
 READ_SCALE = 2
 READ_CONFIDENCE = 40.0
 READ_LIMIT_S = 60.0
+NO_READER = (
+    "what reads words was missing when this desk started. The user gets it in the "
+    'settings of KohakuTerrarium, under computer use, with "Set up" beside this '
+    "place, or with: sudo apt-get install tesseract-ocr. If it was set up since, it "
+    "works from the next start of the session"
+)
 FURNITURE = frozenset({"_NET_WM_WINDOW_TYPE_DOCK", "_NET_WM_WINDOW_TYPE_DESKTOP"})
 
 Region = tuple[int, int, int, int]
@@ -27,6 +40,8 @@ class Eyes:
         screen = display.screen()
         self._root = screen.root
         self._last_view: Image.Image | None = None
+        self._reader: Reader | None = None
+        self._looked_for_reader = False
 
     @property
     def size(self) -> tuple[int, int]:
@@ -86,20 +101,41 @@ class Eyes:
             )
         return found
 
+    def programs(self) -> set[int]:
+        """The processes that have a window, also one that is not shown yet."""
+        windows = {window.id for window in self._root.query_tree().children}
+        windows.update(self._values(self._root, "_NET_CLIENT_LIST"))
+        asked = [
+            {"client": window, "mask": res.LocalClientPIDMask} for window in windows
+        ]
+        answer = self._display.res_query_client_ids(asked)
+        return {number for one in answer.ids for number in one.value}
+
     def words(self, region: Region | None = None) -> list[dict[str, Any]]:
-        """Each line of text that can be read, with the box it stands in."""
+        """Each line of text that can be read, with the box it stands in.
+
+        tesseract reads where the better reader is not installed.
+        """
         image = self.image(region)
         left, top = region[:2] if region else (0, 0)
+        if not self._looked_for_reader:
+            self._looked_for_reader = True
+            self._reader = open_reader(READER_FOLDER)
+        if self._reader is not None:
+            return self._reader.lines(image, left, top)
         out = io.BytesIO()
         image.resize(
             (image.width * READ_SCALE, image.height * READ_SCALE), Image.LANCZOS
         ).save(out, "PNG", compress_level=PNG_LEVEL)
-        done = subprocess.run(
-            ["tesseract", "-", "-", "--psm", "11", "tsv"],
-            input=out.getvalue(),
-            capture_output=True,
-            timeout=READ_LIMIT_S,
-        )
+        try:
+            done = subprocess.run(
+                ["tesseract", "-", "-", "--psm", "11", "tsv"],
+                input=out.getvalue(),
+                capture_output=True,
+                timeout=READ_LIMIT_S,
+            )
+        except FileNotFoundError as exc:
+            raise HandError(NO_READER) from exc
         table = done.stdout.decode("utf-8", "replace")
         return read_lines(table, left, top)
 

@@ -1,12 +1,15 @@
 """Unit tests for :mod:`kohakuterrarium.builtins.ktui.messages`."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium import Terrarium
+from kohakuterrarium.builtins.ktui.absence import Absence
 from kohakuterrarium.builtins.ktui.messages import MessageActions
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.view_state import Message
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.core.events import EventNotice
 from kohakuterrarium.testing.llm import ScriptedLLM
@@ -51,6 +54,7 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         shell = SimpleNamespace(
             entries={creature.creature_id: entry},
             mode="fullscreen",
+            app=SimpleNamespace(batch=nullcontext),
             refresh=lambda: None,
             composing=SimpleNamespace(end_edit=lambda: None),
             chrome=SimpleNamespace(chatting=True),
@@ -77,6 +81,31 @@ async def test_rerun_starts_from_the_version_on_screen(tmp_path, action):
         assert (used.tokens_in, used.cost["cost_usd"]) == (1000, 0.5)
 
 
+@pytest.mark.parametrize("name", ["retry", "edit", "prev"])
+async def test_what_needs_a_machine_that_is_away_leaves_the_transcript(name):
+    asked, told, typed = [], [], []
+    view = _View()
+    view.messages = {1: Message("assistant", "A1", 1, None)}
+    view.rendered = ["what was said"]
+    creature = SimpleNamespace(creature_id="far", absence=Absence("desk", 0, ""))
+    agent = SimpleNamespace(session_store=object())
+    entry = SimpleNamespace(creature=creature, agent=agent, view=view)
+    shell = SimpleNamespace(
+        entries={"far": entry},
+        app=SimpleNamespace(notify=lambda text, *_: told.append(text)),
+        composer=SimpleNamespace(update=lambda value: typed.append(value)),
+        spawn=asked.append,
+    )
+    actions = MessageActions(shell)
+    assert actions.handle(f"msg:{name}", 1)
+    assert told == ["desk is away"] and not asked and actions.editing is None
+    # An edit that was begun before stays in the composer.
+    actions.editing = ("far", 1)
+    assert await actions.submit_edit("new words")
+    assert actions.editing == ("far", 1) and typed == ["new words"]
+    assert view.rendered == ["what was said"]
+
+
 async def test_a_retry_shows_and_sends_what_joined_the_turn(tmp_path):
     async with Terrarium(session_dir=str(tmp_path)) as engine:
         creature = await engine.add_creature(
@@ -95,19 +124,18 @@ async def test_a_retry_shows_and_sends_what_joined_the_turn(tmp_path):
         await agent.inject_event(event)
         await creature.run("go on", timeout=8)
 
-        screens = []
         view = _View()
-        view.reset = lambda *_: (screens.append(view.rendered), _View.reset(view))
         entry = SimpleNamespace(creature=creature, agent=agent, view=view)
         shell = SimpleNamespace(
             entries={creature.creature_id: entry},
             mode="fullscreen",
+            app=SimpleNamespace(batch=nullcontext),
             refresh=lambda: None,
             chrome=SimpleNamespace(chatting=True),
             _sending={},
         )
         await MessageActions(shell).retry(entry, 2)
-        [_, while_it_ran] = screens
+        while_it_ran = view.rendered
         drawn = [row for row in while_it_ran if row[0] in ("user_message", "inbound")]
         assert [row[0] for row in drawn] == ["user_message", "user_message", "inbound"]
         assert "a note" in str(drawn[-1])

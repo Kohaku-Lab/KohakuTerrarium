@@ -4,9 +4,7 @@ import time
 from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
-from kohakuterrarium.core.memory.model import CHANGED_EVENT
 from kohakuterrarium.session.store.events.branch_index import BranchIndex
-from kohakuterrarium.session.store.events.carried import is_carried
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
 from kohakuterrarium.session.store.events.counters import (
     reserve_event_ids,
@@ -22,14 +20,18 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 HOOK_TIMING = "plugin_hook_timing"
+# Events that are on disk when ``append_event`` returns.
+WRITTEN_AT_ONCE = frozenset(
+    {"user_message", "tool_result", "processing_end", "processing_error"}
+)
 
 
 class EventAppendMixin:
     """Assign event ids and keys, buffer rows for persistence, notify subscribers."""
 
-    # Buffered events and FTS rows commit after N appends or T seconds.
-    DEFAULT_FLUSH_EVERY_N_EVENTS = 4
-    DEFAULT_FLUSH_EVERY_N_SECONDS = 1.0
+    # Other events commit after N appends or T seconds.
+    DEFAULT_FLUSH_EVERY_N_EVENTS = 256
+    DEFAULT_FLUSH_EVERY_N_SECONDS = 0.1
     # One watermark write covers this many newly assigned event ids.
     EVENT_ID_BLOCK = 64
 
@@ -68,10 +70,14 @@ class EventAppendMixin:
         self._event_seq: dict[str, int] = {}
         # Per namespace, the sequence after its last event other than hook timing.
         self._content_seq: dict[str, int] = {}
+        # Per namespace, the branch path given last and its copy that events carry.
+        self._given_paths: dict[str, tuple[list[tuple], list[list[int]]]] = {}
         # ``None`` until a read-only store is first asked for its maximum.
         self._global_event_id: int | None = 0
         # Subscribers observe events once they are buffered for persistence.
         self._event_subscribers: list[Callable[[str, dict], None]] = []
+        # Told when rows begin to wait for the file, and when all are written.
+        self._saving_watchers: list[Callable[[Exception | None], None]] = []
 
     def _restore_event_counters(self) -> None:
         """Restore event sequence counters; a clean-close counter skips the value scan.
@@ -160,7 +166,7 @@ class EventAppendMixin:
             )
 
         self.publish_event(key, data)
-        self._flush.appended()
+        self._flush.appended(now=event_type in WRITTEN_AT_ONCE)
         return key, event_id
 
     def append_events(
@@ -202,7 +208,7 @@ class EventAppendMixin:
                 if placed is not None:
                     placed(row, event_id)
             if commit:
-                self._flush.flush()
+                self._flush.flush_or_hold()
         for key, data in written:
             self.publish_event(key, data)
         if not commit:
@@ -230,11 +236,11 @@ class EventAppendMixin:
                     )
 
     def event_ends(self) -> dict[str, int]:
-        """Commit buffered rows; return each namespace's next sequence number."""
+        """Commit what is buffered; return each namespace's next sequence number."""
         if self._flush is None:
             return dict(self._event_seq)
         with self._flush.lock:
-            self._flush.flush()
+            self._flush.flush_or_hold()
             return dict(self._event_seq)
 
     def written_namespaces(self) -> list[str] | None:
@@ -283,6 +289,15 @@ class EventAppendMixin:
         appended_to_point(self, event["agent"], event)
         self.publish_event(key, event)
 
+    def _own_path(self, agent: str, path: Iterable[Sequence[int]]) -> list[list[int]]:
+        """``path`` as events keep it: one list for equal paths, never the caller's."""
+        given = list(path)
+        known = self._given_paths.get(agent)
+        if known is None or known[0] != given:
+            known = ([tuple(pair) for pair in given], [list(pair) for pair in given])
+            self._given_paths[agent] = known
+        return known[1]
+
     def _buffer_event(
         self,
         agent: str,
@@ -294,7 +309,7 @@ class EventAppendMixin:
         branch_id: int | None,
         parent_branch_path: list[tuple[int, int]] | None,
     ) -> tuple[str, int]:
-        """Assign the key and id, then buffer the event row and its FTS row."""
+        """Assign the key and id, then buffer the event row."""
         seq = self._next_event_seq(agent, event_type)
         key = f"{agent}:e{seq:06d}"
         # Mirrors preserve source event identifiers for consistent cross-node cursors.
@@ -319,7 +334,7 @@ class EventAppendMixin:
             data["branch_id"] = branch_id
         # Persist lineage in JSON-safe form to avoid replay-time history scans.
         if parent_branch_path is not None:
-            data["parent_branch_path"] = [list(p) for p in parent_branch_path]
+            data["parent_branch_path"] = self._own_path(agent, parent_branch_path)
         if "ts" not in data:
             data["ts"] = time.time()
         try:
@@ -331,21 +346,6 @@ class EventAppendMixin:
         self._event_keys.record(key, event_id)
         self._digest_record(agent, key, seq, data)
         appended_to_point(self, agent, data)
-
-        text = data.get("content") or data.get("output") or data.get("text") or ""
-        if event_type == CHANGED_EVENT:
-            # The text of a note is kept once, in its event.
-            text = ""
-        if isinstance(text, str) and len(text) > 10 and not is_carried(data):
-            self._flush.queue_fts(
-                text,
-                {
-                    "event_key": key,
-                    "agent": agent,
-                    "type": event_type,
-                    "event_id": event_id,
-                },
-            )
         return key, event_id
 
     @property
@@ -353,10 +353,29 @@ class EventAppendMixin:
         return 0 if self._flush is None else self._flush.unflushed
 
     def _flush_events_cache(self) -> None:
-        """Commit buffered events and FTS rows so reads observe them."""
-        if self._flush is None:
-            return
-        self._flush.flush()
+        """Commit buffered events; reads of this store see them either way."""
+        if self._flush is not None:
+            self._flush.flush_or_hold()
+
+    def watch_saving(
+        self, told: Callable[[Exception | None], None]
+    ) -> Callable[[], None]:
+        """Call ``told`` with each failed write to the file; return how to end it.
+
+        What was to be written waits in memory and is tried again; ``told`` gets
+        None once all of it is in the file. The calls come on any thread.
+        """
+        self._saving_watchers.append(told)
+
+        def end() -> None:
+            if told in self._saving_watchers:
+                self._saving_watchers.remove(told)
+
+        return end
+
+    def _saving_changed(self, error: Exception | None) -> None:
+        for told in list(self._saving_watchers):
+            told(error)
 
     def subscribe(self, callback: Callable[[str, dict], None]) -> None:
         """Register a callback fired after each ``append_event``.

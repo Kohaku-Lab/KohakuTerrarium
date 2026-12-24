@@ -83,17 +83,17 @@ def add_doctor_subparser(subparsers) -> None:
         "target",
         nargs="?",
         default=None,
-        help="Optional creature config folder or @pkg/... ref to dry-run build",
+        help="Also check this creature: a folder, or @package/creatures/name",
     )
     p.add_argument(
         "--llm",
         default=None,
-        help="Model selector to validate (defaults to the configured default)",
+        help="The model to check (default: your default model)",
     )
     p.add_argument(
         "--ping",
         action="store_true",
-        help="Also make one real (billed) LLM round-trip",
+        help="Also ask the model one real question (it may cost a little)",
     )
 
 
@@ -101,8 +101,8 @@ def add_login(subparsers: Any) -> None:
     parser = subparsers.add_parser("login", help="Authenticate with a provider")
     parser.add_argument(
         "provider",
-        help="Provider name, e.g. codex, openai, anthropic, openrouter "
-        "('kt config key list' shows all)",
+        help="The provider, for example codex, openai, anthropic or openrouter "
+        "(kt config key list shows all)",
     )
     add_device_auth(parser)
 
@@ -120,7 +120,13 @@ def add_device_auth(parser: Any) -> None:
 def add_model(subparsers: Any) -> None:
     parser = subparsers.add_parser("model", help="Manage LLM profiles")
     model_sub = parser.add_subparsers(dest="model_command")
-    model_sub.add_parser("list", help="List all profiles and presets")
+    model_list_parser = model_sub.add_parser("list", help="List the models")
+    model_list_parser.add_argument(
+        "--all",
+        dest="include_builtins",
+        action="store_true",
+        help="Include the models of providers without a key",
+    )
     model_default_parser = model_sub.add_parser("default", help="Set default model")
     model_default_parser.add_argument("name", help="Model/profile name")
     model_show_parser = model_sub.add_parser("show", help="Show profile details")

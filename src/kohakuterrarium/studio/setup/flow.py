@@ -5,15 +5,18 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, KTError
 from kohakuterrarium.llm.profiles import login_consent
 from kohakuterrarium.studio.setup import approvals, readiness, start, state, view
 from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import Sources, find_sources
 from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.studio.setup.connect.attempt import Attempt
+
+logger = get_logger(__name__)
 
 new_attempt = deferred("kohakuterrarium.studio.setup.connect.attempt:Attempt")
 
@@ -28,10 +31,15 @@ class SetupFlow:
         """Whether setup should open by itself."""
         return readiness.needed(state.load())
 
-    def begin(self) -> None:
-        """Setup is on screen: a session saved meanwhile does not end it."""
-        if self.needed() and not state.load().begun:
-            state.update(begun=True)
+    def begin(self) -> bool:
+        """Setup is on screen: a session saved meanwhile does not end it.
+
+        Returns whether it is there for the first time.
+        """
+        if state.load().begun or not self.needed():
+            return False
+        state.update(begun=True)
+        return True
 
     def fresh(self) -> bool:
         """Whether this is the first run and nothing was answered yet."""
@@ -55,11 +63,21 @@ class SetupFlow:
     ) -> dict[str, Any]:
         """The current state for a screen; ``search`` looks for sources again."""
         if search:
-            await asyncio.to_thread(self.begin)
+            if await asyncio.to_thread(self.begin):
+                await asyncio.to_thread(self._bring_creatures)
             self._sources = await find_sources()
         return await asyncio.to_thread(
             lambda: view.build(state.load(), self._sources, lang=lang, here=here)
         )
+
+    def _bring_creatures(self) -> None:
+        """Whichever way the user goes on, there are creatures to choose from."""
+        if not start.ready_made_available():
+            return
+        try:
+            start.prepare_ready_made()
+        except KTError as error:
+            logger.warning("the first creatures are not installed", error=str(error))
 
     def connect(self, request: ConnectRequest, lang: str = "en") -> "Attempt":
         """Prepare an attempt; iterate its ``events()`` to run it."""
@@ -72,8 +90,16 @@ class SetupFlow:
             raise InvalidRequestError(f"Unknown start: {choice}")
         creature = await asyncio.to_thread(prepare[choice])
         chosen = "" if choice == "ready" else creature
-        await asyncio.to_thread(state.update, creature=chosen)
+        await asyncio.to_thread(state.update, creature=chosen, start=choice)
         return creature
+
+    def take_ready_made(self) -> None:
+        """Begin with the ready-made creatures that have just been installed."""
+        state.update(creature="", start="ready")
+
+    def chosen_start(self) -> str:
+        """How this first run begins when the user has said so already, or empty."""
+        return state.load().start if self.fresh() else ""
 
     def choose_approvals(self, choice: str) -> None:
         """Whether creatures ask before they change something, in the whole KT.

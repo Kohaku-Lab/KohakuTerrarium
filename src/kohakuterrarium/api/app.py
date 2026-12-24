@@ -8,11 +8,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from kohakuterrarium import __version__
 from kohakuterrarium.api._io_executor import run_in_io_executor
-from kohakuterrarium.api.auth import load_auth_config
+from kohakuterrarium.api.auth import load_auth_config, unread_settings
 from kohakuterrarium.api.auth import router as auth_router
 from kohakuterrarium.api.auth.asset_token import new_asset_secret
 from kohakuterrarium.api.auth.dependencies import USER_SCOPE_KEY
+from kohakuterrarium.api.auth.first_admin import MissingAdmin
 from kohakuterrarium.api.auth.scopes import (
     Scopes,
     user_is_admin,
@@ -22,6 +24,7 @@ from kohakuterrarium.api.auth.host_paths import HostPathMiddleware, creature_lim
 from kohakuterrarium.api.auth.launch_token import LaunchGate, LaunchTokenMiddleware
 from kohakuterrarium.api.auth.login_gate import UserLoginMiddleware
 from kohakuterrarium.api.auth.middleware import HostTokenMiddleware
+from kohakuterrarium.api.auth.program_pass import ProgramPasses
 from kohakuterrarium.api.auth.public_requests import (
     PublicRequestMiddleware,
     PublicRequests,
@@ -54,6 +57,7 @@ logger = get_logger(__name__)
 # Route modules are grouped by Studio concern so this factory only owns
 # application-wide mounting, middleware, and lifecycle coordination.
 from kohakuterrarium.api.routes import app_open as app_open_route
+from kohakuterrarium.api.routes import app_at_login as app_at_login_route
 from kohakuterrarium.api.routes import app_secrets as app_secrets_route
 from kohakuterrarium.api.routes import app_shims as app_shims_route
 from kohakuterrarium.api.routes import app_update as app_update_route
@@ -176,8 +180,10 @@ from kohakuterrarium.api.routes.sessions_v2.creatures import (
 from kohakuterrarium.api.routes.sessions_v2.creatures import (
     waiting as sessions_creatures_waiting,
 )
+from kohakuterrarium.api.routes.unknown import answer_unknown_routes
 from kohakuterrarium.api.studio import build_studio_router
 from kohakuterrarium.api.typed_rights import rights_now
+from kohakuterrarium.api.work_folders import account_folders
 from kohakuterrarium.studio.manage.catalog import OWN_KIND
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.api.ws import daemon_logs as ws_daemon_logs
@@ -186,6 +192,7 @@ from kohakuterrarium.api.ws import io as ws_io
 from kohakuterrarium.api.ws import logs as ws_logs
 from kohakuterrarium.api.ws import search_build as ws_search_build
 from kohakuterrarium.api.ws import observer as ws_observer
+from kohakuterrarium.api.ws import page as ws_page
 from kohakuterrarium.api.ws import pty as ws_pty
 from kohakuterrarium.api.ws import runtime_graph as ws_runtime_graph
 from kohakuterrarium.api.ws import screen as ws_screen
@@ -246,7 +253,7 @@ def create_app(
     app = FastAPI(
         title="KohakuTerrarium API",
         description="HTTP API for managing agents and terrariums",
-        version="1.5.0",
+        version=__version__,
         lifespan=lifespan,
     )
     add_error_handlers(app)
@@ -264,6 +271,8 @@ def create_app(
     # Freeze one auth configuration per application instance so all requests
     # observe coherent policy even if process environment variables change.
     app.state.auth_config = load_auth_config()
+    app.state.unread_settings = unread_settings()
+    app.state.missing_admin = MissingAdmin(app.state)
     # Signs the path-embedded tokens on package UI asset URLs.
     app.state.ui_asset_secret = new_asset_secret()
 
@@ -287,6 +296,7 @@ def create_app(
         limited_resolver=user_is_limited,
         limits_resolver=partial(creature_limits, app),
         rights_resolver=partial(rights_now, app),
+        folders_resolver=partial(account_folders, app),
     )
 
     app.state.gem_keeper = GemKeeper(app)
@@ -325,7 +335,11 @@ def create_app(
     # Desktop shells set a per-launch token, checked before everything above.
     app.state.launch_gate = launch_gate = LaunchGate.from_env()
     if launch_gate is not None:
-        app.add_middleware(LaunchTokenMiddleware, gate=launch_gate)
+        app.add_middleware(
+            LaunchTokenMiddleware,
+            gate=launch_gate,
+            programs=ProgramPasses(app.state.remote_access.folder),
+        )
         app.state.remote_access.pages.reachable = False
 
     # `kt serve tunnel` proves itself with a key file.
@@ -470,6 +484,9 @@ def create_app(
     app.include_router(app_shims_route.router, prefix="/api/app", tags=["app-shims"])
     app.include_router(app_open_route.router, prefix="/api/app", tags=["app-open"])
     app.include_router(
+        app_at_login_route.router, prefix="/api/app", tags=["app-at-login"]
+    )
+    app.include_router(
         app_secrets_route.router, prefix="/api/app", tags=["app-secrets"]
     )
     # /ws/app/update — progress stream for the update flow (no prefix).
@@ -502,6 +519,7 @@ def create_app(
     app.include_router(ws_search_build.router, tags=["ws"])
     app.include_router(ws_observer.router, tags=["ws"])
     app.include_router(ws_pty.router, tags=["ws"])
+    app.include_router(ws_page.router, tags=["ws"])
     app.include_router(ws_screen.router, tags=["ws"])
     app.include_router(ws_runtime_graph.router, tags=["ws"])
     app.include_router(ws_trace.router, tags=["ws"])
@@ -509,6 +527,7 @@ def create_app(
     # Static file serving for built web frontend (SPA)
     if static_dir and static_dir.is_dir():
         _mount_spa(app, static_dir)
+    answer_unknown_routes(app)
 
     return app
 
@@ -755,7 +774,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
             return None
         return candidate
 
-    @app.get("/{full_path:path}")
+    @app.get("/{full_path:page}")
     async def spa_fallback(full_path: str):
         # Common case: ``GET /`` → index.html, no filesystem walk.
         if not full_path:

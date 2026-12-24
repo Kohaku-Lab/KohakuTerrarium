@@ -10,6 +10,7 @@ from rich.cells import cell_len, set_cell_size
 from kohakuterrarium.builtins.kt_ui.fallback_extra import clock
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import flag, number, text
+from kohakuterrarium.builtins.ktui.words import say
 
 # timers under each other start their time at one column
 LABEL = 12
@@ -46,17 +47,19 @@ def _timer(parent: Slot, node: dict, scope: dict) -> None:
         if countdown and spent >= total:
             state["before"], state["since"] = total, None
             runs.append({"text": clock(0), "tone": "attention", "bold": True})
-            runs.append({"text": "  time is up", "tone": "attention"})
+            runs.append({"text": say("  time is up"), "tone": "attention"})
         else:
             left = total - spent + 0.999 if countdown else spent
             runs.append({"text": clock(left), "bold": True})
         return {"spans": runs}
 
     def segments() -> dict[str, Any]:
-        verb = "pause" if state["since"] is not None else "start"
+        verb = say("pause" if state["since"] is not None else "start")
         over = countdown and elapsed() >= total
         first = [] if over else [{"label": f"[ {verb} ]", "value": "toggle"}]
-        return {"segments": [*first, {"label": "[ reset ]", "value": "reset"}]}
+        return {
+            "segments": [*first, {"label": f"[ {say('reset')} ]", "value": "reset"}]
+        }
 
     if ui is not None and ui.over:
         # it stops with the block, at the time it shows

@@ -59,6 +59,7 @@ from kohakuterrarium.terrarium.service.dto import (
     completed_branch_result as _completed_branch_result,
     creature_to_info,
 )
+from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.channels.channels import send_and_confirm
 from kohakuterrarium.terrarium.creature.changes import (
     agent_workspace_changes,
@@ -68,20 +69,22 @@ from kohakuterrarium.terrarium.creature.memory import (
     agent_patch_scratchpad as _agent_patch_scratchpad,
     agent_scratchpad as _agent_scratchpad,
 )
-from kohakuterrarium.terrarium.creature.ops import (
-    agent_env as _agent_env,
+from kohakuterrarium.terrarium.creature.modules import (
     agent_get_module_options as _agent_get_module_options,
     agent_get_native_tool_options as _agent_get_native_tool_options,
-    agent_job_output as _agent_job_output,
     agent_list_modules as _agent_list_modules,
     agent_list_plugins as _agent_list_plugins,
     agent_native_tool_inventory as _agent_native_tool_inventory,
     agent_set_module_options as _agent_set_module_options,
     agent_set_native_tool_options as _agent_set_native_tool_options,
-    agent_set_working_dir as _agent_set_working_dir,
-    agent_system_prompt as _agent_system_prompt,
     agent_toggle_module as _agent_toggle_module,
     agent_toggle_plugin as _agent_toggle_plugin,
+)
+from kohakuterrarium.terrarium.creature.ops import (
+    agent_env as _agent_env,
+    agent_job_output as _agent_job_output,
+    agent_set_working_dir as _agent_set_working_dir,
+    agent_system_prompt as _agent_system_prompt,
     agent_triggers as _agent_triggers,
     agent_working_dir as _agent_working_dir,
     attach_policies_for as _attach_policies_for,
@@ -264,7 +267,8 @@ class TerrariumService(
         Each entry is a plain dict suitable for HTTP serialization:
         ``{message_id, sender, sender_id, content, reply_to, quote, ts,
         timestamp}``.  It holds the latest messages of this run; with
-        ``recorded`` all that the session has.  Returns
+        ``recorded`` all that the session has, and ``answered_by`` for who
+        answered one in their own chat.  Returns
         ``[]`` when the channel exists but has never received a message.
         Raises ``KeyError`` when the graph or channel is unknown.  In
         multi-node mode the call routes to the graph's home worker so the
@@ -520,8 +524,12 @@ class TerrariumService(
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
         """Toggle a single creature's listen / send edge on a channel.
+
+        ``join`` first makes the creature's session part of ``graph_id`` when it is
+        in another one.
 
         Per-side primitive used by cross-node connect — each node
         wires its own creature half of the topology.  Routes by
@@ -692,7 +700,7 @@ class LocalTerrariumService(
             is_privileged=is_privileged,
             parent_creature_id=parent_creature_id,
             name=name,
-            io="none",
+            io="hosted",
         )
         if enroll:
             await self._engine.enroll_members(creature.graph_id)
@@ -766,6 +774,7 @@ class LocalTerrariumService(
         if store is not None:
             rows = await store.run(store.get_channel_messages, name)
             messages = [recorded_channel_message(name, row) for row in rows]
+            await add_answers(self._engine, graph_id, store, messages)
         else:
             messages = [_channel_message_to_dict(m) for m in ch.history]
         if limit is not None and limit >= 0:
@@ -1095,7 +1104,12 @@ class LocalTerrariumService(
         direction: str,
         *,
         enabled: bool = True,
+        join: bool = False,
     ) -> None:
+        if join and enabled:
+            graph_id = await self._engine.join_channel_graph(
+                creature_id, graph_id, channel
+            )
         _wire_creature_on_engine(
             self._engine,
             graph_id,

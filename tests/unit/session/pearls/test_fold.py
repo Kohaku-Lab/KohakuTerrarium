@@ -1,7 +1,9 @@
 """Unit tests for :mod:`kohakuterrarium.session.pearls.fold`."""
 
-from kohakuterrarium.session.pearls.fold import fold_pearls
-from kohakuterrarium.session.pearls.record import image_pearl_id
+import pytest
+
+from kohakuterrarium.session.pearls.fold import fold_pearls, read_pearls
+from kohakuterrarium.session.pearls.record import deletion_of, image_pearl_id
 
 
 def _recorded(version_id, artifact="apps/docs/a.html", **extra):
@@ -168,3 +170,34 @@ def test_events_that_make_no_pearl_are_skipped():
         )
         == []
     )
+
+
+def _deleted(*artifacts):
+    return {**deletion_of("w1", "page", "Plan", artifacts), "type": "pearl_version"}
+
+
+A, B = "apps/docs/a.html", "apps/docs/b.html"
+
+
+@pytest.mark.parametrize(
+    "events, versions, deleted",
+    [
+        ([_recorded("v1", A), _opened("b"), _deleted(A, B)], None, ["w1"]),
+        # Written again on another branch, where the first one is not seen.
+        ([_deleted(A), _recorded("v1", A, carried=True)], None, ["w1"]),
+        # Made again, with other content or the same.
+        ([_recorded("v1", A), _deleted(A), _recorded("v2", B)], ["v2"], []),
+        ([_recorded("v1", A), _deleted(A), _recorded("v2", A)], ["v2"], []),
+        # What a page saves or shows after it was deleted.
+        (
+            [_opened("a"), _deleted(A), _patched("b", 3), _patched("", 4, title="x")],
+            None,
+            ["w1"],
+        ),
+    ],
+)
+def test_a_deleted_pearl_stays_away_until_it_is_made_again(events, versions, deleted):
+    pearls, gone = read_pearls(events)
+    ids = [[v["version_id"] for v in pearl["versions"]] for pearl in pearls]
+    assert ids == ([versions] if versions else [])
+    assert list(gone) == deleted

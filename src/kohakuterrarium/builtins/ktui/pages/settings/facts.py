@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Any
 from kohakuterrarium.builtins.ktui.format import one_line, tokens
 from kohakuterrarium.builtins.ktui.pages.settings.rows import Row
 from kohakuterrarium.builtins.ktui.spent import money, money_in_short
+from kohakuterrarium.builtins.ktui.words import many, say
 from kohakuterrarium.llm.cost import add_cost, no_cost
 from kohakuterrarium.terrarium.creature.ops import agent_env
-from kohakuterrarium.utils.counted import counted
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -47,17 +47,21 @@ def cost_rows(shell: "KtuiShell") -> tuple[str, list[Row]]:
         u = entry.view.usage
         name = entry.view.name
         if u.tokens_in or u.tokens_out:
-            used = f"in {tokens(u.tokens_in)} (cache {tokens(u.cached)})"
-            used += f" · out {tokens(u.tokens_out)} · {u.model or '?'}"
-            rows.append(Row(name, f"{money(u.cost)} · {used}"))
+            used = say(
+                "in {prompt} (cache {cached}) · out {out}",
+                prompt=tokens(u.tokens_in),
+                cached=tokens(u.cached),
+                out=tokens(u.tokens_out),
+            )
+            rows.append(Row(name, f"{money(u.cost)} · {used} · {u.model or '?'}"))
         if u.children:
-            who = counted(len(u.children), "sub-agent")
+            who = many(len(u.children), "{n} sub-agent", "{n} sub-agents")
             rows.append(Row(f"{name}: {who}", money(u.child_cost())))
         add_cost(total, u.whole_cost())
     if not rows:
-        return "nothing yet", [Row("nothing used yet", faint=True)]
+        return say("nothing yet"), [Row(say("nothing used yet"), faint=True)]
     if len(rows) > 1:
-        rows.insert(0, Row("all together", money(total)))
+        rows.insert(0, Row(say("all together"), money(total)))
     return money_in_short(total), rows
 
 
@@ -69,5 +73,5 @@ def package_rows(packages: list[Any]) -> list[Row]:
         groups.setdefault(str(p.type), []).append(row)
     rows: list[Row] = []
     for kind, parts in sorted(groups.items()):
-        rows += [Row(kind, head=True), *parts]
+        rows += [Row(say(kind), head=True), *parts]
     return rows

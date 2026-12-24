@@ -12,6 +12,7 @@ import pytest
 
 from kohakuterrarium.core.config.load import AgentConfig
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.resume import detect_session_type
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.session import autosession
@@ -73,10 +74,10 @@ class TestAutosessionViaSessionDir:
                 {"name": "tasks", "description": "Work", "attendance": []}
             ]
             await t.remove_creature(c)
-            assert store.meta["live_graph_manifest"] is None
+            meta = read_session_meta(store_path)
+            assert (meta["live_graph_manifest"], meta["status"]) == (None, "paused")
         finally:
             await t.shutdown()
-        # shutdown closed the minted store — no more stuck "running".
         reopened = SessionStore(store_path)
         try:
             assert reopened.load_meta()["status"] == "paused"

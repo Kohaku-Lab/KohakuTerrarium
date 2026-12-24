@@ -1,5 +1,5 @@
 <template>
-  <div class="canvas-lists" data-test="canvas-menu">
+  <div ref="root" class="canvas-lists" data-test="canvas-menu">
     <template v-if="kind === 'entries'">
       <template v-for="group in groups" :key="group.head">
         <div class="canvas-head">{{ group.head }}</div>
@@ -27,7 +27,7 @@
       </button>
     </template>
     <template v-else>
-      <button v-for="action in actions" :key="action.id" type="button" class="canvas-item" :data-test="`canvas-${action.id}`" @click="$emit('action', action.id)">
+      <button v-for="action in actions" :key="action.id" type="button" class="canvas-item" :class="{ 'canvas-item-red': action.red }" :data-test="`canvas-${action.id}`" @click="$emit('action', action.id)">
         <span :class="action.icon" class="shrink-0 text-base" /><span class="canvas-item-text">{{ action.label }}</span>
       </button>
     </template>
@@ -35,7 +35,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue"
+import { computed, onMounted, ref } from "vue"
 
 import { changeText } from "@/features/canvas/cards/pearlText"
 import { formatBytes } from "@/features/chat/composer/chatAttachments"
@@ -53,6 +53,10 @@ const props = defineProps({
 defineEmits(["entry", "remove", "version", "action"])
 
 const { t } = useI18n()
+
+// The list opens at what is shown, however long it is.
+const root = ref(null)
+onMounted(() => root.value.querySelector(".canvas-item-on")?.scrollIntoView?.({ block: "nearest" }))
 
 const groups = computed(() =>
   [
@@ -123,6 +127,9 @@ function versionDetail(item) {
 .canvas-item-on {
   background: var(--kg-wash-iolite);
 }
+.canvas-item-red {
+  color: var(--kg-ink-coral);
+}
 .canvas-item-text {
   flex: 1;
   min-width: 0;
@@ -136,6 +143,11 @@ function versionDetail(item) {
   text-overflow: ellipsis;
 }
 .canvas-item-text > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-weight: 500;
 }
 .canvas-item-text > small {

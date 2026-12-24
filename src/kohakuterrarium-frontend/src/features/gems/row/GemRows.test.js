@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest"
 const { gems } = vi.hoisted(() => ({ gems: {} }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
 
+import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import GemRows from "@/features/gems/row/GemRows.vue"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -39,6 +40,26 @@ it("says of each Gem what matters most now", async () => {
   expect(says("a")).toContain("Working")
   expect(says("b")).toContain("Has news")
   expect(says("c")).toContain("In another KT")
+  wrapper.unmount()
+})
+
+it("says when the stopped process of the creatures is tried again, not when the Gem would wake", async () => {
+  const wrapper = await rows([gemRow({ id: "a", state: "working" }), gemRow({ id: "b" })])
+  const at = new Date(2026, 0, 5, 14, 20).getTime() / 1000
+  useNodeProcessStore().status = { separate: true, state: "stopped", next_try: at }
+  await flushPromises()
+  for (const id of ["a", "b"])
+    expect(wrapper.find(`[data-test="gem-row-${id}"]`).text()).toContain("Tries again 14:20")
+  wrapper.unmount()
+})
+
+it("says so too on a page that was opened while the process is stopped", async () => {
+  gems.list.mockRejectedValue({ response: { status: 503 } })
+  const at = new Date(2026, 0, 5, 14, 20).getTime() / 1000
+  useNodeProcessStore().status = { separate: true, state: "stopped", next_try: at }
+  const wrapper = mount(GemRows)
+  await flushPromises()
+  expect(wrapper.text()).toBe("GemsTries again 14:20")
   wrapper.unmount()
 })
 

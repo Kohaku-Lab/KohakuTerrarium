@@ -34,7 +34,7 @@ function withNamedEntries(data) {
   const config = data?.config
   if (!config) return data
   const lists = {}
-  for (const key of ["subagents", "plugins"]) {
+  for (const key of ["tools", "subagents", "plugins"]) {
     if (!Array.isArray(config[key])) continue
     lists[key] = config[key].map((entry) => (typeof entry === "string" ? { name: entry } : entry))
   }
@@ -115,8 +115,18 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
 
   let autosaveTimer = null
 
-  function draftKey(n = name.value) {
-    return `${DRAFT_PREFIX}${n}`
+  // By folder: a package and the user's project may each have a creature of this name.
+  function draftKey() {
+    return `${DRAFT_PREFIX}${saved.value?.path || name.value}`
+  }
+
+  /** Leave `unsaved` for the creature in `folder`, which has it as its draft when it opens. */
+  function leaveDraft(folder, unsaved) {
+    try {
+      localStorage.setItem(`${DRAFT_PREFIX}${folder}`, JSON.stringify(unsaved))
+    } catch {
+      /* noop — storage full / private mode */
+    }
   }
 
   function schedulePersist() {
@@ -132,24 +142,35 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     }, AUTOSAVE_DEBOUNCE_MS)
   }
 
-  function clearLocalDraft(n = name.value) {
+  function clearLocalDraft() {
     if (autosaveTimer) {
       clearTimeout(autosaveTimer)
       autosaveTimer = null
     }
-    if (!n) return
+    if (!name.value) return
     try {
-      localStorage.removeItem(draftKey(n))
+      localStorage.removeItem(draftKey())
     } catch {
       /* noop */
     }
+  }
+
+  /** The kept draft; one that is kept by name is moved to its folder. */
+  function keptDraft() {
+    const byName = `${DRAFT_PREFIX}${name.value}`
+    const old = localStorage.getItem(byName)
+    if (old && byName !== draftKey() && JSON.parse(old)?.path === saved.value.path) {
+      localStorage.setItem(draftKey(), old)
+      localStorage.removeItem(byName)
+    }
+    return localStorage.getItem(draftKey())
   }
 
   function restoreLocalDraft() {
     if (!saved.value || !name.value) return
     let raw = null
     try {
-      raw = localStorage.getItem(draftKey())
+      raw = keptDraft()
     } catch {
       return
     }
@@ -456,6 +477,7 @@ export const useStudioCreatureStore = defineStore("studio-creature", () => {
     systemPromptText,
     // actions
     load,
+    leaveDraft,
     close,
     patch,
     setPromptFile,

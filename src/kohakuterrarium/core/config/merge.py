@@ -36,6 +36,22 @@ _LIST_IDENTITY: dict[str, str] = {
 }
 
 
+# Lists whose entries may be a name alone.
+_NAMED_LISTS = ("tools", "subagents", "plugins")
+
+
+def with_written_names(config_data: dict[str, Any]) -> dict[str, Any]:
+    """``config_data`` where an entry that is only a name is ``{"name": ...}``."""
+    named = {
+        key: [
+            {"name": one} if isinstance(one, str) else one for one in config_data[key]
+        ]
+        for key in _NAMED_LISTS
+        if isinstance(config_data.get(key), list)
+    }
+    return {**config_data, **named}
+
+
 def merge_configs(base_data: dict[str, Any], child_data: dict[str, Any]) -> dict:
     """Merge child config over base config following the unified rule set.
 

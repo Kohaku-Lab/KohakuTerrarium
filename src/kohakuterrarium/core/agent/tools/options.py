@@ -3,6 +3,7 @@
 import json
 from typing import TYPE_CHECKING, Any
 
+from kohakuterrarium.core.agent.history.settings import keep_setting
 from kohakuterrarium.core.agent.tools.enablement import tool_switch_state
 from kohakuterrarium.modules.tool.runtime_options import validate_tool_options
 from kohakuterrarium.utils.logging import get_logger
@@ -227,7 +228,7 @@ class ToolOptions:
         persisted = {**self._pending_values, **self._values}
         store = getattr(self._agent, "session_store", None)
         if store is not None:
-            store.state[self._state_key()] = dict(persisted)
+            keep_setting(store, self._state_key(), dict(persisted))
         session = getattr(self._agent, "session", None)
         extra = getattr(session, "extra", None) if session is not None else None
         if isinstance(extra, dict):

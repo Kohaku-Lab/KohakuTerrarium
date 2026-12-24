@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import threading
 import time
 from contextlib import asynccontextmanager
 
@@ -11,9 +12,11 @@ from kohakuterrarium.core.channel import ChannelMessage
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAttacher
 from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.laboratory.adapters.terrarium import broadcast
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.session.machines import given_to
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.sessions.rejoined import learn_sessions
 from kohakuterrarium.terrarium.multi_node.claims import claim_ids
@@ -234,6 +237,35 @@ async def test_what_the_others_join_and_part_while_a_worker_is_away_holds_for_it
 
 
 @pytest.mark.usefixtures("soon")
+async def test_a_message_under_way_follows_a_graph_that_split_meanwhile(monkeypatch):
+    under_way, go_on = threading.Event(), threading.Event()
+    with_pictures = broadcast.with_pictures
+
+    def slowly(content, session):
+        under_way.set()
+        go_on.wait(20)
+        return with_pictures(content, session)
+
+    async with two_pairs() as pairs:
+        service, b, c = pairs.service, pairs.b, pairs.c
+        await service.connect(b.creature_id, c.creature_id, channel="near")
+        await service.leave()
+        text = await pairs.say(c, "c")
+        await _delete_channel(b, "near")
+        monkeypatch.setattr(broadcast, "with_pictures", slowly)
+        try:
+            # It goes out as soon as the line is there, before the host follows.
+            service.wire.repair()
+            await wait_until(under_way.is_set, timeout=10)
+            await service.come_back()
+            await learn_sessions(service, "w1")
+            await service.group.kin.settled()
+        finally:
+            go_on.set()
+        await pairs.have_heard([(text, pairs.far_c)])
+
+
+@pytest.mark.usefixtures("soon")
 @pytest.mark.parametrize("restarts", [False, True], ids=["same host", "next host"])
 async def test_what_a_worker_joins_and_parts_while_it_is_away_holds_when_it_is_back(
     restarts,
@@ -400,31 +432,22 @@ async def test_the_older_copy_stops_and_keeps_what_it_did_alone(tmp_path, caplog
     ):
         graph_id = alice.graph_id
         known = mirror.store_for(graph_id).event_ends()
-        mirror.store_for(graph_id).meta["on_node"] = "w2"
+        saved = mirror.store_for(graph_id)
+        saved.meta.update(given_to(saved.load_meta(), "w2", known))
         resumed_on(service, graph_id, "w2", known)
         store.append_event("alice", "text", {"content": "alone"})
+        parts = []
+        mirror.on_part = parts.append
         await service.come_back()
         await service.list_creatures()
         await wait_until(lambda: not engines["w1"].list_graphs(), timeout=10)
-
-        def others():
-            files = (tmp_path / "mirror").glob("*.kohakutr")
-            return [one.stem for one in files if one.stem != graph_id]
-
-        await wait_until(lambda: len(others()) == 1, timeout=10)
-        [copy_id] = others()
-        saved = mirror.store_for(copy_id)
-        await wait_until(lambda: contents(saved) == ["before", "alone"], timeout=10)
-        meta = saved.load_meta()
-        assert (meta["name"], meta["session_id"]) == ("alice (w1)", copy_id)
-        assert meta["on_node"] == "w1"
-        assert meta["lineage"]["fork"]["parent_session_id"] == graph_id
-        original = mirror.store_for(graph_id)
-        assert contents(original) == ["before"]
-        assert meta["conversation_id"] != original.meta["conversation_id"]
-        assert not meta["conversation_open"]
-        assert meta["lifecycle"]["live"] is False
-        assert meta["lifecycle"]["stop_reason"] == "user"
+        await wait_until(lambda: parts, timeout=10)
+        [part] = [mirror.store_for(part_id) for part_id in parts]
+        assert contents(part) == ["before", "alone"]
+        assert part.load_meta()["part_of"]["session_id"] == graph_id
+        assert contents(mirror.store_for(graph_id)) == ["before"]
+        files = [one.stem for one in (tmp_path / "mirror").glob("*.kohakutr")]
+        assert files == [graph_id]
         assert f"stopping session {graph_id} here" in caplog.text
         assert "the user resumed it on machine w2" in caplog.text
         assert await service.list_creatures() == ()

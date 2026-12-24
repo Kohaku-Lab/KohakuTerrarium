@@ -41,6 +41,10 @@ class NotFoundError(KTError, KeyError):
         return Exception.__str__(self)
 
 
+class ArtifactDeletedError(NotFoundError):
+    """The user deleted this file of a session."""
+
+
 class InvalidRequestError(KTError, ValueError):
     """A request operation received unsupported arguments."""
 
@@ -86,6 +90,22 @@ class WorkspaceFileError(KTError):
 
     def payload(self) -> dict[str, str]:
         return {"code": self.code, "detail": str(self)}
+
+
+class UnansweredError(KTError, ConnectionError):
+    """A ``machine`` gave no answer, so it is not known whether something was done.
+
+    ``code`` says which question it was and why, see
+    :mod:`kohakuterrarium.terrarium.service.node.unanswered`.
+    """
+
+    def __init__(self, message: str, *, code: str, machine: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.machine = machine
+
+    def payload(self) -> dict[str, str]:
+        return {"code": self.code, "detail": str(self), "machine": self.machine}
 
 
 class PluginToolConflictError(ConflictError, ValueError):

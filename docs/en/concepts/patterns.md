@@ -76,7 +76,7 @@ analyzer decisions that branch on content, stay on pattern 1
 
 **Contrast.** Channels require the LLM to remember to send; wiring
 fires regardless of what the LLM does. Both mechanisms coexist freely
-in one terrarium; kt-biome's `auto_research` uses wiring for the
+in one terrarium; [`auto_research`](../guides/examples.md) uses wiring for the
 ratchet edges (ideator → coder → runner → analyzer) and channels for
 the analyzer's keep-vs-discard decision and for team-chat status.
 
@@ -126,7 +126,7 @@ brittle, but a full LLM turn per-tick is affordable.
 ## 5. Tool-as-state-bus
 
 **Shape.** Two creatures cooperating in a terrarium both use the
-shared environment's scratchpad-like channels as a rendezvous: one
+shared environment's channels as a rendezvous: one
 writes a `tasks_done: 3` record; the other polls it. Or, outside a
 terrarium, they have the same `session_key` and with it one `memory`.
 
@@ -151,9 +151,9 @@ be visible as separate creatures.
 
 ## 7. Inline control via framework commands
 
-**Shape.** Inside a turn, the controller emits small inline directives that talk to the framework: the `info` command loads a tool's full docs on demand, `read_job` reads partial output from a running background tool, `jobs` lists pending work, `wait` blocks on a stateful sub-agent. These run inline, with no new LLM round-trip.
+**Shape.** Inside a turn, the controller emits small inline directives that talk to the framework: the `info` command loads a tool's full docs on demand, `read_job` reads partial output from a running background tool, `jobs` lists pending work, `wait` blocks on a stateful sub-agent. The answer is put into the message right after the command; when the message ends there, the model goes on with it in the same turn.
 
-The syntax is whichever `tool_format` the creature is configured with; in the default bracket form, a command call looks like `[/info]tool_name[info/]`.
+This is for the text formats of `tool_format`; in the bracket form, a command call looks like `[/info]tool_name[info/]`.
 
 **Why it works.** Framework commands are a parser-level affordance,
 not tools. They cost nothing to invoke.

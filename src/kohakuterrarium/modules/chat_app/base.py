@@ -7,20 +7,52 @@ protocol of the app.
 
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, KTError
 
 
-class ChatRefused(InvalidRequestError):
-    """The app refuses until the user does something; ``fix`` says what to click."""
+@dataclass(frozen=True)
+class ChatProblem:
+    """What does not work, for the user: in English, and how to find it in their language.
 
-    def __init__(self, message: str, fix: str = "") -> None:
+    ``key`` names the sentences in :attr:`ChatApp.errors_i18n`, where ``{name}`` stands
+    for a value; the page shows ``text`` in a language that lacks the key.
+    """
+
+    text: str
+    key: str = ""
+    values: dict[str, str] = field(default_factory=dict)
+
+
+class ChatRefused(InvalidRequestError):
+    """The app refuses until the user does something; ``fix`` says what to click.
+
+    ``key`` and ``values`` are those of a :class:`ChatProblem`.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        fix: str = "",
+        *,
+        key: str = "",
+        values: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(f"{message} {fix}".strip())
         self.message = message
         self.fix = fix
+        self.key = key
+        self.values = dict(values or {})
+
+    @property
+    def problem(self) -> ChatProblem:
+        return ChatProblem(str(self), self.key, self.values)
+
+    def payload(self) -> dict[str, Any]:
+        return {"detail": str(self), "problem": asdict(self.problem)}
 
 
 class MessageRefused(ChatRefused):
@@ -54,8 +86,8 @@ class ChatAccount:
     # Where the user adds the bot to a place; empty when that is not needed.
     invite_url: str = ""
     pair_url: str = ""
-    # What does not work yet, in whole sentences that say what to click.
-    problems: tuple[str, ...] = ()
+    # What does not work yet: whole sentences that say what to click, or the refusal.
+    problems: tuple[str | ChatRefused, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -65,6 +97,23 @@ class ChatFile:
     name: str
     size: int = 0
     ref: Any = None
+
+
+@dataclass(frozen=True)
+class ChatSymbol:
+    """A small picture that stands in a text by its name: an emoji of a server, a
+    sticker, a GIF chosen from a list.
+
+    ``token`` is how it reads in the text, such as ``:wave:`` or ``[sticker: Wave]``.
+    """
+
+    token: str
+    # The same picture has the same key in one app.
+    key: str
+    # What :meth:`ChatApp.picture` needs, as JSON; None when there is no picture.
+    ref: Any = None
+    # What it shows, for who cannot see it.
+    about: str = ""
 
 
 @dataclass(frozen=True)
@@ -80,6 +129,8 @@ class ChatMessage:
     # Seconds since 1970.
     at: float
     files: tuple[ChatFile, ...] = ()
+    # Those whose tokens are in ``text``.
+    symbols: tuple[ChatSymbol, ...] = ()
     # Written by this bot, also when it spoke under the name of the user.
     own: bool = False
     # Written by another program.
@@ -101,6 +152,26 @@ class Moved:
 
     place: str
     to: str
+
+
+@dataclass(frozen=True)
+class Reacted:
+    """Somebody has put an emoji on a message, or taken it away.
+
+    ``text`` is the emoji, or the token of ``symbol``.
+    """
+
+    place: str
+    message: str
+    author_id: str
+    text: str
+    symbol: ChatSymbol | None = None
+    taken_away: bool = False
+
+
+@dataclass(frozen=True)
+class SymbolsChanged:
+    """What :meth:`ChatApp.symbols` answers may be different now."""
 
 
 @dataclass(frozen=True)
@@ -134,7 +205,7 @@ class Outgoing:
 
 
 # What a connection tells.
-ChatEvent = ChatMessage | Connected | Moved | Typing
+ChatEvent = ChatMessage | Connected | Moved | Reacted | SymbolsChanged | Typing
 
 
 class ChatApp(ABC):
@@ -156,6 +227,10 @@ class ChatApp(ABC):
     shows_user: bool = True
     # What the user does to get a token, one sentence each; links in Markdown.
     steps: tuple[str, ...] = ()
+    # The same in other languages of the page, by locale such as ``zh-TW``.
+    steps_i18n: dict[str, tuple[str, ...]] = {}
+    # What a :class:`ChatRefused` says, by locale and then by its key.
+    errors_i18n: dict[str, dict[str, str]] = {}
 
     def __init__(self, token: str) -> None:
         self.token = token
@@ -193,6 +268,35 @@ class ChatApp(ABC):
         """The content of a file of a message."""
         raise ChatRefused("Files cannot be loaded from this app.")
 
+    async def picture(self, symbol: ChatSymbol) -> bytes:
+        """The picture of a symbol, from the servers of the app alone."""
+        return await self.fetch(ChatFile(symbol.token, ref=symbol.ref))
+
+    async def explain(self, symbol: ChatSymbol) -> str:
+        """What a symbol shows, in words; asked for when its picture is not seen."""
+        return symbol.about
+
+    async def symbols(
+        self, place: str, seen: tuple[ChatSymbol, ...]
+    ) -> list[ChatSymbol] | None:
+        """Those the bot may write in a place; ``seen`` are the ones people used.
+
+        None as long as the app cannot tell; :class:`SymbolsChanged` follows then.
+        :meth:`send` gets their tokens in the text and puts in what the app wants.
+        """
+        return []
+
+    async def react(self, place: str, message: str, emoji: str) -> None:
+        """Put an emoji, or the token of a symbol, on a message."""
+        raise MessageRefused("This app has no reactions.")
+
+    async def private_place(self, owner_id: str) -> str:
+        """The place where the owner and the bot are alone, opened if need be.
+
+        Empty in an app where only a person can begin.
+        """
+        return ""
+
     async def typing(self, place: str) -> None:
         """Show for some seconds that an answer is being written."""
 
@@ -206,12 +310,16 @@ __all__ = [
     "ChatEvent",
     "ChatFile",
     "ChatMessage",
+    "ChatProblem",
     "ChatRefused",
+    "ChatSymbol",
     "Connected",
     "MessageRefused",
     "Moved",
     "NotNow",
     "Outgoing",
     "PlaceInfo",
+    "Reacted",
+    "SymbolsChanged",
     "Typing",
 ]

@@ -21,9 +21,12 @@ from uvicorn.main import STARTUP_FAILURE
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.laboratory.host_token import host_token_path
+from kohakuterrarium.laboratory.node.apart.process import start_early
 from kohakuterrarium.packages.locations import get_package_root, packages_dir
 from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.serving.interpreter import tune_server_interpreter
+from kohakuterrarium.serving.running_server import RunningServer, start_options
+from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.file.private import restrict_to_owner
 from kohakuterrarium.utils.lan_address import lan_address as _lan_address
@@ -52,6 +55,7 @@ ASK_SECONDS = 2.0
 
 
 def create_app(**kwargs):
+    start_early()
     from kohakuterrarium.api.app import create_app
 
     return create_app(**kwargs)
@@ -312,8 +316,48 @@ def _address_lines(host: str, port: int, protected: bool) -> list[str]:
 
 
 def server_address_lines(app, host: str, port: int) -> list[str]:
-    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it."""
-    return _address_lines(host, port, app.state.auth_config.guards_every_request)
+    """Return the URL of ``app`` bound to ``host``, then notes on who can reach it, on
+    settings that nobody can read and on a missing administrator."""
+    protected = app.state.auth_config.guards_every_request
+    return [
+        *_address_lines(host, port, protected),
+        *_unread_lines(app),
+        *_admin_lines(app),
+    ]
+
+
+def _admin_lines(app) -> list[str]:
+    command = app.state.missing_admin.command()
+    if not command:
+        return []
+    logger.warning("Accounts are on, and there is no administrator", make_one=command)
+    return [
+        "WARNING: accounts are on, and there is no administrator yet. Open the page "
+        f"on this computer to make one, or run: {command}"
+    ]
+
+
+def _unread_lines(app) -> list[str]:
+    lines = []
+    for one in app.state.unread_settings:
+        logger.warning(
+            "A setting is not understood", given=one.setting, takes=one.takes
+        )
+        lines.append(
+            f"WARNING: {one.setting} is not understood and counts as not set. "
+            f"It takes: {one.takes}"
+        )
+    return lines
+
+
+def _forget_once_made(app, state_path: str | None, notes: list[str]) -> None:
+    """Take the note on a missing administrator out of the state file once there is one."""
+    command = app.state.missing_admin.command()
+    if command:
+        others = [note for note in notes if not note.endswith(command)]
+        app.state.missing_admin.when_made.append(
+            lambda: _update_state(state_path, notes=others)
+        )
 
 
 def worker_join_lines(app) -> list[str]:
@@ -336,6 +380,7 @@ def run_web_server(
     dev: bool = False,
     log_level: str = "INFO",
     state_path: str | None = None,
+    in_terminal: bool = False,
     mode: str = "standalone",
     lab_bind: str | None = None,
     lab_token: str | None = None,
@@ -346,8 +391,9 @@ def run_web_server(
     ``idle_exit``: stop once no session has run for that many seconds (a server started on
     demand by ktui).
 
-    Development mode omits static frontend serving. Daemon callers may provide
-    ``state_path`` to receive the selected port. Lab-host mode also starts the
+    Development mode omits static frontend serving. ``kt serve`` provides
+    ``state_path`` to receive the selected port, and ``in_terminal`` when a person
+    reads the output and not a log. Lab-host mode also starts the
     WebSocket transport at ``lab_bind``, for workers that present ``lab_token`` or,
     without one, the token the host makes and shows.
     """
@@ -398,6 +444,9 @@ def run_web_server(
         lab_token=lab_token,
     )
     app.state.bound_host = host
+    if not dev:
+        options = start_options(host, port, log_level, mode, lab_bind or "")
+        app.state.at_login = RunningServer(config_path(), options, lab_token or "")
     mark_startup("web_app_created", surface="web")
 
     # The requested port names this server even if the bound port drifts.
@@ -422,10 +471,11 @@ def run_web_server(
 
     join_lines = worker_join_lines(app)
     # The output of a background server is a log, which holds no secrets.
-    for note in notes if state_path else notes + join_lines:
+    for note in notes + join_lines if in_terminal or not state_path else notes:
         print(f"  {note}")
 
     mark_startup("web_server_run", surface="web", host=host, port=port)
+    _forget_once_made(app, state_path, notes + join_lines)
     announce_host_api(port)
     try:
         activity = _Activity(app) if idle_exit else None

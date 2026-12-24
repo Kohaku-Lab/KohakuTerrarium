@@ -35,12 +35,18 @@ REFUSED = {
     "scroll bar, or keys such as pagedown",
 }
 REFUSED_ELSE = "this program does not take that in the background"
+NO_WORDS = (
+    "what reads words was missing when this desk started; if it was set up since, it "
+    "works from the next start of the session. Until then look at the picture"
+)
 UNCLEAR = (
     "the program gave no answer, and nothing is seen to have changed; it may still "
     "have happened, so look before you do it again"
 )
 
 Script = Callable[[str, str, float, Path, threading.Event], dict[str, Any]]
+# The lines in a picture that lies at a point of the desk.
+Read = Callable[[Image.Image, int, int], list[dict[str, Any]]]
 
 
 class HandError(Exception):
@@ -65,12 +71,14 @@ class Hand:
         driver: Driver,
         script: Script,
         stop: threading.Event,
+        read: Read | None = None,
     ) -> None:
         self._desk = desk
         self._user = user
         self._driver = driver
         self._script = script
         self._stop = stop
+        self._read = read
         self._folder = Path.cwd()
         # the window worked in last
         self._at_work: DeskWindow | None = None
@@ -90,6 +98,8 @@ class Hand:
                 return dict(zip(("width", "height"), self._desk.size))
             case "picture":
                 return {"data": await self._png(request.get("region"))}
+            case "words":
+                return {"words": await self._words(request.get("region"))}
             case "windows":
                 return {"windows": self._listed()}
             case "others":
@@ -168,6 +178,12 @@ class Hand:
         if step.get("with"):
             values["modifier"] = _split(step["with"])[0]
         self._choose(window)
+        if button == "left" and count == 1 and "modifier" not in values:
+            self._begin(window)
+            # a dialog that is not in front ignores a click, and the driver calls it sent
+            if self._desk.press(window, x, y):
+                self._fresh.clear()
+                return
         await self._act("click", "click", window, **values)
 
     async def _release(self, step: dict[str, Any]) -> None:
@@ -223,10 +239,13 @@ class Hand:
                 raise HandError("stopped")
             await self._act("key", "press_key", self._active(), **values)
 
-    async def _act(self, kind: str, tool: str, window: DeskWindow, **values) -> None:
+    def _begin(self, window: DeskWindow) -> None:
         if self._user.works_in(window.id):
             raise UserWorksError(window.title)
         self._at_work = window
+
+    async def _act(self, kind: str, tool: str, window: DeskWindow, **values) -> None:
+        self._begin(window)
         before = self._shape()
         shown = self._pictures.get(window.id) if window.id in self._fresh else None
         self._fresh.clear()
@@ -258,7 +277,17 @@ class Hand:
         """What a dialog that opens or closes changes: windows, titles, who listens."""
         return sorted((w.id, w.title, w.enabled) for w in self._desk.windows())
 
+    async def _words(self, region: list[int] | None) -> list[dict[str, Any]]:
+        if self._read is None:
+            raise HandError(NO_WORDS)
+        image = await self._image(region)
+        left, top = region[:2] if region else (0, 0)
+        return await asyncio.to_thread(self._read, image, left, top)
+
     async def _png(self, region: list[int] | None) -> bytes:
+        return await asyncio.to_thread(_packed, await self._image(region))
+
+    async def _image(self, region: list[int] | None) -> Image.Image:
         image = Image.new("RGB", self._desk.size, BACKGROUND)
         there = self._desk.windows()
         for window in there:
@@ -277,7 +306,7 @@ class Hand:
         if region:
             x, y, width, height = region
             image = image.crop((x, y, x + width, y + height))
-        return await asyncio.to_thread(_packed, image)
+        return image
 
     def _listed(self) -> list[dict[str, Any]]:
         """Windows with a title; lists and hints that drop down have none."""

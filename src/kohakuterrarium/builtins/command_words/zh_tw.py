@@ -1,6 +1,9 @@
 """The answers of the slash commands in Traditional Chinese."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "工作階段已儲存。要接著做：",
+    'Session "{title}" saved. To resume:': "工作階段「{title}」已儲存。要接著做：",
     # Shared
     "{n} message": "{n} 則訊息",
     "{n} messages": "{n} 則訊息",
@@ -53,7 +56,7 @@ WORDS = {
     ),
     "List models or switch: /model [name]": "列出模型或切換：/model [name]",
     "List, inspect, turn on/off, or edit module options at runtime (plugins + tools + provider-native tools). /module enable|disable|set|edit|reset <name> …": (
-        "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 提供者原生工具）。/module enable|disable|set|edit|reset <name> …"
+        "在執行時列出、檢視、啟用／停用或編輯模組選項（外掛 + 工具 + 供應商原生工具）。/module enable|disable|set|edit|reset <name> …"
     ),
     "List plugins or toggle enable/disable": "列出外掛或切換啟用／停用",
     "Regenerate the last assistant response with current settings": (
@@ -63,7 +66,7 @@ WORDS = {
         "檢查遺失的歷史圖片並確認替換"
     ),
     "Open the interactive settings overlay (keys, providers, models, MCP)": (
-        "開啟互動式設定面板（金鑰、提供者、模型、MCP）"
+        "開啟互動式設定面板（金鑰、供應商、模型、MCP）"
     ),
     "List / enable / disable / show procedural skills": "列出／啟用／停用／檢視流程性技能",
     "Spawn a new creature from a recipe (privileged focus only)": (
@@ -76,7 +79,7 @@ WORDS = {
         "顯示生物目前生效的系統提示（唯讀）。"
     ),
     "View or override provider-native tool options for this session (e.g. /tool_options <tool> <option>=<value>)": (
-        "檢視或覆寫本工作階段的提供者原生工具選項（例如 /tool_options <tool> <option>=<value>）"
+        "檢視或覆寫本工作階段的供應商原生工具選項（例如 /tool_options <tool> <option>=<value>）"
     ),
     "List active triggers (read-only).": "列出作用中的觸發器（唯讀）。",
     "Messages that were not sent: list, send [NUMBER] or drop [NUMBER]": (
@@ -197,8 +200,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "設定面板需要終端機。在這裡請開啟應用程式的設定頁。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "設定面板只在 Rich CLI 裡有。\n可以在命令列用 `kt config` 做同樣的修改，或\n直接編輯 ~/.kohakuterrarium/*.yaml。"
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "設定面板只在 Rich CLI 裡有。\n可以在命令列用 `kt config` 做同樣的修改，或\n直接編輯 {files}。"
     ),
     "Settings overlay unavailable in this frontend": "這個介面沒有設定面板",
     "This creature does not expose get_system_prompt.": (
@@ -240,10 +243,10 @@ WORDS = {
     "Rich CLI model picker (opens on `/model` with no args):": (
         "Rich CLI 模型選擇（輸入不帶參數的 `/model` 開啟）："
     ),
-    "Move through preset list": "在預設組清單中移動",
+    "Move through preset list": "在預設集清單中移動",
     "Cycle variation option on the hovered row": "切換所在列的變體選項",
     "Switch which variation group is being cycled": "換另一組變體",
-    "Apply selected preset + variations": "套用選取的預設組與變體",
+    "Apply selected preset + variations": "套用選取的預設集與變體",
     "Cancel": "取消",
     "TUI model picker (opens on `/model` with no args or F3):": (
         "TUI 模型選擇（輸入不帶參數的 `/model` 或按 F3 開啟）："
@@ -301,7 +304,7 @@ WORDS = {
     "Plugins": "外掛",
     "Enabled": "已啟用",
     "Disabled": "已停用",
-    "Native tools": "提供者原生工具",
+    "Native tools": "供應商原生工具",
     "Edit: {commands}": "編輯：{commands}",
     "Turn a tool off / on: {commands}": "停用／啟用工具：{commands}",
     "{n} opt": "{n} 個選項",
@@ -338,13 +341,13 @@ WORDS = {
         "選一個外掛來切換，或用 /plugin enable|disable <name>"
     ),
     "Tip: /module covers plugins + provider-native tools in one surface.": (
-        "提示：/module 可以一起管理外掛與提供者原生工具。"
+        "提示：/module 可以一起管理外掛與供應商原生工具。"
     ),
     "This creature does not expose native_tool_options.": (
         "這個生物沒有提供 native_tool_options。"
     ),
     "Tool {name!r} is not a registered provider-native tool on this creature.": (
-        "{name!r} 不是這個生物的提供者原生工具。"
+        "{name!r} 不是這個生物的供應商原生工具。"
     ),
     "Reset {name} options.": "已重設 {name} 的選項。",
     "Cleared {name} options.": "已清除 {name} 的選項。",
@@ -354,7 +357,7 @@ WORDS = {
     "No registry available.": "這裡沒有工具清單。",
     "(defaults)": "（預設）",
     "No provider-native tools with editable options on this creature.": (
-        "這個生物沒有選項可改的提供者原生工具。"
+        "這個生物沒有選項可改的供應商原生工具。"
     ),
     "Edit with: /tool_options <tool> key=value …  (or --reset)": (
         "修改：/tool_options <tool> key=value …（或 --reset）"
@@ -555,4 +558,8 @@ WORDS = {
     "{name} is deleted.": "已刪除 {name}。",
     "size unknown": "大小不明",
     "session {id}": "工作階段 {id}",
+    "No model is connected": "還沒有連接模型",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "先用 {command} 連接模型，再把訊息送一次。對話都還在。"
+    ),
 }

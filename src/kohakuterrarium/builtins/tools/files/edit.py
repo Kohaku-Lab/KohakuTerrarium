@@ -9,7 +9,9 @@ from difflib import unified_diff
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.builtins.tools.files.binary import is_not_text
 from kohakuterrarium.builtins.tools.files.missing import file_not_found
+from kohakuterrarium.builtins.tools.files.packaged import package_note
 from kohakuterrarium.builtins.tools.registry import register_builtin
 from kohakuterrarium.modules.tool.base import (
     BaseTool,
@@ -19,7 +21,7 @@ from kohakuterrarium.modules.tool.base import (
 )
 from kohakuterrarium.utils.deferred import deferred_module
 from kohakuterrarium.utils.file.change import text_change
-from kohakuterrarium.utils.file.guard import check_read_before_write, is_binary_file
+from kohakuterrarium.utils.file.guard import check_read_before_write
 from kohakuterrarium.utils.file.newline import CRLF, LF, detect_newline
 from kohakuterrarium.utils.logging import get_logger
 
@@ -149,7 +151,7 @@ def apply_hunks(original: str, hunks: list[DiffHunk]) -> str:
 
 def check_edit_guards(file_path: Path, context: Any) -> ToolResult | None:
     """Return the first pre-edit guard failure, if any."""
-    if is_binary_file(file_path):
+    if is_not_text(file_path):
         return ToolResult(
             error=f"Binary file detected ({file_path.suffix}). "
             "Use bash with xxd, file, or other tools to inspect binary files."
@@ -173,6 +175,31 @@ def update_edit_read_state(file_path: Path, context: Any) -> None:
         context.file_read_state.record_read(
             str(file_path), mtime_ns, False, time.time()
         )
+
+
+class ChangedMeanwhile(Exception):
+    """The file is no longer the one that was read for this edit."""
+
+
+async def write_edited(
+    file_path: Path, original: str, text: str, context: Any
+) -> dict[str, Any]:
+    """Write ``text`` over ``original`` and return what that changes.
+
+    A call stopped in here has not touched the file: nothing is awaited from the
+    write on, so a written file always comes with its change.
+    """
+    change = await asyncio.to_thread(text_change, file_path, original, text)
+    if stale := check_edit_guards(file_path, context):
+        raise ChangedMeanwhile(stale.error)
+    ending = detect_newline(file_path)
+    if ending == CRLF:
+        # The write restores the file's own ending: no CRLF of the text is doubled.
+        text = text.replace(CRLF, LF)
+    with open(file_path, "w", encoding="utf-8", newline=ending) as f:
+        f.write(text)
+    update_edit_read_state(file_path, context)
+    return change
 
 
 def build_result_diff(path: Path, original: str, new_content: str) -> str:
@@ -250,9 +277,6 @@ class EditTool(BaseTool):
     def _check_guards(self, file_path: Path, context: Any) -> ToolResult | None:
         return check_edit_guards(file_path, context)
 
-    def _update_read_state(self, file_path: Path, context: Any) -> None:
-        update_edit_read_state(file_path, context)
-
     async def _execute_search_replace(
         self, path: str, args: dict[str, Any], context: Any
     ) -> ToolResult:
@@ -305,15 +329,7 @@ class EditTool(BaseTool):
                     exit_code=0,
                 )
 
-            ending = detect_newline(file_path)
-            if ending == CRLF:
-                # The write restores the file's own ending, so a CRLF that
-                # came in with the replacement text must not be doubled.
-                new_content = new_content.replace(CRLF, LF)
-            async with aiofiles.open(
-                file_path, "w", encoding="utf-8", newline=ending
-            ) as f:
-                await f.write(new_content)
+            change = await write_edited(file_path, original, new_content, context)
 
             replaced = count if replace_all else 1
             logger.debug(
@@ -322,16 +338,13 @@ class EditTool(BaseTool):
                 replacements=replaced,
             )
 
-            self._update_read_state(file_path, context)
-
             return ToolResult(
-                output=(f"Edited {file_path}\n" f"  {replaced} replacement(s) made"),
+                output=(
+                    f"Edited {file_path}\n  {replaced} replacement(s) made"
+                    f"{package_note(file_path)}"
+                ),
                 exit_code=0,
-                metadata={
-                    "change": await asyncio.to_thread(
-                        text_change, file_path, original, new_content
-                    )
-                },
+                metadata={"change": change},
             )
 
         except PermissionError:
@@ -395,15 +408,7 @@ class EditTool(BaseTool):
                     exit_code=0,
                 )
 
-            ending = detect_newline(file_path)
-            if ending == CRLF:
-                # The write restores the file's own ending, so a CRLF that
-                # came in with the replacement text must not be doubled.
-                new_content = new_content.replace(CRLF, LF)
-            async with aiofiles.open(
-                file_path, "w", encoding="utf-8", newline=ending
-            ) as f:
-                await f.write(new_content)
+            change = await write_edited(file_path, original, new_content, context)
 
             added = sum(1 for h in hunks for l in h.lines if l.startswith("+"))
             removed = sum(1 for h in hunks for l in h.lines if l.startswith("-"))
@@ -416,20 +421,14 @@ class EditTool(BaseTool):
                 removed=removed,
             )
 
-            self._update_read_state(file_path, context)
-
             return ToolResult(
                 output=(
                     f"Edited {file_path}\n"
                     f"  {len(hunks)} hunk(s) applied\n"
-                    f"  +{added} -{removed} lines"
+                    f"  +{added} -{removed} lines{package_note(file_path)}"
                 ),
                 exit_code=0,
-                metadata={
-                    "change": await asyncio.to_thread(
-                        text_change, file_path, original, new_content
-                    )
-                },
+                metadata={"change": change},
             )
 
         except PermissionError:

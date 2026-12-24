@@ -7,7 +7,7 @@
       <div class="flex items-center gap-1.5 min-w-0">
         <span :class="[groupIcon(g.kind), g.kind === 'control' ? 'text-iolite' : 'text-warm-500']" class="text-sm shrink-0" />
         <SiteChip v-if="g.kind === 'host'" :node-id="g.key" always-show />
-        <span v-else class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate">{{ groupTitle(g, t) }}</span>
+        <span v-else data-words class="text-sm font-semibold text-warm-800 dark:text-warm-100 truncate">{{ groupTitle(g, t) }}</span>
         <span class="flex-1" />
         <button class="nodrag text-warm-500 hover:text-iolite p-0.5 rounded" :title="t('graph.group.expand')" @click.stop="data.onToggleCollapse(g.id)">
           <span class="i-carbon-expand-categories text-sm" />
@@ -16,7 +16,7 @@
       </div>
       <div class="text-[11px] font-mono text-warm-500">{{ t("graph.group.counts", { n: g.creatureIds.length, busy: g.busy }) }}</div>
       <div class="flex gap-0.5 overflow-hidden">
-        <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" />
+        <span v-for="s in statusDots" :key="s.key" class="w-1.5 h-1.5 rounded-full shrink-0" :class="s.dot" :title="t(statusKey(s.status))" />
       </div>
     </div>
   </div>
@@ -27,7 +27,7 @@ import { computed, inject } from "vue"
 import { Handle, Position } from "@vue-flow/core"
 
 import SiteChip from "@/features/cluster/SiteChip.vue"
-import { groupIcon, groupTitle, statusStyle } from "@/features/graph/graphTheme"
+import { groupIcon, groupTitle, statusKey, statusStyle } from "@/features/graph/graphTheme"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -39,5 +39,5 @@ const props = defineProps({
 const { t } = useI18n()
 const openMenu = inject("ktGraphMenu", () => {})
 const g = computed(() => props.data.group)
-const statusDots = computed(() => (props.data.memberStatuses || []).slice(0, 40).map((status, i) => ({ key: `${i}`, dot: statusStyle(status).dot })))
+const statusDots = computed(() => (props.data.memberStatuses || []).slice(0, 40).map((status, i) => ({ key: `${i}`, status, dot: statusStyle(status).dot })))
 </script>

@@ -14,19 +14,25 @@ import { initializeAttentionPrefs } from "@/features/attention/store/attentionPr
 import { ADDRESSES, isRetired } from "@/platform/navigation/addresses"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { installChatLabels } from "@/features/chat/message/chatLabels"
+import { meetBrowser } from "@/platform/i18n/browserLocale"
 import { loadPreferredLocale, useLocaleStore } from "@/platform/i18n/locale"
+import { loadLaterTexts } from "@/platform/i18n/locales"
 import { useI18n } from "@/platform/i18n/i18n"
 import { takeInvitation } from "@/features/accounts/auth/invitation"
 import { tabKindRegistry } from "@/features/shell/tabs/store/tabKindRegistry"
 import { useThemeStore } from "@/platform/theme/theme"
 import { registerViewWidgetRenderer } from "@/features/chat/widgets/view/register"
 import { registerBuiltinTabKinds } from "@/features/shell/macro/registerBuiltins"
-import { loadFirstTouchScreen } from "@/features/shell/touch/lazyParts"
+import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { takePlace } from "@/features/shell/places/places"
 import { closeQuestionsOnBack } from "@/platform/navigation/windowBack"
 import { takeConnectLink } from "@/features/accounts/hosts/useConnectIntent"
 import { restoredTabKind } from "@/features/shell/tabs/store/useTabPersistence"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
+import { watchApp } from "@/platform/desktop/vscode/app"
+import { watchAway } from "@/platform/desktop/vscode/away"
+import { listenToEditor } from "@/platform/desktop/vscode/inbox"
+import { watchVersions } from "@/platform/desktop/vscode/versions"
 import { installDefaultContextMenuGuard } from "@/platform/desktop/defaultContextMenu"
 import { installElementLocale } from "@/platform/i18n/elementLocale"
 import { loadView, prefetchViews } from "@/platform/pageVersion/lazyView"
@@ -42,6 +48,7 @@ import "./style.css"
 import "./print.css"
 import "./features/session/surfaces.css"
 
+meetBrowser()
 const invitation = takeInvitation()
 takeConnectLink()
 const place = takePlace()
@@ -71,7 +78,7 @@ async function bootstrap() {
         : { default: App },
     prefs,
     loadPreferredLocale(),
-    secondary ? null : loadFirstTouchScreen().catch(() => {}),
+    secondary ? loadLaterTexts().catch(() => {}) : loadFirstScreen().catch(() => {}),
   ])
   // The preferences may name another language than this browser remembered.
   await loadPreferredLocale()
@@ -102,6 +109,9 @@ async function bootstrap() {
   closeQuestionsOnBack(ElMessageBox)
   watchPageVersion()
   watchTyping()
+  watchVersions()
+  watchAway()
+  watchApp()
   const contextReady = await startDesktopContext(
     overlayKey ? "overlay" : popoutScope ? "popout" : "main",
     () => {
@@ -114,6 +124,7 @@ async function bootstrap() {
     return
   }
   app.mount("#app")
+  listenToEditor()
   startUiExtensions()
   if (!secondary) {
     startMainNavigation()

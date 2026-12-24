@@ -34,14 +34,14 @@ tags:
 | `tool-renderer` | 取代聊天里那个工具的调用／结果块内容 | `tool` | 一只生物 |
 | `trigger-renderer` | 取代聊天里那个触发器的事件块内容 | `trigger` | 一只生物 |
 | `widget` | 绘制 renderer id 等于这项贡献 `renderer` 的每个聊天小工具 | 任何 | 小工具打开的地方 |
-| `command` | 命令面板的一项，可附组合键 | `package` | 整个主机 |
+| `command` | 搜索（Ctrl+K）里的一个命令，可附组合键 | `package` | 整个主机 |
 | `overlay` | 浮在整个应用上方的窗口，每一页都在，浏览器与桌面应用都一样 | `package` | 整个主机 |
 | `status-item` | 会话顶栏的一段 | `package` | 整个主机 |
 | `message-renderer` | 取代助手回答里以它的 `renderer` id 命名、已结束的代码围栏 | 任何 | 画出回答的地方 |
 | `message-decorator` | 消息上方或下方的额外显示，在文字之外 | `package` | 整个主机 |
 | `file-view` | 工作区文件的只读视图，依文件名样式选用，和代码编辑器并存 | `package` | 整个主机 |
 | `graph-badge` | 图节点（生物、频道或分组）上的小组件 | `package` | 整个主机 |
-| `graph-panel` | 图 dock 里所选节点详细信息的一段 | `package` | 整个主机 |
+| `graph-panel` | 图节点详细信息的一段 | `package` | 整个主机 |
 | `tray-item` | 桌面应用系统托盘菜单的一项 | `package` | 整个主机 |
 | `notification-channel` | 有事需要用户时收到通知的处理函数 | `package` | 整个主机 |
 | `action` | 消息、输入框、标签页、侧栏项目、文件、图节点或连接上的按钮或菜单项 | `package` | 整个主机 |
@@ -277,14 +277,14 @@ kt.isOverlayVisible("pet")  // reactive visibility, including a native window st
 - `windowReady: true` 保留应用内的渲染器，直到它调用 `ready()`；接着创建隐藏的原生渲染器，等它也调用 `ready()` 才显示。应用内容无法使用时调用 `ready(false)`。失败与超时会保留应用内的显示，并提供明确的重试。
 - `contentPlacement: true` 让依内容决定大小的窗口，只要还有一部分碰得到，就保持原生位置与大小；它不会定期缩小，也不会把透明边缘拉回屏幕内。用 `getViewport()` 让菜单保持可见。没有这个选项时，外壳会把整个窗口放进某个屏幕的工作区。缺少所需能力的外壳使用应用层。
 - `alwaysOnTop` 让它在其他应用之上；`anchor`、`width` 与 `height` 决定它在主屏幕上的初始位置，用户移到哪里由外壳记住。
-- `clickThrough: true` 时，窗口只在带 `kt-overlay-hit` 类的元素上拦截鼠标，其余部分让点击穿到底下的东西。在这种元素的 `pointerdown` 处理函数里调用 `startDrag(event)` 来移动窗口。没有可靠全域指标座标的外壳（包括 Wayland）会把这种悬浮窗留在应用层。
+- `clickThrough: true` 时，窗口只在带 `kt-overlay-hit` 类的元素上拦截鼠标，其余部分让点击穿到底下的东西。在这种元素的 `pointerdown` 处理函数里调用 `startDrag(event)` 来移动窗口。没有可靠全局指标座标的外壳（包括 Wayland）会把这种悬浮窗留在应用层。
 - 没有 `clickThrough` 时，主机画一个可以拖动窗口并隐藏悬浮窗的标题栏。
 - 在桌面窗口里，`move(left, top)` 与 `resize(width, height)` 使用逻辑像素，`hide()` 关闭窗口。缩放时保持原生的底部中央锚点；位置使用外壳的几何，不用 WebView 的 `screenX/Y`。重设位置会把依内容决定大小的悬浮窗移到中央，其他的回到声明的大小与锚点；待处理的重设在下次以原生方式打开时应用。
 - 窗口加载与主窗口相同的 dashboard 来源与会话 cookie。外壳只让悬浮窗移动、缩放与关闭自己；它不能打开其他窗口，也不能用应用的其他原生命令。
 
 ### 命令与快捷键
 
-`command` 贡献在命令面板（Ctrl+K）加一项，并可附一个应用内的组合键：
+`command` 贡献在搜索（Ctrl+K）里加一个命令，并可附一个应用内的组合键：
 
 ```yaml
 contributes:
@@ -300,7 +300,7 @@ contributes:
 kt.registerCommand("toggle-pet", () => kt.toggleOverlay("pet"))
 ```
 
-包加载之前，面板里就有这一项；运行命令（或按下快捷键）会加载包，再调用处理函数。处理函数失败时显示错误 toast。在 macOS 上 `Ctrl` 也对应 `Cmd`。应用（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或较早的命令已使用的快捷键会被忽略，并在 console 警告。这些快捷键在应用窗口有焦点时有效；全系统的快捷键是桌面外壳的功能。
+包加载之前就找得到这个命令；运行命令（或按下快捷键）会加载包，再调用处理函数。处理函数失败时显示错误 toast。在 macOS 上 `Ctrl` 也对应 `Cmd`。应用（`Ctrl+K`、`Ctrl+Shift+0`、`Ctrl+1`…`Ctrl+6`）或较早的命令已使用的快捷键会被忽略，并在 console 警告。这些快捷键在应用窗口有焦点时有效；全系统的快捷键是桌面外壳的功能。
 
 ### Dock 面板
 
@@ -462,7 +462,7 @@ kt.registerFileView("table", {
 
 ### 图的标记与面板
 
-`graph-badge` 是图节点上的小组件；`graph-panel` 是图 dock 里所选节点详细信息的一段。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
+`graph-badge` 是图节点上的小组件；`graph-panel` 是打开的生物或频道的**详细信息**里的一段，群组则在它的卡片里。两者都通过 `useGraphNode()` 读取节点，并写明适用的节点类型。
 
 ```yaml
 - kind: graph-badge
@@ -674,6 +674,8 @@ class PackageUI:
     async def ui_state(self, context):
         return {"bots": await context.node.call("bots")}
 ```
+
+如果 `kohaku.yaml` 的 `framework` 没有包含正在运行的 KohakuTerrarium 版本，包的页面上方会有一行说明，并带你去更新。页面照常可用。
 
 - 函数的第一个参数是引擎，其余是关键字参数。参数与返回值都是 JSON 数据。只能调用这个模块自己定义的公开函数；没有的名字是 `NotFoundError`。
 - 30 秒没有回答就会抛出错误。`kohakuterrarium.errors` 的错误会原样到达（在路由里 `NotFoundError` 是 404、`InvalidRequestError` 是 400、`ConflictError` 是 409）。

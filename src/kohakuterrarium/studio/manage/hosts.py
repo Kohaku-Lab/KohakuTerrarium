@@ -2,7 +2,8 @@
 
 Every operation takes ``account``, which is the :class:`Reach` as plain data: its
 ``folders`` are a :attr:`FolderScope.given`, None when every path may be named, and its
-``server`` what the server knows of the settings the account sees. The
+``server`` what the server knows of the settings the account sees; ``own_server`` is a
+:attr:`RunningServer.given`, None for an account that does not run this KT. The
 answer comes with the number of managers that are there.
 """
 
@@ -12,6 +13,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.serving.running_server import RunningServer
 from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.file.scope import FolderScope
@@ -43,11 +45,14 @@ class _Place:
         self._folders: Mapping[str, Any] | None = None
         self._scope: FolderScope | None = None
         self._server: Mapping[str, Any] = {}
+        self._own_server: RunningServer | None = None
 
     async def reach(self, account: Mapping[str, Any]) -> Reach:
         """The reach of an account; it follows what was named last."""
         about = dict(account)
         self._server = about.pop("server", {})
+        started = about.pop("own_server", None)
+        self._own_server = started and RunningServer.of(started)
         folders = about.pop("folders")
         if folders != self._folders:
             self._folders = folders
@@ -55,11 +60,14 @@ class _Place:
             if folders is not None:
                 self._scope = await asyncio.to_thread(lambda: FolderScope(**folders))
         session_dir = Path(about.pop("session_dir"))
+        earlier = tuple(map(Path, about.pop("earlier_dirs", ())))
         return Reach(
             session_dir=session_dir,
+            earlier_dirs=earlier,
             refuses=self._refuses,
             protects=self._protects,
             server=lambda: self._server,
+            own_server=lambda: self._own_server,
             **about,
         )
 

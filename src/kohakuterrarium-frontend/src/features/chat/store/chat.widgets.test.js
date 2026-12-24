@@ -2,6 +2,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { _replayEvents, useChatStore } from "./chat.js"
+import { isMediaPinned } from "@/features/chat/tools/pinnedMedia.js"
 import {
   isOpenQuestion,
   widgetFromLegacyMessage,
@@ -79,6 +80,12 @@ describe("chat store: pearl versions", () => {
       ["w1", "v2", "edited"],
     ])
     expect(chat.pearlRevisionByTab.main).toBe(3)
+    const deletion = made("v3", { change: { kind: "deleted" } })
+    chat._onMessage(deletion)
+    expect(chat.messagesByTab.main.filter((m) => m.role === "pearl")).toHaveLength(2)
+    expect(chat.pearlRevisionByTab.main).toBe(4)
+    const history = [made("v1"), deletion].map((event, i) => ({ ...event, event_id: i + 1 }))
+    expect(_replayEvents([], history).messages.map((m) => m.versionId)).toEqual(["v1"])
   })
 
   it("adds no card for a branch that is not on view, but still re-reads the list", () => {
@@ -103,6 +110,46 @@ describe("chat store: pearl versions", () => {
     const cards = messages.filter((m) => m.role === "pearl")
     expect(cards.map((m) => m.id)).toEqual(["pearl_v1"])
     expect(cards[0].timestamp).toBe(new Date(5000).toISOString())
+  })
+})
+
+describe("chat store: pictures recorded before a call named its version", () => {
+  const url = (path) => `/api/sessions/s1/artifacts/${path}`
+  const replayed = (card, call) =>
+    _replayEvents(
+      [],
+      [
+        { type: "processing_start" },
+        { type: "tool_call", name: call.name, call_id: "c1", args: {} },
+        ...(card ? [{ type: "pearl_version", kind: "image", version_id: "v1", ...card }] : []),
+        { type: "tool_result", call_id: "c1", output: "", ...call },
+      ].map((event, i) => ({ turn_index: 1, branch_id: 1, ...event, event_id: i + 1 })),
+    ).messages
+  const canvasCall = (path) => ({
+    name: "canvas",
+    canvas_preview: { kind: "image", content: url(path) },
+  })
+  const callOf = (messages) => messages.flatMap((m) => m.parts || []).find((p) => p.jobId === "c1")
+
+  it.each([
+    ["its card shows it", { artifact: "canvas_images/a b.png" }, "canvas_images/a%20b.png", false],
+    ["it has no card", null, "canvas_images/a.png", true],
+    ["the card is of another", { artifact: "canvas_images/b.png" }, "canvas_images/a.png", true],
+  ])("a canvas picture stands in the call unless %s", (_, card, path, inCall) => {
+    const call = callOf(replayed(card && { pearl_id: "i1", ...card }, canvasCall(path)))
+    expect(isMediaPinned(call, true)).toBe(inCall)
+  })
+
+  it.each([
+    ["generated", "generated_images/a.png", { kind: "edited" }, "chat"],
+    ["restored", "generated_images/a.png", { kind: "restored", from: "v0" }, "canvas"],
+    ["changed on the canvas", "canvas_images/a.png", { kind: "edited" }, "canvas"],
+  ])("the card of a picture that was %s", (_, artifact, change, surface) => {
+    const messages = replayed(
+      { pearl_id: "i1", artifact, change, surface: "canvas" },
+      { name: "image_gen" },
+    )
+    expect(messages.find((m) => m.role === "pearl").surface).toBe(surface)
   })
 })
 
@@ -218,20 +265,58 @@ describe("chat store: legacy kinds as widget frames", () => {
     },
   )
 
-  it("a superseded ack does not undo our own answer", () => {
-    const { chat } = store()
-    chat._onMessage(legacyConfirm)
-    const [msg] = chat.messagesByTab.main
-    chat.submitUIReply("main", "w_c1", "allow", {})
-    chat._onMessage({
-      type: "widget_ack",
-      source: "main",
-      event_id: "w_c1",
-      kind: "message",
-      status: "superseded",
+  describe("two answers to one question", () => {
+    const at = { source: "main", event_id: "w_q" }
+    const answered = (text) => ({
+      ...at,
+      type: "widget_close",
+      payload: { reason: "replied", action_id: "submit", values: { text } },
     })
-    expect(msg.replied).toBe(true)
-    expect(msg.superseded).toBe(false)
+    const ack = (status) => ({ ...at, type: "widget_ack", kind: "message", status })
+    const oldAck = (status) => ({ ...at, type: "ui_reply_ack", status })
+
+    /** The question once "mine" was sent as its answer and `frames` came. */
+    function after(...frames) {
+      const { chat } = store()
+      const payload = { renderer: "kt.ask_text", spec: { prompt: "?" } }
+      chat._onMessage({ ...at, type: "widget", interactive: true, payload })
+      chat.submitUIReply("main", "w_q", "submit", { text: "mine" })
+      for (const frame of frames) chat._onMessage(frame)
+      return chat.messagesByTab.main[0]
+    }
+    const theirs = {
+      replied: false,
+      superseded: true,
+      cancelled: false,
+      repliedActionId: "submit",
+      repliedValues: { text: "theirs" },
+    }
+
+    it.each([
+      ["superseded", ack],
+      ["unknown", ack],
+      ["superseded", oldAck],
+      ["unknown", oldAck],
+    ])("shows the one that counted, not the user's own (%s)", (status, told) => {
+      expect(after(answered("theirs"))).toMatchObject(theirs)
+      expect(after(answered("theirs"), told(status))).toMatchObject(theirs)
+      expect(after(told(status), answered("theirs"))).toMatchObject(theirs)
+    })
+
+    it.each([ack, oldAck])("shows none while only that much is known", (told) => {
+      const shown = { ...theirs, repliedActionId: "", repliedValues: null }
+      expect(after(told("superseded"))).toMatchObject(shown)
+    })
+
+    it.each([ack, oldAck])("keeps the user's own when that one counted", (told) => {
+      const ours = { replied: true, superseded: false, repliedValues: { text: "mine" } }
+      expect(after(answered("mine"))).toMatchObject(ours)
+      // Pressed twice: the second is late.
+      for (const late of ["superseded", "unknown"]) {
+        expect(after(answered("mine"), told("accepted"), told(late))).toMatchObject(ours)
+        expect(after(told("accepted"), told(late))).toMatchObject(ours)
+      }
+    })
   })
 
   it("widget_close marks timed out or answered elsewhere, never over our own answer", () => {

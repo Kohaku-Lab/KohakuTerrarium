@@ -3,16 +3,16 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, expect, it, vi } from "vitest"
 import { ref } from "vue"
 
-const { session, prices, getSummary } = vi.hoisted(() => ({
+const { session, prices, getSubagentUsage } = vi.hoisted(() => ({
   session: {},
   prices: {},
-  getSummary: vi.fn(),
+  getSubagentUsage: vi.fn(),
 }))
 vi.mock("@/features/session/model/sessionContext", () => ({ useSessionV2: () => session }))
 vi.mock("@/platform/api/api", async (original) => ({
   ...(await original()),
   settingsAPI: { getModelPrice: async (model) => prices[model] },
-  sessionAPI: { getSummary },
+  sessionAPI: { getSubagentUsage },
 }))
 
 import { useChatStore } from "@/features/chat/store/chat"
@@ -25,7 +25,7 @@ const cost = (fields) => ({ ...noCost(), ...fields })
 beforeEach(() => {
   setActivePinia(createPinia())
   clearModelPrices()
-  getSummary.mockReset().mockRejectedValue(new Error("not found"))
+  getSubagentUsage.mockReset().mockRejectedValue(new Error("not found"))
   prices["codex/gpt-6-sol"] = {
     price: { input: 2, cached: 0.2, output: 10 },
     subscription: true,
@@ -81,7 +81,7 @@ it("shows each conversation with its rates, who pays, and the sub-agents beside 
 })
 
 it("takes the sub-agents of the whole session from the server, which saw more than this page", async () => {
-  getSummary.mockResolvedValue({
+  getSubagentUsage.mockResolvedValue({
     totals: {
       subagents: {
         tokens: { prompt: 900, completion: 100, cached: 0 },
@@ -94,7 +94,7 @@ it("takes the sub-agents of the whole session from the server, which saw more th
     { ann: "codex/gpt-6-sol" },
     { "ann:j": used({ cost_usd: 0.25 }) },
   )
-  expect(getSummary).toHaveBeenCalledWith("s1")
+  expect(getSubagentUsage).toHaveBeenCalledWith("s1")
   expect(wrapper.findAll("[data-test='cost-row']")[1].text()).toContain("$1.5000")
   expect(wrapper.find("[data-test='cost-total']").text()).toContain("$2.5000")
 })

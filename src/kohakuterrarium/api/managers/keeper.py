@@ -13,12 +13,17 @@ from fastapi import HTTPException
 
 from kohakuterrarium.api.account_folder import account_folder
 from kohakuterrarium.api.auth.db import connection
+from kohakuterrarium.api.auth.first_admin import (
+    active_users,
+    earlier_session_dirs,
+)
 from kohakuterrarium.api.auth.host_paths import HostPaths, user_paths
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.auth.scopes import _user_session_dir
-from kohakuterrarium.api.auth.users import get_user_by_id, list_users
+from kohakuterrarium.api.auth.users import get_user_by_id
 from kohakuterrarium.api.deps import _session_dir, has_accounts, service_of
 from kohakuterrarium.api.managers.facts import server_facts
+from kohakuterrarium.laboratory.node.apart.keeper import NodeStoppedError
 from kohakuterrarium.studio.node.sessions.here import ask_here, directory_of
 from kohakuterrarium.utils.logging import get_logger
 
@@ -78,6 +83,10 @@ class Keeper:
         """The same, and true until the first look has told."""
         return not self._has_looked or self.has_any()
 
+    def look(self) -> None:
+        """Look at the accounts at once."""
+        self._look.set()
+
     async def stop(self) -> None:
         if self._task is not None:
             self._task.cancel()
@@ -111,7 +120,7 @@ class Keeper:
         await self._part_from(name)
         self._asked[name] = service
         if (directory := directory_of(service)) is not None:
-            directory.on_start.append(self._look.set)
+            directory.on_start.append(self.look)
 
     async def _part_from(self, name: str, *, closed: bool = False) -> None:
         """Stop them on the node that was asked last.
@@ -150,21 +159,29 @@ class Keeper:
         if not self._isolated:
             accounts: list[User | None] = [None]
         else:
-            accounts = await asyncio.to_thread(_active_users)
+            accounts = await asyncio.to_thread(active_users)
         known = {_name(user) for user in accounts}
         async with self._lock:
             for name in set(self._asked) - known:
                 await self._part_from(name, closed=True)
         needed = [
-            user
-            for user in accounts
-            if await asyncio.to_thread(self._has_saved, self._folder(user))
+            user for user in accounts if await asyncio.to_thread(self._needed_by, user)
         ]
         for user in needed:
             # Their node processes start side by side.
             self._service(user)
         for user in needed:
-            await self.ask(user, "tend")
+            try:
+                await self.ask(user, "tend")
+            except NodeStoppedError:
+                # There are some, and their process calls for a look when it is back.
+                self._living.setdefault(_name(user), 1)
+            except Exception:  # noqa: BLE001 - the others are looked after all the same
+                logger.exception(
+                    "Looking after the managers failed",
+                    kind=self.KIND,
+                    account=_name(user),
+                )
 
     @property
     def _isolated(self) -> bool:
@@ -176,25 +193,39 @@ class Keeper:
     def _folder(self, user: User | None) -> Path:
         return Path(_session_dir()) if user is None else _user_session_dir(user.id)
 
+    def _needed_by(self, user: User | None) -> bool:
+        earlier = [] if user is None else earlier_session_dirs(user)
+        return any(map(self._has_saved, [self._folder(user), *earlier]))
+
     def _account(self, user: User | None, service: Any) -> dict[str, Any]:
         """What the operations have to know of an account."""
         if user is None:
+            facts = server_facts(self._app, None, service)
             return {
                 "session_dir": str(self._folder(None)),
                 "folders": None,
-                "server": server_facts(self._app, None, service),
+                "server": facts,
+                "own_server": self._own_server(facts),
             }
         with connection() as conn:
             now = get_user_by_id(conn, user.id)
         paths = self._paths_now(now)
+        facts = server_facts(self._app, now, service)
         return {
-            "server": server_facts(self._app, now, service),
+            "server": facts,
+            "own_server": self._own_server(facts),
             "session_dir": str(self._folder(user)),
+            "earlier_dirs": [str(path) for path in earlier_session_dirs(now or user)],
             "owner": str(user.id),
             "user_id": user.id,
             "folder": str(account_folder(user.id) or ""),
             "folders": None if paths.everything else paths.scope.given,
         }
+
+    def _own_server(self, facts: dict[str, Any]) -> dict[str, Any] | None:
+        """How the server was started, for an account that sees the settings of the KT."""
+        server = getattr(self._app.state, "at_login", None)
+        return server.given if server is not None and facts["runs_host"] else None
 
     def _paths_now(self, user: User | None) -> HostPaths:
         """What an account may name at present; its administrator can change it."""
@@ -205,11 +236,6 @@ class Keeper:
 
 def _name(user: User | None) -> str:
     return SHARED if user is None else str(user.id)
-
-
-def _active_users() -> list[User]:
-    with connection() as conn:
-        return [user for user in list_users(conn) if user.is_active]
 
 
 __all__ = ["AccountManagers", "Keeper"]

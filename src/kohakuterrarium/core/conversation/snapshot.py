@@ -8,11 +8,13 @@ from kohakuterrarium.core.compact.branch import compact_source_path_from_event
 from kohakuterrarium.core.conversation.settled_identity import delivered_jobs
 from kohakuterrarium.core.conversation.slips import join_loose_slips
 from kohakuterrarium.session.history.branch_paths import index_parent_paths
+from kohakuterrarium.session.history.prefix_window import StandInNeededError
 from kohakuterrarium.session.history.replay import (
     REWOUND_EVENT,
     compact_covered_event_ids,
     select_live_event_ids,
 )
+from kohakuterrarium.session.store.events.digest import STUB_FLAG
 from kohakuterrarium.session.store.records.snapshot import load_records
 
 
@@ -224,6 +226,8 @@ def _began_mid_answer(events: list[dict], turn: int, branch: int) -> bool:
         other = event.get("branch_id")
         if event.get("turn_index") != turn or type(other) is not int:
             continue
+        if event.get(STUB_FLAG):
+            raise StandInNeededError
         if event.get("type") == "user_message":
             questions.setdefault(other, event.get("content"))
         kinds.setdefault(other, []).append(str(event.get("type")))
@@ -263,12 +267,13 @@ def _lacks_turns(record: dict, events: list[dict]) -> bool:
         default=0,
     )
     cutoff = max(cutoff, record.get("context_cutoff_event_id", 0))
+    gone = path - held
     missing = {
         pair
         for event in events
         if event.get("type") == "user_message"
         and cutoff < event.get("event_id", 0) <= record["watermark"]
-        and (pair := (event.get("turn_index"), event.get("branch_id"))) in path - held
+        and (pair := (event.get("turn_index"), event.get("branch_id"))) in gone
     }
     return bool(missing) and _began_mid_answer(events, *min(missing))
 
@@ -731,6 +736,17 @@ def _with_reply(events: list[dict], start: int, reply: dict) -> list[dict]:
     return result
 
 
+def _called_later(event: dict, before_turn: int | None) -> bool:
+    """Whether ``event`` is a call made after the history that is asked for."""
+    turn = event.get("turn_index")
+    return (
+        before_turn is not None
+        and event.get("type") == "tool_call"
+        and isinstance(turn, int)
+        and turn >= before_turn
+    )
+
+
 def prepare_snapshot(
     store: Any,
     namespace: str,
@@ -943,7 +959,9 @@ def prepare_snapshot(
             event
             for event in events
             if event.get("type") != "tool_result"
-            or event.get("event_id", 0) > cutoff
+            and not _called_later(event, before_turn)
+            or event.get("type") == "tool_result"
+            and event.get("event_id", 0) > cutoff
             and event.get("event_id") not in summarized
         ]
         if needs_replay(checked_events, selected, snapshot=messages):

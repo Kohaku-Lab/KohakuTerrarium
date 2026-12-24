@@ -1,13 +1,19 @@
-"""The entries that Windows and macOS start at a login."""
+"""The entries that Windows, macOS and Linux start at a login."""
 
 import ctypes
+import os
 import plistlib
 import sys
 from pathlib import Path
 
 import pytest
 
-from kohakuterrarium.serving.at_login.entries import PREFIX, LaunchAgents, RunKey
+from kohakuterrarium.serving.at_login.entries import (
+    PREFIX,
+    LaunchAgents,
+    RunKey,
+    UserUnits,
+)
 
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APPROVED = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
@@ -75,3 +81,29 @@ def test_a_launch_agent_starts_at_login_and_after_a_failure():
     assert agents.read(name) == command and agents.names() == [name]
     agents.remove(name)
     assert [file.name for file in folder.iterdir()] == ["other.plist"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="systemd wants a link")
+def test_a_unit_of_the_user_starts_at_login():
+    units, name = UserUnits(), PREFIX + "a"
+    command = ["/opt/kt 1/bin/python", '/home/me/100% "工作"\\$HOME/keeper.py']
+    assert units.read(name) is None and units.names() == []
+    units.write(name, command)
+    folder = Path.home() / ".config" / "systemd" / "user"
+    (folder / "other.service").touch()
+    assert units.read(name) == command and units.names() == [name]
+    assert (
+        'ExecStart="/opt/kt 1/bin/python" '
+        '"/home/me/100%% \\"工作\\"\\\\$$HOME/keeper.py"\n'
+    ) in (folder / f"{name}.service").read_text(encoding="utf-8")
+
+    link = folder / "default.target.wants" / f"{name}.service"
+    assert link.resolve() == (folder / f"{name}.service").resolve()
+    assert not units.switched_off(name)
+    link.unlink()
+    assert units.switched_off(name)
+    units.write(name, command)
+    assert not units.switched_off(name)
+    units.remove(name)
+    units.remove(name)
+    assert [file.name for file in folder.rglob("*.service")] == ["other.service"]

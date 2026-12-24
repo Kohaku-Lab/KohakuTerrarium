@@ -47,7 +47,11 @@ import { HINT, LABEL } from "@/features/gems/setup/words"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** What the Gem is for: its purpose, folders to pay special attention to, and where its own ideas go. */
-const props = defineProps({ projects: { type: Array, required: true } })
+const props = defineProps({
+  projects: { type: Array, required: true },
+  // Whether a project here is in a git folder: only then is there a branch to speak of.
+  git: { type: Boolean, default: false },
+})
 const draft = defineModel("draft", { type: Object, required: true })
 
 const { t } = useI18n()
@@ -59,6 +63,7 @@ const added = ref(draft.value.looks_after.filter((path) => !props.projects.some(
 /** The branch is named after the Gem, so it shows once the Gem has a name. */
 function ideas(way) {
   const branch = branchOf(draft.value.name)
+  if (way === "branch" && !props.git) return t("gems.setup.ideas.beside")
   if (way !== "branch" || !branch) return t(`gems.setup.ideas.${way}`)
   return t("gems.setup.ideas.branchNamed", { branch })
 }

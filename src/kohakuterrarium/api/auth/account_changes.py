@@ -4,9 +4,10 @@
 """
 
 import asyncio
+import contextlib
 import sqlite3
 import threading
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import replace
 from typing import Any
 
@@ -34,6 +35,10 @@ class AccountChanges:
         self._app = app
         self._lock = threading.Lock()
         self._known: dict[int, User] = {}
+        # Whether one was followed since the last comparison.
+        self._followed = False
+        # Ends the pause of the watcher; there is one while a server runs.
+        self.look_soon: Callable[[], None] = lambda: None
 
     def apply(self, user_id: int, user: User | None) -> None:
         """Follow the account as it is now; ``None`` was deleted."""
@@ -45,18 +50,25 @@ class AccountChanges:
         with self._lock:
             self._known = {user.id: _rights(user) for user in users}
 
-    def compare(self, conn: sqlite3.Connection) -> None:
-        """Follow every account that differs from what is known of it."""
+    def compare(self, conn: sqlite3.Connection) -> bool:
+        """Follow every account that differs from what is known.
+
+        Says whether there is a new one or one was followed since the last time.
+        """
         with self._lock:
             now = {user.id: user for user in list_users(conn)}
+            changed = not now.keys() <= self._known.keys()
             for user_id, known in list(self._known.items()):
                 user = now.get(user_id)
                 if user is None or _rights(user) != known:
                     logger.info("an account was changed", user_id=user_id)
                     self._apply(user_id, user)
             self._known = {user.id: _rights(user) for user in now.values()}
+            changed, self._followed = changed or self._followed, False
+            return changed
 
     def _apply(self, user_id: int, user: User | None) -> None:
+        self._followed = True
         if user is None:
             self._known.pop(user_id, None)
         else:
@@ -83,14 +95,17 @@ class _Watch:
         """SQLite's counter of the commits other connections made."""
         return self._conn.execute("PRAGMA data_version").fetchone()[0]
 
-    def look(self) -> None:
+    def look(self) -> bool:
+        """Follow what changed since the last look; whether an account did."""
         with self._lock:
             if self._conn is None:
-                return
+                return False
             version = self._version()
-            if version != self._seen:
-                self._changes.compare(self._conn)
-                self._seen = version
+            if version == self._seen:
+                return False
+            changed = self._changes.compare(self._conn)
+            self._seen = version
+            return changed
 
     def close(self) -> None:
         """Close the connection once a look under way has ended."""
@@ -100,18 +115,30 @@ class _Watch:
                 self._conn = None
 
 
-async def watch_accounts(changes: AccountChanges) -> asyncio.Task:
-    """Learn the accounts, then look for changes until the task is cancelled."""
+async def watch_accounts(
+    changes: AccountChanges, then: Callable[[], Awaitable[None]]
+) -> asyncio.Task:
+    """Learn the accounts, then look for changes until the task is cancelled.
+
+    ``then`` runs after every look that found a changed or a new one.
+    """
     watch = await asyncio.to_thread(_Watch, changes)
-    return asyncio.create_task(_keep_looking(watch))
+    soon, loop = asyncio.Event(), asyncio.get_running_loop()
+    changes.look_soon = lambda: loop.call_soon_threadsafe(soon.set)
+    return asyncio.create_task(_keep_looking(watch, then, soon))
 
 
-async def _keep_looking(watch: _Watch) -> None:
+async def _keep_looking(
+    watch: _Watch, then: Callable[[], Awaitable[None]], soon: asyncio.Event
+) -> None:
     try:
         while True:
-            await asyncio.sleep(LOOK_SECONDS)
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(soon.wait(), LOOK_SECONDS)
+            soon.clear()
             try:
-                await asyncio.to_thread(watch.look)
+                if await asyncio.to_thread(watch.look):
+                    await then()
             except Exception:  # noqa: BLE001 - the next look may succeed
                 logger.warning("could not look for account changes", exc_info=True)
     finally:

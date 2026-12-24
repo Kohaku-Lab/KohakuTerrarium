@@ -85,22 +85,30 @@ def test_only_the_days_asked_for_and_today_alone(tmp_path):
             "turn_token_usage", days_ago=days_ago, turn=tokens, prompt_tokens=tokens
         )
     one.close()
-    assert spent(tmp_path, NOW).total().tokens == 11
-    assert spent(tmp_path, NOW).total(start_of_day(NOW)).tokens == 1
-    assert spent(tmp_path, NOW, 1).total().tokens == 1
-    assert spent(tmp_path, NOW, 60).total().tokens == 1111
+    assert spent([tmp_path], NOW).total().tokens == 11
+    assert spent([tmp_path], NOW).total(start_of_day(NOW)).tokens == 1
+    assert spent([tmp_path], NOW, 1).total().tokens == 1
+    assert spent([tmp_path], NOW, 60).total().tokens == 1111
+
+
+def test_a_session_of_another_machine_counts(tmp_path):
+    alone = _busy(tmp_path).close()
+    tokens = spent([tmp_path], NOW).total().tokens
+    (tmp_path / "mirror").mkdir()
+    shutil.move(alone, tmp_path / "mirror" / alone.name)
+    assert spent([tmp_path], NOW).total().tokens == tokens > 0
 
 
 def test_what_a_split_copied_counts_once(tmp_path):
     path = _busy(tmp_path).close()
-    alone = spent(tmp_path, NOW).total()
+    alone = spent([tmp_path], NOW).total()
     shutil.copy(path, tmp_path / "part.kohakutr")
     later = SessionStore(tmp_path / "part.kohakutr")
     later.append_event(
         "ann", "turn_token_usage", {"ts": NOW.timestamp(), "prompt_tokens": 3}
     )
     later.close()
-    both = spent(tmp_path, NOW)
+    both = spent([tmp_path], NOW)
     assert both.total().tokens == alone.tokens + 3
     # Only the three new tokens cost something more.
     more = both.total().cost["cost_usd"] - alone.cost["cost_usd"]
@@ -118,7 +126,7 @@ def test_a_broken_file_is_told_and_the_others_count(tmp_path, monkeypatch):
         return read(path)
 
     monkeypatch.setattr("kohakuterrarium.studio.usage.spent.recorded_in", one_fails)
-    found = spent(tmp_path, NOW)
+    found = spent([tmp_path], NOW)
     assert found.unread == 1 and found.total().tokens == 1143
 
 

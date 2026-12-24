@@ -29,8 +29,10 @@ from kohakuterrarium.terrarium.creature.naming import (
     saved_first_name,
     show_name,
 )
+from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.resume.not_restored import tell_not_restored
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import reporter
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -144,6 +146,7 @@ async def _resume_reserved_manifest(
             store,
             missing_images,
             confirmation=image_repair_confirmation,
+            progress=reporter(),
         )
     except BaseException:
         store.close(update_status=False)
@@ -186,6 +189,8 @@ async def _resume_reserved_manifest(
             creature.config_ref = item.config_ref
             creature.source_ref = item.source_ref
             creature.former_ids = item.former_ids
+            creature.unsettled = item.unsettled
+            creature.look = item.look or creature.look
             created.append(creature)
 
         graph = engine._topology.graphs[manifest.graph_id]
@@ -242,7 +247,11 @@ async def _resume_reserved_manifest(
         for creature in created:
             item = saved[creature.creature_id]
             await inject_saved_state_async(
-                creature.agent, store, item.name, read.pop(item.name, None)
+                creature.agent,
+                store,
+                item.name,
+                read.pop(item.name, None),
+                keep_model=llm is not None,
             )
             apply_creature_name(creature, item.name)
             creature.created_name = saved_first_name(item)
@@ -257,6 +266,9 @@ async def _resume_reserved_manifest(
         # succeeds so a failed resume cannot append startup state or events.
         with _checkpoint.suppress(engine):
             await engine.attach_session(manifest.graph_id, store)
+            # Their turns are still held.
+            for creature in created:
+                await engine.settle(creature)
         engine._restoring_stores.pop(manifest.graph_id, None)
         engine._owned_sessions.add(manifest.graph_id)
         for creature in created:
@@ -273,6 +285,7 @@ async def _resume_reserved_manifest(
             setter(True)
         store.update_status("running")
         store.checkpoint()
+        await delete_hidden_pearls(created, store)
         for creature in created:
             release_turns = getattr(creature.agent, "release_turns", None)
             if release_turns is not None:

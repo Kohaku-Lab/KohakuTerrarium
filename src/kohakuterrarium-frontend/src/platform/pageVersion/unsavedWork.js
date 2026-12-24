@@ -8,12 +8,15 @@
 
 import { getCurrentScope, onScopeDispose } from "vue"
 
+import { reloadPage } from "@/platform/pageVersion/reloadPage"
+
 /** The kinds, in the order they are named to the user. */
 export const UNSAVED_KINDS = ["attachments", "messageEdit", "files", "studio", "drives", "form"]
 
 const DRAFT_PREFIX = "kt.chat.draft."
-// These editors have a kind of their own; a terminal's input is no text of the page.
-const NOT_FORMS = ".monaco-editor, .vditor, .xterm, .message-edit-form"
+// These editors have a kind of their own; a terminal's input is no text of the page, and
+// what is typed below `data-kept-typing` is kept on this device.
+const NOT_FORMS = ".monaco-editor, .vditor, .xterm, .message-edit-form, [data-kept-typing]"
 const SEARCH_WORDS = /search|filter|find|搜|查找|尋找|篩|筛|検索|絞り|フィルタ|검색|필터|suchen?\b/i
 const TEXT_TYPES = new Set(["text", "email", "url", "tel", "password", "number"])
 
@@ -104,5 +107,5 @@ export function watchTyping() {
 /** Reload although work is lost, without the browser asking again. */
 export function reloadAnyway() {
   window.addEventListener("beforeunload", (event) => event.stopImmediatePropagation(), true)
-  window.location.reload()
+  reloadPage()
 }

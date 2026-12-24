@@ -5,6 +5,7 @@ from typing import Any
 
 from kohakuterrarium.modules.chat_app.base import (
     ChatApp,
+    ChatProblem,
     ChatRefused,
     MessageRefused,
     NotNow,
@@ -39,7 +40,7 @@ class Delivery:
         record: ChatRecord,
     ) -> None:
         self.place = place
-        self.problem = ""
+        self.problem: ChatProblem | None = None
         # The newest message known in the place.
         self.newest = place.seen
         self._app = app
@@ -68,7 +69,7 @@ class Delivery:
             again: float | None = None
             try:
                 await self._send(entry)
-                self.problem, wait = "", FIRST_WAIT_S
+                self.problem, wait = None, FIRST_WAIT_S
                 continue
             except NotNow as exc:
                 self._not_sent()
@@ -79,7 +80,7 @@ class Delivery:
                 continue
             except ChatRefused as exc:
                 self._not_sent()
-                self.problem, again = str(exc), REFUSED_WAIT_S
+                self.problem, again = exc.problem, REFUSED_WAIT_S
                 logger.warning("A chat app refuses a message", error=exc.message)
             except Exception as exc:  # noqa: BLE001 - it is sent later
                 logger.warning("A chat message was not sent", error=str(exc))
@@ -102,6 +103,11 @@ class Delivery:
 
     async def _send(self, entry: dict[str, Any]) -> None:
         place, seq = self.place, entry["seq"]
+        if reaction := entry.get("react"):
+            await self._react(reaction)
+            place.sent, place.parts = seq, 0
+            self._record.save()
+            return
         messages = outgoing(
             self._app,
             entry["text"],
@@ -122,12 +128,21 @@ class Delivery:
                 key = f"{self._link.id}-{seq}-{part}"
                 sent = await self._app.send(place.target, message, key)
             self.newest, place.sending = sent, None
+            place.has_said(sent, message.text)
             place.parts += 1
             if place.parts >= len(messages):
                 break
             self._record.save()
         place.sent, place.parts = seq, 0
         self._record.save()
+
+    async def _react(self, reaction: dict[str, str]) -> None:
+        try:
+            await self._app.react(
+                self.place.target, reaction["message"], reaction["emoji"]
+            )
+        except (ChatRefused, MessageRefused) as exc:
+            logger.warning("A chat app refuses a reaction", error=exc.message)
 
     async def _pass_over(self, entry: dict[str, Any]) -> None:
         """Leave this entry out and say so in the place."""

@@ -49,9 +49,9 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [Studio](studio.md): manage running sessions and saved state through the `Studio` class.
 - [Composition](composition.md): `>>`, `&`, `|`, `*` pipelines from Python.
 - [Programmatic Usage](programmatic-usage.md): embedding `Terrarium`, `Studio`, `Creature`, and lower-level `Agent` objects.
-- [Programmatic Drive](programmatic-drive.md): the durable-commitment runtime — enable it, create/administer Drives, propose completion, sidecar persistence, resume.
+- [Programmatic Drive](programmatic-drive.md): the runtime behind goals and other long-lasting work, from Python: create/administer Drives, propose completion, sidecar persistence, resume.
 - [Drive identity recovery](drive-identity-recovery.md): what Drives keep when a session is stopped, and stopping it again after a timeout.
-- [Goal](goal.md): `/goal` as an optional composition over Drive — the registration vs plugin toggles, command set, and completion semantics.
+- [Goal](goal.md): `/goal`: a piece of work a creature keeps at over many turns until it is reached.
 - [Gems](gems.md): creatures that look after your whole KT and wake by themselves.
 
 ## Persist and search
@@ -69,6 +69,7 @@ If you want a guided first walk-through, go to [Tutorials](../tutorials/README.m
 - [systemd deployment](deployment-systemd.md): install as a hardened systemd service via `kt service install`.
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): nginx and Cloudflare Tunnel patterns for TLS termination.
 - [Desktop app](desktop-app.md): the installed app and `kt app`, the terminal command, how the local server is protected, first-run approval.
+- [VS Code](vscode.md): your creatures beside your code, installed and started from the editor.
 - [App update](app-update.md): how the desktop app self-updates via its managed venv (no installer re-download).
 - [Frontend layout](frontend-layout.md): the pages of a session in the web dashboard.
 - [Two conversations at once](multi-chat.md): a second conversation beside the first.

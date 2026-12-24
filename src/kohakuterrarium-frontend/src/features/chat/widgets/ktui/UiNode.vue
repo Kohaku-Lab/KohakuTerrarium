@@ -36,7 +36,7 @@
     </details>
 
     <div v-else-if="type === 'text'" class="ktui-text" :class="[`ktui-text-${node.size || 'md'}`, { 'text-warm-500': flag(node.muted) }]">
-      <MarkdownRenderer :content="text(node.value)" :breaks="true" :origin="markdownOrigin" />
+      <MarkdownRenderer :content="text(node.value)" :breaks="true" />
     </div>
     <component :is="`h${headingLevel}`" v-else-if="type === 'heading'" class="ktui-heading" :class="`ktui-h${headingLevel}`">{{ text(node.value) }}</component>
     <span v-else-if="type === 'badge'" class="ktui-badge" :class="`ktui-tone-${node.tone || 'neutral'}`">{{ text(node.value) }}</span>
@@ -47,10 +47,10 @@
     </div>
     <aside v-else-if="type === 'callout'" class="ktui-callout" :class="`ktui-callout-${calloutTone}`" role="note" data-test="ktui-callout">
       <div v-if="node.title" class="ktui-callout-title">{{ text(node.title) }}</div>
-      <MarkdownRenderer :content="text(node.value)" :breaks="true" :origin="markdownOrigin" />
+      <MarkdownRenderer :content="text(node.value)" :breaks="true" />
     </aside>
     <figure v-else-if="type === 'quote'" class="ktui-quote" data-test="ktui-quote">
-      <blockquote><MarkdownRenderer :content="text(node.value)" :breaks="true" :origin="markdownOrigin" /></blockquote>
+      <blockquote><MarkdownRenderer :content="text(node.value)" :breaks="true" /></blockquote>
       <figcaption v-if="node.cite" class="ktui-quote-cite">— {{ text(node.cite) }}</figcaption>
     </figure>
     <UiSteps v-else-if="type === 'steps' || type === 'timeline'" :mode="type" :items="listOf(node.items)" :current="num(node.current, null)" :display="display" />
@@ -96,14 +96,14 @@
       <el-date-picker v-else-if="type === 'date'" :model-value="bound || ''" type="date" value-format="YYYY-MM-DD" :disabled="ctx.disabled" size="small" @update:model-value="set" />
     </label>
 
-    <span v-else-if="type === 'button'" class="ktui-button-wrap" :title="sayBlocked || undefined">
-      <el-button :type="buttonType" :disabled="ctx.disabled || flagValue(node.disabled) || Boolean(sayBlocked)" size="small" data-test="ktui-button" @click="press">{{ text(node.label) }}</el-button>
+    <span v-else-if="type === 'button'" class="ktui-button-wrap" :title="blocked || undefined">
+      <el-button :type="buttonType" :disabled="ctx.disabled || flagValue(node.disabled) || Boolean(blocked)" size="small" data-test="ktui-button" @click="press">{{ text(node.label) }}</el-button>
     </span>
     <form v-else-if="type === 'form'" class="ktui-form" @submit.prevent="submit">
       <UiNode v-for="(child, i) in children" :key="i" :node="child" :scope="scope" :path="`${path}.children[${i}]`" />
       <div>
-        <span class="ktui-button-wrap" :title="sayBlocked || undefined">
-          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(sayBlocked)" data-test="ktui-submit">{{ text(node.submit) || t("chat.widget.submit") }}</el-button>
+        <span class="ktui-button-wrap" :title="blocked || undefined">
+          <el-button type="primary" native-type="submit" size="small" :disabled="ctx.disabled || Boolean(blocked)" data-test="ktui-submit">{{ text(node.submit) || t("chat.widget.submit") }}</el-button>
         </span>
       </div>
     </form>
@@ -121,7 +121,6 @@ import { computed, ref } from "vue"
 import { ElButton, ElCheckbox, ElDatePicker, ElInput, ElInputNumber, ElOption, ElRadio, ElRadioGroup, ElSelect, ElSlider, ElSwitch, ElTabPane, ElTabs } from "element-plus"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
-import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
 import { useChartLocale } from "./chart/useChartLocale.js"
 import { useKtUi } from "./context.js"
 import { evaluate, toDisplay, truthy } from "./expr.js"
@@ -155,7 +154,6 @@ const UiChart = lazyView(() => import("./UiChart.vue"))
 const CALLOUT_TONES = new Set(["neutral", "info", "tip", "success", "warning", "danger"])
 
 const ctx = useKtUi()
-const markdownOrigin = usePlatformOrigin()
 const activeTab = ref("0")
 const locale = useChartLocale()
 
@@ -182,7 +180,10 @@ const headingLevel = computed(() => {
   return Math.min(4, Math.max(1, Math.round(level)))
 })
 const gridColumns = computed(() => Math.min(12, Math.max(1, Math.round(num(props.node.columns, 2)))))
-const sayBlocked = computed(() => (typeof props.node.message === "string" ? ctx.sayBlocked || "" : ""))
+const blocked = computed(() => {
+  if (typeof props.node.message === "string") return ctx.sayBlocked || ""
+  return props.node.type === "form" || typeof props.node.send === "string" ? ctx.sendBlocked || "" : ""
+})
 const calloutTone = computed(() => (CALLOUT_TONES.has(props.node.tone) ? props.node.tone : "info"))
 const ui = computed(() => ctx.uiState?.(props.path) || {})
 const uiOpen = computed(() => (ui.value.open && typeof ui.value.open === "object" ? ui.value.open : {}))

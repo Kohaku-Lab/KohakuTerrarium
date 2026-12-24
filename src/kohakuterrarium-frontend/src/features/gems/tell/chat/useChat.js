@@ -2,6 +2,7 @@
 
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { problemText } from "@/features/gems/tell/chat/problem"
 import { gemsAPI } from "@/features/gems/api"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -18,6 +19,8 @@ export function useChat(id) {
   const missing = ref(false)
   const error = ref("")
   const waits = computed(() => bots.value.some((bot) => bot.pair || !bot.places.length))
+  const locale = useLocaleStore()
+  const appOf = (name) => apps.value.find((app) => app.name === name) || null
   let timer = null
   let ended = false
 
@@ -40,12 +43,13 @@ export function useChat(id) {
   }
 
   /** Do something, then show what became of it; false with `error` when it was refused. */
-  async function act(request) {
+  async function act(request, app) {
     error.value = ""
     try {
       await request
     } catch (err) {
-      error.value = apiErrorDetail(err)
+      const { problem } = err?.response?.data || {}
+      error.value = problem ? problemText(problem, appOf(app), locale.current) : apiErrorDetail(err)
       return false
     }
     await load()
@@ -53,7 +57,7 @@ export function useChat(id) {
   }
 
   const connect = (app, token) =>
-    act(gemsAPI.addBot(id, { app, token, language: useLocaleStore().current || "en" }))
+    act(gemsAPI.addBot(id, { app, token, language: locale.current || "en" }), app)
 
   onMounted(look)
   onBeforeUnmount(() => {
@@ -67,8 +71,10 @@ export function useChat(id) {
     loaded,
     missing,
     error,
+    load,
     connect,
-    check: (bot) => act(gemsAPI.checkBot(id, bot)),
+    appOf,
+    check: (bot) => act(gemsAPI.checkBot(id, bot.id), bot.app),
     disconnect: (bot) => act(gemsAPI.removeBot(id, bot)),
     changePlace: (bot, place, values) => act(gemsAPI.changePlace(id, bot, place, values)),
     removePlace: (bot, place) => act(gemsAPI.removePlace(id, bot, place)),

@@ -1,6 +1,6 @@
 # chat
 
-The door of one creature to chat apps. It knows no Gem; `studio/gems/places/` is the
+The door of one creature to chat apps. It knows no Gems; `studio/gems/places/` is the
 one who uses it now. The class of an app is a `ChatApp` (`modules/chat_app/base.py`)
 that a package declares under `chat_apps:`.
 
@@ -13,6 +13,7 @@ chat/
 ├── delivery.py      one place's share of the outbox, in order, each message once
 ├── pieces.py        a long text as several messages or a file
 ├── connections.py   one connection per bot in the process, shared
+├── symbols/         emoji, stickers and GIFs: small pictures, names that can be written
 ├── conversation.py  what user and creature said, read from session events
 └── record.py        door.json
 ```
@@ -26,4 +27,9 @@ chat/
 - Out: `outbox.jsonl` holds each thing said once, by its `source`. Every place has its
   own position in it. Before a message is sent, that is noted; when its fate is
   unknown, `history()` is searched for it first.
+- An emoji stands in a text by its name. `symbols/` holds each picture once, as it came
+  and small for a model; who uses the door decides whether the model has it already. The
+  names told to a creature are chosen again only when the app has others, so its prompt
+  stays the same.
+- A reaction to a message of the bot waits in its place for the next message.
 - The token is in the key store under `Link.token_name`, and nowhere else.

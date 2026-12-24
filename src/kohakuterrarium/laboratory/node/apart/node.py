@@ -2,7 +2,6 @@
 
 import asyncio
 import secrets
-from collections.abc import Callable
 from dataclasses import asdict, replace
 from pathlib import Path
 
@@ -20,7 +19,9 @@ from kohakuterrarium.laboratory.node.apart.keeper import (
     AtWork,
     NodeKeeper,
     NodeStatus,
+    WasDoing,
     nobody_at_work,
+    nothing_known,
 )
 from kohakuterrarium.laboratory.node.apart.order import FRESH, NodeOrder, Rights
 from kohakuterrarium.laboratory.node.directory import DirectoryEar
@@ -48,9 +49,9 @@ RIGHTS_SECONDS = 1.0
 class ApartNode(HostNode):
     """The host of an account, and the process its creatures run in.
 
-    The process starts when something needs it, and requests wait until it is there;
-    :meth:`begin` and :meth:`wake` start it before. ``order`` has what stays the same for every start; ``at_work`` is the one of
-    :class:`NodeKeeper`.
+    The process starts with :meth:`begin`, or when something needs it; requests wait
+    until it is there. ``order`` has what stays the same for every start; ``at_work``
+    and ``was_doing`` are those of :class:`NodeKeeper`.
     """
 
     def __init__(
@@ -59,6 +60,7 @@ class ApartNode(HostNode):
         order: NodeOrder,
         *,
         at_work: AtWork = nobody_at_work,
+        was_doing: WasDoing = nothing_known,
         version: str = "",
         on_join: OnJoin | None = None,
     ) -> None:
@@ -75,7 +77,10 @@ class ApartNode(HostNode):
         self._token = ""
         self._boot = ""
         self._door = NodeDoor(LoopbackTransport(), self._host_of)
-        self.keeper = NodeKeeper(self.laboratory, self._order, at_work=at_work)
+        self._opening = asyncio.Lock()
+        self.keeper = NodeKeeper(
+            self.laboratory, self._order, at_work=at_work, was_doing=was_doing
+        )
         self.keeper.on_change.append(self._state_changed)
         self.directory.on_change.append(self._sessions_changed)
         self._hearing: asyncio.Task | None = None
@@ -85,7 +90,9 @@ class ApartNode(HostNode):
         known = bool(self._token) and secrets.compare_digest(token, self._token)
         return self.laboratory if known else None
 
-    def _order(self, why: str, left_out: tuple[str, ...]) -> NodeOrder:
+    async def _order(self, why: str, left_out: tuple[str, ...]) -> NodeOrder:
+        # A request can ask for the process while the node still opens.
+        await self.open()
         # A token of its own keeps a process of before from coming back.
         self._token = secrets.token_urlsafe(32)
         end_node_boot(self._boot)
@@ -116,21 +123,19 @@ class ApartNode(HostNode):
             await self._after_join(service, node_id)
 
     async def open(self) -> HostEngine:
-        laboratory = await super().open()
-        if not self._door.is_open:
-            await self._door.open(LOOPBACK, 0)
-            host_api.announce(self._door.server.port, host_api.LAB)
-        return laboratory
+        async with self._opening:
+            laboratory = await super().open()
+            if not self._door.is_open:
+                await self._door.open(LOOPBACK, 0)
+                host_api.announce(self._door.server.port, host_api.LAB)
+            return laboratory
 
     def has_creatures(self) -> bool:
         return bool(self.directory.creatures())
 
-    async def begin(self, *, on_start: Callable[[], None] | None = None) -> None:
+    async def begin(self) -> None:
         await self.open()
-        if on_start is None:
-            self.keeper.wake()
-        else:
-            self.keeper.on_change.append(lambda _status: on_start())
+        self.keeper.wake()
 
     @property
     def is_limited(self) -> bool:
@@ -200,9 +205,10 @@ class ApartNode(HostNode):
                 if task is not None:
                     task.cancel()
             await self.keeper.stop()
-            if self._door.is_open:
-                host_api.withdraw(self._door.server.port)
-                await self._door.close()
+            async with self._opening:
+                if self._door.is_open:
+                    host_api.withdraw(self._door.server.port)
+                    await self._door.close()
         await super().stop()
 
 

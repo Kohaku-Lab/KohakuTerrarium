@@ -18,6 +18,8 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
     setting,
 )
 from kohakuterrarium.studio.manage.know.settings.write import running, system
+from kohakuterrarium.studio.persistence.leftovers import find_leftovers
+from kohakuterrarium.studio.persistence.old_files import find_old_files
 from kohakuterrarium.studio.setup import approvals, readiness, state
 from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.config_dir import config_path
@@ -90,10 +92,24 @@ def _logs(here: Here) -> str:
 
 
 def _folders(here: Here) -> str:
+    sessions = " and ".join(map(str, here.reach.session_dirs))
     return (
-        f"settings in {config_path()}, sessions in {here.reach.session_dir}, "
+        f"settings in {config_path()}, sessions in {sessions}, "
         f"log files in {log_dir()}"
     )
+
+
+def _left_files(here: Here) -> str:
+    left = find_leftovers(here.reach.session_dirs)
+    files = sum(len(one.files) for one in left)
+    said = f"{files} files of {len(left)} sessions" if left else "there are none"
+    old = len(find_old_files(here.reach.session_dirs))
+    if old:
+        said += (
+            f"; old files of {old} sessions that go on in a new one, "
+            "which only KT 2.x needs, and KT to repair a damaged session"
+        )
+    return said
 
 
 def _first_model(here: Here) -> str:
@@ -241,7 +257,8 @@ ENTRIES = (
     setting(
         "setup",
         "approvals",
-        "Whether creatures ask before they run a command or change a file.",
+        "Whether creatures ask before they run a command or change a file: one switch for "
+        "every command and every file, in all sessions.",
         _asks,
         "asking-before-changes",
         words=("ask", "approval", "permission", "allow", "permgate", "every change"),
@@ -256,6 +273,17 @@ ENTRIES = (
         host=False,
         words=("lesson", "demo"),
         by_user=NOTHING,
+    ),
+    setting(
+        "storage",
+        "left-files",
+        "Files that stayed on the computer KT runs on when their session was deleted, "
+        "and old files of upgraded sessions.",
+        _left_files,
+        "sessions",
+        host=False,
+        words=("disk", "space", "delete", "pictures", "videos", "clean"),
+        by_user="The user deletes them there; they cannot be brought back.",
     ),
     setting(
         "storage",

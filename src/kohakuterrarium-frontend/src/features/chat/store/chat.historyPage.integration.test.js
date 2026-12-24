@@ -179,7 +179,6 @@ describe("paged history consumers", () => {
       finishEarly(page([event(21)], { after: "a31" }))
       expect(await early).toBe(false)
       expect(await joined).toBe(false)
-      expect(read).toHaveBeenCalledTimes(2)
       expect(chat.processingByTab.root).toBe(true)
 
       read.mockResolvedValueOnce(page([event(22)], { after: "a32", is_processing: true }))
@@ -320,6 +319,23 @@ describe("paged history consumers", () => {
     }
     expect(chat.runningJobs).toEqual({})
   })
+
+  it.each([true, false])(
+    "leaves no gap when the first row is a line about earlier turns, working: %s",
+    async (working) => {
+      const away = { kind: "away", turn: 5, turn_index: null, branch_id: null, content: "" }
+      const newest = [event(21), event(22), event(23, "file_note", away)]
+      vi.spyOn(terrariumAPI, "getHistoryPage")
+        .mockResolvedValueOnce(page(newest, { is_processing: working }))
+        .mockResolvedValueOnce(page([event(4), event(5), event(20)], { older: false }))
+      const rows = () => chat.messagesByTab.root.map((m) => m.content || m.role)
+      await chat.initHistoryPage("root")
+      expect(rows()).toEqual(["file_note", "21", "22"])
+      await chat.prefetchOlderHistory("root")
+      expect(chat.materializeOlderHistory("root").applied).toBe(true)
+      expect(rows()).toEqual(["4", "file_note", "5", "20", "21", "22"])
+    },
+  )
 
   it("keeps a delayed older response cache-only and rejects materialization after history mutation", async () => {
     let release

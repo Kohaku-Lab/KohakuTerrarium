@@ -69,6 +69,8 @@ class Key:
     group: str
     binds: tuple[tuple[str, str], ...] = ()
     hint: Hint | None = None
+    # stays when the line has no room for every entry
+    stays: bool = False
     # at the right end of the key line, where the way back keeps its place
     right: bool = False
     # bound only while this page has the keys
@@ -163,7 +165,7 @@ def _step_back(s: KeyState) -> str:
 
 def _stop(s: KeyState) -> str:
     base = s.typing and not (s.opened or s.editing or s.draft)
-    return "stop" if base and s.working else ""
+    return "stop" if base and s.stops else ""
 
 
 # in the order the key line fills up: what fits is shown from the first on
@@ -237,6 +239,14 @@ KEYS = (
         page="graph",
     ),
     Key(
+        "a",
+        "add a creature",
+        GRAPH,
+        (("a", "graph_add"),),
+        _can("add", "add creature"),
+        page="graph",
+    ),
+    Key(
         "n",
         "a new channel",
         GRAPH,
@@ -250,14 +260,6 @@ KEYS = (
         GRAPH,
         (("u", "graph_undo"),),
         _can("undo", "undo"),
-        page="graph",
-    ),
-    Key(
-        "a",
-        "add a creature",
-        GRAPH,
-        (("a", "graph_add"),),
-        _can("add", "add creature"),
         page="graph",
     ),
     Key(
@@ -300,7 +302,7 @@ KEYS = (
         EVERYWHERE,
         hint=_change,
     ),
-    Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter),
+    Key("enter", "send; while a turn runs: queue", WRITING, hint=_enter, stays=True),
     Key(
         "s",
         "stop the call or the sub-agent",
@@ -500,8 +502,16 @@ KEYS = (
         EVERYWHERE,
         hint=_step_back,
         right=True,
+        stays=True,
     ),
-    Key(ESC_STOP, "stop the creature you see", EVERYWHERE, hint=_stop, right=True),
+    Key(
+        ESC_STOP,
+        "stop what runs last: the creature you see or your ! command",
+        EVERYWHERE,
+        hint=_stop,
+        right=True,
+        stays=True,
+    ),
     Key(
         "ctrl+k",
         "go to anything: a creature, channel, command, model, setting",

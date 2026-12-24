@@ -6,10 +6,7 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-DynamicUser=yes
-StateDirectory=kohakuterrarium
-WorkingDirectory={home_dir}
-Environment=KT_CONFIG_DIR={home_dir}
+{place}
 EnvironmentFile=-/etc/kohakuterrarium/all.env
 ExecStart={kt_aio_bin}
 KillMode=control-group

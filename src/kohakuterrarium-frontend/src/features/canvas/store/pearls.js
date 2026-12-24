@@ -9,33 +9,41 @@
  */
 
 import { defineStore } from "pinia"
-import { computed, getCurrentInstance, ref } from "vue"
+import { computed, getCurrentInstance, onScopeDispose, ref } from "vue"
 
 import { disposeScopeStore, injectScope, registerScopeDisposer } from "@/platform/scope/useScope"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
-import { keepWork, readKept } from "@/platform/prefs/keptWork"
+import { keepText, readTexts, textsKey } from "@/features/canvas/waiting/waitingTexts"
 import { readLocalJsonPref, writeLocalJsonPref } from "@/platform/prefs/uiPrefs"
+import { getRuntimeScope } from "@/platform/scope/runtimeScope"
 
 export const pearlKey = (creature, pearlId) => `pearl:${creature}:${pearlId}`
 export const draftKey = (creature) => `draft:${creature}`
 export const localKey = (sourceId) => `local:${sourceId}`
 
-const isDraft = (draft) =>
-  [draft?.basedOn, draft?.title, draft?.content].every((part) => typeof part === "string")
+/** `{creature, pearlId}` of the key of a pearl. */
+export function parsePearlKey(key) {
+  const [, creature, pearlId] = /^pearl:(.*):([^:]*)$/s.exec(key)
+  return { creature, pearlId }
+}
+
+const isSame = (one, other) => JSON.stringify(one) === JSON.stringify(other)
 
 function setupPearlStore(scope) {
   return () => {
     const prefKey = `kt.v2.canvas.${scope || "default"}`
     const saved = readLocalJsonPref(prefKey, null) || {}
-    // Creature name -> {session, creature (id), recorded, pearls}.
+    // Creature name -> {session, creature (id), recorded, pearls, deleted: {pearl id: its artifacts}}.
     const lists = ref({})
     const activeKey = ref(typeof saved.key === "string" ? saved.key : "")
     // The version shown, or "" to follow the newest one.
     const activeVersion = ref(typeof saved.version === "string" ? saved.version : "")
     const open = ref(saved.open === true)
-    // What the user is writing, by entry key: `{basedOn, title, content}`, kept until saved or dropped.
-    const draftsPrefKey = `kt.v2.canvas.drafts.${scope || "default"}`
-    const drafts = ref(readKept(draftsPrefKey, isDraft))
+    // What the user is writing, by entry key: `{basedOn, kind, title, content}`, kept until saved
+    // or dropped. With `waits` it is saved without them, on the host and account in `place`.
+    const session = scope || "default"
+    const drafts = ref(readTexts(session))
+    const saving = new Map()
     const requests = new Map()
 
     const pearls = computed(() =>
@@ -52,11 +60,20 @@ function setupPearlStore(scope) {
 
     /** Whether this device holds everything the user is writing. */
     function draftsAreKept() {
-      const kept = readKept(draftsPrefKey, isDraft)
-      return Object.entries(drafts.value).every(
-        ([key, draft]) => JSON.stringify(kept[key]) === JSON.stringify(draft),
-      )
+      const kept = readTexts(session)
+      return Object.entries(drafts.value).every(([key, draft]) => isSame(kept[key], draft))
     }
+
+    /** Another window changed, saved or dropped a text: take that over where this one wrote nothing else. */
+    function takeOver({ key: changed, oldValue }) {
+      if (changed !== textsKey(session)) return
+      const before = JSON.parse(oldValue || "{}")
+      const now = readTexts(session)
+      const own = Object.entries(drafts.value).filter(([key, text]) => !isSame(text, before[key]))
+      drafts.value = { ...now, ...Object.fromEntries(own) }
+    }
+    window.addEventListener("storage", takeOver)
+    onScopeDispose(() => window.removeEventListener("storage", takeOver))
 
     function remember() {
       writeLocalJsonPref(prefKey, {
@@ -85,10 +102,29 @@ function setupPearlStore(scope) {
       return lists.value[creature]?.recorded === true
     }
 
+    /** Whether the user deleted this pearl. */
+    function isDeleted(creature, pearlId) {
+      return pearlId in (lists.value[creature]?.deleted || {})
+    }
+
+    /** The ids of all deleted pearls, and the contents they had. */
+    const deleted = computed(() => {
+      const all = Object.values(lists.value).map((list) => list.deleted || {})
+      return {
+        ids: new Set(all.flatMap(Object.keys)),
+        artifacts: all.flatMap(Object.values).flat(),
+      }
+    })
+
     function setList(name, scopeOf, data) {
       lists.value = {
         ...lists.value,
-        [name]: { ...scopeOf, recorded: data?.recorded === true, pearls: data?.pearls || [] },
+        [name]: {
+          ...scopeOf,
+          recorded: data?.recorded === true,
+          pearls: data?.pearls || [],
+          deleted: data?.deleted || {},
+        },
       }
     }
 
@@ -155,11 +191,35 @@ function setupPearlStore(scope) {
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
+    /** Delete a pearl, and what the user was writing in it; `node_waits` as `deletePearl` reads it. */
+    async function remove(pearl) {
+      const current = begin(pearl.creature)
+      let data
+      try {
+        data = await pearlsAPI.remove(pearl.scope, pearl.pearl_id)
+        if (current()) setList(pearl.creature, pearl.scope, data)
+      } catch (error) {
+        // Deleted somewhere else meanwhile.
+        if (error?.response?.status !== 404) throw error
+        await load(pearl.creature, pearl.scope)
+      }
+      setDraft(pearl.key, null)
+      return data
+    }
+
+    /** The text for the entry `key`, also one that came from another session of this device. */
+    function keptDraft(key) {
+      const kept = drafts.value[key] || readTexts(session)[key]
+      if (kept && !drafts.value[key]) drafts.value = { ...drafts.value, [key]: kept }
+      return kept
+    }
+
     /** Change what the user writes for the entry `key`; `null` drops it. */
     function setDraft(key, patch) {
       const { [key]: before, ...others } = drafts.value
-      drafts.value = patch ? { ...others, [key]: { ...before, ...patch } } : others
-      keepWork(draftsPrefKey, key, drafts.value[key])
+      const place = patch?.waits ? { place: getRuntimeScope() } : {}
+      drafts.value = patch ? { ...others, [key]: { ...before, ...patch, ...place } } : others
+      keepText(session, key, drafts.value[key])
     }
 
     /** Whether a version came after the one the draft of `pearl` started from. */
@@ -170,20 +230,47 @@ function setupPearlStore(scope) {
 
     /**
      * Save the draft of `pearl` as its newest version and show it. When a newer one
-     * exists than it started from, the list is read again and the draft stays.
+     * exists than it started from, the list is read again and the draft stays. So does
+     * one that was written on meanwhile, as a change of the version just saved. A save
+     * that is under way is waited for.
      */
     async function saveDraft(pearl) {
+      while (saving.has(pearl.key)) await saving.get(pearl.key).catch(() => {})
+      if (!drafts.value[pearl.key]) return
+      const task = saveNow(pearl).finally(() => saving.delete(pearl.key))
+      saving.set(pearl.key, task)
+      await task
+    }
+
+    /** Whether the newest version of `pearl` is the user's own with this title and content. */
+    async function isSaved(pearl, { title, content }) {
+      if (!pearl || pearl.latest.made_by !== "user" || pearl.title !== title) return false
+      const { text, html } = await pearlsAPI
+        .version(pearl.scope, pearl.pearl_id, pearl.latest.version_id)
+        .catch(() => ({}))
+      return (text ?? html) === content
+    }
+
+    async function saveNow(pearl) {
       const { basedOn, title, content } = drafts.value[pearl.key]
       const current = begin(pearl.creature)
       const own = { based_on: basedOn, title, content }
+      let data
       try {
-        const data = await pearlsAPI.save(pearl.scope, pearl.pearl_id, own)
+        data = await pearlsAPI.save(pearl.scope, pearl.pearl_id, own)
         if (current()) setList(pearl.creature, pearl.scope, data)
       } catch (error) {
-        if (error?.response?.status === 409) await load(pearl.creature, pearl.scope)
-        throw error
+        if (error?.response?.status !== 409) throw error
+        await load(pearl.creature, pearl.scope)
+        // It arrived before, from another window or with an answer that was lost.
+        const there = find(pearl.creature, pearl.pearl_id)
+        if (!(await isSaved(there, own))) throw error
+        data = { pearls: [there] }
       }
-      setDraft(pearl.key, null)
+      const now = drafts.value[pearl.key]
+      const saved = data.pearls.find((one) => one.pearl_id === pearl.pearl_id)
+      const goesOn = now && saved && (now.title !== title || now.content !== content)
+      setDraft(pearl.key, goesOn ? { basedOn: saved.versions.at(-1).version_id } : null)
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
@@ -195,6 +282,30 @@ function setupPearlStore(scope) {
       const data = await pearlsAPI.make(scopeOf, pearl)
       if (current()) setList(creature, scopeOf, data)
       return pearlKey(creature, data.pearl_id)
+    }
+
+    /**
+     * Keep the draft of `pearl`, which its creature no longer has, as the pearl `text`, unless
+     * one says the same already. Whether it did; nothing changes while the list cannot be read.
+     * What was written on meanwhile goes on as a change of the new pearl.
+     */
+    async function saveAnew(pearl, text) {
+      const { creature, scope: scopeOf, key } = pearl
+      const current = begin(creature)
+      const data = await pearlsAPI.list(scopeOf)
+      if (current()) setList(creature, scopeOf, data)
+      if (!data.recorded || find(creature, pearl.pearl_id)) return false
+      let there = ""
+      for (const one of pearls.value.filter((one) => one.creature === creature))
+        if (one.kind === text.kind && (await isSaved(one, text))) there = one.key
+      const made = there || (await make(creature, text))
+      const { title, content, ...now } = drafts.value[key] || text
+      const basedOn = pearls.value.find((one) => one.key === made)?.latest.version_id
+      if (basedOn && (title !== text.title || content !== text.content))
+        setDraft(made, { ...now, title, content, basedOn })
+      if (activeKey.value === key) select(made)
+      setDraft(key, null)
+      return true
     }
 
     return {
@@ -211,13 +322,18 @@ function setupPearlStore(scope) {
       keepOnly,
       select,
       setOpen,
+      isDeleted,
+      deleted,
       restore,
+      remove,
       make,
       drafts,
       draftsAreKept,
+      keptDraft,
       setDraft,
       isBehind,
       saveDraft,
+      saveAnew,
     }
   }
 }

@@ -22,9 +22,10 @@ tags:
 | 启动、停止、查看服务器 | | `kt serve start`、`stop`、`restart`、`status` |
 | 选择地址与端口 | | `kt serve start` 与 `kt web` 的 `--host`、`--port` |
 | 看日志 | 会话的 **调试** 页 | `kt serve logs` |
+| 登录时自动启动 | 设置 → **启动** → **登录时启动**，用手机也可以 | `kt serve at-login on` |
 | 开机时自动启动 (Linux) | | `kt service install` |
 | 从其他设备使用 | 设置 → **在外面使用** | `kt serve tunnel` |
-| [让生物在自己的进程里运行](#让生物在自己的进程里运行) | 设置 → **生物运行** → **生物在哪里运行** | `kt config node set process separate` |
+| [让生物在服务器里运行，而不是自己的进程](#让生物在自己的进程里运行) | 设置 → **生物运行** → **生物在哪里运行** | `kt config node set process same` |
 | 有自己的进程时：重新启动生物，页面不受影响 | 设置 → **生物运行** → **重新启动生物** | |
 
 ## 我该用哪一个？
@@ -75,12 +76,13 @@ kt app --port 8002
 ```bash
 kt serve start                  # 分离式 daemon
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
-kt serve status                 # running/stopped/stale、PID、URL、uptime
+kt serve status                 # 是否在运行、地址、进程编号
 kt serve logs --follow          # 持续 tail daemon log
 kt serve logs --lines 200
 kt serve stop                   # 有序结束，30 秒后强制结束
 kt serve stop --timeout 60       # 给它更多时间
-kt serve restart                # 先 stop 再 start
+kt serve restart                # 先 stop，再用同样的选项 start
+kt serve at-login on            # 登录时自动启动；默认关闭
 ```
 
 `stop` 和 `restart` 会让服务器保存会话，并结束它们正在运行的东西。有生物在工作时，命令会写出它们的名字。超过 `--timeout` 秒，服务器不管在做什么都会被结束。原来在运行的会话会在下次启动时回来，回合进行到一半的生物会继续做完。
@@ -93,7 +95,7 @@ kt serve restart                # 先 stop 再 start
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-如果这些文件是已经结束的 server 留下的 (例如崩溃或重新开机之后)，`kt serve status` 会回报 `stale`。`kt serve start`、`stop` 和 `restart` 会清理它们。
+如果这些文件是已经结束的 server 留下的 (例如崩溃或重新开机之后)，`kt serve status` 会说上一个服务器没有收尾就结束了。`kt serve start`、`stop` 和 `restart` 会清理它们。
 
 这时系统可能已经把旧的 process id 分配给别的程序。`kt serve` 会比对进程的创建时间，不会结束不是自己 server 的程序。无法判断时，`status` 会回报 `unknown`，`stop`、`start` 和 `restart` 则不动那个进程，只印出它的 id 和手动结束它的命令。
 
@@ -143,19 +145,19 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 
 ## 让生物在自己的进程里运行
 
-设置 [`node.process: separate`](../reference/configuration.md#节点进程-nodejson) 后，服务器只负责页面，每个账号的生物在旁边的一个进程里运行：
+服务器只负责页面，每个账号的生物在旁边的一个进程里运行；设置 [`node.process: same`](../reference/configuration.md#节点进程-nodejson) 则全部放在服务器里：
 
 - **它很忙。**生物卡住进程超过 3 秒时显示为忙碌。列表显示最后知道的内容，消息在那一步做完后才读。
-- **它结束了。** KT 会重新启动它并打开它的会话。被中断的回合会标出来，只有按下**继续**（或发送消息）才会接着做。排在它后面的消息会发送。
-- **同一个会话在工作时它连续结束三次。** 那个会话保持关闭，直到你打开它，还在排队的消息那时标示为**未发送**；其他会话会回来。
-- **十分钟内结束三次，而找不到这样的会话。** 它会停下来，直到你在页面上按**重新启动**，或重新启动 KT。已保存的会话仍在列表里。
+- **它结束了。** KT 会重新启动它并打开它的会话。被中断的回合会标出来，只有按下**继续**（或发送消息）才会接着做。排在它后面的消息会发送。还在启动的会话会带着启动时的设置回来；如果启动还没进行到生物那一步，就什么都不留下。
+- **同一个会话在工作、启动或打开时它连续结束三次。** 那个会话保持关闭，直到你打开它，还在排队的消息那时标示为**未发送**；其他会话会回来。
+- **十分钟内结束三次，而找不到这样的会话。** 它会停下来，KT 在 10 分钟后再启动它，之后隔一小时，接着每小时一次，直到它能运行满十分钟。页面会写出下次再试的时间；按**重新启动**就立刻再试。已保存的会话仍在列表里，服务器的日志会写出进程每次结束时在做什么，例如正在带回哪个会话或哪个 Gems。
 - **你重新启动它**：设置 → 生物运行 → 重新启动生物。页面不受影响，正在工作的生物会自己接着做，和服务器重新启动之后一样。
 
 有[账号](authentication.md)时，账号的进程 15 分钟没有人需要就会结束（[`idle_minutes`](../reference/configuration.md#节点进程-nodejson)），把内存让出来。账号的下一个页面或请求会再启动它，会话和之前一样。只要里面有事在进行，或有什么可能自己醒来，它就不会结束：
 
 - 这个账号打开的页面、终端或已连接的机器
 - 正在工作的生物、还在运行的任务、等待中的消息或上下文压缩
-- Gem（休息中的也算），或受邀的 KT 外部 agent
+- Gems（休息中的也算），或受邀的 KT 外部 agent
 - 进行中、等待中或受阻的 Drive
 - 触发器，例如定时器（只有频道不算），或包提供的输入，例如聊天软件
 - 打开的浏览器、已连接的 MCP 服务器，或包启动的任务
@@ -167,8 +169,8 @@ Event loop is not responding [loop_stack=... > my_tools/scan.py:31:_execute, sta
 ## 疑难排解
 
 - **`kt web` 打印 "frontend not built"**。 请先做上面的 build，或用 `kt web --dev` 并另外跑 `vite dev`。
-- **`kt serve status` 显示 `stale`**。 server 没有清理就结束了 (崩溃、`kill -9`、重新开机)。再跑一次 `kt serve start`，它会删除旧文件。
-- **`kt serve status` 显示 `unknown`**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
+- **`kt serve status` 说上一个服务器没有收尾就结束了**。 它来不及清理 (崩溃、`kill -9`、重新开机)。再跑一次 `kt serve start`，它会删除旧文件。
+- **`kt serve status` 说无法确定服务器是否在运行**。 记录的 process id 正在使用中，但 `kt serve` 无法判断那是不是它的 server。照印出的信息处理：是 server 就手动结束它，不是就删除 `~/.kohakuterrarium/run/web.json`。
 - **两个实例在抢 port 8001**。 `kt web` 会自动递增；`kt serve` 若设置的 port 被占用则会失败。请改用 `--port`。
 - **`kt web` 没有自动打开浏览器**。 它只会打印 URL，请自己打开。
 - **从另一台主机连不到 daemon**。 你绑的是 `127.0.0.1`。请先设置登录（见[身份验证](authentication.md)），再用 `--host 0.0.0.0` 重启。启动信息会列出其他设备可用的地址；未设置登录时会警告：能连到服务器的任何人都能在这台电脑上执行命令。

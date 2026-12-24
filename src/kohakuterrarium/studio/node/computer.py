@@ -5,10 +5,15 @@ from collections.abc import Awaitable
 from dataclasses import asdict
 from typing import Any
 
-from kohakuterrarium.computer.desks import kept_desks, remove_desk, used_places
+from kohakuterrarium.computer.desks import (
+    clear_place,
+    kept_desks,
+    remove_desk,
+    used_places,
+)
 from kohakuterrarium.computer.errors import ComputerError
 from kohakuterrarium.computer.places.known import known_places
-from kohakuterrarium.computer.places.protocol import DeskInfo, Licensed, Place
+from kohakuterrarium.computer.places.protocol import READY, DeskInfo, Licensed, Place
 from kohakuterrarium.computer.settings import load_settings, save_settings
 from kohakuterrarium.errors import NotFoundError
 from kohakuterrarium.studio.node.sessions.deleting import files_of
@@ -39,9 +44,11 @@ async def read(service: Any) -> dict[str, Any]:
                 "chosen": place.id in settings.places,
                 "walled": place.features.walled,
                 "installs": place.features.installs,
+                "keeps": place.features.keeps,
                 "shared": place.features.shared,
                 "licensed": isinstance(place, Licensed),
                 **asdict(state),
+                "usable": state.usable or state.status == READY,
             }
             for place, state in zip(places.values(), states)
         ],
@@ -84,7 +91,7 @@ async def set_up(
 @node_op("computer.clear")
 async def clear(service: Any, *, place: str) -> dict[str, Any]:
     """Delete everything of ``place``: its desks and what was set up for it."""
-    await _known(place).clear()
+    await clear_place(_known(place))
     return await read(service)
 
 

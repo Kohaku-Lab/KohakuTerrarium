@@ -12,11 +12,13 @@
     <DesktopFirstRun v-if="desktop" />
     <DesktopBackendBanner />
     <AddressClosedBar />
+    <ServerSilentBar />
     <UpdateBar />
+    <EditorBar v-if="framed" />
     <UpdateProgress />
     <DeepLinkInstallDialog />
     <ToastCenter />
-    <PointLayer v-if="step" />
+    <PagePointer />
     <HostsSheet v-if="hostPickerOpen" @close="hostPickerOpen = false" />
     <WorkspaceResumeDialog />
     <ResumeImagesDialog />
@@ -29,13 +31,14 @@
 import { onBeforeUnmount, ref, watch } from "vue"
 
 import AuthGate from "@/features/accounts/auth/AuthGate.vue"
-import { step } from "@/features/pointing/pointing"
 import AddressClosedBar from "@/features/shell/macro/AddressClosedBar.vue"
+import ServerSilentBar from "@/features/shell/macro/ServerSilentBar.vue"
 import CommandPalette from "@/features/shell/palette/CommandPalette.vue"
 import DesktopBackendBanner from "@/features/shell/desktop/DesktopBackendBanner.vue"
 import NodeStoppedBar from "@/features/shell/macro/NodeStoppedBar.vue"
 import ShortcutHelp from "@/features/shell/commands/ShortcutHelp.vue"
 import UpdateBar from "@/features/shell/update/UpdateBar.vue"
+import EditorBar from "@/features/shell/vscode/EditorBar.vue"
 import UpdateProgress from "@/features/shell/update/UpdateProgress.vue"
 import ToastCenter from "@/features/attention/ToastCenter.vue"
 import DeepLinkInstallDialog from "@/features/shell/macro/DeepLinkInstallDialog.vue"
@@ -47,6 +50,7 @@ import OverlayLayer from "@/ext/overlay/OverlayLayer.vue"
 import { useDesktopPublisher } from "@/ext/host/desktopContext"
 import { useWorkContext } from "@/ext/host/workContext"
 import { useBuiltinCommands } from "@/features/shell/commands/useBuiltinCommands"
+import { useWaitingPearls } from "@/features/canvas/waiting/useWaitingPearls"
 import { useConnectIntent } from "@/features/accounts/hosts/useConnectIntent"
 import { useDensity } from "@/platform/device/useDensity"
 import { useDesktopCommands } from "@/features/shell/desktop/useDesktopCommands"
@@ -60,13 +64,13 @@ import { useDesktopPopout } from "@/features/shell/popout/useDesktopPopout"
 import { useDesktopSummon } from "@/features/shell/desktop/useDesktopSummon"
 import { useDocumentAttention } from "@/features/attention/store/useDocumentAttention"
 import { useWaitingNotices } from "@/features/shell/waiting/notices"
+import { useBrowserLanguage } from "@/features/setup/browserLanguage"
 import { useFollowSettings } from "@/features/settings/store/followSettings"
 import { useAttentionEffects } from "@/features/attention/store/useAttentionEffects"
 import { useKeyboardShortcuts } from "@/features/shell/commands/useKeyboardShortcuts"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useAccess } from "@/platform/hosts/useAccess"
 import { useAuthStore } from "@/platform/hosts/auth"
-import { useCanvasStore } from "@/features/canvas/store/canvas"
 import { useInstancesStore } from "@/features/shell/store/instances"
 import { useLocaleStore } from "@/platform/i18n/locale"
 import { useThemeStore } from "@/platform/theme/theme"
@@ -75,13 +79,14 @@ import { installPlaceLinks, openPlace } from "@/features/shell/places/places"
 import { installDeepLinks } from "@/features/shell/desktop/deepLink"
 import { installExternalLinkGuard } from "@/platform/links/openLinks"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
-import { lazyView } from "@/platform/pageVersion/lazyView"
+import { inEditor } from "@/platform/desktop/vscode/editor"
+import { lazyView, loadPart } from "@/platform/pageVersion/lazyView"
 
-const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, quiet: true })
+const DeviceRequest = lazyView(() => import("@/features/settings/remote/DeviceRequest.vue"), { prefetch: false, early: true, quiet: true })
+const PagePointer = lazyView(() => import("@/features/pointing/PagePointer.vue"), { prefetch: false, early: true, quiet: true })
 const HostsSheet = lazyView(() => import("@/features/accounts/hosts/HostsSheet.vue"))
 const AdminTokenModal = lazyView(() => import("@/features/accounts/auth/AdminTokenModal.vue"))
 const DesktopFirstRun = lazyView(() => import("@/features/shell/desktop/DesktopFirstRun.vue"), { prefetch: false })
-const PointLayer = lazyView(() => import("@/features/pointing/PointLayer.vue"), { quiet: true })
 const LoginPromptModal = lazyView(() => import("@/features/accounts/auth/LoginPromptModal.vue"))
 
 // The place of the app that its address named when it was opened.
@@ -104,6 +109,7 @@ window.addEventListener("kt:overlay-settings", openOverlaySettings)
 onBeforeUnmount(() => window.removeEventListener("kt:overlay-settings", openOverlaySettings))
 
 const desktop = hasDesktopHost()
+const framed = inEditor()
 const theme = useThemeStore()
 const locale = useLocaleStore()
 const { isCompact } = useDensity()
@@ -124,6 +130,7 @@ watch(
 )
 
 useAccess()
+useBrowserLanguage()
 
 const instances = useInstancesStore()
 instances.fetchAll()
@@ -141,9 +148,13 @@ useDesktopTrayMenu()
 useDocumentAttention()
 useAttentionEffects()
 useWaitingNotices()
+useWaitingPearls()
 useFollowSettings()
 useBuiltinCommands()
-provideCodePin((block) => useCanvasStore().pinBlock(block))
+provideCodePin(async (block) => {
+  const { useCanvasStore } = await loadPart(() => import("@/features/canvas/store/canvas"))
+  useCanvasStore().pinBlock(block)
+})
 
 // Host picker state — accessed by ``HostChip`` via a global
 // event so we don't have to thread a prop through every shell

@@ -9,8 +9,9 @@ from typing import Any
 from fastapi import HTTPException
 
 from kohakuterrarium.errors import error_text
-from kohakuterrarium.session.machines import MACHINE_KEYS, given_to
+from kohakuterrarium.session.machines import MACHINE_KEYS, TEAM_KEY, given_to
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.session_index import (
     SessionIndexEntry,
@@ -31,7 +32,7 @@ _MIRROR_KEYS = (
     "live_graph_manifest",
     "pwd",
     *MACHINE_KEYS,
-    "cluster_members",
+    TEAM_KEY,
     "conversation_open",
     "status",
     "last_active",
@@ -64,8 +65,8 @@ def persist_remote_workspace_meta(
     worker_meta: dict[str, Any],
     on_node: str,
     *,
-    cluster_members: list[dict[str, str]] | None = None,
     ends: Mapping[str, int] | None = None,
+    leaves_team: bool = False,
 ) -> RemoteMirrorSnapshot:
     """Publish worker workspace/lifecycle state to its controller mirror.
 
@@ -82,13 +83,13 @@ def persist_remote_workspace_meta(
         )
         if key in worker_meta
     }
-    if cluster_members is not None:
-        updates["cluster_members"] = cluster_members
     index = get_session_index_default(path.parent)
     snapshot = snapshot_mirror(path)
     store: SessionStore | None = SessionStore(path, writer_lock=True)
     try:
         store.meta.update(updates | given_to(store.meta, on_node, ends))
+        if leaves_team:
+            store.meta[TEAM_KEY] = []
         store.checkpoint()
         if push_index_update(store, index) is None:
             raise RuntimeError("session index update failed")
@@ -106,18 +107,25 @@ def persist_remote_workspace_meta(
 
 
 def rollback_remote_workspace_meta(snapshot: RemoteMirrorSnapshot) -> None:
-    """Restore the exact mirror metadata and derived index row."""
+    """Restore the exact mirror metadata and derived index row.
+
+    A resume may have converted the session: then its newest file is put back.
+    """
     index = get_session_index_default(snapshot.path.parent)
+    path = current_file(snapshot.path)
     store: SessionStore | None = None
     try:
-        store = SessionStore(snapshot.path, writer_lock=True)
+        store = SessionStore(path, writer_lock=True)
         for key, value in snapshot.meta.items():
             if value is _MISSING:
                 store.meta.pop(key, None)
             else:
                 store.meta[key] = value
         store.checkpoint()
-        if snapshot.index_row is None:
+        if path != snapshot.path:
+            index.delete(snapshot.path.name)
+            push_index_update(store, index)
+        elif snapshot.index_row is None:
             index.delete(snapshot.path.name)
         else:
             index.upsert(SessionIndexEntry.from_dict(snapshot.index_row))

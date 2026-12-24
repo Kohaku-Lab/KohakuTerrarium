@@ -1,5 +1,7 @@
 """Tests for the Textual application shell."""
 
+import asyncio
+
 import pytest
 from textual.containers import VerticalScroll
 from textual.widgets import Static, TabbedContent, TabPane
@@ -11,7 +13,14 @@ from kohakuterrarium.builtins.tui.app import (
     _safe_id,
 )
 
+from kohakuterrarium.builtins.tui.session import TUISession
+from kohakuterrarium.builtins.tui.widgets import TriggerMessage
 from kohakuterrarium.builtins.tui.widgets.input import ChatInput
+from kohakuterrarium.core.environment import Environment
+from kohakuterrarium.terrarium.engine.cli.tabs import (
+    _send_to_channel_tab,
+    wire_channel_registry_callbacks,
+)
 
 
 def test_tab_ids_round_trip_without_collisions() -> None:
@@ -75,6 +84,17 @@ async def test_reconcile_terrarium_tabs_preserves_retained_panes_and_active_tab(
         }
         assert app.get_active_tab_name() == "root"
 
+        # the user changes to another tab while one is being added
+        adding = asyncio.create_task(
+            app.reconcile_terrarium_tabs(["root", "new_worker", "late"])
+        )
+        await asyncio.sleep(0)
+        tabs.active = f"tab-{_safe_id('new_worker')}"
+        await adding
+        await pilot.pause()
+        assert len(tabs.query(TabPane)) == 3
+        assert app.get_active_tab_name() == "new_worker"
+
 
 @pytest.mark.parametrize("tabs", [None, ["root", "#talk"]])
 async def test_what_is_typed_at_the_start_is_in_the_input(tabs) -> None:
@@ -82,3 +102,23 @@ async def test_what_is_typed_at_the_start_is_in_the_input(tabs) -> None:
     async with app.run_test() as pilot:
         await pilot.press("h", "i")
         assert app.query_one("#input-box", ChatInput).text == "hi"
+
+
+async def test_a_channel_tab_takes_what_is_typed_and_shows_it_once() -> None:
+    app = AgentTUI(terrarium_tabs=["root", "#talk"])
+    session = TUISession()
+    session.set_terrarium_tabs(["root", "#talk"])
+    session._app = app
+    environment = Environment()
+    channel = environment.shared_channels.get_or_create("talk")
+    wire_channel_registry_callbacks([channel], session)
+    async with app.run_test() as pilot:
+        await pilot.click("#" + ContentTab.add_prefix("tab-" + _safe_id("#talk")))
+        await pilot.pause()
+        assert app.get_active_tab_name() == "#talk"
+        await pilot.press("h", "i", "enter")
+        text = await asyncio.wait_for(session.get_input(), 5)
+        await _send_to_channel_tab(session, environment, "#talk", text)
+        await pilot.pause()
+        pane = app.query_one(f"#chat-{_safe_id('#talk')}", VerticalScroll)
+        assert [type(shown) for shown in pane.children] == [TriggerMessage]

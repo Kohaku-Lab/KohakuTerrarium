@@ -22,7 +22,7 @@ from kohakuterrarium.terrarium.resume.workspace_move import (
     validate_target,
     workspace_notice,
 )
-from kohakuterrarium.studio.persistence.session_index import get_session_index_default
+from kohakuterrarium.studio.persistence.session_index import open_session_index
 from kohakuterrarium.studio.persistence.session_index.hooks import _snapshot_entry
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.graph.manifest import (
@@ -296,7 +296,7 @@ async def finish_after_stop(engine, graph_id) -> None:
     await asyncio.gather(move.task, return_exceptions=True)
     creatures = live_creatures(engine, graph_id)
     _release_boundaries(creatures, move)
-    index = get_session_index_default(Path(store.path).parent)
+    index = open_session_index(Path(store.path).parent)
     try:
         for creature in creatures:
             _switch_member(creature, move)
@@ -368,9 +368,7 @@ def clear_saved_error(store) -> None:
     try:
         if store.meta.get(FAILURE_KEY) is not None:
             store.meta[FAILURE_KEY] = None
-            get_session_index_default(Path(store.path).parent).upsert(
-                _snapshot_entry(store)
-            )
+            open_session_index(Path(store.path).parent).upsert(_snapshot_entry(store))
     except Exception:
         logger.warning(
             "Could not clear workspace move error", path=store.path, exc_info=True

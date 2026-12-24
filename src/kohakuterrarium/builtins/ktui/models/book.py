@@ -12,6 +12,7 @@ from kohakuterrarium.builtins.ktui.models.lists import (
     read_lists,
     reason,
 )
+from kohakuterrarium.builtins.ktui.models.items import model_name
 from kohakuterrarium.builtins.ktui.models.offers import SAVED_AS
 from kohakuterrarium.builtins.ktui.models.sources import (
     CHANGED,
@@ -21,6 +22,7 @@ from kohakuterrarium.builtins.ktui.models.sources import (
     source_for,
     take,
 )
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -68,6 +70,12 @@ class ModelBook:
             else:
                 listed.presets = now
         return listed
+
+    def called(self, selector: str) -> str:
+        """The name of a model among those of the creature on the screen."""
+        if not selector:
+            return ""
+        return model_name(selector, self.listed(self.shell.focused).presets)
 
     def look(self, entry: "Entry | None", again: str = "") -> None:
         """The providers' lists are looked at: reads them, once until :meth:`forget`.
@@ -126,7 +134,7 @@ class ModelBook:
         answer = None
         if row.get("preset_choices"):
             names = [{"label": n, "value": n} for n in row["preset_choices"]]
-            title = f"{model} is saved more than once"
+            title = say("{model} is saved more than once", model=model)
             name = await self.shell.panel(Picker(items=names, title=title))
             if not name:
                 return
@@ -134,12 +142,14 @@ class ModelBook:
         try:
             selector = await take(listed.source, provider, row, answer)
         except PresetsChanged:
-            self.shell.app.notify(CHANGED, "warning")
+            self.shell.app.notify(say(CHANGED), "warning")
             self.forget()
             self.look(entry)
             return
         except Exception as exc:
-            self.shell.app.notify(f"model not saved: {reason(exc)}", "error")
+            self.shell.app.notify(
+                say("model not saved: {why}", why=reason(exc)), "error"
+            )
             return
         if entry is not None:
             await settings.use_model(entry, selector)

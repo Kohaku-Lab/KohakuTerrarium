@@ -310,6 +310,20 @@ class TestCommandsIntegration:
         )
         assert "## Behavior" in joined
 
+    async def test_a_message_that_ends_with_a_command_goes_on(self, make_agent) -> None:
+        """The model asks for a document, reads it in the same turn and answers."""
+        for asked in ("[/info]bash[info/]", "One moment. [/info]nothing[info/]\n"):
+            agent = make_agent(script=[asked, "It runs commands."])
+            await _run_turn(agent, "what does bash do?")
+            llm = agent.controller.llm
+            assert llm.call_count == 2
+            said, note = llm.call_log[-1][-2:]
+            assert said["role"] == "assistant" and note["role"] == "user"
+            assert (
+                "# bash" in said["content"] or "Not found: nothing" in said["content"]
+            )
+            assert "It runs commands." in _assistant_text(agent)
+
     async def test_info_resolves_subagent_and_unknown(
         self, make_agent, tmp_path, monkeypatch
     ) -> None:

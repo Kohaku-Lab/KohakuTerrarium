@@ -7,6 +7,7 @@ are drawn in half blocks."""
 import base64
 import binascii
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from urllib.parse import urlencode
 from kohakutui.ui import Cell, Component, Diff, Image, Stack, Text
 
 from kohakuterrarium.builtins.ktui.format import one_line, result_summary
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.media.reference import (
     artifact_reference,
     file_reference_path,
@@ -25,6 +27,8 @@ from kohakuterrarium.llm.media.reference import (
 DIFF_LINES = 80
 # tools whose result is the message they sent
 SENDS = ("send_channel", "group_send")
+# how a canvas call names the version it kept
+_VERSION = re.compile(r"\w+ \S+ (is now )?version \d")
 
 
 def tool_body(name: str, args: Any, output: str) -> Component | None:
@@ -76,14 +80,26 @@ def tool_body(name: str, args: Any, output: str) -> Component | None:
     return None
 
 
-def tool_summary(name: str, args: Any, output: str) -> str:
+def tool_summary(
+    name: str, args: Any, output: str, place: "MediaPlace | None" = None
+) -> str:
     """What the folded cell of a finished call says; its title names the receiver."""
+    if name == "canvas" and _made_pearl(args, output):
+        if place is not None and place.server:
+            return say("to see it: {url}", url=place.server)
+        return say("to see it: {command}, then Library → Pearls", command="kt serve")
     if name in SENDS and isinstance(args, dict) and args.get("message"):
         message, note = str(args["message"]), _sent(output).get("note")
         if note:
             return f"{one_line(message, 40)} · {one_line(str(note), 50)}"
         return one_line(message, 80)
     return result_summary(output)
+
+
+def _made_pearl(args: Any, output: str) -> bool:
+    """Whether a canvas call kept a new version of a pearl."""
+    action = args.get("action") if isinstance(args, dict) else ""
+    return action in ("make", "edit") and bool(_VERSION.match(output))
 
 
 def _sent(output: str) -> dict[str, Any]:
@@ -178,7 +194,7 @@ def image_cell(
     artifact included), with a link to open it; else only the link."""
     source: Any = None
     path = None
-    label = name or "image"
+    label = name or say("image")
     if url.startswith("data:") and "," in url:
         try:
             source = base64.b64decode(url.split(",", 1)[1], validate=False)
@@ -193,7 +209,9 @@ def image_cell(
         children.append(Image.from_file(source, width=width, alt=label))
     if not url.startswith("data:"):
         target = _target(url, path, place)
-        children.append(Text(f"{label} · open", link=target, tone="muted"))
+        children.append(
+            Text(say("{label} · open", label=label), link=target, tone="muted")
+        )
     return Cell(role="system", icon="🖼", title=label, children=children)
 
 
@@ -205,9 +223,13 @@ def media_cell(url: str, name: str, kind: str, place: MediaPlace | None = None) 
     label = name or (path.name if path else url.rsplit("/", 1)[-1]) or kind
     shown = str(path) if path is not None else url
     children: list[Component] = [
-        Text(f"{shown} · open it in a player", link=target, tone="muted")
+        Text(
+            say("{shown} · open it in a player", shown=shown), link=target, tone="muted"
+        )
     ]
-    return Cell(role="system", icon=icon, title=f"{kind} · {label}", children=children)
+    return Cell(
+        role="system", icon=icon, title=f"{say(kind)} · {label}", children=children
+    )
 
 
 def media_of(content: Any) -> list[tuple[str, str, str]]:

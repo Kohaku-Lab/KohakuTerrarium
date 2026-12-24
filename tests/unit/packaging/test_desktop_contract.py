@@ -10,6 +10,10 @@ from pathlib import Path
 
 import pytest
 
+from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.at_login.worker import LoginStart
+from kohakuterrarium.session.files import name_with_version
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.utils import desktop_launch
 from kohakuterrarium.utils.interpreter import PYTHON_ENV
 
@@ -151,7 +155,8 @@ def test_session_file_association_and_open_event_match_the_app():
     extensions = {
         ext for item in conf["bundle"]["fileAssociations"] for ext in item["ext"]
     }
-    assert extensions == {"kohakutr"}
+    now = name_with_version("s.kohakutr", FORMAT_VERSION).removeprefix("s.")
+    assert extensions == {"kohakutr", now}
     opens_rs = _text(TAURI / "src" / "opens.rs")
     assert _rust_const(opens_rs, "SESSION_EXTENSION") in extensions
     event = _rust_const(opens_rs, "OPEN_EVENT")
@@ -204,6 +209,16 @@ def test_the_uninstaller_removes_every_explorer_entry_the_app_can_add():
     for parent in parents:
         assert f'DeleteRegKey HKCU "Software\\Classes\\{parent}\\{verb}"' in hooks
     assert "!macro NSIS_HOOK_POSTUNINSTALL" in hooks
+
+
+@pytest.mark.parametrize("kind", [LoginStart, ServerStart])
+def test_the_installer_knows_what_starts_at_login_from_the_app(kind):
+    """One it does not know holds the files open, or stays after the app is gone."""
+    script = _text(TAURI / "installer.ps1")
+    ends = re.search(r"CommandLine -match '([^']+)'", script).group(1)
+    removes = re.search(r"\$name -notmatch '([^']+)'", script).group(1)
+    assert re.search(ends, f'"C:\\App\\x.exe" "C:\\kt\\{kind.FOLDER}\\keeper.py"')
+    assert re.search(removes, f"{kind.PREFIX}0123456789ab")
 
 
 def test_file_drop_event_name_matches_the_frontend():

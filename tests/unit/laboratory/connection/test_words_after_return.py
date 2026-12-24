@@ -1,0 +1,212 @@
+"""What a creature says in a channel before the others can listen to it again."""
+
+import asyncio
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+import kohakuterrarium.session.run_state as run_state
+from kohakuterrarium.api import deps
+from kohakuterrarium.api.auth.config import AuthConfig
+from kohakuterrarium.api.boot_restore import restore_on_boot
+from kohakuterrarium.api.deps import (
+    get_present_service,
+    get_service,
+    get_service_factory,
+    resolve_request_session_dir,
+)
+from kohakuterrarium.api.node import take_in
+from kohakuterrarium.api.routes.persistence.resume import resume
+from kohakuterrarium.api.routes.persistence.resume.absent import bring_back
+from kohakuterrarium.core.channel import ChannelMessage
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters import (
+    TerrariumBroadcastAdapter,
+    TerrariumOutputWireAdapter,
+)
+from kohakuterrarium.laboratory.delivery import held
+from kohakuterrarium.studio.persistence.resume import resume_session
+from kohakuterrarium.studio.sessions import lifecycle
+from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.session.unload import unload_session_graph
+from tests.helpers.host_and_worker import host_and_worker
+from tests.helpers.two_workers import read_by
+from tests.helpers.waiting import wait_until
+
+pytestmark = pytest.mark.timeout(60)
+
+
+def _channel(engine, name):
+    (creature,) = [one for one in engine.list_creatures() if one.name == name]
+    return creature, engine._environments[creature.graph_id].shared_channels.get("talk")
+
+
+async def _say(engine, name, *texts):
+    creature, channel = _channel(engine, name)
+    for text in texts:
+        await channel.send(ChannelMessage(name, text, sender_id=creature.creature_id))
+
+
+async def _team(one):
+    """``lead`` on this computer and ``far`` on the other hear each other."""
+    made = {}
+    for name, where in (("lead", {}), ("far", {"on_node": "w1"})):
+        config = AgentConfig(name=name)
+        session = await lifecycle.start_creature(one.service, config=config, **where)
+        made[name] = session.creatures[0]["creature_id"]
+    for sender, hearer in (("lead", "far"), ("far", "lead")):
+        await one.service.connect(made[sender], made[hearer], channel="talk")
+    await one.service.list_creatures()
+    lead, far = one.node.engine.get_creature(made["lead"]), one.engine.get_creature(
+        made["far"]
+    )
+    copy = one.service.mirror.path_of(far.graph_id)
+    await wait_until(lambda: copy.exists(), timeout=10)
+    await one.service.saved_teams.settled()
+    return lead, far
+
+
+async def _end_worker_process(one, session_id):
+    """Its sessions end, and the next process has heard of nobody yet."""
+    await unload_session_graph(one.engine, session_id)
+    await one.leave()
+    one.engine._broadcast_adapter.detach()
+    TerrariumBroadcastAdapter(one.engine, one.client)
+    one.client._instance = "the next process"
+
+
+@pytest.mark.parametrize("speaker", ["far", "lead"])
+async def test_they_arrive_once_and_in_order(tmp_path, monkeypatch, speaker):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    adopt = Terrarium.adopt_session
+
+    async def adopt_and_speak(engine, *args, **how):
+        done = await adopt(engine, *args, **how)
+        if any(one.name == speaker for one in engine.list_creatures()):
+            await _say(engine, speaker, "one", "two")
+        return done
+
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        lead, far = await _team(one)
+        saved = Path(lead.agent.session_store.path)
+        await _end_worker_process(one, far.graph_id)
+        if speaker == "lead":
+            await one.restart_host()
+        monkeypatch.setattr(Terrarium, "adopt_session", adopt_and_speak)
+        if speaker == "lead":
+            await resume_session(one.service, saved, restore_runs=False)
+            await bring_back(one.service, saved)
+        await one.come_back()
+        await take_in(one.service, "w1")
+
+        engines = {"lead": one.node.engine, "far": one.engine}
+        await _say(engines.pop(speaker), speaker, "three")
+        ((name, engine),) = engines.items()
+        _hearer, channel = _channel(engine, name)
+
+        def heard():
+            return [one.content for one in channel.history if one.sender == speaker]
+
+        await wait_until(lambda: "three" in heard(), timeout=10)
+        assert heard() == ["one", "two", "three"]
+
+
+@pytest.fixture
+def no_service_left():
+    yield
+    deps.set_service(None)
+
+
+@pytest.mark.usefixtures("no_service_left")
+async def test_what_the_host_says_outlasts_restarts_before_a_worker_joins(
+    tmp_path, monkeypatch
+):
+    """On a channel, directly and by a wire; each once, in the order it was said."""
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.05)
+    monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+    adopt = Terrarium.adopt_session
+
+    async def adopt_slowly(engine, *args, **how):
+        done = await adopt(engine, *args, **how)
+        # What waited is tried again before the host knows whom the session misses.
+        await asyncio.sleep(0.3)
+        return done
+
+    monkeypatch.setattr(Terrarium, "adopt_session", adopt_slowly)
+    app = SimpleNamespace(state=SimpleNamespace(scopes=None, auth_config=AuthConfig()))
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        _lead, far = await _team(one)
+        TerrariumOutputWireAdapter(one.engine, one.client)
+
+        async def say(text):
+            engine = one.node.engine
+            lead, _talk = _channel(engine, "lead")
+            await _say(engine, "lead", f"{text} to all")
+            direct = await engine._group_link.send(lead, "far", f"{text} to you")
+            event = {"type": "creature_output", "content": f"{text} by wire"}
+            where = {
+                "source_creature_id": lead.creature_id,
+                "source_graph_id": lead.graph_id,
+            }
+            await engine._output_wire_adapter.forward_event(
+                target_name="far", event=event, **where
+            )
+            return direct
+
+        await one.leave()
+        assert (await say("one")).held_for
+        for text in ("two", "three"):
+            await one.restart_host()
+            monkeypatch.setattr(run_state, "BOOT_ID", f"boot {text}")
+            deps.set_service(one.service)
+            (came,) = await restore_on_boot(app)
+            assert came["status"] == "restored", came
+            assert (await say(text)).held_for
+        await one.come_back()
+        await take_in(one.service, "w1")
+
+        _far, channel = _channel(one.engine, "far")
+        said = ["one", "two", "three"]
+        await wait_until(
+            lambda: all(f"three {how}" in read_by(far) for how in ("to you", "by wire"))
+            and any("three" in str(m.content) for m in channel.history),
+            timeout=10,
+        )
+        assert [m.content for m in channel.history] == [f"{x} to all" for x in said]
+        for how in ("to you", "by wire"):
+            places = [read_by(far).find(f"{x} {how}") for x in said]
+            assert -1 not in places and places == sorted(places), how
+            assert [read_by(far).count(f"{x} {how}") for x in said] == [1, 1, 1]
+
+
+async def test_whoever_speaks_is_told_when_nobody_will_listen_again(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
+    async with host_and_worker(tmp_path, monkeypatch) as one:
+        lead, far = await _team(one)
+        await _end_worker_process(one, far.graph_id)
+        await one.service.remove_creature(lead.creature_id)
+        await one.restart_host()
+        await one.come_back()
+        await take_in(one.service, "w1")
+        app = FastAPI()
+        app.dependency_overrides[get_service] = lambda: one.service
+        app.dependency_overrides[get_present_service] = lambda: one.service
+        app.dependency_overrides[get_service_factory] = lambda: lambda: one.service
+        app.dependency_overrides[resolve_request_session_dir] = lambda: one.sessions
+        app.include_router(resume.router, prefix="/sessions")
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://kt") as http:
+            where = {"on_node": "w1"}
+            done = await http.post(f"/sessions/{far.graph_id}/resume", json=where)
+            assert done.status_code == 200, done.text
+
+        await _say(one.engine, "far", "is anybody there")
+        far, _talk = _channel(one.engine, "far")
+        await wait_until(lambda: "did not reach" in read_by(far), timeout=10)
+        assert "is anybody there" in read_by(far)
+        assert one.engine._broadcast_adapter.waiting_of(far.creature_id) == []

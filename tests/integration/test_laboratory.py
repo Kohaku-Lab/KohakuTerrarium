@@ -57,6 +57,7 @@ from kohakuterrarium.llm.profiles.api_keys import (
     clear_api_key_resolver,
     register_api_key_resolver,
 )
+from kohakuterrarium.studio.node.sessions.news import SessionNews
 from kohakuterrarium.studio.nodes import NodeMap
 from kohakuterrarium.modules.user_command.base import (
     BaseUserCommand,
@@ -66,6 +67,7 @@ from kohakuterrarium.terrarium.creature.naming import rename_creature
 from kohakuterrarium.terrarium.creature.authority import CommandAuthority
 from kohakuterrarium.studio.studio import Studio
 from kohakuterrarium.studio.sessions import lifecycle as session_lifecycle
+from kohakuterrarium.session.history import paging
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
@@ -540,6 +542,28 @@ class TestLaboratoryMultiNodeService:
                 await service.chat_history_page(
                     alpha_info.creature_id, before="malformed"
                 )
+            # With shared paths a page holds what fits when each path is sent once.
+            with monkeypatch.context() as patch:
+                patch.setattr(paging, "MAX_PAGE_BYTES", 6000)
+                for index in range(20):
+                    paging_store.submit(
+                        paging_store.append_event,
+                        alpha.name,
+                        "text",
+                        {"content": f"long-{index}"},
+                        turn_index=100,
+                        branch_id=1,
+                        parent_branch_path=[(turn, 1) for turn in range(1, 100)],
+                    )
+                whole, shared = [
+                    await service.chat_history_page(
+                        alpha_info.creature_id, limit=20, shared_paths=share
+                    )
+                    for share in (False, True)
+                ]
+                assert len(whole["events"]) < 8 < len(shared["events"])
+                kept = len(whole["events"])
+                assert with_paths(shared)["events"][-kept:] == whole["events"]
 
             # The worker's pearls are listed, read and restored over the link.
             for body in (b"\x89one", b"\x89two"):
@@ -598,6 +622,12 @@ class TestLaboratoryMultiNodeService:
             assert answer == {"told": True}
             slip = alpha.agent.waiting_slip("canvas_errors", page["pearl_id"])
             assert "line 2: x is undefined" in slip.text
+            gone = {"pearl_id": page["pearl_id"]}
+            left = await service.delete_pearl(alpha.creature_id, **gone)
+            assert list(left["deleted"]) == [page["pearl_id"]]
+            assert alpha.agent.waiting_slip("canvas_errors", page["pearl_id"]) is None
+            with pytest.raises(KeyError):
+                await service.delete_pearl(alpha.creature_id, **gone)
 
             # The worker reads its own disk; the host only passes the answer on.
             project = Tree(tmp_path / "worker-project")
@@ -1012,6 +1042,8 @@ class TestLaboratoryMultiNodeService:
                 machine="w2",
                 task="count the files",
             )
+            # The model alpha got in this process stays here, which it is told.
+            assert json.loads(made.output)["note"]
             helper = w2_engine.get_creature(json.loads(made.output)["creature_id"])
             assert helper.parent_creature_id == alpha_info.creature_id
             await wait_until(
@@ -2142,6 +2174,19 @@ class TestLaboratoryAdapterDirect:
 
                 coord = Terrarium(session_dir=str(tmp_path / "coord"))
                 svc = MultiNodeTerrariumService(host=host, engine=coord)
+                turns = []
+
+                async def hear_turns():
+                    async for ev in svc.subscribe():
+                        if ev.kind.value == "creature_turn":
+                            turns.append((ev.creature_id, ev.payload["is_processing"]))
+
+                # Who listened before the worker joined hears it too, as do the lists.
+                told = []
+                news = SessionNews(lambda: None, lambda: told.append(True))
+                news.follow(svc)
+                hearing = asyncio.create_task(hear_turns())
+                await asyncio.sleep(0.05)
                 remote = svc.add_remote("evt-w1")
                 acfg = load_agent_config(str(cdir))
                 info = await remote.add_creature(acfg)
@@ -2160,6 +2205,14 @@ class TestLaboratoryAdapterDirect:
                 # forwards provider chunks verbatim rather than buffering
                 # them through the text parser.
                 assert "streamed-reply" in "".join(chunks), f"got chunks: {chunks!r}"
+                for _ in range(100):
+                    if len(turns) == 2:
+                        break
+                    await asyncio.sleep(0.02)
+                assert turns == [(info.creature_id, True), (info.creature_id, False)]
+                assert len(told) == 2
+                news.stop()
+                hearing.cancel()
                 worker = engine.get_creature(info.creature_id)
                 missing = [
                     {"type": "text", "text": "keep the admitted branch"},
@@ -2217,6 +2270,22 @@ class TestLaboratoryAdapterDirect:
                     message.get("content") == "recovered"
                     for message in worker.agent.llm.call_log[-1]
                 )
+                # The user goes back to the first branch and works on from there.
+                first_branch = {1: 1}
+                again = await remote.regenerate(
+                    info.creature_id, turn_index=1, branch_view=first_branch
+                )
+                assert "execution_error" not in again
+                assert worker.agent.llm.last_user_message == "hi"
+                reworded = await remote.edit_message(
+                    info.creature_id,
+                    user_index,
+                    "hi once more",
+                    turn_index=1,
+                    branch_view=first_branch,
+                )
+                assert again["branch_id"] < reworded["branch_id"]
+                assert worker.agent.llm.last_user_message == "hi once more"
                 await _safe(coord.shutdown())
             finally:
                 await _safe(client.stop())

@@ -39,6 +39,7 @@ import os
 import re
 import traceback
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -55,6 +56,7 @@ from kohakuterrarium.studio.sessions.cluster import fold as cluster_fold
 from kohakuterrarium.studio.sessions.search import search as memory_search
 from kohakuterrarium.terrarium.drive.models import ActorRef
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest
+from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.testing.llm import ScriptEntry
 
 pytestmark = pytest.mark.timeout(900)
@@ -920,12 +922,23 @@ async def _drive_journey(
         f"{foreign_wire.status_code} {foreign_wire.text}",
     )
     # Connect exact endpoints before wiring inside the resulting logical graph.
-    connected = await asyncio.wait_for(
-        host.http.post(
-            f"/api/sessions/topology/{graph_a}/connect",
-            json={"sender": a_id, "receiver": b_id, "channel": "ch1"},
-        ),
-        timeout=OP_TIMEOUT,
+    # The page has alpha's chat open: it is told to come back, for bravo too.
+    async with host.api_ws(chat_url_a) as page:
+        connected = await asyncio.wait_for(
+            host.http.post(
+                f"/api/sessions/topology/{graph_a}/connect",
+                json={"sender": a_id, "receiver": b_id, "channel": "ch1"},
+            ),
+            timeout=OP_TIMEOUT,
+        )
+        try:
+            await asyncio.wait_for(page.wait_closed(), OP_TIMEOUT)
+        except asyncio.TimeoutError:
+            pass
+    bugs.check(
+        "9 an open chat is told that the session got a part on another machine",
+        (page.close_code, page.close_reason) == (1012, "team changed"),
+        f"{page.close_code} {page.close_reason!r}",
     )
     bugs.check(
         "9 explicit cross-node connection succeeds",
@@ -998,6 +1011,24 @@ async def _drive_journey(
             "CF-3: cluster channel history records the sent message",
             found,
             f"primary_sid={primary_sid!r}; no history entry matched content",
+        )
+        # bravo reads it on the other machine and answers in its own chat.
+        url = f"/api/sessions/{primary_sid}/creatures/ch:ch1/history"
+        names: list = []
+        for _ in range(100):
+            page = (await host.http.get(url)).json()
+            names = [
+                row.get("answered_by")
+                for row in page.get("messages", [])
+                if row["content"] == "cluster send via host"
+            ]
+            if names == [["bravo"]]:
+                break
+            await asyncio.sleep(0.1)
+        bugs.check(
+            "the page of a cluster channel names who answered in their own chat",
+            names == [["bravo"]],
+            f"answered_by of the message: {names}",
         )
 
     # === 10. user refreshes graph editor — sees ONE cluster ======
@@ -1613,6 +1644,15 @@ async def _drive_journey(
 
     # === 22. user opens search pane =============================
     r = await asyncio.wait_for(
+        host.http.post(f"/api/sessions/{graph_a}/search/prepare", params={"wait": 20}),
+        timeout=OP_TIMEOUT,
+    )
+    bugs.check(
+        "22 the whole history is made ready to search",
+        r.status_code == 200 and r.json() == {},
+        f"{r.status_code} {r.text[:400]}",
+    )
+    r = await asyncio.wait_for(
         host.http.get(
             f"/api/sessions/{graph_a}/search",
             params={"q": "greet"},
@@ -1705,9 +1745,8 @@ async def _drive_journey(
     # and /events. The viewer endpoints share memory search's blind
     # spot: opening only the primary's mirror returns a one-sided view.
     # After CF-5 viewer fan-out, GET /turns and GET /events on the
-    # cluster's primary sid must surface ROWS from BOTH alpha (w1) and
-    # bravo (w2) — the merge tags each row with ``agent`` (turns) or
-    # ``member_sid`` (events) so we can verify both sources contributed.
+    # cluster's primary sid must reach BOTH alpha (w1) and bravo (w2):
+    # the turns of all together, the events of the creature asked for.
     async with bugs.step("22a-bis viewer /turns cluster fan-out"):
         rr = await asyncio.wait_for(
             host.http.get(
@@ -1739,30 +1778,20 @@ async def _drive_journey(
                 "alpha" in agents and "bravo" in agents,
                 f"agents in turns breakdown={agents!r}; turns_count={len(turns)}",
             )
-    async with bugs.step("22a-bis viewer /events cluster fan-out"):
-        rr = await asyncio.wait_for(
-            host.http.get(
-                f"/api/sessions/{graph_a}/events",
-                params={"limit": 500},
-            ),
-            timeout=OP_TIMEOUT,
-        )
-        if rr.status_code == 200:
+    async with bugs.step("22a-bis viewer /events of each creature of the team"):
+        for name in ("alpha", "bravo"):
+            rr = await asyncio.wait_for(
+                host.http.get(
+                    f"/api/sessions/{graph_a}/events",
+                    params={"agent": name, "limit": 500},
+                ),
+                timeout=OP_TIMEOUT,
+            )
             body = rr.json()
-            events = body.get("events") or []
-            members = {
-                str((e.get("member_sid") if isinstance(e, dict) else "") or "")
-                for e in events
-            }
-            # Both member sids appear (graph_a + graph_b). Drop the
-            # empty-string entry from rows where the merge didn't tag
-            # the source (shouldn't happen in cluster mode but defensive).
-            members.discard("")
             bugs.check(
-                "CF-5-viewer: /events unions rows from BOTH cluster "
-                "members (>=2 distinct member_sid tags)",
-                len(members) >= 2,
-                f"member_sids in events={members!r}; events_count={len(events)}",
+                f"CF-5-viewer: /events reads {name}, on whichever machine it is",
+                rr.status_code == 200 and body["agent"] == name and body["events"],
+                rr.text[:300],
             )
 
     # === 22b. service-protocol completeness — every per-creature
@@ -3178,13 +3207,18 @@ async def _drive_journey(
     # a tree of turns, then opts to resume on a worker.  Each substep
     # exercises a different ``routes/persistence/*`` module.
     async with bugs.step("32a saved sessions list"):
-        ls = await asyncio.wait_for(host.http.get("/api/sessions"), timeout=OP_TIMEOUT)
+        ls = await asyncio.wait_for(
+            host.http.get("/api/sessions?refresh=true"), timeout=OP_TIMEOUT
+        )
         sessions = ls.json()["sessions"]
-        saved_names = {one["name"] for one in sessions}
+        team = sorted((graph_a, graph_b))
+        rows = {
+            one["name"]: [part["name"] for part in one["parts"]] for one in sessions
+        }
         bugs.check(
-            "32a both sessions of the team are saved",
-            {graph_a, graph_b} <= saved_names,
-            str(saved_names),
+            "32a the sessions of the team are one row",
+            rows.get(team[0]) == team and team[1] not in rows,
+            str(rows),
         )
     async with bugs.step("32b saved sessions disk-usage + stats"):
         for path in ("/api/sessions/disk-usage", "/api/sessions/stats"):
@@ -3209,6 +3243,12 @@ async def _drive_journey(
                         rr.status_code == 200 and rr.json()["session_name"] == sid,
                         f"{rr.status_code} {rr.text[:200]}",
                     )
+                summary = await host.http.get(f"/api/sessions/{sid}/summary")
+                bugs.check(
+                    "32c the summary is that of the whole team",
+                    {"alpha", "bravo"} <= set(summary.json()["agents"]),
+                    summary.text[:300],
+                )
             async with bugs.step("32d resume saved session on worker"):
                 rr = await asyncio.wait_for(
                     host.http.post(
@@ -3308,14 +3348,9 @@ async def _drive_journey(
             if ls.status_code == 200:
                 body = ls.json()
                 sessions = body if isinstance(body, list) else body.get("sessions", [])
-            sid_set = {
-                (s.get("session_id") or s.get("name") or s.get("session_name") or "")
-                for s in sessions
-            }
-            has_primary = primary_sid in sid_set or any(
-                primary_sid in s for s in sid_set
-            )
-            has_peer = peer_sid in sid_set or any(peer_sid in s for s in sid_set)
+            sid_set = {part["name"] for s in sessions for part in s["parts"]}
+            has_primary = primary_sid in sid_set
+            has_peer = peer_sid in sid_set
             if has_primary and has_peer:
                 break
             await asyncio.sleep(0.25)
@@ -3469,27 +3504,39 @@ async def _drive_spawned_team(host, w1, cfg, tmp_path, bugs: _BugLog):
         )
         far, quiet = (named(w3, name).graph_id for name in ("far", "quiet"))
 
-    async with RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3") as w3:
-        await joined(w3)
-        await get_service().list_creatures()
-        waits = {("w3", far), ("w3", quiet)}
-        bugs.check("33 the team waits", record.awaited == waits, str(record.awaited))
-        rr = await host.http.delete(f"/api/sessions/{quiet}", timeout=60)
-        bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
-        waits = {("w3", far)}
-        bugs.check("33 it waits no more", record.awaited == waits, str(record.awaited))
+    adopt, deleted = Terrarium.adopt_session, []
 
-        await resume(far, "w3")
-        [back] = w3.engine.list_creatures()
-        bugs.check(
-            "33 the child is below the lead again",
-            back.parent_creature_id == chief.creature_id
-            and frozenset({("w1", sid), ("w3", far)}) in get_service()._cluster_links
-            and not record.awaited,
-            f"{get_service()._cluster_links} {record.awaited}",
-        )
-        await _use_tool(chief, "send_channel", channel="news", message="last word")
-        bugs.check(
-            "33 the channel passes after the restart",
-            await _was_read(back, "last word"),
-        )
+    async def delete_one_meanwhile(*args, **kwargs):
+        if not deleted:
+            deleted.append(None)
+            rr = await host.http.delete(f"/api/sessions/{quiet}", timeout=60)
+            bugs.check("33 delete one of them", rr.status_code == 200, rr.text[:300])
+        return await adopt(*args, **kwargs)
+
+    meanwhile = patch.object(Terrarium, "adopt_session", delete_one_meanwhile)
+    worker = RealLabWorker("w3", host.lab_ws_url, tmp_path / "w3")
+    with meanwhile:
+        async with worker as w3:
+            await joined(w3)
+            # The team comes back by itself, without the one deleted meanwhile.
+            await host._wait_for(
+                lambda: deleted
+                and not record.awaited
+                and [one.graph_id for one in w3.engine.list_creatures()] == [far],
+                "the child that is left is back",
+            )
+            await resume(far, "w3")
+            [back] = w3.engine.list_creatures()
+            links = get_service()._cluster_links
+            bugs.check(
+                "33 the child is below the lead again",
+                back.parent_creature_id == chief.creature_id
+                and frozenset({("w1", sid), ("w3", far)}) in links
+                and not record.awaited,
+                f"{links} {record.awaited}",
+            )
+            await _use_tool(chief, "send_channel", channel="news", message="last word")
+            bugs.check(
+                "33 the channel passes after the restart",
+                await _was_read(back, "last word"),
+            )

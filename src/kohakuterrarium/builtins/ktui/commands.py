@@ -7,6 +7,7 @@ from typing import Any
 from kohakutui.ui import Confirm, Picker
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.gems import show_how
 from kohakuterrarium.builtins.ktui.keys.stack import DETAIL, MAIN, Place
 from kohakuterrarium.builtins.ktui.models.items import model_id
 from kohakuterrarium.builtins.ktui.pages.settings.sections import (
@@ -15,6 +16,7 @@ from kohakuterrarium.builtins.ktui.pages.settings.sections import (
     PLUGINS,
 )
 from kohakuterrarium.builtins.ktui.servers import stop_session
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
 
@@ -35,6 +37,10 @@ LOCAL_COMMANDS = [
     },
     {"name": "copy", "desc": "copy the last reply to the clipboard"},
     {"name": "keys", "desc": "every key (also ? or F1)"},
+    {
+        "name": "new",
+        "desc": "start another creature or a team in a session of its own (this one is saved)",
+    },
     {"name": "resume", "desc": "continue another saved session (this one is saved)"},
     {"name": "older", "desc": "load the older turns not shown"},
     {"name": "setup", "desc": "connect a model: what was found, and every other way"},
@@ -43,6 +49,7 @@ LOCAL_COMMANDS = [
         "name": "invite",
         "desc": "an agent outside KT (Claude Code, Codex, …) into this session; who was",
     },
+    {"name": "gems", "desc": "a creature that looks after your whole KT by itself"},
     {"name": "rename", "args": "<title>", "desc": "title this session"},
     {
         "name": "export",
@@ -79,12 +86,19 @@ def registry_of(entry: Any) -> dict:
 def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
     """ktui's commands, then the creature's. ``/stop`` is ktui's only for a session in a
     server (``remote``)."""
-    listed = [c for c in LOCAL_COMMANDS if remote or c["name"] != "stop"]
+    listed = [
+        {key: text if key == "name" else say(text) for key, text in c.items()}
+        for c in LOCAL_COMMANDS
+        if remote or c["name"] != "stop"
+    ]
     known = {c["name"] for c in listed}
     for name, cmd in sorted(registry_of(entry).items()):
         if name not in known:
             listed.append(
-                {"name": name, "desc": one_line(getattr(cmd, "description", ""), 60)}
+                {
+                    "name": name,
+                    "desc": one_line(say(getattr(cmd, "description", "")), 60),
+                }
             )
     return listed
 
@@ -95,7 +109,7 @@ def help_text(entry: Any, remote: bool = False) -> str:
         f"- `/{c['name']}{' ' + c['args'] if c.get('args') else ''}` {c['desc']}"
         for c in command_list(entry, remote)
     ]
-    return "\n".join([*lines, "", "F1 lists every key."])
+    return "\n".join([*lines, "", say("F1 lists every key.")])
 
 
 async def stop_remote(shell: Any) -> None:
@@ -103,14 +117,22 @@ async def stop_remote(shell: Any) -> None:
     leaves; ``/exit`` would leave it running."""
     session = shell.engine.session
     sure = await shell.dialog(
-        Confirm(question=f"Stop {session.session_id} in the server, then leave?")
+        Confirm(
+            question=say(
+                "Stop {session_id} in the server, then leave?",
+                session_id=session.session_id,
+            )
+        )
     )
     if not sure:
         return
-    error = await stop_session(session.base_url, session.session_id)
+    error, later = await stop_session(session.base_url, session.session_id)
     if error:
-        shell.app.notify(f"not stopped: {error}", "error")
+        shell.app.notify(say("not stopped: {why}", why=error), "error")
         return
+    shell.stopped = later or say(
+        "{session_id} is stopped; it stays saved.", session_id=session.session_id
+    )
     shell.exit()
 
 
@@ -120,6 +142,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     entry = shell.focused
     view = entry.view
     name, args = parse_slash_command(text)
+    if name == "older" and shell.chrome.channel is not None:
+        await shell.chrome.channel.load_older()
+        return
     section = SECTION_OF.get(name)
     if section is not None and not args.strip() and shell.mode == "fullscreen":
         area = DETAIL if section else MAIN
@@ -160,6 +185,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "keys":
             shell.spawn(shell.show_help())
             return
+        case "new":
+            await shell.starting.choose()
+            return
         case "resume" if not args.strip():
             await shell.sessions.resume()
             return
@@ -176,6 +204,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "invite":
             await shell.guests.open()
             return
+        case "gems" | "gem":
+            await show_how(shell)
+            return
         case "older":
             await shell.messages.load_older(entry)
             return
@@ -190,7 +221,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
             if replies:
                 shell.app.copy(replies[-1].text)
             else:
-                shell.app.notify("no reply to copy yet", "info")
+                shell.app.notify(say("no reply to copy yet"), "info")
             return
         case "config" | "settings":
             await shell.settings.open()
@@ -198,7 +229,9 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
         case "focus":
             match = shell._by_name(args.strip())
             if match is None:
-                shell.app.notify(f"no creature named {args.strip()!r}", "error")
+                shell.app.notify(
+                    say("no creature named {name}", name=args.strip()), "error"
+                )
             else:
                 shell.focus(match.creature.creature_id)
             return
@@ -220,7 +253,7 @@ async def run_command(shell: Any, text: str, echo: bool = True) -> None:
     if isinstance(data, dict) and await _command_data(shell, data):
         pass
     elif result is None:
-        view.render("error", f"unknown command: /{name}")
+        view.render("error", say("unknown command: /{name}", name=name))
     elif getattr(result, "error", None):
         view.render("error", str(result.error))
     elif result.output and result.consumed:
@@ -256,7 +289,7 @@ async def _command_data(shell: Any, data: dict) -> bool:
             spec = Picker(
                 items=items,
                 title=str(data.get("title", "Select")),
-                placeholder="type to filter",
+                placeholder=say("type to filter"),
                 max_visible=10,
             )
             picked = await shell.panel(spec)

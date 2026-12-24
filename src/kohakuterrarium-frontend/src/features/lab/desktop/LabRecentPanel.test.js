@@ -227,6 +227,17 @@ describe("LabRecentPanel", () => {
     expect(w.find("[role='alert']").text()).toBe("offline")
   })
 
+  it("counts no saved sessions beside the word that there are none", async () => {
+    api.list.mockResolvedValueOnce({
+      total: 1,
+      sessions: [{ name: "gem_1", agents: ["Ruby"], kept_by: { kind: "gem", id: "ruby" } }],
+    })
+    const w = mountPanel()
+    await flushPromises()
+    expect(w.text()).toContain("sessions.noSaved")
+    expect(w.find("[data-test='lab-stat-saved']").exists()).toBe(false)
+  })
+
   it("drops a session deleted elsewhere at once, then reads the list and the saved count again", async () => {
     const w = mountPanel()
     await flushPromises()

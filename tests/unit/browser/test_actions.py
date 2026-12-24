@@ -358,8 +358,8 @@ class TestRunBatch:
         report, _ = await run([{"kind": "dialog", "text": "hi"}, CLICK], ctx)
         assert report.outcomes[0].status == DONE
         assert ctx.events[0] == ("answer", True, "hi")
-        assert report.outcomes[1].status == FAILED
-        assert "a dialog is waiting" in report.outcomes[1].reason
+        assert report.outcomes[1].status == PENDING
+        assert ctx.page.calls == []
 
     @pytest.mark.parametrize(
         "error,lost,reason",

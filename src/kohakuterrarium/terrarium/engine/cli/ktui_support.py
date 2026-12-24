@@ -6,10 +6,20 @@ for the features ktui uses rather than a version, so any source checkout that ha
 """
 
 import importlib
+import re
 from inspect import signature
 from operator import attrgetter
 from pathlib import Path
 from types import ModuleType
+
+from kohakuterrarium.utils.deferred import deferred
+from kohakuterrarium.utils.language import system_language
+from kohakuterrarium.utils.switches import RENDERER
+
+Say = deferred("kohakuterrarium.builtins.command_words:Say")
+normalize_session_stem = deferred(
+    "kohakuterrarium.session.files:normalize_session_stem"
+)
 
 # what ktui uses of kohakutui: names, and parameters of ``App``
 REQUIRED = ("Matrix", "Frame", "Heatmap", "App.open_url", "App(report_keys)")
@@ -44,23 +54,30 @@ def ktui_unavailable() -> str | None:
     return None
 
 
-def resume_command(io_mode: str | None) -> str:
-    """The command that resumes a session in the surface it ran in (ktui: ``kt-ui``)."""
-    return "kt-ui resume" if io_mode == "ktui" else "kt resume"
+# A title that every shell takes between double quotes as it is written.
+_TYPED_AS_IT_IS = re.compile(r"""(?![-@\s])[^"“”„$`\\!%^\r\n]{1,60}(?<!\s)""")
+_ONE_WORD = re.compile(r"[\w./\\:@~-]+")
 
 
-def resume_note(io_mode: str | None, path: Path, root: Path, title: str = "") -> str:
-    """What is said about a saved session on the way out: its title and the command that
-    resumes it, by name when it is in the session folder ``root``, else by path."""
-    session = path.stem if path.parent.resolve() == root.resolve() else str(path)
-    if any(c.isspace() for c in session):
+def resume_note(path: Path, root: Path, title: str = "", shown: str = "") -> str:
+    """What is said about a saved session on the way out: what it is called and the
+    command that resumes it, by title when it is in the session folder ``root``, else by
+    path. ``shown`` is what the lists call a session without a title."""
+    session = str(path)
+    if path.parent.resolve() == root.resolve():
+        typed = _TYPED_AS_IT_IS.fullmatch(title)
+        session = title if typed else normalize_session_stem(path)
+    if not _ONE_WORD.fullmatch(session):
         session = f'"{session}"'
-    named = f' "{title}"' if title else ""
-    return f"Session{named} saved. To resume:\n  {resume_command(io_mode)} {session}"
+    say = Say(system_language())
+    kept = 'Session "{title}" saved. To resume:'
+    called = title or (shown if len(shown) <= 60 else f"{shown[:59]}…")
+    saved = say(kept, title=called) if called else say("Session saved. To resume:")
+    return f"{saved}\n  kt resume {session}"
 
 
 # ``kt-ui --inline|--hybrid|--fullscreen``: the renderer for this run, over the saved one
-RENDERER_ENV = "KT_KTUI_RENDERER"
+RENDERER_ENV = RENDERER.name
 
 # a session ktui's /resume chose: the launcher that started ktui resumes it once ktui left
 _next_session: str | None = None
@@ -118,7 +135,6 @@ def take_next_session() -> str | None:
 
 __all__ = [
     "RENDERER_ENV",
-    "resume_command",
     "resume_note",
     "ktui_unavailable",
     "request_creature",

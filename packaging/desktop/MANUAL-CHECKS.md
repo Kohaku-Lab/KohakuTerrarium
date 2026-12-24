@@ -36,11 +36,11 @@ Each section names the milestone that added it and the surface to look at.
 - Settings -> Runtime shows the active and the shipped release; "Repair runtime" asks for a second click, then the window restarts on the shipped release. With a stale runtime (active older than shipped) the warning line is shown.
 - Settings -> Diagnostics -> Export: a save dialog opens; the zip holds info.json, app.log, runtime/, shell-settings.json and doctor.txt, and a search for your API key in them finds nothing.
 - Break the runtime (rename `~/.kohakuterrarium/runtime/versions/<active>` while the app is closed) and start: the loading page shows the error with Restart backend, Repair runtime, Export diagnostics and Open logs; Repair runtime brings the app up.
-- Command palette: "Desktop: settings / restart backend / export diagnostics / open backend log".
+- Search (Ctrl+K): "Desktop: settings / restart backend / export diagnostics / open backend log".
 
 ## Operating-system integration (M7)
 - Settings -> Desktop app -> "Keep the computer awake": with "While agents work" start a long turn and check `powercfg /requests` (Windows) lists the app under SYSTEM; it disappears about 20 seconds after the turn ends. "Never" holds nothing; on battery with "on mains power" it holds nothing.
-- Double-click a `.kohakutr` file, then right-click the taskbar icon: it appears under "Recent" in the jump list.
+- Double-click a `.kohakutr` and a `.kohakutr-v4` file, then right-click the taskbar icon: it appears under "Recent" in the jump list.
 - Settings -> Explorer: turn "Open folders from Explorer" on; right-click a folder (Windows 11: "Show more options") -> "Open with KohakuTerrarium" opens the new-session dialog in it; turn it off and the entry is gone. After uninstalling with the NSIS installer the entry is gone too.
 - In a terminal with the `kt` command installed: `kt open <folder>` raises the running app on that folder; `kt open file.txt` refuses.
 - Open `kt://new?path=<folder>` and `kt://live/<scope>` from the Run dialog; `kt://install/<name>` shows a confirmation naming the package and installs nothing until "Install" is pressed; `kt://install/https%3A%2F%2Fx` does nothing.
@@ -49,7 +49,7 @@ Each section names the milestone that added it and the surface to look at.
 - Windows 11: the title bar and window border take the colour at the top of the page (warm beige in light mode, dark brown in dark mode) and change when the theme is switched; the title text stays readable. On Windows 10 the frame stays the system one.
 
 - Right-click a tab: the operating system's own menu opens (refresh, move to new window, the close commands, then extension actions); Close left/right/others are greyed when nothing applies; Escape closes it without doing anything. In a browser the in-page menu still appears.
-- Ctrl+P (or "Desktop: print this conversation" in the palette): the print preview shows the conversation without the tab strip, rail and message box, and long chats continue onto further pages.
+- Ctrl+P (or "Desktop: print this conversation" in the search): the print preview shows the conversation without the tab strip, rail and message box, and long chats continue onto further pages.
 
 - Right-click a session in the left rail: the operating system's menu opens (open or close chat, open or close inspector, open in new window, detach all tabs, end conversation, then extension actions); Detach is greyed while nothing is open for the session.
 - Right-click a saved session's row under its project in the left rail: the menu offers Delete; confirming removes the session data (generated artifacts retained) and the row disappears at once without a manual refresh. On a remote node's project no menu opens. In a browser the in-page menu appears.
@@ -58,7 +58,7 @@ Each section names the milestone that added it and the surface to look at.
 
 ## Notifications and the agents HUD (M8, M10)
 - Settings -> Desktop app -> "Answer approvals from notifications" (Windows only): turn it on, make a session ask to run a gated tool while the window is in the background: the toast shows the question and an "Allow once" and a "Deny" button but no "Always allow". Pressing a button answers the prompt without bringing the window forward; clicking the toast body opens the session on the prompt. With the switch off, or on macOS, the toast has no buttons.
-- Command palette "Agents HUD: show or hide" (or the tray entry "Show or hide agents HUD"): a small always-on-top window lists running sessions with their creatures and token counts, working ones first; clicking a session raises the main window on it; hiding it closes the window. In a browser the same list floats inside the page.
+- Search (Ctrl+K), "Agents HUD: show or hide" (or the tray entry "Show or hide agents HUD"): a small always-on-top window lists running sessions with their creatures and token counts, working ones first; clicking a session raises the main window on it; hiding it closes the window. In a browser the same list floats inside the page.
 
 ## Dragging inside the window
 - Left rail, Projects view: drag a project above another and a session into another project. An insertion line follows the pointer, the cursor is not the "forbidden" one, and the new order survives a restart. Check this on Windows in the packaged app; a browser does not show whether the shell lets the drag through.

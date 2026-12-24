@@ -83,14 +83,21 @@ async def stop_shared() -> None:
     await node.stop()
 
 
+def _config_of(state: Any) -> AuthConfig:
+    config = getattr(state, "auth_config", None)
+    return config if isinstance(config, AuthConfig) else load_auth_config()
+
+
 def has_accounts(state: Any) -> bool:
     """Whether every account of the app with this ``state`` has a node of its own."""
-    if getattr(state, "scopes", None) is None:
-        return False
-    config = getattr(state, "auth_config", None)
-    if not isinstance(config, AuthConfig):
-        config = load_auth_config()
-    return config.multi_user_enabled
+    return getattr(state, "scopes", None) is not None and (
+        _config_of(state).multi_user_enabled
+    )
+
+
+def needs_login(state: Any) -> bool:
+    """Whether nobody uses the app with this ``state`` without an account."""
+    return has_accounts(state) and _config_of(state).multi_user == "required"
 
 
 def node_of(state: Any, user: User | None) -> HostNode:
@@ -221,20 +228,10 @@ def get_service_legacy() -> TerrariumService:
     return _service if _service is not None else shared_node().service
 
 
-async def open_shared(on_start: Callable[[], None]) -> None:
-    """Have the creatures of a server without accounts run from now on.
-
-    A process of their own starts with :func:`wake_shared`, or when something needs it;
-    ``on_start`` is called then.
-    """
+async def open_shared() -> None:
+    """Have the creatures of a server without accounts run from now on."""
     service = get_service_legacy()
     if _node is not None and _node.service is service:
-        await _node.begin(on_start=on_start)
+        await _node.begin()
     else:
         service.engine._runtime_prompt.attach()
-
-
-def wake_shared() -> None:
-    """Have the creatures of a server without accounts ready soon."""
-    if _node is not None:
-        _node.wake()

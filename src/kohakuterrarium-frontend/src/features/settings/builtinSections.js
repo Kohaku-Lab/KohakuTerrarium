@@ -2,6 +2,7 @@ import { useAuditStore } from "@/features/settings/audit/audit"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useRemoteAccessStore } from "@/features/settings/remote/remoteAccess"
+import { useServerStartStore } from "@/features/settings/startup/serverStart"
 import { registerBuiltinSections } from "@/features/settings/store/settingsSectionRegistry"
 import { hasDesktopHost } from "@/platform/desktop/hostBridge"
 import { lazyView } from "@/platform/pageVersion/lazyView"
@@ -25,7 +26,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-color-palette",
     group: "general",
     order: 10,
-    keywords: ["theme", "dark", "language", "zoom", "font", "workspace", "open file"],
   },
   {
     id: "notifications",
@@ -34,7 +34,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-notification",
     group: "general",
     order: 20,
-    keywords: ["sound", "badge", "alert", "attention"],
   },
   {
     id: "desktop",
@@ -43,8 +42,16 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-screen",
     group: "general",
     order: 30,
-    keywords: ["tray", "startup", "shortcut", "terminal", "keychain"],
     visible: () => hasDesktopHost(),
+  },
+  {
+    id: "startup",
+    labelKey: "settings.desktop.sectionStartup",
+    descriptionKey: "settings.startup.desc",
+    icon: "i-carbon-power",
+    group: "general",
+    order: 30,
+    visible: () => useServerStartStore().relevant,
   },
   {
     id: "remote",
@@ -53,8 +60,10 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-qr-code",
     group: "general",
     order: 40,
-    keywords: ["phone", "tablet", "qr", "tunnel", "device", "pair", "outside", "network"],
-    visible: () => useRemoteAccessStore().relevant,
+    visible: () => {
+      const remote = useRemoteAccessStore()
+      return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
+    },
   },
   {
     id: "providers",
@@ -63,7 +72,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-cloud-service-management",
     group: "ai",
     order: 10,
-    keywords: ["api key", "oauth", "login", "backend"],
     scope: "node",
     visible: mayChangeHost,
   },
@@ -74,7 +82,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-model-alt",
     group: "ai",
     order: 20,
-    keywords: ["preset", "profile", "default model"],
     width: "fill",
     visible: mayChangeHost,
   },
@@ -85,7 +92,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-connect",
     group: "ai",
     order: 30,
-    keywords: ["server", "tools"],
     visible: mayChangeHost,
   },
   {
@@ -95,7 +101,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-tools",
     group: "agents",
     order: 20,
-    keywords: ["tools", "plugins", "search", "backend", "defaults"],
     visible: mayChangeHost,
   },
   {
@@ -105,7 +110,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-bot",
     group: "agents",
     order: 10,
-    keywords: ["session", "summary", "drive"],
     visible: mayChangeHost,
   },
   {
@@ -115,7 +119,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-cursor-1",
     group: "agents",
     order: 30,
-    keywords: ["computer use", "desktop", "mouse", "keyboard", "docker", "wsl", "browser"],
     visible: mayChangeHost,
     component: ComputerSection,
   },
@@ -126,7 +129,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-user",
     group: "account",
     order: 10,
-    keywords: ["login", "usage", "quota"],
     scope: "node",
   },
   {
@@ -136,7 +138,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-network-3",
     group: "account",
     order: 20,
-    keywords: ["cluster", "node", "lab"],
     visible: () => useClusterStore().isCluster,
   },
   {
@@ -146,7 +147,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-update-now",
     group: "system",
     order: 10,
-    keywords: ["log", "update", "version", "about", "channel", "diagnostics"],
   },
   {
     id: "setup",
@@ -155,7 +155,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-education",
     group: "system",
     order: 5,
-    keywords: ["first run", "tutorial", "demo", "login", "ask", "approval", "permission"],
     component: SetupSection,
   },
   {
@@ -165,9 +164,7 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-folder",
     group: "system",
     order: 20,
-    keywords: ["config", "files", "paths", "yaml"],
     width: "wide",
-    visible: mayChangeHost,
   },
   {
     id: "audit",
@@ -176,7 +173,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-inspection",
     group: "system",
     order: 30,
-    keywords: ["audit", "security", "open", "permission", "approval", "login"],
     visible: mayChangeHost,
     badge: () => useAuditStore().fresh.length,
   },

@@ -6,8 +6,10 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError
 
 import pytest
 
+import kohakuterrarium.studio.persistence.session_index.store as store_mod
 from kohakuterrarium.session import run_state
 from kohakuterrarium.session.vault.handles import dispose, is_disposed
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, page_size
 from kohakuterrarium.studio.persistence.session_index.entry import (
     SCHEMA_VERSION,
     SessionIndexEntry,
@@ -212,11 +214,11 @@ class TestSchema:
         # constructors still need real KVault.
         calls = {"n": 0}
 
-        def _patched(path, *, table):
+        def _patched(path, *, table, **options):
             calls["n"] += 1
             if calls["n"] == 1 and table == "meta":
                 raise RuntimeError("meta probe exploded")
-            return original_kvault(path, table=table)
+            return original_kvault(path, table=table, **options)
 
         monkeypatch.setattr(store_mod, "KVault", _patched)
         # Must not raise + must rebuild (the rebuilt sidecar has the
@@ -461,6 +463,39 @@ class TestMutations:
         # Latest preview wins.
         assert idx.get("a.kohakutr")["preview"] == "v2"
 
+    def test_the_same_text_is_not_indexed_again(self, idx, monkeypatch):
+        idx.upsert(_entry(filename="a.kohakutr", preview="same"))
+        updates = []
+        original = idx._search.update
+
+        def update(*args, **kwargs):
+            updates.append(args)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(idx._search, "update", update)
+        idx.upsert(_entry(filename="a.kohakutr", preview="same", last_active="later"))
+        assert updates == []
+        assert idx.get("a.kohakutr")["last_active"] == "later"
+        idx.upsert(_entry(filename="a.kohakutr", preview="another"))
+        assert len(updates) == 1
+        assert idx.list(search="another").total == 1
+        assert idx.list(search="same").total == 0
+
+    def test_an_index_with_large_pages_keeps_its_rows(self, tmp_path, monkeypatch):
+        side = tmp_path / ".kt-index.kvault"
+        with monkeypatch.context() as earlier:
+            earlier.setattr(store_mod, "PAGE_SIZE", 32768)
+            index = SessionIndex(side)
+            index.upsert(_entry(filename="a.kohakutr", preview="kept words"))
+            index.close()
+        assert page_size(side) == 32768
+        index = SessionIndex(side)
+        try:
+            assert page_size(side) == PAGE_SIZE
+            assert index.list(search="kept").total == 1
+        finally:
+            index.close()
+
     def test_upsert_recovers_when_fts_row_missing(self, idx):
         # If the FTS row is gone (sidecar corruption / manual edit)
         # but the entries row still references its rowid, upsert
@@ -663,6 +698,33 @@ class TestList:
         assert page.total == 0
         assert page.rows == []
 
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            "設定",
+            "哪裡",
+            "Tainan 設定",
+            "march tainan",
+            "tain",
+            '"trip to"',
+            "C:/plans tai",
+            "tainan?!",
+        ],
+    )
+    def test_searched_by_part_of_a_sentence(self, idx, typed):
+        entry = _entry(
+            filename="a.kohakutr", preview="Plan the trip to Tainan in March"
+        )
+        entry.last_user, entry.pwd = "設定檔要放在哪裡？", "C:/plans"
+        idx.upsert(entry)
+        idx.upsert(_entry(filename="b.kohakutr", preview="定設 裡 mountain"))
+        assert [row["name"] for row in idx.list(search=typed).rows] == ["a"]
+
+    @pytest.mark.parametrize("typed", ["?!", '"', "tainan AND", "*", "( OR )"])
+    def test_searched_with_signs_only_does_not_fail(self, idx, typed):
+        idx.upsert(_entry(filename="a.kohakutr", preview="Plan"))
+        assert idx.list(search=typed).total == 0
+
     def test_searched_relevance_sort_preserves_bm25(self, idx):
         # Two sessions with the same query term — BM25 ranks them.
         idx.upsert(_entry(filename="big.kohakutr", preview="zebra zebra zebra"))
@@ -752,7 +814,7 @@ class TestHelpers:
 
     def test_strip_internal_removes_underscore_keys(self):
         out = _strip_internal({"a": 1, "_search_rowid": 7, "_fts_score": 0.5})
-        assert out == {"a": 1, "stop_reason": None}
+        assert out == {"a": 1, "stop_reason": None, "parts": []}
 
     def test_strip_internal_judges_stop_reason_against_this_boot(self, monkeypatch):
         monkeypatch.setattr(run_state, "BOOT_ID", "now")

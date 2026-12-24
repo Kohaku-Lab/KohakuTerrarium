@@ -66,9 +66,9 @@ export default {
     "connect.send": "KT 會先問有哪些模型，再送出一個簡短的請求。有回答才會儲存。",
     "connect.models": "選一個模型開始。之後每個工作階段都可以換別的。",
     "connect.problem": "還沒成功：文字說明了原因，第一個按鈕通常就能解決。目前什麼都沒有儲存。",
-    "connect.done": "模型有回答，已經接上了。請在下面繼續。",
+    "connect.done": "模型有回答，已經連接好了。請在下面繼續。",
     "connect.done.program":
-      "{program} 已經接上了。在工作階段裡，點輸入框下方的模型名稱就能換模型。",
+      "{program} 已經連接好了。在工作階段裡，點輸入框下方的模型名稱就能換模型。",
     "connect.codex.way": "這會使用你的 ChatGPT 訂閱，不需要金鑰。",
     "connect.codex.page":
       "打開頁面，登入 ChatGPT 並同意。如果這裡顯示代碼，就在那個頁面輸入。之後 KT 會自己繼續。",
@@ -105,8 +105,8 @@ export default {
     "connect.send": "KT 会先问有哪些模型，再发送一个简短的请求。有回答才会保存。",
     "connect.models": "选一个模型开始。之后每个会话都可以换别的。",
     "connect.problem": "还没成功：文字说明了原因，第一个按钮通常就能解决。目前什么都没有保存。",
-    "connect.done": "模型有回答，已经接上了。请在下面继续。",
-    "connect.done.program": "{program} 已经接上了。在会话里，点输入框下方的模型名称就能换模型。",
+    "connect.done": "模型有回答，已经连接好了。请在下面继续。",
+    "connect.done.program": "{program} 已经连接好了。在会话里，点输入框下方的模型名称就能换模型。",
     "connect.codex.way": "这会使用你的 ChatGPT 订阅，不需要密钥。",
     "connect.codex.page":
       "打开页面，登录 ChatGPT 并同意。如果这里显示代码，就在那个页面输入。之后 KT 会自己继续。",
@@ -182,7 +182,7 @@ export default {
     "connect.have.claude": "Claude 구독",
     "connect.have.agy": "Google Antigravity",
     "connect.have.openrouter": "OpenRouter, 또는 키 하나로 여러 모델을 쓰고 싶음",
-    "connect.have.own": "다른 제공업체 또는 내 서버",
+    "connect.have.own": "다른 제공자 또는 내 서버",
     "connect.key.optional": "서버에 키가 필요 없으면 비워 두세요.",
     "connect.key.where": "아직 키가 없나요? 여기에서 만들 수 있습니다:",
     "connect.install": "KT가 실행되는 컴퓨터에 {program} 프로그램을 설치합니다.",
@@ -212,13 +212,13 @@ export default {
     "connect.openrouter.page":
       "로그인해 키를 만들고 바로 복사하세요. 키는 이번 한 번만 표시됩니다. 대부분의 모델은 계정에 잔액이 있어야 합니다.",
     "connect.openrouter.key": "여기에 키를 붙여넣으세요. sk-or-로 시작합니다.",
-    "connect.own.way": "주소와 키를 주는 모든 제공업체와 Ollama 같은 내 서버에 사용합니다.",
+    "connect.own.way": "주소와 키를 주는 모든 제공자와 Ollama 같은 내 서버에 사용합니다.",
     "connect.own.address":
-      "제공업체 문서에서는 base URL 또는 endpoint라고 합니다. 대부분 /v1로 끝납니다.",
+      "제공자 문서에서는 base URL 또는 endpoint라고 합니다. 대부분 /v1로 끝납니다.",
     "connect.own.api":
-      "제공업체가 종류를 밝히지 않았다면 그대로 두세요. OpenAI용과 Anthropic용 주소가 다른 곳도 있습니다.",
+      "제공자가 종류를 밝히지 않았다면 그대로 두세요. OpenAI용과 Anthropic용 주소가 다른 곳도 있습니다.",
     "connect.own.key":
-      "제공업체 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
+      "제공자 페이지의 키를 붙여넣으세요. 내 서버라면 대개 필요 없으니 바로 ‘{send}’ 버튼을 누르세요.",
   },
   de: {
     "connect.show": "Schritt für Schritt zeigen",

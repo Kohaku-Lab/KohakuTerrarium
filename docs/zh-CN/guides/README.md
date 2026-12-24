@@ -16,7 +16,7 @@ tags:
 ## 入门
 
 - [快速开始指南](getting-started.md)：安装框架、安装 kt-biome、启动一个 agent。
-- [模型与密钥](models-and-keys.md)：连接提供者、存放密钥或登录、选择模型。
+- [模型与密钥](models-and-keys.md)：连接供应商、存放密钥或登录、选择模型。
 - [改东西前先询问](asking-before-changes.md)：生物在运行命令或改文件之前要不要先问你。
 - [应用的设置](settings.md)：主题、语言、通知、日志文件、文件夹，以及哪些东西对外开放。
 - [费用](cost.md)：一个会话花了多少，以及怎么少花一点。
@@ -30,16 +30,16 @@ tags:
 - [生态瓶指南](terrariums.md)：横向多代理协作，频道、输出接线、特权节点、热插拔、观察。
 - [组合代数](composition.md)：用 Python 的 `>>`、`&`、`|`、`*` 把 agent 与 async callable 串起来。
 - [程序化使用指南](programmatic-usage.md)：在你自己的 Python 代码里驱动 `Terrarium`、`Creature`、`Studio` 与底层 `Agent`。
-- [Programmatic Drive](programmatic-drive.md)：持久承诺运行时——启用它、创建/管理 Drive、提议完成、sidecar 持久化、resume。
+- [Programmatic Drive](programmatic-drive.md)：目标与其他长期工作背后的运行时，从 Python 使用：创建/管理 Drive、提议完成、sidecar 持久化、resume。
 - [Studio](studio.md)：目录、身份、会话、存储与编辑器的管理层。
-- [Goal](goal.md)：`/goal` 作为 Drive 之上的选用组合——注册项与插件开关、命令集、完成语义。
+- [Goal](goal.md)：`/goal`：生物会跨越许多轮持续进行、直到达成的事。
 - [Drive 身份恢复](drive-identity-recovery.md)：停止会话时 Drive 保留什么，以及超时后怎么再停止一次。
-- [Gem](gems.md)：照看你整个 KT、会自己醒来的生物。
+- [Gems](gems.md)：照看你整个 KT、会自己醒来的生物。
 
 ## 存续
 
 - [会话与恢复指南](sessions.md)：`.kohakutr` 文件如何工作、如何恢复生物、如何回放对话历史。
-- [历史搜索指南](history-search.md)：会话上的 FTS5 + vector 搜索、embedding 提供者、检索模式。
+- [历史搜索指南](history-search.md)：会话上的 FTS5 + vector 搜索、embedding 供应商、检索模式。
 
 ## 扩展
 
@@ -67,6 +67,7 @@ tags:
 - [systemd 部署](deployment-systemd.md)：通过 `kt service install` 安装为加固后的 systemd 服务。
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 终止的 nginx 与 Cloudflare Tunnel 配置。
 - [桌面应用](desktop-app.md)：已安装的应用与 `kt app`、终端命令、本地服务如何受保护、首次运行的放行。
+- [VS Code](vscode.md)：在代码旁边和生物一起工作，从编辑器安装与启动。
 - [应用更新](app-update.md)：桌面 app 通过托管 venv 自我更新（不必重下安装器）。
 - [前端布局](frontend-layout.md)：网页界面里一个会话的各个页面。
 - [同时看两个对话](multi-chat.md)：在第一个对话旁边打开第二个。

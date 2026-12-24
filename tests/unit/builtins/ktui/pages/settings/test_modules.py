@@ -2,7 +2,6 @@
 creature's plugins and tools, switched and set through the page's rows."""
 
 from kohakuterrarium.builtins.ktui.pages.settings.modules import (
-    LOADING,
     PLUGIN,
     TOOLS,
     _about,
@@ -40,7 +39,9 @@ async def test_unread_modules_are_read_once(tmp_path):
     engine, shell = await hosted(tmp_path)
     try:
         modules, entry = shell.page.modules, shell.entries["alice"]
-        assert modules.rows(entry, TOOLS) == modules.rows(entry, TOOLS) == [LOADING]
+        first = modules.rows(entry, TOOLS)
+        assert [r.label for r in first] == ["loading…"]
+        assert modules.rows(entry, TOOLS) == first
         assert len(shell.tasks) == 1
         await shell.settle()
         assert _row(modules, entry, "info").on is True

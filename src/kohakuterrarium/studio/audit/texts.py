@@ -36,6 +36,11 @@ TEXTS: dict[str, tuple[str, str]] = {
         "It is the website that was refused last since KohakuTerrarium started. If it is "
         "yours, allow it with a code under Use from outside.",
     ),
+    "settings.unread": (
+        "Settings with a value that KohakuTerrarium does not know",
+        "They count as not set. Behind each is what it takes: correct it where "
+        "KohakuTerrarium is started, or in config.toml, and start it again.",
+    ),
     "accounts.open_registration": (
         "Anyone who can open the page can make an account",
         "Registration is open. With an invitation link you decide who joins.",

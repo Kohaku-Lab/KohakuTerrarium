@@ -1,6 +1,7 @@
 """What a server can ask of the Gems of an account, on the node they live in."""
 
 import asyncio
+import base64
 from collections.abc import Callable
 from typing import Any
 
@@ -40,7 +41,8 @@ async def rows(host: GemHost) -> list[dict[str, Any]]:
 
 @hosts.op("options")
 async def options(host: GemHost) -> dict[str, Any]:
-    return view.options(everywhere=host.engine.limits is None)
+    git = await asyncio.to_thread(host.looks_after_git)
+    return view.options(everywhere=host.engine.limits is None, git=git)
 
 
 @hosts.op("create")
@@ -147,6 +149,17 @@ def _work_values(values: dict[str, Any], gem: LivingGem) -> dict[str, Any]:
 async def chat(gem: LivingGem) -> dict[str, Any]:
     apps = await asyncio.to_thread(chat_apps)
     return {"apps": apps, "links": gem.places.door.show()}
+
+
+@_gem_op("chat_symbols")
+async def chat_symbols(gem: LivingGem) -> list[dict[str, str]]:
+    return gem.places.door.symbols.show()
+
+
+@_gem_op("chat_symbol_picture")
+async def chat_symbol_picture(gem: LivingGem, *, key: str) -> dict[str, str]:
+    content, kind = await gem.places.door.symbols.picture(key)
+    return {"kind": kind, "content": base64.b64encode(content).decode("ascii")}
 
 
 @_gem_op("add_link")

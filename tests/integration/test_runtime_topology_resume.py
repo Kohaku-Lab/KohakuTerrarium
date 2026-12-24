@@ -49,6 +49,8 @@ from kohakuterrarium.terrarium.drive.requests import (
     DrivePatch,
     DriveQuery,
 )
+from kohakuterrarium.terrarium.drive.store.migration import drive_sidecar_family
+from kohakuterrarium.terrarium.drive.store.store import SqliteDriveRepository
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.graph.manifest import MANIFEST_KEY
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -334,6 +336,13 @@ class TestRuntimeTopologyResume:
 
         assert_ownership(engine1, gid)
 
+        def looks_in(engine):
+            return {one.creature_id: one.look for one in engine.list_creatures()}
+
+        # Each member has a picture of its own.
+        looks = looks_in(engine1)
+        assert all(looks.values()) and len(set(looks.values())) == len(looks)
+
         # Runtime mutation — the thing the user is asking about.
         await service.add_channel(gid, "manual_chat", "user-added at runtime")
         await service.connect("alice", "bob", channel="manual_chat")
@@ -393,6 +402,7 @@ class TestRuntimeTopologyResume:
         assert engine2._session_stores[sid].meta["pwd"] == str(tmp_path)
         assert engine2.get_creature(child_id).build_pwd == str(worker_pwd)
         assert_ownership(engine2, sid)
+        assert looks_in(engine2) == looks
 
         service2 = LocalTerrariumService(engine2)
         chans = await service2.list_channels(sid)
@@ -934,14 +944,16 @@ class TestRuntimeTopologyResume:
             )
             await engine.remove_creature(cid)
             # Explicit deletion still applies permanent-removal policy.
+            saved = SqliteDriveRepository(drive_sidecar_family(path)[0])
             for original in records:
-                assignment = await manager.get_assignment(original.drive_id)
+                assignment = await saved.get_assignment(original.drive_id)
                 if original.scope_type == "creature":
-                    current = await manager.get_drive(original.drive_id)
+                    current = await saved.get(original.drive_id)
                     assert current.status is DriveStatus.BLOCKED
                     assert assignment.assignment_state == "orphaned"
                 else:
                     assert assignment.assignment_state == "unassigned"
+            await saved.close()
         finally:
             await engine.shutdown()
 

@@ -8,42 +8,26 @@ from collections.abc import Iterable
 from typing import Any
 
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.session.store.events.tally import Did, TurnTally
 from kohakuterrarium.studio.persistence.viewer.agents import (
     viewer_agent_names as _agents_for_summary,
 )
+from kohakuterrarium.studio.persistence.viewer.costs import with_costs
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     COST_NOTES,
+    Usage,
     _as_float,
     _add_usage,
     _aggregate_rollup_contributions,
-    _creature_total_usage,
-    _event_failed,
-    _iter_rollup_contributions_from_events,
-    _merge_subagents,
-    _own_rollups_from_events,
     cost_notes,
-    derive_subagent_turns_from_events,
+    creature_total_usage,
     list_agent_namespaces,
     no_usage,
-    priced_events,
+    rollup_contributions,
     subagent_total_usage,
+    turn_rows,
     usage_totals,
 )
-
-
-def _subagent_failed(evt: dict) -> bool:
-    final_state = str(evt.get("final_state") or "").lower()
-    return bool(
-        evt.get("type") == "subagent_result"
-        and (
-            evt.get("success") is False
-            or evt.get("error")
-            or evt.get("interrupted")
-            or evt.get("cancelled")
-            or final_state in {"error", "interrupted", "cancelled"}
-        )
-    )
 
 
 def _aggregate_rollups(
@@ -94,57 +78,40 @@ def _aggregate_rollups(
     }
 
 
-def _scan_events_for_summary(events: list[dict]) -> dict[str, Any]:
-    """Count tool calls / errors / compactions and pick hot-turn refs."""
-    tool_calls = 0
-    errors: list[int] = []
-    compacts: list[int] = []
-    seen_error_turns: set[int] = set()
-    seen_compact_turns: set[int] = set()
-    for e in without_carried(events):
-        etype = e.get("type")
-        ti = e.get("turn_index")
-        if not isinstance(ti, int):
-            ti = e.get("spawned_in_turn")
-        if etype == "tool_call":
-            tool_calls += 1
-        elif _event_failed(e):
-            if isinstance(ti, int) and ti not in seen_error_turns:
-                seen_error_turns.add(ti)
-                errors.append(ti)
-        elif etype in ("compact_complete", "compact_replace"):
-            if isinstance(ti, int) and ti not in seen_compact_turns:
-                seen_compact_turns.add(ti)
-                compacts.append(ti)
+def _diagnostics(tally: TurnTally) -> dict[str, Any]:
+    """Tool calls, and the turns with a failure or a compaction."""
     return {
-        "tool_calls": tool_calls,
-        "error_turns": sorted(errors),
-        "compact_turns": sorted(compacts),
+        "tool_calls": tally.calls,
+        "error_turns": tally.turns_that(Did.ANY_FAILED),
+        "compact_turns": tally.turns_that(Did.ANY_COMPACTED),
     }
 
 
 def _namespace_summary_stats(
     store: SessionStore, name: str, kind: str, *, for_graph: bool
 ) -> tuple[list[Any], tuple[dict[str, Any], dict[str, Any]] | None, dict[str, Any]]:
-    """Return derived rollups, usage, and raw diagnostics for one namespace.
+    """Return turn rows, usage, and diagnostics for one namespace.
 
     The usage is that of the whole namespace, and of its sub-agents alone.
     """
-    raw = store.get_events(name)
-    diagnostics = _scan_events_for_summary(raw)
-    events = priced_events(raw)
-    stored = store.list_turn_rollups(name)
-    if for_graph:
-        rows: list[Any] = list(
-            _iter_rollup_contributions_from_events(name, kind, events, stored)
-        )
-        usage = (_creature_total_usage(events, stored), subagent_total_usage(events))
-    else:
-        own_rows = _own_rollups_from_events(name, events, stored)
-        sub_rows = derive_subagent_turns_from_events(events, name)
-        rows = _merge_subagents(own_rows, sub_rows, name)
-        usage = None
-    return rows, usage, diagnostics
+    used, stored = Usage.of(store, name), store.list_turn_rollups(name)
+    if not for_graph:
+        return turn_rows(name, used, stored), None, _diagnostics(used.tally)
+    rows: list[Any] = list(rollup_contributions(name, kind, used, stored))
+    usage = (
+        creature_total_usage(used.events, stored),
+        subagent_total_usage(used.events),
+    )
+    return rows, usage, _diagnostics(used.tally)
+
+
+def build_subagent_usage(store: SessionStore, session_name: str) -> dict[str, Any]:
+    """The part of the summary that says what the sub-agents used, without the log."""
+    used = no_usage()
+    for name, _kind in list_agent_namespaces(store):
+        events = with_costs(store.subagent_events(name))
+        _add_usage(used, subagent_total_usage(events))
+    return {"session_name": session_name, "totals": {"subagents": usage_totals(used)}}
 
 
 def build_summary_payload(
@@ -216,9 +183,7 @@ def build_summary_payload(
     for a in agents:
         namespace = str(a)
         if namespace not in diagnostics:
-            diagnostics[namespace] = _scan_events_for_summary(
-                store.get_events(namespace)
-            )
+            diagnostics[namespace] = _diagnostics(store.usage_events(namespace)[1])
         per_agent = diagnostics[namespace]
         event_totals["tool_calls"] += per_agent["tool_calls"]
         event_totals["error_turns"].extend(per_agent["error_turns"])

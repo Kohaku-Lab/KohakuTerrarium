@@ -33,14 +33,12 @@ def set_worker(worker: RunningHere | None) -> None:
 def state() -> dict[str, Any]:
     """Whether the worker starts at login; ``gone`` names a file its entry misses.
 
-    Not ``supported`` for a process that is no worker, and on Linux, where systemd
-    starts one.
+    Not ``supported`` for a process that is no worker, and on Linux where its user has
+    no systemd, as in a container or a unit of the whole system.
     """
-    start = LoginStart(_worker.home) if _worker else None
-    if start is None or start.entries is None:
+    if _worker is None:
         return {"supported": False, "on": False, "gone": ""}
-    on = start.is_on()
-    return {"supported": True, "on": on, "gone": start.missing() if on else ""}
+    return LoginStart(_worker.home).state()
 
 
 def switch(on: bool) -> dict[str, Any]:

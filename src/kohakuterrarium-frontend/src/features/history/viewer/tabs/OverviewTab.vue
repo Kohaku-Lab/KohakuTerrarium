@@ -11,13 +11,14 @@
           <Field :label="t('sessionViewer.overview.started')" :value="formatDate(summary.created_at)" />
           <Field :label="t('sessionViewer.overview.lastActive')" :value="formatDate(summary.last_active)" />
           <Field :label="t('sessionViewer.overview.status')">
-            <span :class="statusClass">{{ statusText }}</span>
+            <span :class="statusClass" data-test="overview-status">{{ statusText }}</span>
           </Field>
           <Field :label="t('sessionViewer.overview.format')" :value="`v${summary.format_version || 1}`" />
         </div>
         <div v-if="lineageDescription" class="text-[12px] text-warm-600 dark:text-warm-400">
           <span class="text-warm-400 mr-1">{{ t("sessionViewer.overview.lineage") }}:</span> {{ lineageDescription }}
         </div>
+        <MergedSessions class="lg:hidden" />
       </div>
 
       <!-- Counts -->
@@ -81,7 +82,7 @@
       <div v-if="(summary.error_turns || []).length || (summary.compact_turns || []).length" class="card p-4 flex flex-col gap-2 text-[12px]">
         <div class="text-[11px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.overview.errors") }} / {{ t("sessionViewer.overview.compacts") }}</div>
         <div v-if="(summary.error_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
-          <span class="text-coral text-[11px] mr-1">{{ t("sessionViewer.overview.errors") }}:</span>
+          <span class="text-coral-shadow dark:text-coral-light text-[11px] mr-1">{{ t("sessionViewer.overview.errors") }}:</span>
           <button v-for="ti in summary.error_turns" :key="`err-${ti}`" class="px-1.5 py-0.5 rounded bg-coral/10 text-coral-shadow dark:text-coral-light hover:bg-coral/20 font-mono text-[11px]" @click="openTurn({ turn_index: ti })">#{{ ti }}</button>
         </div>
         <div v-if="(summary.compact_turns || []).length" class="flex flex-wrap gap-1.5 items-center">
@@ -97,6 +98,7 @@
 import { computed, h } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import SessionIdentityCard from "@/features/history/viewer/tabs/SessionIdentityCard.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { sessionAPI } from "@/platform/api/api"
@@ -104,6 +106,7 @@ import { costIn, hasCost } from "@/platform/cost/cost"
 import CostAmount from "@/platform/cost/CostAmount.vue"
 import { dateText } from "@/platform/time/dateText"
 import { useI18n } from "@/platform/i18n/i18n"
+import { downloadUrl } from "@/platform/links/imageLightbox"
 
 const { t } = useI18n()
 const detail = useSessionDetailStore()
@@ -127,15 +130,17 @@ const lineageDescription = computed(() => {
 
 const STATUSES = ["running", "paused", "completed", "crashed", "error"]
 const statusText = computed(() => {
+  if (detail.standing) return t(`lab.history.status.${detail.standing}`)
   const status = summary.value.status
   return STATUSES.includes(status) ? t(`sessionViewer.status.${status}`) : status || "—"
 })
 
 const statusClass = computed(() => {
-  const s = (summary.value.status || "").toLowerCase()
-  if (s === "running") return "text-aquamarine"
+  const s = detail.standing || (summary.value.status || "").toLowerCase()
+  if (s === "running") return "text-aquamarine-shadow dark:text-aquamarine-light"
   if (s === "paused") return "text-warm-500"
-  if (s === "crashed" || s === "error") return "text-coral"
+  if (s === "shutdown") return "text-amber-shadow dark:text-amber-light"
+  if (s === "crashed" || s === "error") return "text-coral-shadow dark:text-coral-light"
   return "text-warm-500"
 })
 
@@ -165,11 +170,7 @@ function openTurn(ht) {
 
 function onExport(format) {
   if (!detail.name) return
-  // Navigate to the streaming endpoint — the backend stamps a
-  // ``Content-Disposition: attachment`` header so the browser hands
-  // off to the standard download dialog.
-  const url = sessionAPI.exportUrl(detail.name, format)
-  window.location.assign(url)
+  downloadUrl(sessionAPI.exportUrl(detail.name, format), `${detail.name}.${format}`)
 }
 
 // Inline tiny presentational components.
@@ -179,7 +180,7 @@ const Field = (props, { slots }) => {
 Field.props = ["label", "value"]
 
 const Stat = (props) => {
-  const toneClass = props.tone === "error" ? (Number(props.value) > 0 ? "text-coral" : "text-warm-500") : "text-warm-700 dark:text-warm-300"
+  const toneClass = props.tone === "error" ? (Number(props.value) > 0 ? "text-coral-shadow dark:text-coral-light" : "text-warm-500") : "text-warm-700 dark:text-warm-300"
   return h("div", { class: "flex flex-col gap-0.5" }, [h("span", { class: "text-[10px] uppercase tracking-wider text-warm-400" }, props.label), h("span", { class: `font-medium ${toneClass}` }, String(props.value ?? "—"))])
 }
 Stat.props = ["label", "value", "tone"]

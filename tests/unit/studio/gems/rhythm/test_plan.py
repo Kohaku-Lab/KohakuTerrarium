@@ -1,7 +1,7 @@
 """``studio/gems/rhythm/plan.py``: there is always a next time."""
 
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
@@ -180,7 +180,10 @@ def test_rest_moves_every_cause_to_its_end():
     one = gem({"chosen_at": now + HOUR, "used_until": now, "last_wake": now})
     one.state.rest_until = next_morning(one.settings, now)
     assert one.state.rest_until == DAY + 33 * HOUR
-    assert hour_of(one, now) == 33
+    late = now + 6 * HOUR
+    for wakes in (one, gem({"rest_until": one.state.rest_until, "last_wake": late})):
+        cause = next_wake(wakes, [], late)
+        assert cause.at == DAY + 33 * HOUR and cause.reason.startswith("morning")
 
 
 def test_due_takes_what_follows_closely_and_not_the_floor():
@@ -189,8 +192,25 @@ def test_due_takes_what_follows_closely_and_not_the_floor():
     found = due(gem(), items, DAY + 9 * HOUR)
     assert [c.item for c in found] == ["", "g1"]
     assert found[0].reason.startswith("morning")
-    late = due(gem(), items, DAY + timedelta(days=3).total_seconds())
-    assert {c.reason.split(":")[0] for c in late} == {"morning", "evening", "g1 is due"}
+
+
+@pytest.mark.parametrize(
+    ("last", "now", "slots", "why"),
+    [
+        (15, 33.5, [], {"morning"}),  # a rest or a computer that was off overnight
+        (8, 22, [], {"evening"}),
+        (8, 4 * 24, [], {"evening"}),
+        (8, 4 * 24 + 10, [], {"morning"}),
+        (8, 14, ["09:00", "13:00", "21:00"], {"time to look around"}),
+        (6 * 24 + 15, 7 * 24 + 9.5, [], {"morning", "end of the week"}),
+    ],
+)
+def test_of_the_times_it_missed_only_the_last_is_its_reason(last, now, slots, why):
+    times = dict.fromkeys(("last_wake", "last_end", "used_until"), DAY + last * HOUR)
+    wake = {"kind": "once", "at": DAY + (last + 1) * HOUR}
+    item = WorkItem("g1", "mail", wake=wake, woken_until=DAY)
+    found = due(gem(times, slots=slots), [item], DAY + now * HOUR)
+    assert {c.reason.split(":")[0] for c in found} == {*why, "g1 is due"}
 
 
 def test_a_clock_that_was_wrong_does_not_stop_the_life():

@@ -1,15 +1,22 @@
 """A computer as a node: alone, with workers at its door, and stopped."""
 
 import asyncio
+import sqlite3
 from contextlib import asynccontextmanager
 
 import pytest
 
+from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.client import BlockedError
 from kohakuterrarium.laboratory._internal.door import Door
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
+from kohakuterrarium.laboratory.delivery.shelf import HOST_SHELF
 from kohakuterrarium.laboratory.node.host import HostNode
+from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.terrarium import Terrarium
+from kohakuterrarium.terrarium.multi_node.deleted_channels import DeletedChannel
+from kohakuterrarium.terrarium.multi_node.removed_creatures import RemovedCreature
+from kohakuterrarium.terrarium.tools.send import GroupSendTool, SendChannelTool
 from tests.helpers.lab_sockets import join
 from tests.helpers.waiting import wait_until
 
@@ -30,6 +37,28 @@ async def test_alone_it_leaves_no_trace_of_a_laboratory(tmp_path):
         assert await node.service.list_creatures() == ()
         assert asyncio.all_tasks() == tasks
         assert not (tmp_path / "sessions" / "mirror").exists()
+        assert not (tmp_path / "sessions" / HOST_SHELF).exists()
+
+        # Nor once its creatures run, talk on a channel and look for one that is not.
+        await node.begin()
+        for name in ("a", "b"):
+            await node.engine.add_creature(AgentConfig(name=name), creature_id=name)
+        await node.engine.connect("a", "b", channel="talk")
+        a = node.engine.get_creature("a")
+        context = ToolContext(
+            agent_name="a",
+            creature_id="a",
+            session=None,
+            working_dir=None,
+            environment=a.agent.environment,
+        )
+        said = {"channel": "talk", "message": "hello"}
+        assert (await SendChannelTool()._execute(said, context=context)).error is None
+        for to, fails in (("b", False), ("nobody", True)):
+            args = {"to": to, "message": "hello"}
+            sent = await GroupSendTool()._execute(args, context=context)
+            assert bool(sent.error) is fails, sent
+        assert not (tmp_path / "sessions" / HOST_SHELF).exists()
     finally:
         await node.stop()
 
@@ -101,7 +130,10 @@ async def test_a_blocked_machine_stays_out_until_it_is_unblocked(tmp_path):
 
     @asynccontextmanager
     async def started():
-        """The laboratory of a host started anew, and a door to join it at."""
+        """The laboratory of a host started anew, and a door to join it at.
+
+        As in the server, it is opened by the first that joins.
+        """
         node = _node(tmp_path)
 
         async def host_of(_token):
@@ -110,7 +142,7 @@ async def test_a_blocked_machine_stays_out_until_it_is_unblocked(tmp_path):
         door = Door(WebSocketTransport(), host_of)
         await door.open("127.0.0.1", 0)
         try:
-            yield await node.open(), door
+            yield node.laboratory, door
         finally:
             await door.close()
             await node.stop()
@@ -154,6 +186,54 @@ async def test_a_blocked_machine_stays_out_until_it_is_unblocked(tmp_path):
     async with started() as (host, door):
         assert host.blocked_clients() == {"silent"}
         assert await can_join(door, "a", "bad")
+
+    # What is said while nobody has joined yet lasts too.
+    async with started() as (host, door):
+        host.unblock_client("silent")
+        await host.block_client("early")
+    async with started() as (host, door):
+        assert host.blocked_clients() == {"early"}
+        assert await can_join(door, "silent")
+        assert not await can_join(door, "early")
+
+
+async def test_another_kt_on_the_folder_goes_on_with_the_notes_of_this_one(tmp_path):
+    """Read by one that started before they were made, once its first worker comes."""
+    this, other = _node(tmp_path), _node(tmp_path)
+
+    def add(node, name):
+        nobody = frozenset()
+        gone = RemovedCreature(name, nobody, name, "w", "", name)
+        node.record.removed_creatures.add(gone)
+        node.record.deleted_channels.add(DeletedChannel(name, "talk", nobody, nobody))
+        node.record.heirs.add([name], None, [name])
+        node.laboratory.blocked.add(name)
+
+    def known(node):
+        record = node.record
+        return (
+            sorted(one.creature_id for one in record.removed_creatures.everything()),
+            sorted(one.graph_id for one in record.deleted_channels.everything()),
+            len(record.heirs),
+            node.laboratory.blocked_clients(),
+        )
+
+    def on_disk():
+        with sqlite3.connect(tmp_path / HOST_SHELF) as db:
+            return db.execute("SELECT * FROM waiting ORDER BY number").fetchall()
+
+    try:
+        add(other, "before")
+        add(this, "later")
+        await this.stop()
+        rows = on_disk()
+        await other.open()
+        both = ["before", "later"]
+        assert known(other) == (both, both, 2, set(both))
+        assert on_disk() == rows
+    finally:
+        await this.stop()
+        await other.stop()
 
 
 async def test_a_worker_is_greeted_until_it_leaves(tmp_path):

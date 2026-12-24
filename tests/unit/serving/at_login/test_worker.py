@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from kohakuterrarium.cli._config_layers import _ENV_MAP
 from kohakuterrarium.launcher.paths import site_packages_dir, version_dir
 from kohakuterrarium.launcher.tree_ops import write_active_pointer
 from kohakuterrarium.serving.at_login import keeper, worker
+from kohakuterrarium.serving.at_login.server import ServerStart
 from kohakuterrarium.serving.at_login.worker import (
     LoginStart,
     installed,
@@ -39,7 +41,7 @@ def test_each_folder_has_its_own_entry(system, tmp_path):
     two.on(SETTINGS, {})
     assert {start.name for start in installed()} == {one.name, two.name}
     program, script = system.read(one.name)
-    assert Path(program).stem.startswith("python")
+    assert Path(program).is_file()
     assert Path(script) == one.home / "at-login" / "keeper.py"
     assert LoginStart(tmp_path / "two" / ".." / "工作 區").is_on()
 
@@ -48,6 +50,57 @@ def test_each_folder_has_its_own_entry(system, tmp_path):
     assert system.names() == [two.name]
     assert not (one.files / keeper.ORDER).exists()
     assert one.settings() == SETTINGS
+
+
+NAMES = {LoginStart: "KohakuTerrarium worker.exe", ServerStart: "KohakuTerrarium.exe"}
+
+
+@pytest.mark.parametrize("kind", NAMES)
+def test_the_startup_apps_of_windows_name_what_starts(
+    system, tmp_path, monkeypatch, kind
+):
+    python, plain, named = (
+        tmp_path / name for name in ("python.exe", "pythonw.exe", NAMES[kind])
+    )
+    monkeypatch.setenv("KT_PYTHON", str(python))
+    start = kind(tmp_path / "w")
+    for made in (python, plain, named):
+        made.touch()
+        start.on((), {}) if kind is ServerStart else start.on(SETTINGS, {})
+        assert system.read(start.name)[0] == str(made)
+
+
+@pytest.mark.parametrize("kind", NAMES)
+def test_an_install_in_a_venv_gets_the_name_at_the_next_write(
+    system, tmp_path, monkeypatch, kind
+):
+    venv = tmp_path / "venv"
+    (venv / "Scripts").mkdir(parents=True)
+    for name in ("python.exe", "pythonw.exe"):
+        (venv / "Scripts" / name).write_text(name, encoding="utf-8")
+    base = tmp_path / "python 3"
+    base.mkdir()
+    (venv / "pyvenv.cfg").write_text(f"home = {base}\nx = 1\n", encoding="utf-8")
+    monkeypatch.setenv("KT_PYTHON", str(venv / "Scripts" / "python.exe"))
+    start = kind(tmp_path / "w")
+    switch_on = partial(start.on, () if kind is ServerStart else SETTINGS, {})
+    switch_on()
+    named = start.files / NAMES[kind]
+    keeper_script = system.read(start.name)[1]
+    system.write(start.name, [str(venv / "Scripts" / "pythonw.exe"), keeper_script])
+    assert start.is_on() and start.missing() == ""
+
+    switch_on()
+    assert system.read(start.name) == [str(named), keeper_script]
+    assert named.read_text(encoding="utf-8") == "pythonw.exe"
+    assert start.missing() == ""
+    # The entry lies outside of the install, which it still belongs to.
+    assert [one.name for one in installed_from([venv], kind)] == [start.name]
+    base.rmdir()
+    assert start.missing() == str(base)
+    base.mkdir()
+    shutil.rmtree(venv)
+    assert start.missing() == str(venv / "Scripts" / "python.exe")
 
 
 def test_the_token_is_in_the_settings_file_alone(system, tmp_path, login_registry):

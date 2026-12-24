@@ -1,6 +1,7 @@
 """Act on an agent while a worker thread prepares a change to its history."""
 
 import asyncio
+import functools
 import threading
 
 from kohakuterrarium.core.agent.history import messages
@@ -20,7 +21,8 @@ class Preparation:
         self._meanwhile = meanwhile
         self._loop = asyncio.get_running_loop()
         self._loop_thread = threading.get_ident()
-        monkeypatch.setattr(messages, step, self._run)
+        run = functools.wraps(self._prepare)(functools.partial(self._run))
+        monkeypatch.setattr(messages, step, run)
 
     def _run(self, *args, **kwargs):
         if threading.get_ident() == self._loop_thread:

@@ -3,13 +3,16 @@
 One small KVault file, ``<config_dir>/runtime/live.kvault``, separate from
 the session files. A row is keyed by the session file's resolved path:
 
-    {path, session_id, session_dir, server, added_at, boot_id, claimed_by, failed}
+    {path, session_id, session_dir, server, added_at, boot_id, claimed_by, failed,
+     coming, starting}
 
 ``session_dir`` is the hosting engine's session directory, which tells boot
 which engine (shared or per user) restores it, and ``server`` which server
-hosts it when several share one config dir. Rows are added when a session
-goes live and removed only by a user stop / end / delete, so a server
-shutdown or crash leaves them for the next boot.
+hosts it when several share one config dir; ``coming`` is the boot that brings
+it back at this moment and ``starting`` is set until its start is over (see
+``live.starting``). Rows are added when a session goes live and removed only
+by a user stop / end / delete, so a server shutdown or crash leaves them for the
+next boot.
 """
 
 import threading
@@ -20,7 +23,9 @@ from typing import Any
 from kohakuvault import KVault
 
 from kohakuterrarium.session.vault.io import read_prefix
+from kohakuterrarium.session.vault.pages import PAGE_SIZE, shrink_pages
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.file.hold import FileHold
 from kohakuterrarium.utils.file.look import file_key
 from kohakuterrarium.utils.logging import get_logger
 
@@ -42,8 +47,11 @@ class LiveSessions:
     def __init__(self, file: Path) -> None:
         file.parent.mkdir(parents=True, exist_ok=True)
         self.file = file
-        self._kv = KVault(str(file), table=_TABLE)
+        shrink_pages(file)
+        self._hold = FileHold(file)
+        self._kv = KVault(str(file), table=_TABLE, page_size=PAGE_SIZE)
         self._kv.enable_auto_pack()
+        self._hold.take()
 
     def add(
         self,
@@ -53,6 +61,7 @@ class LiveSessions:
         session_dir: str,
         boot_id: str,
         server: str | None = None,
+        starting: dict | None = None,
     ) -> dict:
         key = path_key(path)
         row = {
@@ -64,6 +73,8 @@ class LiveSessions:
             "boot_id": boot_id,
             "claimed_by": None,
             "failed": None,
+            "coming": None,
+            "starting": starting,
         }
         with _lock:
             prev = self._kv.get(key)
@@ -71,6 +82,9 @@ class LiveSessions:
                 # A restore re-tracks its row: keep who restored it.
                 row["added_at"] = prev.get("added_at", row["added_at"])
                 row["claimed_by"] = prev.get("claimed_by")
+                row["coming"] = prev.get("coming")
+                if prev.get("boot_id") == boot_id:
+                    row["starting"] = starting or prev.get("starting")
             self._kv[key] = row
         return row
 
@@ -88,6 +102,15 @@ class LiveSessions:
             self._kv[key] = row
         return row
 
+    def move(self, path: str | Path, to: Path) -> None:
+        """The file of a session was moved; the node of its new folder has it now."""
+        with _lock:
+            row = self._kv.get(path_key(path))
+            if isinstance(row, dict):
+                row = {**row, "path": str(to), "session_dir": str(to.parent)}
+                self._kv[path_key(to)] = row
+                self._kv.delete(path_key(path))
+
     def remove(self, path: str | Path) -> bool:
         key = path_key(path)
         with _lock:
@@ -103,7 +126,9 @@ class LiveSessions:
 
     def close(self) -> None:
         try:
+            self._hold.release()
             self._kv.close()
+            self._hold.close()
         except Exception:  # noqa: BLE001 - closing is best effort
             logger.debug("live registry close failed", exc_info=True)
 

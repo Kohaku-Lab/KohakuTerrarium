@@ -38,6 +38,7 @@ import {
 import { registerOverlaySettings } from "@/ext/overlay/overlaySettings"
 import { startWorkContextTracking } from "@/ext/host/workContext"
 import { contributionKey, extState, findPackage, runtime } from "@/ext/host/state"
+import { inEditor } from "@/platform/desktop/vscode/editor"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
@@ -65,6 +66,14 @@ const defaultDeps = {
   now: () => Date.now() / 1000,
 }
 const deps = { ...defaultDeps }
+
+/**
+ * The kinds of a package that VS Code shows, each as a line that leads to the browser:
+ * an extension of its stores runs no code that comes from the user's KT.
+ */
+const LINE_KINDS = new Set(["tab", "panel", "settings"])
+const elsewhere = (record) => inEditor() && !record.builtin
+
 const _pending = new Map()
 // package -> { value, expiresAt } for the current host
 const _tokens = new Map()
@@ -395,7 +404,10 @@ export async function reloadUiExtensions() {
     if (generation !== _reloadGeneration) return
   }
   for (const record of extState.packages) {
-    if (record.status === "idle") registerPackageContributions(record)
+    if (record.status !== "idle") continue
+    if (elsewhere(record))
+      record.contributes = record.contributes.filter(({ kind }) => LINE_KINDS.has(kind))
+    registerPackageContributions(record)
   }
   if (!error) applyStartupFallbacks(hostKey)
   extState.loading = false

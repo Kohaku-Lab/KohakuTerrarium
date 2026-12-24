@@ -13,6 +13,7 @@ from kohakuterrarium.laboratory.node.apart.order import (
     FRESH,
     NodeOrder,
 )
+from kohakuterrarium.testing.clock import FakeClock
 from tests.helpers.waiting import wait_until
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.timeout(30)]
@@ -44,18 +45,24 @@ class _World:
         self.started: list[NodeOrder] = []
         self.current = None
         self.at_work: set[str] = set()
-        self.fails = False
+        self.fails = self.no_order = False
         # Set while a process takes as long to end as a test wants.
         self.slow: asyncio.Event | None = None
         self.log: list[str] = []
+        self.clock = FakeClock(1_000_000)
         monkeypatch.setattr(keeper_mod, "NodeProcess", self._start)
         self.keeper = NodeKeeper(
-            self.laboratory, self._order, at_work=lambda _boot: set(self.at_work)
+            self.laboratory,
+            self._order,
+            at_work=lambda _boot: set(self.at_work),
+            clock=self.clock,
         )
         self.seen = []
         self.keeper.on_change.append(lambda status: self.seen.append(status.state))
 
-    def _order(self, why, left_out):
+    async def _order(self, why, left_out):
+        if self.no_order:
+            raise RuntimeError("no place to connect to")
         return NodeOrder("folder", why=why, left_out=left_out)
 
     def _start(self, order):
@@ -77,6 +84,9 @@ class _World:
             await wait_until(lambda: len(self.started) > n)
             await asyncio.wait_for(self.keeper.ready(), 5)
             await wait_until(lambda: self.keeper.status.state == "ready")
+
+    async def pass_time(self, seconds):
+        await self.clock.advance(seconds, lambda: asyncio.sleep(0.02))
 
 
 class _Process:
@@ -121,6 +131,55 @@ async def test_a_process_that_ends_starts_again_until_it_ends_too_often(monkeypa
     assert len(world.started) == 4 and world.started[-1].why == AFTER_CRASH
     assert keeper.status.crashes == 0
     await keeper.stop()
+
+
+async def test_a_stopped_process_is_tried_again_later_and_later(monkeypatch):
+    world = _World(monkeypatch)
+    keeper = world.keeper
+
+    async def tried_after(seconds):
+        """It waits exactly so long, and brings no turn that was cut off."""
+        assert keeper.status.state == "stopped"
+        assert keeper.status.next_try == world.clock.now() + seconds
+        n = len(world.started)
+        await world.pass_time(seconds - 1)
+        assert len(world.started) == n
+        await world.pass_time(1)
+        await asyncio.wait_for(keeper.ready(), 5)
+        await wait_until(lambda: keeper.status.state == "ready")
+        assert len(world.started) == n + 1 and keeper.status.next_try is None
+        assert world.started[-1].why == AFTER_CRASH
+
+    keeper.start()
+    await asyncio.wait_for(keeper.ready(), 5)
+    for _ in range(3):
+        await world.crash()
+    await tried_after(600)
+    for _ in range(2):
+        await world.pass_time(599)
+        await world.crash()
+        await tried_after(3600)
+    # One that lived for ten minutes has its three chances again.
+    await world.pass_time(600)
+    await world.crash()
+    await world.crash()
+    assert keeper.status.state == "ready"
+    await world.crash()
+    # So has one that somebody starts before its time.
+    assert keeper.status.next_try == world.clock.now() + 600
+    keeper.start()
+    await asyncio.wait_for(keeper.ready(), 5)
+    await wait_until(lambda: keeper.status.state == "ready")
+    assert keeper.status.next_try is None and world.clock.waiters == 0
+    await world.crash()
+    assert keeper.status.state == "ready"
+    for _ in range(2):
+        await world.crash()
+    assert keeper.status.state == "stopped"
+    n = len(world.started)
+    await keeper.stop()
+    await world.pass_time(7200)
+    assert len(world.started) == n
 
 
 async def test_the_session_at_work_each_time_is_left_out_and_the_rest_go_on(
@@ -283,15 +342,17 @@ async def test_a_silent_process_is_busy_and_not_gone(monkeypatch):
     await world.keeper.stop()
 
 
-async def test_a_process_that_cannot_be_started_holds_nobody_up(monkeypatch):
+@pytest.mark.parametrize("trouble", ["fails", "no_order"])
+async def test_a_process_that_cannot_be_started_holds_nobody_up(monkeypatch, trouble):
     world = _World(monkeypatch)
-    world.fails = True
+    setattr(world, trouble, True)
     world.keeper.start()
     with pytest.raises(NodeStoppedError):
         await asyncio.wait_for(world.keeper.ready(), 5)
-    world.fails = False
-    world.keeper.start()
+    setattr(world, trouble, False)
+    await world.pass_time(600)
     await asyncio.wait_for(world.keeper.ready(), 5)
+    assert world.started[0].why == FRESH
     await world.keeper.stop()
 
 

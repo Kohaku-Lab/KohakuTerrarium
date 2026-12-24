@@ -304,6 +304,20 @@ class TestFetchMarketplace:
         entries = asyncio.run(marketplace.fetch_marketplace(force=True))
         assert [e.name for e in entries] == ["kt-biome", "kt-template"]
 
+    def test_a_source_that_does_not_answer_is_named_until_it_does(self):
+        marketplace.add_source("https://b.test/r.yaml", alias="club")
+        answers = {marketplace.DEFAULT_SOURCE_URL: _yaml_response(_sample_yaml())}
+        _FakeAsyncClient.responses = dict(answers)
+        entries = asyncio.run(marketplace.fetch_marketplace())
+        assert [e.name for e in entries] == ["kt-biome", "kt-template"]
+        [(source, why)] = marketplace.unanswered_sources()
+        assert source.alias == "club" and "404" in why
+
+        answers["https://b.test/r.yaml"] = _yaml_response(_sample_yaml())
+        _FakeAsyncClient.responses = answers
+        asyncio.run(marketplace.fetch_marketplace())
+        assert marketplace.unanswered_sources() == []
+
     def test_cold_failure_raises(self):
         import httpx
 

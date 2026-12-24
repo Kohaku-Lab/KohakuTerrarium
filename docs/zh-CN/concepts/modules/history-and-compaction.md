@@ -56,10 +56,10 @@ Agent 框架里，这等于「控制器卡住，等待 50k token 被浓缩成 2k
 - `events`：append-only 事件日志
 - `state`：记忆的笔记、计数器、每个 Agent 的状态
 - `channels`：消息历史
-- `conversation`：供快速 resume 使用的最新快照
+- `messages`：供快速 resume 使用的最新快照，切成共用的段
 - `sub-agents`：子代理的对话快照
 - `jobs`：工具 / 子代理执行纪录
-- `fts`：事件的全文索引
+- `history_blocks`：事件的全文索引，由第一次搜寻建立
 - （向量索引，可选，只有建立 embeddings 时才有）
 
 ### 压缩契约
@@ -71,7 +71,9 @@ Agent 框架里，这等于「控制器卡住，等待 50k token 被浓缩成 2k
 （由谁摘要；没有写时用设置里的压缩模型，再没有就用生物自己的模型）。
 
 每回合结束时，如果 `prompt_tokens >= threshold * max_tokens`，
-compact manager 就会启动一个背景 task。
+compact manager 就会启动一个背景 task。`at_most` 是一个 token 数，可以让它
+比窗口的这个比例更早开始。如果压缩后剩下的仍超过 `at_most` 的三分之二，
+要等上下文再长一半才会有下一次。
 
 每次请求之前，compact manager 还会检查上下文是否放得进 `max_tokens`。
 编辑、重跑、切换分支、resume 或换用窗口更小的模型之后，重建的历史可能比
@@ -79,11 +81,15 @@ compact manager 就会启动一个背景 task。
 提示词、固定内容和最新的用户消息本身就超过窗口，请求会原样发出，由
 provider 的溢出恢复处理。`enabled: false` 也会关闭这项检查。
 
+每次派出的压缩都有一个结束事件，还没开始就取消的也有。`compact_complete` 表示内存里已经
+换上摘要；存档在它之后，可能还没写完。取消、重试与轮次编号见
+[取消与结束事件](../impl-notes/non-blocking-compaction.md)。
+
 ### 生物的记忆
 
 摘要会漏掉细节，所以必须一字不差的东西由生物自己写下来：`memory` 工具保存有名字的短笔记，每次压缩之后笔记原文跟在摘要后面。大约 2,000 token 以内的笔记整份回来，新的在前；太长的一条只回开头，其余列出名字与第一行，用 `read` 取得全文。每条会标明是几个回合前写的、几个回合前改的，也会告诉生物：摘要或消息里有更晚的改变时，以更晚的为准。快要压缩时，会把笔记给生物看一次，请它补上缺的、改掉过时的。
 
-同一份笔记你可以在网页的“记忆”面板、`ktui` 的 Work 页或用 `/memory` 查看、修改、删除。你改了什么，生物在下一次请求时会知道；它要改的笔记若已经被别人改过，会先看到新内容，再接受它的修改。
+同一份笔记你可以在网页的“记忆”面板、`ktui` 的工作页或用 `/memory` 查看、修改、删除。你改了什么，生物在下一次请求时会知道；它要改的笔记若已经被别人改过，会先看到新内容，再接受它的修改。
 
 每次修改都是记录里的一个事件，带着回合与分支：回到较早的分支，笔记也回到当时的样子。配置写 `memory: false` 就不带这个工具。
 
@@ -110,12 +116,14 @@ provider 的溢出恢复处理。`enabled: false` 也会关闭这项检查。
 - `session/search/index.py`：FTS5 查询与向量搜寻。
 - `session/search/embedding.py`：model2vec / sentence-transformer / API
   provider 的 embeddings。
+- `core/memory/`：记忆的笔记、它们怎么回来，以及有改动时怎么告诉模型；`core/slips/` 与
+  `core/conversation/slips.py` 放置只有模型读得到的文字。
 - `core/compact/manager.py`：使用 atomic-splice 技巧的 `CompactManager`。
   见 [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)。
 
 Embedding provider（`kt embedding`）：
 
-- **model2vec**（预设，不需要 torch；预设组合包含 `@tiny`、
+- **model2vec**（默认，不需要 torch；预设包含 `@tiny`、
   `@best`、`@multilingual-best` 等）
 - **sentence-transformer**（需要 torch）
 - **api**（外部 embedding 端点，例如 jina-v5-nano）

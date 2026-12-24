@@ -659,3 +659,10 @@ def known_model(model_id: str) -> VendorModel | None:
     if _cache.index is None:
         _read_disk()
     return lookup(_cached_or_empty(), model_id)
+
+
+def sees_pictures(model_id: str | None) -> bool:
+    """Whether a model takes pictures; one KohakuTerrarium does not know does."""
+    facts = known_model(model_id) if model_id else None
+    kinds = facts.input_modalities if facts is not None else ()
+    return not kinds or "image" in kinds

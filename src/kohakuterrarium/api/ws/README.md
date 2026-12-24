@@ -14,6 +14,7 @@ the [HTTP API reference](../../../../docs/en/reference/http.md#websocket-endpoin
 | `search_build.py`  | `/ws/sessions/{session_name}/search/build`                  | Builds the search index of a saved session and reports progress                                               |
 | `runtime_graph.py` | `/ws/runtime/graph`                                         | A snapshot of all running graphs, then their changes                                                          |
 | `changes.py`       | `/ws/changes`                                               | Says which of the lists a page shows changed; the page then asks the normal route. Carries no content         |
+| `page.py`          | `/ws/page`                                                  | An open page: its managers see where the user is and point at controls (`studio/manage/point/pages.py`)       |
 | `files.py`         | `/ws/files/{agent_id}`                                      | File changes in the creature's working directory                                                              |
 | `logs.py`          | `/ws/logs`                                                  | The log of this server process                                                                                |
 | `daemon_logs.py`   | `/ws/daemon/logs`                                           | The log of the background server, as `kt serve logs --follow`                                                 |
@@ -32,6 +33,9 @@ over to `studio/attach/` or to the service.
 - Frames are JSON objects with a `type`; `daemon_logs.py` sends plain
   `{"line"}` objects.
 - A turn goes on when its client disconnects.
+- `changes.py` reads its lists on a beat, and before it when `SessionNews`
+  (`studio/node/sessions/news.py`) tells that sessions or turns changed. A list that
+  shows where a turn stands says so with `turns` in `KINDS`; it needs no poll of its own.
 
 ## See also
 

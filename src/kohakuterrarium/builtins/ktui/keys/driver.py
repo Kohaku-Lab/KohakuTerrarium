@@ -18,7 +18,7 @@ from kohakuterrarium.builtins.ktui.keys.table import (
     grouped,
     page_bindings,
 )
-from kohakuterrarium.studio.setup.texts import system_language
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -33,7 +33,6 @@ class Keys:
     def __init__(self, shell: "KtuiShell"):
         self.shell = shell
         self.arm = Arm()
-        self._lang = system_language()
         self.line: Node | None = None
         # what a second press would do, in place of the line
         self.warning: Node | None = None
@@ -56,6 +55,7 @@ class Keys:
         chrome, entry = shell.chrome, shell.focused
         on_channel = chrome.channel is not None
         working = not on_channel and shell.is_busy(entry)
+        command = None if on_channel else shell.last_command(entry)
         return KeyState(
             fullscreen=shell.mode == "fullscreen",
             page=chrome.page,
@@ -69,8 +69,9 @@ class Keys:
             draft=shell.composing.has_draft,
             editing=shell.messages.editing is not None,
             working=entry.view.name if working else "",
+            command=command.title if command else "",
             chats=len(chrome.conversations()),
-            waiting=shell.interactions.count,
+            waiting=shell.interactions.answerable,
             queued=entry.view.cancellable,
             active=len(shell.board.segments()) if shell.mode == "inline" else 0,
             can=chrome.pages.can(),
@@ -81,8 +82,8 @@ class Keys:
             return
         state = self.state()
         self._bind_passing(state)
-        warning = self.arm.text(time.monotonic(), self._lang)
-        shown = (*key_line(state, self.width(), self._lang), warning)
+        warning = self.arm.text(time.monotonic())
+        shown = (*key_line(state, self.width()), warning)
         if shown == self._shown:
             return
         left, right, _ = self._shown = shown
@@ -124,12 +125,20 @@ class Keys:
         shell = self.shell
         groups = grouped(shell.mode == "fullscreen")
         items = [
-            {"label": k.show, "detail": k.does, "value": k.does, "group": group}
+            {
+                "label": say(k.show),
+                "detail": say(k.does),
+                "value": k.does,
+                "group": say(group),
+            }
             for group, keys in groups
             for k in keys
         ]
-        rows = max(6, shell.size[1] // 2 - 2)
-        chosen = await shell.panel(Picker(items=items, title="Keys", max_visible=rows))
+        # two rows stay free for the text of the chosen key, which may need them
+        rows = max(6, shell.size[1] // 2 - 4)
+        chosen = await shell.panel(
+            Picker(items=items, title=say("Keys"), max_visible=rows)
+        )
         for key in (k for _, keys in groups for k in keys):
             if key.does == chosen and len(key.binds) == 1:
                 shell.act(key.binds[0][1])
@@ -165,7 +174,10 @@ class Keys:
             case "clear":
                 shell.composing.clear()
             case "stop":
-                shell.focused.agent.interrupt()
+                if command := shell.last_command(shell.focused):
+                    command.stop()
+                else:
+                    shell.focused.agent.interrupt()
             case "leave":
                 shell.exit()
             case "rest" if shell.mode == "inline":

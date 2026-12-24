@@ -16,9 +16,14 @@ from kohakuterrarium.builtins.ktui.tool_bodies import (
 )
 from kohakuterrarium.builtins.ktui.transcript import Transcript
 from kohakuterrarium.builtins.ktui.view_state import Message
+from kohakuterrarium.builtins.ktui.words import say
 
 # How long a line that waits for the end of a reply is shown as a passing notice.
 TOLD_SECONDS = 12.0
+
+
+# What a creature is told or does, after which a question of before is not open any more.
+SAID = {"user_message", "status_on", "text", "tool_start", "subagent_start", "inbound"}
 
 
 class NoticeCells:
@@ -31,10 +36,31 @@ class NoticeCells:
     _assistant: Node | None
     _compacting: Node | None
     _progress: dict[str, Node]
+    # the line about a question that waits for its answer
+    _question: Node | None
 
     def _notice(self, text: str, tone: str = "muted", icon: str | None = None) -> None:
         self._assistant_end()
         self._seal(Cell(role="system", icon=icon, children=[Text(text, tone=tone)]))
+
+    def _open_question(self, text: str) -> None:
+        """A line that stands only until something is said."""
+        self._assistant_end()
+        said = Text(text, tone="attention")
+        self._question = self.doc.add(Cell(role="system", children=[said]))
+
+    def _question_passed(self, method: str, args: tuple, inline: bool) -> None:
+        """Before ``method`` is drawn: takes the line away, or leaves it to scrollback."""
+        if self._question is None:
+            return
+        command = method == "user_message" and args[0].startswith(("/", "!"))
+        if method in SAID and not command:
+            self.doc.discard(self._question)
+        elif inline:
+            self._question.seal()
+        else:
+            return
+        self._question = None
 
     def tell(self, text: str) -> None:
         """A line that stays in the chat: after a running reply, and until then as a
@@ -65,19 +91,29 @@ class NoticeCells:
         self._assistant_end()
         self._seal(Cell(role="error", children=[Text(text)]))
 
-    def _older(self, turns: int, index: int | None = None) -> None:
+    def mark_older(self, turns: int, index: int | None = None) -> None:
         """The mark where a long history starts (``index``: its place in the document): its
-        keys load the turns before it."""
+        keys load turns before it. Without their number while not all of them are read.
+        """
         spec = Cell(
             role="system",
             icon="↑",
-            title=f"{turns} older turns not shown",
-            detail="/older (or a click, or ctrl+↑ then l) loads them · /export saves all",
-            actions=[{"key": "l", "label": "load older", "value": "msg:older"}],
+            title=(
+                say("older turns not shown")
+                if self.goes_back
+                else say("{turns} older turns not shown", turns=turns)
+            ),
+            detail=say(
+                "/older (or a click, or ctrl+↑ then l) loads more · /export saves all"
+            ),
+            actions=[{"key": "l", "label": say("load older"), "value": "msg:older"}],
         )
         node = self.doc.add_mark(spec, turns, index)
         node.seal()
         self.messages[node.id] = Message("older", "", None, node)
+
+    def _older(self, turns: int) -> None:
+        self.mark_older(turns)
 
     def _artifact(self, kind: str, url: str, name: str) -> None:
         if all(a[1] != url for a in self.artifacts):
@@ -100,7 +136,10 @@ class NoticeCells:
 
     def _compact_start(self, round_num: int) -> None:
         if self._compacting is None:
-            label = f"compacting context · round {round_num} · you can keep chatting"
+            label = say(
+                "compacting context · round {round_num} · you can keep chatting",
+                round_num=round_num,
+            )
             self._compacting = self.app.live.add(Status(label=label, tone="attention"))
 
     def _compact_end(
@@ -109,12 +148,17 @@ class NoticeCells:
         if self._compacting is not None:
             self._compacting.remove()
             self._compacting = None
-        done = " · ".join(filter(None, (f"context compacted · round {round_num}", by)))
+        done = " · ".join(
+            filter(
+                None,
+                (say("context compacted · round {round_num}", round_num=round_num), by),
+            )
+        )
         if summary and not skipped:
             self._markdown_notice(done, summary, collapsed=True, late=True)
             return
         said = Text(
-            f"compaction skipped: {skipped}" if skipped else done,
+            say("compaction skipped: {skipped}", skipped=skipped) if skipped else done,
             tone="muted" if skipped else "accent",
         )
         self._seal_late(Cell(role="system", icon=None, children=[said]))

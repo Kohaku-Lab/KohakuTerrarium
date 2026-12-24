@@ -19,7 +19,12 @@ from kohakuterrarium.api.auth.db import (
     ensure_migrated,
     _reset_migration_state_for_tests,
 )
-from kohakuterrarium.api.auth.users import create_user, get_user_by_username
+from kohakuterrarium.api.auth.sessions import create_session, delete_user_sessions
+from kohakuterrarium.api.auth.users import (
+    create_user,
+    get_user_by_username,
+    verify_user_password,
+)
 from kohakuterrarium.cli.admin.admin import admin_cli
 from kohakuterrarium.cli.parser.admin import add_admin_subparser
 
@@ -231,6 +236,34 @@ class TestUsersAdd:
             assert get_user_by_username(conn, "alice") is None
 
 
+class TestUsersResetPassword:
+    def test_the_account_stays_and_only_the_new_password_opens_it(
+        self, cli_env, monkeypatch, capsys
+    ):
+        with connection() as conn:
+            alice = create_user(conn, "alice", "old", bcrypt_rounds=_TEST_ROUNDS)
+            create_session(conn, alice.id, expire_hours=1)
+        parser = argparse.ArgumentParser()
+        add_admin_subparser(parser.add_subparsers())
+        typed = iter(["one", "two", "new", "new"])
+        monkeypatch.setattr("getpass.getpass", lambda _prompt="": next(typed))
+
+        def reset(name: str) -> int:
+            return admin_cli(
+                parser.parse_args(["admin", "users", "reset-password", name])
+            )
+
+        assert reset("nobody") == 1 and reset("alice") == 1
+        with connection() as conn:
+            assert verify_user_password(conn, "alice", "old")
+        assert reset("alice") == 0
+        assert "1 active session" in capsys.readouterr().out
+        with connection() as conn:
+            assert verify_user_password(conn, "alice", "old") is None
+            assert verify_user_password(conn, "alice", "new").id == alice.id
+            assert delete_user_sessions(conn, alice.id) == 0
+
+
 class TestUsersList:
     def test_empty(self, cli_env, capsys):
         rc = admin_cli(_ns(admin_command="users", users_command="list"))
@@ -383,8 +416,14 @@ class TestMigrate:
         cfg = Path(cli_env)
         # Seed shared state.
         (cfg / "ui_prefs.json").write_text('{"theme": "dark"}', encoding="utf-8")
+        (cfg / "projects.json").write_text("[]", encoding="utf-8")
         (cfg / "sessions").mkdir()
         (cfg / "sessions" / "alpha.kohakutr").write_bytes(b"hello-session")
+        # A converted session has its new file, its Drives and its pictures too.
+        with_it = ["alpha.kohakutr-v4", "alpha.kohakutr-v4.drives"]
+        for name in (*with_it, "alpha.kohakutr.lock", "note.txt"):
+            (cfg / "sessions" / name).write_bytes(b"x")
+        (cfg / "sessions" / "alpha.kohakutr.artifacts").mkdir()
 
         with connection() as conn:
             user = create_user(conn, "alice", "x", bcrypt_rounds=_TEST_ROUNDS)
@@ -399,12 +438,19 @@ class TestMigrate:
         )
         assert rc == 0
         assert not (cfg / "ui_prefs.json").exists()
+        assert not (cfg / "projects.json").exists()
+        assert (cfg / "users" / str(user.id) / "projects.json").is_file()
         assert not (cfg / "sessions" / "alpha.kohakutr").exists()
         dst_prefs = cfg / "users" / str(user.id) / "ui_prefs.json"
         dst_session = cfg / "users" / str(user.id) / "sessions" / "alpha.kohakutr"
         assert dst_prefs.is_file()
         assert dst_session.is_file()
         assert dst_session.read_bytes() == b"hello-session"
+        assert {path.name for path in dst_session.parent.iterdir()} == {
+            "alpha.kohakutr",
+            "alpha.kohakutr.artifacts",
+            *with_it,
+        }
 
     def test_dry_run_does_not_move(self, cli_env, capsys):
         cfg = Path(cli_env)

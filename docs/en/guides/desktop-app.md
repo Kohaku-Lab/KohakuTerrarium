@@ -53,7 +53,7 @@ rare; most releases only change the runtime.
 
 ## Terminal command
 
-The installed app can put `kt`, `kt-cli` and `kt-tui` on your PATH. It is off by
+The installed app can put `kt`, `kt-ui` and the other commands on your PATH. It is off by
 default; see [Terminal commands](terminal-commands.md#installed-as-the-desktop-app).
 The first-run card offers the same switch, so a fresh install can enable the
 commands without hunting for the settings page.
@@ -75,7 +75,7 @@ diagnostics...**.
 
 **Settings → Desktop → Keep running in the tray** (off by default) makes closing the
 window hide it instead of quitting, so agents keep working. Quit from the tray menu.
-While a [Gem](gems.md) lives in the app, the window is hidden even with this off.
+While a [Gems](gems.md) lives in the app, the window is hidden even with this off.
 **Start in the tray** (with start at login on) opens no window when the system starts
 the app at login. **Keep the computer awake** stops sleep while agents work (never,
 while agents work, or only on mains power). Settings are stored in
@@ -89,7 +89,7 @@ offers the most useful switches.
 memory, uptime and restarts, and restarts it or opens its log. If it crashes the app
 restarts it (up to three times in two minutes, keeping your windows); after that a
 banner offers **Restart backend** and **Open logs**. The same actions are in the tray
-and the command palette.
+and in the search (Ctrl+K).
 
 **Runtime** names the active release and the one shipped with the app. **Repair
 runtime** stops the backend, reinstalls the shipped release and starts it again; it is
@@ -112,10 +112,11 @@ to the key file and your environment variables instead of failing.
 
 Right-click a session tab and choose **Move to new window**, drag the tab out of the
 window, right-click a session in the left rail and choose **Open in new window**, or run
-**Session: pop out into its own window** from the command palette (Ctrl+K). The session
+**Session: pop out into its own window** from the search (Ctrl+K). The session
 opens alone in a second window, handy for a second monitor; each session gets one
 window, and doing it again raises it. The window shows the same live session as the
-tab it came from and has a **Return to main window** button. Session windows that are
+tab it came from. Close it, or drag it onto the tabs of the main window, and the session
+is a tab there again. Session windows that are
 open when you quit come back at the next start (**Reopen session windows**, on by
 default).
 
@@ -140,20 +141,19 @@ tool previews. It is available only with the app's local backend selected; remot
 hosts, ordinary browser windows, and images that are not session artifacts keep
 the browser's normal drag behavior. Clicking a preview does not start a file drag.
 A pending path lookup is discarded if you release the pointer, leave the window,
-or start another gesture. The handler cancels the browser drag itself, so its
-`dragend` is not used as the physical-release signal.
+or start another gesture.
 
 ## Application menu (macOS)
 
 On macOS the menu bar has the standard application, File, Edit, View, Window and Help
 menus. Edit carries cut, copy, paste and select all (the page needs them for the keyboard
-shortcuts to work), and the app-specific items — Settings (⌘,), New Session (⌘N), Command
-Palette (⌘K) and Pop Out Session — do what their names say. Windows has no menu bar; the
-command palette covers the same actions.
+shortcuts to work), and the app-specific items — Settings (⌘,), New Session (⌘N), Search
+(⌘K) and Pop Out Session — do what their names say. Windows has no menu bar; the search
+(Ctrl+K) finds the same actions.
 
 ## Opening files and folders
 
-The installers register `.kohakutr` session files with the app. Opening one (double-click,
+The installers register `.kohakutr` and `.kohakutr-v4` session files with the app. Opening one (double-click,
 or `KohakuTerrarium <file>`) copies it into your saved sessions under a free name and
 shows its history; if the app is already running, that window handles it. Passing a
 folder (`KohakuTerrarium <folder>`) opens the new-session dialog with that folder as the
@@ -185,15 +185,14 @@ again in the intended message box.
 
 **Settings → Desktop → Summon shortcut** registers a system-wide key combination (off
 until you set one). Pressing it from any app raises the window, even when it is hidden
-in the tray, and puts the cursor in the message box (or opens the command palette when
+in the tray, and puts the cursor in the message box (or opens the search when
 no chat is showing). The shortcut needs at least one modifier key. If another app
 already owns the combination, the setting says so and keeps the previous one.
 
 ## Dropping files
 
 Drag files from your desktop onto a chat and their full paths are added to the message
-box, one backtick-quoted path per line, ready for the agent to read. In the v2 composer,
-the paths replace the current selection or are inserted at the caret; without a valid
+box, one backtick-quoted path per line, ready for the agent to read. The paths replace the current selection or are inserted at the caret; without a valid
 selection they are appended on a new line. Focus returns to the composer after insertion.
 The chat highlights while the files are over it; split views drop into whichever chat
 is under the pointer. This inserts paths, not uploaded attachments. Browser drops keep
@@ -210,31 +209,36 @@ ignored.
 
 On Windows 11 the title bar and window border take the page's colours.
 
-## `kt app` and a Gem
+## `kt app` and a Gems
 
-`kt app` has no tray icon. While a [Gem](gems.md) lives in it, closing the window
+`kt app` has no tray icon. While a [Gems](gems.md) lives in it, closing the window
 leaves KT running without one, and the closing question says so. The next `kt app`
 opens a window on the same KT, with the sessions as they are. After an update of KT it
 ends the old one first and starts the new one.
 
-Such a KT ends when its last Gem is gone and no session is working any more. To end it
-yourself, use **Quit KT** in the settings of the Gem or in **Settings → Desktop**, or
+Such a KT ends when its last Gems is gone and no session is working any more. To end it
+yourself, use **Quit KT** in the settings of your Gems or in **Settings → Desktop**, or
 run `kt app --quit`. Your other sessions keep working after the window closes too, and
 a device paired with this KT reaches it as long as it runs. After a restart of the
-computer, open KT once and the Gem wakes again.
+computer, open KT once and your Gems wakes again.
 
 ## How the local server is protected
 
 The window talks to a server on `127.0.0.1`. Each launch generates a one-time
 token that only the app knows; the server exchanges it for a cookie that the
 window alone holds, and refuses every request without it, including requests from
-web pages in your browser and from other programs. Requests whose `Host` or
-`Origin` is not the local address are refused too. `kt serve` and `kt web` are
-unchanged.
+web pages in your browser. Requests whose `Host` or `Origin` is not the local
+address are refused too. `kt serve` and `kt web` are unchanged.
 
-A KT that `kt app` left running without a window lets nobody new in. When you open a
-window again it makes a new one-time token for it, in a file of the KT folder that
-only your account may read; the token is removed from there at once and works once.
+Another program of yours, such as the [VS Code extension](vscode.md), gets in with a key
+file in the KT folder that only your account may read. It signs a request for this one
+server, which works once and within half a minute, and gets a pass that ends with the
+server. A [host token or accounts](authentication.md) are asked for as before.
+
+A KT that `kt app` left running without a window lets no window in with what it had
+before. When you open a window again it makes a new one-time token for it, in a file of
+the KT folder that only your account may read; the token is removed from there at once
+and works once.
 
 ## First run on an unsigned build
 

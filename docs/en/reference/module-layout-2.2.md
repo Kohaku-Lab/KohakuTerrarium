@@ -10,8 +10,8 @@ tags:
 
 Release 2.2 reorganised `src/kohakuterrarium/` so no directory holds a long
 run of files that share a prefix. There are no compatibility shims: update
-imports when you move a package to 2.2. A package that requires 2.2 says so
-with `framework: ">=2.2.0,<3.0.0"` in `kohaku.yaml` and
+imports when you move a package to 2.2. A package that requires 2.2 and runs
+on 3.0 too says so with `framework: ">=2.2.0,<4.0.0"` in `kohaku.yaml` and
 `kohakuterrarium>=2.2.0` in its dependencies.
 
 ## The rule

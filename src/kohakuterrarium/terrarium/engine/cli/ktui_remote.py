@@ -7,20 +7,22 @@ the session keeps running in the server.
 """
 
 import asyncio
-import os
 import sys
 
 from kohakuterrarium.builtins.ktui.config import KtuiConfig
 from kohakuterrarium.builtins.ktui.launcher import pick_running
 from kohakuterrarium.builtins.ktui.remote import RemoteError, RemoteSession
+from kohakuterrarium.builtins.ktui.remote_proxies import RemoteCreature
 from kohakuterrarium.builtins.ktui.servers import running_sessions, server_url
-from kohakuterrarium.builtins.ktui.shell import KtuiShell
+from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.llm.scripted_server import require_scripted_server
+from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
-    RENDERER_ENV,
     ktui_unavailable,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.switches import RENDERER
 
 logger = get_logger(__name__)
 
@@ -38,12 +40,10 @@ async def attach_ktui(
     following: tuple[str, str | None, str] | None = (session_id, creature, "")
     jumped = False
     while following:
-        code, session_id, following = await _attach_once(
-            url, *following, renderer, jumped
-        )
+        code, left, following = await _attach_once(url, *following, renderer, jumped)
         jumped = True
     if code == 0:
-        print(f"\n{attach_note(url, session_id)}")
+        print(f"\n{left}")
     return code
 
 
@@ -55,10 +55,11 @@ async def _attach_once(
     renderer: str | None,
     jumped: bool,
 ) -> tuple[int, str, tuple[str, str, str] | None]:
-    """One session: the exit code, what it is called at the end, and where to go on
+    """One session: the exit code, what is said on leaving it, and where to go on
     (session, creature, draft). ``jumped``: from another session, shown before."""
     config = KtuiConfig.load()
-    renderer = renderer or os.environ.get(RENDERER_ENV)
+    config.speak()
+    renderer = renderer or RENDERER.read()
     if renderer:
         config.renderer = renderer
         config.normalized()
@@ -67,29 +68,41 @@ async def _attach_once(
         await session.open()
     except RemoteError as exc:
         await session.close()
-        print(f"cannot attach to {session_id} at {url}: {exc}", file=sys.stderr)
-        return 1, session_id, None
+        said = say(
+            "cannot attach to {session_id} at {url}: {why}",
+            session_id=session_id,
+            url=url,
+            why=exc,
+        )
+        print(said, file=sys.stderr)
+        return 1, "", None
     creatures = list(session.creatures.values())
     focus = next((c for c in creatures if creature in (c.name, c.creature_id)), None)
     if focus is None:
         if creature:
             names = ", ".join(c.name for c in creatures)
-            print(
-                f"no creature {creature!r} in {session_id} ({names})", file=sys.stderr
+            said = say(
+                "no creature {name} in {session_id} ({names})",
+                name=repr(creature),
+                session_id=session_id,
+                names=names,
             )
+            print(said, file=sys.stderr)
             await session.close()
-            return 1, session_id, None
-        focus = creatures[0]
+            return 1, "", None
+        # a server that does not mark the one to begin with is asked by the same rule
+        lead = root_id(as_member(c) for c in creatures)
+        focus = next(
+            (c for c in creatures if c.is_root),
+            next((c for c in creatures if c.creature_id == lead), creatures[0]),
+        )
 
     shell = KtuiShell(session.engine, focus.creature_id, config)
     shell.draft = draft
     shell.follows_another = jumped
     for c in [focus, *(c for c in creatures if c is not focus)]:
         shell.attach(c)
-    session.on_state = lambda level, text: shell.app.notify(text, level)
-
-    session.on_refused = shell.give_back
-    session.on_connect = lambda: draw(session, shell)
+    show_in(shell, session)
     shell.chrome.capture()
     link = asyncio.get_running_loop().create_task(session.run())
     try:
@@ -100,7 +113,16 @@ async def _attach_once(
         await session.close()
     if shell.next_attach and shell.mode != "fullscreen":
         print()
-    return 0, session.session_id, shell.next_attach
+    left = shell.stopped or attach_note(url, session.session_id)
+    return 0, left, shell.next_attach
+
+
+def show_in(shell: KtuiShell, session: RemoteSession) -> None:
+    """What the server says of the session is drawn in ``shell``."""
+    session.on_state = lambda level, text: shell.app.notify(text, level)
+    session.on_refused = shell.give_back
+    session.on_connect = lambda: draw(session, shell)
+    session.on_join = lambda creature: draw_newcomer(session, shell, creature)
 
 
 async def draw(session: RemoteSession, shell: KtuiShell) -> None:
@@ -108,25 +130,46 @@ async def draw(session: RemoteSession, shell: KtuiShell) -> None:
     await shell.mounted.wait()
     again = False
     for entry in list(shell.entries.values()):
-        anew = await entry.output.on_rejoin(await session.history(entry.creature))
-        if entry.agent.processing and not entry.view.processing:
-            await entry.output.on_processing_start()
-        elif entry.view.processing and not entry.agent.processing:
-            await entry.output.on_processing_end()
+        anew = await _draw_one(session, entry)
         again |= anew and entry is shell.focused
+    for tab in list(shell.chrome.channels.values()):
+        await tab.read()
     if again:
         shell.splits.tell_again()
     shell.refresh()
+
+
+async def draw_newcomer(
+    session: RemoteSession, shell: KtuiShell, creature: RemoteCreature
+) -> None:
+    """The conversation of a creature that joined the session while the link is up."""
+    await shell.mounted.wait()
+    shell.sync_creatures()
+    if (entry := shell.entries.get(creature.creature_id)) is not None:
+        await _draw_one(session, entry)
+        shell.refresh()
+
+
+async def _draw_one(session: RemoteSession, entry: Entry) -> bool:
+    """Whether the whole transcript was drawn anew."""
+    anew = await entry.output.on_rejoin(await session.history(entry.creature))
+    if entry.agent.processing and not entry.view.processing:
+        await entry.output.on_processing_start()
+    elif entry.view.processing and not entry.agent.processing:
+        await entry.output.on_processing_end()
+    return anew
 
 
 def attach_note(url: str, session_id: str) -> str:
     """What is said on leaving a session in a server: the command that attaches again."""
     # the server a bare ``kt attach`` finds needs no --url
     where = "" if server_url() == url else f" --url {url}"
-    return (
-        f"Detached; {session_id} keeps running at {url}. Back to it:\n"
-        f"  kt attach {session_id}{where}"
+    said = say(
+        "Detached; {session_id} keeps running at {url}. Back to it:",
+        session_id=session_id,
+        url=url,
     )
+    return f"{said}\n  kt attach {session_id}{where}"
 
 
 async def _choose(url: str, session_id: str | None) -> str | None:
@@ -134,10 +177,10 @@ async def _choose(url: str, session_id: str | None) -> str | None:
         return session_id
     sessions = await running_sessions(url)
     if not sessions:
-        print(
-            f"no running sessions at {url} (start one with `kt serve start`)",
-            file=sys.stderr,
+        said = say(
+            "no running sessions at {url} (start one with `kt serve start`)", url=url
         )
+        print(said, file=sys.stderr)
         return None
     if len(sessions) == 1:
         return str(sessions[0]["session_id"])

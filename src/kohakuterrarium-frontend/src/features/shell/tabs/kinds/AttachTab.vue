@@ -7,14 +7,15 @@
     <ConfirmStopDialog v-if="confirmStop" :instance="instance" @close="confirmStop = false" @stopped="onStopped" />
   </div>
   <div v-else class="h-full flex flex-col">
-    <TouchHeader v-if="isCompact" :root="alone" :title="tab.config_name || ''" @back="back" />
-    <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="tab.config_name || ''" />
+    <TouchHeader v-if="isCompact" :root="alone" :title="title" @back="back" />
+    <MachineNotice v-if="machine && !machine.silent" class="flex-1 min-h-0" :machine="machine" :session-id="target" :session-name="sessionName" :title="title" />
     <div v-else class="flex-1 flex flex-col items-center justify-center text-secondary text-sm gap-2">
       <span :class="waits ? 'i-carbon-circle-dash animate-spin' : 'i-carbon-warning-alt'" class="text-2xl text-warm-400" />
-      <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : "touch.session.gone") }}</div>
-      <template v-if="waits || removed" />
+      <div>{{ t(waits ? "touch.session.loading" : removed ? "machine.removed" : unsaved ? "touch.session.unsaved" : "touch.session.gone") }}</div>
+      <div v-if="textWaits" class="max-w-90 px-4 text-center" data-test="attach-text-waits">{{ textWaits }}</div>
+      <template v-if="waits || removed || unsaved" />
       <button v-else-if="savedRow" class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-resume" @click="resumeSaved">{{ t("common.resume") }}</button>
-      <button v-else class="kt-tap-around text-sm text-iolite hover:underline" @click="loadInstance">{{ t("common.retry") }}</button>
+      <button v-else class="kt-tap-around text-sm text-iolite hover:underline" data-test="attach-retry" @click="retry">{{ t("common.retry") }}</button>
     </div>
   </div>
 </template>
@@ -28,17 +29,21 @@ import { followed, isDemo } from "@/features/setup/state"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import { loadSessionShell } from "@/features/shell/touch/lazyParts"
 import ConfirmStopDialog from "@/features/shell/tabs/kinds/ConfirmStopDialog.vue"
+import { followJoined } from "@/features/shell/tabs/kinds/followJoined"
 import { useArtifactDetector } from "@/features/canvas/store/useArtifactDetector"
 import { useDensity } from "@/platform/device/useDensity"
 import { provideScope } from "@/platform/scope/useScope"
 import { useTouchBack } from "@/features/shell/touch/navigation/useTouchBack"
 import { provideCodePin } from "@/features/chat/markdown/codePin"
 import { useCanvasStore } from "@/features/canvas/store/canvas"
+import { textsChanged, textTitles } from "@/features/canvas/waiting/waitingTexts"
 import { useChatStore } from "@/features/chat/store/chat"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { useInstancesStore } from "@/features/shell/store/instances"
+import { useSessionTitle } from "@/features/shell/store/useSessionTitle"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
+import { sessionAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { lazyView } from "@/platform/pageVersion/lazyView"
 import { createChangePoller, sessionKind } from "@/platform/ws/serverChanges/poller"
@@ -72,6 +77,7 @@ const chat = useChatStore(target.value)
 const tabsStore = useTabsStore()
 const { isCompact } = useDensity()
 const { back, alone } = useTouchBack()
+const { name: title } = useSessionTitle({ target: () => target.value, given: () => [props.tab.config_name] })
 const { t } = useI18n()
 
 const isActiveAttachTab = computed(() => Object.values(tabsStore.tabGroups).some((group) => group.activeId === props.tab.id))
@@ -91,6 +97,8 @@ const loading = ref(true)
 /** It is being loaded, or the tutorial has stopped it to bring it back. */
 const waits = computed(() => loading.value || Boolean(followed.value?.returning && followed.value.id === target.value))
 const gone = ref(false)
+/** Whether nothing is saved of it any more; null until the server was asked. */
+const unsaved = ref(null)
 const confirmStop = ref(false)
 let refreshTimer = null
 let disposed = false
@@ -113,6 +121,12 @@ const { machine, removed, sessionName, savedRow } = useSessionMachine(
   () => loadedInstance.value,
   () => gone.value,
 )
+
+/** What the user wrote in its pearls and this device holds until it runs again. */
+const textWaits = computed(() => {
+  const titles = textsChanged.value >= 0 && savedRow.value && !waits.value ? textTitles(target.value) : ""
+  return titles && t("pearl.waitsTitled", { titles })
+})
 
 const instance = computed(() => {
   const id = target.value
@@ -142,14 +156,13 @@ async function loadInstance() {
       if (cluster.isCluster) await cluster.refreshAway()
       // What was shown stays readable while the session's machine is away.
       if (!machine.value) loadedInstance.value = null
+      else if (!machine.value.silent && !loadedInstance.value) await showAsKnownLast(id)
+      if (!machine.value && unsaved.value === null) unsaved.value = await isUnsaved()
       return
     }
+    unsaved.value = null
     if (loaded.id !== id && !_matchesInstance(loaded, id)) {
-      // A merge ended it: the tab shows the session it is part of now, at its creature.
-      const [only, ...others] = loadedInstance.value?.creatures || []
-      const { config_name, type } = loaded
-      const meta = { config_name, type, initialTab: only && !others.length ? only.name : null }
-      tabsStore.followSession(id, loaded.id, meta)
+      followJoined(props.tab, loadedInstance.value, loaded)
       return
     }
     loadedInstance.value = loaded
@@ -177,6 +190,29 @@ async function loadInstance() {
   }
 }
 
+/** Show a session opened while its machine is away: what this server has of it can be read. */
+async function showAsKnownLast(id) {
+  const known = await instances.peekAway(id)
+  if (disposed || !known || !gone.value || !machine.value) return
+  loadedInstance.value = known
+  chat.initForInstance(known, { initialTab: props.tab.initialTab || null })
+}
+
+async function isUnsaved() {
+  try {
+    await sessionAPI.describeDeletion(sessionName.value)
+    return false
+  } catch (err) {
+    // Another failure tells nothing.
+    return err?.response?.status === 404 ? true : null
+  }
+}
+
+function retry() {
+  unsaved.value = null
+  return loadInstance()
+}
+
 /** Start the stopped session again where it ran last. */
 async function resumeSaved() {
   loading.value = true
@@ -190,7 +226,11 @@ async function resumeSaved() {
   }
 }
 
-watch(target, () => loadInstance())
+watch(target, () => retry())
+// A session that is deleted leaves the list of open ones.
+watch(savedRow, (now, before) => {
+  if (gone.value && before && !now) void retry()
+})
 // The machine is back, or another one has taken the session.
 watch(
   () => Boolean(machine.value),

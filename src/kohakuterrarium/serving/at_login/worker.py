@@ -8,7 +8,7 @@ import signal
 import subprocess
 import sys
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -25,9 +25,14 @@ from kohakuterrarium.utils.interpreter import (
     is_briefcase_runtime,
     python_command,
 )
+from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.process_identity import Match, match
 
+logger = get_logger(__name__)
+
 SETTINGS = "client.yaml"
+# The interpreter of Windows without a window.
+WINDOWLESS = "pythonw.exe"
 # What names a worker and its host in an environment: its folder decides instead.
 SETTING_NAMES = (
     "KT_CLIENT_NAME",
@@ -43,11 +48,17 @@ SETTING_NAMES = (
 class LoginStart:
     """Switches the start at login on and off for the worker of ``home``."""
 
+    # Below ``home``, for what the system runs at the login.
+    FOLDER = "at-login"
+    PREFIX = PREFIX
+    # Windows lists a startup app by the name of its file.
+    PROGRAM = "KohakuTerrarium worker.exe"
+
     def __init__(self, home: Path) -> None:
         self.home = Path(os.path.realpath(home))
-        self.files = self.home / "at-login"
+        self.files = self.home / self.FOLDER
         text = unicodedata.normalize("NFC", os.path.normcase(self.home))
-        self.name = PREFIX + hashlib.sha256(text.encode()).hexdigest()[:12]
+        self.name = self.PREFIX + hashlib.sha256(text.encode()).hexdigest()[:12]
         self.entries = login_entries()
 
     @property
@@ -57,6 +68,14 @@ class LoginStart:
             return self.settings().get("client_name") or self.home.name
         except (OSError, ValueError, yaml.YAMLError):
             return self.home.name
+
+    @property
+    def title(self) -> str:
+        return f"worker {self.worker}"
+
+    @property
+    def order_file(self) -> Path:
+        return self.files / keeper.ORDER
 
     @property
     def log(self) -> Path:
@@ -82,17 +101,22 @@ class LoginStart:
     def on(self, settings: Mapping[str, Any], environment: Mapping[str, str]) -> None:
         """Keep the settings in the folder and add the entry of this folder."""
         self.keep_settings(settings)
+        self.add(start_order(["lab-client", "--home-dir", str(self.home)], environment))
+
+    def add(self, order: Mapping[str, Any]) -> None:
+        """Add the entry of this folder; ``order`` says what the keeper starts."""
         self.files.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(keeper.__file__, self._script)
-        order = _order(self.home, environment)
-        (self.files / keeper.ORDER).write_text(
-            json.dumps(order, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        # What a server needs can be a secret.
+        fresh = self.files / f"{keeper.ORDER}.new"
+        write_private_text(fresh, json.dumps(order, ensure_ascii=False, indent=2))
+        fresh.replace(self.order_file)
+        self._name_program()
         self.entries.write(self.name, self._command())
 
     def off(self) -> None:
         """Remove the entry of this folder; a running worker runs on."""
-        (self.files / keeper.ORDER).unlink(missing_ok=True)
+        self.order_file.unlink(missing_ok=True)
         self.entries.remove(self.name)
 
     def is_on(self) -> bool:
@@ -100,9 +124,32 @@ class LoginStart:
             self.entries.switched_off(self.name)
         )
 
+    def state(self) -> dict[str, Any]:
+        """Whether this system has such starts, whether this one is ``on``, and the file
+        that is ``gone``."""
+        if self.entries is None:
+            return {"supported": False, "on": False, "gone": ""}
+        on = self.is_on()
+        return {"supported": True, "on": on, "gone": self.missing() if on else ""}
+
+    def order(self) -> dict[str, Any]:
+        """What the keeper starts; empty when that cannot be read."""
+        try:
+            return json.loads(self.order_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def programs(self) -> list[str]:
+        """The program of the entry and the one that the keeper starts."""
+        entry = self.entries.read(self.name) or []
+        return [*entry[:1], *self.order().get("command", [])[:1]]
+
     def missing(self) -> str:
         """The first file that the entry needs and that is gone; empty when none is."""
-        needed = [*(self.entries.read(self.name) or []), str(self.files / keeper.ORDER)]
+        entry = self.entries.read(self.name) or []
+        needed = [*entry, str(self.order_file), *self.programs()]
+        if entry and Path(entry[0]).parent == self.files:
+            needed.append(_base_of(self.files / "pyvenv.cfg"))
         paths = [part for part in needed if os.path.isabs(part)]
         return next((path for path in paths if not os.path.exists(path)), "")
 
@@ -118,6 +165,8 @@ class LoginStart:
 
     def start(self) -> None:
         """Start the worker now, as a login does; it outlives this process."""
+        if self.entries.start(self.name):
+            return
         subprocess.Popen(
             self._command(),
             stdin=subprocess.DEVNULL,
@@ -138,6 +187,7 @@ class LoginStart:
             subprocess.run(kill, capture_output=True, check=False)
         else:
             os.killpg(pid, signal.SIGTERM)
+        (self.files / keeper.PID).unlink(missing_ok=True)
         return True
 
     @property
@@ -145,25 +195,49 @@ class LoginStart:
         return self.files / "keeper.py"
 
     def _command(self) -> list[str]:
-        return [*_windowless(_python()), str(self._script)]
+        program, *rest = _python()
+        named = [Path(program).with_name(self.PROGRAM)]
+        if _venv_of(program):
+            named.append(self.files / self.PROGRAM)
+        return [_windowless(program, named), *rest, str(self._script)]
+
+    def _name_program(self) -> None:
+        """Copy the interpreter of a venv into this folder, under the name to be listed.
+
+        The one of a runtime has its copy beside it. Any other interpreter needs the
+        libraries of its folder and keeps its name.
+        """
+        program = _python()[0]
+        quiet, settings = Path(_windowless(program)), _venv_of(program)
+        if settings is None or quiet.name != WINDOWLESS:
+            return
+        try:
+            shutil.copyfile(settings, self.files / settings.name)
+            shutil.copy2(quiet, self.files / self.PROGRAM)
+        except OSError as exc:
+            # It runs, or this folder takes no files.
+            logger.debug("The start at login keeps its program", error=str(exc))
 
 
-def installed() -> list[LoginStart]:
-    """The workers of this user that have an entry."""
+def installed(kind: type[LoginStart] = LoginStart) -> list[LoginStart]:
+    """The workers of this user that have an entry; ``kind``: what else starts so."""
     entries = login_entries()
     if entries is None:
         return []
-    scripts = [Path((entries.read(name) or [""])[-1]) for name in entries.names()]
-    return [LoginStart(script.parent.parent) for script in scripts]
+    names = entries.names(kind.PREFIX)
+    scripts = [Path((entries.read(name) or [""])[-1]) for name in names]
+    return [kind(script.parent.parent) for script in scripts]
 
 
-def installed_from(folders: list[Path]) -> list[LoginStart]:
-    """The workers whose entry runs a program inside one of ``folders``."""
+def installed_from(
+    folders: list[Path], kind: type[LoginStart] = LoginStart
+) -> list[LoginStart]:
+    """Those of ``kind`` that run a program inside one of ``folders``."""
     inside = [Path(os.path.normcase(os.path.realpath(one))) for one in folders]
     found = []
-    for start in installed():
-        program = Path(os.path.normcase((start.entries.read(start.name) or [""])[0]))
-        if any(folder in program.parents for folder in inside):
+    for start in installed(kind):
+        programs = [Path(os.path.normcase(program)) for program in start.programs()]
+        if any(folder in one.parents for folder in inside for one in programs):
             found.append(start)
     return found
 
@@ -173,24 +247,41 @@ def _python() -> list[str]:
     return [drop_verbatim_prefix(program), *rest]
 
 
-def _windowless(command: list[str]) -> list[str]:
-    """The same interpreter without a window, where the system has one."""
-    program = Path(command[0])
-    if program.name.lower() == "python.exe":
-        quiet = program.with_name("pythonw.exe")
-        if quiet.exists():
-            return [str(quiet), *command[1:]]
-    return command
+def _windowless(program: str, named: Sequence[Path] = ()) -> str:
+    """The same interpreter without a window, where the system has one: the first of
+    ``named`` that exists, else the usual one."""
+    path = Path(program)
+    if path.name.lower() == "python.exe":
+        for quiet in (*named, path.with_name(WINDOWLESS)):
+            if quiet.exists():
+                return str(quiet)
+    return program
 
 
-def _order(home: Path, environment: Mapping[str, str]) -> dict[str, Any]:
-    """How the keeper starts the worker: its command and what changes around it."""
+def _venv_of(program: str) -> Path | None:
+    """The settings of the venv that ``program`` is the interpreter of."""
+    settings = Path(program).parent.parent / "pyvenv.cfg"
+    return settings if settings.is_file() else None
+
+
+def _base_of(settings: Path) -> str:
+    """The folder of the Python that a venv with these ``settings`` runs."""
+    try:
+        lines = settings.read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return str(settings)
+    pairs = (line.partition("=") for line in lines)
+    return next((value.strip() for key, _, value in pairs if key.strip() == "home"), "")
+
+
+def start_order(words: list[str], environment: Mapping[str, str]) -> dict[str, Any]:
+    """How the keeper starts ``kt`` with ``words``: the command and what changes around it."""
     # A launcher puts the release it chose on PYTHONPATH; the next start chooses anew.
     kept = (
         ["KT_CONFIG_DIR"] if is_briefcase_runtime() else ["KT_CONFIG_DIR", "PYTHONPATH"]
     )
     env = {name: environment[name] for name in kept if environment.get(name)}
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         # A login gives programs a much shorter PATH than a terminal has.
         env["PATH"] = environment.get("PATH", "")
     module = "kohakuterrarium"
@@ -204,8 +295,22 @@ def _order(home: Path, environment: Mapping[str, str]) -> dict[str, Any]:
             "KT_BOOTSTRAP_DIR": bootstrap,
             TERMINAL_ENV: "1",
         }
-    command = [*_python(), "-m", module, "lab-client", "--home-dir", str(home)]
+    command = [*_python(), "-m", module, *words]
     return {"command": command, "env": env, "without": list(SETTING_NAMES)}
 
 
-__all__ = ["SETTINGS", "SETTING_NAMES", "LoginStart", "installed", "installed_from"]
+def plain_program() -> str:
+    """The interpreter without a window under its own name."""
+    return _windowless(_python()[0])
+
+
+__all__ = [
+    "SETTINGS",
+    "SETTING_NAMES",
+    "WINDOWLESS",
+    "LoginStart",
+    "installed",
+    "installed_from",
+    "plain_program",
+    "start_order",
+]

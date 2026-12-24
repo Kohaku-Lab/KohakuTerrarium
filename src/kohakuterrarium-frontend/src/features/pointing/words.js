@@ -1,0 +1,141 @@
+/**
+ * What stands on the controls, in the language of this page, for the managers that tell the
+ * user what to press. A control that can be seen is read; the others are known by the keys
+ * of their texts. It is loaded with the first question for them.
+ */
+
+import { controlsInView } from "@/features/pointing/pointing"
+import { translate } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
+import "@/platform/i18n/gemsTexts"
+import "@/platform/i18n/settingsTexts"
+
+const LONGEST = 80
+
+/**
+ * Control → the key of its text; a list where the text depends on something, which only the
+ * page knows once it shows the control. An empty list: the server or the user named it.
+ */
+export const WORDS = {
+  "setup.way:": [],
+  "setup.use:": [],
+  "setup.value:": ["setup.value.address", "setup.value.key"],
+  "setup.api": [],
+  "setup.send": "setup.value.send",
+  "setup.key-page:": [],
+  "setup.install": "connect.install.open",
+  "setup.command": "setup.copy",
+  "setup.search": "setup.search",
+  "setup.sign-in": "setup.signIn.open",
+  "setup.models": [],
+  "setup.problem": [],
+  "setup.done": [],
+  "subscription.sign-in:": ["settings.oauth.login", "settings.oauth.relogin"],
+  "keys.unfold": ["settings.providers.showUnconfigured"],
+  "key.edit:": ["settings.keys.setKey", "settings.providers.changeKey"],
+  "key.field:": "settings.keys.enterKey",
+  "key.save:": "common.save",
+  "provider.add": "settings.providers.addCustom",
+  "provider.name": "settings.backends.name",
+  "provider.kind": "settings.backends.backendType",
+  "provider.address": "settings.backends.baseUrl",
+  "provider.save": "common.save",
+  "provider.key": ["settings.keys.setKey"],
+  "provider.key-field": "settings.keys.enterKey",
+  "provider.key-save": "common.save",
+  "model.new": "settings.models.new",
+  "model.find": "discovery.title",
+  "model.blank": "settings.models.newBlank",
+  "model.from": "settings.models.field.provider",
+  "model.found": "discovery.title",
+  "model.name": "settings.models.field.name",
+  "model.id": "settings.models.field.model",
+  "model.provider": "settings.models.field.provider",
+  "model.save": ["settings.models.create", "common.save"],
+  "model.search": "settings.models.search",
+  "model.pick:": [],
+  "model.default": "settings.models.setAsDefault",
+  "mcp.name": "settings.mcp.name",
+  "mcp.transport": "settings.mcp.transport",
+  "mcp.command": "settings.mcp.command",
+  "mcp.args": "settings.mcp.args",
+  "mcp.url": "settings.mcp.url",
+  "mcp.add": "settings.mcp.addServerButton",
+  "way.open:": "remote.open",
+  "way.download:": "remote.download",
+  "way.set-up:": "remote.setup.start",
+  "way.name": ["remote.setup.name.label", "remote.setup.key.name"],
+  "way.key": "remote.setup.key.label",
+  "way.send": ["remote.setup.login.do", "remote.setup.name.do", "remote.setup.key.do"],
+  "way.close:": "remote.close",
+  "pair.show": "remote.pair.show",
+  "pair.code": "remote.pair.qr",
+  "device.remove:": "common.remove",
+  "machine.add": "cluster.settings.spawnClient",
+  "machine.command": "cluster.wizard.command",
+  "machine.menu:": ["cluster.settings.headers.actions"],
+  "machine.disconnect": "cluster.settings.disconnect",
+  "machine.block": "cluster.settings.block",
+  "account.new": "admin.users.create",
+  "account.name": "admin.users.username",
+  "account.password": "admin.users.password",
+  "account.create": "admin.users.create",
+  "library.search": ["library.search.browse"],
+  "package.install:": "library.install",
+  "package.confirm": "library.install",
+  "library.from-source": "library.fromSource",
+  "source.address": "library.source.label",
+  "source.install": "library.install",
+  "gem.settings": "gems.page.settings",
+  "chat.add": ["gems.chat.connect", "gems.chat.another"],
+  "chat.token": "gems.chat.token",
+  "chat.connect": "gems.chat.connect",
+}
+
+const PRESSED = "button, a, [role=button], [role=menuitem], [role=tab]"
+const FIELD = "input, select, textarea, button, [aria-label]"
+
+const firstLine = (text) =>
+  (text || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .find(Boolean) || ""
+
+/** The name a screen reader says for a control that shows no text of its own. */
+function accessibleName(element) {
+  const one = element.matches(FIELD) ? element : element.querySelector(FIELD) || element
+  const label = one.labels?.[0] || document.getElementById(one.getAttribute("aria-labelledby"))
+  return (
+    one.getAttribute("aria-label") ||
+    firstLine(label?.innerText) ||
+    one.getAttribute("placeholder") ||
+    one.getAttribute("title") ||
+    ""
+  )
+}
+
+/** The text of `keys`; what only the page fills in, such as a number, is left open. */
+const known = (keys, locale) =>
+  [keys]
+    .flat()
+    .map((key) => translate(locale, key).replace(/\{\w+\}/g, "…"))
+    .join(" / ")
+
+/** `{control: text}` in `locale`: for every kind of control, and for each one in view. */
+export function wordsOfControls(locale) {
+  const words = {}
+  for (const [name, keys] of Object.entries(WORDS)) words[name] = known(keys, locale)
+  for (const [name, element] of controlsInView()) {
+    const at = name.indexOf(":")
+    const keys = WORDS[at < 0 ? name : name.slice(0, at + 1)] ?? []
+    const shown = firstLine(element.innerText)
+    words[name] =
+      (element.matches(PRESSED) && shown) ||
+      (typeof keys === "string" && known(keys, locale)) ||
+      shown ||
+      accessibleName(element) ||
+      known(keys, locale)
+  }
+  const filled = Object.entries(words).filter(([, text]) => text)
+  return Object.fromEntries(filled.map(([name, text]) => [name, text.slice(0, LONGEST)]))
+}

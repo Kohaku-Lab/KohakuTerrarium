@@ -12,6 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kohakuterrarium.core.compact.manager import CompactConfig
 from kohakuterrarium.core.token_ledger import ledger_for, reset_context_tokens
 from kohakuterrarium.terrarium.creature import host as ch_mod
 from kohakuterrarium.terrarium.creature.host import (
@@ -240,7 +241,7 @@ class TestGetStatusBranches:
     def test_status_with_compact_manager(self):
         agent = _FakeAgent()
         agent.compact_manager = SimpleNamespace(
-            config=SimpleNamespace(max_tokens=6000, threshold=0.5)
+            config=CompactConfig(max_tokens=6000, threshold=0.5)
         )
         c = Creature(creature_id="c", name="alice", agent=agent)
         out = c.get_status()

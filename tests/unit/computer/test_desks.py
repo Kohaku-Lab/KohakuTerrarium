@@ -3,6 +3,7 @@
 import pytest
 
 from kohakuterrarium.computer.desks import (
+    clear_place,
     delete_desks_of,
     desks_of,
     has_owner,
@@ -55,6 +56,14 @@ async def test_a_desk_is_of_the_session_it_moved_to(place):
     # the note goes with the desk, so its name can be given again
     assert has_owner(session.desk)
     assert await delete_desks_of({"s2"}) == 0
+    assert place.desktops == {} and not has_owner(session.desk)
+
+
+async def test_a_place_deleted_whole_forgets_whose_its_desks_were(place):
+    session = ComputerSession(place, Desk("s1", "alice"))
+    await session.look()
+    assert has_owner(session.desk)
+    await clear_place(place)
     assert place.desktops == {} and not has_owner(session.desk)
 
 

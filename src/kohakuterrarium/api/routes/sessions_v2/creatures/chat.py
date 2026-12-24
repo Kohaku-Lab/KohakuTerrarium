@@ -11,7 +11,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.json_response import json_response
-from kohakuterrarium.api.routes.sessions_v2._helpers import resolve_creature_id
+from kohakuterrarium.api.routes.sessions_v2._helpers import (
+    place_to_read,
+    resolve_creature_id,
+)
 from kohakuterrarium.api.schemas import (
     AgentChat,
     BranchMutationResponse,
@@ -298,6 +301,7 @@ async def creature_history(
 
     Unbounded full-log reads (``paged=false`` or ``limit=0``) are rejected.
     ``shared_paths=true`` sends each branch path once, beside the events.
+    While the creature's machine is away, it is what this server keeps of it.
     Numeric ``since_event_id`` is rejected; use opaque before/after cursors.
     """
     try:
@@ -361,17 +365,19 @@ async def _paged_history(
             raise HTTPException(400, str(exc)) from exc
     if stream not in ("events", "snapshot"):
         raise HTTPException(400, f"unsupported paged stream {stream!r}")
-    cid = await resolve_creature_id(service, creature_id, session_id)
+    wanted = {
+        "stream": stream,
+        "limit": limit,
+        "before": before,
+        "after": after,
+        "history_id": history_id,
+        **options,
+    }
     try:
-        return await service.chat_history_page(
-            cid,
-            stream=stream,
-            limit=limit,
-            before=before,
-            after=after,
-            history_id=history_id,
-            **options,
-        )
+        cid, copy = await place_to_read(service, session_id, creature_id)
+        if copy is not None:
+            return await copy.page(**wanted)
+        return await service.chat_history_page(cid, **wanted)
     except KeyError:
         raise HTTPException(404, f"creature {creature_id!r} not found")
     except ValueError as exc:
@@ -398,10 +404,12 @@ async def creature_history_detail(
                 history_id=history_id,
             )
         else:
-            cid = await resolve_creature_id(service, creature_id, session_id)
-            detail = await service.chat_history_detail(
-                cid, stream=stream, ref=ref, history_id=history_id
-            )
+            record = {"stream": stream, "ref": ref, "history_id": history_id}
+            cid, copy = await place_to_read(service, session_id, creature_id)
+            if copy is not None:
+                detail = await copy.detail(**record)
+            else:
+                detail = await service.chat_history_detail(cid, **record)
     except ConflictError as exc:
         raise HTTPException(409, str(exc)) from exc
     except (NotFoundError, KeyError) as exc:
@@ -423,8 +431,10 @@ async def creature_event(
     History payloads carry bounded ``output_preview`` strings; the client
     calls this to load the full ``output``/``result`` of one event.
     """
-    cid = await resolve_creature_id(service, creature_id, session_id)
     try:
+        cid, copy = await place_to_read(service, session_id, creature_id)
+        if copy is not None:
+            return await json_response(await copy.event(event_id))
         event = await service.node_call(
             "creatures.event",
             {"creature_id": cid, "event_id": event_id},

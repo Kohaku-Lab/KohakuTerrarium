@@ -16,9 +16,13 @@ from urllib.parse import quote
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.core.config.serde import pack_agent_config
 from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.laboratory.adapters._worker_channels import fill_channels
+from kohakuterrarium.laboratory.adapters._worker_runs import fill_runs
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
 from kohakuterrarium.laboratory.protocols import LabNode
+from kohakuterrarium.session.parts import PART_KEY, is_part
 from kohakuterrarium.session.path_list import PathList
+from kohakuterrarium.session.readonly.ends import has_more_than
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.sync import (
@@ -26,6 +30,8 @@ from kohakuterrarium.session.sync import (
     announce_copy,
     complete_mirror,
     mirror_ends,
+    part_sent,
+    wanted_part,
     withdraw_session,
 )
 from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -88,6 +94,8 @@ class WorkerSessionAttacher:
         self._graph_tees: dict[str, SessionEventTee] = {}
         self._ending: dict[str, _Ending] = {}
         self._deleting: set[str] = set()
+        # The session whose older runs are being sent, with the work.
+        self._filling: tuple[str, asyncio.Task] | None = None
         # By file, the sessions that ran before a restart.
         self._ran_before: dict[str, str] = {}
         self._catching_up: asyncio.Task | None = None
@@ -95,6 +103,14 @@ class WorkerSessionAttacher:
             self._session_dir / f"mirrored-{quote(worker_name, safe='')}.json"
             if worker_name
             else None
+        )
+        # Exists once older copies were given their channel messages.
+        self._channels_filled = (
+            self._session_dir / f".kt-channels-{quote(worker_name, safe='')}"
+        )
+        # Exists once older copies were given their sub-agent runs.
+        self._runs_filled = (
+            self._session_dir / f".kt-runs-{quote(worker_name, safe='')}"
         )
         # Where a split puts new files when the engine has no session dir.
         engine._split_dir = self._session_dir
@@ -104,6 +120,7 @@ class WorkerSessionAttacher:
         )
         engine._ended_session = self._listed.get
         engine._records_sent = self.records_sent
+        engine._send_added = self.send_added
         engine._deleting_ended = self.deleting
         # adopt_session bypasses the per-creature attach hook, so observe direct
         # store registration to install a tee for resumed graphs.
@@ -167,16 +184,35 @@ class WorkerSessionAttacher:
 
         async def finish() -> None:
             await pump
-            if tee.artifacts_sent:
+            if not await self._part_taken(graph_id) and tee.rest_sent:
                 await self._confirm(graph_id)
 
         ending = self._keep_until_done(graph_id, finish, tee.records_sent)
         ending.pump = pump
         ending.task.add_done_callback(lambda _: pump.cancel())
 
+    async def _part_taken(self, session_id: str) -> bool:
+        """Whether another machine has the session now; then its part is on its way.
+
+        What this one recorded alone goes to the controller, which makes a branch of it.
+        """
+        path = self._listed.get(session_id)
+        if path is None or is_part(session_id):
+            return False
+        part = await wanted_part(self._node, session_id)
+        if part is None:
+            return False
+        known = part.get("known")
+        if known is None or await asyncio.to_thread(has_more_than, path, known):
+            await self.send_copy(
+                path, part["id"], {"session_id": part["id"], PART_KEY: part}
+            )
+        self._listed.remove(session_id)
+        return True
+
     async def _confirm(self, graph_id: str) -> None:
         """Take a session off the list once the controller has all of it."""
-        if graph_id in self._listed:
+        if graph_id in self._listed and graph_id not in self._graph_tees:
             await mirror_ends(self._node, graph_id)
             self._listed.remove(graph_id)
 
@@ -220,11 +256,30 @@ class WorkerSessionAttacher:
         if ending is not None:
             await ending.records.wait()
 
+    def send_added(self, session_id: str, path: Path) -> None:
+        """Send the controller what was added to the file of a session that ended here."""
+        self._listed.add(session_id, path)
+        self._complete(session_id, path)
+
     def _complete(self, session_id: str, path: Path) -> _Ending:
-        """Bring the mirror of a session up to date from its file."""
+        """Bring the mirror of a session up to date from its file.
+
+        What is still on its way is sent before.
+        """
         records = asyncio.Event()
+        before = self._ending.get(session_id)
 
         async def complete() -> None:
+            if before is not None:
+                if before.records.is_set():
+                    # What it still sends is compared again here, behind the records.
+                    before.task.cancel()
+                await asyncio.wait([before.task])
+                if session_id in self._graph_tees:
+                    return
+                self._listed.add(session_id, path)
+            if await self._part_taken(session_id):
+                return
             whole = await complete_mirror(
                 self._node,
                 session_id,
@@ -233,7 +288,10 @@ class WorkerSessionAttacher:
                 records_sent=records,
             )
             if whole:
-                self._listed.remove(session_id)
+                if is_part(session_id):
+                    await part_sent(self._node, session_id)
+                if session_id not in self._graph_tees:
+                    self._listed.remove(session_id)
 
         return self._keep_until_done(session_id, complete, records)
 
@@ -282,6 +340,7 @@ class WorkerSessionAttacher:
         self._ran_before = {str(path): session_id for session_id, path in waiting}
 
         async def complete_all() -> None:
+            following = []
             for session_id, path in waiting:
                 if (
                     session_id in self._graph_tees
@@ -291,12 +350,54 @@ class WorkerSessionAttacher:
                     continue
                 ending = self._ending.get(session_id)
                 ending = ending or self._complete(session_id, path)
-                await asyncio.wait([ending.task])
+                following.append(ending.task)
+                await ending.records.wait()
+            try:
+                await fill_channels(
+                    self._node,
+                    self._session_dir,
+                    self._channels_filled,
+                    runs=self._graph_tees.__contains__,
+                )
+            except Exception:
+                logger.warning(
+                    "auto-session-attach: older copies get their channel messages "
+                    "at the next start",
+                    exc_info=True,
+                )
+            if following:
+                await asyncio.wait(following)
+            try:
+                await fill_runs(
+                    self._node,
+                    self._session_dir,
+                    self._runs_filled,
+                    self._until_deleted,
+                )
+            except Exception:
+                logger.warning(
+                    "auto-session-attach: older copies get their sub-agent runs "
+                    "at the next start",
+                    exc_info=True,
+                )
 
         self._catching_up = asyncio.get_running_loop().create_task(complete_all())
 
+    async def _until_deleted(self, session_id: str, work: Awaitable[bool]) -> bool:
+        """What ``work`` for a session returns, False once the session is deleted."""
+        task = asyncio.ensure_future(work)
+        self._filling = (session_id, task)
+        try:
+            if session_id in self._deleting:
+                task.cancel()
+            await asyncio.wait([task])
+            return not task.cancelled() and task.result()
+        finally:
+            task.cancel()
+            self._filling = None
+
     async def finish(self, within: float = _LAST_EVENTS_SECONDS) -> None:
-        """Give waiting events ``within`` seconds to be sent, then close.
+        """Give what waits to be sent ``within`` seconds, then close.
 
         What is left is sent by :meth:`catch_up` at the next start.
         """
@@ -307,7 +408,8 @@ class WorkerSessionAttacher:
         async def arrive() -> None:
             sending = [tee.finish() for tee in self._graph_tees.values()]
             ending = [one.task for one in self._ending.values()]
-            if waiting := [*filter(None, sending), *ending]:
+            # those of an earlier run that wait for their turn too
+            if waiting := [*filter(None, [*sending, self._catching_up]), *ending]:
                 await asyncio.gather(*waiting, return_exceptions=True)
                 await mirror_ends(self._node, next(iter(self._graph_tees), "none"))
 
@@ -387,6 +489,7 @@ class WorkerSessionAttacher:
                 store, minted = minted.store, None
                 # Publication installs the tee, which snapshots the metadata.
                 self._engine._session_stores[graph_id] = store
+                self._engine._owned_sessions.add(graph_id)
             else:
                 self._ensure_store_meta(store, graph_id, creature)
             self._bind(creature, graph_id, store)
@@ -503,11 +606,15 @@ class WorkerSessionAttacher:
         """
         self._deleting.add(session_id)
         try:
+            work = []
             if (ending := self._ending.pop(session_id, None)) is not None:
                 ending.records.set()
-                work = [*filter(None, (ending.task, ending.pump))]
-                for task in work:
-                    task.cancel()
+                work += filter(None, (ending.task, ending.pump))
+            if self._filling is not None and self._filling[0] == session_id:
+                work.append(self._filling[1])
+            for task in work:
+                task.cancel()
+            if work:
                 await asyncio.wait(work)
             yield
             self._listed.remove(session_id)

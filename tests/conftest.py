@@ -49,6 +49,8 @@ _SESSION_CONFIG_DIR = Path(tempfile.mkdtemp(prefix="kt-test-session-config-"))
 os.environ["KT_CONFIG_DIR"] = str(_SESSION_CONFIG_DIR)
 # The operator's home, captured before any fixture redirects HOME; read-only.
 os.environ.setdefault("KT_TEST_REAL_HOME", str(Path.home()))
+# Tests look at colours; a test without them sets it itself.
+os.environ.pop("NO_COLOR", None)
 # Paths that modules compute from the home folder while they are imported.
 _SESSION_HOME = Path(tempfile.mkdtemp(prefix="kt-test-session-home-"))
 for _name in ("HOME", "USERPROFILE"):
@@ -362,13 +364,17 @@ def _logging_as_before():
     """Undo the logging that a test which ran a command left on.
 
     Its handler holds the error stream of that test, which is closed for the next one;
-    its level would hide the records of the next one.
+    its level, and that of the log file, would hide the records of the next one.
     """
     kt = logging.getLogger("kohakuterrarium")
     level = kt.level
+    files = {h: h.level for h in kt.handlers if isinstance(h, logging.FileHandler)}
     yield
     disable_stderr_logging()
     kt.setLevel(level)
+    for handler in kt.handlers:
+        if isinstance(handler, logging.FileHandler):
+            handler.setLevel(files.get(handler, logging.DEBUG))
 
 
 @pytest.fixture(autouse=True)
@@ -415,6 +421,15 @@ def _default_isolated_config_dir(tmp_path, monkeypatch):
     live = sys.modules.get("kohakuterrarium.studio.sessions.live.registry")
     if live is not None:
         live.close_all()
+
+
+@pytest.fixture(autouse=True)
+def _creatures_in_this_process(request, tmp_path, monkeypatch):
+    """Creatures run where a test can reach them; a server of the e2e tier runs as shipped."""
+    if _E2E_DIR in Path(request.node.path).parents:
+        monkeypatch.delenv("KT_NODE_PROCESS", raising=False)
+    else:
+        monkeypatch.setenv("KT_NODE_PROCESS", "same")
 
 
 @pytest.fixture(autouse=True)
@@ -524,6 +539,10 @@ def _resume_window_shadow(monkeypatch):
     monkeypatch.setattr(
         "kohakuterrarium.core.agent.history.message_history._indexed_turn_content",
         resume_shadow.shadowed_turn_content,
+    )
+    monkeypatch.setattr(
+        "kohakuterrarium.core.agent.history.messages.prepare_beside",
+        resume_shadow.shadowed_prepare_beside,
     )
     # Small sessions must still cross a mark, or no test would resume a window.
     monkeypatch.setattr("kohakuterrarium.session.store.events.digest.MARK_EVERY", 2)

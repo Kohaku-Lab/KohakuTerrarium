@@ -1,12 +1,12 @@
 <template>
-  <button v-if="host && !shownInPlace" type="button" class="pearl-card" :class="{ 'pearl-card-old': older, 'pearl-card-tall': picture }" data-test="pearl-card" @click="host.open(creature, pearlId, version?.version_id || versionId)">
+  <button v-if="host && !shownInPlace" type="button" class="pearl-card" :class="{ 'pearl-card-old': older || deleted, 'pearl-card-tall': picture }" :disabled="deleted" data-test="pearl-card" @click="host.open(creature, pearlId, version?.version_id || versionId)">
     <span v-if="picture" class="pearl-card-picture"><PearlPicture v-if="pearl" :pearl="pearl" :version-id="version?.version_id || versionId" /></span>
     <span class="pearl-card-icon"><span :class="pearlIcon(kind)" /></span>
     <span class="pearl-card-text">
       <b>{{ version?.title || title || t("pearl.name") }}</b>
       <small>{{ detail }}</small>
     </span>
-    <span class="pearl-card-open">{{ t("pearl.open") }}</span>
+    <span v-if="!deleted" class="pearl-card-open">{{ t("pearl.open") }}</span>
   </button>
 </template>
 
@@ -21,7 +21,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 /**
  * One pearl version in the chat: its title, what changed and its number, and an
  * image itself unless the chat drew it already (`surface` "chat"). A click opens
- * it on the canvas. Without `versionId` it is the latest version.
+ * it on the canvas. Without `versionId` it is the latest version. One the user
+ * deleted says so and opens nothing.
  */
 const props = defineProps({
   tab: { type: String, default: "" },
@@ -37,6 +38,7 @@ const { t } = useI18n()
 const host = usePearlHost()
 const creature = computed(() => host?.creatureOf(props.tab) || "")
 const pearl = computed(() => host?.store.find(creature.value, props.pearlId) || null)
+const deleted = computed(() => !pearl.value && !!host?.store.isDeleted(creature.value, props.pearlId))
 const version = computed(() => {
   if (!pearl.value) return null
   if (!props.versionId) return pearl.value.latest
@@ -44,9 +46,10 @@ const version = computed(() => {
 })
 // An app drawn in the chat itself needs no card for its first version.
 const shownInPlace = computed(() => props.surface === "chat" && (version.value ? version.value.number === 1 : props.change?.kind === "made"))
-const picture = computed(() => props.kind === "image" && props.surface !== "chat" && (version.value?.change || props.change)?.kind !== "renamed")
+const picture = computed(() => !deleted.value && props.kind === "image" && props.surface !== "chat" && (version.value?.change || props.change)?.kind !== "renamed")
 const older = computed(() => !!version.value && version.value !== pearl.value.latest)
 const detail = computed(() => {
+  if (deleted.value) return t("pearl.deleted")
   const changed = changeText(version.value?.change || props.change, t)
   if (!version.value) return changed
   const byYou = version.value.made_by === "user" ? t("pearl.byYou") : ""
@@ -90,7 +93,10 @@ const detail = computed(() => {
   max-height: 14rem;
   object-fit: contain;
 }
-.pearl-card:hover {
+.pearl-card:disabled {
+  cursor: default;
+}
+.pearl-card:hover:not(:disabled) {
   border-color: var(--kg-edge-iolite);
 }
 .pearl-card-old {
@@ -119,6 +125,11 @@ const detail = computed(() => {
   white-space: nowrap;
 }
 .pearl-card-text b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
   font-size: 0.875rem;
   font-weight: 600;
 }

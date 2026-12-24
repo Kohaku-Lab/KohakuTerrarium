@@ -40,3 +40,11 @@ def test_a_reply_cut_off_goes_on_where_it_stopped():
     assert cut.beyond("one two three") == "wo three"
     # another reply than the one shown is drawn whole
     assert cut.beyond("four") == "four"
+
+
+def test_the_same_line_a_second_time_is_drawn_again():
+    noted = ("notice", ("cut off", "muted", None))
+    again = [("user_message", ("more", None, 2)), ("text", ("three",)), noted]
+    assert _drawn(*FIRST, noted, *again[:2]).missing([*FIRST, noted, *again]) == [noted]
+    # and not one that is drawn already
+    assert _drawn(*FIRST, noted, *again).missing([*FIRST, noted, *again]) == []

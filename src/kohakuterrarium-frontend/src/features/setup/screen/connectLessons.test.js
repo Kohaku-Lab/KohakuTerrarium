@@ -60,6 +60,8 @@ const control = (name) => document.querySelector(`[data-control="${name}"]`)
 /** Let the screen and the guide catch up; the step it stands at, once its control is framed. */
 async function now() {
   for (let i = 0; i < 4; i += 1) {
+    // The guide goes on after the event, in a timer.
+    await new Promise((resolve) => setTimeout(resolve))
     await flushPromises()
     beat()
   }
@@ -138,8 +140,7 @@ it("leads through another provider, over a failed test, to the first answer", as
   await now()
   await fill("setup.value:key", "k2")
   document.querySelector('[data-test="setup-value-send"]').click()
-  await now()
-  expect(control("setup.models")).not.toBeNull()
+  expect(await now()).toBe("setup.models")
   document.querySelector('[data-test="setup-pick-b"]').click()
   expect(await now()).toBe("setup.done")
   expect(wire.requests.at(-1)).toMatchObject({ base_url: "https://x/v1", key: "k2", model: "b" })

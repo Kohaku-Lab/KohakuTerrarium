@@ -27,8 +27,11 @@ from kohakuterrarium.terrarium.multi_node.group.parts import (
     part_of,
 )
 from kohakuterrarium.terrarium.multi_node.group.spawns import HostSpawns
+from kohakuterrarium.terrarium.multi_node.names import is_here
+from kohakuterrarium.terrarium.multi_node.record import HOST_NODE
 from kohakuterrarium.terrarium.multi_node.routing import (
     Unheard,
+    graph_homes,
     is_starting,
     may_return,
     unheard_creature,
@@ -81,6 +84,24 @@ class GroupHost:
         self.spawns = HostSpawns(self)
         #: Set by the server: enters the new session of a machine into its list.
         self.learn: Callable[[str], Awaitable[None]] = _not_listed
+        #: Set by the server: stops a session of a machine, or ends its conversation.
+        self.stop_session: Callable[[str, str, bool], Awaitable[None]] = _not_listed
+
+    def is_awaited(
+        self, machine: str, *, peer: str, graph_id: str, channel: str, booked: bool
+    ) -> bool:
+        """Whether ``peer`` may come to hear a channel of a graph of ``machine``.
+
+        Its session is away or being resumed, or with ``booked`` it is to hear it.
+        """
+        here = is_here(self.service, graph_id=graph_id)
+        home = HOST_NODE if here else graph_homes(self.service).get(graph_id, machine)
+        if home != machine:
+            raise UnknownAskerError(f"{machine!r} does not run {graph_id!r}")
+        record, key = self.service._record, (peer, machine, graph_id, channel)
+        if booked and (key in record.subscriptions or key in self.service._cross_subs):
+            return True
+        return may_return(self.service, graph_id)
 
     async def parts(self, machine: str, creature_id: str) -> list[dict[str, Any]]:
         """Every part of the graph a creature is in, its own one first.
@@ -308,7 +329,7 @@ class GroupHost:
         return parts, gctx
 
 
-async def _not_listed(_machine: str) -> None:
+async def _not_listed(*_asked: Any) -> None:
     """Stands in for a server that keeps no list of sessions."""
 
 

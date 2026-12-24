@@ -5,6 +5,7 @@ from typing import Any
 
 from textual.containers import VerticalScroll
 
+from kohakuterrarium.builtins.command_words.turn_error import said_error
 from kohakuterrarium.builtins.tui import attention
 from kohakuterrarium.builtins.tui._injection import handle_user_input_injected
 from kohakuterrarium.builtins.tui.kt_ui_output import TUIKtUiMixin
@@ -527,10 +528,13 @@ class TUIOutput(TUIKtUiMixin, BaseOutputModule):
                     command="Clear",
                     target=t,
                 )
+            case "file_note":
+                self._tui.add_system_notice(name_detail, command="Session", target=t)
             case "processing_error":
                 error_type = metadata.get("error_type", "Error")
                 error_msg = metadata.get("error", rest)
-                self._tui.add_error_block(error_type, error_msg, target=t)
+                said = said_error(error_type, str(error_msg))
+                self._tui.add_error_block(*said, target=t)
             case "command_result":
                 self._tui.add_system_notice(
                     name_detail,

@@ -86,7 +86,7 @@ def test_a_cell_is_told_as_its_channel_and_its_creature(here):
         ("created by", "you or the recipe"),
     ]
     facts = dict(told[1][1])
-    assert (facts["sends"], facts["listens"]) == ("#review", "nobody")
+    assert (facts["sends"], facts["listens"]) == ("#review", "none")
     assert [t for t, _ in about(here, team, Spot("channel:review"))] == ["# review"]
     assert [t for t, _ in about(here, team, Spot("direct:lead"))] == ["lead"]
     assert brief(here, team, Spot("channel:review")) == [

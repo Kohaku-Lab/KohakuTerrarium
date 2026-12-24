@@ -64,7 +64,7 @@ tools:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high
+  reasoning_effort: high      # Codex；其他供應商：llm: <model>@reasoning=high
 tools:
   - name: my_tool          # 新工具，會附加進去
     type: custom
@@ -152,7 +152,7 @@ prompt_context_files:
 
 聚合器會自動附加工具列表、框架提示、環境資訊與 `CLAUDE.md`。請不要自行重複這些內容。
 
-## Skill mode：dynamic 與 static
+## 提示詞裡放多少工具說明
 
 - `tool_doc_mode: standard`（預設）：模型看到每個工具的名稱、一行說明與參數 schema；需要時由控制器用 `info` 工具載入完整文件。
 - `tool_doc_mode: full`：每個工具的用法都先放進提示詞（提示詞較大，來回較少）。只想對一個工具這樣做時，在那個 `tools:` 條目寫 `doc_mode: full`。
@@ -189,7 +189,7 @@ description_i18n:
 
 以下是 `bash` 呼叫、`command=ls` 的具體例子：
 
-- `bracket`（預設）：以 `[/name]` 開始、`[name/]` 結束，參數用 `@@key=value` 行表示：
+- `bracket`：以 `[/name]` 開始、`[name/]` 結束，參數用 `@@key=value` 行表示：
   ```
   [/bash]
   @@command=ls
@@ -199,10 +199,10 @@ description_i18n:
   ```
   <bash command="ls"></bash>
   ```
-- `native`：提供者原生 function calling（OpenAI / Anthropic tool use）。LLM 不輸出文字區塊，而由 API 以結構化方式攜帶呼叫。
+- `native`（預設）：供應商原生 function calling（OpenAI / Anthropic tool use）。LLM 不輸出文字區塊，而由 API 以結構化方式攜帶呼叫。
 - dict：自訂分隔符（見 [configuration reference：`tool_format`](../reference/configuration.md)）。
 
-三種格式可以互換，選擇最適合你模型的即可。`native` 在主流提供者上通常最穩定；`bracket` 則幾乎到處都能用，包括本機模型。
+三種格式可以互換，選擇最適合你模型的即可。`native` 在主流供應商上通常最穩定；`bracket` 則幾乎到處都能用，包括本機模型。
 
 ## 工具與子代理
 
@@ -216,7 +216,7 @@ tools:
     class: MyTool
   - name: web_search
     options:
-      max_results: 5
+      backend: duckduckgo
   # 把通用觸發器暴露成 setup 工具：LLM 可以在執行中呼叫這個
   # 工具名稱來安裝它。框架用 `CallableTriggerTool` 包裝觸發器
   # 類別；說明前面會加上「**Trigger**: 」，讓 LLM 知道這是安裝
@@ -241,7 +241,7 @@ subagents:
 
 完整的工具與子代理目錄見 [reference/builtins](../reference/builtins.md)；自己寫見[自訂模組](custom-modules.md)。
 
-提供者有原生工具時，有些工具不列在這裡也會出現。例如使用 Codex 的生物會自動得到 `image_gen`，除非用 `disable_provider_tools` 關掉。
+供應商有原生工具時，有些工具不列在這裡也會出現。例如使用 Codex 的生物會自動得到 `image_gen`，除非用 `disable_provider_tools` 關掉。
 
 ## 觸發器
 
@@ -299,7 +299,7 @@ session_key: shared_workspace
 
 控制器可以輸出內嵌指令直接與框架溝通（不需工具來回）。這些指令寫在提示詞的 framework-hints 區塊。
 
-框架指令與工具呼叫共用同一語法家族：你設定的 `tool_format`（bracket、XML、native）是什麼，它就用什麼。以下是預設的 bracket 例子，佔位處以裸識別字表示：
+它們存在於文字形式的 `tool_format`（bracket、XML），與它共用語法；`native` 的生物改用 `info` 與 `skill` 工具。以下是 bracket 例子，佔位處以裸識別字表示：
 
 - `[/info]tool_or_subagent[info/]`：需要時載入完整文件。
 - `[/read_job]job_id[read_job/]`：讀取背景作業的輸出（內文接受 `--lines N` 與 `--offset M`）。
@@ -330,7 +330,7 @@ session_key: shared_workspace
 
 自訂使用者指令可放在 `builtins/user_commands/`，也可封裝在套件中發佈。撰寫方式請見[自訂模組](custom-modules.md)。
 
-`/model` 接受帶提供者的名稱，例如 `codex/gpt-6-sol` 或 `openai/gpt-5.4`；設定了多個提供者時，這樣寫最明確。
+`/model` 接受帶供應商的名稱，例如 `codex/gpt-6-sol` 或 `openai/gpt-5.4`；設定了多個供應商時，這樣寫最明確。
 
 ## 輸入與輸出
 
@@ -375,7 +375,7 @@ compact:
   threshold: 0.8             # 達到 max_tokens 的這個比例時觸發
   target: 0.5                # 壓縮後的目標
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini  # 摘要用的模型；`inherit` 是它自己的模型
+  compact_model: openai/gpt-5.4-mini  # 摘要用的模型；`inherit` 是它自己的模型
 ```
 
 壓縮在背景執行，不會擋住控制器。見[工作階段](sessions.md)與 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)。
@@ -431,7 +431,7 @@ kt run @my-creatures/creatures/my-agent
 
 ## 疑難排解
 
-- **代理不理會工具呼叫語法。** 檢查 `tool_format`。設成 `native` 時，底層提供者必須支援。
+- **代理不理會工具呼叫語法。** 檢查 `tool_format`。設成 `native` 時，底層供應商必須支援。
 - **system prompt 裡有兩份工具清單。** 你在 `system.md` 裡寫了一份。刪掉它；聚合器會自動加入。
 - **繼承後子層蓋掉了全部。** 純量就是這樣。要保留父層的清單，就不要在子層重新宣告。
 - **`base_config: "@pkg/..."` 找不到。** 用 `kt list` 確認套件已安裝；套件參照位於 `~/.kohakuterrarium/packages/`。

@@ -22,6 +22,7 @@ from kohakuterrarium.utils import log_files
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.look import stat_of
 
+order_of_the_server = deferred("kohakuterrarium.serving.at_login.server:order_path")
 computer_settings_path = deferred("kohakuterrarium.computer.settings:settings_path")
 
 _FILES = (
@@ -34,6 +35,7 @@ _FILES = (
     mcp_config_path,
     module_defaults.defaults_path,
     node.settings_path,
+    order_of_the_server,
     profiles_path,
     session_summary.settings_path,
     marketplace.sources_path,

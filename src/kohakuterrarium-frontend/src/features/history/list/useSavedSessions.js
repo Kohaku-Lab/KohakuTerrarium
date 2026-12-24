@@ -2,13 +2,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import { useClusterStore } from "@/features/cluster/store/cluster"
-import { deleteSession } from "@/features/history/list/deletion/deleteSession"
-import { historyRow } from "@/features/history/list/historyRows"
+import { historyRow, knownBy, liveOf, statusNow } from "@/features/history/list/historyRows"
 import {
   editSummary,
   regenerateSummary,
   renameSession,
 } from "@/features/history/list/sessionLabelActions"
+import { openSaved } from "@/features/history/list/openSaved"
+import { useComingBack } from "@/features/history/list/useComingBack"
 import { useResumeSession } from "@/features/history/list/useResumeSession"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { NO_PROJECT, projectNode, useProjectsStore } from "@/features/shell/store/projects"
@@ -16,6 +17,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { sessionAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
+import { loadPart } from "@/platform/pageVersion/lazyView"
 
 export const PAGE = 30
 /** The most the server gives in one reply; an `endless` list under project headings reads this much. */
@@ -53,7 +55,8 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const adding = ref(false)
   const error = ref("")
   const moreError = ref("")
-  const search = ref(place?.search || "")
+  const wanted = tabs.takeHistorySearch(tab()?.id)
+  const search = ref(wanted || place?.search || "")
   const sort = ref(place?.sort || SORTS[0].value)
   const resumeOn = ref(place?.resumeOn || "")
   const project = ref(tab()?.project || "")
@@ -67,9 +70,10 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
   const rows = computed(() =>
     sessions.value.map((session) => {
       const row = historyRow(session)
-      const live = conversations.liveBySavedName.get(session.name) || null
-      // One that another machine has taken runs before the list is read again.
-      return { ...row, live, status: live && row.status === "away" ? "running" : row.status }
+      const live = liveOf(session, conversations.liveBySavedName)
+      const status = statusNow(row, live)
+      const busy = live?.creatures?.some((c) => ["running", "waiting"].includes(c.turn?.state))
+      return { ...row, live, status, failed: row.failed && !busy }
     }),
   )
   const filtered = computed(() => !!search.value.trim())
@@ -95,11 +99,11 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     return sessionAPI.list({ search: search.value.trim(), sort: sort.value, ...params, ...filter })
   }
 
-  async function fetchSessions(refresh = false) {
+  async function fetchSessions(refresh = false, quiet = false) {
     const mine = ++generation
     clearTimeout(searchTimer)
     owed ||= refresh
-    loading.value = true
+    loading.value = !quiet
     adding.value = false
     error.value = ""
     moreError.value = ""
@@ -119,6 +123,16 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
       if (mine === generation) loading.value = false
     }
   }
+
+  useComingBack(rows, () => fetchSessions(false, true))
+  // An endless list is read again by its own page whenever a session starts or ends.
+  watch(
+    () => [...conversations.liveBySavedName.keys()].sort().join("\n"),
+    () => {
+      const waited = sessions.value.some((session) => session.stop_reason === "coming")
+      if (!endless && waited) fetchSessions(false, true)
+    },
+  )
 
   /** Read the next rows of an endless list. */
   async function more() {
@@ -177,6 +191,12 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     () => fetchSessions(true),
   )
   watch(
+    () => tab()?.search,
+    (value) => {
+      if (value) search.value = tabs.takeHistorySearch(tab().id)
+    },
+  )
+  watch(
     () => tab()?.projectRequest,
     () => {
       if (typeof tab()?.project === "string") project.value = tab().project
@@ -190,20 +210,14 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     return `${awaySentence(machine)} ${onReturn(machine)}`
   }
 
-  function view(row) {
-    tabs.openTab({
-      kind: "session-viewer",
-      id: `session:${row.key}`,
-      name: row.key,
-      config_name: row.label,
-    })
-  }
-
   const resume = (row, attachMode = "chat") =>
     resumeRow(row, { attachMode, onNode: resumeOn.value })
 
   async function remove(row) {
-    if (await deleteSession(t, row.key, row.label)) await fetchSessions(true)
+    const { deleteSession } = await loadPart(
+      () => import("@/features/history/list/deletion/deleteSession"),
+    )
+    if (await deleteSession(t, row.key, knownBy(row))) await fetchSessions(true)
   }
 
   async function relabel(saving) {
@@ -216,7 +230,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
 
   /** Do what a row's menu offers, by the name of the entry. */
   function act(command, row) {
-    if (command === "view") return view(row)
+    if (command === "view") return openSaved(row)
     if (command === "resume") return resume(row)
     if (command === "resumeInspector") return resume(row, "both")
     if (command === "delete") return remove(row)
@@ -238,8 +252,16 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     resumeOn: resumeOn.value,
   })
 
+  /** The list as it is known, then with what the running sessions have written since. */
+  async function openList() {
+    const first = fetchSessions()
+    const mine = generation
+    await first
+    if (mine === generation && rows.value.some((row) => row.live)) await fetchSessions(true)
+  }
+
   onMounted(() => {
-    fetchSessions()
+    void openList()
     if (!projects.loaded) void projects.load()
   })
   onBeforeUnmount(() => {
@@ -269,7 +291,7 @@ export function useSavedSessions(tab, { endless = false, place = null } = {}) {
     more,
     page,
     takeoverOf,
-    view,
+    view: openSaved,
     resume,
     act,
     leave,

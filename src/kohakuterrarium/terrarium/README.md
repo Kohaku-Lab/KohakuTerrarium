@@ -56,6 +56,8 @@ terrarium/
 │   ├── handle.py          CreatureHandle (config-level wrapper)
 │   ├── ids.py             creature-id mint / clean / decode
 │   ├── changes.py         files changed where a creature works, off the event loop
+│   ├── modules.py         plugins, native tools and tools of a creature, as settings
+│   ├── settling.py        what a creature is given when it is added, before it may work
 │   ├── ops.py             pure agent-touching helpers shared with studio.sessions
 │   └── host_resources.py  host-resources flag read from inside a creature
 ├── graph/                 graph model
@@ -67,7 +69,8 @@ terrarium/
 ├── session/               engine-owned session stores
 │   ├── autosession.py     session_dir autosession: one store per graph
 │   ├── coord.py           merge / split coordination, lineage metadata
-│   └── event_copy.py  successor.py  unload.py  observers.py
+│   ├── event_copy.py  successor.py  unload.py  observers.py
+│   └── parting/          a branch of what another machine recorded alone
 ├── resume/                adopt a saved session into a live engine
 │   ├── resume.py  manifest.py  workspace.py
 │   ├── lost_manifest.py   a manifest for a hand-built team saved without one
@@ -104,6 +107,13 @@ performs on a runtime. Three implementations:
 - `MultiNodeTerrariumService`: a composite for `lab-host` mode, with a
   `creature_id -> home_node` registry that routes per-creature operations and
   fans out global reads.
+
+A team across machines is known by its links (`multi_node/record.py`). Studio keeps it
+in the host's copy of every member's session (`studio/sessions/cluster/saved_teams.py`),
+so a host that starts again knows it, those included whose machine is away
+(`multi_node/absent.py`). What a machine joined or parted while it was away is settled
+when its sessions run again; if the host restarts in between, the team is the one on
+file and that change is lost.
 
 ## The group tool surface
 

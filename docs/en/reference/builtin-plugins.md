@@ -31,13 +31,14 @@ of the sandbox plugin, see
 | [`ui.view`](#uiview) | 50 | `contribute_tools` | Adds `adjust_view`: the agent proposes view changes the user applies (renderer `kt.view`). Off by default. |
 | [`browser`](#browser) | 0 | `contribute_tools`, `runtime_services`, `pre_tool_execute`, `get_prompt_content`, `on_disable` | An interactive Chromium driven by six `browser_*` tools. |
 | [`computer`](#computer) | 0 | `contribute_tools`, `runtime_services`, `pre_llm_call`, `get_prompt_content`, `get_tool_visibility` | A desktop of its own for a creature, driven by `computer_look` and `computer_do`. |
-| `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gem](../guides/gems.md). The KT server switches it on for a Gem; in any other creature it adds nothing. |
+| `goal` | 50 | `contribute_user_commands`, `get_prompt_content` | `/goal`: a piece of work the creature keeps at over many turns. See [Goal](../guides/goal.md). |
+| `gems` | 40 | `contribute_tools`, `get_prompt_content`, `get_tool_visibility` | The tools (`kt_*`) and the prompt text of a [Gems](../guides/gems.md). The KT server switches it on for a Gems; in any other creature it adds nothing. |
 
 Lower priority runs earlier on `pre_*` hooks. The order above is the
 default registration order.
 
 `computer`, `persistent`, `repeat_guard`, `ui.apps` and `ui.declarative` are **on
-by default**; every other plugin starts off. `computer` adds nothing until a place
+by default**, and so is `goal` in every creature of a `Terrarium`; every other plugin starts off. `computer` adds nothing until a place
 is turned on in the settings. `persistent` adds its prompt text
 and its tool only while the user has switched the mode on with `/persistent on`.
 `repeat_guard` adds no prompt text and no tool; the
@@ -290,8 +291,6 @@ Implementation: `src/kohakuterrarium/builtins/plugins/budget/plugin.py`.
 | `turn_budget` | `[soft, hard]` ints or null | null | Cap on LLM turns. Soft = warn; hard = block. With hard `0` nothing is blocked and the warning repeats every `soft` turns; the same holds for the other axes. |
 | `tool_call_budget` | `[soft, hard]` ints or null | null | Cap on total tool calls. |
 | `walltime_budget` | `[soft, hard]` seconds or null | null | Cap on the seconds spent in model calls; tools and waits for approval do not count. |
-| `subagent_turn_budget` | `[soft, hard]` ints or null | null | Per-sub-agent run turn cap. |
-| `inject_alert` | bool | true | Inject a soft-limit alert into the next system / user message when the soft threshold is crossed. |
 
 When the hard threshold is crossed on any axis, the next
 `pre_tool_execute` / `pre_llm_call` / `pre_subagent_run` raises
@@ -507,7 +506,7 @@ as `args`, a list of `{name, value}`. Invisible and control characters are
 written as escapes. A value over 64 KB is cut: its entry then has
 `truncated: true` and `size`, the bytes of the whole value, `detail` says so
 at the end of that value, and the payload's own `truncated` is true. The choices are `allow_once`, `allow_session`
-("Always allow"), `deny` and `never_ask` ("Never ask again"). `allow_session`
+("Always allow"), `deny` and `never_ask` ("Allow everything, never ask again"). `allow_session`
 stops asking about that tool in this session: for every creature and
 sub-agent of it, after a resume too. `never_ask` ends all questions, in
 [the whole KT](../guides/asking-before-changes.md). Any other
@@ -601,11 +600,6 @@ Implementation: `src/kohakuterrarium/builtins/plugins/ui_declarative/` and
 - A block that fails to convert or validate is drawn as an error box; the
   next model request carries one note naming the block and its errors, with
   the props (and an example) of each component the errors name.
-- The VS Code view cannot run app frames inside its chat, so a `canvas`
-  page or an inline `html` block opens in its own editor tab, behind a fixed
-  policy with no network connections. The app's bridge is relayed through
-  the extension, and each `kt.send` asks the user first ("Send" or "Always
-  for this app"), because every script in that tab is the model's.
 - A button or form `send` posts its text as the user's next message.
 
 The plugin has no options (an old `default_surface` option is accepted and
@@ -665,7 +659,7 @@ in the session's **Settings → Tools & Plugins**.
   is recognised by the client, not enforced by the server, so another
   attached client could answer a listing or a proposal.
 - The tool is offered when any attached client draws `kt.view`. A message
-  sent from a client that does not (the VS Code chat, a terminal) gets "no
+  sent from a client that does not (a terminal) gets "no
   window answered" after the 5-second listing wait.
 - Listings, proposals and replies are recorded in the session like other
   widgets. What is not kept is any way to apply a proposal later: a replayed

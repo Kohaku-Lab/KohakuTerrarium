@@ -131,7 +131,7 @@ async def _save(engine: "Terrarium", graph_id: str) -> bool:
     if graph is None or not graph.resident_ids:
         if hasattr(store, "meta"):
             store.meta[_manifest.MANIFEST_KEY] = None
-            flush = getattr(store, "flush", None)
+            flush = getattr(store, "flush_or_hold", None)
             if flush is not None:
                 flush()
         dirty.discard(graph_id)
@@ -151,7 +151,7 @@ async def _save(engine: "Terrarium", graph_id: str) -> bool:
         except (KeyError, SessionNotResumableError):
             try:
                 store.meta[_manifest.MANIFEST_KEY] = None
-                flush = getattr(store, "flush", None)
+                flush = getattr(store, "flush_or_hold", None)
                 if flush is not None:
                     flush()
             finally:

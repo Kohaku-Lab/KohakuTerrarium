@@ -21,7 +21,7 @@ vi.mock("@/platform/api/api", () => {
     setDefaultModel: vi.fn(),
   }
   const configAPI = { getModels: vi.fn() }
-  return { configAPI, settingsAPI }
+  return { default: { get: vi.fn().mockResolvedValue({}) }, configAPI, settingsAPI }
 })
 
 const { requestAttentionAudioUnlock, requestNotificationPermission } = vi.hoisted(() => ({
@@ -158,26 +158,30 @@ describe("SettingsPage model presets", () => {
     wrapper.unmount()
   })
 
-  it("requires a successful image-context load before saving an edited count", async () => {
+  it("saves the number of images by itself once it was read, and shows the stored one after a refusal", async () => {
     settingsAPI.readConfigFile.mockRejectedValueOnce(new Error("read failed"))
     vi.spyOn(ElMessage, "error").mockImplementation(() => {})
     const wrapper = mountSettingsPage("runtime")
     await flushPromises()
-    wrapper.vm.imageContext.count = 75
-    await wrapper.vm.$nextTick()
-    expect(wrapper.get("[data-test=image-context-save]").element.disabled).toBe(true)
-    await wrapper.vm.updateImageContext({ write: true })
+    const enter = async (count) => {
+      wrapper.vm.imageContext.count = count
+      await wrapper.vm.saveImageContext(count)
+    }
+    await enter(75)
     expect(settingsAPI.writeConfigFile).not.toHaveBeenCalled()
     settingsAPI.readConfigFile.mockResolvedValueOnce({ content: "" })
-    await wrapper.vm.updateImageContext()
+    await wrapper.vm.loadImageContext()
     expect(wrapper.vm.imageContext.count).toBe(50)
     settingsAPI.writeConfigFile.mockRejectedValueOnce(new Error("save failed"))
-    wrapper.vm.imageContext.count = 75
-    await wrapper.vm.updateImageContext({ write: true })
-    expect(wrapper.vm.imageContext.ready).toBe(true)
+    await enter(75)
+    expect(wrapper.vm.imageContext.count).toBe(50)
+    await enter(null)
+    expect(wrapper.vm.imageContext.count).toBe(50)
     settingsAPI.writeConfigFile.mockResolvedValueOnce({})
-    await wrapper.vm.updateImageContext({ write: true })
-    expect(settingsAPI.writeConfigFile).toHaveBeenCalledWith("image-context", '{"count":75}')
+    await enter(75)
+    expect(settingsAPI.writeConfigFile).toHaveBeenCalledTimes(2)
+    expect(settingsAPI.writeConfigFile).toHaveBeenLastCalledWith("image-context", '{"count":75}')
+    expect(wrapper.vm.imageContext.count).toBe(75)
     wrapper.unmount()
   })
 

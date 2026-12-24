@@ -423,7 +423,8 @@ class AgentLifecycleMixin:
             else None
         )
         providers = [*getattr(self, "_retired_llms", []), compact_llm, self.llm]
-        seen: set[int] = set()
+        shared = getattr(self, "_shared_llm", None)
+        seen: set[int] = set() if shared is None else {id(shared)}
         failed: list[Any] = []
         for provider in providers:
             if provider is None or id(provider) in seen:

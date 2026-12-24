@@ -4,14 +4,11 @@ import threading
 from contextlib import closing
 
 import pytest
-from kohakuvault import KVault, TextVault
+from kohakuvault import KVault
 
 import kohakuterrarium.session.store.events.flush as flush_mod
-from kohakuterrarium.session.store.events.flush import (
-    EventFlushPipeline,
-    insert_fts_rows,
-)
-from kohakuterrarium.session.vault.handles import dispose
+from kohakuterrarium.session.store.events.flush import EventFlushPipeline
+from kohakuterrarium.session.vault.held import RETRY_SECONDS, HeldWrites
 
 
 class _Timers:
@@ -26,13 +23,13 @@ class _Timers:
         return timer
 
     def live(self):
-        return [t for t in self.made if t.started and not t.cancelled]
+        return [t for t in self.made if t.started and not t.cancelled and not t.fired]
 
 
 class _ManualTimer:
     def __init__(self, interval, callback):
         self.interval, self.callback = interval, callback
-        self.started = self.cancelled = False
+        self.started = self.cancelled = self.fired = False
         self.daemon = False
 
     def start(self):
@@ -43,12 +40,16 @@ class _ManualTimer:
 
     def fire(self):
         assert self.daemon and not self.cancelled
+        self.fired = True
         self.callback()
 
 
 class _Events:
     def __init__(self, fail=0):
         self.flushes, self.fail = 0, fail
+
+    def enable_cache(self, **sizes):
+        pass
 
     def flush_cache(self):
         if self.fail:
@@ -58,23 +59,12 @@ class _Events:
         return 0
 
 
-class _Fts:
-    def __init__(self):
-        self.rows, self.batches = [], []
-
-    def insert_many(self, rows):
-        self.batches.append(list(rows))
-        self.rows.extend(rows)
-
-    def insert(self, text, meta):
-        self.rows.append((text, meta))
-
-
-def _pipeline(events=None, fts=None, *, n=3, seconds=60.0, timers=None):
+def _pipeline(events=None, *, n=3, seconds=60.0, timers=None):
     timers = timers if timers is not None else _Timers()
+    writes = HeldWrites(timer_factory=timers)
+    writes.table(events or _Events(), buffers=True)
     pipe = EventFlushPipeline(
-        events or _Events(),
-        fts,
+        writes,
         every_n=n,
         every_seconds=seconds,
         timer_factory=timers,
@@ -82,74 +72,48 @@ def _pipeline(events=None, fts=None, *, n=3, seconds=60.0, timers=None):
     return pipe, timers
 
 
-class TestInsertFtsRows:
-    def test_batch_insert(self):
-        fts = _Fts()
-        insert_fts_rows(fts, [("a", {"i": 1}), ("b", {"i": 2})])
-        insert_fts_rows(fts, [])
-        assert fts.batches == [[("a", {"i": 1}), ("b", {"i": 2})]]
-
-    def test_failed_batch_retries_per_row_and_logs_bad_rows(self, caplog):
-        class Flaky(_Fts):
-            def insert_many(self, rows):
-                raise ValueError("batch failed")
-
-            def insert(self, text, meta):
-                if text == "bad":
-                    raise ValueError("row failed")
-                super().insert(text, meta)
-
-        fts = Flaky()
-        insert_fts_rows(fts, [("a", {}), ("bad", {}), ("c", {})])
-        assert fts.rows == [("a", {}), ("c", {})]
-        assert "FTS batch insert failed" in caplog.text
-        assert "FTS indexing failed" in caplog.text
-
-    def test_real_textvault(self, tmp_path):
-        fts = TextVault(str(tmp_path / "f.db"), table="fts")
-        fts.enable_auto_pack()
-        try:
-            insert_fts_rows(fts, [("needle in text", {"k": 1}), ("other", {"k": 2})])
-            hits = fts.search("needle")
-            assert [meta for _, _, meta in hits] == [{"k": 1}]
-        finally:
-            dispose(fts)
-
-
 class TestGates:
-    def test_n_gate_commits_fts_then_events(self):
-        order = []
-
-        class Events(_Events):
-            def flush_cache(self):
-                order.append("events")
-                return super().flush_cache()
-
-        class Fts(_Fts):
-            def insert_many(self, rows):
-                order.append("fts")
-                super().insert_many(rows)
-
-        events, fts = Events(), Fts()
-        pipe, _ = _pipeline(events, fts, n=3)
-        pipe.queue_fts("hello world", {"i": 0})
+    def test_n_gate_commits_every_n(self):
+        events = _Events()
+        pipe, _ = _pipeline(events, n=3)
         pipe.appended()
         pipe.appended()
         assert events.flushes == 0 and pipe.unflushed == 2
         pipe.appended()
-        assert order == ["fts", "events"]
-        assert pipe.unflushed == 0 and fts.rows == [("hello world", {"i": 0})]
+        assert events.flushes == 1 and pipe.unflushed == 0
 
-    def test_time_gate(self, monkeypatch):
+    def test_time_gate_counts_from_the_first_buffered_event(self, monkeypatch):
         now = [100.0]
         monkeypatch.setattr(flush_mod.time, "monotonic", lambda: now[0])
         events = _Events()
         pipe, _ = _pipeline(events, n=0, seconds=5.0)
+        now[0] = 200.0
         pipe.appended()
-        assert events.flushes == 0
-        now[0] = 105.0
+        now[0] = 204.0
+        pipe.appended()
+        assert events.flushes == 0, "a pause before the events is not their age"
+        now[0] = 205.0
         pipe.appended()
         assert events.flushes == 1 and pipe.unflushed == 0
+
+    def test_an_urgent_event_takes_the_others_along(self):
+        events = _Events()
+        pipe, timers = _pipeline(events, n=0, seconds=60.0)
+        pipe.appended()
+        pipe.appended(now=True)
+        assert events.flushes == 1 and pipe.unflushed == 0
+        assert timers.live() == []
+        pipe.appended()
+        assert events.flushes == 1
+
+    def test_events_of_one_block_commit_together(self):
+        events = _Events()
+        pipe, _ = _pipeline(events, n=2)
+        with pipe.together():
+            for _ in range(5):
+                pipe.appended(now=True)
+            assert events.flushes == 0
+        assert events.flushes == 1
 
     def test_disabled_gates_wait_for_explicit_flush(self):
         events = _Events()
@@ -160,66 +124,49 @@ class TestGates:
         pipe.flush()
         assert events.flushes == 1 and pipe.unflushed == 0
 
-    def test_failed_gate_flush_is_logged_and_retried(self, caplog):
-        events = _Events(fail=1)
-        pipe, timers = _pipeline(events, n=1)
+    @pytest.mark.parametrize("gate", ["count", "time", "explicit"])
+    def test_a_failed_commit_is_tried_again_until_it_succeeds(self, gate):
+        events = _Events(fail=2)
+        pipe, timers = _pipeline(events, n=1 if gate == "count" else 0, seconds=0.1)
         pipe.appended()
-        assert "Events flush failed" in caplog.text
-        assert pipe.unflushed == 1 and len(timers.live()) == 1
-        timers.live()[0].fire()
-        assert events.flushes == 1 and pipe.unflushed == 0
+        if gate == "time":
+            timers.live()[0].fire()
+        elif gate == "explicit":
+            with pytest.raises(OSError, match="flush failed"):
+                pipe.flush()
+        pipe.appended(now=True)
+        for _ in range(2):
+            [timer] = timers.live()
+            assert timer.interval == RETRY_SECONDS and events.flushes == 0
+            timer.fire()
+        assert events.flushes == 1 and timers.live() == []
 
 
-class TestIdleTimer:
-    def test_one_timer_flushes_idle_rows(self):
-        events, fts = _Events(), _Fts()
-        pipe, timers = _pipeline(events, fts, n=100, seconds=2.0)
+class TestTimer:
+    def test_one_timer_flushes_what_waits(self):
+        events = _Events()
+        pipe, timers = _pipeline(events, n=100, seconds=2.0)
         pipe.appended()
         pipe.appended()
-        pipe.queue_fts("text row", {})
         assert len(timers.made) == 1 and timers.made[0].interval == 2.0
         timers.made[0].fire()
-        assert events.flushes == 1 and fts.rows == [("text row", {})]
+        assert events.flushes == 1
         pipe.appended()
         assert len(timers.made) == 2 and timers.made[1].started
 
-    def test_fts_row_alone_arms_timer(self):
-        fts = _Fts()
-        pipe, timers = _pipeline(fts=fts, n=100, seconds=1.0)
-        pipe.queue_fts("only text", {})
-        timers.made[0].fire()
-        assert fts.rows == [("only text", {})]
-
-    def test_timer_with_nothing_pending_is_noop(self):
+    def test_an_explicit_flush_leaves_no_timer(self):
         events = _Events()
-        pipe, timers = _pipeline(events, n=1, seconds=1.0)
-        pipe.queue_fts("x" * 20, {})
-        pipe.appended()
-        timers.made[0].fire()
-        assert events.flushes == 1
-
-    def test_failed_idle_flush_rearms(self, caplog):
-        events = _Events(fail=1)
         pipe, timers = _pipeline(events, n=100, seconds=1.0)
         pipe.appended()
-        timers.made[0].fire()
-        assert "Idle events flush failed" in caplog.text
-        assert len(timers.made) == 2
-        timers.made[1].fire()
-        assert events.flushes == 1
-
-    def test_flush_cancels_timer_and_propagates_failure(self):
-        events = _Events(fail=1)
-        pipe, timers = _pipeline(events, n=100, seconds=1.0)
-        pipe.appended()
-        with pytest.raises(OSError, match="flush failed"):
-            pipe.flush()
-        assert timers.made[0].cancelled
+        pipe.flush()
+        assert timers.live() == [] and events.flushes == 1
 
     def test_real_timer_flushes_without_appends(self, tmp_path):
-        with closing(KVault(str(tmp_path / "e.db"), table="events")) as events:
-            events.enable_cache()
-            pipe = EventFlushPipeline(events, None, every_n=1000, every_seconds=0.05)
+        file = str(tmp_path / "e.db")
+        with closing(KVault(file, table="events")) as events:
+            writes = HeldWrites()
+            writes.table(events, buffers=True)
+            pipe = EventFlushPipeline(writes, every_n=1000, every_seconds=0.05)
             done = threading.Event()
             real = events.flush_cache
 
@@ -232,21 +179,23 @@ class TestIdleTimer:
             with pipe.lock:
                 events["a:e0"] = b"row"
                 pipe.appended()
-            assert done.wait(5)
-            assert pipe.unflushed == 0
+            assert done.wait(30)
+            # Held by the timer's thread until its commit has ended.
+            with pipe.lock:
+                assert pipe.unflushed == 0
+            with closing(KVault(file, table="events")) as other:
+                assert other["a:e0"] == b"row"
             pipe.close()
 
 
 class TestClose:
     def test_close_commits_and_stops_timers(self):
-        events, fts = _Events(), _Fts()
-        pipe, timers = _pipeline(events, fts, n=100, seconds=1.0)
+        events = _Events()
+        pipe, timers = _pipeline(events, n=100, seconds=1.0)
         pipe.appended()
-        pipe.queue_fts("closing text", {})
         pipe.close()
-        assert events.flushes == 1 and fts.rows == [("closing text", {})]
+        assert events.flushes == 1
         assert timers.made[0].cancelled
-        pipe.queue_fts("late", {})
         pipe.appended()
         assert timers.live() == []
         # A timer that raced past cancel() still finds the pipeline closed.

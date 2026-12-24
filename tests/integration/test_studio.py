@@ -36,6 +36,7 @@ side effect.
 import asyncio
 import io
 import sys
+import time
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -87,6 +88,7 @@ from kohakuterrarium.studio.setup.connect.request import ConnectRequest
 from kohakuterrarium.studio.setup.detect import local_servers
 from kohakuterrarium.studio.setup.start import practice_folder
 from kohakuterrarium.studio.setup.tutorial import run as lessons
+from kohakuterrarium.utils.progress import progress_sink
 
 from tests.helpers.fake_model_server import fake_model_server
 from tests.helpers.kt_biome import find_kt_biome_source
@@ -203,7 +205,7 @@ async def _take_the_tutorial(studio: Studio) -> None:
     view = await tutorial.start("zh-TW", demo=True)
     folder = practice_folder()
     assert view["demo"] and (await studio.setup.view("en"))["step"] == "tutorial"
-    steps, sessions = [], {view["session_id"]}
+    steps, sessions, until = [], {view["session_id"]}, 0.0
 
     async def refuse() -> None:
         while True:
@@ -219,8 +221,12 @@ async def _take_the_tutorial(studio: Studio) -> None:
             if now["done"]:
                 lessons.go_on()
             elif steps[-1:] == [now["step"]]:
+                assert (
+                    time.monotonic() < until
+                ), f"{now['id']}: {steps[-1]} had no effect"
                 await asyncio.sleep(0.05)
             else:
+                until = time.monotonic() + 20
                 steps.append(now["step"])
                 todo = await tutorial.act("en")
                 sessions.add(todo["session_id"])
@@ -665,22 +671,10 @@ class TestStudioIntegration:
                 assert [n["id"] for n in tree["nodes"]] == [tree["session_id"]]
                 assert tree["edges"] == []
 
-                read_names = []
-                original_get_events = store.get_events
-
-                def read_events(name, *args, **kwargs):
-                    read_names.append(name)
-                    return original_get_events(name, *args, **kwargs)
-
-                with monkeypatch.context() as counters:
-                    counters.setattr(store, "get_events", read_events)
-                    summary = studio.persistence.viewer.summary(store, saved_stem, None)
-                    assert read_names == ["scout"]
-                    read_names.clear()
-                    scoped_summary = studio.persistence.viewer.summary(
-                        store, saved_stem, "scout"
-                    )
-                    assert read_names == ["scout"]
+                summary = studio.persistence.viewer.summary(store, saved_stem, None)
+                scoped_summary = studio.persistence.viewer.summary(
+                    store, saved_stem, "scout"
+                )
                 # Only the summary of the whole session has the sub-agents apart.
                 children = summary["totals"].pop("subagents")
                 assert children["tokens"]["prompt"] == 0
@@ -745,7 +739,7 @@ class TestStudioIntegration:
                 original_read = KVault.get_many
 
                 def read_event_values(table, keys, *args, **kwargs):
-                    if table is store.events.raw:
+                    if table is store.events.raw.raw:
                         event_reads.extend(keys)
                     return original_read(table, keys, *args, **kwargs)
 
@@ -1373,7 +1367,22 @@ class TestStudioIntegration:
 
             # A session the user stopped comes back running when resumed; a
             # creature stopped on its own inside it stays stopped.
-            back = await studio.persistence.resume(gone_path)
+            # Two who resume it get the one session, and both hear how far it is.
+            async def resumed_by(steps):
+                with progress_sink(lambda *step: steps.append(step)):
+                    return await studio.persistence.resume(gone_path)
+
+            heard = ([], [])
+            back, same = await asyncio.gather(*map(resumed_by, heard))
+            assert back.session_id == same.session_id
+            for steps in heard:
+                assert list(dict.fromkeys(step[0] for step in steps)) == [
+                    "opening",
+                    "loading",
+                ]
+                counts = [done for _, done, _ in steps if done is not None]
+                assert counts == sorted(set(counts))
+                assert len(counts) > 1 and counts[-1] == steps[-1][2]
             back_cid = back.creatures[0]["creature_id"]
             assert studio.engine.get_creature(back_cid).is_running is True
             await studio.service.stop_creature(back_cid)

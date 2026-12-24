@@ -8,6 +8,7 @@ bootstrap, so resumption is tested end-to-end without a live provider.
 import asyncio
 import os
 import time
+from pathlib import Path
 
 import pytest
 
@@ -55,6 +56,7 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
 from tests.helpers.loop_witness import LoopWitness
 from tests.helpers.queued_turns import CALL_GATE, queued_turns, user_contents
+from tests.helpers.session_formats import store_whole
 
 
 @pytest.fixture
@@ -122,6 +124,7 @@ class TestPrepareSavedSnapshot:
     @pytest.mark.parametrize("kind", ["missing", "empty", "non_list", "invalid"])
     def test_no_valid_records_skips_branch_analysis(self, tmp_path, monkeypatch, kind):
         store = SessionStore(tmp_path / "no-checkpoints.kohakutr")
+        store.meta["format_version"] = 3
         try:
             store.append_event(
                 "alice",
@@ -168,6 +171,7 @@ class TestPrepareSavedSnapshot:
         self, tmp_path, monkeypatch, mixed
     ):
         store = SessionStore(tmp_path / "checkpoints.kohakutr")
+        store.meta["format_version"] = 3
         try:
             for branch in (1, 2):
                 store.append_event(
@@ -692,7 +696,7 @@ class TestLoadConversationFallback:
                     "messages": [{"role": "assistant", "content": "prepared-only"}]
                 }
             elif source == "empty_checkpoint":
-                store.state["alice:branch_snapshots"] = [{"path": [[1, 1]]}]
+                store.conversation.segments.save("alice", snapshot, path=[[1, 1]])
             loaded = resume_mod._load_conversation_result(
                 store, "alice", prepared=prepared
             )
@@ -752,7 +756,7 @@ class TestLoadConversationFallback:
                 )
             ] == ["branch-1"]
             assert resume_branch_mod.replayed_messages_for(store, "alice", []) == []
-            store.state["alice:branch_snapshots"] = [{"path": [[1, 1]]}]
+            store.conversation.segments.save("alice", None, path=[[1, 1]])
             monkeypatch.setattr(resume_mod, "load_persisted_branch_view", forbidden)
             assert (
                 resume_mod._load_conversation_result(store, "alice", [], None).messages
@@ -1876,14 +1880,8 @@ class _ElideConfig:
     elide_tool_results = True
 
 
-class _FakeCompactConfig:
-    enabled = True
-    max_tokens = 256_000
-    threshold = 0.8
-
-
 class _FakeCompactManager:
-    config = _FakeCompactConfig()
+    config = CompactConfig()
 
 
 class _FakeAgentForInject:
@@ -2783,7 +2781,7 @@ class TestInjectSavedState:
         finally:
             store.close()
 
-    @pytest.mark.parametrize("change", ["view", "predicate_view", "conversation"])
+    @pytest.mark.parametrize("change", ["view", "conversation"])
     def test_full_replay_is_not_reused_after_restore_target_changes(
         self, tmp_path, monkeypatch, change
     ):
@@ -2804,7 +2802,6 @@ class TestInjectSavedState:
             replays = []
             replay = replay_with_settled_tools
             restore = resume_mod._restore_turn_branch_state
-            mismatch = resume_mod.snapshot_mismatches_branch
 
             def observe(events, **kwargs):
                 replays.append(kwargs["branch_view"])
@@ -2817,18 +2814,9 @@ class TestInjectSavedState:
                 if change == "conversation":
                     agent.controller.conversation = Conversation()
 
-            def change_during_predicate(*args):
-                result = mismatch(*args)
-                if change == "predicate_view":
-                    persist_branch_view(store, "alice", {1: 3})
-                return result
-
             monkeypatch.setattr(resume_mod, "replay_with_settled_tools", observe)
             monkeypatch.setattr(resume_branch_mod, "replay_with_settled_tools", observe)
             monkeypatch.setattr(resume_mod, "_restore_turn_branch_state", change_target)
-            monkeypatch.setattr(
-                resume_mod, "snapshot_mismatches_branch", change_during_predicate
-            )
             agent = _FakeAgentForInject()
             inject_saved_state(agent, store, "alice")
             target = 2 if change == "conversation" else 3
@@ -3665,14 +3653,15 @@ class TestResumedMessageSlips:
         assert user_contents(after)[-1] == "NEXT"
 
     def _save_with_the_old_key(self, path):
-        records = "queued:branch_snapshots"
-        store = SessionStore(path)
+        store_whole(path, 3, lambda saved: _with_key(saved, "slips", "model_notes"))
+        store = SessionStore(path, read_only=True)
         try:
-            latest, saved = store.conversation["queued"], store.state[records]
-            assert "'slips'" in repr(latest) and "'slips'" in repr(saved)
-            assert "'model_notes'" not in repr([latest, saved])
-            store.conversation["queued"] = _with_key(latest, "slips", "model_notes")
-            store.state[records] = _with_key(saved, "slips", "model_notes")
+            saved = [
+                store.conversation.raw["queued"],
+                store.state["queued:branch_snapshots"],
+            ]
+            assert all("'model_notes'" in repr(item) for item in saved)
+            assert "'slips'" not in repr(saved)
         finally:
             store.close()
 
@@ -3682,6 +3671,7 @@ class TestResumedMessageSlips:
         after = await self._next_request(path)
         assert after[1 : len(before)] == before[1:]
 
+        path = Path(f"{path}-v4").rename(tmp_path / "again.kohakutr")
         self._save_with_the_old_key(path)
         llm = ScriptedLLM(["again"])
         agent, store = resume_agent(path, llm=llm)
@@ -3699,8 +3689,7 @@ class TestResumedMessageSlips:
         store = SessionStore(path)
         try:
             del store.conversation["queued"]
-            for key in ("queued:branch_snapshots", "queued:snapshot_event_id"):
-                store.state.pop(key, None)
+            store.state.pop("queued:snapshot_event_id", None)
         finally:
             store.close()
         after = user_contents(await self._next_request(path))

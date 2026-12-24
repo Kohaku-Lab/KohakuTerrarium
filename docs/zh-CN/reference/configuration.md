@@ -56,7 +56,7 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `termination` | dict | `null` | 否 | 终止条件。见 [终止](#终止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 发送历史给 provider 前，删除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目录之外的文件访问：`warn` (放行；第一次用到某个路径时，结果会注明)、`block` (一律拒绝) 或 `off` (不检查)。工作目录只是默认位置，不是沙箱；需要真正的能力限制请用 `sandbox` 插件。 |
-| `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要设置的 LLM provider 支持结构化的 tool calling。 |
+| `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自定义 dict 格式。`native` 需要设置的 LLM provider 支持结构化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每只代理的 MCP server。见 [MCP server](#生物-config-里的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 插件。见 [插件](#插件)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合并的 key。例如 `[tools, subagents]`。 |
@@ -67,7 +67,7 @@ Config 里指到其他文件或包的字段，解析顺序：
 | `skills` | list[str] | `[]` | 否 | 要打开的包 skill。包的 skill 没列在这里就是停用；`"*"` 打开找到的所有包 skill。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | system prompt 里 skill 索引的字节上限。 |
 | `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 这只生物对内置框架提示文字的覆盖。 |
-| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自动得到的工具：当前 backend 的提供者原生工具与 MCP meta-tool。 |
+| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自动得到的工具：当前 backend 的供应商原生工具与 MCP meta-tool。 |
 | `max_iterations` | int \| null | `null` | 否 | 父控制器与继承它的子代理共享的次数预算。 |
 
 ### Controller 块
@@ -152,7 +152,7 @@ codex/gpt-6.1-sol@context=500000                # 同一个预算
 |---|---|---|
 | Codex (ChatGPT-OAuth) | 顶层 `reasoning_effort`、`service_tier` | GPT-6 Sol 文件位：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它会对映到 `service_tier: priority`。直接写 `service_tier: fast` 会被 OpenAI API 拒绝。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 完整级距 `none\|low\|medium\|high\|xhigh`。 |
-| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 统一级距 `minimal\|low\|medium\|high`；只有少数几个 model (Opus 4.7、GPT-5.x) 会认 `xhigh`。 |
+| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 每个模型有自己的级距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型选择器里建立的 preset 提供 OpenRouter 为该模型列出的级别。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 会默默丢掉顶层 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 用较旧的 `thinking.budget_tokens`。 |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
 
@@ -215,7 +215,7 @@ controller:
 
 因字节大小被拒绝的请求（任何 HTTP 413，包括代理的 HTML 页面；「payload too large」、「request_too_large」、「message too big」）会先把学到的上限降到被拒绝大小的 3/4，把图片压缩到它以下再重试；只要请求还在变小，最多三次。学到的上限之后适用于这个 provider、它的子代理与它的其他模型的每个请求，即使 `request_max_bytes: 0`。
 
-之后仍被拒绝，或因内容被拒绝（无效、不支持或过多的图片，超过长度的字段）的请求，会在有任何输出之前删除被拒绝的内容再重试：先是最新一条带图片的消息里的图片，再来是所有图片，最后是最新一轮工具。删除处放入一条附有提供者错误的注记，存下的对话也做同样的修改，所以之后的回合不会再发送它。经过这一切仍因大小被拒绝时，退到上下文压缩。
+之后仍被拒绝，或因内容被拒绝（无效、不支持或过多的图片，超过长度的字段）的请求，会在有任何输出之前删除被拒绝的内容再重试：先是最新一条带图片的消息里的图片，再来是所有图片，最后是最新一轮工具。删除处放入一条附有供应商错误的注记，存下的对话也做同样的修改，所以之后的回合不会再发送它。经过这一切仍因大小被拒绝时，退到上下文压缩。
 
 OpenAI 与 Codex 的 provider 超时默认是 **300 秒**，或传给 provider Python 构造函数的 `timeout`。在这里设置 `open_timeout` 或 `ping_timeout` 只覆盖对应的连接期限。这些是连接与心跳的设置，不是完成生成的期限：有响应的 WebSocket 可以继续生成更久；上游的生成期限仍然适用。
 
@@ -296,7 +296,7 @@ Dict 字段：`{type, module?, class?, options?, ...类型专属 key}`。
 - `trigger`：把一个通用 trigger 类暴露成 LLM 可调用的 setup 工具。`name` 必须与 trigger 的 `setup_tool_name` 相符。出厂 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
 - `custom` / `package`：从 `module` + `class` 加载类。
 
-提供者原生工具依当前 backend 的 `provider_native_tools` 声明自动加入。生物不需要在 `tools:` 列出这种工具，除非要覆盖它的选项。内置的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
+供应商原生工具依当前 backend 的 `provider_native_tools` 声明自动加入。生物不需要在 `tools:` 列出这种工具，除非要覆盖它的选项。内置的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
 
 简写：
 
@@ -403,6 +403,7 @@ subagents:
 | `enabled` | bool | `true` | 打开自动压缩；关闭后仍可手动运行 `/compact`。 |
 | `max_tokens` | int | profile 默认 | 目标 token 上限。 |
 | `threshold` | float | `0.8` | 达到 `max_tokens` 多少比例时启动压缩。 |
+| `at_most` | int | 无 | 这个 Token 数小于窗口比例时，到这个数就开始压缩；`target` 也改以它计算比例。 |
 | `target` | float | `0.5` | 压缩后的目标比例；预算允许时近期回合仍原样保留。 |
 | `keep_recent_turns` | int | `8` | 原样保留的回合数。 |
 | `compact_model` | str | 设置里的 | 撰写摘要的模型。没有写时用设置里**压缩用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再没有就用生物自己的；`inherit` 一律是生物自己的。 |
@@ -457,7 +458,7 @@ output_wiring:
 
 ### 生物 config 里的 MCP server
 
-每只代理自己的 MCP server。代理启动时连接。在 `~/.kohakuterrarium/mcp_servers.yaml` 有一份全域目录 (由 `kt config mcp` 管理) 用的是同一套 schema；代理在各自 config 里声明要用哪些。
+每只代理自己的 MCP server。代理启动时连接。在 `~/.kohakuterrarium/mcp_servers.yaml` 有一份全局目录 (由 `kt config mcp` 管理) 用的是同一套 schema；代理在各自 config 里声明要用哪些。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
@@ -588,17 +589,17 @@ spawn:
 
 ## 节点进程 (`node.json`)
 
-服务器（`kt web`、`kt serve`、`kt app`）可以在自己的进程里运行生物，也可以另开一个进程。
+服务器（`kt web`、`kt serve`、`kt app`）让生物在单独的进程里运行，也可以在服务器自己的进程里运行。
 在设置（生物运行 → 生物在哪里运行）、用 [`kt config node`](cli.md#kt-config-node)
 或在 `~/.kohakuterrarium/node.json` 里选择：
 
 ```json
-{ "process": "separate", "idle_minutes": 15 }
+{ "process": "same", "idle_minutes": 15 }
 ```
 
-- `same`（默认）：一个进程做所有事。
-- `separate`：生物卡住自己的进程时页面仍然有反应；那个进程结束时，KT 会重新启动它并打开
-  它的会话。每个账号一个进程，各约 60 MB；两种方式下一只生物都约占 5 MB。
+- `separate`（默认）：生物卡住自己的进程时页面仍然有反应；那个进程结束时，KT 会重新启动它并打开
+  它的会话。每个账号一个进程，各约 60 MB；两种方式下一只生物都约占 3 MB。
+- `same`：一个进程做所有事，省下这些内存。生物卡住或结束这个进程时，页面也一起停下。
 - `idle_minutes`（默认 15；`0` 表示从不）：有[账号](../guides/authentication.md)时，账号的进程这么多
   分钟没有事做就会结束，账号需要时再启动。没有账号时它一直运行。
 
@@ -637,7 +638,6 @@ terrarium:
   max_creatures: int     # 默认 0：不限
   root:                  # 选用：指定图中面向用户的特权节点
     base_config: str     # 或任何 AgentConfig 字段直接行内写
-    ...
   creatures:
     - name: str
       base_config: str   # 旧别名：`config:`
@@ -647,7 +647,7 @@ terrarium:
         can_send: [str]
       output_log: bool         # 默认 false
       output_log_size: int     # 默认 100
-      ...                      # 任何 AgentConfig 覆盖
+                               # 以及任何 AgentConfig 覆盖
   channels:
     <name>:
       description: str
@@ -726,7 +726,7 @@ Root（面向用户的特权节点）：
 - 由 `kohakuterrarium.studio.identity.drive_settings.settings` 加载 / 校验。
 - 只存可序列化的选择和选项——绝不存活的 Python 对象，也绝不存 Drive
   记录（那些活在 Drive 仓库 / session sidecar 里）。
-- **缺失** 的文件解析为运行时 **停用** 的默认。**格式错误** 的文件丢一个
+- 没有这个文件时运行时是 **开启** 的，带内置的 `generic` 与 `goal` 两种。**格式错误** 的文件丢一个
   类型化校验错误，最后一个有效文件保持不动——一个坏设置绝不会悄悄启用
   代码。
 
@@ -735,7 +735,7 @@ Root（面向用户的特权节点）：
 ```yaml
 schema_version: 1
 runtime:
-  enabled: false                  # 默认关闭；在变 true 之前什么都不跑
+  enabled: true                   # false：完全没有 Drive
   max_active_per_creature: 8
   max_pending_per_graph: 100
   max_consecutive_drive_turns: 3
@@ -756,12 +756,14 @@ runtime:
     dead_letter_days: 90
     progress_max_count: 500
     progress_max_age_days: 90
-registrations:
+registrations:                    # 省略：这两项；写出：只有写到的
   generic:                        # 一个注册项以它的稳定 name 为键
     enabled: true
+    unconditional_wake: false     # 等到条件满足或明确恢复
     options: {}
   goal:
-    enabled: false                # 已安装 != 已启用（见下）
+    enabled: true
+    unconditional_wake: false
     options: {}
 ```
 
@@ -772,7 +774,7 @@ registrations:
 
 | 字段 | 类型 | 默认 | 含义 |
 |---|---|---|---|
-| `enabled` | bool | `false` | 主开关。`false` = 引擎不拥有 Drive manager、tools、prompt 或分发器。 |
+| `enabled` | bool | `true` | 主开关。`false` = 引擎不拥有 Drive manager、tools、prompt 或分发器。 |
 | `max_active_per_creature` | int ≥ 1 | `8` | 每个受指派者并发活跃 Drive 的上限。 |
 | `max_pending_per_graph` | int ≥ 1 | `100` | 每个图待投递的背压上限。 |
 | `max_consecutive_drive_turns` | int ≥ 1 | `3` | 连续这么多个 Drive 回合后，分发让出一个位置给排队的 user / 频道 / trigger 工作。 |
@@ -847,6 +849,8 @@ Drive 记录保持按用户隔离。
 
 ## LLM profile (`~/.kohakuterrarium/llm_profiles.yaml`)
 
+这个文件可以手动编辑。保存一项设置只会改动那一项：注释、顺序、KT 不认识的键，以及为内建 provider 写的项目（例如给 `openrouter` 换一个 `base_url`）都会保留。
+
 ```yaml
 version: 3
 default_model: <preset name>
@@ -857,7 +861,7 @@ subagent_models:
   worker: codex/gpt-6-sol
 
 # 选用：group_add_node 的子 creature 默认模型。
-# 键是正规化后的 @pkg/...；default 是全域 child 默认。
+# 键是正规化后的 @pkg/...；default 是全局 child 默认。
 child_models:
   default: openrouter/mimo-v2.6-pro
   "@kt-biome/creatures/swe": codex/gpt-6-sol
@@ -893,7 +897,23 @@ presets:
 
 旧值 `codex-oauth` 为了向后兼容仍会被接受，读取时会正规化为 `codex`。
 
-`backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。模型默认中的同名字段优先于后端；两者皆省略时，沿用原有的 URL 侦测。`generic` 明确停用厂商专属处理；`gemini` 省略会话缓存键、还原工具调用的思考签章，并将工具返回的图片移到用户消息；`anthropic` 加上提示缓存标记；`opencode-go` 使用 Go 会话路由。这些选项不会更换客户端或凭证。同一网关服务多种模型时，可只在 Gemini 默认中设置 `api_dialect: gemini`，其他默认继续继承后端设置。
+`backend_type: openai` 的后端可用 `api_dialect` 指定网关实际接受的请求格式。模型预设中的同名字段优先于后端；两者皆省略时，沿用原有的 URL 侦测。`generic` 明确停用厂商专属处理；`gemini` 省略会话缓存键、还原工具调用的思考签章，并将工具返回的图片移到用户消息；`anthropic` 加上提示缓存标记；`opencode-go` 使用 Go 会话路由。这些选项不会更换客户端或凭证。同一网关服务多种模型时，可只在 Gemini 预设中设置 `api_dialect: gemini`，其他预设继续继承后端设置。
+
+```yaml
+backends:
+  gateway:
+    backend_type: openai
+    base_url: https://gateway.example/v1
+    api_key_env: GATEWAY_API_KEY
+    api_dialect: generic
+presets:
+  gateway:
+    Gemini:
+      model: google-ai-studio/gemini-4-argon
+      api_dialect: gemini
+    Other:
+      model: other-model
+```
 
 两个选填的标记说明插件可以怎么在生物旁边使用模型（[插件 hook](plugin-hooks.md)）：preset 上的 `background: true` 让它成为该供应商做这类工作的小模型，`background: false` 则排除它。backend 上的 `parallel: false` 表示它的服务器不该同时收到另一个请求；没写时，本机或私人网络上的服务器视为如此。
 
@@ -901,7 +921,7 @@ presets:
 
 `subagent_models` 让用户不用修改上游生物包，就能设置各 subagent 的默认模型。键会与最终的 `SubAgentConfig.name` 精确匹配。命中的用户设置会覆盖未设置的模型，以及 `parent`、`inherit`、`default`、`subagent-default`、`subagent_default`。直接写在该 subagent 设置上的具体 selector 仍然优先；没有命中时继承父 LLM。此映射在创建 subagent 时读取，因此修改只影响之后创建的 job。Conversation 与 Inspector Trace 会记录每个新 job 实际绑定的模型，优先显示正规化 profile selector，缺少时 fallback 到 raw model id。
 
-`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本机路径。表内 `default` 是全域 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
+`child_models` 为 `group_add_node` 提供同类的用户默认模型。它不影响 `kt run`、Studio、recipe 与直接 Python API。本次调用的 `llm` 参数优先。具名 `@pkg/...` 设置会覆盖具体模型，但表内 `default` 不会；它只用于未写模型或 `parent`、`inherit`、`default`。结果返回 `requested_llm`、`llm`、`llm_source`、`matched_key`、`llm_fallback_from` 与 `fallback_reason`。查表时按正规化的 `@pkg/...`，从当前生物到 `base_config` 祖先，由近到远使用第一个命中的键。键不匹配 `config.name`、spawn 的 `name` 或本机路径。表内 `default` 是全局 child 默认，与设置哨兵 `default` 不是同一个意思。表中的 selector 不可用时，回退到调用者模型，再回退到 `default_model`。工具返回 `llm`、`llm_source` 与 `llm_fallback_from`。文件在 spawn 时读取，修改只影响之后的 spawn。
 
 ### 为单一生物覆盖模型设置
 
@@ -918,7 +938,7 @@ child_models:
 键与模型选择器都必须是非空字符串。`base_config` 依键合并；区域项目只覆盖 `llm_profiles.yaml` 中的同名键。运行时创建的子生物不会继承调用端的对照表来决定自己后续调用的模型。
 
 - `subagents[].model` 指定的具体模型优先。否则即使写了 `inherit`，也会先依 Subagent 名称查表，未命中才继承父模型。`subagent_models.default` 不是通用默认值。
-- 创建时明确传入的 `llm` 优先。合并后由近到远比对包参照，因此全域精确参照优先于区域祖先参照。子生物自身的具体模型优先于 `child_models.default`。
+- 创建时明确传入的 `llm` 优先。合并后由近到远比对包参照，因此全局精确参照优先于区域祖先参照。子生物自身的具体模型优先于 `child_models.default`。
 
 ### OpenAI 兼容的重试
 
@@ -954,14 +974,14 @@ Anthropic backend preset 可以通过 `extra_body` 传递 SDK request field；pr
 
 直连的 Anthropic provider 在流式传输与非流式传输请求之前都会准备内嵌图片，包括工具结果里的图片。支持的静态图片会缩到 2000×2000 像素以内，并朝每张 512,000 字节压缩。完整的 JSON 请求超过 28 MB 时，provider 会降低每张图片的目标，但保留每个图片块。准备好的副本会缓存；来源文件与存下的对话不变。
 
-压缩可能减少图片细节。透明会保留；转成 PNG 反而更大时，透明图片保留原本的编码。图片预算需要时，不透明的灰阶图片可能使用 JPEG。在每张目标之内的动画图片原样发送；超过的只送第一格，并像静态图片一样准备。损坏、不支持（包括高位元深度）或超过 4000 万像素的图片，由 provider 的限制决定。字节目标是尽力而为：很长的文字、文档或压不小的图片仍可能造成提供者的大小错误。
+压缩可能减少图片细节。透明会保留；转成 PNG 反而更大时，透明图片保留原本的编码。图片预算需要时，不透明的灰阶图片可能使用 JPEG。在每张目标之内的动画图片原样发送；超过的只送第一格，并像静态图片一样准备。损坏、不支持（包括高位元深度）或超过 4000 万像素的图片，由 provider 的限制决定。字节目标是尽力而为：很长的文字、文档或压不小的图片仍可能造成供应商的大小错误。
 
 若要在代码里加入新的 transport 实现，请在 `src/kohakuterrarium/llm/` 下创建 `BaseLLMProvider` 子类，用 KohakuTerrarium 内部 OpenAI-shaped message dict 实现 `_stream_chat()` 与 `_complete_chat()`，把 backend type 加进 `validate_backend_type()`，并扩展 `bootstrap/llm.py` 让解析后的 `LLMProfile.backend_type` 能实例化它。provider 专属的 request/response 转换应停留在这个边界，不要为了单一 provider 改 controller 或 conversation storage。
 
 自定义 backend 还可以声明：
 
-- `provider_name`：检查提供者原生工具是否支持这个 backend 时使用的身份。
-- `provider_native_tools`：要自动加入使用这个 backend 的生物的内置提供者原生工具。
+- `provider_name`：检查供应商原生工具是否支持这个 backend 时使用的身份。
+- `provider_native_tools`：要自动加入使用这个 backend 的生物的内置供应商原生工具。
 
 所有附带的 preset 请看 [builtins.md：LLM presets](builtins.md#llm-presets)；每个 preset 的 group 与 option 目录见 [builtins.md：Variation groups](builtins.md#variation-groups)；在 controller config 里怎么选特定 variation 见 [Variation selector](#variation-selector)。
 
@@ -969,7 +989,7 @@ Anthropic backend preset 可以通过 `extra_body` 传递 SDK request field；pr
 
 ## MCP server 目录 (`~/.kohakuterrarium/mcp_servers.yaml`)
 
-全域 MCP registry，用来替代每只代理的 `mcp_servers:`。
+全局 MCP registry，用来替代每只代理的 `mcp_servers:`。
 
 ```yaml
 - name: sqlite
@@ -980,7 +1000,7 @@ Anthropic backend preset 可以通过 `extra_body` 传递 SDK request field；pr
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: ${MCP_API_KEY} }
+  env: { API_KEY: "${MCP_API_KEY}" }
 ```
 
 字段：

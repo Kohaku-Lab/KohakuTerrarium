@@ -98,6 +98,11 @@ describe("what is asked, in one line", () => {
     expect(askOf({ who: "coder", message: null })).toBeNull()
   })
 
+  it("names of a call with several values the first, without its label", () => {
+    const item = { who: "coder", message: ask("e", [arg("a.md", "path"), arg("hi", "content")]) }
+    expect(waitLine(item, "coder", t)).toBe("bash: a.md")
+  })
+
   it("names who asks only where the name is not shown already", () => {
     const item = { who: "coder", message: null, asked }
     expect(waitLine(item, "Nightly", t)).toBe("coder · bash: rm -rf build")
@@ -155,6 +160,14 @@ describe("what waits", () => {
     const rows = [{ ...row("g1", ["coder"]), asks: [{ creature: "coder", text: "Which?" }] }]
     const [item, ...more] = waitingItems({ targets, rows, chatOf })
     expect([item.asked.text, item.scope, more.length]).toEqual(["Which?", "s", 0])
+  })
+
+  it("leaves out who can be answered only once their machine is back", () => {
+    const away = { ...chat, machineAwayAt: (tab) => (tab === "root" ? "desk" : "") }
+    const targets = [{ scope: "s", tab: "root" }]
+    const rows = [row("g1", ["lead", "coder"])]
+    const items = waitingItems({ targets, rows, chatOf: () => away })
+    expect(items.map((i) => i.who)).toEqual(["coder"])
   })
 
   it("drops a creature from a list that is older than its answer", () => {

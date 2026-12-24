@@ -18,6 +18,8 @@ export const ADD_KINDS = [
 
 export const NEW = "$new"
 
+const DIRECTIONS = ["listen", "send"]
+
 const NAME_RE = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]{0,63}$/u
 
 /** Whether `name` is a valid creature or channel name; letters of any script count. */
@@ -98,9 +100,10 @@ export function validateAddForm(form, ctx = {}) {
  * description}, addCreature {body}, wire {creature, channel, direction},
  * addOutput {from, to}, applyRecipe {configPath}. The creature is added
  * first, so a config the server rejects leaves nothing behind; channel
- * membership is wired after the add so every session kind takes it.
+ * membership is wired after the add so every session kind takes it. The
+ * `creatures` of the session join a channel that comes with the creature.
  */
-export function buildAddPlan(form) {
+export function buildAddPlan(form, creatures = []) {
   const steps = []
   if (isCreatureKind(form.kind)) {
     const name = form.name.trim()
@@ -109,7 +112,12 @@ export function buildAddPlan(form) {
     else body.config_yaml = form.configYaml
     steps.push({ op: "addCreature", body })
     for (const ch of usedNewChannels(form))
-      steps.push({ op: "addChannel", name: ch, description: "" })
+      steps.push(
+        { op: "addChannel", name: ch, description: "" },
+        ...DIRECTIONS.flatMap((direction) =>
+          creatures.map((creature) => ({ op: "wire", creature, channel: ch, direction })),
+        ),
+      )
     for (const ch of form.listen)
       steps.push({ op: "wire", creature: NEW, channel: ch, direction: "listen" })
     for (const ch of form.send)
@@ -127,6 +135,20 @@ export function buildAddPlan(form) {
       steps.push({ op: "wire", creature: c, channel: name, direction: "send" })
   }
   return steps
+}
+
+/** The steps as they are told: who listens to a channel, or sends to it, is one step with `creatures`. */
+export function toldSteps(steps) {
+  const told = []
+  for (const step of steps) {
+    const { creature, ...wire } = step
+    const same = (one) =>
+      step.op === "wire" && one.channel === step.channel && one.direction === step.direction
+    const earlier = told.find(same)
+    if (earlier) earlier.creatures.push(creature)
+    else told.push(step.op === "wire" ? { ...wire, creatures: [creature] } : step)
+  }
+  return told
 }
 
 /** `base` reduced to a valid name, suffixed -2, -3, … until it is not in `taken`. */

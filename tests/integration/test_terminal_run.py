@@ -32,17 +32,43 @@ def _creature(name: str, **extra) -> dict:
     }
 
 
+COUNTING = """
+from kohakuterrarium.commands.base import BaseCommand, CommandResult
+from kohakuterrarium.modules.plugin import BasePlugin
+
+
+class Total(BaseCommand):
+    command_name = "total"
+    description = "The sum so far."
+
+    async def _execute(self, args, context):
+        return CommandResult(content="three")
+
+
+class Counting(BasePlugin):
+    def contribute_commands(self):
+        return {"total": Total()}
+"""
+
+
 @pytest.fixture
 def team(tmp_path: Path) -> Path:
-    """A root and a counter that listens on the channel ``tasks``."""
+    """A root, and a counter with a plugin that listens on the channel ``tasks``."""
     folder = tmp_path / "team"
     (folder / "helper").mkdir(parents=True)
     helper = _creature("helper", input={"type": "none"})
     (folder / "helper" / "config.yaml").write_text(yaml.safe_dump(helper), "utf-8")
+    (folder / "counting.py").write_text(COUNTING, "utf-8")
+    counting = {"name": "counting", "type": "custom", "class": "Counting"}
+    counter = _creature(
+        "counter",
+        channels={"listen": ["tasks"]},
+        plugins=[{**counting, "module": "counting.py"}],
+    )
     recipe = {
         "name": "team",
         "root": _creature("root"),
-        "creatures": [_creature("counter", channels={"listen": ["tasks"]})],
+        "creatures": [counter],
         "channels": {"tasks": {"description": "what is to be counted"}},
     }
     (folder / "terrarium.yaml").write_text(
@@ -51,16 +77,37 @@ def team(tmp_path: Path) -> Path:
     return folder
 
 
+class _TeamLLM(ScriptedLLM):
+    """One model for a team; every creature has a script of its own."""
+
+    def __init__(self, scripts: dict[str, ScriptedLLM]):
+        super().__init__()
+        self.scripts = scripts
+
+    async def chat(self, messages, **kwargs):
+        system = str(messages[0])
+        name = next(name for name in self.scripts if f"You are {name}." in system)
+        async for chunk in self.scripts[name].chat(messages, **kwargs):
+            yield chunk
+
+
 @pytest.fixture
 def says(monkeypatch: pytest.MonkeyPatch):
-    """Sets what the one model of the whole team says, by what it was told."""
+    """Sets what each creature says, by what it was told.
 
-    def script(*answers: tuple[str, str]) -> ScriptedLLM:
-        entries = [ScriptEntry(text, match=told) for told, text in answers]
-        entries.append(STORY)
-        llm = ScriptedLLM([*entries, ScriptEntry("Nothing more to say.")])
+    A message in a channel reaches the root as well as the creature it is for.
+    """
+
+    def script(**answers: list[tuple[str, str]]) -> None:
+        scripts = {
+            name: ScriptedLLM(
+                [ScriptEntry(text, match=told) for told, text in said]
+                + [STORY, ScriptEntry("Nothing more to say.")]
+            )
+            for name, said in answers.items()
+        }
+        llm = _TeamLLM(scripts)
         install_llm_seam(monkeypatch, lambda: llm)
-        return llm
 
     return script
 
@@ -87,13 +134,15 @@ async def test_a_team_on_the_full_screen_and_again_after_a_resume(
     )
     ask = "[/group_send]\n@@to=extra\n@@message=How many pears?\n[group_send/]"
     says(
-        ("Hello root", "Welcome at the root."),
-        ("three apples", "Counted three."),
-        ("Make a helper", spawn),
-        ("Ask the helper", ask),
-        ("How many pears?", "None that I know of."),
-        ("What was that", "A story."),
-        ("After the break", "Back at work."),
+        root=[
+            ("Hello root", "Welcome at the root."),
+            ("Make a helper", spawn),
+            ("Ask the helper", ask),
+            ("What was that", "A story."),
+            ("After the break", "Back at work."),
+        ],
+        counter=[("three apples", "Counted three.")],
+        helper=[("How many pears?", "None that I know of.")],
     )
     session = tmp_path / "team.kohakutr"
     with full_screen(monkeypatch) as screen:
@@ -160,9 +209,16 @@ async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
     team, says, tmp_path, monkeypatch
 ):
     says(
-        ("Hello root", "Welcome at the root."),
-        ("three apples", "Counted three."),
-        ("After the break", "Back at work."),
+        root=[
+            ("Hello root", "Welcome at the root."),
+            ("Are you there", "Still here."),
+            ("After the break", "Back at work."),
+        ],
+        counter=[
+            ("three apples", "Counted three."),
+            ("five pears", "Counted five."),
+            ("seven plums", "Counted seven."),
+        ],
     )
     session = tmp_path / "team.kohakutr"
     with inline(monkeypatch) as terminal:
@@ -170,8 +226,50 @@ async def test_a_team_in_the_lines_of_the_terminal_and_again_after_a_resume(
         await terminal.shows("root", "counter")
         await terminal.type("Hello root")
         await terminal.shows("Welcome at the root.")
+
+        # The answer of another creature waits in its own view, with a mark at its name.
         await terminal.type("@counter three apples")
-        await terminal.shows("Counted three.")
+        await terminal.shows("●")
+        await terminal.type("Are you there")
+        await terminal.shows("Still here.")
+        assert "Counted three." not in terminal.text()
+
+        # Tab goes there, also with something typed, which is there on the way back.
+        terminal.press("half a thought")
+        await terminal.shows("half a thought")
+        terminal.turn_page()
+        terminal.press("\t")
+        await terminal.shows("▸ counter", "@counter three apples", "Counted three.")
+        assert "Welcome at the root." not in terminal.text()
+        terminal.turn_page()
+        terminal.press("\t")
+        await terminal.shows("▸ root", "half a thought")
+
+        # The list of creatures: filter, look into one, answer it from there.
+        terminal.press("\x01")
+        await terminal.shows("Filter: (none)")
+        terminal.press("cox")
+        await terminal.shows("No creatures match the filter.")
+        terminal.press("\x7f")
+        terminal.turn_page()
+        terminal.press(" ")
+        await terminal.shows("counter (peek)", "Counted three.")
+        await terminal.type("five pears")
+        await terminal.shows("Counted five.")
+        terminal.turn_page()
+        terminal.press("\x1b")
+        await terminal.shows("▸ root", "half a thought")
+        terminal.press("\x15")
+
+        # A creature with a command of a plugin stops and starts again.
+        await terminal.type("/stop counter")
+        await terminal.shows("Stopped counter")
+        await terminal.type("/start counter")
+        await terminal.shows("Started counter")
+        await terminal.type("@counter seven plums")
+        terminal.press("\t")
+        await terminal.shows("Counted seven.")
+        terminal.press("\t")
         await terminal.type("/exit")
         assert await finish_within(running, "leaving", 20) == 0
 

@@ -38,15 +38,20 @@ import asyncio
 import base64
 import json
 import os
+import re
 import shutil
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketDenialResponse
 
+import kohakuterrarium
 import kohakuterrarium.api.routes.persistence.preflight_metadata as _preflight_metadata
 import kohakuterrarium.api.routes.persistence.resume.cluster as _resume_cluster
 from kohakuterrarium import tool
@@ -63,6 +68,7 @@ from kohakuterrarium.api.routes.catalog import _deps as _catalog_deps
 from kohakuterrarium.api.ws import changes as ws_changes
 from kohakuterrarium.bootstrap import agent_init as _agent_init
 from kohakuterrarium.bootstrap import llm as _bootstrap_llm
+from kohakuterrarium.cli.session_file import resolve_session
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.core.agent import model as _agent_model
 from kohakuterrarium.packages.resolve import resolve_package_path
@@ -283,6 +289,19 @@ class TestApiIntegration:
         assert version["mode"] == "standalone"
         assert version["node_count"] == 1
 
+        # A page of another version learns that a part is missing here, and
+        # tells it from a thing of its own that was not found.
+        resp = client.post("/api/a-part-of-another-version", json={})
+        assert resp.status_code == 404
+        assert resp.headers["X-KT-Unknown-Route"] == kohakuterrarium.__version__
+        with pytest.raises(WebSocketDenialResponse) as refused:
+            with client.websocket_connect("/ws/a-part-of-another-version"):
+                pass
+        assert refused.value.headers["X-KT-Unknown-Route"]
+        resp = client.get("/api/sessions/active/never-there")
+        assert resp.status_code == 404
+        assert "X-KT-Unknown-Route" not in resp.headers
+
         # Catalog: server-info, commands, builtin models, registry.
         resp = client.get("/api/configs/server-info")
         assert resp.status_code == 200
@@ -401,11 +420,11 @@ class TestApiIntegration:
         (ext_src / "creatures" / "shorty-plus").mkdir(parents=True)
         (ext_src / "kohaku.yaml").write_text(
             "name: shorthand-pkg-extended\nversion: 1.0.0\n"
-            "creatures:\n  - name: shorty-plus\n",
+            "creatures:\n  - name: shorty-plus\n    description: sibling creature\n",
             encoding="utf-8",
         )
         (ext_src / "creatures" / "shorty-plus" / "config.yaml").write_text(
-            "name: shorty-plus\ndescription: sibling creature\nsystem_prompt: probe\n",
+            "name: shorty-plus\nsystem_prompt: probe\n",
             encoding="utf-8",
         )
         resp = client.post(
@@ -417,6 +436,11 @@ class TestApiIntegration:
         resp = client.get("/api/configs/creatures")
         assert resp.status_code == 200
         sibling_refs = {e["name"]: e["path"] for e in resp.json()}
+        # What a creature is for is said in its config or in the manifest.
+        for listed in (resp.json(), client.get("/api/registry").json()):
+            purposes = {e["name"]: e["description"] for e in listed}
+            assert purposes["shorty"] == "shorthand creature"
+            assert purposes["shorty-plus"] == "sibling creature"
         assert sibling_refs["shorty"] == "@shorthand-pkg/creatures/shorty"
         assert (
             sibling_refs["shorty-plus"]
@@ -488,15 +512,15 @@ class TestApiIntegration:
         resp = client.get("/api/studio/workspace")
         assert resp.status_code == 200
         summary = resp.json()
-        assert set(summary) == {
-            "creatures",
-            "modules",
-            "root",
-            "ref_prefix",
-            "is_project",
-            "terrariums",
-        }
         assert summary["ref_prefix"] is None and summary["is_project"] is False
+        # What Studio opens by itself comes too late to replace it.
+        late = client.post(
+            "/api/studio/workspace/open", json={"path": "@", "unless_open": True}
+        )
+        assert late.status_code == 200 and late.json() == summary
+        assert client.get("/api/studio/workspace").json() == summary
+        # An ordinary folder belongs to no package.
+        assert summary["package"] is None
         assert summary["terrariums"] == []
 
         # Creatures: empty, then scaffold one, then it lists + loads.
@@ -517,6 +541,16 @@ class TestApiIntegration:
         assert resp.status_code == 409
         resp = client.get("/api/studio/creatures/ghost-creature")
         assert resp.status_code == 404
+        # A config broken by hand says where it is wrong, on load and on save.
+        broken = workspace_dir / "creatures" / "broken"
+        broken.mkdir()
+        (broken / "config.yaml").write_text("name: x\ntools: [read,\n", "utf-8")
+        for resp in (
+            client.get("/api/studio/creatures/broken"),
+            client.put("/api/studio/creatures/broken", json={"config": {}}),
+        ):
+            assert resp.status_code == 400
+            assert "line 3" in resp.json()["detail"]["message"]
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",
@@ -1005,6 +1039,7 @@ class TestApiIntegration:
         assert resp.json() == []
         # Unknown id on the unified + legacy getters → 404.
         assert client.get("/api/sessions/active/ghost-id").status_code == 404
+        assert client.get("/api/sessions/active/ghost-id/away").status_code == 404
         assert client.get("/api/sessions/active/agents/ghost-id").status_code == 404
 
         # Metrics now reports one running solo creature.
@@ -1111,10 +1146,11 @@ class TestApiIntegration:
                 new_version("i_1", "image", "chart.png", rel, media_type="image/png"),
             )
 
-        assert client.get(f"{base}/pearls").json() == {"recorded": True, "pearls": []}
+        nothing = {"recorded": True, "pearls": [], "deleted": {}}
+        assert client.get(f"{base}/pearls").json() == nothing
         whole = f"{base.rsplit('/creatures/', 1)[0]}/pearls"
         (listed,) = client.get(whole).json()["creatures"].values()
-        assert listed == {"recorded": True, "pearls": []}
+        assert listed == nothing
         with client.websocket_connect(ws_url) as viewer:
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)
@@ -1284,6 +1320,18 @@ class TestApiIntegration:
             assert "has cart.py open and has marked line 2" in read[-2]
             assert "total = 0" in read[-2] and "cart.py" not in read[-1]
             assert "cart.py" not in str(sent_frames)
+            # A picture is a file of the session for everyone who sees the message.
+            shot = "data:image/png;base64,c2hvdA=="
+            picture = {"type": "image_url", "image_url": {"url": shot}}
+            sender.send_json({"type": "input", "content": [picture]})
+            while sender.receive_json().get("type") != "idle":
+                pass
+            assert shot in str(live.agent.llm.last_messages)
+            events = client.get(f"{base}/history").json()["events"]
+            asked = [e for e in events if e["type"] == "user_message"][-1]
+            address = asked["content"][0]["image_url"]["url"]
+            assert client.get(address).content == b"shot"
+            assert "c2hvdA" not in str(events)
 
         original_events = client.get(f"{base}/history").json()["events"]
         with client.websocket_connect(ws_url) as ws:
@@ -1302,12 +1350,16 @@ class TestApiIntegration:
                 edit_frames.append(frame)
                 if frame.get("type") == "processing_end":
                     break
-            assert any(
-                frame.get("type") == "user_input"
-                and frame.get("request_id") == "m1b-edit"
-                and frame.get("content") == parts
+            [shown] = [
+                frame["content"]
                 for frame in edit_frames
-            ), edit_frames
+                if frame.get("type") == "user_input"
+                and frame.get("request_id") == "m1b-edit"
+            ]
+            address = shown[0]["image_url"]["url"]
+            assert client.get(address).content == b"a"
+            kept = {**parts[0]["image_url"], "url": address}
+            assert shown == [{**parts[0], "image_url": kept}, *parts[1:]]
         after_edit = client.get(f"{base}/history").json()["events"]
         assert after_edit[: len(original_events)] == original_events
         edited_root = next(
@@ -1316,7 +1368,7 @@ class TestApiIntegration:
             if event.get("type") == "user_message"
             and event.get("request_id") == "m1b-edit"
         )
-        assert edited_root["content"] == parts
+        assert edited_root["content"] == shown
         prepared = next(
             message["content"]
             for message in reversed(scripted_llm.call_log[-1])
@@ -1355,7 +1407,7 @@ class TestApiIntegration:
                 if event.get("type") == "user_message"
                 and event.get("request_id") == "m1b-rerun"
             )["content"]
-            == parts
+            == shown
         )
 
         transport_requests = []
@@ -1939,7 +1991,7 @@ class TestApiIntegration:
         # Legacy ``DELETE /agents/{id}`` stops the solo session.
         resp = client.delete(f"/api/sessions/active/agents/{alias_cid}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert alias_sid not in {
             s["session_id"] for s in client.get("/api/sessions/active").json()
         }
@@ -2011,7 +2063,7 @@ class TestApiIntegration:
         # 6. DELETE the session — it leaves the active list.
         resp = client.delete(f"/api/sessions/active/{session_id}")
         assert resp.status_code == 200
-        assert resp.json() == {"status": "stopped"}
+        assert resp.json() == {"status": "stopped", "waiting": []}
         assert client.get("/api/sessions/active").json() == []
         # Deleting it again → 404.
         resp = client.delete(f"/api/sessions/active/{session_id}")
@@ -2453,6 +2505,10 @@ class TestApiIntegration:
         # The summary names the saved creature and carries a totals block.
         assert "alice" in summary["agents"]
         assert "tool_calls" in summary["totals"]
+        resp = client.get(
+            f"/api/sessions/{saved_name}/summary", params={"only": "subagents"}
+        )
+        assert resp.json()["totals"] == {"subagents": summary["totals"]["subagents"]}
         # Summary scoped to a specific agent still reports that agent.
         resp = client.get(
             f"/api/sessions/{saved_name}/summary", params={"agent": "alice"}
@@ -2595,6 +2651,25 @@ class TestApiIntegration:
         assert resp.json()["count"] >= 1
         resp = client.get("/api/sessions/no-such-session/search", params={"q": "x"})
         assert resp.status_code == 404
+
+        # A long session nobody searched yet: a page that does not wait gets what is
+        # read so far and how far that is, has the rest read, and then finds all.
+        long_store = SessionStore(tmp_path / "sessions" / "long-one.kohakutr")
+        long_store.init_meta("long-one", "agent", "/cfg", str(tmp_path), ["alice"])
+        for number in range(700):
+            said = {0: "the first lantern", 699: "the last lantern"}.get(number, "calm")
+            long_store.append_event("alice", "user_input", {"content": said})
+        long_store.close(update_status=False)
+        early = {"q": "lantern", "mode": "auto", "wait": 0}
+        found = client.get("/api/sessions/long-one/search", params=early).json()
+        assert [hit["content"] for hit in found["results"]] == ["the first lantern"]
+        assert 0 < found["reading"]["done"] < found["reading"]["total"] == 700
+        prepare = "/api/sessions/long-one/search/prepare"
+        assert client.post(prepare, params={"wait": 20}).json() == {}
+        found = client.get("/api/sessions/long-one/search", params=early).json()
+        assert found["count"] == 2 and "reading" not in found
+        assert client.post("/api/sessions/no-such/search/prepare").status_code == 404
+        assert client.delete("/api/sessions/long-one").status_code == 200
 
         # Fork the saved session at event 1 into a new .kohakutr.
         resp = client.post(f"/api/sessions/{saved_name}/fork", json={"at_event_id": 1})
@@ -3503,17 +3578,23 @@ terrarium:
         resp = client.post(add_url, json={"name": "x", "config_yaml": "- a\n- b"})
         assert resp.status_code == 400
         assert "mapping" in resp.json()["detail"]
-        resp = client.post(
-            add_url,
-            json={
-                "name": "dora",
-                "config_yaml": (
-                    'system_prompt: "You are dora."\n'
-                    "input: {type: none}\noutput: {type: stdout}\n"
-                ),
-            },
-        )
-        assert resp.status_code == 200
+        # A page that watches the session hears of the newcomer long before the next look.
+        monkeypatch.setattr(ws_changes, "BEAT_SECONDS", 3600.0)
+        with client.websocket_connect("/ws/changes") as ws:
+            ws.send_json({"watch": [f"session:{session_id}"]})
+            assert ws.receive_json()["type"] == "watching"
+            resp = client.post(
+                add_url,
+                json={
+                    "name": "dora",
+                    "config_yaml": (
+                        'system_prompt: "You are dora."\n'
+                        "input: {type: none}\noutput: {type: stdout}\n"
+                    ),
+                },
+            )
+            assert resp.status_code == 200
+            assert ws.receive_json()["kinds"] == [f"session:{session_id}"]
         assert resp.json()["status"] == "running"
         # The dialog wires channels after the add, through the topology route.
         resp = client.post(
@@ -3702,6 +3783,28 @@ terrarium:
         )
         assert resp.status_code == 200
         dave_sid = resp.json()["session_id"]
+        dave_id = resp.json()["agent_id"]
+        resp = client.post(
+            f"/api/sessions/{dave_sid}/creatures/{dave_id}/chat",
+            json={"message": "only a walrus knows"},
+        )
+        assert resp.status_code == 200
+
+        def listed(**query) -> list[str]:
+            query = {"refresh": "true", "limit": 100, **query}
+            rows = client.get("/api/sessions", params=query).json()["sessions"]
+            return [row["name"] for row in rows]
+
+        def in_terminal() -> set[str]:
+            """What the list of ``kt resume`` offers."""
+            with monkeypatch.context() as asked, StringIO() as said:
+                asked.setattr("builtins.input", lambda _: "0")
+                with redirect_stdout(said):
+                    resolve_session(None)
+                return set(re.findall(r"(\S+)  \d{4}-\d\d-\d\d ", said.getvalue()))
+
+        apart = listed()
+        [dave_file] = listed(search="walrus")
         resp = client.post(f"/api/sessions/topology/{cd_sid}/merge/{dave_sid}")
         assert resp.status_code == 200
         merged_sid = resp.json()["session_id"]
@@ -3710,6 +3813,17 @@ terrarium:
         assert resp.status_code == 404, resp.text
         resp = client.get(f"/api/sessions/active/{merged_sid}/creatures")
         assert {c["name"] for c in resp.json()} == {"alice", "carol", "dave"}
+        # The list has the one it went into, a search for its words too, and that
+        # one names it.
+        [team_file] = listed(search="walrus")
+        assert team_file != dave_file
+        went_in = {*apart} - {*listed()}
+        assert dave_file in went_in and len(listed()) == len(apart) - 1
+        assert in_terminal() == {*listed()}
+        tree = client.get(f"/api/sessions/{team_file}/tree").json()
+        merged = {node["id"] for node in tree["nodes"] if node.get("is_merged_stub")}
+        assert merged == went_in
+        assert client.get(f"/api/sessions/{dave_file}/history").status_code == 200
 
         # Whole-log reads of the running session answer what its file answers
         # once it has stopped.
@@ -3754,6 +3868,27 @@ terrarium:
                 assert seen and [r["turn_index"] for r in rows] == [
                     r["turn_index"] for r in seen
                 ]
+        # Its file was kept: without the one it went into it is listed again.
+        assert not went_in & {*listed()}
+        assert client.delete(f"/api/sessions/{team_file}").status_code == 200
+        assert went_in <= {*listed()}
+        assert in_terminal() == {*listed()}
+        # It does not count as running or crashed, and goes on as a session of its
+        # own, also a second time.
+        rows = client.get("/api/sessions", params={"limit": 100}).json()["sessions"]
+        ended = {row["stop_reason"] for row in rows if row["name"] in went_in}
+        assert ended == {"user"}
+        for words in ("a walrus again", "a walrus once more"):
+            resp = client.post(f"/api/sessions/{dave_file}/resume")
+            assert resp.status_code == 200, resp.text
+            alone = resp.json()["instance_id"]
+            [dave] = client.get(f"/api/sessions/active/{alone}/creatures").json()
+            assert dave["name"] == "dave"
+            url = f"/api/sessions/{alone}/creatures/{dave['creature_id']}"
+            assert client.post(f"{url}/chat", json={"message": words}).is_success
+            assert client.delete(f"/api/sessions/active/{alone}").is_success
+        said = client.get(f"/api/sessions/{dave_file}/history/dave").text
+        assert "only a walrus knows" in said and "a walrus once more" in said
 
 
 def test_session_dir_env_isolation(client: TestClient, tmp_path: Path) -> None:
@@ -4247,7 +4382,14 @@ class TestMultiNodeApiIntegration:
 
         class _Service(_IntegMultiNodeService):
             async def wire_creature(
-                self, session_id, creature_id, channel, direction, *, enabled=True
+                self,
+                session_id,
+                creature_id,
+                channel,
+                direction,
+                *,
+                enabled=True,
+                join=False,
             ):
                 wire_calls.append(
                     (session_id, creature_id, channel, direction, enabled)

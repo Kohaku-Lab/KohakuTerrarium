@@ -9,8 +9,8 @@
       <div v-if="loading" class="px-3 py-6 text-center text-xs text-warm-400">{{ t("add.loading") }}</div>
       <div v-else-if="error" class="px-3 py-4 text-xs text-coral" role="alert">{{ error }}</div>
       <div v-else-if="!filtered.length" class="px-3 py-6 text-center text-xs text-warm-400">
-        {{ t(rows.length ? "add.noConfigs" : "add.noneInstalled") }}
-        <button v-if="!rows.length" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none text-xs text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
+        {{ t(rows.length ? "add.noConfigs" : auth.mayChangeHost ? "add.noneInstalled" : "add.askForInstall") }}
+        <button v-if="!rows.length && auth.mayChangeHost" type="button" class="block mx-auto mt-1 min-h-8 bg-transparent border-none text-xs text-iolite hover:underline" data-test="add-library" @click="openLibrary">{{ it("setup.library") }}</button>
       </div>
       <button v-for="r in filtered" :key="r.path" type="button" class="w-full text-left px-3 py-2 flex items-start gap-2.5 hover:bg-warm-100 dark:hover:bg-warm-800/60" :class="modelValue === r.path ? 'bg-iolite/10' : ''" :data-test="`add-config-${r.name}`" @click="$emit('update:modelValue', r.path)">
         <span class="kt-v2-b mt-0.5 w-3.5 h-3.5 rounded-full border-2 shrink-0" :class="modelValue === r.path ? 'border-iolite bg-iolite-mark' : 'border-warm-300 dark:border-warm-600'" />
@@ -30,6 +30,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { configAPI } from "@/platform/api/api"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
@@ -37,7 +38,7 @@ import { useI18n } from "@/platform/i18n/i18n"
  * terrarium recipes (`kind="terrarium"`); `modelValue` is the chosen path.
  * `onNode` lists the creature configs of that machine; with `siteRequired`
  * and no `onNode` it lists nothing and asks for a machine. Without any it
- * leads to the library and emits `left`.
+ * leads to the library and emits `left`, or says whom to ask where this account installs nothing.
  */
 const props = defineProps({
   kind: { type: String, default: "creature" },
@@ -49,6 +50,7 @@ const emit = defineEmits(["update:modelValue", "picked", "left"])
 
 const t = useV2T()
 const { t: it } = useI18n()
+const auth = useAuthStore()
 const rows = ref([])
 const loading = ref(false)
 const error = ref("")

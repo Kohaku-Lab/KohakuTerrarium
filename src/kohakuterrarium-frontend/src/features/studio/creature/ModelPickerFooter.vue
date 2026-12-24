@@ -39,7 +39,7 @@
         <div v-if="loading" class="text-xs text-warm-500 p-2">
           {{ t("studio.common.loading") }}
         </div>
-        <button v-for="m in filtered" :key="m.name" :class="['text-left px-2.5 py-1.5 rounded border text-xs transition-colors', isCurrent(m) ? 'border-iolite bg-iolite/10' : m.available ? 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800' : 'border-transparent text-warm-500']" @click="onPick(m)">
+        <button v-for="m in filtered" :key="m.name" :class="['text-left px-2.5 py-1.5 rounded border text-xs transition-colors', isCurrent(m) ? 'border-iolite bg-iolite/10' : m.available ? 'border-transparent hover:bg-warm-50 dark:hover:bg-warm-800' : 'border-transparent text-warm-500 cursor-not-allowed']" :disabled="!m.available" @click="onPick(m)">
           <div class="flex items-center gap-2">
             <span class="font-medium text-sm">{{ m.name }}</span>
             <span v-if="m.is_default" class="text-[9px] px-1 rounded bg-iolite/20 text-iolite uppercase">

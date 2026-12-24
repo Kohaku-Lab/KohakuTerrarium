@@ -18,7 +18,7 @@ class TestDeriveForkPath:
         child = _derive_fork_path(parent, name="abc")
         assert child.parent == tmp_path
         assert "alice-abc.kohakutr" in child.name
-        assert child.name.endswith(f".v{FORMAT_VERSION}")
+        assert child.name.endswith(f"-v{FORMAT_VERSION}")
 
     def test_v2_parent_path(self, tmp_path):
         parent = str(tmp_path / "alice.kohakutr.v2")

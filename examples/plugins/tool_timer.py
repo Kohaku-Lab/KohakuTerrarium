@@ -9,7 +9,7 @@ Usage in config.yaml:
     plugins:
       - name: tool_timer
         type: custom
-        module: examples.plugins.tool_timer
+        module: ./plugins/tool_timer.py
         class: ToolTimerPlugin
 """
 
@@ -28,7 +28,8 @@ class ToolTimerPlugin(BasePlugin):
     name = "tool_timer"
     priority = 5  # Early pre-hook and late post-hook measure the full wrapped call.
 
-    def __init__(self, options: dict[str, Any] | None = None):
+    def __init__(self):
+        super().__init__()
         self._pending: dict[str, float] = {}  # Job IDs correlate concurrent calls.
         self._ctx: PluginContext | None = None
 

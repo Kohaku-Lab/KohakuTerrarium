@@ -1,21 +1,26 @@
 """Create independent session forks with event-range and lineage controls."""
 
 import shutil
-import sqlite3
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from kohakuvault import KVault
 
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.pearls.record import is_deletion
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.store.records.artifacts import (
+    artifacts_dir_for,
+    artifacts_folder,
+    is_incoming,
+)
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.snapshot import (
-    checkpointed_agents,
     clear_checkpoints,
     is_checkpoint_key,
+    saved_agents,
 )
 from kohakuterrarium.session.errors import ForkNotStableError
 from kohakuterrarium.session.history.replay import (
@@ -24,6 +29,7 @@ from kohakuterrarium.session.history.replay import (
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.store.identity import new_conversation_id
+from kohakuterrarium.session.machines import HEARD_BY_KEY, TEAM_KEY
 from kohakuterrarium.session.occupancy.gate import acquire_legacy
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store.events.counters import (
@@ -32,6 +38,7 @@ from kohakuterrarium.session.store.events.counters import (
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.names import JOINED_KEY, MANIFEST_KEY
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.session.store.protocol import SessionStoreLike
 from kohakuterrarium.session.typed_inputs import TYPED_PREFIX
 from kohakuterrarium.session.vault.io import (
@@ -44,10 +51,20 @@ from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Its forks, what a resume made of it, which manager of the whole KT started it, and
-# whether it runs.
+# Its format, the file it was converted from, its forks, what a resume made of it, which
+# manager of the whole KT started it, its team on other machines and who of it hears its
+# channels, and whether it runs.
 _PARENT_ONLY_META = frozenset(
-    {"forked_children", "resume_successor", "started_by", LIFECYCLE_KEY}
+    {
+        "format_version",
+        SOURCE_KEY,
+        "forked_children",
+        "resume_successor",
+        "started_by",
+        TEAM_KEY,
+        HEARD_BY_KEY,
+        LIFECYCLE_KEY,
+    }
 )
 
 
@@ -78,6 +95,15 @@ def _of_no_team(manifest: Any) -> Any:
                 for one in out[part]
             ]
     return out
+
+
+def meta_of_its_own(parent_meta: Mapping[str, Any]) -> dict[str, Any]:
+    """The metadata that a copy of a session may keep once it is a session of its own."""
+    return {
+        key: _of_no_team(value) if key == MANIFEST_KEY else value
+        for key, value in parent_meta.items()
+        if key not in _PARENT_ONLY_META
+    }
 
 
 def _decode_key(key_bytes: bytes | str) -> str:
@@ -244,13 +270,13 @@ def _copy_artifacts(source_path: Path, dest_path: Path) -> None:
     Physical copies keep relative references valid after detachment and avoid
     shared mutable files. A missing source directory is a no-op.
     """
-    source_art = source_path.parent / f"{source_path.stem}.artifacts"
+    source_art = artifacts_folder(source_path)
     if not source_art.exists():
         return
     dest_art = artifacts_dir_for(dest_path)
     for item in source_art.iterdir():
         target = dest_art / item.name
-        if target.exists():
+        if target.exists() or is_incoming(item.name):
             continue
         if item.is_dir():
             shutil.copytree(item, target)
@@ -262,7 +288,10 @@ def _collect_copy_range(
     source: SessionStoreLike,
     at_event_id: int,
 ) -> tuple[list[tuple[str, dict[str, Any]]], dict[str, Any] | None]:
-    """Return ordered events through the fork point and that point's event."""
+    """Return ordered events through the fork point and that point's event.
+
+    A pearl deleted later is gone from the fork too, for its files are.
+    """
     source.events.flush_cache()
     in_range: list[tuple[str, dict[str, Any]]] = []
     fork_point: dict[str, Any] | None = None
@@ -273,7 +302,7 @@ def _collect_copy_range(
         eid = evt.get("event_id")
         if not isinstance(eid, int):
             continue
-        if eid > at_event_id:
+        if eid > at_event_id and not is_deletion(evt):
             continue
         in_range.append((key, dict(evt)))
         if eid == at_event_id:
@@ -289,105 +318,6 @@ def new_child_id(parent_session_id: str) -> str:
     return f"{parent_session_id}-fork-{short}"
 
 
-def _new_purge_cursors() -> list[sqlite3.Cursor]:
-    return []
-
-
-def _close_purge_connection(
-    conn: sqlite3.Connection | None,
-    cursors: list[sqlite3.Cursor],
-) -> bool:
-    """Close every cursor, then the DB. Always attempt DB close."""
-    if conn is None:
-        return False
-    released = True
-    primary: BaseException | None = None
-    for cursor in cursors:
-        try:
-            cursor.close()
-        except sqlite3.ProgrammingError:
-            released = False
-        except BaseException as exc:
-            released = False
-            if primary is None:
-                primary = exc
-    cursors.clear()
-    try:
-        conn.close()
-    except BaseException as exc:
-        released = False
-        if primary is None:
-            primary = exc
-        else:
-            raise primary from exc
-    if primary is not None:
-        raise primary
-    return released
-
-
-def _purge_drive_tables(target_path: str) -> None:
-    """Remove Drive tables so a conversation fork carries no commitments.
-
-    Independent branches must never mutate the same Drive state. Raw SQL
-    keeps the session package independent of Drive. Enroll before connect.
-    """
-    cursors: list[sqlite3.Cursor] = _new_purge_cursors()
-    lease = acquire_legacy(target_path, "fork_drive_purge")
-    conn: sqlite3.Connection | None = None
-    source_uncertain = False
-    primary: BaseException | None = None
-    try:
-        conn = sqlite3.connect(target_path)
-
-        def execute(sql: str) -> sqlite3.Cursor:
-            nonlocal source_uncertain
-            cursor = conn.execute(sql)
-            try:
-                cursors.append(cursor)
-            except BaseException as tracking:
-                source_uncertain = True
-                try:
-                    cursor.close()
-                except sqlite3.ProgrammingError:
-                    pass
-                except BaseException as cleanup:
-                    raise tracking from cleanup
-                raise
-            return cursor
-
-        try:
-            execute("PRAGMA busy_timeout = 5000")
-            rows = execute(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'drive%'"
-            ).fetchall()
-            for (name,) in rows:
-                execute(f'DROP TABLE IF EXISTS "{name}"')
-            if rows:
-                conn.commit()
-        except sqlite3.Error as exc:
-            logger.warning("Fork drive-table purge failed", error=str(exc))
-    except BaseException as exc:
-        primary = exc
-        raise
-    finally:
-        close_error: BaseException | None = None
-        source_released = False
-        try:
-            source_released = _close_purge_connection(conn, cursors)
-        except BaseException as exc:
-            source_released = False
-            close_error = exc
-        if source_uncertain:
-            source_released = False
-        lease.finish(source_released=source_released)
-        if primary is not None:
-            if close_error is not None:
-                raise primary from close_error
-            raise primary
-        if close_error is not None:
-            raise close_error
-
-
 def perform_fork(
     source: SessionStoreLike,
     target_path: str,
@@ -400,7 +330,8 @@ def perform_fork(
     """Fork a session through one event, optionally rewriting that event.
 
     The child receives independent metadata, events, state, artifacts, and
-    lineage while excluding stale snapshots and all Drive commitments.
+    lineage while excluding stale snapshots and all Drive commitments: only the
+    tables of a session are copied.
     """
     if at_event_id < 1:
         raise ValueError(
@@ -430,21 +361,18 @@ def perform_fork(
         _decode_key(key): value
         for key, value in read_prefix(source.meta, what="parent meta key")
     }
-    parent_session_id = str(parent_meta.get("session_id") or Path(source.path).stem)
+    parent_session_id = str(parent_meta.get("session_id") or source.session_id)
     child_session_id = new_child_id(parent_session_id)
     child_name = name or child_session_id
 
     dest = type(source)(str(target))
     try:
+        dest.meta["format_version"] = FORMAT_VERSION
         # Child identity and lineage replace parent-local metadata after copying;
         # some records belong only to the parent.
         write_rows(
             dest.meta,
-            [
-                (key, _of_no_team(value) if key == MANIFEST_KEY else value)
-                for key, value in parent_meta.items()
-                if key not in _PARENT_ONLY_META
-            ],
+            list(meta_of_its_own(parent_meta).items()),
             what="child meta key",
         )
 
@@ -520,7 +448,7 @@ def perform_fork(
             and not k.startswith(TYPED_PREFIX)
         ]
         _copy_table(source.state, dest.state, keys=state_keys)
-        for agent in checkpointed_agents(_iter_keys(source.state)):
+        for agent in saved_agents(source):
             clear_checkpoints(dest, agent)
         _copy_table(source.channels, dest.channels)
         _copy_table(source.subagents, dest.subagents)
@@ -558,9 +486,6 @@ def perform_fork(
         raise
 
     _copy_artifacts(Path(source.path), target)
-
-    # Conversation forks cannot inherit mutable Drive commitments.
-    _purge_drive_tables(str(target))
 
     # Parent metadata provides the reverse edge for lineage traversal.
     try:

@@ -21,21 +21,30 @@ export function sessionState(rows) {
 }
 
 /**
- * The session's state in one line as `[string key, params]`: how many work, or
- * that all are idle; one creature alone has just its status. Creatures that are
- * away do not count, unless all are.
+ * The session's state in one line, as its parts `[string key, params]`: how many
+ * work, or that all are idle; one creature alone has just its status. While some
+ * are away it is how many do what.
  */
 export function stateLine(rows) {
   const all = rows.filter((row) => row.kind === "creature")
   const creatures = all.filter(isPresent)
-  if (all.length && !creatures.length) return ["machine.awayShort", {}]
+  if (all.length && !creatures.length) return [["machine.awayShort", {}]]
   const busy = creatures.filter((row) => row.busy).length
+  if (creatures.length < all.length) {
+    const stopped = creatures.filter((row) => !row.busy && row.status === "stopped").length
+    return [
+      ["lab.count.working", { n: busy }],
+      ["touch.session.countIdle", { n: creatures.length - busy - stopped }],
+      ["touch.session.countStopped", { n: stopped }],
+      ["machine.countAway", { n: all.length - creatures.length }],
+    ].filter(([, { n }]) => n)
+  }
   if (creatures.length === 1) {
-    if (creatures[0].status === "stopped") return ["touch.session.stopped", {}]
-    return [busy ? "touch.session.busy" : "touch.session.idle", {}]
+    if (creatures[0].status === "stopped") return [["touch.session.stopped", {}]]
+    return [[busy ? "touch.session.busy" : "touch.session.idle", {}]]
   }
   const n = creatures.length
-  return busy ? ["touch.session.someBusy", { n, busy }] : ["touch.session.allIdle", { n }]
+  return [busy ? ["touch.session.someBusy", { n, busy }] : ["touch.session.allIdle", { n }]]
 }
 
 /** The tools of the sheet, in display order: `{ id, icon, open: "tab" | "widget" | "side", label }`; `label` is a string key of its own. */

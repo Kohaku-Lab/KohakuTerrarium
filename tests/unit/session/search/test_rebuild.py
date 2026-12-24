@@ -13,6 +13,7 @@ import pytest
 import kohakuterrarium.session.search.rebuild as maintenance
 import kohakuterrarium.session.store.events.values as event_values
 import kohakuterrarium.studio.sessions.search.build as builder
+from kohakuterrarium.session.occupancy.gate import resource_gate
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.cli.commands import COMMANDS, build_parser
 from kohakuterrarium.cli.history import rebuild_index_cli
@@ -261,6 +262,21 @@ def test_active_native_handles_refuse_maintenance_then_allow_retry(tmp_path):
     assert result.fts_rows == 2 and events(path) == original
 
 
+def test_nothing_here_replaces_a_file_while_it_is_compacted(tmp_path, monkeypatch):
+    path = tmp_path / "compacted.kohakutr"
+    seed(path)
+    real, admitted = maintenance.run_apart, []
+
+    def meanwhile(order, *values):
+        if order == "compact":
+            admitted.append(resource_gate.try_fast(path, eligible=True).lease)
+        return real(order, *values)
+
+    monkeypatch.setattr(maintenance, "run_apart", meanwhile)
+    rebuild_history_index(path)
+    assert admitted == [None]
+
+
 def test_failed_backup_prevents_index_mutation(tmp_path, monkeypatch):
     path = tmp_path / "backup-failure.kohakutr"
     seed(path)
@@ -346,7 +362,7 @@ def test_a_rebuild_gives_the_space_of_the_former_index_back(tmp_path):
 def test_original_archive_format_gate_allows_retry(tmp_path):
     path = tmp_path / "session.kohakutr"
     seed(path)
-    future = Path(f"{path}.v{FORMAT_VERSION + 1}")
+    future = Path(f"{path}-v{FORMAT_VERSION + 1}")
     future.write_bytes(b"future sentinel")
     before = digest(path)
     with pytest.raises(SessionFormatError, match=f"format v{FORMAT_VERSION + 1}"):
@@ -367,7 +383,7 @@ def test_symlink_archive_families_and_writer_locks(tmp_path):
         pytest.skip("file symlinks unavailable")
     original = events(path)
     for target in (alias, path):
-        future = Path(f"{target}.v{FORMAT_VERSION + 1}")
+        future = Path(f"{target}-v{FORMAT_VERSION + 1}")
         future.write_bytes(b"future sentinel")
         with pytest.raises(SessionFormatError, match=f"format v{FORMAT_VERSION + 1}"):
             rebuild_history_index(alias)

@@ -3,10 +3,11 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from kohakuterrarium.laboratory._internal.host import HostEngine
 from kohakuterrarium.laboratory._internal.membership import MembershipEvent
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory._internal.transport.inproc import InProcTransport
 from kohakuterrarium.laboratory.adapters import (
     StudioCatalogAdapter,
@@ -24,15 +25,25 @@ from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.multi_node.routing import is_starting, may_return
 from kohakuterrarium.terrarium.multi_node.service import MultiNodeTerrariumService
+from kohakuterrarium.terrarium.multi_node.subscribing import NAMESPACE as CHANNELS
 from kohakuterrarium.utils.limits import Limits
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
 HEARTBEAT_TIMEOUT_SECONDS = 30.0
+TELL_SECONDS = 5.0
 
 # What to do when a worker joins, given the service and the name of the worker.
 OnJoin = Callable[[MultiNodeTerrariumService, str], Awaitable[None]]
+
+
+class PartsProtocol(Protocol):
+    """Makes branches of what machines recorded of sessions that others have now."""
+
+    async def begin(self) -> None: ...
+
+    def close(self) -> None: ...
 
 
 class HostNode:
@@ -69,6 +80,7 @@ class HostNode:
         )
         self._shelf = MessageShelf(self.session_dir / HOST_SHELF)
         self.service.messages.keep_on(self._shelf.line("typed"))
+        self._read_notes()
         self.record.saved_owner = self.mirror.owner_of
         self.record.saved_title = self.mirror.title_of
         self.record.saved_ends = self.mirror.ends_left_by
@@ -88,6 +100,8 @@ class HostNode:
             notes = TeamNotesLink(engine, self.laboratory)
             self._senders = (channels, wires, group)
             self._adapters += (channels, group, notes)
+        # What brings in the parts of sessions that machines recorded alone.
+        self.parts: PartsProtocol | None = None
         self._on_join = on_join
         self._membership: asyncio.Task | None = None
         self._stopped = False
@@ -114,12 +128,9 @@ class HostNode:
         """Whether creatures run on this computer."""
         return bool(self.engine.list_creatures())
 
-    async def begin(self, *, on_start: Callable[[], None] | None = None) -> None:
-        """Have the creatures run, and their group prompts be up to date, from now on.
-
-        With ``on_start``, a process of their own starts when something needs it, and
-        this is called then.
-        """
+    async def begin(self) -> None:
+        """Have the creatures run, and their group prompts be up to date, from now on."""
+        self._read_waiting()
         self.engine._runtime_prompt.attach()
 
     @property
@@ -149,15 +160,31 @@ class HostNode:
             self._membership = asyncio.create_task(
                 follow_workers(self.service, events, self._on_join)
             )
-            self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+            self._read_notes()
             await self.laboratory.start(listen=False)
             self.service.messages.restore()
-            self.record.deleted_channels.keep_on(self._shelf.line("channels"))
-            self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
-            self.record.heirs.keep_on(self._shelf.line("heirs"))
-            for sender in self._senders:
-                sender.keep_on(self._shelf)
+            self._read_waiting()
+            if self.parts is not None:
+                await self.parts.begin()
         return self.laboratory
+
+    def _read_waiting(self) -> None:
+        """Go on with what creatures here said to other machines before.
+
+        Before any of them speaks, and again before the first worker joins.
+        """
+        for sender in self._senders:
+            sender.keep_on(self._shelf)
+
+    def _read_notes(self) -> None:
+        """Know what is on disk about machines that are away or blocked.
+
+        Again before the first worker joins: another process may have added to it.
+        """
+        self.laboratory.blocked.keep_on(self._shelf.line("blocked"))
+        self.record.deleted_channels.keep_on(self._shelf.line("channels"))
+        self.record.removed_creatures.keep_on(self._shelf.line("creatures"))
+        self.record.heirs.keep_on(self._shelf.line("heirs"))
 
     async def stop(self) -> None:
         """Part from the workers and stop the engine; every part, whatever fails."""
@@ -167,6 +194,8 @@ class HostNode:
         if self._membership is not None:
             self._membership.cancel()
             await asyncio.gather(self._membership, return_exceptions=True)
+        if self.parts is not None:
+            self.parts.close()
         for close in (self.mirror.close, *(one.detach for one in self._adapters)):
             _try_to(close)
         for stop in (self.service.shutdown, self._stop_creatures, self.laboratory.stop):
@@ -217,6 +246,25 @@ async def _greet(
     except Exception:
         logger.exception("a worker that joined was not taken in", node_id=node_id)
     service._record.joining.discard(node_id)
+    await _send_what_waits(service)
+
+
+async def _send_what_waits(service: MultiNodeTerrariumService) -> None:
+    """Have every machine try at once what it holds for one that was away.
+
+    One that does not know the order, or is silent, tries by itself a little later.
+    """
+    service.messages.try_now()
+    host, nodes = service._host, list(service.connected_nodes())
+    if service.local is not None or host.has_own_node:
+        nodes.append(HOST_NODE_ID)
+    orders = (
+        host.request(
+            to_node=node, namespace=CHANNELS, type="try_now", timeout=TELL_SECONDS
+        )
+        for node in nodes
+    )
+    await asyncio.gather(*orders, return_exceptions=True)
 
 
 def _try_to(close: Callable[[], None]) -> None:

@@ -29,6 +29,10 @@ from kohakuterrarium.core.conversation.source import (
 )
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.session.history.branch_paths import resolve_branch_view_strict
+from kohakuterrarium.session.history.prefix_window import (
+    read_prefix_window,
+    refuse_stand_ins,
+)
 from kohakuterrarium.session.history.raw import select_raw_history_prefix
 
 
@@ -124,6 +128,27 @@ def _at_turn(
     )
 
 
+def read_answer_window(
+    agent: Any,
+    source: PreparedHistorySource,
+    turn_index: int,
+    branch_view: dict[int, int] | None = None,
+    target: UserMessageSelector | None = None,
+) -> list[dict] | None:
+    """The part of the log that :func:`prepare_recorded_turn` needs, if known."""
+    store, name = agent.session_store, agent.config.name
+    view = _live_view(source, turn_index, branch_view, target)
+    if view is not None:
+        said = store.user_message_events(name, turn_index, view[turn_index])
+        if len(said) != 1:
+            return None
+        target = UserMessageSelector(said[0]["event_id"], turn_index, view[turn_index])
+        branch_view = {t: b for t, b in view.items() if t <= turn_index}
+    if target is None:
+        return None
+    return read_prefix_window(store, name, target, branch_view)
+
+
 def prepare_recorded_turn(
     agent: Any,
     source: PreparedHistorySource,
@@ -209,7 +234,7 @@ def prepare_before_last_answer(
         and _job(event) in calls
     ]
     messages = replay_context(
-        before, view, source.cutoff, None, replay_with_settled_tools
+        before, view, source.cutoff, None, refuse_stand_ins(replay_with_settled_tools)
     )
     if view and len(questions) == 1 and questions[0]["event_id"] > source.cutoff:
         question = questions[0]["event_id"]

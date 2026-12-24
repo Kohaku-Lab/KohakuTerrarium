@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+from kohakuvault import KohakuVaultError
 
 import kohakuterrarium.api.routes.persistence.preflight_metadata as preflight_metadata
 import kohakuterrarium.api.routes.persistence.resume.resume as route
@@ -45,9 +46,9 @@ def setup(tmp_path, monkeypatch):
         store.init_meta("saved", "agent", "", str(tmp_path), ["alice"])
     counts = Counter()
 
-    def copied(path, label):
+    def copied(path, label, **options):
         counts[label] += 1
-        return read_session_meta(path)
+        return read_session_meta(path, **options)
 
     strict_read = version.read_strict_session_meta
 
@@ -204,7 +205,7 @@ def test_default_reader_falls_back_for_live_resources_then_returns_to_fast(
     assert not GATE.snapshot(path).registered
 
 
-@pytest.mark.parametrize("fault", ["source", "decoder"])
+@pytest.mark.parametrize("fault", ["source", "reader"])
 def test_real_cleanup_failure_reaches_http_without_retry(setup, monkeypatch, fault):
     app, client, path, counts, _ = setup
     held = []
@@ -213,8 +214,8 @@ def test_real_cleanup_failure_reaches_http_without_retry(setup, monkeypatch, fau
         held.append(handle)
         raise OSError("source release failed")
 
-    def undecodable(key):
-        raise readonly_mod.MetaDecodeError(f"undecodable key {key!r}")
+    def unreadable(*args, **options):
+        raise KohakuVaultError("SQLite error: disk I/O error")
 
     def faulted_candidate(path, *, eligible=False):
         assert eligible
@@ -223,7 +224,7 @@ def test_real_cleanup_failure_reaches_http_without_retry(setup, monkeypatch, fau
             if fault == "source":
                 scoped.setattr(readonly_mod, "dispose", unreleased)
             else:
-                scoped.setattr(readonly_mod, "_strict_key", undecodable)
+                scoped.setattr(readonly_mod, "read_prefix", unreadable)
             return read_metadata_candidate(path, eligible=eligible)
 
     def service():
@@ -259,7 +260,6 @@ def test_real_cleanup_failure_reaches_http_without_retry(setup, monkeypatch, fau
     [
         ("resource", 503, "session_metadata_resource_unavailable"),
         ("sql", 500, "session_metadata_read_failed"),
-        ("decode", 500, "session_metadata_read_failed"),
         ("gate", 503, "session_metadata_resource_unavailable"),
     ],
 )
@@ -290,7 +290,7 @@ def test_remote_and_cluster_never_invoke_local_reader(setup, monkeypatch):
 
     monkeypatch.setattr(preflight_metadata, "read_metadata_candidate", fail)
     app.dependency_overrides[get_service_factory] = lambda: lambda: SimpleNamespace(
-        host=object()
+        host=object(), connected_nodes=lambda: ("worker",)
     )
     calls = []
 

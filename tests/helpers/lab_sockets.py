@@ -18,7 +18,7 @@ def address_of(host: HostEngine | Door) -> str:
     return f"ws://127.0.0.1:{host._server.local_addr[1]}/"
 
 
-async def join(
+def connector(
     host: HostEngine | Door,
     name: str,
     token: str = TOKEN,
@@ -27,10 +27,7 @@ async def join(
     kt_version: str = "",
     machine: str = "",
 ) -> ClientConnector:
-    """Connect a worker called ``name``, which beats as often as a host expects.
-
-    Raises when the host refuses it.
-    """
+    """A worker called ``name`` that is not connected yet; beats as often as a host expects."""
     settings = getattr(host, "_config", None) or HostConfig()
     config = ClientConfig(
         client_name=name,
@@ -40,7 +37,14 @@ async def join(
         reconnect_initial_delay_seconds=0.1,
         machine=machine,
     )
-    client = ClientConnector(config, WebSocketTransport(), framework_version=kt_version)
+    return ClientConnector(config, WebSocketTransport(), framework_version=kt_version)
+
+
+async def join(
+    host: HostEngine | Door, name: str, token: str = TOKEN, **settings
+) -> ClientConnector:
+    """Connect the worker that :func:`connector` makes; raises when the host refuses it."""
+    client = connector(host, name, token, **settings)
     await client.start()
     return client
 
@@ -84,6 +88,8 @@ class Wire:
         self._mute = False
         # Bytes that pass at once, and the seconds between.
         self.pace = (65536, 0.0)
+        # Bytes that both ends together have sent.
+        self.carried = 0
         self._lines: list[tuple] = []
         # Lines on which one end never learns that the other is gone.
         self._dead: list[tuple] = []
@@ -120,6 +126,7 @@ class Wire:
     async def _carry(self, line, source, target) -> None:
         while data := await source.read(self.pace[0]):
             await asyncio.sleep(self.pace[1])
+            self.carried += len(data)
             if self._carries(line, target):
                 target.write(data)
         if self._carries(line, target):

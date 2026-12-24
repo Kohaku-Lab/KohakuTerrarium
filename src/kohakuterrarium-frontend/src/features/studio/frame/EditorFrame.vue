@@ -7,27 +7,30 @@
     <!-- Only a second open view (a module's doc beside its source) earns a strip. -->
     <TabStrip v-if="tabs && tabs.length > 1" :tabs="tabs" :active="activeTab" @select="$emit('tab:select', $event)" @close="$emit('tab:close', $event)" />
 
-    <Splitpanes class="flex-1 min-h-0" :dbl-click-splitter="false" @resized="onResize">
-      <Pane :size="leftPct" :min-size="hasLeft ? minLeftPct : 0" :max-size="40">
-        <div class="kt-v2-panel kt-v2-edge h-full overflow-hidden flex flex-col border-r">
-          <slot name="left" />
-        </div>
-      </Pane>
+    <!-- Narrower than its columns need, the frame scrolls sideways. -->
+    <div ref="body" class="flex-1 min-h-0 overflow-x-auto overflow-y-hidden">
+      <Splitpanes class="h-full" :style="{ minWidth: `${needed}px` }" :dbl-click-splitter="false" @resized="onResize">
+        <Pane :size="leftPct" :min-size="hasLeft ? minLeftPct : 0" :max-size="40">
+          <div class="kt-v2-panel kt-v2-edge h-full overflow-hidden flex flex-col border-r">
+            <slot name="left" />
+          </div>
+        </Pane>
 
-      <Pane :size="mainPct">
-        <div class="h-full overflow-hidden flex flex-col">
-          <slot name="main" />
-        </div>
-      </Pane>
+        <Pane :size="mainPct">
+          <div class="h-full overflow-hidden flex flex-col">
+            <slot name="main" />
+          </div>
+        </Pane>
 
-      <Pane :size="rightPct" :min-size="hasRight ? minRightPct : 0" :max-size="45">
-        <div class="kt-v2-panel kt-v2-edge h-full overflow-hidden flex flex-col border-l">
-          <slot name="right" />
-        </div>
-      </Pane>
-    </Splitpanes>
+        <Pane :size="rightPct" :min-size="hasRight ? minRightPct : 0" :max-size="45">
+          <div class="kt-v2-panel kt-v2-edge h-full overflow-hidden flex flex-col border-l">
+            <slot name="right" />
+          </div>
+        </Pane>
+      </Splitpanes>
+    </div>
 
-    <footer v-if="$slots.status" class="kt-v2-chrome kt-v2-line shrink-0 h-7 flex items-center gap-2 px-4 text-[11px] text-warm-500 border-t">
+    <footer v-if="$slots.status" class="kt-v2-chrome kt-v2-line shrink-0 h-7 flex items-center gap-2 px-4 text-[11px] whitespace-nowrap text-warm-500 border-t">
       <slot name="status" />
     </footer>
   </div>
@@ -36,7 +39,7 @@
 <script setup>
 import { Pane, Splitpanes } from "splitpanes"
 import "splitpanes/dist/splitpanes.css"
-import { computed, onMounted, ref, useSlots } from "vue"
+import { computed, onBeforeUnmount, onMounted, ref, useSlots } from "vue"
 
 import { useStudioUiStore } from "@/features/studio/store/ui"
 
@@ -52,6 +55,7 @@ const props = defineProps({
   defaultRight: { type: Number, default: 320 },
   minLeft: { type: Number, default: 160 },
   minRight: { type: Number, default: 220 },
+  minMain: { type: Number, default: 340 },
 })
 
 defineEmits(["tab:select", "tab:close"])
@@ -63,7 +67,11 @@ const hasRight = computed(() => !!slots.right)
 const ui = useStudioUiStore()
 
 // Splitpanes sizes are percentages; pixel widths convert against the measured frame width.
-const containerWidth = ref(1280)
+const body = ref(null)
+const measured = ref(1280)
+const needed = computed(() => (hasLeft.value ? props.minLeft : 0) + props.minMain + (hasRight.value ? props.minRight : 0))
+const containerWidth = computed(() => Math.max(measured.value, needed.value))
+let observer = null
 const widths = ref({ left: props.defaultLeft, right: props.defaultRight })
 
 onMounted(() => {
@@ -71,27 +79,38 @@ onMounted(() => {
     left: props.defaultLeft,
     right: props.defaultRight,
   })
-  requestAnimationFrame(() => {
-    const el = document.querySelector(`[data-studio-frame="${props.frameId}"]`)
-    if (el) containerWidth.value = el.clientWidth || 1280
+  observer = new ResizeObserver(([entry]) => {
+    measured.value = entry.contentRect.width || 1280
   })
+  observer.observe(body.value)
 })
+onBeforeUnmount(() => observer?.disconnect())
 
-const leftPct = computed(() => toPct(hasLeft.value ? widths.value.left : 0))
-const rightPct = computed(() => toPct(hasRight.value ? widths.value.right : 0))
+/** The chosen widths of the side columns, less what the main column lacks of its least width. */
+const shown = computed(() => {
+  const left = hasLeft.value ? Math.max(widths.value.left, props.minLeft) : 0
+  const right = hasRight.value ? Math.max(widths.value.right, props.minRight) : 0
+  const spare = left + right - (needed.value - props.minMain)
+  const lacking = Math.max(0, left + right + props.minMain - containerWidth.value)
+  const kept = spare > 0 ? Math.max(0, 1 - lacking / spare) : 1
+  const fit = (width, least) => (width ? least + (width - least) * kept : 0)
+  return { left: fit(left, props.minLeft), right: fit(right, props.minRight) }
+})
+const leftPct = computed(() => toPct(shown.value.left))
+const rightPct = computed(() => toPct(shown.value.right))
 const mainPct = computed(() => 100 - leftPct.value - rightPct.value)
 const minLeftPct = computed(() => toPct(props.minLeft))
 const minRightPct = computed(() => toPct(props.minRight))
 
 function toPct(px) {
   if (!px) return 0
-  return Math.max(4, Math.min(50, (px / Math.max(containerWidth.value, 400)) * 100))
+  return Math.max(4, Math.min(50, (px / containerWidth.value) * 100))
 }
 
 function onResize(event) {
   if (!Array.isArray(event) || event.length !== 3) return
   const [l, , r] = event
-  const w = Math.max(containerWidth.value, 400)
+  const w = containerWidth.value
   widths.value = { left: Math.round((l.size / 100) * w), right: Math.round((r.size / 100) * w) }
   ui.setColumns(props.frameId, widths.value)
 }

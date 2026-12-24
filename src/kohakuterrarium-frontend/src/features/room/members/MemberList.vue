@@ -10,9 +10,12 @@
         <span class="min-w-0 flex-1">
           <span class="flex items-center gap-1 min-w-0"
             ><span class="truncate">{{ member.name }}</span
-            ><span v-if="member.privileged" class="i-carbon-security text-[11px] text-iolite/80 shrink-0" /><GuestMark v-if="member.guest" class="text-[11px]"
-          /></span>
-          <small>{{ t(`room.mode.${modeOf(member)}`) }}</small>
+            ><span v-if="member.privileged" class="i-carbon-security text-[11px] text-iolite/80 shrink-0" /><GuestMark v-if="member.guest" class="text-[11px]" />
+          </span>
+          <small
+            ><span :title="member.absence && absentLine(member.absence)" :data-test="member.absence && `member-away-${member.name}`">{{ member.absence ? absentLine(member.absence) : t(`room.mode.${modeOf(member)}`) }}</span
+            ><SiteChip v-if="member.site" class="min-w-0" :node-id="member.site"
+          /></small>
         </span>
       </button>
       <span v-if="people.working.value.has(member.name)" class="room-member__side"><span class="i-carbon-circle-dash animate-spin" /></span>
@@ -23,7 +26,11 @@
     </h4>
     <div v-for="other in others" :key="other.name" class="room-member room-member--out" :data-test="`outside-${other.name}`">
       <span class="room-member__who"
-        ><RoomFace :name="other.name" :state="stateOf(other)" class="room-member__face" /><span class="min-w-0 flex-1 truncate">{{ other.name }}</span
+        ><RoomFace :name="other.name" :state="stateOf(other)" class="room-member__face" /><span class="min-w-0 flex-1"
+          ><span class="block truncate">{{ other.name }}</span
+          ><small
+            ><span v-if="other.absence">{{ absentLine(other.absence) }}</span
+            ><SiteChip v-if="other.site" class="min-w-0" :node-id="other.site" /></small></span
         ><GuestMark v-if="other.guest" class="text-[11px]"
       /></span>
       <span v-if="people.working.value.has(other.name)" class="room-member__side"><span class="i-carbon-circle-dash animate-spin" /></span>
@@ -37,6 +44,8 @@
 import { computed } from "vue"
 
 import GuestMark from "@/design/GuestMark.vue"
+import SiteChip from "@/features/cluster/SiteChip.vue"
+import { useMachineTexts } from "@/features/cluster/away/useMachineTexts"
 import RoomFace from "@/features/room/message/RoomFace.vue"
 import { modeOf } from "@/features/room/model/useRoomMembers"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
@@ -58,6 +67,7 @@ const emit = defineEmits(["options", "opened"])
 
 const ctx = useSessionV2()
 const t = useV2T()
+const { absentLine } = useMachineTexts()
 const members = computed(() => props.people.members.value)
 const others = computed(() => props.people.others.value)
 const stateOf = (creature) => creatureState(creature.status, isCreatureBusy(ctx.chat, creature.key))
@@ -112,7 +122,10 @@ function open(name) {
   line-height: 1.35;
 }
 .room-member__who small {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.375rem;
   color: var(--kg-muted);
   font-size: 0.75rem;
 }

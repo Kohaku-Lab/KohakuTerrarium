@@ -13,6 +13,7 @@ from kohakuterrarium.core.agent.turn.inbound import (
     inbound_metadata,
 )
 from kohakuterrarium.core.agent.turn.mid_turn import _to_serializable_content
+from kohakuterrarium.core.agent.turn.pictures import keep_waiting_pictures
 from kohakuterrarium.core.agent.turn.startup_output import StartupOutput, output_turn
 from kohakuterrarium.core.asyncio_compat import cancellation_requested
 from kohakuterrarium.core.controller.context import declare_message_origin
@@ -101,6 +102,8 @@ class AgentEventLoopMixin:
         # Set when the consumer parks or ends and when awaited work changes.
         self._settle_wake = asyncio.Event()
         self._bg_dispatch_acks: list[str] = []
+        self._commands_answered: list[str] = []
+        self._command_answers_given: set[tuple[str, str]] = set()
         self.trigger_manager = TriggerManager(
             self._process_event,
             post_event=self.post_event,
@@ -189,6 +192,7 @@ class AgentEventLoopMixin:
                 # scheduling hops; a fixed number of yields lets them share a turn.
                 for _ in range(0 if follows else _COALESCE_HOPS):
                     await asyncio.sleep(0)
+                await self._keep_waiting_pictures()
                 if not self._running:
                     break
                 if not self._consumer_resume.is_set():
@@ -224,6 +228,9 @@ class AgentEventLoopMixin:
         finally:
             self._drain_and_reject_inbox()
             self._settle_wake.set()
+
+    async def _keep_waiting_pictures(self) -> None:
+        await keep_waiting_pictures(self._event_inbox, self.session_store)
 
     async def _run_turn_for_batch(self, run: list[EventEnvelope]) -> None:
         """Run ONE turn for a stackable run and resolve its futures.
@@ -331,11 +338,13 @@ class AgentEventLoopMixin:
 
     async def _take_late_arrivals(self, events: list[TriggerEvent]) -> None:
         """Add what arrived while the turn was opening to its first model call."""
+        await self._keep_waiting_pictures()
         while claimed := self._claim_foldable():
             self._join_claimed(claimed)
             late = [env.event for env in claimed]
             events.extend(late)
             await self._show_claimed(late)
+            await self._keep_waiting_pictures()
 
     def _resolve_run(
         self, run: list[EventEnvelope], *, status: str, interrupted: bool = False
@@ -400,7 +409,15 @@ class AgentEventLoopMixin:
         if opener is not None:
             self._advance_turn_for_user_input()
             if self.session_store is not None:
-                await self._record_primary_user_input(opener)
+                try:
+                    await self._record_primary_user_input(opener)
+                except Exception as exc:
+                    # The creature answers all the same, and the user hears of it.
+                    logger.warning(
+                        "User input not recorded", error=str(exc), exc_info=True
+                    )
+                    if self._session_output is not None:
+                        self._session_output.not_saved(exc)
 
         if (
             primary.type == "user_input"

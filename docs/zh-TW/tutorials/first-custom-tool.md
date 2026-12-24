@@ -96,7 +96,7 @@ class WordCountTool(BaseTool):
 - 繼承 `BaseTool`。實作 `tool_name`、`description` 與 `_execute`。`BaseTool` 上公開的 `execute` 包裝器已經處理好 try/except，發生例外時會回傳 `ToolResult(error=...)`。
 - `parameters` 是與 JSON Schema 相容的 dict。controller 會用它來建立讓 LLM 看見的工具 schema。
 - `_execute` 是 async。請回傳 `ToolResult`。`output` 可以是字串，也可以是 `ContentPart` 清單，用於多模態結果。
-- 如果你的工具需要工作目錄 / 工作階段 / scratchpad，請在類別上設定 `needs_context = True`，並在 `_execute` 中接受 `context` 關鍵字參數。完整的 `ToolContext` 介面請參考[工具概念](../concepts/modules/tool.md)。
+- 如果你的工具需要工作目錄 / 工作階段 / 記憶，請在類別上設定 `needs_context = True`，並在 `_execute` 中接受 `context` 關鍵字參數。完整的 `ToolContext` 介面請參考[工具概念](../concepts/modules/tool.md)。
 
 ## 步驟 3：把它接進生物設定
 
@@ -168,28 +168,32 @@ controller 應該會以 `text="hello world foo bar"` 呼叫 `wordcount`，並顯
 ```python
 import asyncio
 
-from kohakuterrarium.core.agent import Agent
-from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
+from kohakuterrarium import Agent
+from kohakuterrarium.core.config.load import load_agent_config
+from kohakuterrarium.testing.llm import ScriptedLLM
 
 
 async def test_wordcount() -> None:
-    agent = Agent.from_path("creatures/tutorial-creature")
-    agent.llm = ScriptedLLM([
-        ScriptEntry('[/wordcount]{"text": "one two three"}[wordcount/]'),
-        ScriptEntry("Done: 3 words."),
+    config = load_agent_config("creatures/tutorial-creature")
+    config.tool_format = "bracket"
+    llm = ScriptedLLM([
+        '[/wordcount]{"text": "one two three"}[wordcount/]',
+        "Done: 3 words.",
     ])
-
+    agent = await Agent.build(config, llm=llm, io="headless")
     await agent.start()
     try:
-        await agent.inject_input("count words in 'one two three'")
+        result = await agent.run("count words in 'one two three'")
     finally:
         await agent.stop()
+    assert [call.kind for call in result.tool_calls] == ["tool_start", "tool_done"]
+    assert result.text.endswith("Done: 3 words.")
 
 
 asyncio.run(test_wordcount())
 ```
 
-腳本中的工具呼叫語法取決於該生物的 `tool_format`（`bracket` / `xml` / `native`）。若是 native function calling，請使用 provider 對應形狀的呼叫；若是 `bracket`（SWE 生物祖先的預設值），則使用 `[/name]{json}[name/]`。
+腳本的回覆是純文字，所以測試把 `tool_format` 設為 `bracket`：工具呼叫就是 `[/name]{json}[name/]` 這種文字。生物本身仍使用預設的 `native`。
 
 `OutputRecorder`、`EventRecorder` 與 `TestAgentBuilder` 可參見 `src/kohakuterrarium/testing/`。
 

@@ -26,6 +26,8 @@ from kohakutui.ui import (
 )
 
 from kohakuterrarium.builtins.kt_ui.spec import SpecError, validate_spec
+from kohakuterrarium.builtins.ktui.above import Above, PlaceAbove
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.drawn import Drawn
 from kohakuterrarium.builtins.ktui.format import (
     duration,
@@ -36,6 +38,7 @@ from kohakuterrarium.builtins.ktui.frame.live_row import LiveRow
 from kohakuterrarium.builtins.ktui.ui.reply import ReplyStream
 from kohakuterrarium.builtins.ktui.ui.block import BlockView, UiContext
 from kohakuterrarium.builtins.ktui.spent import Usage
+from kohakuterrarium.builtins.ktui.view_commands import CommandCells
 from kohakuterrarium.builtins.ktui.view_inbound import InboundCells
 from kohakuterrarium.builtins.ktui.view_notices import NoticeCells
 from kohakuterrarium.builtins.ktui.view_subagents import SubagentCells
@@ -45,6 +48,7 @@ from kohakuterrarium.builtins.ktui.view_state import (
     VERSION_ACTIONS,
     Job,
     Message,
+    named,
 )
 from kohakuterrarium.builtins.ktui.runs import BATCH_SIZE, ToolRuns, output_box
 from kohakuterrarium.builtins.ktui.trace import Traces
@@ -54,6 +58,7 @@ from kohakuterrarium.builtins.ktui.tool_bodies import (
     tool_body,
     tool_summary,
 )
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.utils.logging import get_logger
 
@@ -76,10 +81,11 @@ LIVE_ONLY = {"status_on", "compact_start", "args_progress"}
 FREEZE_ON = {
     "divider", "user_message", "text", "notice", "markdown_notice", "error", "card",
     "status_on", "compact_start", "tool_start", "subagent_start", "inbound",
+    "command_start",
 }  # fmt: skip
 
 
-class CreatureView(SubagentCells, NoticeCells, InboundCells):
+class CreatureView(SubagentCells, NoticeCells, InboundCells, CommandCells):
     """Draws one creature into its own document and, while focused, the live region."""
 
     def __init__(
@@ -93,6 +99,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         ui: UiContext | None = None,
         focused: bool = True,
         row: LiveRow | None = None,
+        doc: "Transcript | PlaceAbove | None" = None,
     ):
         self.app = app
         self.creature_id = creature_id
@@ -106,16 +113,18 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.finished: deque[Job] = deque(maxlen=KEEP_FINISHED)
         self.traces = Traces()
         self.processing = False
+        # when its turn began
+        self.turn_began = 0.0
         self.focused = focused
         self.unread = 0
 
         self.ui = ui
-        # the first drawing begins with its name (inline): another session stands above
+        # inline its name still is to be written before it: another session stands above
         self.headed = False
         # its history can be read again (it has a session): old cells may leave the document
         self.saved = False
         # this creature's transcript; shown while it has the focus
-        self.doc = Transcript.create(app)
+        self.doc = Transcript.create(app) if doc is None else doc
         if focused:
             app.show_document(self.doc)
             self.doc.set_printing(self._inline())
@@ -134,8 +143,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._row = row or LiveRow(app)
         self._compacting: Node | None = None
         self._progress: dict[str, Node] = {}
+        self._question: Node | None = None
         self._queued: dict[str, tuple[str, Node | None]] = {}
         self._init_inbound()
+        self._init_commands()
         # cells that finished while a reply was being written: they follow it
         self._after_reply: list[Any] = []
         self._runs = ToolRuns(self.doc, batch_size)
@@ -150,6 +161,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._turn: int | None = None
         # turn → (version shown, versions) when a turn has several (edits, retries)
         self.versions: dict[int, tuple[int, int]] = {}
+        # the event its history begins with here, when older turns are not shown
+        self.begins: int | None = None
+        # whether that history has turns which are not even counted
+        self.goes_back = False
         # what stands in the document, to be compared with the history
         self.drawn = Drawn()
 
@@ -186,6 +201,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
                 self.on_change()
         if method in FREEZE_ON and self._lingering and self._inline():
             self.freeze_blocks()
+        if method in FREEZE_ON and self._inline():
+            self._commands_to_background()
+        if method in FREEZE_ON:
+            self._question_passed(method, args, self._inline())
         self.drawn.note(method, args)
         getattr(self, "_" + method)(*args)
 
@@ -201,6 +220,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             return
 
         self.focused = True
+        self.headed = False
         self.unread = 0
         if self._inline():
             self.catch_up()
@@ -223,6 +243,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.doc.set_printing(inline and self.focused)
         if inline:
             self.freeze_blocks()
+            self._commands_to_background()
         last = len(self._lingering) - 1
         for i, (reply, _) in enumerate(self._lingering):
             reply.refresh_hints(quiet=i < last)
@@ -238,7 +259,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             unfinished.add(self._assistant.id)
         if self._taken is not None:
             unfinished.add(self._taken.cell.id)
-        for gone in self.doc.trim(unfinished, self._older):
+        for gone in self.doc.trim(unfinished, self.mark_older):
             self.messages.pop(gone, None)
 
     def freeze_blocks(self) -> None:
@@ -280,13 +301,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.doc = Transcript.create(self.app)
         if self.focused:
             if on_screen:
-                self.app.show_document(self.doc)
+                self.app.show_document(self.doc, self.heading())
             self.doc.set_printing(self._inline())
         old.remove()
-        self._assistant = self._reply = self._taken = None
+        self._assistant = self._reply = self._taken = self._question = None
         self._lingering.clear()
         self._lines.clear()
         self._cells.clear()
+        self._commands.clear()
         self._children.clear()
         self._closed.clear()
         self._sub_batch.clear()
@@ -296,10 +318,46 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self.messages.clear()
         self.artifacts.clear()
         self.drawn = Drawn()
+        self.begins = None
         self._turn = None
+
+    def heading(self) -> str | None:
+        """The line with its name if it is still to be written, for ``show_document``: it
+        belongs to the terminal, so it outlives a document taken away before a frame."""
         headed, self.headed = self.headed, False
-        if headed and self._inline():
-            self.render("divider", self.name)
+        return f"── {self.name} ──" if headed and self._inline() else None
+
+    def above(self) -> Above | None:
+        """Where older turns are drawn before those shown. None while the document is shown
+        inline or was: what scrollback has cannot be preceded."""
+        mark = next((i for i, m in self.messages.items() if m.kind == "older"), None)
+        index = None if mark is None else self.doc.place_of(mark)
+        if index is None:
+            return None
+        place = PlaceAbove(self.doc, mark, index)
+        view = CreatureView(
+            self.app,
+            self.creature_id,
+            self.name,
+            collapse_tools=self.collapse_tools,
+            batch_size=self.batch_size,
+            ui=self.ui,
+            focused=False,
+            row=self._row,
+            doc=place,
+        )
+        view.media = self.media
+        return Above(self, view, place)
+
+    def take_open(self, other: "CreatureView") -> None:
+        """Take over the ``<ui>`` blocks and lines of ``other`` that can still be used."""
+        self._lingering = other._lingering + self._lingering
+        self._lines = other._lines + self._lines
+
+    @property
+    def turns_shown(self) -> int:
+        """How many messages of the user the document holds."""
+        return sum(m.kind == "user" for m in self.messages.values())
 
     def _leave(self) -> None:
         # the document keeps everything, open cells included; only the live rows go
@@ -337,18 +395,42 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self._queue_remove(pending_id)
         if turn is not None:
             self._turn = turn
+        node = self.doc.add(self._user_cell(text, turn))
+        node.seal()
+        self.messages[node.id] = Message("user", text, turn, node)
+
+    def mark_versions(self, versions: dict[int, tuple[int, int]]) -> None:
+        """Full screen: the messages in place say which version of their turn is shown."""
+        self.versions = versions
+        for message in list(self.messages.values()):
+            if message.kind == "user" and versions.get(message.turn, (0, 0))[1] > 1:
+                self._redraw_message(message)
+
+    def _redraw_message(self, message: Message) -> None:
+        """A message of the user again in its place, with what its turn has now."""
+        before = message.node
+        node = self.doc.replace(before, self._user_cell(message.text, message.turn))
+        if node is None:
+            return
+        node.seal()
+        message.node = node
+        self.messages = {
+            node.id if i == before.id else i: m for i, m in self.messages.items()
+        }
+
+    def _user_cell(self, text: str, turn: int | None) -> Cell:
+        """A message of the user, its keys, and which version of its turn it is."""
         actions = list(USER_ACTIONS) if turn is not None else USER_ACTIONS[:1]
         trailer = None
         shown, count = self.versions.get(turn, (0, 0)) if turn is not None else (0, 0)
         if count > 1:
             actions += VERSION_ACTIONS
-            trailer = f"version {shown}/{count} · [ ] switch"
-        spec = Cell(
-            role="user", children=[Text(text)], actions=actions, trailer=trailer
+            trailer = say(
+                "version {shown}/{count} · [ ] switch", shown=shown, count=count
+            )
+        return Cell(
+            role="user", children=[Text(text)], actions=named(actions), trailer=trailer
         )
-        node = self.doc.add(spec)
-        node.seal()
-        self.messages[node.id] = Message("user", text, turn, node)
 
     def adopt_turn(self, turn: int) -> None:
         """The turn of the last message, learnt after it was drawn (a session in a server
@@ -361,7 +443,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         if last is None or last.turn is not None:
             return
         last.turn = turn
-        last.node.update(actions=list(USER_ACTIONS))
+        self._redraw_message(last)
         self._turn = turn
 
     def _text(self, chunk: str) -> None:
@@ -387,7 +469,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self._reply.close()
             if self._reply.text.strip():
                 self._assistant.update(
-                    actions=(
+                    actions=named(
                         REPLY_ACTIONS if self._turn is not None else REPLY_ACTIONS[:1]
                     )
                 )
@@ -422,7 +504,9 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self._row.start()
 
     def _args_progress(self, name: str, chars: int) -> None:
-        self._row.say(f"writing {name} · {tokens(chars)} chars")
+        self._row.say(
+            say("writing {name} · {chars} chars", name=name, chars=tokens(chars))
+        )
 
     def _status_label(self) -> None:
         if self.focused:
@@ -443,7 +527,10 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
 
     def _queue_add(self, pending_id: str, text: str) -> None:
         row = Text(
-            f"  queued · {one_line(text, 70)}  (ctrl+x cancels the last)", tone="faint"
+            say(
+                "  queued · {text}  (ctrl+x cancels the last)", text=one_line(text, 70)
+            ),
+            tone="faint",
         )
         node = self.app.live.add(row) if self.focused else None
         self._queued[pending_id] = (text, node)
@@ -487,7 +574,12 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._status_label()
         if background:
             self._notice(
-                f"⏵ {name}  {detail} · running in background (ctrl+b)", tone="running"
+                say(
+                    "⏵ {name}  {detail} · running in background (ctrl+b)",
+                    name=name,
+                    detail=detail,
+                ),
+                tone="running",
             )
             return
         spec = Cell(
@@ -504,7 +596,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         """The call waits for another job, or goes on when ``waiting_for`` is empty."""
         cell = self._cells.get(job_id)
         if cell is not None:
-            note = f"waiting for {waiting_for}" if waiting_for else ""
+            note = say("waiting for {name}", name=waiting_for) if waiting_for else ""
             cell.update(summary=note)
 
     def _tool_end(
@@ -521,11 +613,19 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
             self._closed.discard(job_id)
             return
         cell = self._cells.pop(job_id, None)
+        plain = plain_end(error)
+        error = plain or error
         status = "error" if error else "ok"
+        if plain:
+            status = "interrupted"
         if ended == "not_started":
             status = "interrupted"
             self._runs.not_started(job_id)
-        summary = one_line(error, 70) if error else tool_summary(name, args, output)
+        summary = (
+            one_line(error, 70)
+            if error
+            else tool_summary(name, args, output, self.media)
+        )
         if cell is None:
             self._runs.done(job_id)
         if cell is None:
@@ -538,7 +638,7 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
 
         body = None if error else tool_body(name, args, output)
         if error:
-            tone = "muted" if ended == "not_started" else "danger"
+            tone = "muted" if plain or ended == "not_started" else "danger"
             cell.add(Text(error, tone=tone))
         elif body is not None:
             cell.add(body)
@@ -554,11 +654,15 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         self._children.pop(job_id, None)
         self._sub_batch.pop(job_id, None)
         if cell is not None:
-            cell.update(status="background", summary="moved to the background (ctrl+b)")
+            cell.update(
+                status="background", summary=say("moved to the background (ctrl+b)")
+            )
             cell.seal()
             self._runs.done(job_id)
         else:
-            self._notice(f"⏵ {name} moved to the background", tone="running")
+            self._notice(
+                say("⏵ {name} moved to the background", name=name), tone="running"
+            )
 
     def _close_open(self, reason: str) -> None:
         """Seals every still-open call cell (children seal with their parent)."""
@@ -580,11 +684,14 @@ class CreatureView(SubagentCells, NoticeCells, InboundCells):
         if cell is not None:
             cell.update(
                 status="interrupted",
-                summary="cancelled by user",
+                summary=say("cancelled by user"),
                 trailer=duration(took),
             )
             cell.seal()
             self._runs.done(job_id)
             return
         icon = "◆" if kind == "subagent" else "○"
-        self._notice(f"{icon} {name} cancelled by user", tone="attention")
+        self._notice(
+            say("{icon} {name} cancelled by user", icon=icon, name=name),
+            tone="attention",
+        )

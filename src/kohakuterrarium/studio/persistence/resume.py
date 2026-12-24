@@ -6,20 +6,22 @@ layer adds lifecycle metadata and returns a ``Session`` handle.
 
 import asyncio
 import os
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
 
 from kohakuterrarium.errors import SessionNotFoundError
-from kohakuterrarium.session.machines import given_to
+from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.machines import is_of_worker, take_from_worker
 from kohakuterrarium.session.migrations import discover_versions
 from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.resume import _open_store_with_migration
 from kohakuterrarium.session.resume.images import MissingImagesPolicy
 from kohakuterrarium.session.resume.target import resolve_resume_path
-from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.unanswered import cut_short, note_unanswered
 from kohakuterrarium.studio.node.sessions.handles import session_handle
 from kohakuterrarium.studio.node.sessions.here import job_here, running_here
 from kohakuterrarium.studio.persistence.running import running_session
@@ -28,7 +30,6 @@ from kohakuterrarium.studio.sessions.handles import Session, now_iso as _now_iso
 from kohakuterrarium.studio.sessions import index_hooks as _index_hooks
 from kohakuterrarium.studio.sessions import live as _live
 from kohakuterrarium.studio.sessions import summary as _summary
-from kohakuterrarium.studio.sessions.live.registry import path_key
 from kohakuterrarium.studio.sessions.live.run_classes import (
     apply_run_classes,
     read_run_classes,
@@ -48,8 +49,34 @@ from kohakuterrarium.studio._runtime import as_engine
 
 logger = get_logger(__name__)
 
-# A lock per session file that is being resumed.
-_resuming: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+class _FileResumes:
+    """The resumes of one session file: one at a time, heard by all who wait for it."""
+
+    def __init__(self) -> None:
+        self.turn = asyncio.Lock()
+        self._listeners: list[Callable[..., None]] = []
+        self._last: dict[str, Any] | None = None
+
+    def report(self, phase: str, done: int | None, total: int | None) -> None:
+        self._last = {"phase": phase, "done": done, "total": total}
+        for tell in tuple(self._listeners):
+            tell(**self._last)
+
+    @contextmanager
+    def heard_by(self, tell: Callable[..., None]) -> Iterator[None]:
+        """Tell ``tell`` where the running resume is, now and as it goes on."""
+        self._listeners.append(tell)
+        if self._last is not None:
+            tell(**self._last)
+        try:
+            yield
+        finally:
+            self._listeners.remove(tell)
+
+
+# The session files that are being resumed.
+_resuming: WeakValueDictionary[str, _FileResumes] = WeakValueDictionary()
 
 
 async def resume_session(
@@ -81,8 +108,11 @@ async def resume_session(
     path = await asyncio.to_thread(resolve_resume_path, path)
     if (running := await running_session(service, path)) is not None:
         return running
-    from_worker = await asyncio.to_thread(_is_of_worker, path)
+    owner = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
+    from_worker = is_of_worker(owner)
     known = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
+    connected = getattr(service, "connected_nodes", tuple)()
+    cut = await asyncio.to_thread(cut_short, path, HOST_NODE, connected)
     resumed = await job_here(
         service,
         "sessions.resume",
@@ -96,6 +126,7 @@ async def resume_session(
         closed_members=list(closed_members),
         from_worker=from_worker,
         ends=known,
+        cut=cut,
         apart=ids_taken(service, resumes=normalize_session_stem(path)),
     )
     session = Session(**resumed)
@@ -111,16 +142,13 @@ async def resume_on_node(
 ) -> dict[str, Any]:
     """The part of :func:`resume_session` for the engine, as a job.
 
-    A file is resumed once at a time; who comes second gets the session of the first.
+    A file is resumed once at a time; who comes second hears how far the first is
+    and gets its session.
     """
-
-    def report(phase: str, done: int | None, total: int | None) -> None:
-        progress(phase=phase, done=done, total=total)
-
     file = Path(request["path"])
-    turn = _resuming.setdefault(path_key(file), asyncio.Lock())
-    with progress_sink(report):
-        async with turn:
+    resumes = _resuming.setdefault(session_key(file), _FileResumes())
+    with resumes.heard_by(progress), progress_sink(resumes.report):
+        async with resumes.turn:
             running = running_here(service, file)
             if running is not None and running[0] in meta_for(service):
                 return session_handle(as_engine(service), running[0]).to_dict()
@@ -140,11 +168,13 @@ async def _resume(
     closed_members: Collection[str] = (),
     from_worker: bool = False,
     ends: Mapping[str, int] | None = None,
+    cut: Mapping[str, Any] | None = None,
     apart: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Adopt a saved session; no id that it gives is one of ``apart``.
 
-    ``ends`` counts the events it had until then.
+    ``ends`` counts the events it had until then. ``cut`` tells of the machine that
+    may have been answering then.
     """
     engine = as_engine(service)
     file = Path(path)
@@ -164,6 +194,7 @@ async def _resume(
             llm=llm,
             missing_images=missing_images,
             image_repair_confirmation=image_repair_confirmation,
+            io="hosted",
             **options,
         )
     _drop_replay_history(engine, sid)
@@ -172,7 +203,9 @@ async def _resume(
     # treat them like newly started sessions.
     store = engine._session_stores.get(sid)
     if from_worker and store is not None:
-        await store.run(_take_from_worker, store, ends)
+        await store.run(take_from_worker, store.meta, ends)
+        if cut:
+            await store.run(note_unanswered, store, **cut)
     meta = await store.run(store.load_meta) if store is not None else {}
     kind = _resolve_session_kind(meta)
     meta_for(service)[sid] = {
@@ -205,18 +238,6 @@ async def _resume(
         path=path,
     )
     return session_handle(engine, sid).to_dict()
-
-
-def _is_of_worker(path: Path) -> bool:
-    """Whether a worker has a saved session. Reads the file."""
-    node = read_session_meta(path, keys=("on_node",)).get("on_node")
-    return bool(node) and node != HOST_NODE
-
-
-def _take_from_worker(store: SessionStore, ends: Mapping[str, int] | None) -> None:
-    """Have the file of a session name this computer, without its former team."""
-    store.meta.update(given_to(store.meta, HOST_NODE, ends))
-    store.meta.pop("cluster_members", None)
 
 
 def _read_runs(path: Path) -> tuple[dict[str, str], dict[str, list[dict]]]:

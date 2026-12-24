@@ -2,6 +2,7 @@
 
 import hashlib
 import secrets
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from kohakuterrarium.modules.output.event import OutputEvent
@@ -20,6 +21,11 @@ IMAGE_TYPES = {
 Kind = Literal["page", "doc", "code", "image"]
 Maker = Literal["creature", "user"]
 
+DELETED = "deleted"
+
+# Folders of a session's artifacts that hold nothing but pearls.
+_OWN_FOLDERS = ("apps/docs/", "pearls/", "canvas_images/")
+
 
 def image_pearl_id(file_path: str) -> str:
     """The pearl an image file belongs to: one per path, whatever its content."""
@@ -29,6 +35,11 @@ def image_pearl_id(file_path: str) -> str:
 def new_pearl_id() -> str:
     """The id of a new document or code pearl."""
     return f"p_{secrets.token_hex(6)}"
+
+
+def new_version_id() -> str:
+    """The id of a new record."""
+    return f"v_{secrets.token_hex(8)}"
 
 
 def new_version(
@@ -48,7 +59,7 @@ def new_version(
     """The record of one version; ``artifact`` is relative to the session's artifacts."""
     version = {
         "pearl_id": pearl_id,
-        "version_id": f"v_{secrets.token_hex(8)}",
+        "version_id": new_version_id(),
         "kind": kind,
         "title": title,
         "artifact": artifact,
@@ -63,6 +74,46 @@ def new_version(
     if kind == "page" or surface != "canvas":
         version["surface"] = surface
     return version
+
+
+def own_file(artifact: str) -> bool:
+    """Whether a pearl's file is its own, not a picture of a message in the chat."""
+    return artifact.startswith(_OWN_FOLDERS)
+
+
+def deletion_of(
+    pearl_id: str,
+    kind: Kind,
+    title: str,
+    artifacts: Iterable[str],
+    version_id: str = "",
+) -> dict[str, Any]:
+    """The record of the user deleting a pearl: a version without content.
+
+    ``artifacts`` are the contents that its versions had on any branch. Every copy of
+    a session records one deletion under one ``version_id``.
+    """
+    record = new_version(
+        pearl_id,
+        kind,
+        title,
+        "",
+        media_type="",
+        made_by="user",
+        change={"kind": DELETED},
+    )
+    record["version_id"] = version_id or record["version_id"]
+    return {**record, "artifacts": sorted(artifacts)}
+
+
+def is_deletion(event: dict[str, Any]) -> bool:
+    """Whether a session event records that the user deleted a pearl."""
+    change = event.get("change")
+    return (
+        event.get("type", EVENT_TYPE) == EVENT_TYPE
+        and isinstance(change, dict)
+        and change.get("kind") == DELETED
+    )
 
 
 async def publish_version(agent: Any, version: dict[str, Any]) -> None:

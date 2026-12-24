@@ -1,6 +1,9 @@
 """The answers of the slash commands in Japanese."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "セッションを保存しました。続けるには:",
+    'Session "{title}" saved. To resume:': "セッション「{title}」を保存しました。続けるには:",
     # Shared
     "{n} message": "メッセージ {n} 件",
     "{n} messages": "メッセージ {n} 件",
@@ -205,8 +208,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "この設定画面には端末が必要です。ここではアプリの設定ページを開いてください。"
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "設定画面は Rich CLI でだけ使えます。\n同じ変更はシェルの `kt config` でできます。\n~/.kohakuterrarium/*.yaml を直接編集してもかまいません。"
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "設定画面は Rich CLI でだけ使えます。\n同じ変更はシェルの `kt config` でできます。\n{files} を直接編集してもかまいません。"
     ),
     "Settings overlay unavailable in this frontend": "この画面では設定を開けません",
     "This creature does not expose get_system_prompt.": (
@@ -571,4 +574,8 @@ WORDS = {
     "{name} is deleted.": "{name} を削除しました。",
     "size unknown": "サイズ不明",
     "session {id}": "セッション {id}",
+    "No model is connected": "モデルがつながっていません",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "{command} でモデルをつないでから、メッセージをもう一度送ってください。会話はそのまま残っています。"
+    ),
 }

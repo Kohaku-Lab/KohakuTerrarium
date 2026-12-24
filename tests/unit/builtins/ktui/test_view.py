@@ -13,6 +13,8 @@ from kohakuterrarium.builtins.ktui.ui.block import UiContext, UiHost
 from kohakuterrarium.builtins.ktui.ui.tool_widgets import ToolWidgets
 from kohakuterrarium.builtins.ktui.view import KEEP_FINISHED, CreatureView
 from kohakuterrarium.builtins.ktui.view_state import Job
+from kohakuterrarium.builtins.plugins.permgate import refusal
+from kohakuterrarium.core.jobs.job import AGENT_STOPPED, USER_STOPPED
 from kohakuterrarium.modules.output.event import OutputEvent
 
 LINE = {
@@ -40,6 +42,90 @@ def test_a_sent_message_is_shown_as_a_message(app):
     assert "It waits." in shown and "caller_graph_id" not in shown
     opened = tool_body("send_channel", args, answer)
     assert [line.value for line in opened.children] == [args["message"], "It waits."]
+
+
+DENIED = refusal.blocked("write", "deny")
+
+
+@pytest.mark.parametrize(
+    "error, said",
+    [
+        (DENIED, "You said no to write."),
+        (f"ERROR: {DENIED}", "You said no to write."),
+        (refusal.unanswered("write", "30s"), "write did not run: nobody answered"),
+        (AGENT_STOPPED, "Stopped together with its creature."),
+        (f"INTERRUPTED: {USER_STOPPED}", "Stopped by you."),
+    ],
+)
+@pytest.mark.parametrize("subagent", [False, True])
+def test_a_refused_or_stopped_call_reads_as_one_plain_line(app, error, said, subagent):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    if subagent:
+        view.render("subagent_start", "j1", "explore", "look", False)
+        view.render("subagent_end", "j1", "explore", "", error, "")
+    else:
+        view.render("tool_start", "j1", "write", "list.md", False)
+        view.render("tool_end", "j1", "write", "", error, 0.1, {"path": "list.md"})
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert said in shown
+    assert not any(word in shown for word in ("ERROR", "permgate", "INTERRUPTED"))
+
+
+def test_a_refusal_of_a_saved_session_reads_the_same(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    call = {"call_id": "j1", "name": "write"}
+    ended = {"output": "", "error": DENIED, "final_state": "error"}
+    replay(
+        view,
+        [
+            {"type": "tool_call", **call, "args": {"path": "list.md"}},
+            {"type": "tool_result", **call, **ended},
+        ],
+    )
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert "You said no to write." in shown and "permgate" not in shown
+
+
+def test_a_real_error_is_shown_as_it_is(app):
+    app.set_mode("fullscreen")
+    view = CreatureView(app, "c", "coder")
+    view.focused = True
+    view.render("tool_start", "j1", "read", "a.md", False)
+    view.render("tool_end", "j1", "read", "", f"Not text: {DENIED}", 0.1, {})
+    app.sync()
+    assert "permgate" in "\n".join(app.screen())
+
+
+@pytest.mark.parametrize("mode", ["inline", "fullscreen"])
+@pytest.mark.parametrize(
+    ("then", "stays"),
+    [
+        (("user_message", "Never mind"), False),
+        (("text", "Here it is."), False),
+        (("user_message", "/model"), True),
+        (("notice", "a note"), True),
+    ],
+    ids=["a message", "an answer", "a command", "a notice"],
+)
+def test_the_line_of_an_open_question_goes_when_something_is_said(
+    app, mode, then, stays
+):
+    app.set_mode(mode)
+    view = CreatureView(app, "c", "coder")
+    view.render("user_message", "And now?")
+    view.render("open_question", "desk was answering")
+    app.sync()
+    assert "desk was answering" in "\n".join(app.screen())
+    view.render(*then)
+    app.sync()
+    shown = "\n".join(app.screen())
+    assert ("desk was answering" in shown) == stays and "And now?" in shown
 
 
 class Lines:
@@ -211,3 +297,20 @@ def test_a_told_line_stays_in_the_chat_and_never_cuts_a_running_reply(app):
     shown = "\n".join(app.screen())
     order = [shown.index(part) for part in ("ann left", "one two", "bob left")]
     assert order == sorted(order), shown
+
+
+def test_a_rerun_shows_the_last_turns_before_its_message(app):
+    lines = Lines(app, inline=False)
+    events = [
+        {"type": kind, "event_id": 2 * t + n, "turn_index": t, "content": f"{word}-{t}"}
+        for t in range(1, 7)
+        for n, (kind, word) in enumerate((("user_input", "ask"), ("text", "say")))
+    ]
+    replay(lines.view, events, until=(5, True), dividers=False, last_turns=2)
+    shown = lines.screen()
+    assert [word for word in shown.split() if word[:4] in ("ask-", "say-")] == [
+        "ask-4",
+        "say-4",
+        "ask-5",
+    ]
+    assert "3 " in shown.partition("ask-4")[0]

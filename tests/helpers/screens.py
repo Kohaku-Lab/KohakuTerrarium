@@ -23,7 +23,7 @@ from textual.drivers.headless_driver import HeadlessDriver
 from textual.pilot import Pilot
 from textual.widgets import Button, Tab
 
-from tests.helpers.waiting import wait_until
+from tests.helpers.waiting import unfinished_tasks, wait_until
 
 ANSI = re.compile(r"\x1b(\[[0-9;?<>=]*[ -/]*[@-~]|\][^\x07]*\x07|[()][0-9A-B]|[=>78])")
 WAIT = 20.0
@@ -59,6 +59,22 @@ class FullScreen:
         words = " ".join(re.findall(r"<text[^>]*>([^<]*)</text>", picture))
         return " ".join(re.sub("[\u2500-\u259f]", " ", html.unescape(words)).split())
 
+    def _state(self) -> str:
+        """What is on the screen, and what the app and its widgets are busy with."""
+        if ScreenDriver.newest is None:
+            return "no app was started"
+        if not self._app.is_running:
+            return f"the app has ended, with {self._app._exception!r}"
+        busy = [task for task in unfinished_tasks() if "_get_message" not in task]
+        return "\n".join(
+            [
+                f"the screen: {self.text()}",
+                f"in front: {self._app.screen_stack}",
+                f"messages the app has not read: {self._app.message_queue_size}",
+                *busy,
+            ]
+        )
+
     async def shows(self, *texts: str) -> None:
         for text in texts:
             try:
@@ -66,7 +82,7 @@ class FullScreen:
                     lambda: text in self.text(), timeout=WAIT, interval=0.1, what=text
                 )
             except AssertionError as late:
-                raise AssertionError(f"{late}; the screen: {self.text()}") from None
+                raise AssertionError(f"{late}; {self._state()}") from None
 
     async def type(self, text: str) -> None:
         """Paste ``text`` where the cursor is, and send it."""
@@ -77,18 +93,37 @@ class FullScreen:
         await Pilot(self._app).press(*keys)
 
     async def click(self, label: str) -> None:
-        """Click the tab or button of the screen in front that carries ``label``."""
+        """Click the tab or button of the screen in front that carries ``label``.
+
+        A control that has no place on the screen yet cannot be clicked.
+        """
 
         def found() -> list[Tab | Button]:
             controls = self._app.screen.query("Tab, Button")
-            return [one for one in controls if label in str(one.label)]
+            return [one for one in controls if label in str(one.label) and one.region]
 
-        [control, *_] = await wait_until(found, timeout=WAIT, what=f"control {label}")
+        try:
+            [control, *_] = await wait_until(found, timeout=WAIT, what=label)
+        except AssertionError as late:
+            raise AssertionError(f"{late}; {self._state()}") from None
         await Pilot(self._app).click(control)
 
     async def open_tab(self, label: str) -> None:
-        """Click the tab, then the input below it."""
-        await self.click(label)
+        """Click the tab, again when the row moved under the pointer, then the input."""
+
+        def is_open() -> bool:
+            tabs = self._app.screen.query("Tab.-active")
+            return any(label in str(tab.label) for tab in tabs)
+
+        for _ in range(5):
+            await self.click(label)
+            try:
+                await wait_until(is_open, timeout=WAIT / 5, what=f"tab {label}")
+                break
+            except AssertionError:
+                continue
+        else:
+            raise AssertionError(f"tab {label} does not open: {self.text()}")
         await Pilot(self._app).click("#input-box")
 
 

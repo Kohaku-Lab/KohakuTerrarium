@@ -56,7 +56,7 @@ export function creatureStatus(raw) {
   if (raw.paused) return "paused"
   if (raw.status && BACKEND_STATUS[raw.status]) return BACKEND_STATUS[raw.status]
   if (raw.running === false) return "stopped"
-  if (raw.is_processing) return "busy"
+  if (raw.is_processing || raw.helpers?.subagents || raw.helpers?.commands) return "busy"
   return "idle"
 }
 
@@ -67,12 +67,17 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     sessionId,
     hostId: raw.home_node || sessionHost,
     status: creatureStatus(raw),
+    // It waits for an answer of the user.
+    asks: raw.turn?.state === "waiting",
     ...absenceOf(raw),
     running: raw.running !== false,
     killed: !!raw.killed,
     privileged: !!(raw.is_privileged || raw.is_root),
     // An agent outside KT: `{last_seen, waiting}`, else null.
     guest: raw.guest || null,
+    look: raw.look || "",
+    // `{subagents, commands}`: how many work for it now.
+    helpers: raw.helpers || null,
     // The chat store aliases this creature as the "root" tab only when the session has a root.
     root: !!raw.is_root && hasRoot,
     parentId: raw.parent_creature_id || null,
@@ -85,7 +90,8 @@ function normalizeCreature(raw, sessionId, sessionHost, hasRoot) {
     configName: raw.config_name || "",
     creatureClass: raw.creature_class || null,
     lockedBackend: raw.locked_backend || null,
-    maxContext: raw.max_context || 0,
+    // What its conversation is measured against.
+    contextLimit: raw.context_limit || raw.max_context || 0,
     tokens: Number(raw.token_usage?.total) || 0,
     contextTokens: Number(raw.context_tokens) || 0,
     tools: (raw.tools || []).length,
@@ -119,7 +125,9 @@ function addChannelEdges(creature, channelsByName, ensureChannel, edges) {
 function addWireEdges(graph, sessionId, creatureIdByName, creatureIds, privilegedIds, edges) {
   for (const raw of graph.output_edges || []) {
     const from = raw.from
-    const to = raw.to_creature_id || creatureIdByName.get(raw.to) || ""
+    // The machine of the source knows a creature elsewhere only by what it was wired to.
+    const named = creatureIds.has(raw.to) ? raw.to : creatureIdByName.get(raw.to)
+    const to = raw.to_creature_id || named || ""
     const edgeId = raw.edge_id || raw.id
     if (!from || !to || !edgeId || !creatureIds.has(from) || !creatureIds.has(to)) continue
     edges.push({

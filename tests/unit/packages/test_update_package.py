@@ -15,10 +15,13 @@ import pytest
 
 from kohakuterrarium.errors import PackageError
 from kohakuterrarium.packages import install as install_mod
+from kohakuterrarium.packages import locations
 from kohakuterrarium.packages.marketplace.types import (
     MarketplaceEntry,
     MarketplaceVersion,
 )
+
+_INSTALLED = ("market", "cloned", "copied")
 
 
 def _pkg(tmp_path, name="demo", **info):
@@ -193,6 +196,43 @@ class TestPlainGitRoute:
             install_mod.update_package("demo")
         assert "local modifications" in str(exc.value)
         assert not routed["pull"], "must not touch the tree when it is dirty"
+
+
+class TestChangedFiles:
+    """What Studio says about them is what an update then does."""
+
+    def test_a_marketplace_version_takes_their_place(self, tmp_path, routed):
+        _pkg(tmp_path, spec="@demo", pinned=False)
+        assert install_mod.changes_on_update("demo") == "lost"
+        install_mod.update_package("demo")
+        assert routed["swap"]
+
+    def test_a_plain_clone_is_not_updated(self, tmp_path, routed):
+        _pkg(tmp_path, ref=None)
+        assert install_mod.changes_on_update("demo") == "stop"
+
+    def test_a_copied_folder_and_none_have_no_updates(self, tmp_path, routed):
+        (tmp_path / "copied").mkdir()
+        assert install_mod.changes_on_update("copied") == ""
+        assert install_mod.changes_on_update("none") == ""
+
+
+def test_an_agent_is_told_whose_file_it_changed(tmp_path, monkeypatch):
+    packages, own = tmp_path / "packages", tmp_path / "own"
+    for root in (packages, own):
+        root.mkdir()
+    monkeypatch.setattr(locations, "PACKAGES_DIR", packages)
+    for name, info in (("market", {"spec": "@market"}), ("cloned", {})):
+        _pkg(packages, name, **{"ref": None, **info})
+    (packages / "copied").mkdir()
+    locations.write_link("linked", own)
+
+    said = {n: install_mod.note_on_change(packages / n / "a.md") for n in _INSTALLED}
+    assert all(f"package {name}" in note for name, note in said.items())
+    assert [n for n, note in said.items() if "overwrites" in note] == ["market"]
+    assert [n for n, note in said.items() if "cannot be updated" in note] == ["cloned"]
+    for path in (own / "a.md", packages / "linked.link", tmp_path / "a.md"):
+        assert install_mod.note_on_change(path) == ""
 
 
 class TestPreconditions:

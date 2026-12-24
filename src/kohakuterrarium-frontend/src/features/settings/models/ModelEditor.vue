@@ -2,9 +2,9 @@
   <div class="h-full min-h-0 flex flex-col" data-test="model-editor">
     <div class="flex-1 min-h-0 overflow-y-auto p-5 max-md:p-3 flex flex-col gap-5" data-editor-body>
       <header class="flex items-start gap-3 flex-wrap">
-        <div class="flex-1 min-w-0 max-md:basis-full">
+        <div class="flex-1 min-w-40 max-md:basis-full">
           <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="text-lg font-semibold text-warm-800 dark:text-warm-100 break-all">{{ headerTitle }}</h3>
+            <h3 class="text-lg font-semibold text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ headerTitle }}</h3>
             <span v-if="builtin" class="chip-warm">{{ t("settings.models.builtin") }}</span>
             <span v-else-if="editing" class="chip-iolite">{{ t("settings.models.user") }}</span>
             <span v-else class="chip-amber">{{ t("settings.models.unsaved") }}</span>
@@ -13,7 +13,7 @@
           <p v-if="builtin" class="mt-1 kt-text-caption text-warm-500">{{ t("settings.models.builtinHint") }}</p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-          <KButton v-if="saved && !preset?.is_default" size="sm" :title="t('settings.models.setDefaultHint')" data-action="set-default" @click="emit('set-default', preset)"><span class="i-carbon-checkmark" />{{ t("settings.models.setAsDefault") }}</KButton>
+          <KButton v-if="saved && !preset?.is_default" size="sm" :title="t('settings.models.setDefaultHint')" data-control="model.default" data-action="set-default" @click="emit('set-default', preset)"><span class="i-carbon-checkmark" />{{ t("settings.models.setAsDefault") }}</KButton>
           <KButton v-if="saved" size="sm" variant="primary" data-action="clone" @click="emit('clone', preset)"><span class="i-carbon-copy" />{{ t("settings.models.clone") }}</KButton>
           <KButton v-if="editing" size="sm" variant="ghost" data-action="delete" @click="emit('delete', preset)"><span class="i-carbon-trash-can text-coral" />{{ t("common.delete") }}</KButton>
         </div>
@@ -21,16 +21,16 @@
       <p v-if="saved && preset?.provider_missing" class="m-0 kt-text-caption text-amber-shadow dark:text-amber-light" role="status" data-provider-gone>{{ t("deleteProvider.gone", { name: preset.provider }) }}</p>
 
       <SettingsGroup :title="t('settings.models.section.model')">
-        <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] max-md:grid-cols-1">
-          <label class="flex flex-col gap-1">
+        <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] max-md:grid-cols-1">
+          <label class="flex flex-col gap-1" data-control="model.name">
             <span :class="LABEL">{{ t("settings.models.field.name") }}</span>
             <el-input v-model="form.name" size="small" :disabled="builtin || editing" placeholder="my-model" data-field="name" />
           </label>
-          <label class="flex flex-col gap-1">
+          <label class="flex flex-col gap-1" data-control="model.id">
             <span :class="LABEL">{{ t("settings.models.field.model") }}</span>
             <el-input v-model="form.model" size="small" :disabled="builtin" placeholder="gpt-5.6" data-field="model" />
           </label>
-          <label class="flex flex-col gap-1">
+          <label class="flex flex-col gap-1" data-control="model.provider">
             <span :class="LABEL">{{ t("settings.models.field.provider") }}</span>
             <el-select :model-value="form.provider" size="small" class="w-full" :disabled="builtin" :placeholder="t('settings.models.field.providerPlaceholder')" data-field="provider" @update:model-value="changeProvider">
               <el-option v-for="backend in backends" :key="backend.name" :value="backend.name" :label="backendLabel(backend)" />
@@ -88,7 +88,7 @@
     </div>
 
     <footer v-if="!builtin" class="kt-v2-panel kt-v2-line shrink-0 px-5 max-md:px-3 py-3 flex items-center gap-2 border-t" data-editor-footer>
-      <KButton variant="primary" :disabled="!canSave" data-action="save" @click="save">{{ editing ? t("settings.models.update") : t("settings.models.create") }}</KButton>
+      <KButton variant="primary" :disabled="!canSave" data-control="model.save" data-action="save" @click="save">{{ editing ? t("common.save") : t("settings.models.create") }}</KButton>
       <KButton variant="ghost" @click="emit('cancel')">{{ t("common.cancel") }}</KButton>
       <span v-if="saveHint" class="kt-text-caption text-warm-500">{{ saveHint }}</span>
     </footer>
@@ -102,6 +102,7 @@ import KButton from "@/design/ActionButton.vue"
 import ApiDialectField from "@/features/settings/providers/ApiDialectField.vue"
 import VariationEditor from "@/features/settings/models/VariationEditor.vue"
 import { deserializeGroups, isBlocking, serializeGroups, validateGroups } from "@/features/settings/models/variationModel"
+import { presetKey } from "@/features/settings/models/presetModel"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import { exceedsWindow, formatContext, parseContext } from "@/features/models/inventory/contextLength"
@@ -203,21 +204,54 @@ const previewBase = computed(() => {
   return base
 })
 
+/** What the form shows of a preset nobody has changed here. */
+function fieldsOf(preset) {
+  const provider = preset?.provider || props.backends?.[0]?.name || ""
+  const type = backendType(provider)
+  return {
+    name: preset?.name || "",
+    model: preset?.model || "",
+    provider,
+    api_dialect: !type || type === "openai" ? (preset?.api_dialect ?? null) : null,
+    max_context: preset?.max_context || 128000,
+    max_output: preset?.max_output || 16384,
+    temperature: preset?.temperature ?? null,
+    reasoning_effort: preset?.reasoning_effort || "",
+    service_tier: preset?.service_tier || "",
+    extra_body: JSON.stringify(preset?.extra_body || {}, null, 2),
+    variation_groups: deserializeGroups(preset?.variation_groups),
+  }
+}
+
+/** Each field as text, to tell what was typed; which knobs are expanded does not count. */
+function textOf(fields) {
+  const text = (value) => JSON.stringify(value, (key, item) => (key === "open" ? undefined : item))
+  return Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, text(value)]))
+}
+
+let shown = {} // the open preset as it was last read
+let sent = null // the form as it was last saved, and what the server got of it
+
 function load(preset) {
-  form.name = preset?.name || ""
-  form.model = preset?.model || ""
-  form.provider = preset?.provider || props.backends?.[0]?.name || ""
-  const type = backendType(form.provider)
-  form.api_dialect = !type || type === "openai" ? (preset?.api_dialect ?? null) : null
-  form.max_context = preset?.max_context || 128000
+  const fields = fieldsOf(preset)
+  Object.assign(form, fields)
   contextWindow.value = parseContext(preset?.context_window)
-  form.max_output = preset?.max_output || 16384
-  form.temperature = preset?.temperature ?? null
-  form.reasoning_effort = preset?.reasoning_effort || ""
-  form.service_tier = preset?.service_tier || ""
-  form.extra_body = JSON.stringify(preset?.extra_body || {}, null, 2)
-  form.variation_groups = deserializeGroups(preset?.variation_groups)
   advancedOpen.value = Object.keys(preset?.extra_body || {}).length > 0
+  shown = textOf(fields)
+  sent = null
+}
+
+/** Show the open preset as it is now, except for the fields that hold something not saved yet. */
+function follow(preset) {
+  const fields = fieldsOf(preset)
+  const now = textOf(form)
+  const read = textOf(payloadOf(fields))
+  for (const key of Object.keys(fields)) {
+    const saved = sent?.text[key] === now[key] && sent.payload[key] === read[key]
+    if (now[key] === shown[key] || saved) form[key] = fields[key]
+  }
+  contextWindow.value = parseContext(preset.context_window)
+  shown = textOf(fields)
 }
 
 function formatExtraBody() {
@@ -228,22 +262,37 @@ function formatExtraBody() {
   }
 }
 
-function save() {
-  if (!canSave.value) return
-  emit("save", {
-    name: form.name,
-    model: form.model,
-    provider: form.provider,
-    max_context: form.max_context,
-    max_output: form.max_output,
-    temperature: form.temperature,
-    reasoning_effort: form.reasoning_effort,
-    service_tier: form.service_tier,
-    extra_body: form.extra_body ? JSON.parse(form.extra_body) : {},
-    variation_groups: serializeGroups(form.variation_groups),
-    ...(isOpenAIBackend(form.provider) ? { api_dialect: form.api_dialect } : {}),
-  })
+function payloadOf(fields) {
+  return {
+    name: fields.name,
+    model: fields.model,
+    provider: fields.provider,
+    max_context: fields.max_context,
+    max_output: fields.max_output,
+    temperature: fields.temperature,
+    reasoning_effort: fields.reasoning_effort,
+    service_tier: fields.service_tier,
+    extra_body: fields.extra_body ? JSON.parse(fields.extra_body) : {},
+    variation_groups: serializeGroups(fields.variation_groups),
+    ...(isOpenAIBackend(fields.provider) ? { api_dialect: fields.api_dialect } : {}),
+  }
 }
 
-watch(() => props.preset, load, { immediate: true })
+function save() {
+  if (!canSave.value) return
+  const payload = payloadOf(form)
+  sent = { text: textOf(form), payload: textOf(payload) }
+  emit("save", payload)
+}
+
+watch(
+  () => [props.preset, props.mode],
+  ([preset, mode], [before, modeBefore] = []) => {
+    if (preset === before) return
+    const again = mode === "edit" && modeBefore === "edit" && presetKey(preset) === presetKey(before)
+    if (again) follow(preset)
+    else load(preset)
+  },
+  { immediate: true },
+)
 </script>

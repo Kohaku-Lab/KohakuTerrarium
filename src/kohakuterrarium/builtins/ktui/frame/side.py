@@ -11,6 +11,7 @@ from kohakuterrarium.builtins.ktui.format import clock, one_line
 from kohakuterrarium.builtins.ktui.frame.look import FRAME
 from kohakuterrarium.builtins.ktui.frame.widths import MIN_WIDTH, SIDE
 from kohakuterrarium.builtins.ktui.trace import STATUS_ICON, Step, Trace
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import Entry, KtuiShell
@@ -32,10 +33,12 @@ class Side:
         self._drawn: list[dict] | None = None
 
     def build(self) -> None:
-        spec = Pane(side="right", min=MIN_WIDTH[SIDE], title="Running", hidden=True)
+        spec = Pane(
+            side="right", min=MIN_WIDTH[SIDE], title=say("Running"), hidden=True
+        )
         spec.background = FRAME
         self.pane = self.shell.app.panels.add(spec)
-        self._nothing = self.pane.add(Text(NOTHING, tone="faint"))
+        self._nothing = self.pane.add(Text(say(NOTHING), tone="faint"))
         self.tree = self.pane.add(Tree(items=[]))
         self.refresh()
 
@@ -45,6 +48,11 @@ class Side:
             self.pane.update(hidden=False, **column)
         else:
             self.pane.update(hidden=True)
+
+    def relabel(self) -> None:
+        """The language of the user changed."""
+        self.pane.update(title=say("Running"))
+        self._nothing.update(value=say(NOTHING))
 
     def owns(self, node_id: int) -> bool:
         return self.tree is not None and self.tree.id == node_id

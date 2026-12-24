@@ -19,13 +19,13 @@ tags:
 
 ## 怎麼換 model？
 
-連接提供者、金鑰與預設模型見[模型與金鑰](models-and-keys.md)。在生物的設定裡：
+連接供應商、金鑰與預設模型見[模型與金鑰](models-and-keys.md)。在生物的設定裡：
 
 從 `~/.kohakuterrarium/llm_profiles.yaml` 挑一個 preset (或用 `kt config llm add` 新增)：
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: codex/gpt-6.1-sol
   reasoning_effort: high
 ```
 
@@ -57,29 +57,29 @@ controller:
   temperature: 0.3
 ```
 
-### 瀏覽提供者的模型並存成 preset
+### 瀏覽供應商的模型並存成 preset
 
-先在 **設定 → 提供者** 設好金鑰或登入。相容 OpenAI 與 Anthropic 的 backend 從各自設定的端點讀取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 與 OpenCode Go 使用自家服務的目錄與憑證。MiniMax 是內建的 OpenAI 相容提供者。套件可以提供自己的目錄 hook。Qwen（阿里雲 Model Studio）要選擇發出金鑰的區域並儲存它的端點，預設是維吉尼亞；其他區域還需要 Model Studio 的 workspace ID。OpenCode Go 在登入前提供公開目錄，設好 Go 金鑰後提供工作區目錄。OpenRouter 在登入前使用公開目錄，有金鑰時使用依使用者篩選的目錄。
+先在 **設定 → 供應商** 設好金鑰或登入。相容 OpenAI 與 Anthropic 的 backend 從各自設定的端點讀取。Gemini、Codex、Grok、OpenRouter、DeepSeek、MiMo、Qwen 與 OpenCode Go 使用自家服務的目錄與憑證。MiniMax 是內建的 OpenAI 相容供應商。套件可以提供自己的目錄 hook。Qwen（阿里雲 Model Studio）要選擇發出金鑰的區域並儲存它的端點，預設是維吉尼亞；其他區域還需要 Model Studio 的 workspace ID。OpenCode Go 在登入前提供公開目錄，設好 Go 金鑰後提供工作區目錄。OpenRouter 在登入前使用公開目錄，有金鑰時使用依使用者篩選的目錄。
 
-打開 **設定 → 模型 → 瀏覽提供者模型**，選一個提供者，依名稱或模型 ID 搜尋。選擇模型後，在 preset 編輯器檢查上下文與輸出上限，再儲存。已有 preset 的模型會打開那個 preset。打開選擇器、選擇提供者或按 **重新整理** 都只讀取所選的提供者；分頁的目錄一次讀一頁。端點拒絕列出模型時，選擇器會顯示錯誤。已儲存的 preset 留在本機，目錄離線時仍可用完整的 `provider/name` 選用。
+打開 **設定 → 模型 → 瀏覽供應商模型**，選一個供應商，依名稱或模型 ID 搜尋。選擇模型後，在 preset 編輯器檢查上下文與輸出上限，再儲存。已有 preset 的模型會打開那個 preset。打開選擇器、選擇供應商或按 **重新整理** 都只讀取所選的供應商；分頁的目錄一次讀一頁。端點拒絕列出模型時，選擇器會顯示錯誤。已儲存的 preset 留在本機，目錄離線時仍可用完整的 `provider/name` 選用。
 
-在桌面版或網頁版聊天的切換器裡，有使用者 preset 的提供者會先打開 **已儲存的預設**。選 **提供者模型** 可以瀏覽端點。換到另一個支援的提供者時，切換器會保留你剛才的選擇。
+在桌面版或網頁版聊天的切換器裡，有使用者 preset 的供應商會先打開 **已儲存的預設集**。選 **供應商模型** 可以瀏覽端點。換到另一個支援的供應商時，切換器會保留你剛才的選擇。
 
-自訂的 OpenAI 相容端點（有自己 base URL 的轉送服務，不是官方 OpenAI 目錄）通常只列出模型 ID。對這類 OpenAI 與 Codex 端點，KT 會到 [models.dev](https://models.dev) 查模型原廠的條目：只看第一方提供者，所以 `kimi-k3` 那一列來自 Moonshot，不是閘道的副本。本機伺服器（`localhost`、loopback 或私有位址）會略過，因為它們的上限是自己的。
+自訂的 OpenAI 相容端點（有自己 base URL 的轉送服務，不是官方 OpenAI 目錄）通常只列出模型 ID。對這類 OpenAI 與 Codex 端點，KT 會到 [models.dev](https://models.dev) 查模型原廠的條目：只看第一方供應商，所以 `kimi-k3` 那一列來自 Moonshot，不是閘道的副本。本機伺服器（`localhost`、loopback 或私有位址）會略過，因為它們的上限是自己的。
 
 - 上下文、最大輸出、模態、推理等級與速度以 models.dev 的值優先；它沒有的欄位保留端點的值。
 - KT 內建的 preset 優先於兩者：只有 KT 沒有這個模型或它家族的 preset 時，才套用 models.dev 的推理等級與上限。
 - 上下文與輸出是原廠的上限；在 preset 編輯器裡可以用 `context=` 選更小的值。
 - 草稿沒有自己的速度分組時，fast 與 ultrafast（以 `service_tier` 設定，models.dev 標為實驗性）會成為一個速度分組。
-- 每台機器每天最多查一次，並帶上存下的 ETag；連不上時延後再試（10 分鐘，每次加倍，最長一天），手動重新整理在一小時後可以再查。請求不帶任何提供者憑證。連不上時，瀏覽最多等約 30 秒，然後只用端點的值。
+- 每台機器每天最多查一次，並帶上存下的 ETag；連不上時延後再試（10 分鐘，每次加倍，最長一天），手動重新整理在一小時後可以再查。請求不帶任何供應商憑證。連不上時，瀏覽最多等約 30 秒，然後只用端點的值。
 
-已儲存的 preset 以 `provider/name` 識別。目錄建議的名稱和你的 preset 相同時，切換會使用你的 preset 的模型與設定。同一個模型 ID 可以有多個名稱，各有不同的上下文上限或 variation；在 **已儲存的預設** 裡選你要的名稱。選擇新的模型時，**儲存並切換** 會建立 preset。同名而想兩個都保留時，打開 **設定 → 模型 → 新增 → 空白預設**，選同一個提供者，另取名稱並填入目錄裡的模型 ID，再儲存。
+已儲存的 preset 以 `provider/name` 識別。目錄建議的名稱和你的 preset 相同時，切換會使用你的 preset 的模型與設定。同一個模型 ID 可以有多個名稱，各有不同的上下文上限或 variation；在 **已儲存的預設集** 裡選你要的名稱。選擇新的模型時，**儲存並切換** 會建立 preset。同名而想兩個都保留時，打開 **設定 → 模型 → 新增 → 空白預設集**，選同一個供應商，另取名稱並填入目錄裡的模型 ID，再儲存。
 
 刪除自己加入的 provider 時，可以連同它的 preset 一起刪除，也可以保留 preset。保留的 preset 會有標記，使用時會說明它的 provider 已不存在；重新加入同名 provider 後就能繼續使用。使用這種 preset 的工作階段會保留所選的模型，不會自行換成別的模型。
 
-在 `kt-ui` 裡，`/model` 兩者都列出：提供者已儲存的 preset，以及旁邊一組由提供者自己回報的所有模型（例如 `codex · all`）。在那裡選擇模型時，沒有 preset 會先存一個，已有的會更新成提供者目前的上限（那一列寫著 `updates <name>`），然後切換生物。在伺服器上執行的工作階段，列出與儲存的都是伺服器的 preset。
+在 `kt-ui` 裡，`/model` 兩者都列出：供應商已儲存的 preset，以及旁邊一組由供應商自己回報的所有模型（例如 `codex · all`）。在那裡選擇模型時，沒有 preset 會先存一個，已有的會更新成供應商目前的上限（那一列寫著 `updates <name>`），然後切換生物。在伺服器上執行的工作階段，列出與儲存的都是伺服器的 preset。
 
-在 `kt-cli` 或 `kt-tui` 裡，打開 `/config`，選 **Browse provider models**，篩選目錄並確認 preset，再用 `/model` 選用。
+只想儲存 preset 而不切換時，打開 `/config`，選**瀏覽供應商模型**，篩選目錄並確認 preset。
 
 CLI 也有相同的流程。把 `MODEL_ID` 換成第一個指令列出的 ID。
 
@@ -111,7 +111,7 @@ controller:
   llm: gpt-daybreak-blue-latest
 ```
 
-選用前先執行 `kt login codex`。Daybreak 的存取限於依 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的身分、工作區、模型與產品介面。Daybreak Blue 這個別名指向 `gpt-5.6-sol`，所以提供者的回應可能顯示那個模型名稱。
+選用前先執行 `kt login codex`。Daybreak 的存取限於依 [Trusted Access for Cyber](https://learn.chatgpt.com/docs/cyber-safety) 核准的身分、工作區、模型與產品介面。Daybreak Blue 這個別名指向 `gpt-5.6-sol`，所以供應商的回應可能顯示那個模型名稱。
 
 ## 怎麼繼承 OOTB 生物？
 
@@ -119,7 +119,7 @@ controller:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: xhigh
+  reasoning_effort: xhigh     # Codex；其他供應商：llm: <model>@reasoning=xhigh
 tools:
   - name: my_tool
     type: custom
@@ -155,7 +155,7 @@ tools:
     fallback: none
 ```
 
-`web_search` 預設使用不需金鑰的 DuckDuckGo。要用 Codex 訂閱的託管搜尋，先執行 `kt login codex`，再設定 `backend: codex`，或用 `/module set web_search backend codex`；這和生物的主模型無關。要用 DeepSeek，先執行 `kt config key set deepseek`，再選 `backend: deepseek_api` 使用不綁模型的 Search API。舊的 `backend: deepseek` 使用 Responses，預設模型是 `deepseek-v4-pro`；存下的 Flash 選項仍可讀取，但會回傳改用其他模型的提示，因為 Flash 不執行 Responses 搜尋。設定 `fallback: duckduckgo` 時，提供者暫時失敗會退回 DuckDuckGo；驗證與餘額錯誤不會。
+`web_search` 預設使用不需金鑰的 DuckDuckGo。要用 Codex 訂閱的託管搜尋，先執行 `kt login codex`，再設定 `backend: codex`，或用 `/module set web_search backend codex`；這和生物的主模型無關。要用 DeepSeek，先執行 `kt config key set deepseek`，再選 `backend: deepseek_api` 使用不綁模型的 Search API。舊的 `backend: deepseek` 使用 Responses，預設模型是 `deepseek-v4-pro`；存下的 Flash 選項仍可讀取，但會回傳改用其他模型的提示，因為 Flash 不執行 Responses 搜尋。設定 `fallback: duckduckgo` 時，供應商暫時失敗會退回 DuckDuckGo；驗證與餘額錯誤不會。
 
 ```yaml
 tools:
@@ -170,8 +170,8 @@ tools:
 
 用 `/module set web_search backend deepseek_api` 與 `/module set web_fetch backend deepseek` 切換執行中的生物。網頁版與桌面版：
 
-- **工作階段設定 → 工具與外掛**：編輯所選生物目前的設定。修改會自動儲存，套用到之後的呼叫，儲存與恢復後仍在。
-- **全域設定 → 工具與外掛**：設定新的 Studio 工作階段的預設值，包括生態瓶成員與在 laboratory worker 上建立的工作階段。生物明確寫出的選項與外掛開關優先。
+- 工作階段的**設定 → 工具與外掛**：編輯所選生物目前的設定。修改會自動儲存，套用到之後的呼叫，儲存與恢復後仍在。
+- 左下的**設定 → 工具與外掛**：設定新的 Studio 工作階段的預設值，包括生態瓶成員與在 laboratory worker 上建立的工作階段。生物明確寫出的選項與外掛開關優先。
 
 全域預設值不會改變已存在、恢復或複製的工作階段。工作階段的修改只更新所選生物與寫出的欄位。預設值只設定已有的元件，不會加入工具或安裝外掛。全域目錄列出可設定的內建工具與找到的外掛；工作階段設定還包含已載入的可設定自訂工具。
 
@@ -212,7 +212,7 @@ tools:
 
 協定請看[自訂模組](custom-modules.md)。
 
-提供者自己的工具也可能自動出現。例如使用 Codex 的生物會自動加入 `image_gen`，除非你不要它：
+供應商自己的工具也可能自動出現。例如使用 Codex 的生物會自動加入 `image_gen`，除非你不要它：
 
 ```yaml
 disable_provider_tools:
@@ -308,7 +308,7 @@ compact:
   threshold: 0.8
   target: 0.5
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini
+  compact_model: openai/gpt-5.4-mini
 ```
 
 壓縮在做什麼請看 [工作階段](sessions.md)。
@@ -376,7 +376,7 @@ mcp_servers:
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
-    env: { API_KEY: "${DOCS_API_KEY}" }
+    headers: { Authorization: "Bearer ${DOCS_API_KEY}" }
 ```
 
 全域 (`~/.kohakuterrarium/mcp_servers.yaml`) 用同一份 schema。請看 [MCP](mcp.md)。
@@ -384,7 +384,7 @@ mcp_servers:
 ## 怎麼換工具呼叫格式？
 
 ```yaml
-tool_format: bracket        # 預設：[/name]@@arg=value\n[name/]
+tool_format: bracket        # [/name]@@arg=value\n[name/]
 # 或
 tool_format: xml            # <name arg="value"></name>
 # 或
@@ -416,7 +416,7 @@ skill_discovery:
 
 只檢查符合的條目是否寫了不存在的範圍或來源。檔案無法解析，或需要的條目不合規則時，代理會記錄警告並以空的 skill registry 繼續。Studio 目錄會顯示錯誤，不會列出未選目錄裡的 skill。
 
-## 怎麼選 dynamic 或 static skill mode？
+## 提示詞裡放多少工具說明？
 
 ```yaml
 tool_doc_mode: standard   # 預設：需要時用 `info` 載入完整文件
@@ -521,7 +521,7 @@ kt run /path/to/creature
 - **環境變數沒展開。** 用 `${VAR}` (有大括號)。`$VAR` 會被當字面字串。
 - **子 config「搞丟」了父層的某個工具。** 因為你寫了 `no_inherit: [tools]`。拿掉就會改成延伸。
 - **Config 載入成功但工具不見。** 簡寫名稱會去查內建工具目錄，拼錯會靜靜 fall through。跑 `kt info path/to/creature` 檢查。
-- **提供者原生的工具沒出現。** 確認 backend 在 `provider_native_tools` 裡列出它，而且你沒有用 `disable_provider_tools` 關掉。
+- **供應商原生的工具沒出現。** 確認 backend 在 `provider_native_tools` 裡列出它，而且你沒有用 `disable_provider_tools` 關掉。
 - **換模型時不確定會換到哪一個。** 用完整的 `provider/name`（`/model codex/gpt-6-sol`、`/model openai/gpt-5.4`）。
 - **兩個設定互相打架。** CLI 覆寫 (`--llm`) > config > `llm_profiles.yaml` 的 `default_model`。
 

@@ -20,6 +20,7 @@ from kohakuterrarium.terrarium import Terrarium
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.service.node.jobs import jobs_of
 from kohakuterrarium.utils.config_dir import config_dir
+from kohakuterrarium.utils.progress import progress_sink
 from tests.helpers.lab_sockets import laboratory
 from tests.helpers.waiting import wait_until
 
@@ -72,7 +73,9 @@ def transferred():
 
 async def test_no_request_waits_for_the_resume_and_logins_stay_open(saved):
     async with slow_worker() as (host, engine, slow):
-        resuming = resume(host, saved)
+        phases = []
+        with progress_sink(lambda *step: phases.append(step[0])):
+            resuming = resume(host, saved)
         await slow.began.wait()
         [job] = jobs_of(engine).list()
         assert (job.name, job.state) == ("sessions.resume", "running")
@@ -85,6 +88,7 @@ async def test_no_request_waits_for_the_resume_and_logins_stay_open(saved):
         slow.go.set()
         sid, meta, pwd_exists, _path, creatures = await resuming
         assert slow.asked == ["openai/gpt-6"]
+        assert phases[-1] == "loading"
         assert [graph.graph_id for graph in engine.list_graphs()] == [sid]
         assert [one["name"] for one in creatures] == ["cat"]
         assert meta["session_id"] and pwd_exists is True

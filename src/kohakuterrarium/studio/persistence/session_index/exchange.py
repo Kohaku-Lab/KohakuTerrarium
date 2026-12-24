@@ -2,17 +2,19 @@
 
 The primary conversation is the viewer's default agent, else the privileged
 ``root``, else the first agent. The exchange is the latest user prompt (tool
-feedback skipped), the last reply text after it, and the number of prompts.
+feedback skipped), the last reply text after it, and the number of its turn.
 """
 
 import json
 import re
 import sys
+from collections.abc import Callable
 from typing import Any
 
 from kohakuterrarium.core.conversation.elide import TOOL_FEEDBACK_KIND
 from kohakuterrarium.core.jobs.job import without_job_list
 from kohakuterrarium.modules.trigger.channel_text import said_in_channel
+from kohakuterrarium.session.run_state import RUN_PREFIX
 
 QUOTE_LIMIT = 400
 _SENDER = re.compile(r"^\[direct from [^\]\n]*\]\s*")
@@ -80,6 +82,12 @@ def primary_agent(meta: dict) -> str:
     return agents[0] if agents else ""
 
 
+def primary_run(get_state: Callable[[str], Any], meta: dict) -> dict | None:
+    """The run record of the primary creature; ``get_state`` reads the state table."""
+    run = get_state(f"{RUN_PREFIX}{primary_agent(meta)}")
+    return run if isinstance(run, dict) else None
+
+
 def messages_of(snapshot: Any) -> list | None:
     """A conversation snapshot as a message list; None for a legacy or unreadable one."""
     if isinstance(snapshot, (str, bytes)):
@@ -109,6 +117,13 @@ def _prompt_indexes(messages: list) -> list[int]:
     ]
 
 
+def _turn_of(message: dict, before: int) -> int:
+    """The turn a prompt began, or the one after ``before`` when it does not say."""
+    metadata = message.get("metadata")
+    turn = metadata.get("turn_index") if isinstance(metadata, dict) else None
+    return turn if isinstance(turn, int) and turn > 0 else before + 1
+
+
 def _reply_after(messages: list, start: int, stop: int, limit: int) -> str:
     """The last nonempty assistant text in ``messages[start:stop]``."""
     reply = ""
@@ -125,15 +140,17 @@ def recent_exchanges(
 ) -> list[dict]:
     """The last ``count`` exchanges, oldest first: ``{turn, user, reply}``.
 
-    ``turn`` is the 1-based prompt number in the conversation.
+    ``turn`` counts from 1 and goes on over what a compaction took out.
     """
     if not messages or count <= 0:
         return []
     prompts = _prompt_indexes(messages)
     bounds = prompts[1:] + [len(messages)]
     out = []
-    for turn, (start, stop) in enumerate(zip(prompts, bounds), start=1):
-        if turn <= len(prompts) - count:
+    turn = 0
+    for at, (start, stop) in enumerate(zip(prompts, bounds), start=1):
+        turn = _turn_of(messages[start], turn)
+        if at <= len(prompts) - count:
             continue
         out.append(
             {

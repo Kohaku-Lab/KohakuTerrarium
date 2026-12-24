@@ -84,6 +84,8 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
     coming: asyncio.Task | None = None
     following = asyncio.create_task(follow_settings(engine))
     try:
+        # What waits goes before anything a creature says once it is back.
+        parts.keep_on(shelf)
         if order.brings_back:
             # After a crash nobody knows whether the same turn would end it again.
             coming = bring_back(
@@ -97,7 +99,6 @@ async def run_node(order: NodeOrder, ends: asyncio.Event) -> None:
         await client.start()
         await link.reporter.report()
         link.reporter.start()
-        parts.keep_on(shelf)
         await ends.wait()
     finally:
         logger.info("node process ends")

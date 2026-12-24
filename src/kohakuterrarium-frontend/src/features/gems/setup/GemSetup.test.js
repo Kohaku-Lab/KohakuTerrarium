@@ -3,8 +3,9 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const { gems, config, bridge } = vi.hoisted(() => ({
+const { gems, config, bridge, http } = vi.hoisted(() => ({
   gems: {},
+  http: { get: vi.fn(), put: vi.fn() },
   config: {},
   bridge: {
     getAutostart: vi.fn(),
@@ -19,7 +20,7 @@ const { gems, config, bridge } = vi.hoisted(() => ({
 vi.mock("@/platform/desktop/hostBridge", async (original) => ({ ...(await original()), ...bridge }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
 vi.mock("@/platform/api/api", () => ({
-  default: {},
+  default: http,
   configAPI: {
     listCreatures: async () => [{ name: "swe", path: "@kt-biome/creatures/swe" }],
     getModels: async () => [],
@@ -40,6 +41,7 @@ import AppStays from "@/features/gems/stay/AppStays.vue"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { resetShellSettings } from "@/platform/desktop/useShellSettings"
+import { backToAsker, connecting } from "@/features/setup/state"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 let wrapper
@@ -56,6 +58,8 @@ beforeEach(() => {
   Object.assign(gems, fakeGemsAPI())
   config.model = "claude/claude-opus-5-6"
   resetShellSettings()
+  http.get.mockReset().mockResolvedValue({ data: { supported: false } })
+  http.put.mockReset()
   bridge.getAutostart.mockReset().mockResolvedValue(null)
   bridge.setAutostart.mockReset().mockResolvedValue(true)
   bridge.desktopCapabilities.mockReset().mockResolvedValue(null)
@@ -78,6 +82,37 @@ it("starts from the first step with what is filled in already", async () => {
   expect(draft).toMatchObject({ name: "Jade", creature: "", looks_after: [] })
   expect(draft.settings).toMatchObject({ rhythm: "day", own_ideas: "branch", app_notices: true })
   expect(wrapper.emitted("made")[0][1]).toBe(false)
+})
+
+it("keeps what is filled in while the user connects a model, until the Gem starts", async () => {
+  config.model = ""
+  await open()
+  await part("gem-name").setValue("Shiro")
+  await part("gem-connect").trigger("click")
+  await step(2)
+  await flushPromises()
+  wrapper.unmount()
+  config.model = "claude/claude-opus-5-6"
+  // The model is there: Settings leads back to the setup.
+  const openTab = vi.spyOn(useTabsStore(), "openTab")
+  expect(backToAsker()).toBe(true)
+  expect(openTab).toHaveBeenCalledWith({ kind: "gem", id: "gem" })
+  await open()
+  expect(part("gem-step-2").attributes("aria-current")).toBe("step")
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(gems.create.mock.calls[0][0].name).toBe("Shiro")
+  wrapper.unmount()
+  await open()
+  expect(part("gem-name").element.value).not.toBe("Shiro")
+})
+
+it("has the chat app chosen for one who came for that", async () => {
+  await useGemsStore().openFirst({ chat: true })
+  await open()
+  await part("gem-start-now").trigger("click")
+  await flushPromises()
+  expect(wrapper.emitted("made")[0][1]).toBe(true)
 })
 
 it("sees everything unless its account is limited, and folders are only an extra", async () => {
@@ -153,12 +188,51 @@ it("offers to start KT with the computer in the app, and does it only for a Gem 
   expect(part("gem-with-computer").exists()).toBe(false)
 })
 
+it("has the server start at login when the user takes that offer", async () => {
+  const off = {
+    supported: true,
+    on: false,
+    gone: "",
+    to_outlive_logout: "",
+    can_switch: true,
+    computer: "tower",
+  }
+  // Where it is on already, or cannot be switched, nothing is offered.
+  for (const other of [{ on: true }, { can_switch: false }]) {
+    setActivePinia(createPinia())
+    http.get.mockResolvedValue({ data: { ...off, ...other } })
+    await open()
+    await step(4)
+    await flushPromises()
+    expect(part("gem-with-computer").exists()).toBe(false)
+    wrapper.unmount()
+  }
+
+  setActivePinia(createPinia())
+  http.get.mockResolvedValue({ data: off })
+  await open()
+  await step(4)
+  await flushPromises()
+  expect(wrapper.text()).toContain("Notifications need KT to be open")
+  // On a phone it says which computer is meant.
+  expect(wrapper.text()).toContain("KT on tower starts when its user logs in there")
+  await part("gem-with-computer").trigger("click")
+  expect(http.put).not.toHaveBeenCalled()
+  // The Gem lives all the same when the start cannot be switched on.
+  http.put.mockRejectedValue(new Error("no room"))
+  await part("gem-start").trigger("click")
+  await flushPromises()
+  expect(http.put).toHaveBeenCalledWith("/app/at-login", { on: true })
+  expect(bridge.setAutostart).not.toHaveBeenCalled()
+  expect(wrapper.emitted("made")).toHaveLength(1)
+})
+
 it("says in an app without a tray that KT goes on without its window", async () => {
   bridge.desktopCapabilities.mockResolvedValue({ staysForGem: true })
   await open()
   await step(4)
   await flushPromises()
-  expect(part("gem-app-stays").text()).toContain("KT keeps running, so your Gem")
+  expect(part("gem-app-stays").text()).toContain("KT keeps running, and your Gems")
   expect(wrapper.text()).not.toContain("Notifications need KT to be open")
   // Nothing lives yet that would go on.
   expect(part("gem-quit-app").exists()).toBe(false)
@@ -167,7 +241,15 @@ it("says in an app without a tray that KT goes on without its window", async () 
   wrapper = mount(AppStays, { props: { way: "window" }, global: { plugins: [ElementPlus] } })
   await flushPromises()
   await part("gem-quit-app").trigger("click")
-  expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gem sleeps.*Quit\?/))
+  expect(bridge.quitApp).toHaveBeenCalledWith(expect.stringMatching(/your Gems sleeps.*Quit\?/))
+})
+
+it("speaks of no branch where no project is in a git folder", async () => {
+  const offered = await gems.options()
+  gems.options.mockResolvedValue({ ...offered, git: false })
+  await open()
+  await step(2)
+  expect(part("gem-ideas-branch").text()).toBe("Beside the project; your files stay as they are")
 })
 
 it("names the branch after the Gem", async () => {
@@ -254,4 +336,15 @@ it("stays with what was written when the server refuses", async () => {
   expect(wrapper.find('[role="alert"]').text()).toBe("There is a Ruby already.")
   expect(wrapper.emitted("made")).toBeUndefined()
   expect(part("gem-name").element.value).toBe("Ruby")
+})
+
+it("says that KT has no model and leads to where it gets one", async () => {
+  config.model = ""
+  await open()
+  await part("gem-no-model").find("button").trigger("click")
+  expect(connecting.value).toBe(true)
+  wrapper.unmount()
+  config.model = "claude/claude-opus-5-6"
+  await open()
+  expect(part("gem-no-model").exists()).toBe(false)
 })

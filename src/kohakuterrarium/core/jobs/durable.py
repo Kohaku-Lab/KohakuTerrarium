@@ -13,7 +13,7 @@ async def commit_records(store: Any) -> None:
     Runs on the store's own thread. Without a store, or when the commit fails,
     the job still runs.
     """
-    run, flush = getattr(store, "run", None), getattr(store, "flush", None)
+    run, flush = getattr(store, "run", None), getattr(store, "flush_or_hold", None)
     if not callable(run) or not callable(flush):
         return
     try:

@@ -13,18 +13,18 @@
       <li v-for="m in filtered" :key="`${m.kind}/${m.package}/${m.name}`" class="kt-v2-line border-b last:border-b-0 flex items-start gap-3 px-3 py-2" :data-test="`module-${m.name}`">
         <span :class="iconFor(m.kind)" class="mt-0.5 shrink-0 text-warm-500" />
         <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-[13px] font-medium text-warm-800 dark:text-warm-100 truncate">{{ m.name }}</span>
-            <span class="chip-warm !text-[10px] shrink-0">{{ kindLabel(m.kind) }}</span>
-            <span v-if="m.editable" class="chip-iolite !text-[10px] shrink-0">{{ t("extensions.editable") }}</span>
-            <span class="flex-1" />
-            <span class="text-[11px] font-mono text-warm-400 shrink-0"
+          <div class="flex items-center gap-2 max-sm:flex-wrap max-sm:gap-y-0.5 min-w-0">
+            <span class="text-[13px] font-medium text-warm-800 dark:text-warm-100 truncate max-sm:max-w-full">{{ m.name }}</span>
+            <span class="chip-warm !text-[12px] shrink-0">{{ kindLabel(m.kind) }}</span>
+            <span v-if="m.editable" class="chip-iolite !text-[12px] shrink-0">{{ t("extensions.editable") }}</span>
+            <span class="flex-1 max-sm:hidden" />
+            <span class="text-[12px] font-mono text-warm-400 shrink-0 max-sm:shrink max-sm:break-all"
               >{{ m.package }}<template v-if="m.package_version">@{{ m.package_version }}</template></span
             >
           </div>
-          <div v-if="m.description || m.module" class="flex items-center gap-2 min-w-0 text-[11px] text-warm-500">
-            <span v-if="m.description" class="truncate">{{ m.description }}</span>
-            <span v-if="m.module" class="font-mono text-warm-400 truncate shrink-0 max-w-[45%]" :title="m.module">{{ m.module }}</span>
+          <div v-if="m.description || m.module" class="flex items-center gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-0 min-w-0 text-[12px] text-warm-500">
+            <span v-if="m.description" class="truncate max-sm:line-clamp-2 max-sm:whitespace-normal">{{ m.description }}</span>
+            <span v-if="m.module" class="font-mono text-warm-400 truncate shrink-0 max-w-[45%] max-sm:max-w-full" :title="m.module">{{ m.module }}</span>
           </div>
         </div>
       </li>

@@ -8,6 +8,7 @@ import pytest
 
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory._internal.client import RequestRefusedError
+from kohakuterrarium.laboratory._internal.protocol import HOST_NODE_ID
 from kohakuterrarium.laboratory.delivery import held
 from kohakuterrarium.laboratory.delivery.held import Delivery
 from kohakuterrarium.laboratory.delivery.shelf import MessageShelf
@@ -303,6 +304,28 @@ class TestWaitingMessages:
         async with self._process(tmp_path) as (adapter, node):
             assert adapter.waiting_of("a") == []
 
+    async def test_many_tries_at_once_are_no_reason_to_give_up(
+        self, tmp_path, monkeypatch
+    ):
+        """A machine that comes back may bring the team of another one."""
+        monkeypatch.setattr(held, "RETRY_SECONDS", 60)
+        async with self._process(tmp_path) as (adapter, node):
+            await self._hear(adapter, "p")
+            assert await self._send(adapter, "one") == {"p": Delivery.HELD}
+            node.answers |= {
+                "p": {"error": {"kind": "not_running"}},
+                HOST_NODE_ID: {"awaited": False},
+            }
+            for _again in range(4):
+                await adapter._dispatch(_app_msg("try_now", {}, HOST_NODE_ID))
+                await asyncio.sleep(0.02)
+            assert [to for to, *_ in node.requests] == [HOST_NODE_ID] * 3
+            assert adapter.waiting_of("a") == ["channel news on p"]
+            node.answers["p"] = {"ok": True}
+            await self._hear(adapter, "p")
+            await adapter._dispatch(_app_msg("try_now", {}, HOST_NODE_ID))
+            await wait_until(lambda: node.told() == [("p", "one")], timeout=5)
+
     async def test_a_host_of_an_older_version_loses_nothing(self, tmp_path):
         async with self._process(tmp_path) as (adapter, node):
             await self._hear(adapter, "p")
@@ -320,6 +343,27 @@ class TestWaitingMessages:
             await self._hear(adapter, "q")
             assert adapter.peers_for("g", "news") == {"q"}
             await wait_until(lambda: node.told() == [("q", "one")])
+
+    async def test_they_follow_one_that_moved_while_the_speaker_did_not_run(
+        self, tmp_path
+    ):
+        session = SimpleNamespace(meta={}, path=None, close=lambda **_how: None)
+        async with self._process(tmp_path) as (adapter, _node):
+            adapter._engine._session_stores["g"] = session
+            await self._hear(adapter, "p")
+            await self._hear(adapter, "s", graph="another")
+            adapter._engine._session_stores.clear()
+
+        async with self._process(tmp_path) as (adapter, node):
+            adapter._engine._session_stores["g"] = session
+            how = await self._send(adapter, "one")
+            assert how == {"p": Delivery.HELD, "s": Delivery.HELD}
+            node.answers["q"] = {"ok": True}
+            await self._hear(adapter, "q")
+            assert adapter.peers_for("g", "news") == {"q", "s"}
+            await wait_until(lambda: node.told() == [("q", "one")])
+            assert adapter.waiting_of("a") == ["channel news on s"]
+            adapter._engine._session_stores.clear()
 
     async def test_what_nobody_hears_any_more_is_given_up(self, tmp_path):
         async with self._process(tmp_path) as (adapter, node):

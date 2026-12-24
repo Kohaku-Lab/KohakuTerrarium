@@ -10,15 +10,20 @@ conservative CPU and descriptor budget used by the original store readers.
 
 import os
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from contextlib import closing
+from dataclasses import dataclass, field
 from functools import cache, partial
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session.errors import SessionNotReadyError
+from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.machines import workers_of
+from kohakuterrarium.session.readonly.conversation import said_with
 from kohakuterrarium.session.readonly.view import SessionReadView
+from kohakuterrarium.session.repair.mark import mark_of, wal_bytes
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.vault.io import read_prefix
 from kohakuterrarium.studio.persistence.session_index.entry import (
@@ -32,12 +37,13 @@ from kohakuterrarium.studio.persistence.session_index.exchange import (
     latest_exchange,
     messages_of,
     primary_agent,
+    primary_run,
     prompt_text,
 )
 from kohakuterrarium.studio.persistence.session_index.store import SessionIndex
 from kohakuterrarium.studio.persistence.viewer.paths import (
     FoundFile,
-    canonical_files,
+    session_file_groups,
 )
 from kohakuterrarium.utils.fd_limit import soft_fd_limit
 from kohakuterrarium.utils.file.look import file_key
@@ -46,11 +52,15 @@ from kohakuterrarium.utils.logging import get_logger
 logger = get_logger(__name__)
 
 
-_MAX_WORKERS = 8
+# Reading a file is mostly work in Python: more readers are no faster and keep the
+# server from answering meanwhile. The second one is for a slow disk.
+_MAX_WORKERS = 2
 # Keep the original per-reader descriptor allowance and headroom for
 # sockets, config files, and live sessions; do not increase concurrency here.
 _FDS_PER_STORE = 20
 _FD_HEADROOM = 128
+# An old file changed more recently may still be in use by an older KT.
+_AT_REST_SECONDS = 60.0
 
 
 def _worker_budget() -> int:
@@ -75,6 +85,8 @@ class ReconcileReport:
     total: int
     elapsed_ms: float
     aborted: bool = False
+    # Converted sessions whose old file an older KT wrote to since.
+    went_on: list[Path] = field(default_factory=list)
 
 
 _extract_text_preview = flatten_text
@@ -150,6 +162,23 @@ def _first_user_input_preview(store: SessionStore, meta: dict | None = None) -> 
     return ""
 
 
+def _replayed_conversations(path: Path, meta: dict) -> dict[str, list | None]:
+    """The conversations a listing shows of a session that ran on another machine.
+
+    Empty when the file cannot be read as a store.
+    """
+    names = {*(meta.get("agents") or [""])[:1], primary_agent(meta)} - {""}
+    try:
+        store = SessionStore.open_readonly(path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Copy not replayed", path=str(path), error=str(exc))
+        return {}
+    try:
+        return {name: said_with(store, name) for name in names}
+    finally:
+        store.close(update_status=False)
+
+
 def _has_vector_index(store: SessionStore) -> bool:
     """Probe vector-index existence from the dimensions state row.
 
@@ -187,6 +216,9 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
             meta = reader.load_meta()
             agent = (meta.get("agents") or [""])[0]
             conversation = cache(partial(reader.get, "conversation"))
+            if workers_of(meta):
+                replayed = _replayed_conversations(path, meta)
+                conversation = replayed.get if replayed else conversation
             preview = _snapshot_user_preview(conversation(agent)) if agent else ""
             if agent and preview is None:
                 preview = ""
@@ -204,6 +236,7 @@ def read_entry_from_disk(path: Path) -> SessionIndexEntry | None:
                 file_mtime=pre_mtime,
                 file_size=pre_size,
                 exchange=_listing_exchange(conversation, meta),
+                run=primary_run(partial(reader.get, "state"), meta),
             )
     except SessionNotReadyError:
         logger.debug("session still opening; retry later", path=str(path))
@@ -225,6 +258,7 @@ def reconcile(
     full: bool = False,
     workers: int | None = None,
     running: Collection[str] = (),
+    on_read: Callable[[int, int], None] | None = None,
 ) -> ReconcileReport:
     """Synchronize the sidecar with canonical files in ``session_dir``.
 
@@ -232,14 +266,20 @@ def reconcile(
     fingerprints may skip reads. The report exposes read, deletion, and timing
     counts to callers. A directory scan failure aborts the pass with the index
     untouched, since an unreadable directory is not an empty one.
-    ``running`` has the ``file_key`` of files whose sessions keep their entry up
-    to date themselves; those are not opened.
+    ``running`` has the ``session_key`` of files whose sessions keep their entry up
+    to date themselves; those are not opened. ``on_read`` hears how many files of how
+    many are read. A pass whose index is being closed ends early, as an aborted one.
     """
     with index._reconcile_lock:
         if index._closed:
             raise RuntimeError("Session index is closed")
         return _reconcile(
-            index, session_dir, full=full, workers=workers, running=running
+            index,
+            session_dir,
+            full=full,
+            workers=workers,
+            running=running,
+            on_read=on_read,
         )
 
 
@@ -257,6 +297,35 @@ def _entry_is_current(index: SessionIndex, found: FoundFile) -> bool:
     return bool(cached) and abs(cached[0] - changed_at) <= 0.001 and cached[1] == size
 
 
+def _source_changed(index: SessionIndex, group: list[FoundFile]) -> bool:
+    """Whether an older file of a converted session is not as it was, and at rest."""
+    if len(group) < 2:
+        return False
+    used = group[0]
+    marks = (index.get(used.path.name) or {}).get("converted_from") or {}
+    for old in group[1:]:
+        if old.path.name not in marks or old.path.parent != used.path.parent:
+            continue
+        if old.stat is None or time.time() - old.stat.st_mtime < _AT_REST_SECONDS:
+            continue
+        wal = wal_bytes(old.path) if old.in_use else 0
+        if mark_of(old.stat, wal) != marks[old.path.name]:
+            return True
+    return False
+
+
+def _entries_of(
+    paths: list[Path], workers: int | None
+) -> Iterator[SessionIndexEntry | None]:
+    """The entry of each path; the paths not reached are left when this is closed."""
+    count = workers if workers is not None else min(_worker_budget(), len(paths))
+    if count <= 1:
+        yield from map(read_entry_from_disk, paths)
+        return
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        yield from pool.map(read_entry_from_disk, paths)
+
+
 def _reconcile(
     index: SessionIndex,
     session_dir: Path,
@@ -264,6 +333,7 @@ def _reconcile(
     full: bool,
     workers: int | None,
     running: Collection[str],
+    on_read: Callable[[int, int], None] | None,
 ) -> ReconcileReport:
     started = time.monotonic()
     revision = index._scan_revision()
@@ -271,7 +341,7 @@ def _reconcile(
         return ReconcileReport(read=0, deleted=0, total=0, elapsed_ms=0.0)
 
     try:
-        canonical = canonical_files(session_dir)
+        groups = session_file_groups(session_dir)
     except OSError as exc:
         logger.error(
             "session directory scan failed; index left untouched",
@@ -286,6 +356,7 @@ def _reconcile(
             elapsed_ms=(time.monotonic() - started) * 1000.0,
             aborted=True,
         )
+    canonical = [group[0] for group in groups]
     on_disk = {found.path.name: found for found in canonical}
     in_index = set(index.all_filenames())
 
@@ -304,7 +375,8 @@ def _reconcile(
         path = found.path
         if (
             running
-            and os.path.join(keys[path.parent], os.path.normcase(fname)) in running
+            and lasting_path(os.path.join(keys[path.parent], os.path.normcase(fname)))
+            in running
         ):
             continue
         if full or fname not in in_index:
@@ -325,23 +397,19 @@ def _reconcile(
 
     # Read order is irrelevant because the sidecar is unordered and listings
     # apply their own sort.
-    if to_read:
-        worker_count = (
-            workers if workers is not None else min(_worker_budget(), len(to_read))
-        )
-        worker_count = max(1, worker_count)
-        if worker_count == 1:
-            for path in to_read:
-                entry = read_entry_from_disk(path)
-                if entry is not None:
-                    index._upsert_if_unchanged(entry, revision)
-        else:
-            with ThreadPoolExecutor(max_workers=worker_count) as pool:
-                for entry in pool.map(read_entry_from_disk, to_read):
-                    if entry is not None:
-                        index._upsert_if_unchanged(entry, revision)
+    ended = False
+    if on_read is not None:
+        on_read(0, len(to_read))
+    with closing(_entries_of(to_read, workers)) as entries:
+        for done, entry in enumerate(entries, 1):
+            if entry is not None:
+                index._upsert_if_unchanged(entry, revision)
+            if on_read is not None:
+                on_read(done, len(to_read))
+            if ended := index._ending.is_set():
+                break
 
-    if to_read or gone or index.meta_get("last_reconcile_at") is None:
+    if not ended and (to_read or gone or index.meta_get("last_reconcile_at") is None):
         index.meta_put("last_reconcile_at", time.time())
     elapsed = (time.monotonic() - started) * 1000.0
     report = ReconcileReport(
@@ -349,6 +417,8 @@ def _reconcile(
         deleted=len(gone),
         total=len(on_disk),
         elapsed_ms=elapsed,
+        aborted=ended,
+        went_on=[group[0].path for group in groups if _source_changed(index, group)],
     )
     if report.read or report.deleted:
         logger.info(

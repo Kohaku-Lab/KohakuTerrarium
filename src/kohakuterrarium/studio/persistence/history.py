@@ -8,9 +8,15 @@ SQLite file can fail on POSIX.
 from pathlib import Path
 from typing import Any
 
+from kohakuterrarium.core.conversation.continuation import (
+    encode_branch_view,
+    load_persisted_branch_view,
+)
 from kohakuterrarium.errors import NotFoundError, SessionError, SessionNotFoundError
+from kohakuterrarium.session.files import normalize_session_stem
 from kohakuterrarium.session.history.records import history_page
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
 from kohakuterrarium.studio.persistence.store import (
     session_history_payload,
     session_targets,
@@ -26,6 +32,7 @@ def history_index_from_store(store: SessionStore, session_name: str) -> dict[str
         return {
             "session_name": session_name,
             "meta": meta,
+            "summary": saved_summary(meta)["text"],
             "targets": targets,
             "viewer_agents": viewer_agent_names(meta, store),
         }
@@ -45,7 +52,7 @@ def history_index_payload(path: Path) -> dict[str, Any]:
     store: SessionStore | None = None
     try:
         store = SessionStore(path)
-        return history_index_from_store(store, path.stem)
+        return history_index_from_store(store, normalize_session_stem(path))
     except SessionError:
         raise
     except Exception as e:
@@ -95,7 +102,9 @@ def history_payload(
     store: SessionStore | None = None
     try:
         store = SessionStore(path)
-        return history_from_store(store, path.stem, target, live_job_ids)
+        return history_from_store(
+            store, normalize_session_stem(path), target, live_job_ids
+        )
     except (NotFoundError, SessionError):
         raise
     except Exception as e:
@@ -149,7 +158,13 @@ def history_page_from_store(
         history_id=history_id,
         live_job_ids=tuple(sorted(live_job_ids or ())),
         is_processing=is_processing,
-        envelope={"target": target, "session_name": session_name},
+        envelope={
+            "target": target,
+            "session_name": session_name,
+            "branch_view": encode_branch_view(
+                load_persisted_branch_view(store, target)
+            ),
+        },
         shared_paths=shared_paths,
         **({"around": around} if around and target.startswith("ch:") else {}),
     )

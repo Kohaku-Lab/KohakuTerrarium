@@ -6,6 +6,8 @@ from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.plugin import DESK_KEY, GemsPlugin
 from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.session.files import lasting_path
+from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.gems.host.desk import Desk
 from kohakuterrarium.studio.gems.record.model import Gem
@@ -29,7 +31,10 @@ from kohakuterrarium.studio.sessions.summary.record import (
 )
 from kohakuterrarium.studio.sessions.summary.sources import one_line
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
-from kohakuterrarium.terrarium.creature.ops import agent_toggle_plugin
+from kohakuterrarium.studio.setup.readiness import stay_open
+from kohakuterrarium.terrarium.creature.modules import (
+    agent_toggle_plugin,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -74,6 +79,7 @@ class GemSession:
                 await self._engine.start(creature.creature_id)
             if creature.agent.paused:
                 creature.agent.resume()
+            creature.look = self._gem.look or creature.look
             await self._equip(creature.agent)
             self._desk.places.look()
             return creature
@@ -83,7 +89,7 @@ class GemSession:
         async with self._lock:
             session_id = self.id
             path = session_path(self._service, session_id) if session_id else ""
-            if path and path != self._gem.state.session_path:
+            if path and path != lasting_path(self._gem.state.session_path):
                 await self._keep(session_id)
 
     def claim(self) -> None:
@@ -129,12 +135,13 @@ class GemSession:
 
     async def _bring(self) -> None:
         path = self._gem.state.session_path
-        if path and Path(path).exists():
+        saved = await asyncio.to_thread(current_file, path) if path else None
+        if saved is not None and saved.exists():
             await asyncio.to_thread(keep, path, self.keeper)
             try:
-                session = await resume_session(self._service, path, restore_runs=False)
+                session = await resume_session(self._service, saved, restore_runs=False)
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
-                logger.exception("The session of a Gem cannot be loaded", gem=path)
+                logger.exception("The session of a Gems cannot be loaded", gem=path)
                 self._replaced = f"its session could not be loaded ({exc})"
             else:
                 await self._enter(session.session_id)
@@ -149,6 +156,7 @@ class GemSession:
             if chosen.is_team:
                 raise InvalidRequestError(f"{chosen.name} is a team, not a creature")
             kind = chosen.ref
+        await asyncio.to_thread(stay_open)
         session = await lifecycle.start_creature(
             self._service,
             config_path=kind,
@@ -156,6 +164,7 @@ class GemSession:
             pwd=await asyncio.to_thread(self._folder),
             name=self._gem.name,
             watched=False,
+            comes_back=False,
         )
         await self._enter(session.session_id)
         store = self._engine._session_stores[session.session_id]
@@ -185,6 +194,8 @@ class GemSession:
         if agent._path_guard.mode == "warn":
             # No folder is outside for somebody who looks after all of them.
             agent._path_guard.mode = "off"
+        # Every wake reads the whole conversation again.
+        agent.keep_conversation_to(self._gem.settings.compact_at or None)
         environment = self._engine._environments[self.id]
         environment.register(DESK_KEY, self._desk)
         for name, wanted in ((GemsPlugin.name, True), (GATE, False)):

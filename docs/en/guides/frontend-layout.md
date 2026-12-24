@@ -1,6 +1,6 @@
 ---
 title: Frontend layout
-summary: How the Vue 3 dashboard is organised, where to extend it, and how events flow from backend to UI.
+summary: The pages of a session, what opens beside the chat, the keys, the search, and the phone.
 tags:
   - guides
   - frontend
@@ -32,19 +32,30 @@ group instead. See [Splitting tabs](split-tabs.md).
 
 ### The dock
 
-The dock in the chat opens a small floating widget: drives, jobs, canvas, usage, creatures, channels,
-memory, plugins, search, and the panels of extensions. The pin moves a widget to the side view.
+The dock in the chat opens a small window: drives, jobs, canvas, usage, creatures, channels,
+memory, plugins, search, and the panels of extensions.
+
+The window lies over the page at the right edge, first over the list of members. Where it needs more
+room, the text moves left into its margin and keeps its width, so no line wraps anew; in a narrow window
+it covers a little of the conversation, but never the input box. Esc closes it when the focus is in it.
+
+At the end of a conversation you can scroll on, until the last lines stand above the window. Beside a
+second conversation it lies over the first one, which it tells of.
+
+The pin in its head puts it beside the text for good, in every session on this device; drag its edge to
+change the width. In a channel a button in its head shows the members in its place. The pin, the cross or
+its button in the dock takes it away again.
 
 ### The side view
 
 One view beside the chat at a time: canvas, a file, a sub-agent's run, a second look at a conversation,
-a drive, the terminal, the graph, or a pinned widget. Drag its edge to change the width.
+a drive, the terminal, the graph, or a pinned window. Drag its edge to change the width.
 
 The terminal is a PTY shell (bash / PowerShell) in the creature's working directory.
 
 ### Two conversations
 
-See [Multi-chat](multi-chat.md).
+See [Two conversations at once](multi-chat.md).
 
 ### Workspace
 
@@ -106,7 +117,7 @@ list down reads it again.
 
 | Shortcut | Action |
 |----------|--------|
-| Ctrl+K | Open the command palette |
+| Ctrl+K | Search KT and run commands |
 | Ctrl+1..6 | Go to a page of the session |
 | Esc | Stop the turn |
 | Ctrl+Shift+> / < / 0 | Zoom in, out, reset |
@@ -115,21 +126,24 @@ list down reads it again.
 Ctrl+K and the page keys also work while an input is focused; a terminal keeps Ctrl and a digit for
 itself.
 
-## Command palette
+## Search and commands
 
-Open with Ctrl+K. It matches loosely against every command: the pages and tools of the session on
-screen, the running creatures, and the commands of extensions.
+Ctrl+K, or the magnifier (on a phone it is at the top of the Lab), opens one search over all of
+KT, in groups:
 
-Prefixes: `>` commands (default), `@` mentions, `#` sessions, `/` slash commands.
+- **Sessions**, running and saved, by title and words, with the same search as History. The last
+  line opens History with everything that was found.
+- **Gems** and their chat apps, or the way to a first Gems.
+- **Settings**, by the words the search in Settings knows, and the **pages** of KT.
+- **Commands**: a new session, the practice session, the pages and tools of the session on screen,
+  the running creatures, and the commands of extensions.
 
-## Dashboard refresh preference
+With nothing typed it shows the latest sessions, the Gems and the pages; on a KT that is new, the
+few things to begin with. A leading sign asks for one kind: `>` commands, `#` sessions, `@` Gems,
+`/` settings and pages.
 
-The Dashboard's auto-refresh selector remembers Off, 5s (default), 15s, or
-60s through the shared UI preference storage, across tab switches and app
-restarts. Opening the Dashboard always loads current data once; Off disables
-its subsequent periodic refreshes. Leaving the Dashboard stops its timer.
-The shell's running-instance poll and the statistics card's metrics poll
-remain independent of this selector.
+The search in Settings leads the other way too: what is not a setting (a Gems, Discord, the canvas,
+the graph) is listed under "Elsewhere in KT".
 
 ## Canvas
 

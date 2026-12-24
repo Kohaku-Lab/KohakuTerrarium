@@ -22,9 +22,10 @@ Concept primer: [agent as a Python object](../concepts/python-native/agent-as-py
 | Start, stop, see the server | | `kt serve start`, `stop`, `restart`, `status` |
 | Choose address and port | | `--host`, `--port` of `kt serve start` and `kt web` |
 | Read its log | A session's **Debug** page | `kt serve logs` |
+| Start it whenever you log in | Settings → **Startup** → **Start at login**, also from a phone | `kt serve at-login on` |
 | Start it with the machine (Linux) | | `kt service install` |
 | Use it from other devices | Settings → **Use from outside** | `kt serve tunnel` |
-| [Run creatures in a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process separate` |
+| [Run creatures in the server instead of a process of their own](#creatures-in-a-process-of-their-own) | Settings → **Creature runtime** → **Where creatures run** | `kt config node set process same` |
 | With their own process: restart the creatures, not the page | Settings → **Creature runtime** → **Restart the creatures** | |
 
 ## Which one do I want?
@@ -75,12 +76,13 @@ When you close the window, the server stops.
 ```bash
 kt serve start                  # detached daemon
 kt serve start --host 0.0.0.0 --port 8001 --dev --log-level INFO
-kt serve status                 # running/stopped/stale, PID, URL, uptime
+kt serve status                 # whether it runs, address, process id
 kt serve logs --follow          # tail the daemon log
 kt serve logs --lines 200
 kt serve stop                   # ends in order, and is ended after 30 s
 kt serve stop --timeout 60       # give it longer
-kt serve restart                # stop then start
+kt serve restart                # stop, then start with the same options
+kt serve at-login on            # start it whenever you log in; off by default
 ```
 
 `stop` and `restart` have the server save its sessions and end what they run. While creatures are at work, the command names them. After `--timeout` seconds the server is ended whatever it does. The sessions that ran come back with the next start, and a creature that was in the middle of a turn goes on with it.
@@ -93,7 +95,7 @@ State files, under `KT_CONFIG_DIR` when it is set (`--home-dir` moves the server
 ~/.kohakuterrarium/run/web.log    # stdout + stderr
 ```
 
-`kt serve status` reports `stale` when these files are left over from a server that has ended, for example after a crash or a reboot. `kt serve start`, `stop` and `restart` remove them.
+`kt serve status` says that the last server ended without notice when these files are left over, for example after a crash or a reboot. `kt serve start`, `stop` and `restart` remove them.
 
 The system may have given the old process id to another program by then. `kt serve` compares when the process was created and never ends a program that is not its server. When it cannot tell, `status` reports `unknown`, and `stop`, `start` and `restart` leave the process alone and print its id with the command that ends it.
 
@@ -143,19 +145,19 @@ Records contain file names, line numbers, function names, thread names and durat
 
 ## Creatures in a process of their own
 
-With [`node.process: separate`](../reference/configuration.md#node-process-nodejson) the server only answers pages, and the creatures of each account run in a process beside it:
+The server only answers pages, and the creatures of each account run in a process beside it, unless [`node.process: same`](../reference/configuration.md#node-process-nodejson) puts everything into the server:
 
 - **It is busy.** A creature that blocks its process for more than 3 seconds shows as busy. Lists show what was known last, and messages are read after the step.
-- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). A message that was queued behind it is sent.
-- **It ends three times in a row while the same session works.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
-- **It ends three times within ten minutes without such a session.** It stays stopped until you press **Start again** on the page, or restart KT. Saved sessions stay listed.
+- **It ends.** KT starts it again and opens its sessions. A turn that was cut off is marked, and goes on only when you press **Continue** (or send a message). A message that was queued behind it is sent. A session that was still starting comes back with the settings it was started with; if the start had not yet reached its creatures, nothing of it is left.
+- **It ends three times in a row while the same session works, starts or is opened.** That session stays closed until you open it, and then shows messages that were still queued as **not sent**; the others come back.
+- **It ends three times within ten minutes without such a session.** It is stopped, and KT starts it again after 10 minutes, then after an hour, then every hour, until it runs for ten minutes. The page says when it tries next; **Start again** does it at once. Saved sessions stay listed, and the server's log says what the process was doing each time, such as the session or the Gems it brought back.
 - **You restart it** in Settings (Creature runtime → Restart the creatures). The page stays, and creatures at work go on by themselves, as after a restart of the server.
 
 With [accounts](authentication.md), the process of an account ends after 15 minutes in which nobody needed it ([`idle_minutes`](../reference/configuration.md#node-process-nodejson)), which frees its memory. The next page or request of the account starts it again, with its sessions as they were. It does not end while something in it goes on or may wake up by itself:
 
 - a page, a terminal or a connected machine of the account
 - a creature at work, a job, a message that waits, or context compaction
-- a Gem, also a resting one, or an invited agent from outside KT
+- a Gems, also a resting one, or an invited agent from outside KT
 - a Drive that is active, waiting or blocked
 - a trigger, such as a timer (a channel alone does not count), or an input of a package, such as a chat app
 - an open browser, a connected MCP server, or a task that a package started
@@ -167,8 +169,8 @@ The server and this process each write a log file in `~/.kohakuterrarium/logs/`;
 ## Troubleshooting
 
 - **`kt web` prints "frontend not built".** See the build step above, or use `kt web --dev` and run `vite dev` separately.
-- **`kt serve status` says `stale`.** The server ended without cleaning up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
-- **`kt serve status` says `unknown`.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
+- **`kt serve status` says the last server ended without notice.** It could not clean up (a crash, `kill -9`, a reboot). Run `kt serve start` again; it removes the old files.
+- **`kt serve status` says it is not clear whether the server is running.** The recorded process id is in use, but `kt serve` cannot tell whether that is its server. Follow the printed message: end the process by hand if it is the server, or delete `~/.kohakuterrarium/run/web.json` if it is not.
 - **Two instances fighting for port 8001.** `kt web` auto-increments; `kt serve` fails if the configured port is taken. Use `--port`.
 - **Browser doesn't open for `kt web`.** It only prints the URL. Open manually.
 - **Can't reach daemon from another host.** You bound to `127.0.0.1`. Set up a login ([Authentication](authentication.md)), then re-start with `--host 0.0.0.0`. The start message names the address for other devices, and warns while no login is set: anyone who reaches the server can run commands on this computer.

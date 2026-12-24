@@ -77,7 +77,7 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
   stroke-width: 1;
 }
 .kt-lab-mini-channel-label {
-  font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 600;
 }
@@ -93,7 +93,7 @@ const flowing = computed(() => laid.value.links.filter((l) => l.sends && !l.cont
   font-weight: 600;
 }
 .kt-lab-mini-count {
-  font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
 }
 .kt-lab-mini-bar--busy {

@@ -1,6 +1,9 @@
 """The answers of the slash commands in German."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "Sitzung gespeichert. Zum Fortsetzen:",
+    'Session "{title}" saved. To resume:': "Sitzung „{title}“ gespeichert. Zum Fortsetzen:",
     # Shared
     "{n} message": "{n} Nachricht",
     "{n} messages": "{n} Nachrichten",
@@ -229,8 +232,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "Diese Einstellungen brauchen ein Terminal. Öffne hier die Einstellungsseite der App."
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "Diese Einstellungen gibt es nur in der Rich CLI.\nDasselbe geht in der Shell mit `kt config`, oder\ndu bearbeitest ~/.kohakuterrarium/*.yaml direkt."
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "Diese Einstellungen gibt es nur in der Rich CLI.\nDasselbe geht in der Shell mit `kt config`, oder\ndu bearbeitest {files} direkt."
     ),
     "Settings overlay unavailable in this frontend": (
         "Einstellungen gibt es in dieser Oberfläche nicht"
@@ -637,4 +640,8 @@ WORDS = {
     "{name} is deleted.": "{name} ist gelöscht.",
     "size unknown": "Größe unbekannt",
     "session {id}": "Sitzung {id}",
+    "No model is connected": "Kein Modell ist verbunden",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "Verbinde eins mit {command} und schick die Nachricht noch einmal. Das Gespräch bleibt erhalten."
+    ),
 }

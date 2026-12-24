@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.session.store import SessionStore
+from kohakuterrarium.session.store.records.snapshot import load_records
 from kohakuterrarium.core.conversation.settled_identity import (
     delivered_jobs,
     result_identities,
@@ -156,7 +157,7 @@ def test_continued_checkpoint_repairs_settled_slot_and_keeps_pre_turn_context(
         watermark=4,
         compact_state=state,
     )
-    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
+    saved_records = load_records(store, "alice")
     events = copy.deepcopy(_BACKGROUND_EVENTS)
     events.extend(
         [
@@ -188,7 +189,7 @@ def test_continued_checkpoint_repairs_settled_slot_and_keeps_pre_turn_context(
     else:
         assert prepared is None
     assert store.load_conversation("alice") == messages
-    assert store.state["alice:branch_snapshots"] == saved_records
+    assert load_records(store, "alice") == saved_records
 
 
 @pytest.mark.parametrize("tail_event", ["tool_call", "tool_result"])
@@ -218,11 +219,11 @@ def test_continued_checkpoint_rejects_repair_evidence_in_replayed_tail(
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
         watermark=5,
     )
-    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
+    saved_records = load_records(store, "alice")
 
     assert _prepare(store, events, {1: 1, 2: 1}) is None
     assert store.load_conversation("alice") == messages
-    assert store.state["alice:branch_snapshots"] == saved_records
+    assert load_records(store, "alice") == saved_records
 
 
 @pytest.mark.parametrize(
@@ -311,11 +312,11 @@ def test_checkpoint_repair_rejects_jobs_sharing_one_provider_id(store, other_sta
         branch={"turn_index": 1, "branch_id": 1, "parent_branch_path": []},
         watermark=6,
     )
-    saved_records = copy.deepcopy(store.state["alice:branch_snapshots"])
+    saved_records = load_records(store, "alice")
 
     assert _prepare(store, events, {1: 1}) is None
     assert store.load_conversation("alice") == messages
-    assert store.state["alice:branch_snapshots"] == saved_records
+    assert load_records(store, "alice") == saved_records
 
 
 @pytest.mark.parametrize("event_type", ["tool_call", "tool_result"])

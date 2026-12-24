@@ -7,6 +7,7 @@
  */
 
 import { GEM } from "@/design/format/colors"
+import { HOST_SITE } from "@/features/graph/model/data/model"
 
 export const EDGE_COLOR = Object.freeze({
   channel: GEM.aquamarine.main,
@@ -25,12 +26,28 @@ export const STATUS_STYLE = Object.freeze({
   paused: { glyph: "‖", text: "text-amber", ring: "ring-amber/40", dot: "bg-amber" },
   stopped: { glyph: "■", text: "text-warm-400", ring: "ring-warm-400/30", dot: "bg-warm-400" },
   away: { glyph: "–", text: "text-warm-400", ring: "ring-warm-400/30", dot: "bg-warm-400" },
+  asks: {
+    glyph: "?",
+    text: "text-amber-shadow dark:text-amber-light font-medium",
+    ring: "ring-amber/50",
+    dot: "bg-amber ring-2 ring-amber/45",
+  },
   error: { glyph: "!", text: "text-coral", ring: "ring-coral/50", dot: "bg-coral" },
 })
 
 export function statusStyle(status) {
   return STATUS_STYLE[status] || STATUS_STYLE.idle
 }
+
+/** What the sign of a creature shows: that it asks the user something goes before working and idle. */
+export function shownStatus(creature) {
+  const { asks, status } = creature
+  return asks && (status === "busy" || status === "idle") ? "asks" : status
+}
+
+/** The words of a shown status. */
+export const statusKey = (status) =>
+  status === "asks" ? "touch.ask.waits" : `graph.status.${status}`
 
 const GROUP_ICON = Object.freeze({
   host: "i-carbon-bare-metal-server",
@@ -46,8 +63,9 @@ export function groupIcon(kind) {
   return GROUP_ICON[kind] || GROUP_ICON.session
 }
 
-/** Display title of a non-host group; a privileged-node group carries its session name only when several are shown. */
+/** Display title of a group; a privileged-node group carries its session name only when several are shown. */
 export function groupTitle(group, t) {
+  if (group.key === HOST_SITE) return t("cluster.site.host")
   const key = GROUP_TITLE_KEY[group.kind]
   if (!key) return group.label
   return group.label ? `${t(key)} · ${group.label}` : t(key)

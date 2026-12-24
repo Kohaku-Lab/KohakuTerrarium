@@ -1,14 +1,12 @@
 """Open session tables read-only without touching the session file family."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault, TextVault
+from kohakuvault import KVault
 
 _MISSING_TABLE = "no such table"
-# A read-only open of an absent FTS table fails when TextVault tries to create it.
-_READONLY_CREATE = "attempt to write a readonly database"
 
 
 class AbsentTable:
@@ -63,6 +61,19 @@ class AbsentTable:
     setdefault = update = clear = enable_cache = _reject
 
 
+class OpenedOnUse:
+    """Stand-in for a table that ``open_table`` opens at the first use."""
+
+    def __init__(self, open_table: Callable[[], Any]) -> None:
+        self._open_table = open_table
+        self._table: Any = None
+
+    def __getattr__(self, name: str) -> Any:
+        if self._table is None:
+            self._table = self._open_table()
+        return getattr(self._table, name)
+
+
 def wal_path(path: Path) -> Path:
     """The ``-wal`` sidecar of a session file."""
     return Path(f"{path}-wal")
@@ -85,7 +96,7 @@ def open_read_table(
     An ``Exception`` raised here leaves no handle open.
     """
     if is_snapshot_target(path, snapshot):
-        target = path.resolve().as_uri() + "?immutable=1"
+        target = path.absolute().as_uri() + "?immutable=1"
     else:
         target = str(path)
     try:
@@ -100,24 +111,6 @@ def open_read_table(
         vault.close()
         raise
     return vault
-
-
-def open_read_text(path: Path, table: str, *, snapshot: bool) -> TextVault | None:
-    """Open an FTS ``table`` read-only; ``None`` when the file has no such table.
-
-    The target follows ``open_read_table``; the WAL-shared form is a ``mode=ro``
-    URI, since TextVault has no read-only flag of its own.
-    """
-    immutable = is_snapshot_target(path, snapshot)
-    target = path.resolve().as_uri() + ("?immutable=1" if immutable else "?mode=ro")
-    try:
-        fts = TextVault(target, table=table)
-    except Exception as exc:
-        if _READONLY_CREATE in str(exc):
-            return None
-        raise
-    fts.enable_auto_pack()
-    return fts
 
 
 def open_read_table_or_absent(

@@ -41,6 +41,7 @@ composition; unit tier covers each cell independently.
 
 import asyncio
 import base64
+import json
 import os
 import socket
 import time
@@ -76,6 +77,7 @@ from kohakuterrarium.laboratory.adapters._worker_session import WorkerSessionAtt
 from kohakuterrarium.laboratory.adapters.terrarium.broadcast import (
     TerrariumBroadcastAdapter,
 )
+from kohakuterrarium.laboratory.adapters.terrarium.files import TerrariumFilesAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.node import TerrariumNodeAdapter
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
@@ -83,6 +85,7 @@ from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
 from kohakuterrarium.laboratory.adapters.terrarium.session import (
     TerrariumSessionAdapter,
 )
+from kohakuterrarium.packages import bundled
 from kohakuterrarium.packages import locations as _pkg_locations
 from kohakuterrarium.session.pearls.record import new_version, publish_version
 from kohakuterrarium.session.store import SessionStore
@@ -471,6 +474,10 @@ def _paths_stay_inside_an_account(app, client, headers, me, other, config):
     assert [r["path"] for r in changed["files"]] == ["a.txt", "b.txt"]
     diff = ask("GET", f"{at}/diff", params={"path": "a.txt"})
     assert diff.status_code == 200 and diff.json()["hunks"]
+    # Where the operator keeps keys and presets is told by the name of the file alone.
+    for kept in ("keys", "backends"):
+        place = ask("GET", f"/api/settings/{kept}").json()["stored_in"]
+        assert place.endswith(".yaml") and place == Path(place).name
     assert snapshot() == before
 
 
@@ -865,10 +872,10 @@ class TestAuthIntegration:
                     headers={**new_bearer, "Cookie": "kt_session=none"},
                 )
                 assert r.status_code == 401
-            # Nor can another account list, open or restore what the creature made.
+            # Nor can another account list, open, restore or delete what the creature made.
             pearls = f"/api/sessions/{session_id}/creatures/{scope['creature']}/pearls"
             r = client2.get(pearls, headers=new_bearer)
-            assert r.json() == {"recorded": True, "pearls": []}
+            assert r.json() == {"recorded": True, "pearls": [], "deleted": {}}
             live = app.state.scopes.get_or_create(alice_id).engine.get_creature(
                 scope["creature"]
             )
@@ -892,7 +899,10 @@ class TestAuthIntegration:
                 "Cookie": "kt_session=none",
             }
             asks = [("GET", pearls), ("GET", first), ("GET", f"{first}/content")]
-            asks += [("POST", f"{first}/restore")]
+            asks += [("POST", f"{first}/restore"), ("DELETE", f"{pearls}/i_1")]
+            by_name = f"/api/pearls/{saved_as}/helper/i_1"
+            asks += [("GET", by_name), ("DELETE", by_name)]
+            assert client2.get(by_name, headers=new_bearer).status_code == 200
             for method, url in asks:
                 for stranger in (operator_headers, carol_headers):
                     r = client2.request(method, url, headers=stranger)
@@ -982,6 +992,7 @@ async def _run_creatures_on(worker, session_dir):
     attacher = WorkerSessionAttacher(engine, worker, session_dir=session_dir)
     TerrariumRuntimeAdapter(engine, worker, session_attacher=attacher)
     TerrariumNodeAdapter(engine, worker)
+    TerrariumFilesAdapter(engine, worker)
     TerrariumSessionAdapter(engine, worker)
     TerrariumBroadcastAdapter(engine, worker)
     return engine, attacher
@@ -1108,10 +1119,69 @@ def _accounts_share_nothing(client, host, door, alice_id, config):
                     f"/api/sessions/active/{row['session_id']}", headers=headers
                 )
                 assert r.is_success, r.text
+        limit = f"/api/auth/users/{alice_id}"
+        _limited_on_a_worker(client, engine, people, limit, config.parent)
     finally:
         client.portal.call(engine.shutdown)
         attacher.close_all()
         client.portal.call(worker.stop)
+
+
+def _limited_on_a_worker(client, engine, people, account, root):
+    """A limited account starts on its worker: in its folder there, without commands."""
+    here, there, closed = (root / f"limited-{n}" for n in ("here", "there", "closed"))
+    for folder in (here, there, closed):
+        folder.mkdir()
+        (folder / "note.txt").write_text("note", encoding="utf-8")
+        (folder / "config.yaml").write_text(
+            "name: kid\ninput: {type: none}\ntools: [{name: read}, {name: bash}]\n",
+            encoding="utf-8",
+        )
+    choice = {"kind": "limited", "folders": [str(here), f"w2: {there}"]}
+    changed = client.patch(account, json=choice, headers=people["operator"])
+    assert changed.status_code == 200, changed.text
+
+    def start(node, folder, config=None):
+        body = {"config_path": str(config or folder), "on_node": node}
+        return client.post(
+            "/api/sessions/active/creature",
+            json=body | {"pwd": str(folder)},
+            headers=people["alice"],
+        )
+
+    async def read(creature, folder):
+        tools = creature.agent.executor
+        job = await tools.submit("read", {"path": str(folder / "note.txt")})
+        return await tools.wait_for(job, timeout=10)
+
+    # The change ended the connections of the account; the worker comes back.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        lab = client.get("/api/lab/status", headers=people["alice"]).json()
+        if [one["node_id"] for one in lab["clients"]] == ["w2"]:
+            break
+        time.sleep(0.05)
+
+    # A folder is open on the machine it was named for, and only there.
+    for node, *asked in (
+        ("w2", closed),
+        ("w2", here),
+        ("w2", there, closed),
+        ("_host", there),
+    ):
+        refused = start(node, *asked)
+        assert refused.status_code == 403, (node, asked, refused.text)
+        assert refused.json()["detail"]["error"] == "folder_not_open"
+        assert refused.json()["detail"]["node"] == node
+    assert engine.list_creatures() == []
+
+    made = start("w2", there)
+    assert made.status_code == 200, made.text
+    [creature] = engine.list_creatures()
+    tools = set(creature.agent.executor.list_tools())
+    assert "read" in tools and "bash" not in tools
+    assert "note" in client.portal.call(read, creature, there).output
+    assert client.portal.call(read, creature, closed).error
 
 
 class _FastSleepAsyncio:
@@ -1343,6 +1413,33 @@ def _a_page_of_another_website_is_let_in(client):
     assert client.get(read, headers=known).status_code == 403
 
 
+def _the_creatures_of_the_build_are_there(client, tmp_path) -> None:
+    """KT ships kt-biome with one creature; uninstalled, it does not come back."""
+    build = tmp_path / "build"
+    general = build / "kt-biome" / "creatures" / "general"
+    general.mkdir(parents=True)
+    (general / "config.yaml").write_text("name: general\n", encoding="utf-8")
+    (build / "kt-biome" / "kohaku.yaml").write_text(
+        "name: kt-biome\nversion: 1.0.0\ncreatures:\n  - name: general\n",
+        encoding="utf-8",
+    )
+    pin = {"repository": "https://x.test/b", "version": "v1.0.0", "commit": "ab"}
+    (build / "index.json").write_text(json.dumps({"kt-biome": pin}), encoding="utf-8")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(bundled, "BUNDLE", build)
+        patch.setattr(_pkg_locations, "PACKAGES_DIR", tmp_path / "packages")
+        patch.setenv("PATH", str(tmp_path))
+        assert client.get("/api/configs/creatures").json() == []
+        assert client.post("/api/setup/detect").status_code == 200
+        [general] = client.get("/api/configs/creatures").json()
+        assert general["path"] == "@kt-biome/creatures/general"
+        gone = client.post("/api/registry/uninstall", json={"name": "kt-biome"})
+        assert gone.status_code == 200
+        assert client.post("/api/setup/reopen").status_code == 200
+        assert client.post("/api/setup/detect").status_code == 200
+        assert client.get("/api/configs/creatures").json() == []
+
+
 class TestAuthIntegrationOffMode:
     """A second workflow — all auth off → behaviour preserves the
     pre-1.5.0 single-user open-host contract.  This pins the
@@ -1370,8 +1467,10 @@ class TestAuthIntegrationOffMode:
                 r = client.get("/api/auth/me")
                 assert r.status_code == 401
                 assert r.json()["detail"]["error"] == "multi_user_disabled"
-                # Whoever opens a host without accounts may set it up.
+                # Whoever opens a host without accounts may set it up; who leaves
+                # setup has the creatures of this build all the same, until they go.
                 assert client.get("/api/setup").json()["needed"] is True
+                _the_creatures_of_the_build_are_there(client, tmp_path)
                 assert client.post("/api/setup/dismiss").status_code == 200
                 assert client.get("/api/setup").json()["needed"] is False
                 _a_page_of_another_website_is_let_in(client)

@@ -1,9 +1,6 @@
-// Host-neutral media resolution seam shared by the Dashboard and the VS Code
-// webview. A host installs one resolver via ``provideMediaResolver``; shared
-// components consume it through ``useMediaResolver`` without importing any
-// host transport. The Dashboard keeps the direct same-origin browser resolver
-// (no round trip, native ``<a download>``); the VS Code webview wraps the Host's
-// ``media.prepare``/open/save surface in the same interface.
+// Where the pictures and files of a conversation come from. A page installs one
+// resolver through ``provideMediaResolver``; the parts of a message ask for it
+// with ``useMediaResolver``.
 import { inject, onBeforeUnmount, provide, ref, watch } from "vue"
 
 // ``export ... from`` does not create a local binding, so the same names must be
@@ -56,11 +53,14 @@ export function safeImageUrl(value) {
  * native browser behaviors (``<a download>``), so ``canOpen``/``canSave`` stay
  * false and the shared components fall back to the plain anchor.
  *
- * ``scope()`` names the ``{session, creature}`` whose files are shown.
+ * ``scope()`` names the ``{session, creature}`` whose files are shown. ``away`` adds
+ * ``whyNot(url)``, the reason to show in place of media that did not load, and
+ * ``again``, a ref that changes when media that failed may load now.
  */
-export function createBrowserMediaResolver(scope = () => null) {
+export function createBrowserMediaResolver(scope = () => null, away = {}) {
   const shownUrl = (url) => inConversation(url, scope())
   return {
+    ...away,
     kind: "browser",
     shownUrl,
     resolveImage(value) {
@@ -176,7 +176,18 @@ export function useMediaResource(source, { kind = "media", name = "" } = {}) {
       })
   }
 
+  /** The element could not load ``url``: show why, if the resolver knows it. */
+  async function failed() {
+    const my = token
+    const why = await resolver.whyNot?.(url.value)
+    if (!why || my !== token) return
+    url.value = ""
+    state.value = "error"
+    error.value = why
+  }
+
   watch(source, load, { immediate: true })
+  if (resolver.again) watch(resolver.again, () => state.value === "error" && load(source()))
   // A Host resolver owns a generation that flips when the ready/selection fence
   // changes. An unchanged reference must re-resolve against the new fence, so it
   // reloads (releasing the previous spool) instead of showing a stale URI.
@@ -204,16 +215,14 @@ export function useMediaResource(source, { kind = "media", name = "" } = {}) {
     open: () => (resource?.resourceId ? resolver.open?.(resource.resourceId) : undefined),
     save: () => (resource?.resourceId ? resolver.save?.(resource.resourceId) : undefined),
     reload: () => load(source()),
+    failed,
   }
 }
 
 /**
  * Resolve every ``<img>`` inside a markdown host element through the injected
  * resolver. Markdown renders through ``v-html``, so images cannot be Vue
- * components; this is the shared, host-neutral seam that lets the VS Code
- * webview swap artifact refs for Host-spooled URIs while the Dashboard's browser
- * resolver keeps the direct same-origin URL (a no-op). It is a post-render pass
- * on the shared component, not an Extension-only DOM MutationObserver.
+ * components; this pass runs after each render.
  *
  * The raw reference is kept on ``data-media-src`` so a later pass recognizes an
  * unchanged image after ``v-html`` recreates its node. Each pass DIFFS against
@@ -253,10 +262,11 @@ export function createMarkdownMediaResolver(resolver) {
   let lastRoot = null
   let generation = resolver.generation ? resolver.generation.value : undefined
   let stopGeneration = null
+  let stopAgain = null
 
   // The visible error text is the shared ``chat.media.*`` dictionary value the
-  // resolver was given (the VS Code host bridge injects the real ``t``). The
-  // fallback is the English source string, so the Dashboard and any
+  // resolver was given. The
+  // fallback is the English source string, so the page and any
   // partially-translated locale still read coherently. The raw rejection reason
   // is NEVER rendered — a Host transport error (or a token inside it) must not
   // reach the transcript.
@@ -360,6 +370,9 @@ export function createMarkdownMediaResolver(resolver) {
   const dispose = () => {
     stopGeneration?.()
     stopGeneration = null
+    stopAgain?.()
+    stopAgain = null
+    watchErrors(null)
     disposeLeases()
   }
 
@@ -392,18 +405,38 @@ export function createMarkdownMediaResolver(resolver) {
     apply(op)
   }
 
+  const newOp = (src, nodes) => ({
+    src,
+    nodes: new Set(nodes),
+    disposed: false,
+    dropped: false,
+    released: false,
+    resolvedUrl: "",
+    error: false,
+    onCancel: null,
+    resourceId: "",
+  })
+
+  // An image with a direct URL fails in the browser, not in a read of the resolver.
+  const onError = async ({ target }) => {
+    const root = lastRoot
+    const src = target.dataset?.mediaSrc
+    if (!src || ops.has(src)) return
+    const why = await resolver.whyNot(target.getAttribute("src"))
+    if (why && root === lastRoot && root.contains(target) && !ops.has(src))
+      fail(newOp(src, collect(root).get(src) || []), { userText: why })
+  }
+
+  let errorRoot = null
+  const watchErrors = (root) => {
+    if (root === errorRoot || !resolver.whyNot) return
+    errorRoot?.removeEventListener("error", onError, true)
+    root?.addEventListener("error", onError, true)
+    errorRoot = root
+  }
+
   const createOp = (src, nodes) => {
-    const op = {
-      src,
-      nodes: new Set(nodes),
-      disposed: false,
-      dropped: false,
-      released: false,
-      resolvedUrl: "",
-      error: false,
-      onCancel: null,
-      resourceId: "",
-    }
+    const op = newOp(src, nodes)
     ops.set(src, op)
     let resolved
     try {
@@ -425,7 +458,7 @@ export function createMarkdownMediaResolver(resolver) {
     if (typeof resolved.then !== "function") {
       ops.delete(src)
       op.resolvedUrl = resolved
-      if (resolved !== src) apply(op)
+      if (resolved !== src || nodes.some(isStatusNode)) apply(op)
       return
     }
     apply(op)
@@ -457,12 +490,14 @@ export function createMarkdownMediaResolver(resolver) {
   // ``stopGeneration`` is the explicit teardown handle; ``dispose`` clears it and
   // ``resolve`` re-arms it, so the watcher never outlives a disposed instance.
   const armGeneration = () => {
+    if (resolver.again && !stopAgain) stopAgain = watch(resolver.again, () => retry())
     if (!resolver.generation || stopGeneration) return
     stopGeneration = watch(resolver.generation, () => resolve(lastRoot))
   }
 
   const resolve = (root) => {
     lastRoot = root || null
+    watchErrors(lastRoot)
     if (root) armGeneration()
     const nextGeneration = resolver.generation ? resolver.generation.value : undefined
     if (nextGeneration !== generation) {

@@ -3,11 +3,10 @@
     <p class="kt-text-caption text-warm-400 mb-2">{{ t("advanced.description") }}</p>
 
     <div class="kt-v2-card overflow-x-auto">
-      <table class="w-full kt-text-caption" :class="isCompact ? '' : 'min-w-[640px]'">
+      <table class="w-full kt-text-caption">
         <thead>
           <tr class="text-left text-warm-400 kt-text-caption">
             <th class="px-3 py-2">{{ t("advanced.colName") }}</th>
-            <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colPath") }}</th>
             <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colKind") }}</th>
             <th v-if="!isCompact" class="px-3 py-2 text-right">{{ t("advanced.colSize") }}</th>
             <th v-if="!isCompact" class="px-3 py-2">{{ t("advanced.colMtime") }}</th>
@@ -16,15 +15,17 @@
         </thead>
         <tbody>
           <tr v-for="f in files" :key="f.name" class="border-t border-warm-100 dark:border-warm-800 align-middle">
-            <td class="px-3 py-2 font-mono">
+            <td class="px-3 py-2 font-mono" :class="isCompact ? '' : 'w-full max-w-0'">
               {{ f.name }}
               <span v-if="isCompact" class="block kt-text-caption text-warm-400 break-all">{{ f.path }}</span>
+              <span v-else class="block text-warm-400 text-left truncate [direction:rtl]" :title="f.path"
+                ><bdi>{{ f.path }}</bdi></span
+              >
               <span v-if="isCompact && !f.exists" class="block kt-text-caption text-warm-400 font-sans">{{ t("advanced.notExist") }}</span>
             </td>
-            <td v-if="!isCompact" class="px-3 py-2 font-mono text-warm-400 truncate max-w-[280px]" :title="f.path">{{ f.path }}</td>
             <td v-if="!isCompact" class="px-3 py-2">{{ f.kind }}</td>
-            <td v-if="!isCompact" class="px-3 py-2 text-right text-warm-400">{{ f.exists ? formatSize(f.size) : "—" }}</td>
-            <td v-if="!isCompact" class="px-3 py-2 text-warm-400">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
+            <td v-if="!isCompact" class="px-3 py-2 text-right text-warm-400 whitespace-nowrap">{{ f.exists ? formatSize(f.size) : "—" }}</td>
+            <td v-if="!isCompact" class="px-3 py-2 text-warm-400 whitespace-nowrap">{{ f.exists ? formatTime(f.mtime) : t("advanced.notExist") }}</td>
             <td class="px-3 py-2 text-right whitespace-nowrap">
               <el-button size="small" plain :aria-label="t('common.edit')" @click="openFile(f)">
                 <span class="i-carbon-edit" :class="isCompact ? '' : 'mr-1'" />

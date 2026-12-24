@@ -22,6 +22,7 @@ from kohakuterrarium.session.store.records.conversation import (
     ConversationRecordsMixin,
 )
 from kohakuterrarium.session.store.records.jobs import JobRecordsMixin
+from kohakuterrarium.session.store.records.plugin_state import PluginStateMixin
 from kohakuterrarium.session.store.records.resume_point import open_point
 from kohakuterrarium.session.store.records.subagents import SubagentRecordsMixin
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
@@ -40,6 +41,7 @@ class SessionStore(
     ConversationRecordsMixin,
     ChannelRecordsMixin,
     SubagentRecordsMixin,
+    PluginStateMixin,
     JobRecordsMixin,
     StoreMetaMixin,
     JoinedNamesMixin,
@@ -50,7 +52,7 @@ class SessionStore(
 
     One ``.kohakutr`` file contains metadata, per-agent state, append-only
     events, channel history, child-run records, conversation caches, turn
-    rollups, job records, and full-text search data.
+    rollups and job records.
     """
 
     def __init__(
@@ -75,6 +77,7 @@ class SessionStore(
         self._init_conversation()
         self._init_channels()
         self._init_subagents()
+        self._init_plugin_state()
         self._init_joined()
 
         # Construction failures must not strand tables or the writer lock.

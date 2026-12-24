@@ -12,9 +12,13 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.session import run_state
+from kohakuterrarium.session.repair.mark import SOURCE_KEY
+from kohakuterrarium.session.resume.target import merged_into
+from kohakuterrarium.session.search.query import split_words
 from kohakuterrarium.session.store.owners import owners_of
 from kohakuterrarium.session.store.workspace_move import FAILURE_KEY, PENDING_KEY
 from kohakuterrarium.studio.persistence.session_index.exchange import saved_summary
+from kohakuterrarium.studio.persistence.teams import named_by
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 
 
@@ -51,7 +55,12 @@ def _worker_of(meta: dict[str, Any]) -> str:
 # Version 6 adds the title, summary, latest exchange and lifecycle.
 # Version 7 has only what was said of prompts that came through a channel.
 # Version 8 has no sender in the summary either.
-SCHEMA_VERSION = 8
+# Version 9 has the session that one was merged into.
+# Version 10 has the team a session names.
+# Version 11 finds words by their beginning, and Chinese, Japanese and Korean
+# ones inside a sentence.
+# Version 12 has the latest exchange of sessions that ran on another machine.
+SCHEMA_VERSION = 12
 
 
 def starter_name(meta: dict[str, Any]) -> str:
@@ -61,6 +70,13 @@ def starter_name(meta: dict[str, Any]) -> str:
     """
     mark = meta.get("started_by")
     return str(mark.get("name") or "") if isinstance(mark, dict) else ""
+
+
+def _older_files_of(meta: dict[str, Any]) -> dict[str, list]:
+    records = meta.get(SOURCE_KEY)
+    if not isinstance(records, dict):
+        return {}
+    return {name: record.get("mark") or [] for name, record in records.items()}
 
 
 @dataclass
@@ -94,6 +110,10 @@ class SessionIndexEntry:
     forked_children: list[str] = field(default_factory=list)
     # The machine whose own part this is, when the session went on elsewhere.
     kept_from: str = ""
+    # The session that continues this one since it was merged into that.
+    merged_into: str = ""
+    # The sessions this one names as its team, each with its machine.
+    team: dict[str, str] = field(default_factory=dict)
     migrated_from_version: int | None = None
     title: str = ""
     summary: str = ""
@@ -101,6 +121,8 @@ class SessionIndexEntry:
     last_user: str = ""
     last_reply: str = ""
     turn_count: int = 0
+    # Whether the primary creature's last turn ended with an error.
+    last_turn_failed: bool = False
     lifecycle: dict = field(default_factory=dict)
     pwd_change_pending: bool = False
     pwd_change_error: dict | None = None
@@ -108,6 +130,8 @@ class SessionIndexEntry:
     owners: list[str] = field(default_factory=list)
     # The name of the Gem or Symbiont that started it; an older row has none.
     started_by: str = ""
+    # Name and mark of the older file this one was converted from.
+    converted_from: dict = field(default_factory=dict)
 
     _search_rowid: int = 0
 
@@ -122,12 +146,14 @@ class SessionIndexEntry:
         file_mtime: float | None = None,
         file_size: int | None = None,
         exchange: dict | None = None,
+        run: dict | None = None,
     ) -> "SessionIndexEntry":
         """Build an entry from loaded metadata and an optional fingerprint.
 
         Missing fingerprint components are read from disk; supplied values let
         callers reuse an earlier stat and keep the indexed snapshot coherent.
-        ``exchange`` is the primary conversation's latest exchange.
+        ``exchange`` is the primary conversation's latest exchange, ``run`` the
+        run record of its creature.
         """
         if file_mtime is None or file_size is None:
             st = path.stat()
@@ -148,6 +174,7 @@ class SessionIndexEntry:
         )
         summary = saved_summary(meta)
         exchange = exchange or {}
+        successor = merged_into(meta)
         forked_raw = meta.get("forked_children") or []
         forked_children = [
             c.get("session_id") if isinstance(c, dict) else c
@@ -179,6 +206,8 @@ class SessionIndexEntry:
             fork_point=(fork or {}).get("fork_point") if fork else None,
             forked_children=forked_children,
             kept_from=str((fork or {}).get("kept_from") or ""),
+            merged_into=normalize_session_stem(successor) if successor else "",
+            team=named_by(meta),
             migrated_from_version=(
                 (migration or {}).get("source_version") if migration else None
             ),
@@ -188,12 +217,20 @@ class SessionIndexEntry:
             last_user=str(exchange.get("last_user") or ""),
             last_reply=str(exchange.get("last_reply") or ""),
             turn_count=int(exchange.get("turn_count") or 0),
+            last_turn_failed=bool((run or {}).get("failed")),
             lifecycle=dict(run_state.read_lifecycle(meta)),
             pwd_change_pending=bool(meta.get(PENDING_KEY)),
             pwd_change_error=meta.get(FAILURE_KEY),
             owners=owners_of(meta),
             started_by=starter_name(meta),
+            converted_from=_older_files_of(meta),
         )
+
+    @property
+    def shown(self) -> str:
+        """What a list calls the session: its title, else what it is about; "" when new."""
+        said = (self.title, self.summary, self.last_user, self.preview)
+        return next((text for text in said if text.strip()), "")
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "SessionIndexEntry":
@@ -230,6 +267,8 @@ class SessionIndexEntry:
             "fork_point",
             "forked_children",
             "kept_from",
+            "merged_into",
+            "team",
             "migrated_from_version",
             "title",
             "summary",
@@ -237,11 +276,13 @@ class SessionIndexEntry:
             "last_user",
             "last_reply",
             "turn_count",
+            "last_turn_failed",
             "lifecycle",
             "pwd_change_pending",
             "pwd_change_error",
             "owners",
             "started_by",
+            "converted_from",
             "_search_rowid",
         ):
             if f in d:
@@ -250,7 +291,7 @@ class SessionIndexEntry:
 
     def to_search_columns(self) -> dict[str, str]:
         """Return denormalized FTS text using ``SessionIndex`` column names."""
-        return {
+        columns = {
             "name": self.name,
             "preview": self.preview,
             "config_path": self.config_path,
@@ -263,6 +304,7 @@ class SessionIndexEntry:
             "last_user": self.last_user,
             "last_reply": self.last_reply,
         }
+        return {name: split_words(text) for name, text in columns.items()}
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize all fields for sidecar storage."""
@@ -276,6 +318,8 @@ class SessionIndexEntry:
         """
         d = asdict(self)
         d.pop("_search_rowid", None)
+        d.pop("converted_from", None)
+        d.pop("team", None)
         d["stop_reason"] = run_state.saved_stop_reason(d)
         return d
 

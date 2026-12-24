@@ -23,10 +23,6 @@ from kohakuterrarium.core.conversation.snapshot import (
     replayed_compact_state,
 )
 from kohakuterrarium.llm.base import fork_llm
-from kohakuterrarium.llm.profiles.resolve import (
-    profile_to_identifier,
-    resolve_controller_llm,
-)
 from kohakuterrarium.session.store.records.snapshot import (
     load_branch_snapshot,
     records_checkpoints,
@@ -164,13 +160,23 @@ class AgentCompactMixin:
 
     llm: Any
     config: Any
-    _llm_selector: str | None
+    _llm_is_given: bool
 
     @property
     def compact_rounds(self) -> int:
         """Compaction rounds completed on this agent's conversation."""
         manager = getattr(self, "compact_manager", None)
         return int(getattr(manager, "_compact_count", 0) or 0)
+
+    def keep_conversation_to(self, tokens: int | None) -> None:
+        """Compact at ``tokens`` already, and tell every display when that is new.
+
+        An agent that does not compact its conversation itself is left alone.
+        """
+        manager = self.compact_manager
+        if manager is not None and manager.config.at_most != tokens:
+            manager.config.at_most = tokens
+            self._publish_session_info()
 
     def _wire_overflow_rescue(self) -> None:
         """Point the active provider's overflow hook at the compact manager.
@@ -197,31 +203,20 @@ class AgentCompactMixin:
         return await rescue_overflow(manager, getattr(self, "controller", None))
 
     def _build_own_llm(self) -> Any:
-        """A separate instance of the creature's own model, for work beside its turns.
+        """A separate instance of the live model, for work beside the creature's turns.
 
-        Falls back to a fork of the active provider when a separate provider
-        cannot be constructed, so that work never shares its transport session.
+        It is never another model than the one of the turns: what cannot be built
+        again by its name is forked, and a provider without forks is shared.
         """
-        profile_name = self._llm_selector or self.config.llm_profile
-        if not profile_name:
-            controller_data: dict[str, Any] = {
-                "llm": self.config.llm_profile or None,
-                "model": self.config.model or None,
-                "provider": self.config.provider or None,
-                "variation_selections": dict(self.config.variation_selections or {}),
-            }
-            controller_data = {k: v for k, v in controller_data.items() if v}
-            profile = resolve_controller_llm(controller_data, llm=self._llm_selector)
-            if profile is not None:
-                profile_name = profile_to_identifier(profile)
-        if profile_name:
+        name = getattr(self.llm, "_llm_identifier", "")
+        if name and not self._llm_is_given:
             try:
-                return create_llm_from_profile_name(profile_name)
+                return create_llm_from_profile_name(name)
             except Exception as e:
                 logger.warning(
                     "Failed to build a separate LLM; falling back to active provider",
                     agent_name=self.config.name,
-                    profile=profile_name,
+                    profile=name,
                     error=str(e),
                     exc_info=True,
                 )

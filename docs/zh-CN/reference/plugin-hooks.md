@@ -184,8 +184,8 @@ false）、`success` 与 `error`。被取消的调用不会通知。有外部新
 priority: int       # 越小越早
 name: str
 prompt_renderers: frozenset[str]   # 其附加/移除会改变文字的 renderer id
-def get_prompt_content(self, context: PluginContext) -> str | None
-def presentation_contribution(self, context: PluginContext) -> str | None
+def get_prompt_content(self, context: PluginContext) -> str | None: ...
+def presentation_contribution(self, context: PluginContext) -> str | None: ...
 ```
 
 - `get_prompt_content(context) -> str | None`：返回要插入的文字块；返回 `None` 代表不提供内容。

@@ -51,8 +51,9 @@ terrarium:
       base_config: "@kt-biome/creatures/general"
       system_prompt: |
         You critique drafts. When you receive a message on `review`,
-        reply with one or two concrete improvement suggestions on
-        `feedback` using send_channel. If the draft is good, say so.
+        send one or two concrete improvement suggestions on `feedback`
+        using send_channel. If the draft is good, say so in your answer
+        and send nothing.
       channels:
         listen:    [review]
         can_send:  [feedback]
@@ -118,24 +119,26 @@ terrarium:
       base_config: "@kt-biome/creatures/general"
       system_prompt: |
         You are a strict reviewer. The writer's draft will arrive as a
-        creature_output event. If the draft is good, send "APPROVED:
-        <draft>" on `feedback`. If not, send specific revision requests
-        on `feedback`.
+        creature_output event. If the draft is good, send it on
+        `approved`. If not, send specific revision requests on
+        `feedback`.
       channels:
         listen: []                # writer 的输出通过 wiring 收到
-        can_send: [feedback]      # reviewer 的决定是条件式的，继续使用 channel
+        can_send: [feedback, approved]  # reviewer 的决定是条件式的，继续使用 channel
   channels:
     tasks:    "送给作者的待办工作"
     feedback: "送回作者的审阅意见"
+    approved: "完成的文案"
 ```
 
 这次改动中最关键的点：
 
 - writer 的 `output_wiring: [reviewer]` 取代了原先由 writer 主动向 `review` channel 发送消息的做法。
 - `review` channel 这一整条边被删除，因为这段交接由框架自动完成。
-- reviewer 仍然通过 `feedback` 这个 channel 回给 writer，因为“通过还是修改”本身就是条件分支，输出路由不会自动分支。
+- reviewer 仍然使用 channel，因为“通过还是修改”本身就是条件分支，输出路由不会自动分支。
+- 没有人监听 `approved`，来回就在这里结束。如果把通过的结论发到 `feedback`，writer 会再被唤醒，它的下一轮又会送到 reviewer，永远停不下来。
 
-再运行一次，这个来回会稳定得多：即使 writer 忘记调用 `send_channel`，输出路由也会在每轮结束时自动触发。
+再运行一次，并在 `#tasks` 再给一次任务：writer 不必记得调用 `send_channel`，草稿也会到达 reviewer，完成的文字会出现在 `#approved` 标签页。
 
 ## 第 6 步：如果需要交互入口，再加 root（可选）
 
@@ -148,7 +151,7 @@ terrarium:
     base_config: "@kt-biome/creatures/general"
     system_prompt_file: prompts/root.md   # 这个团队专用的委派 prompt
   creatures:
-    - ...
+    # 第 5 步的 writer 与 reviewer
 ```
 
 在生态瓶 yaml 旁边新建一份 `prompts/root.md`。这里主要写委派风格和团队口吻即可；框架会自动补上一段团队拓扑说明，把有哪些生物、有哪些 channels 写进去，同时还会强制注入[组工具](../concepts/glossary.md#group-tools--组工具)（`group_add_node`、`group_status`、`group_channel`、`group_wire` 等），让 root 可以从图内管理团队。

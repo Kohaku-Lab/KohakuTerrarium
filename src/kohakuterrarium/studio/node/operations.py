@@ -27,6 +27,8 @@ from kohakuterrarium.studio.node.sessions import (
     handles,
     members,
     moving,
+    parting,
+    pearls,
     reading,
     recipe,
     start,
@@ -54,6 +56,8 @@ _MODULES: tuple[ModuleType, ...] = (
     handles,
     members,
     moving,
+    parting,
+    pearls,
     reading,
     start,
     recipe,
@@ -64,14 +68,18 @@ _MODULES: tuple[ModuleType, ...] = (
     resume,
 )
 
-# By the module that defines them, its operations and its streams.
+# By the module that defines them, its operations and its streams. A module that
+# another one imports stands before it.
 LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "kohakuterrarium.studio.manage.point.pages": ((), ("manage.page",)),
     "kohakuterrarium.studio.gems.ops": (
         (
             "gems.add_link",
             "gems.change",
             "gems.change_place",
             "gems.chat",
+            "gems.chat_symbol_picture",
+            "gems.chat_symbols",
             "gems.check_link",
             "gems.create",
             "gems.diary",
@@ -141,6 +149,7 @@ LATER: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "kohakuterrarium.studio.node.sessions.searching": (
         (
             "sessions.build_search_index",
+            "sessions.prepare_search",
             "sessions.search_history",
             "sessions.search_status",
         ),

@@ -162,7 +162,7 @@ plugins:
 - `module`：相对于 Agent 目录的路径。
 - `class`：要实例化的插件类。（`class` 与 `class_name` 都支持。）
 
-如果插件有选项，可以通过 `options:`（一个 dict）传入，并在 `__init__(self, options=...)` 中接收。上面的示例不需要任何选项，因此省略了这一块。
+`options:` 的每一项都会成为 `__init__` 的关键字参数：`options: {limit: 5}` 会调用 `__init__(self, limit=5)`。上面的示例不需要任何选项，因此省略了这一块。
 
 ## 第 5 步：运行并确认
 

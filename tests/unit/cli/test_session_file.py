@@ -8,6 +8,8 @@ from kohakuterrarium.cli import session_file
 from kohakuterrarium.cli.session_file import resolve_session, session_dir
 from kohakuterrarium.session.store import SessionStore
 
+from tests.helpers.old_sessions import OLD_FORMAT
+
 
 @pytest.fixture
 def saved(monkeypatch, tmp_path):
@@ -16,6 +18,7 @@ def saved(monkeypatch, tmp_path):
     paths = [tmp_path / n for n in ("cat_one.kohakutr", "cat_two.kohakutr", "dog.kt")]
     store = SessionStore(paths[0])
     store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
+    store.meta["format_version"] = OLD_FORMAT
     store.close()
     for age, path in enumerate(paths):
         path.touch()
@@ -52,8 +55,8 @@ def test_several_matches_are_asked_about(saved, monkeypatch, capsys):
     _answers(monkeypatch, "2", "7")
     assert resolve_session("cat") == saved[0], "the newest is listed first"
     said = capsys.readouterr().out
-    assert "Multiple matches for 'cat'" in said
-    assert "2. cat_one.kohakutr  (agent: tabby)" in said
+    assert "Several sessions fit 'cat'" in said
+    assert "2. cat_one  1970-01-01" in said and "tabby" in said
     assert resolve_session("cat") is None
 
 
@@ -64,8 +67,53 @@ def test_without_a_name_the_recent_ones_are_listed(saved, monkeypatch, capsys):
     assert resolve_session(None) == saved[1]
     assert resolve_session(None) is None
     said = capsys.readouterr().out
-    assert said.index("1. dog.kt") < said.index("3. cat_one.kohakutr  (agent: tabby)")
+    assert said.index("1. dog") < said.index("3. cat_one")
     assert saved[0].stat().st_mtime == before
+
+
+def test_a_title_finds_its_session_and_two_of_the_same_are_asked_about(
+    saved, tmp_path, monkeypatch, capsys
+):
+    titled = {"a": "Fix the login", "b": "Shopping", "c": "shopping", "d": "Shopping 2"}
+    files = {}
+    for age, (stem, title) in enumerate(titled.items()):
+        files[stem] = tmp_path / f"graph_{stem}.kohakutr"
+        store = SessionStore(files[stem])
+        store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
+        store.meta["name"] = title
+        store.close()
+        os.utime(files[stem], (200 + age, 200 + age))
+    # A folder of the same name is not a session.
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "Fix the login").mkdir()
+    assert resolve_session("Fix the login") == files["a"]
+    assert resolve_session("login") == files["a"]
+    _answers(monkeypatch, "2", "", "x")
+    assert resolve_session("Shopping") == files["b"]
+    said = capsys.readouterr().out
+    assert "1. shopping  graph_c" in said and "2. Shopping  graph_b" in said
+    assert "Shopping 2" not in said
+    assert resolve_session("shopping") is None and resolve_session("shop") is None
+
+
+def test_a_session_without_a_title_is_found_by_what_the_lists_show(
+    saved, tmp_path, monkeypatch, capsys
+):
+    said = {"a": ["Hello", "Write a shopping list"], "b": ["Book a train"]}
+    files = {}
+    for stem, asked in said.items():
+        files[stem] = tmp_path / f"graph_{stem}.kohakutr"
+        store = SessionStore(files[stem])
+        store.init_meta("s", "agent", "@pkg/creatures/tabby", str(tmp_path), ["cat"])
+        talk = [{"role": "user", "content": text} for text in asked]
+        store.save_conversation("cat", talk)
+        store.close()
+    assert resolve_session("Write a shopping list") == files["a"]
+    assert resolve_session("train") == files["b"]
+    assert resolve_session("Write a shop…") == files["a"]
+    _answers(monkeypatch, "")
+    resolve_session(None)
+    assert "Write a shopping list  graph_a" in capsys.readouterr().out
 
 
 def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
@@ -76,3 +124,18 @@ def test_no_folder_and_no_answer_mean_no_session(saved, monkeypatch, tmp_path):
     assert resolve_session(None) is None and resolve_session("cat") is None
     monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "none"))
     assert resolve_session("cat") is None
+
+
+def test_a_converted_session_is_its_new_file_only(saved, tmp_path, monkeypatch, capsys):
+    new = tmp_path / "cat_one.kohakutr-v4"
+    fork = tmp_path / "cat_one-fork.kohakutr-v4"
+    for age, path in ((8, fork), (9, new)):
+        SessionStore(path).close()
+        os.utime(path, (100 + age, 100 + age))
+    assert resolve_session(None, last=True) == new
+    assert resolve_session(str(saved[0])) == new, "the old path still finds it"
+    assert resolve_session("cat_one.kohakutr") == new, "its own name, not the fork"
+    assert resolve_session("fork") == fork
+    _answers(monkeypatch, "2")
+    assert resolve_session(None) == fork
+    assert "2. cat_one-fork" in capsys.readouterr().out

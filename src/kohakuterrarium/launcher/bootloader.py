@@ -239,7 +239,8 @@ def main(argv: list[str] | None = None) -> int:
     os.environ["PYTHONNOUSERSITE"] = "1"
     os.environ["KT_LAUNCHER_EXEC"] = "1"
     py = str(sys.executable)
-    log.info("launcher: exec %s -m kohakuterrarium.cli %s", py, forward)
+    # Only the command: what follows it may be a token or a key.
+    log.info("launcher: exec %s -m kohakuterrarium.cli %s", py, *forward[:1] or [""])
     # PYTHONPATH alone does not process the active release's .pth files.
     bootstrap = (
         "import runpy, sys; "

@@ -2,9 +2,10 @@
 connection or a change of members only what is new is drawn.
 
 What was said (by the user, by others, by the creature) is compared in its order; tool
-calls and notices are known by their id or text.
+calls are known by their id, notices by their text and how often it came.
 """
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -16,7 +17,7 @@ Call = tuple[str, tuple]
 ENDS = 24
 STARTS = {"tool_start": "tool", "subagent_start": "subagent"}
 ENDED = {"tool_end": "tool", "subagent_end": "subagent"}
-NOTICES = {"notice", "error", "image", "media", "compact_end", "line"}
+NOTICES = {"notice", "error", "image", "media", "compact_end", "line", "open_question"}
 
 
 @dataclass
@@ -42,7 +43,8 @@ class Recorded:
         self.calls: list[Call] = []
 
     def render(self, method: str, *args: Any) -> None:
-        self.calls.append((method, args))
+        if method != "older":
+            self.calls.append((method, args))
 
 
 class Drawn:
@@ -50,7 +52,7 @@ class Drawn:
         self.said: list[Said] = []
         # turns of the history that are not shown above it
         self.older = 0
-        self._others: set[tuple] = set()
+        self._others: Counter[tuple] = Counter()
 
     def note(self, method: str, args: tuple, place: int = 0) -> None:
         """A view draws ``method(*args)``."""
@@ -66,7 +68,13 @@ class Drawn:
                 self.said.append(Said(kind, [text]))
             self.said[-1].calls.append(place)
         elif (other := _other(method, args)) is not None:
-            self._others.add(other)
+            self._others[other] += 1
+
+    def precede(self, other: "Drawn", older: int) -> None:
+        """``other`` was drawn above it, with ``older`` turns not shown before that."""
+        self.said = other.said + self.said
+        self._others += other._others
+        self.older = older
 
     def missing(self, calls: list[Call], running: bool = False) -> list[Call] | None:
         """What of a whole recorded history is not drawn yet; None when the transcript
@@ -91,7 +99,19 @@ class Drawn:
         behind = running and matched == len(history.said)
         if at < len(self.said) and not behind:
             return None
-        return [call for call in rest if _other(*call) not in self._others]
+        earlier = calls[: len(calls) - len(rest)]
+        return self._not_drawn(rest, Counter(_other(*call) for call in earlier))
+
+    def _not_drawn(self, calls: list[Call], came: Counter) -> list[Call]:
+        """Those of ``calls`` that are not shown; ``came`` counts what stands before them."""
+        left = []
+        for call in calls:
+            other = _other(*call)
+            came[other] += 1
+            again = call[0] in NOTICES and came[other] > self._others[other]
+            if again or other not in self._others:
+                left.append(call)
+        return left
 
     def beyond(self, restated: str) -> str:
         """What of the reply being written, sent again from its beginning, is not drawn."""

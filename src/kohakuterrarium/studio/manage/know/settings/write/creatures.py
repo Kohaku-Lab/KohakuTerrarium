@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.packages.install import note_on_change
 from kohakuterrarium.packages.resolve import resolve_any_path
 from kohakuterrarium.studio.catalog.packages.scan import invalidate_scan_caches
 from kohakuterrarium.studio.editors.yaml.creature import (
@@ -40,7 +41,7 @@ _GEM_TAKES = {
     "model": "the model it uses, as provider/name; empty: the default model",
     "looks_after": "the full paths of the folders it looks after, all of them",
     "creature": "the creature it is made of",
-    "color": "the color it is drawn in",
+    "look": "the id of its picture",
     "settings": "an object of its settings: rhythm (day, patrol, steady), slots (times "
     "such as 09:00), quiet_from, quiet_to and more; settings/gems/NAME of kt_look "
     "shows all",
@@ -162,6 +163,7 @@ def _write_creature(here: Any, given: dict[str, Any]) -> list[Changed]:
             "in a folder of the user is theirs to change."
         )
     config, changes = load_creature_file(file), []
+    packaged = note_on_change(file)
     for path, value in patch.items():
         was = _at(config, list(path))
         if was == value:
@@ -171,7 +173,9 @@ def _write_creature(here: Any, given: dict[str, Any]) -> list[Changed]:
         for step in reversed(path):
             inside = {step: inside}
         back = None if shown else {"creature": name, "config": inside}
-        note = "What was there held a key and is not told here." if shown else ""
+        notes = ["What was there held a key and is not told here."] if shown else []
+        notes += [packaged] if packaged else []
+        note = " ".join(notes)
         changes.append(
             Changed(f"{name} {told}", _told(told, was), _told(told, value), back, note)
         )
@@ -197,15 +201,14 @@ def _plain(value: Any) -> Any:
 CREATURES = Writer(
     lambda here: _CREATURE_TAKES,
     _write_creature,
-    "New sessions start it so; one that runs keeps what it started with. A creature of "
-    "an installed package gets the file of the package back with its next update.",
+    "New sessions start it so; one that runs keeps what it started with.",
 )
 
 
 def _gem(here: Any, name: str) -> tuple[Any, Gem]:
     host = letters.house(here.service.engine, "gems")
     if host is None:
-        raise NotFoundError("No Gem is set up")
+        raise NotFoundError("No Gems is set up")
     return host, host.get(name).gem
 
 
@@ -214,7 +217,7 @@ def gem_lines(here: Any, name: str) -> list[str]:
     _, gem = _gem(here, name)
     about = [key for key in _GEM_TAKES if key not in ("gem", "settings")]
     return [
-        f"The Gem {gem.name}",
+        f"{gem.name} (Gems)",
         *(f"- {key}: {said(getattr(gem, key))}" for key in about),
         *(f"- settings.{key}: {said(v)}" for key, v in gem.settings.to_dict().items()),
     ]
@@ -263,7 +266,9 @@ def _of_gem(gem: Gem) -> dict[str, Any]:
 
 
 GEMS = Writer(
-    lambda here: _GEM_TAKES, _write_gem, "It holds from the next time it wakes."
+    lambda here: _GEM_TAKES,
+    _write_gem,
+    "New times and quiet hours hold at once, the rest from the next time it wakes.",
 )
 
 __all__ = ["CREATURES", "GEMS", "creature_lines", "gem_lines"]

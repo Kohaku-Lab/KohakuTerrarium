@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.builtins.ktui.format import size_text
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.core.pointing import POINTING_MIME
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.message import FilePart, ImagePart, TextPart
@@ -167,6 +168,8 @@ class ComposerHelper:
         self._showing: str | None = None
         # the draft put aside while a sent message is edited (conversation, text)
         self._stash: tuple[str, str] | None = None
+        # a message KT put in the box: what is typed first behind it takes its place
+        self._suggested = ""
         # a submit clears the box: that report belongs to the conversation it was sent in
         self._sent = False
 
@@ -182,12 +185,11 @@ class ComposerHelper:
             return
         if self.shell.messages.editing is not None:
             self.shell.messages.editing = None
-            self.shell.app.notify("edit cancelled", "info")
+            self.shell.app.notify(say("edit cancelled"), "info")
             self.end_edit(show=False)
         if self._showing is not None and self.shell.composer is not None:
-            self.shell.composer.update(
-                value=self.drafts.get(key, ""), placeholder=self.shell.placeholder()
-            )
+            self.shell.composer.update(value=self.drafts.get(key, ""))
+            self._suggested = ""
         self._showing = key
 
     def set_text(self, text: str) -> None:
@@ -195,6 +197,22 @@ class ComposerHelper:
         if self.shell.composer is not None:
             self.shell.composer.update(value=text)
         self.drafts[self._conversation()] = text
+        self._suggested = ""
+
+    def suggest(self, text: str) -> None:
+        """Puts a message in the composer that enter sends and typing replaces."""
+        self.set_text(text)
+        self._suggested = text
+
+    def _without_suggestion(self, text: str) -> str:
+        """``text`` as it was reported; only what was typed when that stands behind the
+        suggestion. Any other change makes the suggestion the user's own text."""
+        typed = text.removeprefix(self._suggested)
+        if not self._suggested or not typed or typed == text:
+            self._suggested = ""
+            return text
+        self.shell.composer.update(value=typed)
+        return typed
 
     def replace(self, text: str) -> None:
         """Puts ``text`` in the composer; ↑ brings back what was there."""
@@ -236,9 +254,13 @@ class ComposerHelper:
             self.files.clear()
             self.show()
 
-    def submitted(self) -> None:
+    def submitted(self, text: str) -> str:
+        """The box was sent and is empty; the text without a suggestion typed over."""
+        typed = text.removeprefix(self._suggested) or text
         self.drafts[self._showing or self._conversation()] = ""
+        self._suggested = ""
         self._sent = True
+        return typed
 
     def root(self) -> Path:
         return working_dir(self.shell.focused.agent)
@@ -259,6 +281,9 @@ class ComposerHelper:
         elif "draft" in value:
             text = str(value["draft"] or "")
             before = self.drafts.get(self._showing or self._conversation(), "")
+            typed = self._without_suggestion(text)
+            if typed != text:
+                before, text = "", typed
             if self._sent and not text:
                 # the box cleared by a send: already recorded where it was sent
                 self._sent = False
@@ -282,14 +307,18 @@ class ComposerHelper:
             for entry in shell.entries.values():
                 name = entry.creature.name
                 if name.lower().startswith(query.lower()):
-                    items.append({"label": name, "value": name, "detail": "creature"})
+                    items.append(
+                        {"label": name, "value": name, "detail": say("creature")}
+                    )
         items += path_suggestions(self.root(), query)
         shell.composer.update(suggestions=items)
 
     async def _edit(self, text: str) -> None:
         edited = await asyncio.to_thread(self.shell.app.edit_text, text)
         if edited is None:
-            self.shell.app.notify("the editor did not save (set $EDITOR)", "warning")
+            self.shell.app.notify(
+                say("the editor did not save (set $EDITOR)"), "warning"
+            )
             return
         self.set_text(edited.rstrip("\n"))
         self.shell.composer.focus()
@@ -298,13 +327,13 @@ class ComposerHelper:
         """``/attach <path>``: a file for the next message."""
         raw = raw.strip().strip('"')
         if not raw:
-            self.shell.app.notify("usage: /attach <path>", "info")
+            self.shell.app.notify(say("usage: /attach <path>"), "info")
             return
         path = Path(raw).expanduser()
         if not path.is_absolute():
             path = self.root() / path
         if not path.is_file():
-            self.shell.app.notify(f"no file {raw}", "error")
+            self.shell.app.notify(say("no file {raw}", raw=raw), "error")
             return
         self.add(path)
 
@@ -316,12 +345,14 @@ class ComposerHelper:
     def paste_image(self) -> None:
         """alt+v: the clipboard's image, saved to a temporary file, as an attachment."""
         if ImageGrab is None:
-            self.shell.app.notify("pasting images needs Pillow", "warning")
+            self.shell.app.notify(say("pasting images needs Pillow"), "warning")
             return
         try:
             image = ImageGrab.grabclipboard()
         except Exception as exc:
-            self.shell.app.notify(f"no image on the clipboard ({exc})", "warning")
+            self.shell.app.notify(
+                say("no image on the clipboard ({why})", why=exc), "warning"
+            )
             return
         if isinstance(image, list):  # files copied in a file manager
             for name in image:
@@ -329,7 +360,7 @@ class ComposerHelper:
                     self.add(Path(name))
             return
         if image is None:
-            self.shell.app.notify("no image on the clipboard", "info")
+            self.shell.app.notify(say("no image on the clipboard"), "info")
             return
         fd, name = tempfile.mkstemp(suffix=".png", prefix="ktui-paste-")
         os.close(fd)

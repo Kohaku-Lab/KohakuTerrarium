@@ -87,7 +87,7 @@ def last_known(
         match held.get(one["creature_id"]):
             case "pause":
                 one["paused"] = True
-            case "stop" | "kill" as action:
+            case "stop" | "kill" | "stop_session" | "end_session" as action:
                 one |= {"status": "stopped", "killed": action == "kill"}
     return {**part, "machine": node}
 

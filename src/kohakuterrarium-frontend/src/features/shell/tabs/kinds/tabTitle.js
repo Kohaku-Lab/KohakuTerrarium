@@ -28,6 +28,8 @@ export function tabTitle(tab, t) {
       return t("lab.library.title")
     case "settings":
       return t("shell.quick.settings")
+    case "admin":
+      return t("admin.portal.title")
     case "stats":
       return t("shell.stats.title")
     case "symbiont":
@@ -35,7 +37,7 @@ export function tabTitle(tab, t) {
     case "code-editor":
       return tab.slug ?? "editor"
     case "gem":
-      return tab.name || "Gem"
+      return tab.name || "Gems"
     case "graph":
       return tab.config_name
         ? `${tab.config_name} · ${t("graph.tab.suffix")}`

@@ -1,5 +1,6 @@
 """The goals (drives) on the Work page: one with its progress, and what can be done with it."""
 
+import re
 from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import KV, Markdown, Node, Picker, Prompt, Text
@@ -13,6 +14,7 @@ from kohakuterrarium.builtins.cli_rich.dialogs.drive.format import (
 from kohakuterrarium.builtins.ktui.format import one_line
 from kohakuterrarium.builtins.ktui.pages.work.detail import Detail, when
 from kohakuterrarium.builtins.ktui.remote_drives import drive_service
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.drive.goal import build_goal_spec
 from kohakuterrarium.terrarium.drive.models import ActorRef, DriveStatus
 from kohakuterrarium.terrarium.drive.requests import CreateDriveRequest, DrivePatch
@@ -54,10 +56,12 @@ class Goals:
         """Asks for the objective of a goal for a creature."""
         shell = self.shell
         if not self.available:
-            shell.app.notify("this session has no drive runtime", "warning")
+            shell.app.notify(say("this session has no drive runtime"), "warning")
             return
         entry = shell.entries[cid]
-        objective = await self._objective(f"New goal for {entry.view.name}")
+        objective = await self._objective(
+            say("New goal for {name}", name=entry.view.name)
+        )
         if not objective:
             return
         remote = getattr(shell.engine, "remote_drives", None)
@@ -79,13 +83,15 @@ class Goals:
             await self.service.create_drive(
                 request, graph_id=graph_id, actor=actor, operator=True
             )
-        shell.app.notify(f"new goal: {one_line(objective, 60)}", "success")
+        shell.app.notify(
+            say("new goal: {objective}", objective=one_line(objective, 60)), "success"
+        )
 
     async def _objective(self, title: str, value: str = "") -> str:
         field = {
             "name": "objective",
-            "label": "Objective",
-            "hint": "what should be achieved",
+            "label": say("Objective"),
+            "hint": say("what should be achieved"),
             "value": value,
         }
         values = await self.shell.forms.ask(title, [field])
@@ -97,16 +103,18 @@ class Goals:
         if view is None:
             return
         row = project_view(view)
-        items = [{"label": a["label"], "value": a["id"]} for a in enabled_actions(row)]
+        items = [
+            {"label": say(a["label"]), "value": a["id"]} for a in enabled_actions(row)
+        ]
         if row["status"] not in TERMINAL_STATUSES:
-            items.append({"label": "edit the objective", "value": "edit"})
-            items.append({"label": "assign to…", "value": "assign"})
+            items.append({"label": say("edit the objective"), "value": "edit"})
+            items.append({"label": say("assign to…"), "value": "assign"})
             if row.get("assignee_creature_id"):
-                items.append({"label": "unassign", "value": "unassign"})
+                items.append({"label": say("unassign"), "value": "unassign"})
         deliveries = await self.service.list_drive_deliveries(drive_id, **USER)
         items += [
             {
-                "label": f"replay the failed delivery · {d.reason}",
+                "label": say("replay the failed delivery · {why}", why=d.reason),
                 "detail": one_line(d.last_error or "", 60) or None,
                 "value": f"replay:{d.delivery_id}",
             }
@@ -114,7 +122,7 @@ class Goals:
             if d.state == "dead_letter"
         ]
         if not items:
-            self.shell.app.notify("nothing to do with this one any more", "info")
+            self.shell.app.notify(say("nothing to do with this one any more"), "info")
             return
         title = one_line(str(row["title"]), 60)
         picked = await self.shell.panel(Picker(items=items, title=title))
@@ -127,75 +135,80 @@ class Goals:
         try:
             view = await self.service.get_drive(drive_id, **USER)
             if view is None:
-                shell.app.notify("this goal no longer exists", "warning")
+                shell.app.notify(say("this goal no longer exists"), "warning")
                 return
             done = await self._act(view, action)
         except Exception as exc:
             logger.warning("goal action failed", action=action, error=str(exc))
-            shell.app.notify(f"goal: {one_line(str(exc), 90)}", "error")
+            shell.app.notify(say("goal: {why}", why=one_line(str(exc), 90)), "error")
             return
         if done:
-            shell.app.notify(f"goal {done}", "success")
+            shell.app.notify(done, "success")
 
     async def _act(self, view: Any, action: str) -> str:
-        """What was done; empty when the user gave it up."""
+        """What to say about it; empty when the user gave it up."""
         record, service = view.record, self.service
         known = {**USER, "expected_revision": record.revision}
         if action == "pause_resume":
             can = {a["id"] for a in enabled_actions(project_view(view))}
             action = next((a for a in RUN_ACTIONS if a in can), "")
             if not action:
-                raise ValueError("it can be neither paused nor resumed now")
+                raise ValueError(say("it can be neither paused nor resumed now"))
         match action:
             case "edit":
                 return await self._edit(record, known)
             case "progress":
                 note = await self.shell.panel(
-                    Prompt(question="Progress to record", placeholder="what happened")
+                    Prompt(
+                        question=say("Progress to record"),
+                        placeholder=say("what happened"),
+                    )
                 )
                 if not str(note or "").strip():
                     return ""
                 await service.report_drive_progress(
                     record.drive_id, summary=str(note).strip(), evidence=None, **USER
                 )
-                return "progress recorded"
+                return say("goal: progress recorded")
             case "assign":
                 entries = self.shell.entries
                 items = [
                     {"label": e.view.name, "value": cid} for cid, e in entries.items()
                 ]
-                cid = await self.shell.panel(Picker(items=items, title="Assign it to"))
+                cid = await self.shell.panel(
+                    Picker(items=items, title=say("Assign it to"))
+                )
                 if not cid:
                     return ""
                 creature = entries[str(cid)].creature
                 await service.assign_drive(
                     record.drive_id, str(cid), creature.graph_id, **known
                 )
-                return f"assigned to {entries[str(cid)].view.name}"
+                return say("goal: assigned to {name}", name=entries[str(cid)].view.name)
             case "unassign":
                 await service.unassign_drive(record.drive_id, **known)
-                return "unassigned"
+                return say("goal: unassigned")
             case "wake":
                 await service.wake_drive(record.drive_id, **known)
-                return "woken"
+                return say("goal: woken")
             case _ if action.startswith("replay:"):
                 graph_id = record.scope_id or self.shell.focused.creature.graph_id
                 await service.replay_drive_delivery(
                     action.removeprefix("replay:"), graph_id=graph_id, **USER
                 )
-                return "delivery sent again"
+                return say("goal: delivery sent again")
         await service.transition_drive(record.drive_id, TARGETS[action], **known)
-        return TARGETS[action].value
+        return say("goal: {status}", status=say(TARGETS[action].value))
 
     async def _edit(self, record: Any, known: dict) -> str:
         spec = dict(record.spec or {})
         before = str(spec.get("objective") or record.title)
-        objective = await self._objective("Edit the goal", before)
+        objective = await self._objective(say("Edit the goal"), before)
         if not objective or objective == before:
             return ""
         patch = DrivePatch(title=objective[:120], spec={**spec, "objective": objective})
         await self.service.update_drive(record.drive_id, patch, **known)
-        return "changed"
+        return say("goal: changed")
 
 
 class GoalDetail(Detail):
@@ -218,12 +231,15 @@ class GoalDetail(Detail):
             self._read = self.shell.spawn(self._load())
 
     def facts(self) -> str:
-        wake = next_wake(self.row)
+        wake = _wake(next_wake(self.row))
         cid = str(self.row.get("assignee_creature_id") or "")
         entry = self.shell.entries.get(cid)
-        who = f"for {entry.view.name if entry else cid}" if cid else "for nobody yet"
-        parts = [str(self.row["status"]), who]
-        return " · ".join([*parts, f"next look {wake}"] if wake else parts)
+        name = entry.view.name if entry else cid
+        who = say("for {name}", name=name) if cid else say("for nobody yet")
+        parts = [say(str(self.row["status"])), who]
+        if wake:
+            parts.append(say("next look {wake}", wake=wake))
+        return " · ".join(parts)
 
     async def _load(self) -> None:
         drive_id, service = str(self.row["drive_id"]), self.goals.service
@@ -233,10 +249,10 @@ class GoalDetail(Detail):
             deliveries = await service.list_drive_deliveries(drive_id, **USER)
             audit = await service.list_drive_audit(drive_id, **USER)
         except Exception as exc:
-            self._draw([Text(f"goal not read: {exc}", tone="error")])
+            self._draw([Text(say("goal not read: {why}", why=exc), tone="error")])
             return
         if view is None:
-            self._draw([Text("this goal no longer exists", tone="muted")])
+            self._draw([Text(say("this goal no longer exists"), tone="muted")])
             return
         names = {cid: e.view.name for cid, e in self.shell.entries.items()}
         self._draw(_body(view, progress, deliveries, _history(audit, names)))
@@ -251,13 +267,19 @@ class GoalDetail(Detail):
             self._nodes = [self.doc.add(part) for part in parts]
 
 
+def _wake(text: str) -> str:
+    """``in 5m`` in the language of the user."""
+    found = re.fullmatch(r"in (\d+)([smhd])", text)
+    return say(f"in {{n}}{found[2]}", n=found[1]) if found else say(text)
+
+
 def _history(audit: list, names: dict[str, str]) -> list[str]:
     """Every change of the status: when, from what to what, and by whom."""
     changes = [a for a in audit if a.after_status not in (None, a.before_status)]
     return [
         f"{when(a.created_at)}  "
-        + (f"{a.before_status.value} → " if a.before_status else "")
-        + f"{a.after_status.value} · {actor_text(a.actor.format(), names)}"
+        + (f"{say(a.before_status.value)} → " if a.before_status else "")
+        + f"{say(a.after_status.value)} · {say(actor_text(a.actor.format(), names))}"
         for a in changes[-SHOWN:]
     ]
 
@@ -267,30 +289,30 @@ def _body(view: Any, progress: list, deliveries: list, history: list[str]) -> li
     spec = record.spec if isinstance(record.spec, dict) else {}
     parts: list[Any] = [Markdown(source=str(spec.get("objective") or record.title))]
     fields = [
-        {"label": label, "value": "\n".join(spec[key])}
+        {"label": say(label), "value": "\n".join(spec[key])}
         for label, key in (
-            ("done when", "success_criteria"),
+            (say("done when"), "success_criteria"),
             ("limits", "constraints"),
         )
         if spec.get(key)
     ]
     if record.status_reason:
-        fields.append({"label": "reason", "value": str(record.status_reason)})
+        fields.append({"label": say("reason"), "value": str(record.status_reason)})
     if fields:
         parts.append(KV(fields=fields))
     notes = [f"{when(p.created_at)}  {p.summary}" for p in progress[-SHOWN:]]
     sent = [
         f"{when(d.created_at)}  {d.state} · {d.reason}"
-        + (f" · attempt {d.attempt}" if d.attempt else "")
+        + (f" · {say('attempt {attempt}', attempt=d.attempt)}" if d.attempt else "")
         + (f" · {one_line(d.last_error, 60)}" if d.last_error else "")
         for d in deliveries[-SHOWN:]
     ]
     for title, lines in (
-        ("Progress", notes),
-        ("Status", history),
-        ("Deliveries", sent),
+        (say("Progress"), notes),
+        (say("Status"), history),
+        (say("Deliveries"), sent),
     ):
         if lines:
-            parts.append(Text(title, bold=True))
+            parts.append(Text(say(title), bold=True))
             parts.append(Text("\n".join(reversed(lines))))
     return parts

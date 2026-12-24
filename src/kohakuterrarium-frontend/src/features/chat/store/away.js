@@ -9,8 +9,6 @@
  * These actions are mixed into the chat store.
  */
 
-import { markRaw } from "vue"
-
 import { terrariumAPI } from "@/platform/api/api"
 
 // How often the server is asked for the messages a machine that is back has yet to get.
@@ -28,7 +26,7 @@ export const awayActions = {
     return this.awayMachine || this.awayByTab[tab] || ""
   },
 
-  /** Note which creatures of the session, as last read, are away; rest them, or ask what they got. */
+  /** Note which creatures of the session, as last read, are away or left; rest them, or ask what they got. */
   _noteAway(instance) {
     const away = {}
     const present = {}
@@ -38,19 +36,27 @@ export const awayActions = {
       else present[tab] = c.home_node || "_host"
     }
     const before = this.awayByTab
+    if (instance.creatures?.length) {
+      const known = [...this.tabsLeft, ...Object.keys({ ...before, ...this._machineByTab })]
+      this.tabsLeft = [...new Set(known)].filter((tab) => !away[tab] && !present[tab])
+    }
     this.awayByTab = away
     this._machineByTab = present
+    // A machine that comes back is not on a connection from before.
+    const there = Object.values(present)
+    if (this._machinesOnSocket)
+      this._machinesOnSocket = this._machinesOnSocket.filter((one) => there.includes(one))
     const left = Object.keys(away).filter((tab) => !before[tab])
     if (left.length) this._restTabs(left)
-    if (left.length || Object.keys(before).some((tab) => !away[tab])) void this._reviewWaiting()
-    this._reachEveryMachine()
+    const back = Object.keys(before).filter((tab) => !away[tab])
+    if (left.length || back.length) void this._reviewWaiting()
+    for (const tab of back) if (present[tab]) this._readAgain(tab)
   },
 
-  /** The machines a socket opened now reaches; `again` opens another in its place. */
-  _noteSocketOpen(again) {
+  /** Note the machines that a connection opened now reaches; null: all of them. */
+  _noteSocketOpen() {
     const machines = Object.values(this._machineByTab)
     this._machinesOnSocket = machines.length ? machines : null
-    this._openSocketAgain = markRaw(again)
   },
 
   /** Whether the creature of `tab` is there and the socket was opened without its machine. */
@@ -59,15 +65,12 @@ export const awayActions = {
     return !!(machine && this._machinesOnSocket && !this._machinesOnSocket.includes(machine))
   },
 
-  /** Open the socket anew when it lacks a machine; between turns, so that no answer is cut. */
-  _reachEveryMachine() {
-    const there = Object.values(this._machineByTab)
-    // One opened before the creatures were read is taken to reach them all.
-    const reached = this._machinesOnSocket
-    this._machinesOnSocket = reached ? reached.filter((one) => there.includes(one)) : there
-    if (this.wsStatus !== "open" || Object.values(this.processingByTab).some(Boolean)) return
-    if (Object.keys(this._machineByTab).some((tab) => this._isOffSocket(tab)))
-      this._openSocketAgain()
+  /** Read the history of a creature that is back; one that nobody looks at when it is opened. */
+  _readAgain(tab) {
+    const page = this.historyPageByTab[tab]
+    if (!page) return
+    this.historyPageByTab[tab] = { ...page, stale: true, loadFailed: false, loadError: "" }
+    if (this.visibleTabs.includes(tab)) void this.ensureVisibleHistory(tab)
   },
 
   _restTabs(tabs) {
@@ -95,6 +98,28 @@ export const awayActions = {
     this._checkJobTimer()
     for (const tab of tabs) this._publishWorkSnapshot(tab)
     void this._reviewWaiting()
+  },
+
+  /**
+   * After a gap in the connection: read the creatures that were at work again,
+   * but for the tabs in `read`. One that cannot be read is not shown as working.
+   */
+  async _readWorkAgain(read, generation) {
+    const jobs = Object.values(this.runningJobs).map((job) => job.tab)
+    const working = Object.keys(this.processingByTab).filter((tab) => this.processingByTab[tab])
+    const tabs = [...new Set([...working, ...jobs])].filter((tab) => tab && !read.has(tab))
+    await Promise.all(
+      tabs.map(async (tab) => {
+        if (await this._loadHistory(tab, generation)) return
+        if (generation !== this._instanceGeneration) return
+        for (const [id, job] of Object.entries(this.runningJobs)) {
+          if (job.tab === tab) delete this.runningJobs[id]
+        }
+        delete this.processingByTab[tab]
+        this._publishWorkSnapshot(tab, false)
+      }),
+    )
+    this._checkJobTimer()
   },
 
   /** Send `message` to the creature of `tab` without its chat connection. */

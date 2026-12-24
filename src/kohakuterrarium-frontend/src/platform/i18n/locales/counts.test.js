@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest"
 
 import { loadLocale, messages, sessionMessages } from "@/platform/i18n/locales"
 import english from "virtual:kt-texts/session/en"
+import deletionEnglish from "virtual:kt-texts/deletion/en"
 import gemsEnglish from "virtual:kt-texts/gems/en"
 import settingsEnglish from "virtual:kt-texts/settings/en"
 
@@ -27,7 +28,7 @@ let tables
 beforeAll(async () => {
   await loadLocale("de")
   tables = {
-    en: { ...messages.en, ...english, ...gemsEnglish, ...settingsEnglish },
+    en: { ...messages.en, ...english, ...deletionEnglish, ...gemsEnglish, ...settingsEnglish },
     de: { ...messages.de, ...sessionMessages.de },
   }
 })
@@ -41,9 +42,9 @@ describe.each(["en", "de"])("%s", (language) => {
   })
 })
 
-// Agents that run outside KT, and what a creature or a sub-agent is.
+// Agents that run outside KT, what a creature or a sub-agent is, and words a search understands.
 const REAL_AGENTS =
-  /^(?:guests\.|symbionts\.(?:invite|intro)$|add\.kind\.guest$|setup\.after\.agents\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
+  /^(?:guests\.|find\.words\.|symbionts\.(?:invite|intro)$|add\.kind\.guest$|setup\.after\.agents\.|studioApp\.(?:overview\.creatureHint|kind\.subagents\.what)$)/
 
 it("calls a creature a creature", () => {
   const agents = Object.entries(tables.en)

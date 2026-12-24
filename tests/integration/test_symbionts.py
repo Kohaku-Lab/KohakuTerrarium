@@ -11,20 +11,30 @@ import re
 import httpx
 import pytest
 import uvicorn
+from websockets.asyncio.client import connect
 
 from kohakuterrarium.api.app import create_app
 from kohakuterrarium.api.deps import set_service
 from kohakuterrarium.cli.commands import build_parser
 from kohakuterrarium.cli.link import link_cli
 from kohakuterrarium.core.events import create_user_input_event
+from kohakuterrarium.serving.at_login.server import ServerStart
+from kohakuterrarium.serving.running_server import RunningServer
+from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
 from kohakuterrarium.studio.manage.unattended import started_by
+from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.session_index import close_session_index
 
 from tests.helpers.gem_life import MONDAY, new_life
+from tests.helpers.login_starts import use_system
+from tests.helpers.old_sessions import start_in_old_format
 from tests.helpers.outside_agent import CLIENT, Machine
 from tests.helpers.waiting import wait_until
 
 pytestmark = pytest.mark.timeout(240)
+
+
+LAB_TOKEN = "lab-Zebra4711"
 
 
 class _Server:
@@ -38,8 +48,11 @@ class _Server:
         await self.life.begin()
         set_service(self.life.service)
         config = uvicorn.Config(
-            create_app(), host="127.0.0.1", port=self.port, log_level="error"
+            app := create_app(), host="127.0.0.1", port=self.port, log_level="error"
         )
+        # How ``kt serve`` was started, which only the server knows.
+        home, options = self.life.folder / "home", ["--port", "9000"]
+        app.state.at_login = RunningServer(home, options, LAB_TOKEN)
         self._server = uvicorn.Server(config)
         self._serving = asyncio.create_task(self._server.serve())
         await wait_until(lambda: self._server.started)
@@ -57,8 +70,11 @@ class _Server:
 class TestSymbionts:
     async def test_an_outside_agent_manages_kt(self, tmp_path, monkeypatch, capsys):
         monkeypatch.setenv("KT_SESSION_DIR", str(tmp_path / "sessions"))
+        # The restart brings the sessions back in a new format, in new files.
+        start_in_old_format(monkeypatch)
         life, _minds = new_life(tmp_path, monkeypatch, MONDAY)
         helper = str(tmp_path / "helper")
+        system = use_system(monkeypatch, "darwin")
         server = _Server(life)
         await server.start()
 
@@ -90,7 +106,7 @@ class TestSymbionts:
             [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
             said = await kt_link(*line.split(), "--name", "Ruby")
             assert said.startswith("You are Ruby and manage the whole KT.")
-            assert "Ruby  seen 0m ago" in await user("list")
+            assert "Ruby  manages the whole KT  seen 0 min ago" in await user("list")
             assert "No session is running." in await kt_link("who")
             (row,) = (await page("GET"))["symbionts"]
             assert row["here"] and not row["left"]
@@ -174,10 +190,91 @@ class TestSymbionts:
             assert list(prefs["values"]["kt.everywhere"]) == ["theme"]
             said = await kt_link("call", "kt_set", '{"setting": "keys", "values": {}}')
             assert "(/?open=settings/providers/keys)" in said
+
+            # KT itself starts at login from now on, as this server was started.
+            change = {"setting": "at-login", "values": {"start_at_login": "on"}}
+            said = await kt_link("call", "kt_set", json.dumps(change))
+            assert "start_at_login: off → on" in said
+            start = ServerStart(life.folder / "home")
+            assert system.names(start.PREFIX) == [start.name]
+            assert start.options() == ["--port", "9000"]
+            assert start.order()["env"]["KT_LAB_TOKEN"] == LAB_TOKEN
+            said += await kt_link("call", "kt_look", '{"at": "settings/at-login"}')
+            assert LAB_TOKEN not in said
+            async with httpx.AsyncClient(timeout=30) as http:
+                now = (await http.get(f"{server.url}/api/app/at-login")).json()
+            assert now["on"] and now["can_switch"]
             entries = (await page("GET", f"/{row['id']}/timeline"))["entries"]
             assert [e["text"] for e in entries if e.get("do") == "set"] == [
-                "theme: system → dark"
+                "start_at_login: off → on",
+                "theme: system → dark",
             ]
+
+            # Asked how to do that, it shows the way: with no page open by a link.
+            steps = [
+                "steps.1.control=key.edit:openrouter",
+                "steps.1.text=Press here",
+                "steps.2.control=key.field:openrouter",
+                "steps.2.text=Put the key in here",
+            ]
+            said = await kt_link("call", "kt_point", *steps)
+            [link] = re.findall(r"open=settings/providers&point=([\w-]+)", said)
+            at_page = ("call", "kt_look", "at=page")
+            assert "It has not been opened." in await kt_link(*at_page)
+            guide = ("call", "kt_look", "at=guide/models-and-keys")
+            assert "kt_point" not in await kt_link(*guide)
+            async with connect(server.url.replace("http", "ws") + "/ws/page") as tab:
+
+                async def says(**frame) -> None:
+                    await tab.send(json.dumps(frame))
+
+                async def hears() -> dict:
+                    return json.loads(await asyncio.wait_for(tab.recv(), 20))
+
+                await says(type="take", guide=link)
+                taken = await hears()
+                assert [step["done"] for step in taken["steps"]] == ["click", "filled"]
+                await says(type="here", place="history", layout="phone", visible=True)
+                await says(type="guide", guide=link, at=1, ended="")
+
+                reading = asyncio.create_task(kt_link(*guide))
+                words = {"provider.name": "名稱", "library.search": 'Find\n"it"'}
+                await says(
+                    type="answer", ask=(await hears())["ask"], controls=[], words=words
+                )
+                shown = await reading
+                assert "The user has KT open now" in shown
+                assert '- provider.name (filled) "名稱": ' in shown
+
+                # Then in the page that is open now, which says what is in view.
+                looking = asyncio.create_task(kt_link(*at_page))
+                asked = await hears()
+                assert asked["type"] == "look"
+                names = ["library.search", "no.such"]
+                await says(type="answer", ask=asked["ask"], controls=names, words=words)
+                said = await looking
+                assert "looks at KT on a phone" in said and "at history." in said
+                assert "library.search \"Find 'it'\"\n" in said
+                assert "is at step 2 of 2: Put the key in here" in said
+                assert "- way.open: (click): " in said
+                showing = asyncio.create_task(kt_link("call", "kt_point", *steps[2:]))
+                shown = await hears()
+                assert [step["text"] for step in shown["steps"]] == [
+                    "Put the key in here"
+                ]
+                await says(type="answer", ask=shown["ask"], shown=True)
+                assert "It is shown now" in await showing
+                await says(type="guide", guide=shown["guide"], at=0, ended="done")
+                await says(type="here", place="", layout="computer", visible=False)
+                looking = asyncio.create_task(kt_link(*at_page))
+                await says(type="answer", ask=(await hears())["ask"], controls=[])
+                said = await looking
+                assert "behind something else" in said
+                assert "The user went through all of it." in said
+            code, said = await agent.run(
+                "call", "kt_point", "steps.1.control=key.edit", "steps.1.text=x"
+            )
+            assert code == 1 and "Near it: key.edit:" in said
 
             # The user writes to it, and a creature by its name; it answers the user.
             waiting = asyncio.create_task(kt_link("wait"))
@@ -211,6 +308,16 @@ class TestSymbionts:
             said = await waiting
             assert said.count("->") == 1 and "still there?" in said
             assert "how is it going?" in await kt_link("read", "--last", "50")
+
+            # The user goes on with the session its list names: it still hears from it.
+            await resume_session(life.service, tmp_path / f"sessions/{here}.kohakutr")
+            [mine] = [c for c in life.engine.list_creatures() if c.name == "Mine"]
+            store = life.engine._session_stores[mine.graph_id]
+            assert store.path.endswith(f"{here}.kohakutr-v{FORMAT_VERSION}")
+            waiting = asyncio.create_task(kt_link("wait", "--only", here))
+            await _is_waiting(page)
+            await mine.agent.run("hello")
+            assert f"{here}/Mine -> you: has finished its turn" in await waiting
 
             # The user ends it: the key opens nothing, the record stays until deleted.
             stand_in = await agent.start(CLIENT, "wait")

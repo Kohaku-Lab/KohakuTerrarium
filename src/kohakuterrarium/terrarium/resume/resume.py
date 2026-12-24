@@ -6,8 +6,9 @@ Studio adds lifecycle bookkeeping and HTTP/CLI orchestration above this layer.
 import asyncio
 import os
 from copy import deepcopy
-from pathlib import Path
 from collections.abc import Collection, Mapping
+from functools import partial
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
@@ -16,8 +17,14 @@ import kohakuterrarium.terrarium.graph.snapshot as _topo_snap
 import kohakuterrarium.terrarium.resume.workspace as _workspace
 from kohakuterrarium.errors import SessionNotResumableError
 from kohakuterrarium.builtins.inputs.none import NoneInput
-from kohakuterrarium.builtins.outputs.none import NoneOutput
+from kohakuterrarium.builtins.outputs.none import NoneOutput, leave_terminal
 from kohakuterrarium.core.config.serde import pack_agent_config
+from kohakuterrarium.session.machines import (
+    HOST_NODE,
+    is_of_worker,
+    take_from_worker,
+)
+from kohakuterrarium.session.readonly.ends import saved_event_ends
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.images import (
     MissingImagesPolicy,
@@ -37,6 +44,7 @@ from kohakuterrarium.session.resume.async_flow import (
     inject_saved_state_async,
     resume_agent_async,
 )
+from kohakuterrarium.session.run_state import LIFECYCLE_KEY
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import open_owned_store
 from kohakuterrarium.session.store.workspace_move import (
@@ -44,11 +52,15 @@ from kohakuterrarium.session.store.workspace_move import (
     read_resume_workspace_meta,
     settle_stopped_path,
 )
+from kohakuterrarium.session.unanswered import cut_short, note_unanswered
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.creature.host import (
     Creature,
     _safe_creature_id,
+    check_io,
 )
+from kohakuterrarium.terrarium.creature.naming import record_key
+from kohakuterrarium.terrarium.creature.pearls import delete_hidden_pearls
 from kohakuterrarium.terrarium.graph.attendance import forget_attendance
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
 from kohakuterrarium.terrarium.resume.lost_manifest import rebuild_lost_manifest
@@ -62,6 +74,7 @@ from kohakuterrarium.terrarium.resume.workspace_move import (
     settle_saved_move,
 )
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import reporter
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
@@ -144,16 +157,24 @@ async def resume_new_engine(
     image_repair_confirmation: str | None = None,
     io: str = "none",
 ) -> "Terrarium":
-    """Preflight, construct, and adopt into a fresh engine."""
-    _check_io(io)
-    path = resolve_resume_path(_resolve_store_path(store))
-    prepare_resume_workspace(
+    """Preflight, construct, and adopt into a fresh engine.
+
+    The copy of a session that a worker ran belongs to this computer from then on.
+    """
+    check_io(io)
+    path = await asyncio.to_thread(resolve_resume_path, _resolve_store_path(store))
+    await asyncio.to_thread(
+        prepare_resume_workspace,
         path,
         pwd=pwd,
         workspace_overrides=workspace_overrides,
     )
     if isinstance(store, SessionStore):
         await asyncio.to_thread(store.close, update_status=False)
+    saved = await asyncio.to_thread(read_session_meta, path, keys=("on_node",))
+    from_worker = is_of_worker(saved)
+    ends = await asyncio.to_thread(saved_event_ends, path) if from_worker else None
+    cut = await asyncio.to_thread(cut_short, path, HOST_NODE)
     engine = engine_cls(
         pwd=pwd,
         drive_config=drive_config,
@@ -171,7 +192,11 @@ async def resume_new_engine(
         }
         if workspace_overrides is not None:
             resume_kwargs["workspace_overrides"] = workspace_overrides
-        await resume_into_engine(engine, path, **resume_kwargs)
+        graph_id = await resume_into_engine(engine, path, **resume_kwargs)
+        if from_worker:
+            store = engine._session_stores[graph_id]
+            await store.run(_take_over, store, ends)
+            await _note_unanswered(engine, store, cut)
         engine._runtime_prompt.attach()
     except BaseException:
         await engine.shutdown()
@@ -179,9 +204,23 @@ async def resume_new_engine(
     return engine
 
 
-def _check_io(io: str) -> None:
-    if io not in ("config", "none", "headless"):
-        raise ValueError(f"io= must be 'config', 'none', or 'headless' — got {io!r}")
+def _take_over(store: SessionStore, ends: Mapping[str, int] | None) -> None:
+    """Have the file say that the session goes on here, not how it ran on its worker."""
+    take_from_worker(store.meta, ends)
+    store.meta.pop(LIFECYCLE_KEY, None)
+
+
+async def _note_unanswered(
+    engine: "Terrarium", store: SessionStore, cut: Mapping[str, Any]
+) -> None:
+    """Note the questions left open, also for the terminal that shows the history next."""
+    noted = await store.run(note_unanswered, store, **cut) if cut else ()
+    for creature in engine.list_creatures():
+        name = record_key(creature)
+        if name in noted:
+            creature.agent._defer_resume_events(
+                partial(store.get_resumable_events, name)
+            )
 
 
 async def resume_into_engine(
@@ -204,7 +243,7 @@ async def resume_into_engine(
     ``graph_id`` is the ID to use unless another live graph has it. The saved
     folders of ``closed_members`` may not be used and need a replacement.
     """
-    _check_io(io)
+    check_io(io)
     if pwd is not None and workspace_overrides:
         raise ValueError("pwd and workspace_overrides are mutually exclusive")
     await asyncio.to_thread(sweep_session_dir, engine)
@@ -233,6 +272,7 @@ async def resume_into_engine(
         )
     raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is None and await rebuild_lost_manifest(path, meta):
+        path = await asyncio.to_thread(resolve_resume_path, path)
         meta = await asyncio.to_thread(read_session_meta, path)
         raw_manifest = meta.get(_manifest.MANIFEST_KEY)
     if raw_manifest is not None:
@@ -379,6 +419,8 @@ async def _resume_agent_into_engine(
         missing_images=missing_images,
         image_repair_confirmation=image_repair_confirmation,
     )
+    if io == "hosted":
+        leave_terminal(agent.output_router)
     created: list[str] = []
     graph: GraphTopology | None = None
     original_workspace = _legacy_workspace_snapshot(store)
@@ -455,6 +497,7 @@ async def _resume_agent_into_engine(
                 "Workspace resume checkpoint did not persist a valid graph manifest"
             )
         _finish_conversation_resume(store)
+        await delete_hidden_pearls([creature], store)
 
         logger.info(
             "Agent session resumed into engine",
@@ -494,6 +537,7 @@ async def _resume_terrarium_into_engine(
             store,
             missing_images,
             confirmation=image_repair_confirmation,
+            progress=reporter(),
         )
         graph = _reserve_graph(engine, graph_id)
         return await _resume_terrarium_body(
@@ -616,7 +660,11 @@ async def _resume_terrarium_body(
             )
         consumed.add(agent_name)
         await inject_saved_state_async(
-            creature.agent, store, agent_name, read.pop(agent_name, None)
+            creature.agent,
+            store,
+            agent_name,
+            read.pop(agent_name, None),
+            keep_model=llm is not None,
         )
         # ``inject_saved_state`` aligns ``agent.config.name``; mirror
         # the saved name onto the Creature wrapper too so chat-history
@@ -672,6 +720,8 @@ async def _resume_terrarium_body(
                     "Workspace resume checkpoint did not persist a valid graph manifest"
                 )
         _finish_conversation_resume(store)
+        members = [c for c in engine.list_creatures() if c.graph_id == sid]
+        await delete_hidden_pearls(members, store)
     except BaseException as exc:
         if workspace_publish_started and original_workspace is not None:
             _restore_legacy_workspace(store, original_workspace, exc)

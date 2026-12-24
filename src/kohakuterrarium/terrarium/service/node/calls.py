@@ -24,6 +24,7 @@ from kohakuterrarium.terrarium.service.node.registry import operation, stream_ha
 from kohakuterrarium.terrarium.service.node.remote import RemoteNodeStream, checked
 from kohakuterrarium.terrarium.service.node.stream import LocalNodeStream, NodeStream
 from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.utils.progress import report_progress
 
 logger = get_logger(__name__)
 
@@ -102,6 +103,17 @@ async def finish_job(service: NodeCallsProtocol, started: dict[str, Any]) -> Any
     async for state in follow_job(service, started):
         pass
     return job_result(state)
+
+
+async def hear_job(
+    service: NodeCallsProtocol, started: dict[str, Any]
+) -> dict[str, Any]:
+    """The finished state of a job; the phases it tells of are passed on until then."""
+    state = started
+    async for state in follow_job(service, started):
+        if state["progress"]:
+            report_progress(**state["progress"])
+    return state
 
 
 def _split_job_id(job_id: str) -> tuple[str, str]:
@@ -441,4 +453,5 @@ __all__ = [
     "RemoteNodeCallsMixin",
     "finish_job",
     "follow_job",
+    "hear_job",
 ]

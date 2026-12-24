@@ -6,7 +6,7 @@ highlight onto another row.
 """
 
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +14,7 @@ from kohakutui.ui import Picker, Prompt
 from rich.cells import cell_len
 
 from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.output.event import OutputEvent
 
 if TYPE_CHECKING:
@@ -33,7 +34,19 @@ DECLINING = (
     "skip",
 )
 TITLE_LIMIT = 70
-CHOOSE_HINT = "↑↓ choose · enter answers · esc keeps it waiting"
+# lets a prompt say what is typed in it, with a KohakuTUI that can
+REPORTS_DRAFT = (
+    {"report_draft": True} if "report_draft" in {f.name for f in fields(Prompt)} else {}
+)
+ALLOW = "Allow tool: {tool}?"
+ALLOW_SUB = "Allow tool: {tool}? (sub-agent {name})"
+# what the answers of a tool approval say, by the id of the option
+ANSWERS = {
+    "allow_once": "Allow once",
+    "allow_session": "Always allow {tool} in this session",
+    "deny": "Deny",
+    "never_ask": "Allow everything, never ask again",
+}
 
 
 @dataclass
@@ -44,6 +57,8 @@ class Pending:
     router: Any
     view: "CreatureView"
     created: float = field(default_factory=time.monotonic)
+    # what stands in its dialog and was not given as the answer; None: nothing typed
+    typed: str | None = None
 
     @property
     def id(self) -> str:
@@ -53,8 +68,19 @@ class Pending:
     def question(self) -> str:
         """The whole question, as many lines as it has."""
         payload = self.event.payload or {}
+        if self._is_approval:
+            by = payload.get("subagent") or ""
+            return say(ALLOW_SUB if by else ALLOW, tool=payload["tool"], name=by)
         text = payload.get("prompt") or payload.get("title") or ""
         return str(text).strip() or self.event.type
+
+    @property
+    def _is_approval(self) -> bool:
+        payload = self.event.payload or {}
+        offered = payload.get("options") or []
+        return bool(payload.get("tool")) and any(
+            option.get("id") == "allow_once" for option in offered
+        )
 
     @property
     def title(self) -> str:
@@ -83,10 +109,12 @@ class Pending:
     def options(self) -> list[dict]:
         payload = self.event.payload or {}
         match self.event.type:
+            case "confirm" if self._is_approval:
+                return [self._approval_option(o) for o in payload["options"]]
             case "confirm":
                 return list(payload.get("options") or []) or [
-                    {"id": "confirm", "label": "Yes", "style": "primary"},
-                    {"id": "cancel", "label": "No", "style": "danger"},
+                    {"id": "confirm", "label": say("Yes"), "style": "primary"},
+                    {"id": "cancel", "label": say("No"), "style": "danger"},
                 ]
             case "card":
                 return [
@@ -96,6 +124,22 @@ class Pending:
                 return list(payload.get("options") or [])
             case _:
                 return []
+
+    def answer(self, action_id: str, values: dict) -> str:
+        """An answer to it in words, as its dialog shows them."""
+        if "text" in values:
+            return one_line(str(values["text"]), TITLE_LIMIT)
+        chosen = values.get("selected", action_id)
+        labels = {o.get("id"): str(o.get("label") or o["id"]) for o in self.options()}
+        picked = chosen if isinstance(chosen, list) else [chosen]
+        return ", ".join(labels.get(one, str(one)) for one in picked)
+
+    def _approval_option(self, option: dict) -> dict:
+        payload = self.event.payload or {}
+        said = ANSWERS.get(option.get("id"))
+        if option.get("id") == "allow_session" and payload.get("subagent"):
+            said = say("Always allow {tool} in this run")
+        return {**option, "label": say(said, tool=payload["tool"])} if said else option
 
     def deadline(self) -> str:
         """The time it waits until, such as ``14:02:31``; nothing without a limit."""
@@ -107,15 +151,18 @@ class Pending:
     def dialog(self, clipped: bool) -> Picker | Prompt:
         """The dialog that answers it; ``clipped``: its notice does not show all of it."""
         payload = self.event.payload or {}
-        source = f"{self.view.name} · " if self.view.name else ""
+        titled = self.title + (f"  ({self.view.name})" if self.view.name else "")
         match self.event.type:
             case "ask_text":
+                value = payload.get("default") if self.typed is None else self.typed
                 return Prompt(
                     dock="input",
-                    question=f"{self.title}\n{source}esc keeps it waiting",
+                    question=titled,
                     placeholder=payload.get("placeholder") or None,
                     multiline=bool(payload.get("multiline")) or None,
-                    value=payload.get("default") or None,
+                    value=value or None,
+                    esc=say("later"),
+                    **REPORTS_DRAFT,
                 )
             case "selection":
                 multi = bool(payload.get("multi"))
@@ -123,13 +170,15 @@ class Pending:
                     dock="input",
                     items=_choices(self.options(), payload.get("default"), multi),
                     multi=multi or None,
-                    title=f"{self.title}  ({source}esc keeps it waiting)",
+                    title=titled,
+                    esc=say("later"),
                 )
         return Picker(
             dock="input",
             items=_answers(self.options(), clipped),
-            title=self.title + (f"  ({self.view.name})" if self.view.name else ""),
-            placeholder=CHOOSE_HINT,
+            title=titled,
+            placeholder=" ",
+            esc=say("later"),
         )
 
 
@@ -164,10 +213,10 @@ def _answers(options: list[dict], clipped: bool) -> list[dict]:
         for value, option in zip(ids, options)
     ]
     rows.sort(key=lambda row: row["value"] != declining)
-    later = {"label": "…", "value": LATER, "detail": "Later"}
+    later = {"label": "…", "value": LATER, "detail": say("Later")}
     rows.insert(len(rows) if declining else 0, later)
     if clipped:
-        detail = "Show all of it in the conversation"
+        detail = say("Show all of it in the conversation")
         rows.append({"label": "↑", "value": SHOW_ALL, "detail": detail})
     return rows
 

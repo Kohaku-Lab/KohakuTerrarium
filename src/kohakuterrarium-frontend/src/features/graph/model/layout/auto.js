@@ -16,6 +16,7 @@ import {
 } from "@/features/graph/model/layout/place/dock"
 import { flowEndpoints, layeredPlacement } from "@/features/graph/model/layout/place/elk"
 import { networkPlacement } from "@/features/graph/model/layout/place/network"
+import { directionOf, withHeadroom } from "@/features/graph/model/layout/route/ports"
 import { stackedTree, treePlacement } from "@/features/graph/model/layout/place/tree"
 
 export const DEFAULT_ASPECT = 16 / 10
@@ -68,9 +69,10 @@ function routeList(projection, routes) {
  * memberIds}), the best plain candidates are also re-docked: the group
  * moved on that very layout, and laid out without it, each docked on every
  * side and in the best free slots; all variants compete on the same cost.
- * `side` edges are routed by the view after placement and take no part here.
+ * `side` edges are led after the placement and take no part here.
  * Resolves to
- * {boxes, routes, labels, chosen, metrics, tried: [{name, metrics}]}.
+ * {boxes, routes, labels, chosen, metrics, tried: [{name, metrics}], rivals},
+ * `rivals` being the best of each way a drawing can run, the chosen one included.
  */
 export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_ASPECT } = {}) {
   const projection = input.edges.some((e) => e.side)
@@ -80,16 +82,22 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
   const ctx = { aspect: aspect > 0 ? aspect : DEFAULT_ASPECT }
   const tried = []
   let best = null
+  const rivals = new Map()
+  // Between ports the lines of a drawing that runs down pass below the heads of the groups.
+  const roomFor = (p, name) =>
+    p.ports ? { ...p, groups: withHeadroom(p.groups, directionOf(name)) } : p
   const consider = (name, placed) => {
     // Every candidate is labelled the same way, so how cleanly it labels is part of its cost.
-    const { labels, hits } = labelDrawing(projection, placed)
+    const { labels, hits } = labelDrawing(roomFor(projection, name), placed)
     const metrics = measureLayout(placed.boxes, routeList(projection, placed.routes), {
       ...ctx,
       labelHits: hits,
     })
     tried.push({ name, metrics })
-    if (!best || metrics.cost < best.metrics.cost)
-      best = { ...placed, labels, chosen: name, metrics }
+    const entry = { ...placed, labels, chosen: name, metrics }
+    if (!best || metrics.cost < best.metrics.cost) best = entry
+    const way = name.split(/[~+]/)[0].replace(/-bk$/, "")
+    if (!rivals.has(way) || metrics.cost < rivals.get(way).metrics.cost) rivals.set(way, entry)
   }
   const attempt = async (name, run) => {
     try {
@@ -102,13 +110,16 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
   // A projection with a `dock` group is also laid out without it, the group then docked on each side.
   const docked = projection.dock?.memberIds?.length ? withoutDock(projection) : null
   const dockOnto = (name, base) => {
-    for (const side of DOCK_SIDES) consider(`${name}-${side}`, dockBlock(base, projection, side))
-    for (const slot of slotDocks(base, projection, ctx.aspect))
+    const whole = roomFor(projection, name)
+    for (const side of DOCK_SIDES) consider(`${name}-${side}`, dockBlock(base, whole, side))
+    for (const slot of slotDocks(base, whole, ctx.aspect))
       consider(`${name}-${slot.name}`, slot.placed)
   }
   const plain = []
   for (const candidate of candidates) {
-    const placed = await attempt(candidate.name, () => candidate.run(projection, ctx))
+    const placed = await attempt(candidate.name, () =>
+      candidate.run(roomFor(projection, candidate.name), ctx),
+    )
     if (!placed) continue
     consider(candidate.name, placed)
     plain.push({ candidate, placed, cost: tried[tried.length - 1].metrics.cost })
@@ -118,12 +129,14 @@ export async function layoutGraph(input, mode = "network", { aspect = DEFAULT_AS
     for (const { candidate, placed } of plain.sort((a, b) => a.cost - b.cost).slice(0, DOCK_ON)) {
       // Re-placing the group on this very layout can only move the group, never disturb the rest.
       dockOnto(`${candidate.name}~dock`, stripDock(placed, projection))
-      const base = await attempt(`${candidate.name}+dock`, () => candidate.run(docked, ctx))
+      const base = await attempt(`${candidate.name}+dock`, () =>
+        candidate.run(roomFor(docked, candidate.name), ctx),
+      )
       if (base) dockOnto(`${candidate.name}+dock`, base)
     }
   if (!best)
     throw new Error(
       tried.map((t) => `${t.name}: ${t.error}`).join("; ") || "no layout candidate succeeded",
     )
-  return { ...best, tried }
+  return { ...best, tried, rivals: [...rivals.values()] }
 }

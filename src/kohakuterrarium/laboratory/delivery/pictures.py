@@ -4,9 +4,10 @@ import base64
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import KTError
+from kohakuterrarium.errors import ArtifactDeletedError, KTError
 from kohakuterrarium.llm.media.preparation import shrink_image
 from kohakuterrarium.llm.media.reference import (
+    DELETED_PICTURE,
     file_reference_path,
     media_type,
     session_media_path,
@@ -50,6 +51,8 @@ def _carried(part: Any, session_path: str | None) -> Any:
         data, mime = shrink_image(path.read_bytes(), _PICTURE_BYTES)
         if len(data) > _LARGEST_BYTES:
             raise ValueError(f"{len(data)} bytes that cannot be made smaller")
+    except ArtifactDeletedError:
+        return {"type": "text", "text": DELETED_PICTURE}
     except (KTError, OSError, ValueError) as exc:
         logger.warning("picture not sent along", url=url, error=str(exc))
         name = url.rsplit("/", 1)[-1]

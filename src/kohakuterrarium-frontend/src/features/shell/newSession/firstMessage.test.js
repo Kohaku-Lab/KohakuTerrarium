@@ -21,12 +21,14 @@ function open(overrides = {}) {
     ...overrides,
   })
   const focus = vi.fn()
+  const select = vi.fn()
   const composer = {
     inputText: ref(""),
     attachments: ref([]),
     send: vi.fn(async () => {}),
-    composerEl: ref({ focus }),
+    composerEl: ref({ focus, textarea: { select } }),
     focus,
+    select,
   }
   scope.run(() => useFirstMessage({ chat, tabKey: ref("root"), composer }))
   return { chat, composer }
@@ -90,6 +92,7 @@ describe("the message a session starts with", () => {
     expect(composer.inputText.value).toBe("look around")
     expect(composer.send).not.toHaveBeenCalled()
     expect(composer.focus).toHaveBeenCalledTimes(1)
+    expect(composer.select).toHaveBeenCalledTimes(1)
   })
 
   it("opens no on-screen keyboard for a draft, and takes no cursor for a sent message", async () => {

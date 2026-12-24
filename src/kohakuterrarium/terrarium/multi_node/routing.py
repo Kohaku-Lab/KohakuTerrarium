@@ -35,6 +35,7 @@ from kohakuterrarium.terrarium.multi_node.asking import ask_each
 from kohakuterrarium.terrarium.multi_node.channels import cluster_members_for
 from kohakuterrarium.terrarium.multi_node.names import is_here, places
 from kohakuterrarium.terrarium.multi_node.record import (
+    HOST_NODE,
     is_being_resumed,
     record_of,
     resumed_on,
@@ -337,7 +338,11 @@ def may_return(service: "MultiNodeTerrariumService", graph_id: str) -> bool:
     Their machine is away, or it was started again and their session is not resumed.
     """
     record = record_of(service)
-    if record.joining or any(claim.resumes for claim in service._id_claims):
+    if (
+        record.gathering
+        or record.joining
+        or any(claim.resumes for claim in service._id_claims)
+    ):
         return True
     broken = {*record.links, *(one.link for one in record.unheard)}
     team = record.team_of(service, graph_id)
@@ -575,36 +580,60 @@ async def resolve_cluster_target(
 
 
 async def stream_subscribe(service: "MultiNodeTerrariumService", filter):
-    """Fan-out: start a subscription on every node, merge into one stream."""
+    """Fan-out: start a subscription on every node, merge into one stream.
+
+    A node that joins later is heard from then on, and the node process of this
+    computer after each of its starts. Without such a process the stream ends with
+    the last subscription.
+    """
     queue: asyncio.Queue = asyncio.Queue()
     active = 0
+    pumps: dict[str, tuple[Any, asyncio.Task]] = {}
 
     async def pump(svc):
         try:
             async for ev in svc.subscribe(filter):
                 await queue.put(ev)
+        except ValueError as exc:
+            # An older worker, which knows none of the events asked for.
+            logger.debug("a machine does not tell of these events", error=str(exc))
         except Exception:
             logger.exception("subscribe pump failed")
         finally:
             await queue.put(None)
 
-    tasks = []
-    for svc in service._remotes.values():
-        tasks.append(asyncio.create_task(pump(svc)))
+    def hear(node_id: str) -> None:
+        nonlocal active
+        svc = service._remotes.get(node_id)
+        heard, task = pumps.get(node_id, (None, None))
+        if svc is None or (heard is svc and not task.done()):
+            return
+        pumps[node_id] = (svc, asyncio.create_task(pump(svc)))
         active += 1
-    if active == 0:
-        return
+
+    def hear_own() -> None:
+        hear(HOST_NODE)
+
+    own = service.directory
+    for node_id in service._remotes:
+        hear(node_id)
+    service.on_remote.append(hear)
+    if own is not None:
+        own.on_start.append(hear_own)
 
     try:
-        while active > 0:
+        while active > 0 or own is not None:
             ev = await queue.get()
             if ev is None:
                 active -= 1
                 continue
             yield ev
     finally:
-        for t in tasks:
-            t.cancel()
+        service.on_remote.remove(hear)
+        if own is not None:
+            own.on_start.remove(hear_own)
+        for _svc, task in pumps.values():
+            task.cancel()
 
 
 async def runtime_graph_snapshot_fanout(

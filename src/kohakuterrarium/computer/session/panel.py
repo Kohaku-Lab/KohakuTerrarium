@@ -63,12 +63,17 @@ class Panel:
             await self._drop_viewer()
 
     async def _show(self) -> None:
-        fresh = True
+        fresh, was_offered = True, False
         while True:
             await self._tell()
+            offered = "returns_in" in self._told
             if self._session.running:
                 try:
                     viewer = await self._connected()
+                    if offered and not was_offered:
+                        # what the user left pressed would stay so for the creature
+                        await viewer.let_go()
+                    was_offered = offered
                     picture = await viewer.view(fresh=fresh)
                     if picture is not None:
                         await self._send({"type": "frame", "jpeg": picture})

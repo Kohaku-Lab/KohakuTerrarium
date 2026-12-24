@@ -27,6 +27,7 @@ Contract (`kohakuterrarium.modules.tool.base`):
 
 - subclass `BaseTool`
 - implement `tool_name`, `description`, and `_execute(args, **kwargs) -> ToolResult`
+- describe the arguments for the model in `parameters`, a JSON schema (or return it from `get_parameters_schema()`)
 - set `needs_context = True` if you want `context=ToolContext`
 - optionally override `execution_mode`
 - optionally provide `prompt_contribution()` for a short prompt hint
@@ -40,19 +41,21 @@ Minimal tool:
 
 ```python
 # tools/my_tool.py
-from kohakuterrarium.modules.tool.base import BaseTool, ToolContext, ToolResult
+from kohakuterrarium.modules.tool.base import (
+    BaseTool, ExecutionMode, ToolContext, ToolResult,
+)
 
 
 class MyTool(BaseTool):
+    tool_name = "my_tool"
+    description = "Do the thing."
+    execution_mode = ExecutionMode.DIRECT
     needs_context = True
-
-    @property
-    def tool_name(self) -> str:
-        return "my_tool"
-
-    @property
-    def description(self) -> str:
-        return "Do the thing."
+    parameters = {
+        "type": "object",
+        "properties": {"target": {"type": "string", "description": "What to do it to."}},
+        "required": ["target"],
+    }
 
     async def _execute(self, args: dict, *, context: ToolContext | None = None) -> ToolResult:
         target = args["target"]
@@ -73,7 +76,7 @@ tools:
 Tool execution modes (set via `BaseTool.execution_mode`):
 
 - **direct**: awaited within the turn, result becomes a `tool_complete` event.
-- **background**: submitted, returns a job id; result arrives later.
+- **background** (the default): submitted, returns a job id; result arrives later.
 - **stateful**: generator-like, yields intermediate results over multiple turns.
 
 Concurrency is a separate knob: set `is_concurrency_safe = False` on tools
@@ -215,15 +218,18 @@ remain the tool's responsibility.
 Testing:
 
 ```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
-env = (
-    TestAgentBuilder()
-    .with_llm_script(["[/my_tool]@@target=x\n[my_tool/]", "Done."])
-    .with_tool(MyTool())
-    .build()
-)
-await env.inject("do it")
-assert "Did the thing to x" in env.output.all_text
+from kohakuterrarium import Agent
+from kohakuterrarium.core.config.types import AgentConfig
+from kohakuterrarium.testing.llm import ScriptedLLM
+
+llm = ScriptedLLM(["[/my_tool]@@target=x\n[my_tool/]", "Done."])
+config = AgentConfig(name="test", tool_format="bracket")
+agent = await Agent.build(config, llm=llm, tools=[MyTool()], io="headless")
+await agent.start()
+result = await agent.run("do it")
+await agent.stop()
+assert result.text == "Done."
+assert "Did the thing to x" in llm.last_user_message
 ```
 
 ## Inputs
@@ -233,7 +239,9 @@ Contract (`kohakuterrarium.modules.input.base`):
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
 
-Return `None` when input is exhausted (triggers agent shutdown).
+`None` means that there is nothing at the moment, and the agent asks again. When nothing
+more will come, set `self.exit_requested = True` before returning it: the agent finishes
+and stops.
 
 ```python
 # inputs/line_file.py
@@ -262,6 +270,7 @@ class LineFileInput(BaseInputModule):
     async def get_input(self) -> TriggerEvent | None:
         line = await self._lines.get()
         if line is None:
+            self.exit_requested = True
             return None
         return create_user_input_event(line, source="line_file")
 
@@ -417,7 +426,7 @@ as cursors. An override should call `super().bind_host(...)`.
 ## Chat apps
 
 A chat app lets people talk to a creature from outside KT: from
-Discord, Telegram or your company's chat. At present a [Gem](gems.md) can be reached
+Discord, Telegram or your company's chat. At present a [Gems](gems.md) can be reached
 this way. Your class speaks the protocol of the app; KT does the rest: who is heard,
 messages that come close together, what goes to which place, and that nothing is lost
 or sent twice when the connection breaks or KT restarts.
@@ -487,6 +496,21 @@ class MyChat(ChatApp):
         )
 ```
 
+`steps` is what the page shows to somebody who has no bot yet, one sentence
+each, with links and bold text in Markdown. `steps_i18n` holds the same
+sentences in other languages, by locale (`zh-TW`); without the user's language
+the page shows `steps`.
+
+A `ChatRefused` can speak the user's language too: `key` names a sentence in `errors_i18n`, by
+locale and then by key, where `{name}` stands for one of its `values`. Without that language or
+key the page shows the English sentence.
+
+```python
+errors_i18n = {"zh-TW": {"token": "不認得這個 token。[在這裡]({page})再複製一次。"}}
+
+raise ChatRefused("The token is wrong.", "Copy it again.", key="token", values={"page": PAGE})
+```
+
 - `receive()` connects and yields messages. Yield `Connected()` after every new
   connection: KT then reads with `history()` what it missed. It may also yield
   `Typing(place, author_id)`, so that KT waits for somebody who is still writing, and
@@ -506,10 +530,36 @@ class MyChat(ChatApp):
   so, with `{code}` in it.
 - `message.speaker` is set when the words are the user's, written in KT. Set
   `shows_user = False` when your app cannot show them.
+- `private_place(owner_id)` opens the chat with the owner alone, for an app in which a
+  bot may write first. KT greets the owner there when the bot is linked.
 - Optional: `describe(place)` (its name, and `alone=True` when only the owner reads
   it), `fetch(file)`, `typing(place)`, `file_limit`, `files_limit`, `upload_limit`, and
   `caption_limit`, the longest text in one message with files.
 - The token is in KT's key store. Never write it to a log or a file.
+
+### Emoji, stickers and reactions
+
+Put the name of an emoji, sticker or picked GIF into `text` and the thing itself into
+`symbols`. KT loads each picture once with `picture(symbol)`, makes it small and shows it
+to the creature when it is not in the conversation already; a name alone is enough when
+there is no picture (`ref=None`).
+
+```python
+from kohakuterrarium.modules.chat_app import ChatSymbol, replace_tokens
+
+wave = ChatSymbol(":wave:", key="emoji/7", ref={"url": "https://chat.example.com/e/7"})
+ChatMessage(..., text="hi :wave:", symbols=(wave,))
+```
+
+- `picture(symbol)` loads from the servers of the app only. Without it KT calls `fetch()`.
+  `explain(symbol)` says what a symbol shows, for a model that sees no pictures.
+- `symbols(place, seen)` returns those the bot can write there, or `None` as long as you
+  do not know. The creature gets their names. In `send()` turn the names into the codes of
+  the app: `replace_tokens(text, {":wave:": "<wave:7>"})` leaves code and links alone.
+  Yield `SymbolsChanged()` when there are others.
+- `react(place, message, emoji)` puts an emoji, or the name of a symbol, on a message.
+  Yield `Reacted(place, message, author_id, text)` when somebody does it; the creature
+  reads it with the next message.
 
 `kohakuterrarium.testing.chat_app` has a chat app in memory, for tests.
 
@@ -608,28 +658,14 @@ See [Packages](packages.md).
 
 ## Testing custom modules
 
-`TestAgentBuilder` from `kohakuterrarium.testing` gives you a full agent with a `ScriptedLLM` and an `OutputRecorder`. You can inject your module directly:
+Build a real agent whose model is a script, and hand your module in, as in the [test of the tool](#tools) above. `Agent.build` takes `tools=[...]`, `plugins=[...]`, `subagents=[...]`, `outputs={"name": ...}` and `input_module=`; a trigger you test alone, with `await trigger.wait_for_trigger()`.
 
-```python
-from kohakuterrarium.testing.agent import TestAgentBuilder
-
-env = (
-    TestAgentBuilder()
-    .with_llm_script([...])
-    .with_tool(MyTool())
-    .build()
-)
-await env.inject("...")
-assert env.output.all_text == "..."
-```
-
-For triggers: use `EventRecorder` and verify `TriggerEvent` shape.
+[Testing](../dev/testing.md) describes `ScriptedLLM`, `OutputRecorder` and the other helpers.
 
 ## Troubleshooting
 
 - **Module not found.** `module:` paths are relative to the creature folder. Use absolute paths if that's ambiguous.
 - **Tool isn't in the prompt.** Check `kt info path/to/creature`. The tool is probably silently rejected; confirm the YAML `class:` value matches the actual class name in the module. (The YAML key is `class`, not `class_name`; plugins also accept `class_name` for back-compat, but tools/inputs/outputs/triggers/sub-agents require `class`.)
-- **`needs_context=True` but `context` is `None` in tests.** `TestAgentBuilder` provides a context; make sure you called `.with_session(...)` if you need channels or scratchpad.
 - **Trigger doesn't resume.** Set `resumable = True` on the class and implement `to_resume_dict()`.
 
 ## See also

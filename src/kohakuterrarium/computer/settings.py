@@ -12,6 +12,9 @@ from typing import Any
 
 from kohakuterrarium.errors import InvalidRequestError
 from kohakuterrarium.utils.config_dir import config_path
+from kohakuterrarium.utils.file.parsed import ParsedFile
+
+_file = ParsedFile(json.loads)
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,7 @@ def parse_settings(raw: Any) -> ComputerSettings:
 def load_settings() -> ComputerSettings:
     """The stored settings; a missing or unreadable file means no place."""
     try:
-        return parse_settings(json.loads(settings_path().read_text("utf-8")))
+        return parse_settings(_file.read(settings_path()))
     except (OSError, ValueError):
         return ComputerSettings()
 

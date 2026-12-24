@@ -3,24 +3,44 @@
 import json
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import httpx
 
 import kohakuterrarium
+from tests.helpers.session_formats import store_whole
 from tests.helpers.waiting import wait_until_sync
 
 START_LIMIT = 90.0
 # The source under test, whatever else this Python has installed.
 SOURCE = Path(kohakuterrarium.__file__).resolve().parents[1]
+TESTS = Path(__file__).resolve().parents[2]
 
 
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+def wait_until_free(path: Path) -> None:
+    """Return once the processes that had ``path`` open are gone, their writes included."""
+
+    def is_free() -> bool:
+        try:
+            # Windows renames no file that is open.
+            for file in path.parent.glob(f"{path.name}*"):
+                file.rename(file)
+            with closing(sqlite3.connect(path)) as db:
+                return not db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+        except (sqlite3.OperationalError, OSError):
+            return False
+
+    wait_until_sync(is_free, what=f"{path} to be free", timeout=30)
 
 
 class Kt:
@@ -31,6 +51,8 @@ class Kt:
         self.work = home / "work"
         self.work.mkdir(parents=True)
         self._logs = 0
+        # The module that is the ``kt`` command.
+        self.command = "kohakuterrarium"
         # A key and a default model, as after the first-run setup; the key is of nobody.
         (home / "kt").mkdir()
         (home / "kt" / "api_keys.yaml").write_text("openai: not-a-key\n")
@@ -48,7 +70,7 @@ class Kt:
             "KT_CONFIG_DIR": str(home / "kt"),
             "KT_SESSION_DIR": str(home / "sessions"),
             "KT_TEST_LLM_SCRIPT": str(answers),
-            "PYTHONPATH": str(SOURCE),
+            "PYTHONPATH": os.pathsep.join((str(SOURCE), str(TESTS))),
             "PYTHONIOENCODING": "utf-8",
             "NO_COLOR": "1",
         }
@@ -58,7 +80,7 @@ class Kt:
     ) -> subprocess.CompletedProcess:
         """Run one command to its end, without a terminal; ``lines`` are its input."""
         return subprocess.run(
-            [sys.executable, "-m", "kohakuterrarium", *args],
+            [sys.executable, "-m", self.command, *args],
             env=self.env,
             cwd=self.work,
             input=lines,
@@ -77,6 +99,19 @@ class Kt:
         """Start ``kt serve`` in the foreground and wait until it answers."""
         return Server(self, args, port or free_port())
 
+    def sessions(self, ending: str) -> list[Path]:
+        """The session files with this ending, copies of other machines included."""
+        found = self.home.rglob(f"*{ending}")
+        return sorted(path for path in found if path.is_file())
+
+    def back_to_format_3(self) -> list[Path]:
+        """Rewrite what is saved as a KT before format 4 left it; nothing may run."""
+        files = self.sessions(".kohakutr")
+        for path in files:
+            wait_until_free(path)
+            store_whole(path)
+        return files
+
 
 class Running:
     """A process of :class:`Kt` that ends when its test does."""
@@ -85,7 +120,7 @@ class Running:
         self.log = log
         with open(log, "w", encoding="utf-8") as out:
             self.process = subprocess.Popen(
-                [sys.executable, "-m", "kohakuterrarium", *args],
+                [sys.executable, "-m", kt.command, *args],
                 env=kt.env,
                 cwd=kt.work,
                 stdin=subprocess.DEVNULL,

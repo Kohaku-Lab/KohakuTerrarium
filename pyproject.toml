@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "KohakuTerrarium"
-version = "2.2.6"
+version = "2.2.7"
 description = "A universal agent framework for building self-driven AI agents and multi-agent teams"
 authors = [
     { name = "Shih-Ying Yeh (KohakuBlueLeaf)", email = "apolloyeh0123@gmail.com" },
@@ -173,7 +173,7 @@ keychain = [
 # ktui, the terminal front end (kt-ui; kt-cli / kt-tui open it too). Release trees and the
 # one-line installers include it.
 ktui = [
-    "kohakutui>=0.3.2",
+    "kohakutui>=0.3.6",
 ]
 
 full = [
@@ -210,8 +210,10 @@ exclude = ["kohakuterrarium-frontend*"]
 "kohakuterrarium.builtin_skills" = ["**/*.md"]
 "kohakuterrarium.builtins.subagents" = ["*.md"]
 "kohakuterrarium.studio.gems" = ["creature/*"]
+"kohakuterrarium.studio.manage.point" = ["controls.json"]
 "kohakuterrarium.computer.linux.system" = ["Dockerfile", "*.sh", "tint2rc"]
 "kohakuterrarium.api.remote_access.pairing" = ["page.html"]
+"kohakuterrarium.looks" = ["looks.json"]
 "kohakuterrarium.llm.sign_in" = ["page.html"]
 "kohakuterrarium.studio.editors" = ["templates_data/*.j2"]
 "kohakuterrarium.cli" = ["scaffold/ui_extension/*.tmpl"]
@@ -243,7 +245,7 @@ select = ["F401", "F821", "F841", "PLW1514"]
 [tool.briefcase]
 project_name = "KohakuTerrarium"
 bundle = "com.kohaku.terrarium"
-version = "2.2.6"
+version = "2.2.7"
 url = "https://github.com/Kohaku-Lab/KohakuTerrarium"
 author = "Shih-Ying Yeh (KohakuBlueLeaf)"
 author_email = "apolloyeh0123@gmail.com"
@@ -317,7 +319,7 @@ min_os_version = "26"
 target_os_version = "35"
 # Version code encodes <major><minor:02><patch:02><build:03>:
 # 2.1.0 build 0 -> 2_01_00_000.
-version_code = "20206000"
+version_code = "20207000"
 # arm64-v8a only — covers ~99% of physical devices; x86_64 also tripped a
 # Chaquopy cross-ABI URL-ref resolution quirk.
 android_abis = ["arm64-v8a"]

@@ -8,7 +8,6 @@ from kohakuterrarium.errors import ConflictError, NotFoundError
 from kohakuterrarium.studio._runtime import as_engine
 from kohakuterrarium.studio.manage import letters
 from kohakuterrarium.studio.manage.caller import Reach
-from kohakuterrarium.studio.manage.watch.clock import Clock
 from kohakuterrarium.studio.symbionts.record import (
     Symbiont,
     SymbiontFolder,
@@ -17,6 +16,7 @@ from kohakuterrarium.studio.symbionts.record import (
 from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 from kohakuterrarium.studio.symbionts.symbiont import LivingSymbiont
 from kohakuterrarium.terrarium.guest.seat import guest_name
+from kohakuterrarium.utils.clock import Clock
 from kohakuterrarium.utils.file.lock import FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
 
@@ -36,6 +36,8 @@ class SymbiontHost:
         self._reach = reach
         self._clock = clock or Clock()
         self._root = symbionts_folder(reach.session_dir)
+        # Where saved ones are found; a new one goes to the first.
+        self._roots = [symbionts_folder(folder) for folder in reach.session_dirs]
         self._seated: dict[str, LivingSymbiont] = {}
         # Gone for good; only what they did can be read.
         self._past: dict[str, tuple[SymbiontFolder, Symbiont]] = {}
@@ -48,7 +50,7 @@ class SymbiontHost:
     async def tend(self) -> None:
         """Listen for every saved one that nobody listens for yet."""
         async with self._lock:
-            for path in await asyncio.to_thread(saved_symbionts, self._root):
+            for path in await asyncio.to_thread(self._saved):
                 if path.name not in self._seated and path.name not in self._past:
                     self._open(path)
 
@@ -59,6 +61,9 @@ class SymbiontHost:
             for one in seated:
                 await one.stop()
                 one.folder.lock.release()
+
+    def _saved(self) -> list[Path]:
+        return [path for root in self._roots for path in saved_symbionts(root)]
 
     def _open(self, path: Path) -> LivingSymbiont | None:
         folder = SymbiontFolder(path)
@@ -116,8 +121,10 @@ class SymbiontHost:
             one = self._seated.get(symbiont_id)
             if one is not None:
                 return one
-            path = self._root / symbiont_id
-            if path not in await asyncio.to_thread(saved_symbionts, self._root):
+            saved = await asyncio.to_thread(self._saved)
+            path = next((p for p in saved if p.name == symbiont_id), None)
+            if path is None:
+                path = self._root / symbiont_id
                 now = self._clock.now()
                 state = SymbiontState(joined=now, last_seen=now)
                 symbiont = Symbiont(symbiont_id, self._free_name(name), state)

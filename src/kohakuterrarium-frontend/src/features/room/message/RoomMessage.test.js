@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { defineComponent, h } from "vue"
 
 import RoomActions from "./RoomActions.vue"
@@ -48,6 +48,26 @@ describe("a message of a channel", () => {
     expect(wrapper.text()).not.toContain("2026-12-23T")
   })
 
+  it("opens a creature's chat at its answer, once that chat is read", async () => {
+    const message = row("m1", "human", "Who?", { answeredBy: ["ann", "bob"] })
+    const { wrapper, chat, viewport } = show(message, { chat: { historyPageByTab: {} } })
+    const names = wrapper.findAll("[data-test=room-answered] button")
+    expect(names.map((name) => name.text())).toEqual(["ann", "bob"])
+    await names[1].trigger("click")
+    expect([chat.activeTab, viewport.shown]).toEqual(["bob", []])
+    chat.messagesByTab.bob = [
+      { id: "a0", role: "assistant", content: "before" },
+      { id: "t1", role: "trigger", messageId: "m1" },
+      { id: "a1", role: "assistant", content: "", parts: [{ type: "tool" }] },
+      { id: "a2", role: "assistant", content: "", parts: [{ type: "text", content: "Me" }] },
+      { id: "t2", role: "trigger", messageId: "m2" },
+      { id: "a3", role: "assistant", content: "later" },
+    ]
+    chat.historyPageByTab.bob = { initialized: true }
+    await flushPromises()
+    expect(viewport.shown).toEqual(["a2"])
+  })
+
   it("answers with an inline UI block to its own message", async () => {
     const text = 'Which?\n\n<ui>\n<button send="North">Go</button>\n</ui>'
     const { wrapper, chat } = show(row("m1", "ann", text))
@@ -91,6 +111,28 @@ describe("a message of a channel", () => {
     expect(said.find("strong").text()).toBe("bold")
     expect(said.text()).toContain("[inline UI]")
     expect(said.find("button").exists()).toBe(false)
+  })
+
+  it("held, opens its actions; the finger that lifts over them presses nothing", async () => {
+    vi.useFakeTimers()
+    const sheet = document.body.appendChild(document.createElement("button"))
+    const pressed = vi.fn()
+    sheet.addEventListener("click", pressed)
+    const { wrapper, room } = show(row("m1", "ann", "Look"), { touch: true })
+    const press = (el, type) =>
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, button: 0 }))
+    press(wrapper.find(".room-row").element, "pointerdown")
+    vi.advanceTimersByTime(1000)
+    expect(room.menu.value?.row.id).toBe("ch_m1")
+    press(sheet, "pointerup")
+    sheet.click()
+    expect(pressed).not.toHaveBeenCalled()
+    press(sheet, "pointerdown")
+    press(sheet, "pointerup")
+    sheet.click()
+    expect(pressed).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+    sheet.remove()
   })
 
   it("tells under it who left and joined, and names the sender anew after that", async () => {

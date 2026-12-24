@@ -11,6 +11,7 @@ so any UI bound to it is torn down together with the server.
 """
 
 import json
+import socket
 from http.client import HTTPConnection
 
 import pytest
@@ -51,6 +52,20 @@ def _options(endpoint: str) -> tuple[int, dict[str, str]]:
         return resp.status, dict(resp.getheaders())
     finally:
         conn.close()
+
+
+def test_the_window_waits_for_no_name_lookup(monkeypatch):
+    """A Mac without an answer for its own address waits 35 s for one."""
+
+    def lookup(*_args):
+        raise AssertionError("a name was looked up")
+
+    monkeypatch.setattr(socket, "getfqdn", lookup)
+    server = SplashServer(page_html="<p>starting</p>").start()
+    try:
+        assert _get(server.page_url, "/")[2] == b"<p>starting</p>"
+    finally:
+        server.stop()
 
 
 class TestSplashServerCors:

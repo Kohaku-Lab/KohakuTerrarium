@@ -90,6 +90,7 @@ def _package_record(
         "manifest_name": manifest.get("name", name),
         "version": manifest.get("version", "?"),
         "description": manifest.get("description", ""),
+        "framework": str(manifest.get("framework") or ""),
         "path": str(pkg_dir),
         "editable": editable,
         "local": False,

@@ -37,6 +37,10 @@ settings show the text and set the place up only after the user has accepted it.
 `Features.steps` names the kinds of steps the screen can do; `Features.shared`
 marks a place that only one creature can use at a time.
 
+A place that was set up before keeps working after an update of KohakuTerrarium. Its
+state is then `READY` with a reason, and `set_up` brings it what is newer; the settings
+show a button for that. A download that failed is tried again the same way.
+
 ## The Linux places
 
 | Place | A desk is | Apart from the user's files | New programs |
@@ -53,8 +57,26 @@ run with an empty environment, because the one WSL gives names the user's own
 desktop, where a program would then open its window. WSL is no wall against a
 program that attacks the Linux kernel.
 
+`linux.docker` makes new desks of the image of this version, or else of the newest one
+there is; a desk keeps its image. `system/reader.sh` is the last stage of the image and
+the last step in WSL, so the desktop is there when only the reader of words cannot be
+fetched. Bringing the WSL distribution up to date ends its desks first, as they are layers
+over what changes; their files stay. `system/packages.sh` may be cut off at any point, by a
+lost network or the end of Windows: run again, it first finishes what `dpkg` had begun.
+WSL gives each distribution a start menu entry, a folder there and a terminal profile;
+`wsl/entries.py` deletes them, and `wsl.conf` keeps its programs out of the start menu.
+
 `linux.direct` gives programs only a few variables of KohakuTerrarium's environment, so
 that they see no keys. It cannot keep a desk from the network and refuses instead.
+`set_up` fetches in fixed versions with their SHA-256, without root and without pip, into
+`computer/desks/hand` of the config folder: python-xlib (`direct/xlib.py`), without which
+the place does not work, unless this Python has it; then what reads words well,
+onnxruntime for this Python and the two networks of `shared/reader.py`
+(`shared/reader_package.py`, as for `windows.background`). Without that second part the
+place works. A desk that is open uses it from the next start of its session. Until then,
+and where there is no onnxruntime (another C library than glibc 2.28
+or newer, a Python it is not made for), tesseract reads if it is installed. What needs a
+system package is named with its command in the state of the place.
 
 ## The Android phones
 
@@ -102,16 +124,33 @@ picture is put together from the windows of the desk alone.
 - **Which is on top** for the creature is kept in `hand/desk.py`; on the monitor all of
   them lie behind the user's.
 - **The front.** `FrontGuard` looks 60 times a second and gives the front back when a
-  program of the desk took it without an input of the user.
+  program of the desk took it without an input of the user. Windows lets a process do
+  that once; from then on the window itself is minimised, which passes the front on to
+  the one behind it, and is opened again behind all others. That takes about 90 ms. A
+  window of the user is never minimised, so a dialog the creature opens in one can keep
+  the front.
 - **The driver** is cua-driver (MIT) in one fixed version, fetched with its checksum. It
   is only told to work in the background, its telemetry and update check are off, and its
   settings are never saved, as they lie in the home folder.
+- **Words** are read from the picture of the desk by `shared/reader.py`, in the hand.
+  Setting up fetches onnxruntime (MIT) for this Python and the two PP-OCRv6 networks
+  (Apache 2.0) with fixed checksums; numpy comes with KohakuTerrarium. When they cannot
+  be fetched, or there is no onnxruntime for this Python, the place works without words.
+  A hand that already runs has them from its next start.
+  `hand/words.py` loads the libraries before the hand listens: on Windows, loading them
+  while a thread waits for the input never ends. What the hand has on `PYTHONPATH` is not
+  passed on to the programs of the creature.
 - **Honest results.** An action the driver refused is told with what to use instead. One
   it lost, such as a click that opens a dialog, counts as done when the windows or the
   picture changed; otherwise the creature is told that nobody knows.
-- **Not tried with real windows** through this code. The driver was tried with Krita and
-  Notepad on Windows 11; the hand, the job and the driver together were run without any
-  program that opens a window.
+- **Buttons of dialogs.** A message box or file dialog of Windows that is not in front
+  ignores a click on its buttons, while the driver calls it sent. A plain click on a push
+  button there is therefore told to the dialog itself (`WM_COMMAND`), as the dialog
+  hears it from its own button. Everything else in a dialog goes through the driver.
+- **Tried** on Windows 11 with the classic Notepad as the creature's program, Krita as
+  the user's and a game in front: clicks, typing and drags reach both while the pointer,
+  the clipboard and the time of the last input stay as they are, and a step waits while
+  the user draws. A text typed without a pause arrives whole while two programs open.
 
 ## The program beside a Linux screen
 
@@ -123,6 +162,12 @@ python-xlib, because nothing else of KohakuTerrarium is in the desktop.
 ## Rules
 
 - A list is checked as a whole before its first step.
+- A `run` that is stopped or runs out of time ends with what works for it, and what it
+  opened stays: on Linux a program with a window or detached with `setsid` or in a sandbox
+  such as flatpak's, with all it started and what reads its output (`linux/hand/ending.py`); on Windows a program with
+  a window or outside the console of the script, as with `Start-Process`
+  with the launcher of the Python it runs in (`windows/hand/scripts.py`); on a phone every app. On Linux the keys and buttons that
+  are still pressed are let go, also those the script pressed.
 - A list ends at a failed step, wait or check, at an unexpected window, and when
   the user takes over. Lists written in the same answer after it are not done.
 - A click on a text is resolved to a point in `steps/reading.py`, so a screen gets

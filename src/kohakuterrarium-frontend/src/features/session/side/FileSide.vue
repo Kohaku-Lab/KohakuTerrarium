@@ -26,7 +26,7 @@
           <template #mark><AskAboutButton @ask="about.ask(fileAt(mark))" @say="about.say(fileAt(mark), $event)" /></template>
         </CodeFileView>
       </div>
-      <div v-else-if="view === 'markdown' && text" class="kt-file-markdown h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
+      <div v-else-if="view === 'markdown' && text" class="md-document h-full overflow-auto px-5 py-4 text-sm text-warm-800 dark:text-warm-200" data-test="file-markdown"><MarkdownRenderer :content="text.content" /></div>
       <AppFrame v-else-if="view === 'html' && text" :key="text.modified" :html="text.content" :title="name" fill />
       <template v-else-if="url || kind === 'binary'">
         <div v-if="kind === 'image'" class="h-full overflow-auto flex p-4 bg-warm-100 dark:bg-warm-950"><img :src="url" :alt="name" class="m-auto rounded shadow-sm cursor-zoom-in" :class="actualSize ? 'max-w-none cursor-zoom-out' : 'max-w-full max-h-full object-contain'" data-test="file-image" @click="actualSize = !actualSize" /></div>
@@ -61,7 +61,7 @@ import CodeFileView from "@/features/session/side/file/CodeFileView.vue"
 import OldLines from "@/features/session/side/file/OldLines.vue"
 import { fullPath as wholePath } from "@/features/session/touch/files/changes"
 import { useDensity } from "@/platform/device/useDensity"
-import { copyText } from "@/platform/clipboard/clipboard"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { provideFileLinks } from "@/features/chat/markdown/fileLinks"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { THIS_SERVER, filesAt } from "@/features/session/model/files/filesAt"
@@ -98,7 +98,7 @@ const error = ref(null)
 const loading = ref(false)
 const source = ref(false)
 const actualSize = ref(false)
-const copied = ref(false)
+const { copied, copy } = useCopy()
 const foundPath = ref("")
 
 const kind = computed(() => fileKind(props.payload.path))
@@ -232,15 +232,7 @@ provideFileMedia(
 )
 provideFileLinks((target) => ctx.openSide("file", { ...target, scope: props.payload.scope, from: shownPath.value, back: { kind: "file", payload: props.payload } }))
 
-async function copyPath() {
-  try {
-    await copyText(fullPath.value)
-  } catch {
-    return
-  }
-  copied.value = true
-  setTimeout(() => (copied.value = false), 1200)
-}
+const copyPath = () => copy(fullPath.value)
 
 async function download() {
   try {
@@ -275,10 +267,6 @@ function openInWorkspace() {
 }
 .kt-file-btn:hover {
   background: rgb(120 110 98 / 0.14);
-}
-.kt-file-markdown :deep(.md-content img) {
-  max-width: 100%;
-  max-height: none;
 }
 @media (pointer: coarse) {
   .kt-file-btn {

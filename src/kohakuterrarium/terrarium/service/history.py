@@ -8,6 +8,7 @@ from kohakuterrarium.core.conversation.continuation import (
 )
 from kohakuterrarium.session.history.paging import page_channels
 from kohakuterrarium.session.history.records import history_detail, history_page
+from kohakuterrarium.terrarium.channels.answers import add_answers
 from kohakuterrarium.terrarium.creature.naming import record_key
 from kohakuterrarium.terrarium.creature.ops import agent_live_job_ids
 from kohakuterrarium.terrarium.session.reading import readable_store
@@ -56,6 +57,7 @@ class LocalHistoryServiceMixin:
             "session_id": creature.graph_id,
             "branch_view": encode_branch_view(selected_branch_view(creature.agent)),
         }
+        envelope["saving"] = getattr(store, "unsaved_since", None) is None
         # Taken in the same step that queues the read, so both describe one moment.
         if kwargs.get("before") is None and (tail := _live_tail(creature.agent)):
             envelope["live"] = tail
@@ -98,7 +100,7 @@ class LocalHistoryServiceMixin:
         envelope = {"session_id": graph_id, "creature_id": f"ch:{name}"}
         store = readable_store(self._engine, graph_id)
         if store is not None:
-            return await store.run(
+            page = await store.run(
                 history_page,
                 store,
                 f"ch:{name}",
@@ -106,6 +108,8 @@ class LocalHistoryServiceMixin:
                 envelope=envelope,
                 **kwargs,
             )
+            await add_answers(self._engine, graph_id, store, page["messages"])
+            return page
         messages = await self.channel_history(graph_id, name)
         return channel_list_page(messages, graph_id, name, **kwargs)
 

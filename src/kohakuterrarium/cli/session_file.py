@@ -1,15 +1,28 @@
 """Which session file a command of ``kt`` means."""
 
 import os
+import time
 from pathlib import Path
+from typing import Any
 
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
+FILES = "kohakuterrarium.session.files"
+current_file = deferred("kohakuterrarium.session.resume.target:current_file")
+listed_files = deferred("kohakuterrarium.session.resume.joined:listed_files")
+is_session_file_name = deferred(f"{FILES}:is_session_file_name")
+newest_sessions = deferred(f"{FILES}:newest_sessions")
+normalize_session_stem = deferred(f"{FILES}:normalize_session_stem")
 read_session_meta = deferred(
     "kohakuterrarium.session.readonly.metadata:read_session_meta"
+)
+
+read_entry_from_disk = deferred(
+    "kohakuterrarium.studio.persistence.session_index:read_entry_from_disk"
 )
 
 logger = get_logger(__name__)
@@ -22,29 +35,23 @@ def session_dir() -> Path:
 
 
 def resolve_session(query: str | None, last: bool = False) -> Path | None:
-    """Resolve a session query to a file path.
+    """The session file that ``query`` means; the user picks when it means several.
 
-    Searches the configured session directory for matching files.
-    Accepts: full path, filename, name prefix, or None (list/pick).
+    It is a path, a file name, a title, or a part of either; None lists the recent ones.
     """
-    if query and Path(query).exists():
-        return Path(query)
+    if query and (Path(query).is_file() or is_session_file_name(query)):
+        file = current_file(query)
+        if file.exists():
+            return file
 
-    if query:
-        for ext in (".kohakutr", ".kt"):
-            if query.endswith(ext):
-                query = query[: -len(ext)]
-                break
+    if query and is_session_file_name(query):
+        query = normalize_session_stem(Path(query))
 
     session_root = session_dir()
     if not session_root.exists():
         return None
 
-    sessions = sorted(
-        [*session_root.glob("*.kohakutr"), *session_root.glob("*.kt")],
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
+    sessions = newest_sessions(session_root)
 
     if not sessions:
         return None
@@ -53,58 +60,82 @@ def resolve_session(query: str | None, last: bool = False) -> Path | None:
         return sessions[0]
 
     if not query:
-        print("Recent sessions:")
-        shown = sessions[:10]
-        for i, s in enumerate(shown, 1):
-            meta = _session_preview(s)
-            print(f"  {i}. {s.name}  {meta}")
-        print()
-        try:
-            choice = input(f"Pick [1-{len(shown)}] or name prefix: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            return None
-        if choice.isdigit():
-            idx = int(choice) - 1
-            if 0 <= idx < len(shown):
-                return shown[idx]
-            return None
-        query = choice
+        shown = list(listed_files(sessions, sessions, 10))
+        print(say("Recent sessions:"))
+        query = _asked(shown, "Number [1-{count}], or a title: ")
+        if not query or query.isdigit():
+            return _numbered(shown, query)
 
-    matches = [s for s in sessions if s.stem.startswith(query) or query in s.stem]
-    if len(matches) == 1:
-        return matches[0]
+    matches = _meant(query, sessions)
     if len(matches) > 1:
-        print(f"Multiple matches for '{query}':")
-        for i, s in enumerate(matches[:10], 1):
-            meta = _session_preview(s)
-            print(f"  {i}. {s.name}  {meta}")
-        print()
-        try:
-            choice = input(f"Pick [1-{len(matches[:10])}]: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            return None
-        if choice.isdigit():
-            idx = int(choice) - 1
-            if 0 <= idx < len(matches[:10]):
-                return matches[idx]
-        return None
+        matches = list(listed_files(matches, sessions, 10))
+    if len(matches) < 2:
+        return next(iter(matches), None)
+    print(say("Several sessions fit '{query}':", query=query))
+    return _numbered(matches, _asked(matches, "Number [1-{count}]: "))
 
-    p = Path(query)
-    if p.exists():
-        return p
-    for ext in (".kohakutr", ".kt"):
-        if (session_root / f"{query}{ext}").exists():
-            return session_root / f"{query}{ext}"
 
+def shown_title(file: Path) -> str:
+    """The title of a session, else what the lists show in its place; "" when new."""
+    if title := str(_meta(file).get("name") or "").strip():
+        return title
+    entry = read_entry_from_disk(file)
+    return " ".join(entry.shown.split()) if entry else ""
+
+
+def _meant(query: str, sessions: list[Path]) -> list[Path]:
+    """The sessions called ``query``, else those with it in their name or title.
+
+    One without a title is found by what the lists show in its place.
+    """
+    names = {file: normalize_session_stem(file) for file in sessions}
+    if called := [file for file in sessions if names[file] == query]:
+        return called
+    wanted = query.strip().casefold()
+    titles = {file: str(_meta(file).get("name") or "") for file in sessions}
+    if called := [f for f in sessions if titles[f].strip().casefold() == wanted]:
+        return called
+    if found := [
+        f for f in sessions if query in names[f] or wanted in titles[f].casefold()
+    ]:
+        return found
+    wanted = wanted.removesuffix("…")
+    shown = {file: shown_title(file).casefold() for file in sessions}
+    called = [file for file in sessions if shown[file] == wanted]
+    return called or [file for file in sessions if wanted in shown[file]]
+
+
+def _asked(files: list[Path], question: str) -> str:
+    """What the user answers below the numbered ``files``; "" without an answer."""
+    for number, file in enumerate(files, 1):
+        print(f"  {number}. {_described(file)}")
+    print()
+    try:
+        return input(say(question, count=len(files))).strip()
+    except (EOFError, KeyboardInterrupt):
+        return ""
+
+
+def _numbered(files: list[Path], answer: str) -> Path | None:
+    if answer.isdecimal() and 1 <= int(answer) <= len(files):
+        return files[int(answer) - 1]
     return None
 
 
-def _session_preview(path: Path) -> str:
-    """What a session was started with, in a few words; reading leaves it as it is."""
+def _described(file: Path) -> str:
+    """Title, file, time and what the session was started with; reading changes nothing."""
+    meta = _meta(file)
+    source = Path(meta.get("config_path") or "").name
+    used = time.strftime("%Y-%m-%d %H:%M", time.localtime(file.stat().st_mtime))
+    title = shown_title(file)
+    title = title if len(title) <= 60 else title[:59] + "…"
+    about = (title, normalize_session_stem(file), used, source)
+    return "  ".join(str(part) for part in about if part)
+
+
+def _meta(file: Path) -> dict[str, Any]:
     try:
-        meta = read_session_meta(path, keys=("config_type", "config_path"))
+        return read_session_meta(file, keys=("name", "config_path")) or {}
     except Exception as e:
         logger.warning("Failed to read session label", error=str(e), exc_info=True)
-        return ""
-    name = Path(meta.get("config_path") or "").name or "?"
-    return f"({meta.get('config_type', '?')}: {name})"
+        return {}

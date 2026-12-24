@@ -15,6 +15,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
+from weakref import WeakValueDictionary
 
 from kohakuterrarium.terrarium.drive.config import DriveRuntimeConfig
 from kohakuterrarium.terrarium.drive.manager.manager import DriveManager
@@ -90,6 +91,11 @@ class GraphDriveRegistry:
         # Detached manager stops are drained during shutdown rather than cancelled
         # mid-round.
         self._stop_tasks: set[asyncio.Task] = set()
+        # One start, stop or change of storage at a time per graph.
+        self._turns: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+    def _turn(self, graph_id: str) -> asyncio.Lock:
+        return self._turns.setdefault(graph_id, asyncio.Lock())
 
     def peek(self, graph_id: str) -> DriveManager | None:
         """Return an existing graph manager without creating one."""
@@ -143,9 +149,10 @@ class GraphDriveRegistry:
         operates on graphs that already crossed restoration.
         """
         self._ready_graphs.add(graph_id)
-        manager = self.manager_for(graph_id)
-        assert manager is not None
-        await manager.start()
+        async with self._turn(graph_id):
+            manager = self.manager_for(graph_id)
+            assert manager is not None
+            await manager.start()
         return manager
 
     async def bind_store(self, graph_id: str, session_store: Any) -> DriveManager:
@@ -154,6 +161,10 @@ class GraphDriveRegistry:
         If early tool use already created an ephemeral manager, its rows migrate
         into the session repository. Rebinding the same store is idempotent.
         """
+        async with self._turn(graph_id):
+            return await self._bind_store(graph_id, session_store)
+
+    async def _bind_store(self, graph_id: str, session_store: Any) -> DriveManager:
         if self._bound_stores.get(graph_id) is session_store:
             return self._managers[graph_id]
         # Explicit providers outrank session storage, and cached resolution avoids
@@ -168,6 +179,17 @@ class GraphDriveRegistry:
             return self._install(graph_id, repo, session_store)
         await self._rebind(graph_id, existing, repo, session_store)
         return self._managers[graph_id]
+
+    async def follow_store(self, graph_id: str) -> None:
+        """Move a graph without drives to its present session store."""
+        store = getattr(self._engine, "_session_stores", {}).get(graph_id)
+        bound = self._bound_stores.get(graph_id)
+        if graph_id not in self._managers or store is None or bound is store:
+            return
+        if self._provider_repo(graph_id) is not None:
+            return
+        self.rebind_repository(graph_id, *self._resolve_repo(graph_id))
+        await self.ensure_started(graph_id)
 
     def rebind_repository(self, graph_id: str, repo: Any, store: Any = None) -> None:
         """Rewire a graph after topology movement has replaced its repository.
@@ -195,7 +217,7 @@ class GraphDriveRegistry:
         self._bound_stores.pop(graph_id, None)
         self._ready_graphs.discard(graph_id)
         if manager is not None:
-            self._schedule_stop(manager)
+            self._schedule_stop(graph_id, manager)
 
     async def detach_and_stop(self, graph_id: str) -> None:
         """Stop and forget a graph manager while its repository is still open.
@@ -209,7 +231,7 @@ class GraphDriveRegistry:
         self._ready_graphs.discard(graph_id)
         if manager is not None:
             try:
-                await manager.stop()
+                await self._stop(graph_id, manager)
             except Exception as exc:  # pragma: no cover
                 logger.warning("drive manager detach stop failed", error=str(exc))
 
@@ -312,7 +334,7 @@ class GraphDriveRegistry:
         self._repos.pop(graph_id, None)
         self._bound_stores.pop(graph_id, None)
         self._ready_graphs.discard(graph_id)
-        self._schedule_stop(manager)
+        self._schedule_stop(graph_id, manager)
 
     async def _rebind(
         self, graph_id: str, existing: DriveManager, repo: Any, store: Any
@@ -337,17 +359,27 @@ class GraphDriveRegistry:
             asyncio.get_running_loop()
         except RuntimeError:
             return
-        task = asyncio.ensure_future(manager.start())
+        task = asyncio.ensure_future(self._start(graph_id, manager))
         self._start_tasks.add(task)
         task.add_done_callback(self._start_tasks.discard)
 
-    def _schedule_stop(self, manager: DriveManager) -> None:
+    async def _start(self, graph_id: str, manager: DriveManager) -> None:
+        """Start ``manager`` unless the graph has another one by now."""
+        async with self._turn(graph_id):
+            if self._managers.get(graph_id) is manager:
+                await manager.start()
+
+    async def _stop(self, graph_id: str, manager: DriveManager) -> None:
+        async with self._turn(graph_id):
+            await manager.stop()
+
+    def _schedule_stop(self, graph_id: str, manager: DriveManager) -> None:
         """Schedule shutdown after detaching a manager without closing its store."""
         try:
             asyncio.get_running_loop()
         except RuntimeError:
             return
-        task = asyncio.ensure_future(manager.stop())
+        task = asyncio.ensure_future(self._stop(graph_id, manager))
         self._stop_tasks.add(task)
         task.add_done_callback(self._stop_tasks.discard)
 

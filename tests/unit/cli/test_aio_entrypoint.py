@@ -1,12 +1,12 @@
 """Unit tests for the ``kt-aio`` entrypoint helpers.
 
-The ``run()`` function spawns subprocesses, so we can't unit-test it
-end-to-end here.  We DO test every helper it composes
-(_resolve_token / _persist_token / _wait_for_port / _kt_executable)
-against the real filesystem and a real loopback socket.
+The helpers run against the real filesystem and a real loopback socket.
 """
 
+import signal
 import socket
+import subprocess
+import sys
 
 
 from kohakuterrarium.cli import _aio_entrypoint as aio
@@ -62,6 +62,24 @@ class TestPersistToken:
         path = aio._persist_token(tmp_path, "abc123")
         assert path.read_text(encoding="utf-8") == "abc123\n"
         assert path.name == "host-token"
+
+
+def test_the_token_is_on_no_command_line(tmp_path, monkeypatch):
+    started = []
+
+    def spawn(command, env):
+        started.append((command, env))
+        return subprocess.Popen([sys.executable, "-c", ""])
+
+    monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path))
+    monkeypatch.setenv("KT_HOST_TOKEN", "s3cret")
+    monkeypatch.setattr(aio, "_spawn", spawn)
+    monkeypatch.setattr(aio, "_wait_for_port", lambda *_: True)
+    monkeypatch.setattr(signal, "signal", lambda *_: None)
+    assert aio.run() == 0
+    assert [command[1] for command, _env in started] == ["serve", "lab-client"]
+    for command, env in started:
+        assert "s3cret" not in command and env["KT_HOST_TOKEN"] == "s3cret"
 
 
 class TestWaitForPort:

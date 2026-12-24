@@ -15,6 +15,8 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, TypeVar
 
+from kohakuterrarium.utils.file.path import real_path
+
 _T = TypeVar("_T")
 _lock = threading.Lock()
 
@@ -78,7 +80,7 @@ def file_key(path: str | Path) -> str:
     """One text per file: resolved, and case-folded where the filesystem ignores case."""
     return once(
         ("key", str(path)),
-        lambda: os.path.normcase(str(Path(path).expanduser().resolve(strict=False))),
+        lambda: os.path.normcase(str(real_path(Path(path).expanduser()))),
     )
 
 

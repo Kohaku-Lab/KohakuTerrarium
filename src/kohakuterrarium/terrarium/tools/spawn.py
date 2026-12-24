@@ -9,7 +9,7 @@ from kohakuterrarium.builtins.tool_catalog import register_builtin
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.modules.tool.base import ToolResult
 from kohakuterrarium.terrarium.child_model import (
-    caller_llm,
+    caller_model,
     model_payload,
     resolve_spawn_model,
     spawn_config,
@@ -38,7 +38,7 @@ from kohakuterrarium.terrarium.tools.deliver import (
 from kohakuterrarium.terrarium.tools.inherit import (
     child_working_dir,
     child_workspace_refusal,
-    inherit_plugin_options,
+    inherited_settings,
 )
 from kohakuterrarium.terrarium.tools.permission import join_refusal
 from kohakuterrarium.terrarium.tools.spawn_elsewhere import SpawnAsked, spawn_elsewhere
@@ -206,12 +206,12 @@ async def _start_here(
             raise GroupToolError(late)
 
     try:
-        model = caller_llm(caller.agent)
+        model = caller_model(caller.agent)
         loaded = load_agent_config(ref)
         choice = resolve_spawn_model(
             loaded,
             asked.llm,
-            model,
+            model.name,
             child_models=caller.agent.config.child_models,
         )
         child = await gctx.engine.add_creature(
@@ -222,21 +222,24 @@ async def _start_here(
             is_privileged=False,
             parent_creature_id=caller.creature_id,
             spawn_limit=asked.spawn_limit,
-            io="none",
+            io="hosted",
             # Started once it runs under its parent's plugin policies.
             start=False,
+            settings=lambda built: inherited_settings(caller.agent, built.agent, pwd),
             _admit=admit,
-            **spawn_llm_args(choice, model),
+            **spawn_llm_args(choice, model.selector, model.live),
         )
     except GroupToolError as exc:
         return err(str(exc))
     except Exception as exc:
         return err(_failed(asked, exc))
+    if model.live is not None and child.agent.llm is caller.agent.llm:
+        child.agent.share_llm()
 
     await group_hooks.attach_session_store(
         gctx.engine, child, config_path=ref, config_type="agent"
     )
-    undone = await _inherit_then_start(gctx, child, pwd)
+    undone = await _settle_then_start(gctx, child)
     if undone:
         return err(undone)
     gctx.engine._emit(
@@ -299,14 +302,14 @@ def _caller_pwd(gctx: GroupContext) -> str:
     return str(getattr(executor, "_working_dir", None) or "")
 
 
-async def _inherit_then_start(gctx: GroupContext, child: Any, pwd: str) -> str:
+async def _settle_then_start(gctx: GroupContext, child: Any) -> str:
     """Give the unstarted ``child`` its parent's plugin policies, then start it.
 
     On failure the child is removed. Returns an error message, empty when
     the child took every policy and is running.
     """
     try:
-        await inherit_plugin_options(gctx.caller.agent, child.agent, pwd)
+        await gctx.engine.settle(child)
         await gctx.engine.start(child)
     except Exception as exc:
         await gctx.engine.remove_creature(child, split=False)

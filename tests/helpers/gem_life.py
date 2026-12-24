@@ -66,7 +66,7 @@ class Minds:
 
     def answer(self, messages: list[dict]) -> str:
         system, last = str(messages[0]["content"]), _last_user(messages)
-        if "Your life as a Gem" not in system:
+        if "Your life as a Gems" not in system:
             return self._worker(last)
         self.prompts.append(system)
         self.read.append(last)
@@ -98,7 +98,7 @@ class Mind(ScriptedLLM):
 
     async def chat(self, messages, **kwargs):
         hold = self._minds.hold
-        if hold is not None and "Your life as a Gem" in str(messages[0]):
+        if hold is not None and "Your life as a Gems" in str(messages[0]):
             self._minds.held = True
             await hold.wait()
             self._minds.held = False
@@ -153,7 +153,7 @@ class Life:
                 for c in self.engine.list_creatures()
             }
             busy = "running" in states.values() or any(
-                gem._wake_task is not None and not self._asks(gem, states)
+                gem.is_busy() and not self._asks(gem, states)
                 for gem in self.host.living()
             )
             calm = self.clock.waiters >= len(self.host.living())
@@ -170,7 +170,7 @@ class Life:
 
     @staticmethod
     def _asks(gem: Any, states: dict[str, str]) -> bool:
-        """Whether the wake of that Gem waits for an answer."""
+        """Whether the turn of that Gem waits for an answer."""
         creature = gem.session.creature
         return creature is not None and states.get(creature.creature_id) == "waiting"
 

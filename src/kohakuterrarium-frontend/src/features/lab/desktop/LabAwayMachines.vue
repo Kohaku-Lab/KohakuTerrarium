@@ -3,7 +3,7 @@
     <h2 class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-warm-500">
       {{ t("machine.awayTitle") }}<span class="font-mono font-normal tracking-normal text-warm-400">{{ machines.length }}</span>
     </h2>
-    <div class="grid content-start items-start gap-3 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+    <div class="grid content-start items-start gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
       <article v-for="machine in machines" :key="machine.nodeId" class="kt-v2-card !shadow-none !border-dashed overflow-hidden" :data-test="`lab-away-${machine.nodeId}`">
         <header class="flex items-center gap-2 px-3.5 py-2.5">
           <span class="i-carbon-cloud-offline shrink-0 text-warm-500" />
@@ -13,6 +13,7 @@
         <p v-if="!machine.sessions.length" class="kt-v2-line m-0 border-t px-3.5 py-2 text-xs text-warm-500">{{ t("machine.noSessions") }}</p>
         <button v-for="session in machine.sessions" :key="session.id" type="button" class="kt-v2-line w-full flex items-center gap-2 px-3.5 py-2 border-x-0 border-b-0 border-t bg-transparent text-left text-[13px] text-warm-700 dark:text-warm-200 hover:bg-warm-200/50 dark:hover:bg-warm-700/40" :title="session.name" :data-test="`lab-away-session-${session.id}`" @click="openSession(session)">
           <span class="min-w-0 flex-1 truncate">{{ session.name }}</span>
+          <span v-if="session.stopping" class="shrink-0 text-[11px] text-warm-500" data-test="lab-away-stops">{{ sessionLine(session.stopping) }}</span>
           <span class="shrink-0 i-carbon-chevron-right text-warm-400" />
         </button>
       </article>
@@ -31,6 +32,6 @@ import { useI18n } from "@/platform/i18n/i18n"
 const props = defineProps({ rows: { type: Array, default: () => [] } })
 
 const { t } = useI18n()
-const { awayShort } = useMachineTexts()
+const { awayShort, sessionLine } = useMachineTexts()
 const { machines, openSession } = useAwayMachines(computed(() => props.rows))
 </script>

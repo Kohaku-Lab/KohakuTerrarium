@@ -24,7 +24,7 @@ function fakeViewport({ scrollHeight = 2000, clientHeight = 400 } = {}) {
   }
 }
 
-function setup() {
+function setup({ roomBelow } = {}) {
   const chat = reactive({
     messagesByTab: { lead: [{ id: 1, role: "user", content: "hi" }] },
     processingByTab: {},
@@ -41,6 +41,7 @@ function setup() {
         tabKey: computed(() => "lead"),
         instanceId: computed(() => "i1"),
         positions,
+        roomBelow,
       })
       return () => h("div")
     },
@@ -105,6 +106,45 @@ describe("useTranscriptViewport in a cached column", () => {
   })
 })
 
+describe("useTranscriptViewport with room under the text", () => {
+  it("follows the end of the text, as far above the bottom as the reader scrolled it", async () => {
+    const roomBelow = ref(0)
+    const s = setup({ roomBelow })
+    const el = fakeViewport()
+    s.viewport.handlers.onViewportReady(el)
+    await settle()
+    el.scrollTop = 1600
+    s.viewport.handlers.onScroll()
+    await settle()
+    const grow = async (text) => {
+      el.scrollHeight += 100
+      s.chat.messagesByTab.lead.push({ id: text, role: "assistant", content: text })
+      await settle()
+      s.viewport.handlers.onScroll()
+      await settle()
+    }
+    // A window opens: the end of the text stays at the bottom, also with new text.
+    roomBelow.value = 300
+    el.scrollHeight += 300
+    await grow("a")
+    expect(el.scrollTop).toBe(1700)
+    // The reader scrolls the text out from under it, and it stays that far up.
+    el.scrollTop = 1900
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    await grow("b")
+    expect(el.scrollTop).toBe(2000)
+    // It closes, and the browser takes the view back to the end.
+    roomBelow.value = 0
+    Object.assign(el, { scrollHeight: 2200, scrollTop: 1800 })
+    s.viewport.handlers.onScroll()
+    await settle()
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    s.wrapper.unmount()
+  })
+})
+
 describe("useTranscriptViewport and the way back to the latest message", () => {
   it("reports a reader above the tail, and follows again once asked for the latest", async () => {
     const s = setup()
@@ -154,6 +194,24 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
     s.wrapper.unmount()
   })
 
+  it("lets go of a view that moved up on its own before the event of it arrives", async () => {
+    const s = setup()
+    const el = fakeViewport()
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 6; i += 1) await settle()
+    el.scrollTop = 1600
+    s.viewport.handlers.onScroll()
+    // The browser moves the view on between the event and the next frame.
+    el.scrollTop = 1575
+    await settle()
+    s.viewport.handlers.onScroll()
+    await settle()
+    s.chat.messagesByTab.lead.push({ id: 2, role: "assistant", content: "more" })
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1575)
+    s.wrapper.unmount()
+  })
+
   it("lets a finger that drags up slowly go, and follows again once back near the end", async () => {
     const s = setup()
     const el = fakeViewport()
@@ -189,7 +247,8 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
 
 describe("useTranscriptViewport and rows that grow once in view", () => {
   // A row off screen has a guessed height and takes its real one a frame after it is reached.
-  function growingViewport(growth) {
+  // Rows above that turn out shorter than guessed move the view up by `up` in the same frame.
+  function growingViewport(growth, { up = 0, onMove = () => {} } = {}) {
     const el = fakeViewport()
     let top = 0
     let grown = false
@@ -199,7 +258,11 @@ describe("useTranscriptViewport and rows that grow once in view", () => {
         top = Math.min(value, el.scrollHeight - el.clientHeight)
         if (!grown && value >= el.scrollHeight) {
           grown = true
-          requestAnimationFrame(() => (el.scrollHeight += growth))
+          requestAnimationFrame(() => {
+            el.scrollHeight += growth
+            top -= up
+            if (up) onMove()
+          })
         }
       },
     })
@@ -215,6 +278,37 @@ describe("useTranscriptViewport and rows that grow once in view", () => {
     expect(el.scrollTop).toBe(1900)
     expect(s.viewport.isNearBottom.value).toBe(true)
     s.wrapper.unmount()
+  })
+
+  it("ends at the real end when the rows above get shorter and those in view taller", async () => {
+    const s = setup()
+    const el = growingViewport(33, { up: 2, onMove: () => s.viewport.handlers.onScroll() })
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1633)
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    s.wrapper.unmount()
+  })
+
+  const key = (init) => new KeyboardEvent("keydown", { bubbles: true, ...init })
+  it.each([
+    ["the scroll bar", (view) => view.dispatchEvent(new Event("pointerdown", { bubbles: true }))],
+    ["a finger", (view) => view.dispatchEvent(new Event("touchstart", { bubbles: true }))],
+    ["a key after a click in the text", () => document.body.dispatchEvent(key({ key: "ArrowUp" }))],
+    ["shift and space", () => document.body.dispatchEvent(key({ key: " ", shiftKey: true }))],
+  ])("leaves the view where %s moved it while rows grow", async (_, act) => {
+    const s = setup()
+    const element = document.body.appendChild(document.createElement("div"))
+    const el = growingViewport(33, { up: 12, onMove: () => s.viewport.handlers.onScroll() })
+    el.contains = (node) => node === element
+    s.viewport.handlers.onViewportReady(el)
+    await nextTick()
+    act(element)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1588)
+    expect(s.viewport.isNearBottom.value).toBe(false)
+    s.wrapper.unmount()
+    element.remove()
   })
 
   it("lets a reader who scrolls up in the meantime go", async () => {
@@ -551,8 +645,9 @@ describe("useTranscriptViewport width changes", () => {
     const { el, resize } = watchedViewport({ top: 0, height: 100 })
     s.viewport.handlers.onViewportReady(el)
     await settle()
-    el.scrollTop = 1500
     for (let i = 0; i < 6; i += 1) await settle()
+    // The text that flows anew moves the view with it.
+    el.scrollTop = 1500
     resize(500)
     expect(el.scrollTop).toBe(2000)
     // Rows above the view had a guessed height; the narrower ones are taller once drawn.
@@ -805,5 +900,12 @@ describe("useTranscriptViewport loading earlier messages", () => {
     expect(s.viewport.earlierState.value).toBe("failed")
     await s.viewport.loadEarlier()
     expect(s.chat.ensureVisibleHistory).toHaveBeenCalledWith("lead")
+  })
+
+  it("does not call it a failure when the machine with the messages is away", () => {
+    const s = start({ loaded: 0, pages: 0 })
+    s.chat.machineAwayAt = () => "desk"
+    s.chat.historyPageByTab.lead = { pending: false, loadFailed: true }
+    expect(s.viewport.earlierState.value).toBe("away")
   })
 })

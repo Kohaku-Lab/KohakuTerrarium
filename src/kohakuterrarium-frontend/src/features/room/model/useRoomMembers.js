@@ -4,7 +4,7 @@ import { computed, ref } from "vue"
 
 import { useNotificationsStore } from "@/features/attention/store/notifications"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
-import { channelMembers, creatureStatus } from "@/features/session/model/sessionModel"
+import { absenceIn, channelMembers, creatureStatus } from "@/features/session/model/sessionModel"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { terrariumAPI } from "@/platform/api/api"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
@@ -35,6 +35,8 @@ export function useRoomMembers(ctx, channel) {
         key: tabKeyFor(creature.name, rootName()),
         status: creatureStatus(creature),
         guest: !!creature.guest,
+        site: creature.home_node || "",
+        ...absenceIn(creature),
       }))
       .sort((a, b) => a.name.localeCompare(b.name))
   })

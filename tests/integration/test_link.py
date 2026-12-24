@@ -97,7 +97,7 @@ class TestLink:
             assert not re.search(r"^ {4}kt-link|`kt-link", skill, re.MULTILINE)
             code, said = await agent.run(*line.split(), "--name", "claude")
             assert code == 0 and "You are claude" in said and "(normal)" in said
-            assert "claude  normal  seen 0m ago" in (await user("list"))[1]
+            assert "claude  normal  ada  seen 0 min ago" in (await user("list"))[1]
 
             # It is a member everybody sees, marked as a guest.
             shown = (await http.get(f"/active/{graph_id}/creatures")).json()

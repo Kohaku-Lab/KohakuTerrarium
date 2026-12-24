@@ -23,7 +23,8 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence import subagents as subagents_mod
 from kohakuterrarium.api.routes.persistence import viewer as viewer_mod
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, UnansweredError
+from kohakuterrarium.studio.persistence.live import Elsewhere
 from kohakuterrarium.studio.persistence.viewer.views import View
 from kohakuterrarium.terrarium.engine.engine import Terrarium
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -50,10 +51,10 @@ def _app() -> FastAPI:
 
 
 @pytest.fixture
-def _patch_resolve(monkeypatch):
+def _patch_resolve(monkeypatch, tmp_path):
     """Patch the path resolver, so that these tests need no session file."""
 
-    def install(*, resolve_returns=Path("/x/s.kohakutr")):
+    def install(*, resolve_returns=tmp_path / "s.kohakutr"):
         monkeypatch.setattr(
             folders_mod, "resolve_session_path", lambda n, *_a, **_k: resolve_returns
         )
@@ -221,6 +222,52 @@ class TestPersistedSubagents:
         )
         assert response.status_code == 409
 
+    @pytest.mark.parametrize("connected", [True, False], ids=["silent", "away"])
+    @pytest.mark.parametrize("has_run", [True, False])
+    def test_a_machine_that_cannot_say_hides_no_run_of_its_team(
+        self, monkeypatch, tmp_path, connected, has_run
+    ):
+        paths = {}
+        for name in ("at_desk", "here"):
+            paths[name] = tmp_path / f"{name}.kohakutr"
+            store = SessionStore(str(paths[name]))
+            store.init_meta(name, "agent", "/p", "/w", ["parent"])
+            if name == "here" and has_run:
+                store.save_subagent(
+                    "parent",
+                    "explore",
+                    0,
+                    {"job_id": "agent_explore_11111111"},
+                    conv_json='{"messages":[{"role":"assistant","content":"done"}]}',
+                )
+            store.close()
+
+        async def _members(session_name, service, folders):
+            return list(paths.items())
+
+        class _Silent:
+            async def node_call(self, *args, **kwargs):
+                raise UnansweredError("no answer", code="slow", machine="desk")
+
+        def _elsewhere(service, path):
+            at_desk = path == paths["at_desk"]
+            return Elsewhere("desk", "graph_1", connected) if at_desk else None
+
+        monkeypatch.setattr(subagents_mod, "member_files_or_404", _members)
+        monkeypatch.setattr(subagents_mod, "written_elsewhere", _elsewhere)
+        app = _app()
+        app.dependency_overrides[get_service] = _Silent
+        answer = TestClient(app, raise_server_exceptions=False).get(
+            "/sessions/team/subagents/conversation",
+            params={"parent": "parent", "job_id": "agent_explore_11111111"},
+        )
+        if has_run:
+            assert answer.json()["messages"][-1]["content"] == "done"
+        elif connected:
+            assert answer.status_code == 500  # The app turns the error into its words.
+        else:
+            assert (answer.status_code, "desk" in answer.text) == (404, True)
+
     def test_cluster_duplicate_exact_conflict_is_not_hidden_by_unique_exact_member(
         self, monkeypatch, tmp_path
     ):
@@ -357,8 +404,7 @@ class TestLiveSessionResolution:
         # actively-written file fails with SQLITE_IOERR. While the
         # session is live, every viewer read — addressed by graph_id OR
         # by the store's file stem — must reuse the engine's open store,
-        # so constructing a new store (and on-disk name resolution) is
-        # bombed.
+        # so constructing a new store is bombed.
         store_path = tmp_path / "alice_3f2a9c11.kohakutr"
         store = SessionStore(str(store_path))
         store.init_meta("alice", "agent", "/p", "/w", ["alice"])
@@ -369,7 +415,9 @@ class TestLiveSessionResolution:
             raise AssertionError("live viewer read must not reopen the session file")
 
         monkeypatch.setattr(views_mod, "SessionStore", _bomb)
-        monkeypatch.setattr(folders_mod, "resolve_session_path", _bomb)
+        monkeypatch.setattr(
+            folders_mod, "resolve_session_path", lambda n, *_a, **_k: None
+        )
         monkeypatch.setattr(diff_mod, "SessionStore", _bomb)
 
         app = FastAPI()
@@ -442,10 +490,13 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
         store.append_event(
             "alice", "user_message", {"content": f"q{turn}"}, turn_index=turn
         )
+        store.append_event(
+            "alice", "token_usage", {"prompt_tokens": turn}, turn_index=turn
+        )
     order = []
     read_slice = LiveReadView._read_slice
 
-    def observed(view, at, end):
+    def observed(view, *where):
         order.append("slice")
         if len(order) == 1:
             if stopped:
@@ -453,7 +504,7 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
                 assert _closing(store).wait(5)
             else:
                 store.submit(order.append, "write")
-        return read_slice(view, at, end)
+        return read_slice(view, *where)
 
     monkeypatch.setattr(LiveReadView, "_read_slice", observed)
     monkeypatch.setattr(live_reads, "SLICE_SECONDS", 0)
@@ -474,7 +525,9 @@ async def test_whole_log_reads_of_a_live_session_let_its_writes_through(
         if route.startswith("export"):
             assert "q29" in resp.text
         elif route == "events":
-            assert resp.json()["count"] == 29
+            assert resp.json()["count"] == 58
+        elif route == "summary":
+            assert resp.json()["totals"]["tokens"]["prompt"] == sum(range(1, 30))
         elif route == "turns":
             assert len(resp.json()["turns"]) == 29
     finally:
@@ -516,7 +569,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
     original_read, original_close = KVault.get_many, SessionStore.close
 
     def read(table, keys, *args, **kwargs):
-        if owner and table is owner[0].events.raw and not payloads:
+        if owner and table is owner[0].events.raw.raw and not payloads:
             reads.append(threading.get_ident())
             assert not closed.is_set()
             if len(reads) == 1:
@@ -564,7 +617,7 @@ async def test_cancelled_event_page_retains_worker_store(tmp_path, monkeypatch, 
         "limit": 2,
         "cursor": None,
     }
-    folders = SimpleNamespace(find=lambda _name: path)
+    folders = SimpleNamespace(find=lambda _name: path, exact=lambda _name: None)
     task = asyncio.create_task(
         viewer_mod.session_view(service, folders, "graph", "events", args)
     )
@@ -653,24 +706,26 @@ class TestTurns:
         async def _members(_session_name, _service, _folders):
             return [("member-a", Path("/a")), ("member-b", Path("/b"))]
 
-        captured = []
-
         def _fake_view(path, view, args):
-            captured.append(args)
-            rows = [{"turn_index": turn, "agent": path.name} for turn in range(1, 1201)]
+            turns = range(1, 1201) if path.name == "a" else range(1000, 2501)
+            rows = [{"turn_index": turn, "tokens_in": 1} for turn in turns]
             page = rows[args["offset"] : args["offset"] + args["limit"]]
             return {"turns": page, "total": len(rows)}
 
         monkeypatch.setattr(viewer_mod, "member_files_or_404", _members)
         monkeypatch.setattr(viewer_mod, "read_view", _fake_view)
 
-        resp = TestClient(_app()).get("/sessions/cluster/turns?limit=1000&offset=1000")
+        resp = TestClient(_app()).get(
+            "/sessions/cluster/turns?aggregate=true&limit=1000&offset=1000"
+        )
 
         assert resp.status_code == 200
-        assert len(resp.json()["turns"]) == 1000
-        assert resp.json()["offset"] == 1000
-        assert all(call["offset"] == 0 for call in captured)
-        assert all(call["limit"] == 2000 for call in captured)
+        body = resp.json()
+        assert (body["offset"], body["total"]) == (1000, 2500)
+        # A turn number that both machines have is one row.
+        assert [row["turn_index"] for row in body["turns"]] == [*range(1001, 2001)]
+        assert {row["tokens_in"] for row in body["turns"][:200]} == {2}
+        assert {row["tokens_in"] for row in body["turns"][200:]} == {1}
 
 
 # ── export ─────────────────────────────────────────────────────

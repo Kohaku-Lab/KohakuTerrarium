@@ -7,12 +7,16 @@ their sessions this machine has mirrored files.
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import Any
+from pathlib import Path
+from typing import Any, NamedTuple
 from weakref import WeakKeyDictionary
 
 from kohakuterrarium.studio.node import operations
 from kohakuterrarium.studio.node.sessions.here import directory_of
 from kohakuterrarium.studio.node.sessions.open_store import SessionNotLiveError
+from kohakuterrarium.terrarium.multi_node.own.directory import OwnDirectory
+from kohakuterrarium.terrarium.multi_node.record import record_of
+from kohakuterrarium.terrarium.multi_node.routing import graph_homes
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -39,6 +43,33 @@ async def ask_live(service: Any, operation: str, name: str, **args: Any) -> Any:
     if node is None:
         raise SessionNotLiveError(f"Session is not running: {name}")
     return await service.node_call(operation, {"name": name, **args}, node=node)
+
+
+class Elsewhere(NamedTuple):
+    """A session that another machine writes, whose copy is here."""
+
+    node: str
+    graph_id: str
+    connected: bool
+
+    async def ask(self, service: Any, operation: str, **args: Any) -> Any:
+        """Run a ``sessions.*`` operation on it, at its machine."""
+        asked = {"name": self.graph_id, **args}
+        return await service.node_call(operation, asked, node=self.node)
+
+
+def written_elsewhere(service: Any, path: Path) -> Elsewhere | None:
+    """The running session of another machine that the file at ``path`` is a copy of."""
+    mirror = getattr(service, "mirror", None)
+    if mirror is None:
+        return None
+    here, own = path.resolve(), files_node(service)
+    away = {graph: node for node, graph in record_of(service).away.values()}
+    homes = graph_homes(service)
+    for graph_id, node in {**away, **homes}.items():
+        if node != own and mirror.path_of(graph_id).resolve() == here:
+            return Elsewhere(node, graph_id, graph_id in homes)
+    return None
 
 
 @dataclass
@@ -72,7 +103,15 @@ async def live_facts(service: Any) -> dict[str, dict[str, Any]]:
         # It has not answered the last one who asked.
         return last.facts
     await asyncio.wait({last.asking}, timeout=KNOWN_SECONDS if known else NEW_SECONDS)
-    return last.facts
+    missing = directory.graphs.keys() - last.facts.keys()
+    return {**last.facts, **{one: _reported(directory, one) for one in missing}}
+
+
+def _reported(directory: OwnDirectory, graph_id: str) -> dict[str, Any]:
+    """What the node process reported of a session it did not answer about yet."""
+    facts = directory.facts(graph_id) or {}
+    path = facts.get("path")
+    return {"path": path, "meta": facts.get("meta") or {}, "comes_back": path is None}
 
 
 async def _ask_for_facts(service: Any, node: str, last: _LastFacts) -> None:
@@ -82,4 +121,11 @@ async def _ask_for_facts(service: Any, node: str, last: _LastFacts) -> None:
         logger.debug("the node did not say what its sessions are", error=str(exc))
 
 
-__all__ = ["SessionNotLiveError", "ask_live", "files_node", "live_facts"]
+__all__ = [
+    "Elsewhere",
+    "SessionNotLiveError",
+    "ask_live",
+    "files_node",
+    "live_facts",
+    "written_elsewhere",
+]

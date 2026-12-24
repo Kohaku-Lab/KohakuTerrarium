@@ -14,6 +14,7 @@ from pathlib import Path
 
 from kohakuterrarium.errors import WorkspaceFileError
 from kohakuterrarium.studio.attach.workspace.roots import BrowseRoots
+from kohakuterrarium.utils.file.atomic import open_to_read
 from kohakuterrarium.utils.file.path import coerce_fs_path
 
 # ``ERROR_DISK_FULL`` and ``ERROR_HANDLE_DISK_FULL``.
@@ -249,7 +250,8 @@ def _read_file_sync(path: str):
     file_path = _existing_file(path)
     try:
         stat = file_path.stat()
-        content = file_path.read_text(encoding="utf-8")
+        with open_to_read(file_path, encoding="utf-8") as file:
+            content = file.read()
     except UnicodeDecodeError:
         raise WorkspaceFileError("binary", f"Cannot read binary file: {path}") from None
     except OSError as e:

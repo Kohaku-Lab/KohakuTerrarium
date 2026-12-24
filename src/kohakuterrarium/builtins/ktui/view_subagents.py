@@ -8,7 +8,9 @@ from typing import Any
 
 from kohakutui.ui import Cell, Markdown, Node, Text
 
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.format import BATCH_TITLE, one_line
+from kohakuterrarium.builtins.ktui.words import say
 
 
 class SubagentCells:
@@ -27,7 +29,12 @@ class SubagentCells:
         self._assistant_end()
         if background:
             self._notice(
-                f"◆ {name}  {one_line(task, 60)} · background sub-agent", tone="agent"
+                say(
+                    "◆ {name}  {task} · background sub-agent",
+                    name=name,
+                    task=one_line(task, 60),
+                ),
+                tone="agent",
             )
             return
         spec = Cell(
@@ -62,7 +69,7 @@ class SubagentCells:
                 batch = parent
                 if self.batch_size > 0:
                     batch = parent.add(
-                        Cell(role="tool", batch=self.batch_size, title=BATCH_TITLE)
+                        Cell(role="tool", batch=self.batch_size, title=say(BATCH_TITLE))
                     )
                     self._sub_batch[job_id] = batch
             children.append((tool, batch.add(spec)))
@@ -84,7 +91,11 @@ class SubagentCells:
         cell = self._cells.pop(job_id, None)
         self._children.pop(job_id, None)
         self._sub_batch.pop(job_id, None)
+        plain = plain_end(error)
+        error = plain or error
         status = "error" if error else "ok"
+        if plain:
+            status = "interrupted"
         summary = one_line(error, 70) if error else stats
         if cell is None:
             spec = Cell(
@@ -98,7 +109,7 @@ class SubagentCells:
             self._seal_late(spec)
             return
         if error:
-            cell.add(Text(error, tone="danger"))
+            cell.add(Text(error, tone="muted" if plain else "danger"))
         elif result.strip():
             cell.add(Markdown(source=result))
         cell.update(status=status, summary=summary)

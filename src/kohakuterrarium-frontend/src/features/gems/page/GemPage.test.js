@@ -14,6 +14,8 @@ vi.mock("@/platform/api/api", async (original) => {
 })
 
 import GemTab from "@/features/gems/page/GemTab.vue"
+import { backToAsker, connecting } from "@/features/setup/state"
+import { useNodeProcessStore } from "@/features/cluster/store/nodeProcess"
 import { useGemsStore } from "@/features/gems/store/gems"
 import { fakeGemsAPI, gemRow } from "@/features/gems/testing"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -55,7 +57,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
     { do: "started", session: "s1", title: "Fix the tests" },
     {
       do: "told",
-      text: "The tests pass again.",
+      text: "The tests pass again:\nrun `git merge gem/ruby`.",
       result: "r1",
       files: ["D:\\code\\out\\report.pdf"],
     },
@@ -73,7 +75,7 @@ it("shows the diary: results first seen now, quiet wakes as one line, sessions t
   gems.results.mockResolvedValue([{ id: "r1", text: "The tests pass again.", opened: null }])
   await open()
   expect(part("diary-wake").text()).toContain("New")
-  expect(part("diary-wake").text()).toContain("The tests pass again.")
+  expect(part("diary-told").text()).toContain("run git merge gem/ruby.")
   expect(gems.opened).toHaveBeenCalledWith("ruby", "r1")
   expect(wrapper.findAll('[data-test="diary-quiet"]')).toHaveLength(1)
   expect(part("diary-quiet").text()).toContain("Looked around 2 times")
@@ -160,13 +162,63 @@ it("says in the words of the page what stopped a wake, and that KT does not answ
   gems.get.mockResolvedValue(gemRow({ failures: 1, ...cut }))
   useLocaleStore().setLocale("zh-TW")
   await open()
-  expect(part("gem-failed").text()).toContain("KT 在中途停止了")
+  expect(part("gem-failed").text()).toContain("KT 在中途停止或重新啟動了")
+  expect(part("gem-connect").exists()).toBe(false)
+  gems.get.mockResolvedValue(gemRow({ failures: 1, trouble: { kind: "model", text: "" } }))
+  wrapper.unmount()
+  await open()
+  expect(part("gem-failed").text()).toContain("KT 還沒有模型")
+  await part("gem-connect").trigger("click")
+  expect(connecting.value).toBe(true)
+  // Once there is a model, it does not wait for its next time.
+  expect(gems.wake).not.toHaveBeenCalled()
+  backToAsker()
+  expect(gems.wake).toHaveBeenCalledWith("ruby")
+  const away = { kind: "away", text: "Connection refused" }
+  gems.get.mockResolvedValue(gemRow({ failures: 1, trouble: away }))
+  gems.diary.mockResolvedValue({
+    entries: [wake(1, 60, { nothing: false, outcome: "failed", trouble: away })],
+    more: false,
+  })
+  wrapper.unmount()
+  await open()
+  expect(part("gem-failed").text()).toContain("連不上它的模型")
+  expect(part("gem-failed").text()).not.toContain("refused")
+  await part("diary-more").trigger("click")
+  expect(part("diary-wake").text()).toContain("連不上它的模型 · Connection refused")
   const silent = Object.assign(new Error("Network Error"), { code: "ERR_NETWORK" })
   gems.wake.mockRejectedValue(silent)
   await part("gem-wake").trigger("click")
   await flushPromises()
   expect(wrapper.find('[role="alert"]').text()).toContain("KT 沒有回應")
   useLocaleStore().setLocale("en")
+})
+
+it("says that it sleeps while the process of the creatures is stopped", async () => {
+  await open()
+  const why = { response: { status: 503, data: { detail: "The part of KohakuTerrarium" } } }
+  for (const one of ["get", "diary", "work", "results"]) gems[one].mockRejectedValue(why)
+  const at = new Date(2026, 0, 5, 14, 20).getTime() / 1000
+  useNodeProcessStore().status = { separate: true, state: "stopped", next_try: at }
+  await part("gem-wake").trigger("click")
+  await flushPromises()
+  expect(part("gem-state").text()).toContain("tries again at 14:20")
+  expect(part("gem-state").text()).not.toContain("Next")
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  for (const one of ["gem-wake", "gem-rest", "gem-talk"])
+    expect(part(one).attributes("disabled"), one).toBeDefined()
+})
+
+it("tells of an entry that comes back only when, and of one for once that it waits", async () => {
+  const item = { state: "open", source: "manager", note: "" }
+  gems.work.mockResolvedValue([
+    { ...item, id: "g1", what: "daily", wake: { kind: "daily", at: "15:00" } },
+    { ...item, id: "g2", what: "plain", wake: null },
+  ])
+  await open()
+  expect(part("gem-work-g1").text()).not.toContain("Not started")
+  expect(part("gem-work-g1").text()).toContain("15:00")
+  expect(part("gem-work-g2").text()).toContain("Not started")
 })
 
 it("closes when the Gem is removed, here or somewhere else, and asks no more", async () => {
@@ -206,6 +258,22 @@ it("opens each of its views at the top", async () => {
   await part("gem-view-diary").trigger("click")
   await flushPromises()
   expect(wrapper.get("main").element.scrollTop).toBe(0)
+})
+
+it("shows the length its conversation is kept at, also one that was set elsewhere", async () => {
+  gems.get.mockResolvedValue(gemRow({ settings: { ...gemRow().settings, compact_at: 60_000 } }))
+  await open()
+  await part("gem-view-settings").trigger("click")
+  await flushPromises()
+  const sizes = wrapper
+    .findAllComponents({ name: "ElSelect" })
+    .find((one) => one.attributes("data-test") === "gem-length")
+  expect(sizes.text()).toContain("60K")
+  sizes.vm.$emit("update:modelValue", 0)
+  await flushPromises()
+  await part("gem-save").trigger("click")
+  await flushPromises()
+  expect(gems.change.mock.calls.at(-1)[1].settings.compact_at).toBe(0)
 })
 
 it("saves quiet hours and notices with the settings", async () => {

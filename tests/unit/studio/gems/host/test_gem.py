@@ -1,10 +1,12 @@
 """``studio/gems/host/gem.py``, ``session.py`` and ``turn.py``: odd moments of a life."""
 
 import asyncio
+import shutil
 from collections import deque
 
 import pytest
 
+from kohakuterrarium.builtins.ktui.format import trigger_line
 from kohakuterrarium.core.tools.gate import visible_tool_names
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.session.pearls.read import list_pearls
@@ -16,15 +18,25 @@ from kohakuterrarium.studio.manage.unattended import started_by
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.sessions.live.registry import live_sessions
 from kohakuterrarium.studio.sessions.live.tracking import mark_live
+from kohakuterrarium.studio.sessions.module_defaults import session_defaults
 from kohakuterrarium.studio.sessions.summary import writer
 from kohakuterrarium.studio.sessions.summary.tracking import hook_of
+from kohakuterrarium.studio.setup import approvals
+from kohakuterrarium.studio.setup.flow import SetupFlow
 from kohakuterrarium.terrarium.guest.seat import take_seat
 from kohakuterrarium.terrarium.service.direct import question_of
+from kohakuterrarium.utils.config_dir import config_dir
 from kohakuterrarium.utils.file.scope import FolderScope
+from kohakuterrarium.utils.language import prefer
 from kohakuterrarium.utils.limits import Limits
+from kohakuterrarium.utils.saved_sessions import any_saved_session
 
 from tests.helpers.gem_life import DAY, HOUR, call
 from tests.helpers.waiting import wait_until
+from tests.unit._fakes.package_backend import (
+    install_harness_package,
+    kt_home,  # noqa: F401
+)
 
 
 async def test_the_gem_of_kt_makes_a_page_while_nobody_looks(life):
@@ -50,6 +62,21 @@ async def test_its_chat_says_why_it_woke(life, ruby):
     logged = [e for _, e in agent.session_store.get_all_events() if e.get("notice")]
     asked = [{"kind": "asked", "text": ""}]
     assert shown["why"] == logged[-1]["notice"]["why"] == asked
+    prefer("zh-TW")
+    try:
+        assert trigger_line(shown, "gem") == "⚡ 醒來：你叫醒它"
+    finally:
+        prefer(None)
+
+
+async def test_a_gem_before_setup_leaves_its_questions_open(life, ruby):
+    folder = config_dir() / "sessions"
+    folder.mkdir(parents=True, exist_ok=True)
+    shutil.copy(ruby.gem.state.session_path, folder)
+    assert any_saved_session()
+    assert SetupFlow().needed()
+    assert approvals.asks() and not approvals.answered()
+    assert session_defaults(watched=True)["plugin"]["permgate"]["enabled"] is True
 
 
 async def _hang(life, ruby):
@@ -57,6 +84,22 @@ async def _hang(life, ruby):
     life.minds.hold = asyncio.Event()
     ruby.wake_now()
     await wait_until(lambda: ruby.session.creature.agent._processing_lock.locked())
+
+
+async def test_a_wake_asked_for_in_a_talk_begins_when_that_ends(life, ruby):
+    start, agent = life.clock.now(), ruby.session.creature.agent
+    life.minds.hold = asyncio.Event()
+    talk = asyncio.create_task(agent.inject_input("hello", source="chat"))
+    await wait_until(lambda: life.minds.held)
+    ruby.wake_now()
+    await asyncio.sleep(0.05)
+    assert life.wakes(start) == [] and ruby.gem.state.open_wake is None
+    life.minds.release()
+    await talk
+    await life.settled()
+    (wake,) = life.wakes(start)
+    assert wake["reasons"] == ["the user woke you"]
+    assert life.clock.now() == start, "no time had to pass"
 
 
 async def test_a_turn_without_end_is_stopped_and_tried_again(life, ruby):
@@ -106,7 +149,8 @@ async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, 
     assert life.wakes(start) == []
     await life.pass_time(HOUR)
     (wake,) = life.wakes(start)
-    assert wake["reasons"] == [GIVEN]
+    # What it answers to the user is not "found nothing".
+    assert (wake["reasons"], wake["did"], wake["nothing"]) == ([GIVEN], [], False)
     assert "fix the typo" in life.minds.read[-1]
     assert "name the pages" in life.minds.read[-1]
 
@@ -189,6 +233,16 @@ async def test_an_unknown_creature_is_said_and_can_be_corrected(life):
     gem.wake_now()
     await life.settled()
     assert gem.gem.state.error == "" and gem.session.id
+
+
+async def test_a_gem_may_be_an_agent_that_keeps_its_own_conversation(kt_home, life):
+    install_harness_package(kt_home, name="fakeh", creature_class="FakeHarness")
+    gem = await life.host.create(
+        {"name": "Opal", "creature": str(life.folder / "jewel"), "model": "fakeh/h-1"}
+    )
+    await life.settled()
+    assert type(gem.session.creature.agent).__name__ == "FakeHarness"
+    assert gem.gem.state.error == ""
 
 
 async def test_its_own_question_is_closed_too(life, ruby):

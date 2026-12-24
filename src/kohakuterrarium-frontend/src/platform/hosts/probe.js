@@ -24,6 +24,9 @@ async function ask(url, headers = {}) {
   }
 }
 
+/** Whether a KT server answers there, whatever it says; an empty `url` is the page's own server. */
+export const isReachable = async (url = "") => (await ask(`${url}/api/auth/capabilities`)) !== null
+
 const wantsAccount = (answer) => answer?.body?.detail?.error === "auth_required"
 
 /** Who is logged in on a server that does not tell with its name; undefined without an answer. */
@@ -36,7 +39,8 @@ async function askForUser(base, headers) {
 /**
  * @typedef {"ok" | "page" | "token" | "login" | "unreachable" | "mixed" | "notKt"} HostStatus
  * @typedef {{ status: HostStatus, wrong?: boolean, name?: string, version?: string, user?: object | null,
- *   adminToken?: "off" | "missing" | "wrong" | "valid", capabilities?: object }} HostAnswer
+ *   adminToken?: "off" | "missing" | "wrong" | "valid", capabilities?: object, firstAdmin?: "" | "make" | "ask" }} HostAnswer
+ * `firstAdmin`: accounts are on without an administrator, and the caller may `make` one or has to `ask`.
  *
  * @param {{ url: string, token?: string, adminToken?: string, userToken?: string, pageKey?: string }} host  an empty `url` is the page's own server
  * @returns {Promise<HostAnswer>}  `wrong` says that the login sent was refused
@@ -64,7 +68,8 @@ export async function probeHost(host) {
   const accounts = capabilities.multi_user
   let user = null
   if (accounts?.enabled) user = described ? described.user : await askForUser(base, headers)
-  const found = { name, version, adminToken, user, capabilities }
+  const firstAdmin = described?.first_admin || ""
+  const found = { name, version, adminToken, user, capabilities, firstAdmin }
   if (accounts?.mode === "required" && user === null)
     return { status: "login", wrong: Boolean(host.userToken), ...found }
   return { status: "ok", ...found }

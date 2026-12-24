@@ -7,6 +7,7 @@
 import { computed, inject } from "vue"
 
 import { MessageRow, provideMessageActions } from "@kohakuterrarium/chat-ui"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useChatStore } from "@/features/chat/store/chat"
 import RoomMessage from "@/features/room/message/RoomMessage.vue"
 import { useInstancesStore } from "@/features/shell/store/instances"
@@ -22,20 +23,19 @@ const props = defineProps({
   tabId: { type: String, default: "" },
 })
 
-// Dashboard provider wrapper: installs the Dashboard-owned seams the shared
-// production MessageRow consumes. The rows of a channel are the room's own.
+// What the message row takes from the page around it. The rows of a channel are the room's own.
 const instances = useInstancesStore()
 const chat = inject("chatStore", null) || useChatStore()
 provideMessageActions({
-  markdownOrigin: window.location.origin,
+  markdownOrigin: pageOrigin(),
   saverFor: (tab) => attachmentSaver(chat, tab),
 })
 
-// The machine of a creature that wrote to a channel.
+// The machine of a creature that wrote to a channel, "" for one that is not here now.
 const homeNode = computed(() => {
   const inst = instances.current
   if (props.message.role !== "channel" || !props.message.senderId || !inst) return ""
   const c = (inst.creatures || []).find((c) => c.name === props.message.sender)
-  return c?.home_node || inst.home_node || "_host"
+  return c ? c.home_node || inst.home_node || "_host" : ""
 })
 </script>

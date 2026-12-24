@@ -91,7 +91,7 @@ def test_pending_unowned_source_uses_live_members_and_survives_failed_checkpoint
         with monkeypatch.context() as patch:
             patch.setattr(
                 target,
-                "checkpoint",
+                "flush",
                 lambda: (_ for _ in ()).throw(OSError("disk full")),
             )
             with pytest.raises(OSError, match="disk full"):

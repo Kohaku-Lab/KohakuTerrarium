@@ -6,6 +6,7 @@ vi.mock("@/platform/device/useDensity", () => ({
   useDensity: () => ({ isCompact: { value: true } }),
 }))
 vi.mock("@/platform/api/api", () => ({
+  configAPI: { getModels: vi.fn(async () => []) },
   terrariumAPI: { startCreature: vi.fn(), stopCreature: vi.fn(), switchCreatureModel: vi.fn() },
 }))
 
@@ -25,7 +26,7 @@ describe("PhoneAgentSheet", () => {
       props: { name: "worker" },
       tab: "status",
     })
-    expect(wrapper.find("[data-test='phone-agent-model']").text()).toContain("codex/gpt-5")
+    expect(wrapper.find("[data-test='phone-agent-model']").text()).toContain("gpt-5")
     await wrapper.find("[data-test='phone-agent-stop']").trigger("click")
     await flushPromises()
     expect(terrariumAPI.stopCreature).toHaveBeenCalledWith("g1", "worker")

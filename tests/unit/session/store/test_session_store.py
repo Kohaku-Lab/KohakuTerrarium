@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 
 import kohakuterrarium.session.store.lifecycle.tables as store_tables_mod
-from kohakuterrarium.core.memory.model import CHANGED_EVENT, CREATURE, NoteChange
 from kohakuterrarium.errors import SessionLockedError
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.tables import TABLE_NAMES
@@ -235,7 +234,8 @@ class TestEventIdWatermark:
             def broken_flush():
                 raise OSError("disk full")
 
-            failing.events.flush_cache = broken_flush
+            # The KVault below the layers that decode and hold rows.
+            failing.events.raw.raw.flush_cache = broken_flush
         finally:
             failing.close()
         assert _counters(path) == [1 + SessionStore.EVENT_ID_BLOCK, 0]
@@ -517,6 +517,7 @@ class TestConversation:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             s.conversation["a"] = json.dumps(
                 {"messages": [{"role": "user", "content": "x"}]}
@@ -897,103 +898,29 @@ class TestDiscoverAttachedAgents:
             s.close()
 
 
-# ── search ────────────────────────────────────────────────────────
+# ── read-only ─────────────────────────────────────────────────────
 
 
-class TestSearch:
-    def test_search_finds_text(self, tmp_path):
-        s = _store(tmp_path)
-        try:
-            _, eid = s.append_event(
-                "a",
-                "user_message",
-                {"content": "the quick brown fox jumps over the lazy dog"},
-            )
-            s.flush()
-            hits = s.search("quick", k=5)
-            # The indexed event is found; result carries score + meta.
-            assert len(hits) == 1
-            assert hits[0]["meta"]["agent"] == "a"
-            assert hits[0]["meta"]["type"] == "user_message"
-            assert hits[0]["meta"]["event_id"] == eid
-            assert isinstance(hits[0]["score"], (int, float))
-        finally:
-            s.close()
-
-    def test_search_no_match_returns_empty(self, tmp_path):
-        s = _store(tmp_path)
-        try:
-            s.append_event("a", "user_message", {"content": "the quick brown fox"})
-            s.flush()
-            # A term absent from every indexed document yields nothing.
-            assert s.search("nonexistentterm", k=5) == []
-        finally:
-            s.close()
-
-    def test_the_text_of_a_note_is_stored_once(self, tmp_path):
-        s = _store(tmp_path)
-        try:
-            change = NoteChange("plan", "the quick brown fox", by=CREATURE)
-            s.append_event("a", CHANGED_EVENT, change.payload())
-            s.append_event("a", "user_message", {"content": "a quick question"})
-            hits = s.search("quick", k=5)
-            assert [hit["meta"]["type"] for hit in hits] == ["user_message"]
-        finally:
-            s.close()
-
-    def test_search_sees_rows_buffered_since_last_flush(self, tmp_path):
-        s = SessionStore(
-            str(tmp_path / "buffered.kohakutr"),
-            flush_every_n_events=1000,
-            flush_every_n_seconds=0,
-        )
-        try:
-            s.append_event("a", "user_message", {"content": "unflushed needle text"})
-            s.save_channel_message("ops", {"sender": "a", "content": "channel needle"})
-            assert s._unflushed_event_count == 1
-            hits = s.search("needle", k=5)
-            assert {hit["meta"]["type"] for hit in hits} == {"user_message", "channel"}
-            assert s._unflushed_event_count == 0
-        finally:
-            s.close()
-
-    def test_read_only_store_searches_and_rejects_appends(self, tmp_path):
-        path = tmp_path / "ro.kohakutr"
-        s = SessionStore(str(path))
-        try:
-            s.append_event("a", "user_message", {"content": "persisted needle text"})
-        finally:
-            s.close()
-        before = path.read_bytes()
-        ro = SessionStore.open_readonly(path)
-        try:
-            assert [h["meta"]["agent"] for h in ro.search("needle", k=5)] == ["a"]
-            with pytest.raises(PermissionError):
-                ro.append_event("a", "text", {"content": "nope"})
-            ro.flush()
-        finally:
-            ro.close()
-        # A WAL-shared reader may leave empty sidecars; the file is untouched.
-        assert path.read_bytes() == before
-        with pytest.raises(FileNotFoundError):
-            SessionStore.open_readonly(tmp_path / "absent.kohakutr")
-
-    def test_read_only_search_never_creates_the_fts_table(self, tmp_path):
-        from kohakuvault import KVault
-
-        path = tmp_path / "nofts.kohakutr"
-        with closing(KVault(str(path), table="meta")) as meta:
-            meta.enable_auto_pack()
-            meta["session_id"] = "nofts"
-        before = path.read_bytes()
-        ro = SessionStore.open_readonly(path)
-        try:
-            assert ro.search("anything", k=5) == []
-        finally:
-            ro.close()
-        assert path.read_bytes() == before
-        wal = tmp_path / "nofts.kohakutr-wal"
-        assert not wal.exists() or wal.stat().st_size == 0
+def test_a_read_only_store_rejects_appends_and_leaves_the_file(tmp_path):
+    path = tmp_path / "ro.kohakutr"
+    s = SessionStore(str(path))
+    try:
+        s.append_event("a", "user_message", {"content": "persisted text"})
+    finally:
+        s.close()
+    before = path.read_bytes()
+    ro = SessionStore.open_readonly(path)
+    try:
+        assert [e["content"] for e in ro.get_events("a")] == ["persisted text"]
+        with pytest.raises(PermissionError):
+            ro.append_event("a", "text", {"content": "nope"})
+        ro.flush()
+    finally:
+        ro.close()
+    # A WAL-shared reader may leave empty sidecars; the file is untouched.
+    assert path.read_bytes() == before
+    with pytest.raises(FileNotFoundError):
+        SessionStore.open_readonly(tmp_path / "absent.kohakutr")
 
 
 # ── flush / close ─────────────────────────────────────────────────
@@ -1144,6 +1071,7 @@ class TestLoadConversationShapes:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             s.conversation["alice"] = json.dumps(
                 [{"role": "user", "content": "legacy"}]
@@ -1158,6 +1086,7 @@ class TestLoadConversationShapes:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             s.conversation["bob"] = json.dumps(
                 {"messages": [{"role": "user", "content": "wrapped"}]}
@@ -1172,6 +1101,7 @@ class TestLoadConversationShapes:
         import json
 
         s = _store(tmp_path)
+        s.meta["format_version"] = 3
         try:
             # A JSON int -- neither a list nor a {messages:...} dict.
             s.conversation["carol"] = json.dumps(42)
@@ -1502,18 +1432,16 @@ class TestPartialOpenCleanup:
 
         class RecordingKVault(real_kvault):
             def __init__(self, *args, **kwargs):
+                if kwargs["table"] == TABLE_NAMES[-1]:
+                    raise RuntimeError("last table failed")
                 super().__init__(*args, **kwargs)
                 opened.append(self)
 
-        def _boom(*args, **kwargs):
-            raise RuntimeError("fts open failed")
-
         monkeypatch.setattr(store_tables_mod, "KVault", RecordingKVault)
-        monkeypatch.setattr(store_tables_mod, "TextVault", _boom)
         threads_before = threading.active_count()
         with pytest.raises(RuntimeError):
             SessionStore(tmp_path / "s.kohakutr")
-        assert len(opened) == len(TABLE_NAMES)
+        assert len(opened) == len(TABLE_NAMES) - 1
         assert all(table._closed and table._inner is None for table in opened)
         assert threading.active_count() == threads_before
 

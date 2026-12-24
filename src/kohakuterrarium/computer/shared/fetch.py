@@ -84,4 +84,6 @@ def _link(root: Path, name: str, target: str) -> None:
 
 
 def _failed(url: str, exc: httpx.HTTPError) -> PlaceUnavailableError:
-    return PlaceUnavailableError(f"could not get {url}: {exc or type(exc).__name__}")
+    return PlaceUnavailableError(
+        f"could not get {url}: {str(exc) or type(exc).__name__}"
+    )

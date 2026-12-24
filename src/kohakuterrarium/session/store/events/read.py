@@ -3,6 +3,7 @@
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from kohakuterrarium.session.file_note import is_over
 from kohakuterrarium.session.store.events.key_index import EventKeyIndex
 from kohakuterrarium.session.store.events.paths import (
     freeze_path,
@@ -29,6 +30,8 @@ class EventReadMixin:
     global_max_event_id: int
     written_namespaces: Callable[[], list[str] | None]
     events: Any
+    # Owned by the store handle.
+    unsaved_since: float | None
 
     def get_events(self, agent: str, since_event_id: int | None = None) -> list[dict]:
         """Get events for an agent, ordered by sequence.
@@ -122,11 +125,13 @@ class EventReadMixin:
         ids; those jobs are NOT synthesized as interrupted. Callers
         serving a live session's history should pass the running jobs;
         resume-time callers (post-restart, every unfinished job IS dead)
-        leave it ``None``.
+        leave it ``None``. A note that saving failed is left out once it is over.
         """
         events = dedupe_adjacent_duplicate_events(
             self.get_events(agent, since_event_id=since_event_id)
         )
+        since = self.unsaved_since
+        events = [event for event in events if not is_over(event, since)]
         return normalize_resumable_events(events, live_job_ids=live_job_ids)
 
     def get_all_events(self) -> list[tuple[str, dict]]:

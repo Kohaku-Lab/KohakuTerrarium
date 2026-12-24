@@ -36,7 +36,9 @@ vi.mock("@/features/setup/sessions", () => ({
 
 import SetupScreen from "./SetupScreen.vue"
 import FolderChoice from "@/features/shell/newSession/FolderChoice.vue"
-import { ownFolder, setup } from "@/features/setup/state"
+import SetupSection from "@/features/setup/settings/SetupSection.vue"
+import { connectModel, connecting, ownFolder, setup } from "@/features/setup/state"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const at = (screen, name) => screen.find(`[data-test="${name}"]`)
@@ -259,6 +261,43 @@ describe("SetupScreen", () => {
     })
     await click(again, "setup-demo")
     expect(sessions.lessons).toHaveBeenLastCalledWith({ demo: false })
+  })
+
+  it("goes back to the tab that asked for a model once the questions are answered", async () => {
+    const openTab = vi.spyOn(useTabsStore(), "openTab").mockImplementation(() => {})
+    const gem = { kind: "gem", id: "gem" }
+    connectModel({ from: gem })
+    openTab.mockClear()
+    const screen = await open(ownerView(), { again: true })
+    await screen.find('[data-test="setup-source-key"] button').trigger("click")
+    connected()
+    wire.scripts.push([done])
+    await type(screen, "key", "sk-1")
+    expect(openTab).not.toHaveBeenCalled()
+    api.approvals.mockResolvedValue({ ...ownerView().approvals, answered: true, chosen: "ask" })
+    await click(screen, "setup-approvals-ask")
+    expect(openTab.mock.calls).toEqual([[gem]])
+  })
+
+  it("has one Back in Settings, which leaves an attempt first and then the ways", async () => {
+    const found = [source("env", { provider: "openai" })]
+    const view = ownerView({ needed: false, fresh: false, connected: true, model: "m/x", found })
+    setup.view = null
+    api.view.mockResolvedValue(view)
+    api.detect.mockResolvedValue(view)
+    connecting.value = true
+    const section = mount(SetupSection, { global: { stubs: { DirectoryPicker: true } } })
+    await flushPromises()
+    wire.scripts.push([problem("refused", [action("retry")])])
+    await section.find('[data-test="setup-source-env"] button').trigger("click")
+    await flushPromises()
+    expect(at(section, "setup-attempt").exists()).toBe(true)
+    expect(at(section, "setup-cancel").exists()).toBe(false)
+    await click(section, "setup-section-back")
+    expect(at(section, "setup-sources").exists()).toBe(true)
+    await click(section, "setup-section-back")
+    expect(at(section, "setup-again").exists()).toBe(true)
+    section.unmount()
   })
 
   it("tells a guest who has to act and shows no way to enter a key", async () => {

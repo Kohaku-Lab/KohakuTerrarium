@@ -8,6 +8,8 @@ import { plainLine } from "@/features/chat/message/plainText"
 import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
 import { dateText } from "@/platform/time/dateText"
 
+const HOST = "_host"
+
 /** Last path segment of a config path or working directory ("" when absent). */
 export function baseName(path) {
   if (!path) return ""
@@ -22,9 +24,23 @@ export function originNode(session) {
   return session?.on_node || session?.home_node || session?.node_id || ""
 }
 
-/** Where to resume: the picked machine, else where it last ran, else the host. */
-export function resumeNode(session, picked) {
-  return picked || originNode(session) || "_host"
+/**
+ * Where to resume: the picked machine, else where it last ran, else the host.
+ * "" for a team on several machines, each part of which goes on where it was, as
+ * long as one of them is `connected` (null when that is not known).
+ */
+export function resumeNode(session, picked, connected = null) {
+  const parts = (session?.parts || []).filter((part) => part.state !== "gone")
+  const isThere = ({ node_id: node }) =>
+    !node || node === HOST || !connected || connected.includes(node)
+  if (!picked && parts.length > 1 && parts.some(isThere)) return ""
+  return picked || originNode(session) || HOST
+}
+
+/** The running conversation of a saved session, or of any part of its team; else null. */
+export function liveOf(session, liveBySavedName) {
+  const names = [session.name, ...(session.parts || []).map((part) => part.name)]
+  return names.map((name) => liveBySavedName.get(name)).find(Boolean) || null
 }
 
 /** Whether `line` only repeats `label` (a summary cut from that same prompt). */
@@ -37,48 +53,81 @@ function repeats(line, label) {
 
 /**
  * Whether a saved session runs now: `running`, `crashed` (the server went
- * down under it), `shutdown` (the server was stopped), `away` (its machine is
- * not connected), or "" (stopped by the user, or a session too old to say).
+ * down under it), `shutdown` (the server was stopped), `coming` (the server is
+ * bringing it back), `away` (its machine is not connected), or "" (stopped by the user, or a session too old to say).
  */
 export function sessionStatus(session) {
   const reason = session?.stop_reason
   if (reason === "crash") return "crashed"
-  if (reason === "shutdown" || reason === "away") return reason
+  if (["shutdown", "coming", "away"].includes(reason)) return reason
   if (!reason && session?.lifecycle?.live) return "running"
   return ""
+}
+
+/** The status of a listed session now: one that runs says so before the list is read again. */
+export function statusNow({ status }, live) {
+  return live && status ? "running" : status
+}
+
+/** The machine a session is on or last ran on, all of a team; "" for the computer of the server. */
+export function machineOf(row) {
+  if (row.parts?.length) {
+    const nodes = row.parts.map((part) => part.node_id)
+    return nodes.filter((one) => one && one !== HOST).join(", ")
+  }
+  const node = row.live?.node_id || row.node
+  return node === HOST ? "" : node
+}
+
+/** The machines a `historyRow` waits for or runs without, or "" when there is none or it does not say. */
+export function awayOn({ status, node, parts }) {
+  if (status !== "away" && status !== "running") return ""
+  const away = parts.filter((part) => part.stop_reason === "away").map((part) => part.node_id)
+  return away.join(", ") || (status === "away" ? node : "")
 }
 
 /**
  * Display fields of one saved session. `label` is the session's name, else
  * its one-line summary, else the recipe/creature it started from
- * (`labelFrom` says which); `key` is the storage name, never shown; `recipe` is shown as a chip when it is
- * not the label. `line` is the summary when not already the label, else the
- * latest prompt; both read as plain text, and `summaryText` is the summary as it
+ * (`labelFrom` says which); `key` is the storage name, never shown. `chip` is the
+ * recipe where neither the label nor the config says it. `line` is the summary when not already the label, else the
+ * latest prompt, or what a Gem said last; `asked` is the first prompt of a session without a summary, unless the
+ * label says it. All read as plain text, and `summaryText` is the summary as it
  * was written. Plus the config, the members and their count, working directory, the
  * project it belongs to (as the server says), its machine, status, origin,
- * the Gem that lives in it or who started it for the user, turn count and the
- * latest exchange.
+ * the Gem that lives in it or who started it for the user, turn count, the
+ * latest exchange and whether the last turn `failed`.
  */
 export function historyRow(session) {
+  const config = baseName(session?.config_path)
   const recipe = savedSessionLabel(session)
   const title = (session?.title || "").trim()
-  const summaryText = (session?.summary || "").trim()
+  const gemId = session?.kept_by?.kind === "gem" ? session.kept_by.id : ""
+  // The prompts of a Gem are the notes that wake it, not words of the user.
+  const written = !gemId || session?.summary_source !== "heuristic"
+  const summaryText = (written && session?.summary ? session.summary : "").trim()
   const summary = plainLine(summaryText)
   const labelFrom = title ? "title" : summary ? "summary" : "recipe"
   const label = title || summary || recipe
   const preview = extractTextPreview(session?.preview, 200)
   const lastUser = (session?.last_user || "").trim()
-  const line = (labelFrom !== "summary" && summary) || plainLine(lastUser || preview)
+  const lastReply = (session?.last_reply || "").trim()
+  const latest = gemId ? lastReply : lastUser || preview
+  const line = (labelFrom !== "summary" && summary) || plainLine(latest)
+  const asked = gemId ? "" : plainLine(preview || lastUser)
   return {
     key: session.name,
     label,
     labelFrom,
     recipe,
     line: repeats(line, label) ? "" : line,
+    asked: summary || repeats(asked, label) ? "" : asked,
     summary,
     summaryText,
-    summaryFrom: session?.summary_source || "",
-    config: baseName(session?.config_path),
+    summaryFrom: (summary && session?.summary_source) || "",
+    config,
+    chip: recipe !== label && recipe !== config ? recipe : "",
+    failed: Boolean(session?.last_turn_failed),
     agents: session?.agents?.length || 0,
     agentNames: session?.agents || [],
     pwd: session?.pwd || "",
@@ -87,11 +136,13 @@ export function historyRow(session) {
     projectName: session?.project?.name || "",
     preview,
     lastUser,
-    lastReply: (session?.last_reply || "").trim(),
+    lastReply,
     turns: session?.turn_count || 0,
     node: originNode(session),
+    // The sessions of a team, one for each of its machines.
+    parts: session?.parts || [],
     status: sessionStatus(session),
-    gemId: session?.kept_by?.kind === "gem" ? session.kept_by.id : "",
+    gemId,
     // The machine whose own part this is, when the session went on on another one.
     keptFrom: session?.kept_from || "",
     startedBy: session?.started_by || "",
@@ -102,6 +153,11 @@ export function historyRow(session) {
     createdAt: session?.created_at || "",
     hasVectorIndex: !!session?.has_vector_index,
   }
+}
+
+/** One line that tells the session of `row` from others: its label, else what was asked in it. */
+export function knownBy({ label, labelFrom, line }) {
+  return (labelFrom === "recipe" && line) || label
 }
 
 /**

@@ -181,6 +181,7 @@ class OverflowRecoveryState:
 _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
     "_last_tool_calls": list,
     "_last_usage": dict,
+    "_answer_cut": bool,
     "_last_assistant_parts": list,
     "_last_assistant_extra_fields": dict,
     "_emergency_drop_callbacks": list,
@@ -189,11 +190,24 @@ _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
 }
 
 
+class _ConfiguredModel:
+    """``provider.model``: the model of its configuration until it sets its own."""
+
+    def __get__(self, provider: Any, owner: type | None = None) -> Any:
+        return self if provider is None else provider.config.model
+
+
 class BaseLLMProvider:
     """Provide shared chat, normalization, and overflow-recovery behavior."""
 
     # An empty name deliberately prevents provider-native tool compatibility.
     provider_name: str = ""
+
+    # The model id the provider sends.
+    model: Any = _ConfiguredModel()
+
+    # The ``provider/name[@variations]`` it was built from; empty without one.
+    _llm_identifier: str = ""
 
     # A fork uses its origin's SDK client; closing the fork leaves it open.
     _borrowed_client: bool = False
@@ -444,6 +458,11 @@ class BaseLLMProvider:
     def last_usage(self) -> dict[str, int]:
         """Return provider-specific token usage from the last completion."""
         return getattr(self, "_last_usage", {})
+
+    @property
+    def answer_was_cut(self) -> bool:
+        """Whether the last answer ends in the middle, at a limit for its length."""
+        return getattr(self, "_answer_cut", False)
 
     @property
     def last_assistant_content_parts(self) -> list[Any] | None:

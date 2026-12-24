@@ -362,7 +362,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/help` | `/h`, `/?` | 列出指令。 |
 | `/status` | `/info` | 模型、訊息數、工具、作業、壓縮狀態。 |
 | `/model [name]` | `/llm` | 顯示目前的模型或切換。可以寫 `provider/name[@variations]`。 |
-| `/settings` | `/config` | 打開設定：金鑰、提供者、模型、MCP 伺服器。 |
+| `/settings` | `/config` | 打開設定：金鑰、供應商、模型、MCP 伺服器。 |
 | `/clear` | | 清除對話。工作階段的記錄仍保留歷史。 |
 | `/compact` | | 立刻壓縮上下文。 |
 | `/regen` | `/regenerate`, `/retry` | 重新回答上一輪，成為新的分支。 |
@@ -375,7 +375,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 | `/memory [name]` | `/scratchpad`, `/pad` | 顯示或修改記憶：`set <name> <text>`、`share <name>`、`keep <name>`、`delete <name>`、`clear`。 |
 | `/plugin [list\|enable\|disable\|toggle] [name]` | `/plugins` | 列出或切換外掛。 |
 | `/module [list\|enable\|disable\|set\|edit\|reset] [name]` | `/modules`, `/mod` | 外掛與工具和它們的選項：列出、切換、修改。 |
-| `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 顯示或修改由提供者執行的工具的選項，只對這個工作階段有效。`--reset` 清除。 |
+| `/tool_options [tool] [option=value]` | `/tool-options`, `/tooloptions` | 顯示或修改由供應商執行的工具的選項，只對這個工作階段有效。`--reset` 清除。 |
 | `/skill [list\|enable\|disable\|toggle\|show] [name]` | `/skills` | 列出或切換程序式 skill。 |
 | `/<skill-name> [args]` | | 執行已啟用的程序式 skill（沒有同名指令時）。 |
 | `/system_prompt` | `/sysprompt`, `/system-prompt` | 顯示模型實際收到的 system prompt。 |
@@ -398,7 +398,7 @@ Slash 指令位於 `src/kohakuterrarium/builtins/user_commands/`，作用於你�
 LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架溝通（不經過工具往返）。定義於
 `src/kohakuterrarium/commands/`。
 
-框架命令使用與工具呼叫**同一語法家族**：它們遵循生物設定的 `tool_format`（bracket / XML / native）。預設是帶有裸識別子 placeholder 的 bracket 形式：
+框架命令使用與工具呼叫**同一語法家族**：它們存在於文字形式的 `tool_format`（bracket / XML）；`native` 的生物用的是 `info` 與 `skill` 工具。bracket 形式如下，佔位處是裸識別字：
 
 - `[/info]tool_or_subagent[info/]`：按需載入某個工具、子代理或程序性技能的文件。
 - `[/read_job]job_id[read_job/]`：讀取背景 job 的輸出。內文支援 `--lines N` 與 `--offset M`。
@@ -509,13 +509,13 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 - `gemini-3.5-flash-lite-or`
 - `nano-banana` (Nano Banana 2.1 生圖模型，OpenRouter)
 
-### 已棄用的預設
+### 已棄用的預設集
 
-已退役的預設仍可解析，會落到同一 provider 上的後繼預設並記錄警告：
+已退役的預設集仍可解析，會落到同一 provider 上的後繼預設集並記錄警告：
 `gemini-3.1-pro` → `gemini-4-argon`、`gemini-3.5-flash` → `gemini-3.8-flash`、
 `gemini-3.1-flash-lite` → `gemini-3.5-flash-lite`（`gemini` 與 `openrouter`，
 含 `-direct` / `-or` 名稱）。
-已刪除的預設在原路由上不再解析。同名的使用者預設優先。
+已刪除的預設集在原路由上不再解析。同名的使用者預設集優先。
 
 ### Google Gemma (OpenRouter)
 

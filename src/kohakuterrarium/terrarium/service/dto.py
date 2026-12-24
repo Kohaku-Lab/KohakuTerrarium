@@ -145,6 +145,8 @@ class CreatureInfo:
     former_names: tuple[str, ...] = ()
     # Ids of earlier runs, which address the creature only within its session.
     former_ids: tuple[str, ...] = ()
+    # The id of its picture.
+    look: str = field(default="", compare=False)
     # Running usage counters are telemetry, not identity: excluded from eq/hash.
     token_usage: dict[str, int] = field(default_factory=dict, compare=False)
     context_tokens: int = field(default=0, compare=False)
@@ -159,6 +161,8 @@ class CreatureInfo:
     guest: dict[str, Any] | None = field(default=None, compare=False)
     # Its place in the line of creators; see ``spawn.budget.Place``.
     place: dict[str, Any] | None = field(default=None, compare=False)
+    # In the answer to a start: it has the defaults that came with the request.
+    prepared: bool = field(default=False, compare=False)
 
 
 def recorded_channel_message(channel: str, row: dict[str, Any]) -> dict[str, Any]:
@@ -229,6 +233,7 @@ def creature_to_info(creature: CreatureLike) -> CreatureInfo:
         config_name=str(config_name or ""),
         former_names=tuple(getattr(creature, "former_names", None) or ()),
         former_ids=tuple(getattr(creature, "former_ids", None) or ()),
+        look=str(getattr(creature, "look", "") or ""),
         token_usage=tokens["token_usage"],
         context_tokens=tokens["context_tokens"],
         capabilities=creature_capabilities(agent),

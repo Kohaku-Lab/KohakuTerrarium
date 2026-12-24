@@ -41,15 +41,15 @@ export default {
     "setup.after.canvas.title": "See what creatures make",
     "setup.after.canvas.detail":
       "Ask for a page or a document and it opens on the canvas. What a creature makes there is called a pearl; the library keeps them all under Pearls.",
-    "setup.after.gems.title": "Let a Gem look after KT",
+    "setup.after.gems.title": "Let Gems look after KT",
     "setup.after.gems.detail":
-      "A Gem wakes by itself, starts and checks sessions, and tells you what came out.",
+      "Gems wakes by itself, starts and checks sessions, and tells you what came out.",
     "setup.after.agents.title": "Bring in an agent you already use",
     "setup.after.agents.detail":
       "Claude Code, Codex and others stay in their own program and join a session, or manage KT for you.",
     "setup.after.more.title": "Find more creatures",
     "setup.after.more.detail": "The library has creatures and teams that others made.",
-    "setup.after.gems.go": "Set up a Gem",
+    "setup.after.gems.go": "Set up a Gems",
     "setup.after.agents.go": "Invite an agent",
     "setup.demoMark": "Demo: the answers were written beforehand and are not from a model.",
     "setup.unreachable": "The server did not answer.",
@@ -107,16 +107,16 @@ export default {
     "setup.after.phone.detail": "工作階段繼續在這裡執行，手機可以看，也可以回答詢問。",
     "setup.after.canvas.title": "看生物做出來的東西",
     "setup.after.canvas.detail":
-      "請牠做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都收在資源庫的「珍珠」。",
-    "setup.after.gems.title": "請 Gem 照顧 KT",
-    "setup.after.gems.detail": "Gem 會自己醒來，開工作階段、檢查結果，再告訴你做出了什麼。",
-    "setup.after.agents.title": "請你已經在用的代理來幫忙",
+      "請它做一個網頁或一份文件，就會在畫布上打開。生物做出來的東西叫珍珠，全都收在資源庫的「珍珠」。",
+    "setup.after.gems.title": "請 Gems 照顧 KT",
+    "setup.after.gems.detail": "Gems 會自己醒來，開工作階段、檢查結果，再告訴你做出了什麼。",
+    "setup.after.agents.title": "請你已經在用的 agent 來幫忙",
     "setup.after.agents.detail":
-      "Claude Code、Codex 等代理留在自己的程式裡，可以加入一個工作階段，或替你管理 KT。",
+      "Claude Code、Codex 等 agent 留在自己的程式裡，可以加入一個工作階段，或替你管理 KT。",
     "setup.after.more.title": "找更多生物",
     "setup.after.more.detail": "資源庫裡有別人做好的生物和團隊。",
-    "setup.after.gems.go": "設定一隻 Gem",
-    "setup.after.agents.go": "邀請代理",
+    "setup.after.gems.go": "設定一隻 Gems",
+    "setup.after.agents.go": "邀請 agent",
     "setup.demoMark": "示範：回答是事先寫好的，不是來自模型。",
     "setup.unreachable": "伺服器沒有回應。",
     "setup.model": "模型",
@@ -173,14 +173,14 @@ export default {
     "setup.after.canvas.title": "看生物做出来的东西",
     "setup.after.canvas.detail":
       "让它做一个网页或一份文档，就会在画布上打开。生物做出来的东西叫珍珠，全都收在资源库的“珍珠”里。",
-    "setup.after.gems.title": "请 Gem 照顾 KT",
-    "setup.after.gems.detail": "Gem 会自己醒来，开会话、检查结果，再告诉你做出了什么。",
+    "setup.after.gems.title": "请 Gems 照顾 KT",
+    "setup.after.gems.detail": "Gems 会自己醒来，开会话、检查结果，再告诉你做出了什么。",
     "setup.after.agents.title": "请你已经在用的 Agent 来帮忙",
     "setup.after.agents.detail":
       "Claude Code、Codex 等 Agent 留在自己的程序里，可以加入一个会话，或替你管理 KT。",
     "setup.after.more.title": "找更多生物",
     "setup.after.more.detail": "资源库里有别人做好的生物和团队。",
-    "setup.after.gems.go": "设置一只 Gem",
+    "setup.after.gems.go": "设置一只 Gems",
     "setup.after.agents.go": "邀请 Agent",
     "setup.demoMark": "演示：回答是事先写好的，不是来自模型。",
     "setup.unreachable": "服务器没有响应。",
@@ -239,15 +239,15 @@ export default {
     "setup.after.canvas.title": "クリーチャーが作ったものを見る",
     "setup.after.canvas.detail":
       "ページや文書を頼むと、キャンバスに開きます。クリーチャーが作ったものはパールと呼び、ライブラリの「パール」にすべて並びます。",
-    "setup.after.gems.title": "Gem に KT の世話を任せる",
+    "setup.after.gems.title": "Gems に KT の世話を任せる",
     "setup.after.gems.detail":
-      "Gem は自分で起き、セッションを始めて結果を確かめ、何ができたかを知らせます。",
+      "Gems は自分で起き、セッションを始めて結果を確かめ、何ができたかを知らせます。",
     "setup.after.agents.title": "いつものエージェントを招く",
     "setup.after.agents.detail":
       "Claude Code や Codex などは、自分のプログラムで動いたままセッションに加わったり、KT を管理したりできます。",
     "setup.after.more.title": "ほかのクリーチャーを探す",
     "setup.after.more.detail": "ライブラリには、ほかの人が作ったクリーチャーとチームがあります。",
-    "setup.after.gems.go": "Gem を設定する",
+    "setup.after.gems.go": "Gems を設定する",
     "setup.after.agents.go": "エージェントを招待",
     "setup.demoMark": "デモ：回答はあらかじめ書かれたもので、モデルの回答ではありません。",
     "setup.unreachable": "サーバーが応答しませんでした。",
@@ -307,15 +307,15 @@ export default {
     "setup.after.canvas.title": "크리처가 만든 것 보기",
     "setup.after.canvas.detail":
       "페이지나 문서를 부탁하면 캔버스에 열립니다. 크리처가 만든 것은 진주라고 하며, 라이브러리의 '진주'에 모두 모입니다.",
-    "setup.after.gems.title": "Gem에게 KT 맡기기",
+    "setup.after.gems.title": "Gems에게 KT 맡기기",
     "setup.after.gems.detail":
-      "Gem은 스스로 깨어나 세션을 시작하고 결과를 확인한 뒤, 무엇이 나왔는지 알려 줍니다.",
+      "Gems는 스스로 깨어나 세션을 시작하고 결과를 확인한 뒤, 무엇이 나왔는지 알려 줍니다.",
     "setup.after.agents.title": "이미 쓰는 에이전트 부르기",
     "setup.after.agents.detail":
       "Claude Code, Codex 등은 자기 프로그램에 그대로 있으면서 세션에 참여하거나 KT를 관리할 수 있습니다.",
     "setup.after.more.title": "더 많은 크리처 찾기",
     "setup.after.more.detail": "라이브러리에는 다른 사람이 만든 크리처와 팀이 있습니다.",
-    "setup.after.gems.go": "Gem 설정하기",
+    "setup.after.gems.go": "Gems 설정하기",
     "setup.after.agents.go": "에이전트 초대",
     "setup.demoMark": "데모: 답변은 미리 쓴 것이며 모델의 답변이 아닙니다.",
     "setup.unreachable": "서버가 응답하지 않았습니다.",
@@ -377,15 +377,15 @@ export default {
     "setup.after.canvas.title": "Sehen, was Kreaturen machen",
     "setup.after.canvas.detail":
       "Eine Seite oder ein Dokument verlangen, und es öffnet sich auf dem Canvas. Was eine Kreatur dort macht, heißt Perle; die Bibliothek sammelt alle unter „Perlen“.",
-    "setup.after.gems.title": "KT einem Gem anvertrauen",
+    "setup.after.gems.title": "KT einem Gems anvertrauen",
     "setup.after.gems.detail":
-      "Ein Gem wacht von selbst auf, startet und prüft Sitzungen und sagt, was herauskam.",
+      "Ein Gems wacht von selbst auf, startet und prüft Sitzungen und sagt, was herauskam.",
     "setup.after.agents.title": "Einen vertrauten Agenten dazuholen",
     "setup.after.agents.detail":
       "Claude Code, Codex und andere bleiben in ihrem Programm und nehmen an einer Sitzung teil oder verwalten KT.",
     "setup.after.more.title": "Mehr Kreaturen finden",
     "setup.after.more.detail": "Die Bibliothek hat Kreaturen und Teams, die andere gemacht haben.",
-    "setup.after.gems.go": "Einen Gem einrichten",
+    "setup.after.gems.go": "Ein Gems einrichten",
     "setup.after.agents.go": "Einen Agenten einladen",
     "setup.demoMark":
       "Demo: Die Antworten wurden vorher geschrieben und stammen nicht von einem Modell.",

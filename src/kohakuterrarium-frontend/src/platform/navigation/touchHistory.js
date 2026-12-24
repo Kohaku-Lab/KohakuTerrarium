@@ -9,6 +9,8 @@
  * This module is the only writer of these entries.
  */
 
+import { visitPage } from "@/platform/navigation/stack"
+
 const DEPTH = "ktDepth"
 const PAGES = "ktPages"
 // A traversal normally answers within a frame; past this the count is taken as it stands.
@@ -130,6 +132,11 @@ export function setPages(next, show = onPage) {
   pages = next && [...next]
   onPage = show
   scheduleSync()
+}
+
+/** Put the pages of an earlier `currentPages()` behind `id`, as if nothing was opened between them. */
+export function returnToPages(earlier, id) {
+  if (pages && earlier) setPages(visitPage(earlier, id))
 }
 
 /** Go back one page, as the browser's Back would with nothing over the page. False when there is none behind. */

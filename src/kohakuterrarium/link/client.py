@@ -64,8 +64,10 @@ person watches it in KT and can write to you there.
 - The user reads your answer in KT, not in the chat you run in: when they write to you
   there, answer with `kt-link send user "text"`.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
-  It ends when a message arrives; read it, act, and start the next one. In a tool
-  that cannot wake you, look now and then with `kt-link wait --for 0`.
+  It ends when a message arrives. The message is in its output: read that, or run
+  `kt-link read --last 5`. Another wait does not show it again, it waits for the next
+  one. Then act, and start the next wait. In a tool that cannot wake you, look now and
+  then with `kt-link wait --for 0`.
 - In Codex run `kt-link wait --wake codex` once, as a plain command, then end your turn.
   Do not watch it: it keeps running and gives you a prompt when there is something to
   read. Write each call plainly, or Codex blocks it: no pipe, no `$`, no Start-Process,
@@ -100,7 +102,7 @@ If you were invited to the whole KT, you sit in no session and manage all of the
   started, wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest: kt_look finds saved sessions, projects and creatures to
   start, kt_change stops sessions and changes their graph, kt_set changes a setting,
-  kt_work keeps your list.
+  kt_point shows the user where to click, kt_work keeps your list.
 - `kt-link read` without a session is your own record, also of what you missed.
 - A question about KT ("what is a creature?", "why does it ask me first?", "what does this
   cost?", "where are my sessions?") is about KT and its creatures, not about you. The user speaks with you in
@@ -117,11 +119,18 @@ If you were invited to the whole KT, you sit in no session and manage all of the
   server, do it: kt-link call kt_look "at=settings/NAME" says what it takes, then
     kt-link call kt_set "setting=look" "values.theme=dark"
   Say what it was, what it is now and how to change it back.
-  Answer in a few sentences: what it does, how it is set now, and where they change it,
-  with its link as kt_look gives it, `[words](/?open=...)`. It opens in the KT page;
-  elsewhere the words have to do. When you have changed something for the user for the
-  first time, add in one sentence how they do it themselves. No lectures, and no tips
-  nobody asked for.
+  What, why and where: answer in a few sentences what it does, how it is set now, and
+  where they change it, with its link as kt_look gives it, `[words](/?open=...)`. It
+  opens in the KT page; elsewhere the words have to do.
+  "How do I ...?", and what only they can do (keys, signing in, use from outside,
+  accounts): show it in the page they have open, instead of describing it:
+    kt-link call kt_look "at=page"       where they are, and the name of every control
+    kt-link call kt_point "steps.1.control=keys.unfold" "steps.1.text=Open the list" \\
+        "steps.2.control=key.edit:openrouter" "steps.2.text=Press here"
+  frames them one after the other, with your words. Then say in one sentence that it is
+  there. When you have changed something for
+  the user for the first time, add in one sentence how they do it themselves. No
+  lectures, and no tips nobody asked for.
 
 For everybody:
 

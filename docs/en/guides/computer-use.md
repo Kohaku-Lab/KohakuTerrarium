@@ -37,9 +37,9 @@ creature has them.
 | Place | What it is | Needs |
 | --- | --- | --- |
 | Linux desktop in Docker | a container for each creature | Docker; about 2 GB |
-| Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 2.5 GB |
+| Linux desktop in WSL | the same in one small WSL system that belongs to KohakuTerrarium | Windows with WSL; about 3 GB |
 | Android phone | a phone for each creature in Google's emulator, without a window | a processor with virtualization; about 7 GB, and 3 to 4 GB for each phone |
-| Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.1 GB |
+| Windows programs in the background | programs of your Windows, in windows behind yours | Windows; about 0.2 GB |
 | Second screen on this Linux | an invisible screen with the programs of this computer | Linux, and the packages the page names |
 
 All but the last are set up by a button on the page. On the Linux desktops the creature
@@ -47,6 +47,20 @@ can install programs with `sudo apt-get install`, and it reaches none of your
 files except the working folder of its session, at `/work`. Turn **Project
 folder** off to keep that apart too, and **Internet** off for desktops without a
 network. Both count for desktops made afterwards.
+
+A place that is set up keeps working after an update of KohakuTerrarium. When something
+newer can be had for it, such as better reading of words, its row says so and has a
+button **Set up again**. The same button tries a download again that did not work. Your
+desktops stay; a Docker desktop that exists already keeps what it has, new ones get the
+newer parts. In WSL the desktops that run end first, and their files stay. A creature
+that is working in Windows programs at that moment reads words once its session
+was stopped and started again.
+
+The WSL system lies in `computer/wsl` of KohakuTerrarium's own folder, so on the drive
+of your user folder unless `KT_CONFIG_DIR` names another. A set-up that was cut off, by a
+lost network or a restart, goes on with the same button. Its disk grows and does
+not shrink: what a deleted desktop leaves is used by the next ones. **Delete everything**
+takes the whole system away again.
 
 On a desktop or phone of its own the creature may do everything, `sudo` on Linux included.
 Only what holds up the place itself stays closed: it is not root on the phone, and a
@@ -78,7 +92,8 @@ keys directly. Your mouse, your keyboard and the window you are in stay yours.
 | Works | Mostly does not work |
 | --- | --- |
 | Clicks, straight drags, typing, single keys | Shortcuts with Ctrl or Alt, the mouse wheel, menus |
-| Dialogs, buttons, tool bars | Curved drags in one stroke, reading words out of the picture |
+| Dialogs, buttons, tool bars | Curved drags in one stroke |
+| Reading words in Latin, Chinese and Japanese letters | Reading Korean and Russian |
 
 When something does not get through, the creature is told so and what to use instead.
 
@@ -93,7 +108,12 @@ When something does not get through, the creature is told so and what to use ins
 - **Your windows.** You see its windows on the task bar and can use them yourself.
 
 The second screen on Linux is not apart: programs there reach your files, as in a
-terminal, and it cannot be kept from the network.
+terminal, and it cannot be kept from the network. It works after
+**Set up**, which gets what moves its mouse, types and reads words, about 110 MB, without
+administrator rights. If a program of the system is missing, the page first shows the
+command that installs it. On Alpine Linux and other systems without glibc 2.28 or newer,
+words are read by the package `tesseract-ocr`, which you install yourself; it reads less
+well.
 
 In a setup with several machines the page has a choice of the machine; each has
 places of its own.
@@ -120,6 +140,9 @@ among the tools of the session.
 doing ends there and it is told so; its next one waits until you press **Give
 back**. After three minutes without input the panel offers the return, after five
 it happens by itself. When you close the panel it happens after ten seconds.
+
+When you stop a creature while a script of its runs, or the script runs out of time, the
+script ends and the programs it opened stay open, with what is not saved in them.
 
 ## Desktops are kept
 

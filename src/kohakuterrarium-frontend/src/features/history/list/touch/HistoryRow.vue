@@ -4,16 +4,26 @@
       <SessionJar :creatures="creatures" :waiting="waits" />
       <span class="flex-1 min-w-0">
         <span class="text-[15.5px] leading-[21px] text-warm-800 dark:text-warm-100 line-clamp-2 [overflow-wrap:anywhere]" data-test="history-headline">{{ headline }}</span>
-        <span class="block truncate mt-px text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
-          <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }} · </template>
-          <template v-else-if="asks.length"
-            ><span class="i-carbon-warning-alt text-amber align-[-2px] mr-1.5" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="inline-block max-w-[62%] truncate align-bottom font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], recentTitle(row) || headline, t) }}</span> ·
-          </template>
-          <template v-else-if="standing"
-            ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ t(standing.text) }}</span> ·
-          </template>
-          <span data-test="history-parts">{{ parts.join(" · ") }}</span>
+        <span v-if="row.asked" class="block truncate text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-asked">{{ row.asked }}</span>
+        <span class="flex flex-wrap-reverse mt-px overflow-hidden text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" data-test="history-under">
+          <span v-if="stands" class="max-w-full truncate mr-3.5">
+            <template v-if="resuming"><span class="i-carbon-circle-dash animate-spin text-aquamarine align-[-2px] mr-1.5" />{{ resumeLabel(t, row.key) }}</template>
+            <template v-else-if="asks.length"
+              ><span class="i-carbon-warning-alt text-amber align-[-2px] mr-1.5" /><span class="sr-only">{{ t("touch.ask.waits") }}: </span><span class="font-medium text-amber-shadow dark:text-amber-light" data-test="history-waits">{{ waitLine(asks[0], recentTitle(row) || headline, t) }}</span>
+            </template>
+            <template v-else-if="standing"
+              ><span v-if="standing.icon" :class="standing.icon" class="text-warm-500 align-[-2px] mr-1.5" /><span v-else :class="standing.dot" class="inline-block w-1.5 h-1.5 rounded-full align-[2px] mr-1.5" /><span class="inline-block align-bottom first-letter:uppercase" :class="[standing.words, standing.words ? 'font-medium' : '']" :data-test="`history-status-${standing.id}`">{{ t(standing.text) }}</span>
+            </template>
+            <template v-if="row.failed && standing.id !== 'failed' && !asks.length && !resuming">
+              · <span class="text-coral" data-test="history-failed">{{ t("history.failed") }}</span>
+            </template>
+          </span>
+          <!-- On a line of its own its dot falls outside. -->
+          <span class="truncate" :class="stands ? '-ml-3.5 max-w-[calc(100%+0.875rem)]' : 'max-w-full'"
+            ><span v-if="stands" class="inline-block w-3.5 text-center">·</span><span data-test="history-parts">{{ parts.join(" · ") }}</span></span
+          >
         </span>
+        <span v-if="resuming && resumeNote(t, row.key)" class="block text-[13px] leading-[18px] text-warm-600 dark:text-warm-400" role="status" data-test="history-resume-note">{{ resumeNote(t, row.key) }}</span>
       </span>
     </button>
     <button type="button" class="shrink-0 w-12 h-11 flex items-center justify-center border-0 bg-transparent text-warm-500 active:text-iolite" :aria-label="t('history.actionsOf', { name: headline })" aria-haspopup="dialog" data-test="history-more" @click="$emit('more')"><span class="i-carbon-overflow-menu-horizontal text-lg" /></button>
@@ -23,17 +33,19 @@
 <script setup>
 import { computed } from "vue"
 
-import { creaturesOf, machineOf, standingOf } from "@/features/history/list/touch/rowParts"
+import { machineOf } from "@/features/history/list/historyRows"
+import { creaturesOf, standingOf } from "@/features/history/list/touch/rowParts"
 import { recentHeadline, recentTitle } from "@/features/lab/model/recentRow"
 import SessionJar from "@/features/lab/touch/SessionJar.vue"
 import { waitLine } from "@/features/shell/waiting/approval"
-import { resumeLabel } from "@/platform/api/resumeProgress"
+import { resumeLabel, resumeNote } from "@/platform/api/resumeProgress"
 import { useI18n } from "@/platform/i18n/i18n"
 import { useLongPress } from "@/platform/navigation/useLongPress"
 
 /**
- * One saved session: what it is about, then what it waits for or where it
- * stands, when, on which other machine, its name and its project. A tap emits
+ * One saved session: what it is about, or its name and what was asked first, then what it waits for or where it
+ * stands, when, on which other machine, its name and its project. Where one line is too
+ * short for all, the state goes under the rest. A tap emits
  * `open`; the three dots and a held finger `more`.
  */
 const props = defineProps({
@@ -51,10 +63,11 @@ const headline = computed(() => recentHeadline(props.row))
 const creatures = computed(() => creaturesOf(props.row))
 const waits = computed(() => props.asks.map((ask) => ask.who))
 const standing = computed(() => standingOf(props.row))
+const stands = computed(() => props.resuming || props.asks.length > 0 || Boolean(standing.value))
 const parts = computed(() => {
   const { keptFrom, startedBy, gemId, projectName, pwdName } = props.row
   const machine = machineOf(props.row)
-  return [props.when, machine && t("lab.rail.projects.onNode", { node: machine }), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gem", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
+  return [props.when, machine && t("lab.rail.projects.onNode", { node: machine }), keptFrom && t("machine.copy.chip", { machine: keptFrom }), gemId && "Gems", startedBy && t("symbionts.startedBy", { name: startedBy }), recentTitle(props.row), projectName ? props.project && projectName : pwdName].filter(Boolean)
 })
 
 let held = false

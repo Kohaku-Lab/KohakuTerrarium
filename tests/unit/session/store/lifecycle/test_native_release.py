@@ -21,7 +21,7 @@ def test_store_daemon_timeout_does_not_enable_new(tmp_path, partial):
     path = tmp_path / "daemon.kohakutr"
     store = SessionStore(path)
     entered, release = threading.Event(), threading.Event()
-    events = store.events
+    events = store.events.raw.raw
     events.disable_cache()
     original = events.flush_cache
 
@@ -40,7 +40,7 @@ def test_store_daemon_timeout_does_not_enable_new(tmp_path, partial):
         assert entered.wait(5)
         if partial:
             released = discard_partial_open(
-                [(name, getattr(store, name)) for name in (*TABLE_ATTRS, "fts")],
+                [(name, getattr(store, name)) for name in TABLE_ATTRS],
                 str(path),
             )
             assert not released

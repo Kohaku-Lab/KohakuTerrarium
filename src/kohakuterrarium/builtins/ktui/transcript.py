@@ -34,20 +34,57 @@ class Transcript(Node):
         node.update(tab_order="newest")
         return cls(app, node.id, node.kind)
 
-    def add(self, spec: Component, **where) -> Node:
-        """As :meth:`Node.add`; a user message counts as one turn."""
+    def add(self, spec: Component, turns: int | None = None, **where) -> Node:
+        """As :meth:`Node.add`; without ``turns`` a user message counts as one turn."""
         node = super().add(spec, **where)
-        self._record(node, int(isinstance(spec, Cell) and spec.role == "user"))
+        if turns is None:
+            turns = int(isinstance(spec, Cell) and spec.role == "user")
+        self._record(node, turns)
         return node
 
     def add_mark(self, spec: Component, turns: int, index: int | None = None) -> Node:
         """A cell standing for ``turns`` turns that are not in the document."""
-        node = super().add(spec, index=index)
-        if index is None:
-            self._record(node, turns)
-        else:
-            self._pending.insert(0, (node, turns))
+        if index is not None:
+            return self.insert(spec, index, turns)
+        node = super().add(spec)
+        self._record(node, turns)
         return node
+
+    def insert(self, spec: Component, index: int, turns: int = 0) -> Node:
+        """A cell at a place that scrollback lacks; it counts as ``turns`` turns."""
+        node = super().add(spec, index=index)
+        self._pending.insert(index - self._printed, (node, turns))
+        return node
+
+    def replace(self, node: Node, spec: Component) -> Node | None:
+        """A cell in the place of the finished ``node``; None when scrollback has that."""
+        for at, (one, turns) in enumerate(self._pending):
+            if one is node:
+                with self.app.batch():
+                    fresh = self.insert(spec, self._printed + at, turns)
+                    self.discard(node)
+                return fresh
+        return None
+
+    def place_of(self, node_id: int) -> int | None:
+        """Where a cell stands; None when scrollback has a part of the document."""
+        if self.printing or self._printed:
+            return None
+        ids = [node.id for node, _ in self._pending]
+        return ids.index(node_id) if node_id in ids else None
+
+    def count_turns(self, turns: Collection[int]) -> None:
+        """Have each of the cells ``turns`` count as one turn."""
+        self._pending = [
+            (node, 1 if node.id in turns else count) for node, count in self._pending
+        ]
+
+    def discard(self, node: Node) -> None:
+        """Takes a cell that is not finished out again."""
+        node.remove()
+        kept = [entry for entry in self._pending if entry[0] is not node]
+        self._printed -= len(kept) == len(self._pending)
+        self._pending = kept
 
     def take(self, node: Node) -> None:
         """Moves a node from elsewhere (the live region) to the end of the document."""

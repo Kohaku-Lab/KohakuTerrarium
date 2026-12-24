@@ -10,6 +10,7 @@ from kohakutui.ui import Composer
 
 import kohakuterrarium.builtins.ktui.interactions as mod
 from kohakuterrarium.builtins.ktui.interactions import Interactions
+from kohakuterrarium.builtins.ktui.pending import REPORTS_DRAFT
 from kohakuterrarium.modules.output.event import OutputEvent, UIReply
 
 
@@ -47,8 +48,8 @@ class _Shell:
         self.composer.focus()
         self.interactions = Interactions(self)
 
-    async def dialog(self, spec):
-        return await self.app.run_dialog_async(spec)
+    async def dialog(self, spec, on_open=None):
+        return await self.app.run_dialog_async(spec, on_open=on_open)
 
     def refresh(self) -> None:
         pass
@@ -91,6 +92,21 @@ def _ask(shell, event_id: str, router=None, detail: str = "ls", **kwargs) -> _Ro
     )
     shell.interactions.add(event, router, shell.view)
     return router
+
+
+def _ask_text(shell, event_id: str, router=None, **payload) -> _Router:
+    router = router or _Router()
+    payload = {"prompt": f"Which bucket for {event_id}?", **payload}
+    event = OutputEvent(type="ask_text", interactive=True, id=event_id, payload=payload)
+    shell.interactions.add(event, router, shell.view)
+    return router
+
+
+async def _type_answer(shell, text: str, shown: str) -> None:
+    shell.interactions.open_current()
+    await _until(lambda: "enter submit" in _screen(shell), "the dialog")
+    shell.app.inject({"text": text})
+    await _until(lambda: shown in _screen(shell), "the typed text")
 
 
 async def _until(predicate, what: str) -> None:
@@ -159,6 +175,53 @@ async def test_an_open_one_answered_elsewhere_gives_the_keys_back(shell):
     ]
 
 
+async def test_the_answer_that_counted_is_named(shell):
+    """Also when another one was already on its way from here."""
+    theirs, ours = {"text": "theirs"}, {"text": "mine"}
+    _ask(shell, "a")
+    shell.interactions.answered("a", "deny", {})
+    _ask_text(shell, "b")
+    shell.interactions.answered("b", "submit", theirs)
+    for event_id, counted in (("c", theirs), ("d", ours)):
+        router = _ask_text(shell, event_id)
+        await _type_answer(shell, "mine", "mine")
+        shell.app.inject({"key": "enter"})
+        await _until(lambda: router.replies, "the reply")
+        shell.interactions.answered(event_id, "submit", counted)
+    assert [text for _kind, text, *_ in shell.view.rendered] == [
+        "Allow a? · answered elsewhere: Deny",
+        "Which bucket for b? · answered elsewhere: theirs",
+        "Which bucket for c? · answered elsewhere: theirs",
+    ]
+
+
+async def test_who_is_away_is_answered_once_the_machine_is_back(shell):
+    router = _ask(shell, "a")
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog")
+    router.away_at = "desk"
+    shell.app.inject({"key": "enter"})
+    hint = "answer once desk is back"
+    await _until(lambda: f"{hint}" in _screen(shell), "the notice")
+    shell.interactions.open_current()
+    await _until(lambda: "│ > " in _screen(shell), "the input box back")
+    assert router.replies == [] and shell.interactions.count == 1
+
+    # One that can be answered is announced in its place.
+    second = _ask(shell, "b")
+    assert (shell.interactions.count, shell.interactions.answerable) == (2, 1)
+    shell.interactions.machines_changed()
+    assert shell.interactions.current.id == "b" and second.replies == []
+    shell.interactions.supersede("b")
+
+    router.away_at = ""
+    shell.interactions.machines_changed()
+    shell.interactions.open_current()
+    await _until(lambda: "› ✗  Deny" in _screen(shell), "the dialog again")
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: router.replies, "the reply")
+
+
 async def test_f2_right_after_the_item_changed_is_not_taken_for_it(shell, monkeypatch):
     monkeypatch.setattr(mod, "SETTLE_SECONDS", 0.2)
     _ask(shell, "a")
@@ -225,6 +288,55 @@ async def test_a_timeout_removes_it_and_a_late_reply_says_so(shell):
     shell.app.inject({"key": "enter"})
     await _until(lambda: "too late (superseded)" in _screen(shell), "the notice")
     assert router.replies
+
+
+async def test_a_text_that_was_not_taken_is_not_lost(shell):
+    _ask_text(shell, "a", router=_Router(accept=False))
+    await _type_answer(shell, "eu-west", "› eu-west")
+    shell.app.inject({"key": "enter"})
+    unsent = ("notice", "not sent: eu-west", "warning", None)
+    await _until(lambda: unsent in shell.view.rendered, "the text in the chat")
+    await _until(lambda: "enter submit" not in _screen(shell), "the dialog closed")
+
+    away = _ask_text(shell, "b")
+    await _type_answer(shell, "us-east", "› us-east")
+    away.away_at = "desk"
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: "answer once desk is back" in _screen(shell), "the notice")
+    away.away_at = ""
+    shell.interactions.open_current()
+    await _until(lambda: "› us-east" in _screen(shell), "the text again")
+    shell.app.inject({"key": "enter"})
+    await _until(lambda: away.replies, "the reply")
+    assert away.replies[0].values == {"text": "us-east"}
+    assert shell.view.rendered == [unsent]
+
+
+@pytest.mark.skipif(not REPORTS_DRAFT, reason="this KohakuTUI reports no typed text")
+async def test_what_is_typed_outlives_the_dialog(shell):
+    router = _ask_text(shell, "a", default="eu")
+    _ask_text(shell, "b")
+    await _type_answer(shell, "-west", "› eu-west")
+    shell.app.inject({"key": "esc"})
+    await _until(lambda: "enter submit" not in _screen(shell), "put off")
+    await _type_answer(shell, "-1", "› eu-west-1")
+    # to the other one and back
+    shell.interactions.next()
+    await _until(lambda: "enter submit" not in _screen(shell), "closed")
+    shell.interactions.next()
+    await _type_answer(shell, "a", "› eu-west-1a")
+    assert shell.view.rendered == [] and router.replies == []
+
+    shell.interactions.supersede("a")
+    assert shell.view.rendered == [
+        ("notice", "Which bucket for a? · answered elsewhere", "muted", None),
+        ("notice", "not sent: eu-west-1a", "warning", None),
+    ]
+    # nothing was typed for the other one, so nothing is said when it goes
+    shell.interactions.supersede("b")
+    assert [row[1] for row in shell.view.rendered][2:] == [
+        "Which bucket for b? · answered elsewhere"
+    ]
 
 
 async def test_a_question_of_its_own_waits_like_the_others(shell):

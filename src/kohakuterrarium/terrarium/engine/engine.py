@@ -11,7 +11,14 @@ union on graph merge, session-store copy on graph split).
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterator
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+)
 from contextlib import AbstractAsyncContextManager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -20,6 +27,7 @@ import kohakuterrarium.session.run_state as _run_state
 import kohakuterrarium.terrarium.session.autosession as _autosession
 import kohakuterrarium.terrarium.channels.lifecycle as _lifecycle
 import kohakuterrarium.terrarium.channels.channels as _channels
+import kohakuterrarium.terrarium.creature.settling as _settling
 import kohakuterrarium.terrarium.engine.creature_add as _engine_creature_add
 import kohakuterrarium.terrarium.engine.observability as _observability
 import kohakuterrarium.terrarium.graph.checkpoint as _checkpoint
@@ -163,12 +171,16 @@ class Terrarium:
         self._retired_stores: list[Callable[[], None]] = []
         # Unfinished copies of an earlier run are removed from the session dir once.
         self._session_dir_swept = False
+        # The looks a new creature leaves to others while it can.
+        self.looks_taken: Callable[[], Iterable[str]] = tuple
         # Where splits put new session files when there is no session dir.
         self._split_dir: Path | None = None
         # Finds the file of a session that ended here and is still being sent.
         self._ended_session: Callable[[str], Path | None] = lambda _sid: None
         # Waits until the host has every record of a session that ended here.
         self._records_sent: Callable[[str], Awaitable[None]] | None = None
+        # Sends the host what was added to the file of a session that ended here.
+        self._send_added: Callable[[str, Path], None] = lambda _sid, _path: None
         # Keeps the sender away from a session that ended here while it is deleted.
         self._deleting_ended: Callable[[str], AbstractAsyncContextManager] = (
             lambda _sid: nullcontext()
@@ -200,14 +212,17 @@ class Terrarium:
         recipe: "TerrariumConfig | str",
         *,
         pwd: str | None = None,
+        llm: Any = None,
+        io: str = "config",
+        session: "bool | str | Path | SessionStore | None" = None,
         drive_config: Any = None,
         drive_registrations: "tuple[Any, ...] | list[Any] | None" = None,
         drive_store: Any = None,
     ) -> "Terrarium":
         """Build a Terrarium from a recipe.
 
-        Drive configuration belongs to the engine constructor and is never read
-        from the recipe. See :meth:`apply_recipe`.
+        ``llm``, ``io`` and ``session`` are those of :meth:`apply_recipe`. Drive
+        configuration belongs to the engine constructor, never to the recipe.
         """
         engine = cls(
             pwd=pwd,
@@ -215,7 +230,7 @@ class Terrarium:
             drive_registrations=drive_registrations,
             drive_store=drive_store,
         )
-        await engine.apply_recipe(recipe, pwd=pwd)
+        await engine.apply_recipe(recipe, pwd=pwd, llm=llm, io=io, session=session)
         engine._runtime_prompt.attach()
         return engine
 
@@ -420,6 +435,7 @@ class Terrarium:
         _generation: int | None = None,
         _creator: Place | None = None,
         _admit: Callable[[], None] | None = None,
+        settings: "_engine_creature_add.CreatureSettings | None" = None,
     ) -> Creature:
         """Build and insert one creature into the engine.
 
@@ -427,14 +443,16 @@ class Terrarium:
         spawns it (``parent_creature_id``); ``spawn_limit`` lowers how many
         creatures may live below a spawned one. ``fallback_llm`` selects the
         model when neither ``llm`` nor the config does. ``io`` is described at
-        :func:`build_creature`.
+        :func:`build_creature`. ``settings`` (see ``creature.settling``) are given to
+        it before it starts; without ``start`` by :meth:`settle`.
         """
         limits = self.limits_for_new(parent_creature_id)
         if limits is not None and isinstance(config, Creature):
             if getattr(config.agent, "limits", limits) is None:
                 raise ValueError("a creature built without limits cannot join here")
+        settles = start and settings is not None
         with under(limits):
-            return await _engine_creature_add.add_creature(
+            added = await _engine_creature_add.add_creature(
                 self,
                 config,
                 graph=graph,
@@ -442,7 +460,7 @@ class Terrarium:
                 llm=llm,
                 fallback_llm=fallback_llm,
                 pwd=pwd,
-                start=start,
+                start=start and not settles,
                 is_privileged=is_privileged,
                 parent_creature_id=parent_creature_id,
                 spawn_limit=spawn_limit,
@@ -456,9 +474,27 @@ class Terrarium:
                 plugins=plugins,
                 identity_reserved=_identity_reserved,
                 admit=_admit,
+                settings=settings,
                 builder=build_creature,
                 sync_tools=sync_group_tools,
             )
+        if settles:
+            try:
+                await self.settle(added)
+                await self.start(added)
+            except BaseException:
+                await finish_owned(self.remove_creature(added, split=False))
+                raise
+        return added
+
+    async def settle(self, creature: CreatureRef) -> None:
+        """Give an added creature the settings it waits for, and record that it has them."""
+        c = self._creature(creature)
+        if c.unsettled is None:
+            return
+        await _settling.give_settings(c.agent, c.unsettled)
+        c.unsettled = None
+        await _checkpoint.checkpoint(self, c.graph_id)
 
     async def set_spawn_budget(
         self, creature: CreatureRef, **limits: int | float | str
@@ -504,18 +540,27 @@ class Terrarium:
         deepest first. ``split=False`` keeps the remaining members in one graph;
         it is for undoing an add that just happened, so the graph returns exactly
         to how it was. What a guest leaves behind always stays in one graph.
+        With the last creature of a graph its guests leave, and its session is
+        paused and closed; after an undone add that is up to the caller.
         Raises ``KeyError`` when the creature is not in the engine.
         """
         cid = self._resolve_creature_id(creature)
         c = self._creatures.get(cid)
         if c is None:
             raise KeyError(f"creature {cid!r} not in engine")
+        ends_session = split
         if is_guest(c):
             split = False
+        ran = c.is_running
         if subtree:
             await c.stop(requested=False)
             while below := descendants(self.get_graph(c.graph_id), cid):
                 await self.remove_creature(below[-1], split=split)
+        graph = self._topology.graphs.get(c.graph_id)
+        if ends_session and graph is not None and set(graph.resident_ids) == {cid}:
+            for guest in graph.creature_ids - {cid}:
+                self._creatures[guest].agent.left = True
+                await self.remove_creature(guest)
         old_gid = c.graph_id
         await c.stop(requested=False)
         # A creature-scoped Drive orphans-and-blocks on removal,
@@ -564,6 +609,10 @@ class Terrarium:
             # away entirely (a split re-homes the manager instead).
             if old_gid not in self._topology.graphs:
                 self._environments.pop(old_gid, None)
+                if ends_session:
+                    await _autosession.pause_emptied_session(
+                        self, old_gid, record_key(c) if ran else None
+                    )
                 await _checkpoint.checkpoint(self, old_gid)
                 _checkpoint.discard(self, old_gid)
                 if self._drive_runtime is not None:
@@ -593,6 +642,8 @@ class Terrarium:
             if left is not None and len(_topo.find_components(left)) > 1:
                 await self.enroll_members(old_gid)
         await self._drain_drive_topology()
+        if ends_session:
+            await _autosession.close_emptied_session(self, old_gid)
 
     def capture_context(self, creature: CreatureRef) -> ContextSnapshot:
         """Capture the immutable context of a creature hosted by this engine."""
@@ -606,8 +657,13 @@ class Terrarium:
         return c
 
     def list_creatures(self) -> list[Creature]:
-        """All currently-hosted creatures."""
-        return list(self._creatures.values())
+        """All currently-hosted creatures, those of a graph in the order they joined it."""
+        joined = (cid for g in self._topology.graphs.values() for cid in g.creature_ids)
+        place = {cid: at for at, cid in enumerate(joined)}
+        return sorted(
+            self._creatures.values(),
+            key=lambda c: place.get(c.creature_id, len(place)),
+        )
 
     # ------------------------------------------------------------------
     # pythonic accessors
@@ -776,6 +832,16 @@ class Terrarium:
         await self._drain_drive_topology()
         return result
 
+    async def join_channel_graph(
+        self, creature: CreatureRef, graph_id: str, channel: str
+    ) -> str:
+        """Make the graph of a creature part of that of a channel; the graph's id."""
+        graph = self.get_graph(graph_id)
+        if channel not in graph.channels:
+            raise KeyError(f"channel {channel!r} not in session {graph_id!r}")
+        member = next(iter(graph.creature_ids))
+        return await _channels.ensure_same_graph(self, member, creature)
+
     async def disconnect(
         self,
         sender: CreatureRef,
@@ -935,6 +1001,7 @@ class Terrarium:
         created_ids: list[str] | None = None,
         io: str = "config",
         on_applied: Callable[[GraphTopology], Awaitable[None]] | None = None,
+        settings: "_engine_creature_add.CreatureSettings | None" = None,
     ) -> GraphTopology:
         """Apply a terrarium recipe into this engine.
 
@@ -942,12 +1009,14 @@ class Terrarium:
         ``created_ids`` collects only creatures added by this call.
         ``on_applied`` runs after the members are in place and before the
         checkpoint; if it raises, the whole application rolls back.
+        ``settings`` are for each creature, which :meth:`settle` gives it: with them
+        the recipe does not start any.
         """
         kwargs = {
             "graph": graph,
             "pwd": pwd if pwd is not None else self._pwd,
             "strict": strict,
-            "start": start,
+            "start": start and settings is None,
             "creature_builder": creature_builder,
             "created_ids": created_ids,
         }
@@ -971,6 +1040,10 @@ class Terrarium:
             with _checkpoint.suppress(self), under(self.limits_for_new()):
                 topo = await _recipe.apply_recipe(self, recipe, **kwargs)
                 if topo is not None:
+                    for cid in transaction.created_creature_ids if settings else ():
+                        _engine_creature_add.expect_settings(
+                            self._creatures[cid], settings
+                        )
                     previous_store = self._session_stores.get(topo.graph_id)
                     if (
                         previous_store is not None

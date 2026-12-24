@@ -10,23 +10,25 @@ interrupted sub-agents visible in trace and cost totals.
 """
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from kohakuterrarium.core.compact.shown import COMPACTION_ENDS
 from kohakuterrarium.llm.cost import COST_FIELDS
-from kohakuterrarium.session.history.replay import dedupe_adjacent_duplicate_events
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.carried import without_carried
+from kohakuterrarium.session.store.events.tally import (
+    CHILD_TOKEN_TYPES,
+    Did,
+    TurnTally,
+    event_failed,
+    event_turn,
+)
 from kohakuterrarium.studio.persistence.viewer.costs import with_costs
 
-# Summary and rollup views must classify the same event types as errors.
-ERROR_EVENT_TYPES = frozenset({"tool_error", "subagent_error", "processing_error"})
-_TOKEN_EVENT_TYPES = frozenset({"token_usage", "turn_token_usage"})
-_SUBAGENT_TOKEN_EVENT_TYPES = frozenset({"subagent_token_usage", "subagent_result"})
 # What ``cost_usd`` does not say: the part a subscription pays, the tokens it
 # pays, and the tokens without a known price.
 COST_NOTES = tuple(name for name in COST_FIELDS if name != "cost_usd")
-_FAILED_FINAL_STATES = frozenset({"error", "interrupted", "cancelled"})
 
 
 def _as_int(value: Any) -> int:
@@ -45,9 +47,18 @@ def _as_float(value: Any) -> float | None:
         return None
 
 
-def priced_events(events: list[dict]) -> list[dict]:
-    """The events of one agent, each once, with the cost of their tokens."""
-    return with_costs(dedupe_adjacent_duplicate_events(events))
+@dataclass(frozen=True)
+class Usage:
+    """What an agent used: ``events`` with their costs, and what its turns did."""
+
+    events: list[dict]
+    tally: TurnTally
+
+    @classmethod
+    def of(cls, store: SessionStore, agent: str) -> "Usage":
+        """The usage of an agent of a session."""
+        events, tally = store.usage_events(agent)
+        return cls(with_costs(events), tally)
 
 
 def cost_notes(record: dict[str, Any]) -> dict[str, float]:
@@ -60,15 +71,6 @@ def _cost_of(record: dict[str, Any]) -> dict[str, Any]:
     cost, notes = _as_float(record.get("cost_usd")), cost_notes(record)
     unknown = not cost and notes["unpriced_tokens"]
     return {"cost_usd": None if unknown else cost, **notes}
-
-
-def _event_turn_index(evt: dict) -> int | None:
-    """Return the turn bucket for an event, if it has one."""
-    for key in ("turn_index", "spawned_in_turn"):
-        value = evt.get(key)
-        if isinstance(value, int) and value > 0:
-            return value
-    return None
 
 
 def _empty_row(agent: str, turn_index: int) -> dict[str, Any]:
@@ -88,22 +90,20 @@ def _empty_row(agent: str, turn_index: int) -> dict[str, Any]:
     }
 
 
-def _ensure_row(by_turn: dict[int, dict[str, Any]], agent: str, turn: int) -> dict:
-    row = by_turn.get(turn)
-    if row is None:
-        row = _empty_row(agent, turn)
-        by_turn[turn] = row
-    return row
-
-
-def _touch_time(row: dict, evt: dict) -> None:
-    ts = evt.get("ts")
-    if ts is None:
-        return
-    if row["started_at"] is None or ts < row["started_at"]:
-        row["started_at"] = ts
-    if row["ended_at"] is None or ts > row["ended_at"]:
-        row["ended_at"] = ts
+def _turn_rows(agent: str, tally: TurnTally) -> dict[int, dict[str, Any]]:
+    """The rows of all recorded turns, without what they used."""
+    return {
+        turn: {
+            **_empty_row(agent, turn),
+            "started_at": started,
+            "ended_at": ended,
+            "tool_calls": calls,
+            "has_error": bool(did & Did.FAILED),
+            "compacted": bool(did & Did.COMPACTED),
+        }
+        for turn, did, calls, started, ended in tally.rows()
+        if did & Did.RECORDED
+    }
 
 
 def _usage_from_event(evt: dict) -> dict[str, Any]:
@@ -166,43 +166,11 @@ def _add_usage(row: dict, usage: dict[str, Any]) -> None:
 
 
 def _is_subagent_token_event(evt: dict) -> bool:
-    return evt.get("type") in _SUBAGENT_TOKEN_EVENT_TYPES
+    return evt.get("type") in CHILD_TOKEN_TYPES
 
 
 def _subagent_failed(evt: dict) -> bool:
-    if evt.get("type") != "subagent_result":
-        return False
-    final_state = str(evt.get("final_state") or "").lower()
-    return bool(
-        evt.get("success") is False
-        or evt.get("error")
-        or evt.get("interrupted")
-        or evt.get("cancelled")
-        or final_state in _FAILED_FINAL_STATES
-    )
-
-
-def _event_failed(evt: dict) -> bool:
-    """Return whether one persisted event represents failed work."""
-    if evt.get("type") in ERROR_EVENT_TYPES or _subagent_failed(evt):
-        return True
-    if (
-        evt.get("success") is False
-        or bool(evt.get("error"))
-        or bool(evt.get("interrupted"))
-        or bool(evt.get("cancelled"))
-        or str(evt.get("final_state") or "").lower() in _FAILED_FINAL_STATES
-    ):
-        return True
-    if evt.get("type") != "tool_result":
-        return False
-    exit_code = evt.get("exit_code")
-    if exit_code in (None, ""):
-        return False
-    try:
-        return int(exit_code) != 0
-    except (TypeError, ValueError):
-        return False
+    return evt.get("type") == "subagent_result" and event_failed(evt)
 
 
 def _add_usage_bucket(
@@ -221,41 +189,31 @@ def _add_usage_bucket(
     _add_usage(bucket, usage)
 
 
-def derive_own_turns_from_events(events: list[dict], agent: str) -> list[dict]:
-    """Derive creature-owned per-turn rows from raw events.
+def derive_own_turns(usage: Usage, agent: str) -> list[dict]:
+    """The per-turn rows of a creature itself.
 
     ``turn_token_usage`` is authoritative when present; per-call
     ``token_usage`` is only a fallback for turns without that total. Sub-agent
     usage is excluded so callers can merge it exactly once.
     """
-    by_turn: dict[int, dict[str, Any]] = {}
+    by_turn = _turn_rows(agent, usage.tally)
     token_usage: dict[int, dict[str, Any]] = {}
     turn_usage: dict[int, dict[str, Any]] = {}
 
-    for evt in without_carried(events):
-        ti = _event_turn_index(evt)
+    for evt in without_carried(usage.events):
+        ti = event_turn(evt)
         if ti is None:
             continue
-        row = _ensure_row(by_turn, agent, ti)
-        _touch_time(row, evt)
-        etype = evt.get("type")
-        if etype in _TOKEN_EVENT_TYPES:
-            usage = _usage_from_event(evt)
-            if etype == "turn_token_usage":
-                _add_usage_bucket(turn_usage, ti, usage)
-            else:
-                _add_usage_bucket(token_usage, ti, usage)
-        elif etype == "tool_call":
-            row["tool_calls"] += 1
-        elif _event_failed(evt):
-            row["has_error"] = True
-        elif etype in ("compact_complete", "compact_replace"):
-            row["compacted"] = True
+        match evt.get("type"):
+            case "turn_token_usage":
+                _add_usage_bucket(turn_usage, ti, _usage_from_event(evt))
+            case "token_usage":
+                _add_usage_bucket(token_usage, ti, _usage_from_event(evt))
 
     for ti, row in by_turn.items():
-        usage = turn_usage.get(ti) or token_usage.get(ti)
-        if usage:
-            _add_usage(row, usage)
+        used = turn_usage.get(ti) or token_usage.get(ti)
+        if used:
+            _add_usage(row, used)
     return [by_turn[k] for k in sorted(by_turn.keys())]
 
 
@@ -264,7 +222,7 @@ def _compaction_usage(events: list[dict]) -> dict[int, dict[str, Any]]:
     by_turn: dict[int, dict[str, Any]] = {}
     for evt in without_carried(events):
         if evt.get("type") in COMPACTION_ENDS and "prompt_tokens" in evt:
-            turn = _event_turn_index(evt) or 0
+            turn = event_turn(evt) or 0
             _add_usage_bucket(by_turn, turn, _usage_from_event(evt))
     return by_turn
 
@@ -297,7 +255,7 @@ def derive_subagent_turns_from_events(events: list[dict], parent: str) -> list[d
     for evt in without_carried(events):
         if not _is_subagent_token_event(evt):
             continue
-        ti = _event_turn_index(evt)
+        ti = event_turn(evt)
         if ti is None:
             continue
         usage = _usage_from_event(evt)
@@ -332,7 +290,7 @@ def derive_subagent_turns_from_events(events: list[dict], parent: str) -> list[d
     events_to_rows = result_rows + list(pending_updates.values()) + anonymous
     per_name_counts: dict[str, int] = {}
     for evt in events_to_rows:
-        ti = _event_turn_index(evt)
+        ti = event_turn(evt)
         if ti is None:
             continue
         usage = _usage_from_event(evt)
@@ -409,13 +367,6 @@ def _usage_from_event_for_row(row: dict) -> dict[str, Any]:
     }
 
 
-def derive_turns_from_events(events: list[dict], agent: str) -> list[dict]:
-    """Derive per-turn rows including creature and vertical sub-agent usage."""
-    own_rows = _own_rollups_from_events(agent, events, [])
-    sub_rows = derive_subagent_turns_from_events(events, agent)
-    return _merge_subagents(own_rows, sub_rows, agent)
-
-
 def _merge_own_rollups(stored: list[dict], derived: list[dict]) -> list[dict]:
     """Keep stored usage while overlaying diagnostics derived from events."""
     by_turn = {row.get("turn_index"): {**row, **_cost_of(row)} for row in stored}
@@ -443,34 +394,27 @@ def _merge_own_rollups(stored: list[dict], derived: list[dict]) -> list[dict]:
     return sorted(by_turn.values(), key=lambda row: _as_int(row.get("turn_index")))
 
 
-def _own_rollups_from_events(
-    agent: str, events: list[dict], stored: list[dict]
-) -> list[dict]:
+def own_rollups(agent: str, usage: Usage, stored: list[dict]) -> list[dict]:
     """Own-turn rows, stored or derived, with what the compactions of a turn used."""
-    rows = derive_own_turns_from_events(events, agent)
+    rows = derive_own_turns(usage, agent)
     if stored:
         rows = _merge_own_rollups(stored, rows)
     by_turn = {row.get("turn_index"): row for row in rows}
-    for turn, usage in _compaction_usage(events).items():
+    for turn, used in _compaction_usage(usage.events).items():
         if turn in by_turn:
-            _add_usage(by_turn[turn], usage)
+            _add_usage(by_turn[turn], used)
     return rows
 
 
-def _own_rollups_or_derived(
-    store: SessionStore, agent: str, events: list[dict] | None = None
-) -> list[dict]:
-    if events is None:
-        events = priced_events(store.get_events(agent))
-    return _own_rollups_from_events(agent, events, store.list_turn_rollups(agent))
+def turn_rows(agent: str, usage: Usage, stored: list[dict]) -> list[dict]:
+    """The turn rows of ``agent`` including what its sub-agents used."""
+    sub_rows = derive_subagent_turns_from_events(usage.events, agent)
+    return _merge_subagents(own_rollups(agent, usage, stored), sub_rows, agent)
 
 
 def rollups_or_derived(store: SessionStore, agent: str) -> list[dict]:
     """Return full turn rows for ``agent`` including sub-agent tokens."""
-    events = priced_events(store.get_events(agent))
-    own_rows = _own_rollups_or_derived(store, agent, events)
-    sub_rows = derive_subagent_turns_from_events(events, agent)
-    return _merge_subagents(own_rows, sub_rows, agent)
+    return turn_rows(agent, Usage.of(store, agent), store.list_turn_rollups(agent))
 
 
 def list_agent_namespaces(store: SessionStore) -> list[tuple[str, str]]:
@@ -516,20 +460,14 @@ def _empty_aggregate(turn_index: int) -> dict:
     }
 
 
-def _iter_rollup_contributions_from_events(
-    name: str, kind: str, events: list[dict], stored: list[dict]
+def rollup_contributions(
+    name: str, kind: str, usage: Usage, stored: list[dict]
 ) -> Iterable[tuple[str, str, dict]]:
-    """Yield (contrib_name, kind, row) from preloaded deduped events and stored rows."""
-    for row in _own_rollups_from_events(name, events, stored):
+    """Yield (contributor, kind, row) for an agent and each of its sub-agents."""
+    for row in own_rollups(name, usage, stored):
         yield name, kind, row
-    for row in derive_subagent_turns_from_events(events, name):
+    for row in derive_subagent_turns_from_events(usage.events, name):
         yield row.get("agent") or name, "subagent", row
-
-
-def _iter_rollup_contributions(store: SessionStore, name: str, kind: str):
-    events = priced_events(store.get_events(name))
-    stored = store.list_turn_rollups(name)
-    yield from _iter_rollup_contributions_from_events(name, kind, events, stored)
 
 
 def _aggregate_rollup_contributions(
@@ -592,8 +530,27 @@ def aggregate_turn_rollups(store: SessionStore) -> list[dict]:
     return _aggregate_rollup_contributions(
         contrib
         for name, kind in list_agent_namespaces(store)
-        for contrib in _iter_rollup_contributions(store, name, kind)
+        for contrib in rollup_contributions(
+            name, kind, Usage.of(store, name), store.list_turn_rollups(name)
+        )
     )
+
+
+def sum_turns(rows: Iterable[dict]) -> list[dict]:
+    """Aggregated turn rows of several sessions as those of one, in the order of turns."""
+    by_turn: dict[int, dict] = {}
+    for row in rows:
+        turn = row["turn_index"]
+        total = by_turn.setdefault(turn, _empty_aggregate(turn))
+        _add_usage(total, row)
+        total["tool_calls"] += _as_int(row.get("tool_calls"))
+        for key, pick in (("started_at", min), ("ended_at", max)):
+            known = [one[key] for one in (total, row) if one.get(key) is not None]
+            total[key] = pick(known, default=None)
+        for flag in ("has_error", "compacted"):
+            total[flag] = bool(total[flag] or row.get(flag))
+        total["breakdown"].extend(row.get("breakdown") or ())
+    return [by_turn[turn] for turn in sorted(by_turn)]
 
 
 def _saved_cost(row: dict) -> dict[str, Any]:
@@ -638,7 +595,7 @@ def usage_totals(usage: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, Any]:
+def creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, Any]:
     """Return turn-agnostic usage of a creature, its sub-agents and compactions.
 
     Channel-driven cycles may have no positive ``turn_index``, so their usage
@@ -653,13 +610,9 @@ def _creature_total_usage(events: list[dict], rollups: list[dict]) -> dict[str, 
     for evt in events:
         etype = evt.get("type")
         if etype == "turn_token_usage":
-            _add_usage_bucket(
-                turn_usage, _event_turn_index(evt) or 0, _usage_from_event(evt)
-            )
+            _add_usage_bucket(turn_usage, event_turn(evt) or 0, _usage_from_event(evt))
         elif etype == "token_usage":
-            _add_usage_bucket(
-                call_usage, _event_turn_index(evt) or 0, _usage_from_event(evt)
-            )
+            _add_usage_bucket(call_usage, event_turn(evt) or 0, _usage_from_event(evt))
 
     total = no_usage()
     saved = {row.get("turn_index"): _saved_cost(row) for row in rollups}
@@ -695,6 +648,6 @@ def graph_total_usage(store: SessionStore) -> dict[str, Any]:
     """
     total = no_usage()
     for name, _kind in list_agent_namespaces(store):
-        events = priced_events(store.get_events(name))
-        _add_usage(total, _creature_total_usage(events, store.list_turn_rollups(name)))
+        used = Usage.of(store, name).events
+        _add_usage(total, creature_total_usage(used, store.list_turn_rollups(name)))
     return total

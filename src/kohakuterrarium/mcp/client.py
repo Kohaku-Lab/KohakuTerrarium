@@ -16,6 +16,7 @@ from kohakuterrarium.utils.logging import get_logger
 if TYPE_CHECKING:
     from kohakuterrarium.mcp.diagnose import HandshakeObserver
 
+anyio = deferred_module("anyio")
 pydantic = deferred_module("pydantic")
 _observe = deferred("kohakuterrarium.mcp.diagnose:HandshakeObserver")
 display_url = deferred("kohakuterrarium.mcp.diagnose:display_url")
@@ -27,6 +28,7 @@ logger = get_logger(__name__)
 
 DEFAULT_MCP_CONNECT_TIMEOUT = 20.0
 _METHOD_NOT_FOUND = -32601  # JSON-RPC error code
+_CONNECTION_CLOSED = (-32000, "Connection closed")  # what the SDK answers itself
 
 
 @dataclass
@@ -138,6 +140,18 @@ def _kinds(exc: BaseException | None) -> list[str]:
 def _method_missing(exc: Exception) -> bool:
     """Whether ``exc`` is the server reporting an unsupported method."""
     return getattr(getattr(exc, "error", None), "code", None) == _METHOD_NOT_FOUND
+
+
+def _never_sent(exc: Exception) -> bool:
+    """Whether the server had ended before the request could reach it."""
+    return isinstance(exc, (anyio.ClosedResourceError, anyio.BrokenResourceError))
+
+
+def _cut_off(exc: Exception) -> bool:
+    """Whether the server ended while it worked on the request."""
+    error = getattr(exc, "error", None)
+    code, message = getattr(error, "code", None), getattr(error, "message", None)
+    return (code, message) == _CONNECTION_CLOSED
 
 
 async def _list_pages(fetch: Callable[..., Awaitable[Any]], key: str) -> list[Any]:
@@ -304,6 +318,7 @@ class MCPClientManager:
         self._stdio_contexts: dict[str, Any] = {}  # name -> transport context manager
         self._connections: dict[str, _MCPConnection] = {}  # name -> owner-task wrapper
         self._lock = asyncio.Lock()
+        self._ended: set[str] = set()  # servers that ended by themselves
 
     @property
     def servers(self) -> dict[str, MCPServerInfo]:
@@ -518,10 +533,48 @@ class MCPClientManager:
         """Disconnect from an MCP server."""
         if name not in self._servers:
             return False
+        self._ended.discard(name)
 
         await self._cleanup_connection(name, remove_server=True)
         logger.info("MCP server disconnected", server=name)
         return True
+
+    async def _ask(
+        self, server_name: str, request: Callable[[Any], Awaitable[Any]]
+    ) -> Any:
+        """Send one request, to a new connection when the server ended before it.
+
+        A request that the server took with it when it ended is not repeated.
+        Raises ValueError when the server is not connected.
+        """
+        session = self._sessions.get(server_name)
+        if session is None and server_name in self._ended:
+            session = await self._start_again(server_name, None)
+        if session is None:
+            raise ValueError(f"MCP server not connected: {server_name}")
+        try:
+            return await request(session)
+        except Exception as e:
+            if _cut_off(e):
+                raise MCPError(
+                    f"MCP server {server_name} ended during this call. It may have "
+                    "done a part of it; the next call starts the server again."
+                ) from e
+            if not _never_sent(e):
+                raise
+        return await request(await self._start_again(server_name, session))
+
+    async def _start_again(self, name: str, dead: Any) -> Any:
+        """Connect a server that ended once more, unless another call did."""
+        async with self._lock:
+            session = self._sessions.get(name)
+            if session is None or session is dead:
+                logger.info("MCP server ended, connecting again", server=name)
+                self._ended.add(name)
+                await self._cleanup_connection(name, remove_server=False)
+                await self.connect(self._servers[name].config)
+                self._ended.discard(name)
+            return self._sessions[name]
 
     async def call_tool_result(
         self, server_name: str, tool_name: str, args: dict[str, Any]
@@ -531,12 +584,8 @@ class MCPClientManager:
         Raises ValueError when the server is not connected or does not list
         the tool.
         """
-        session = self._sessions.get(server_name)
-        if not session:
-            raise ValueError(f"MCP server not connected: {server_name}")
-
         info = self._servers.get(server_name)
-        if info:
+        if info and server_name in self._sessions:
             tool_names = [t["name"] for t in info.tools]
             if tool_name not in tool_names:
                 raise ValueError(
@@ -544,7 +593,9 @@ class MCPClientManager:
                     f"Available: {', '.join(tool_names)}"
                 )
 
-        return await session.call_tool(tool_name, arguments=args)
+        return await self._ask(
+            server_name, lambda session: session.call_tool(tool_name, arguments=args)
+        )
 
     async def call_tool(
         self, server_name: str, tool_name: str, args: dict[str, Any]
@@ -571,13 +622,11 @@ class MCPClientManager:
 
         return output
 
-    def _resource_session(self, server_name: str) -> Any:
-        session = self._sessions.get(server_name)
-        if not session:
+    def _require_resources(self, server_name: str) -> None:
+        if server_name not in self._sessions and server_name not in self._ended:
             raise ValueError(f"MCP server not connected: {server_name}")
         if not self._servers[server_name].has_resources:
             raise ValueError(f"MCP server '{server_name}' does not provide resources")
-        return session
 
     async def list_resources(self, server_name: str) -> list[dict[str, Any]]:
         """List a server's resources, then its templates, once per URI.
@@ -587,11 +636,14 @@ class MCPClientManager:
         Raises ValueError when the server is not connected or provides no
         resources.
         """
-        session = self._resource_session(server_name)
-        resources = await _list_pages(session.list_resources, "resources")
+        self._require_resources(server_name)
+        resources = await self._ask(
+            server_name, lambda s: _list_pages(s.list_resources, "resources")
+        )
         try:
-            templates = await _list_pages(
-                session.list_resource_templates, "resourceTemplates"
+            templates = await self._ask(
+                server_name,
+                lambda s: _list_pages(s.list_resource_templates, "resourceTemplates"),
             )
         except Exception as e:
             if not _method_missing(e):
@@ -608,12 +660,12 @@ class MCPClientManager:
         Raises ValueError when the server is not connected, provides no
         resources, or ``uri`` is not a valid URI.
         """
-        session = self._resource_session(server_name)
+        self._require_resources(server_name)
         try:
             target = pydantic.AnyUrl(uri)
         except pydantic.ValidationError as e:
             raise ValueError(f"Invalid resource URI: {uri}") from e
-        result = await session.read_resource(target)
+        result = await self._ask(server_name, lambda s: s.read_resource(target))
 
         parts = []
         for content in result.contents:

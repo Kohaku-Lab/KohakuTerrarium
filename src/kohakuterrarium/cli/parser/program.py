@@ -1,5 +1,8 @@
 """Options of the commands about the installed program itself."""
 
+from kohakuterrarium.cli.parser.base import help_with
+from kohakuterrarium.utils.config_dir import config_path
+
 
 def add_shims_subparser(subparsers) -> None:
     """Register the ``shims`` subcommand group on the main parser."""
@@ -65,9 +68,9 @@ def add_self_uninstall_subparser(subparsers) -> None:
         "self-uninstall",
         help="Remove the kt commands and the launcher runtime the installer put here",
     )
-    parser.add_argument(
-        "--purge",
-        action="store_true",
-        help="Also remove config, sessions and packages (all of ~/.kohakuterrarium).",
+    help_with(
+        parser.add_argument("--purge", action="store_true"),
+        "Also remove config, sessions and packages (all of %(folder)s).",
+        folder=config_path(),
     )
     parser.add_argument("-y", "--yes", action="store_true", help="Do not ask.")

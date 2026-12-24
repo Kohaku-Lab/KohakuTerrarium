@@ -2,6 +2,7 @@
   <div class="h-full min-h-0 flex flex-col text-xs" data-test="creature-memory">
     <div v-if="!creature" class="px-3 py-6 text-center text-warm-400">{{ t("memory.noCreature") }}</div>
     <template v-else>
+      <div v-if="away" class="shrink-0 px-3 py-1.5 text-[11px] leading-relaxed text-warm-500" role="status" data-test="memory-away">{{ t("memory.away", { machine: away }) }}</div>
       <div v-if="error" class="shrink-0 px-3 py-1 text-[11px] text-coral" role="alert">{{ error }}</div>
       <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2 flex flex-col gap-1.5">
         <div v-if="!notes.length && !loading && !adding" class="py-4 px-2 text-center text-warm-400">
@@ -50,11 +51,15 @@ import MemoryNote from "@/features/memory/MemoryNote.vue"
 import { useMemoryStore } from "@/features/memory/store/memory"
 import { useV2T } from "@/features/session/model/v2Strings"
 
-/** The notes of one creature, to read, edit, add and delete; `revision` changes when they may have. */
+/**
+ * The notes of one creature, to read, edit, add and delete; `revision` changes when they
+ * may have. `away` names its machine while that is not connected.
+ */
 const props = defineProps({
   session: { type: String, default: "" },
   creature: { type: String, default: "" },
   revision: { type: [String, Number], default: 0 },
+  away: { type: String, default: "" },
 })
 
 const t = useV2T()
@@ -85,7 +90,7 @@ async function write(note) {
     if (!newer) deleted.value = note.text === null ? before : null
     return newer
   } catch (err) {
-    failed.value = err?.response?.data?.detail || err?.message || String(err)
+    failed.value = props.away ? t("memory.notSaved", { machine: props.away }) : err?.response?.data?.detail || err?.message || String(err)
     return undefined
   }
 }
@@ -139,7 +144,7 @@ watch(
   },
 )
 watch(
-  () => [props.session, props.creature, props.revision],
+  () => [props.session, props.creature, props.revision, props.away],
   () => memory.load(props.session, props.creature),
   { immediate: true },
 )

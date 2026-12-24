@@ -9,6 +9,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     ui_notify,
 )
+from kohakuterrarium.utils.config_dir import config_dir
 
 
 @register_user_command("settings")
@@ -36,7 +37,8 @@ class SettingsCommand(BaseUserCommand):
             output=say(
                 "Settings overlay is only available in the Rich CLI.\n"
                 "Use `kt config` from the shell for the same mutations, or\n"
-                "edit ~/.kohakuterrarium/*.yaml directly."
+                "edit {files} directly.",
+                files=config_dir() / "*.yaml",
             ),
             data=ui_notify(
                 say("Settings overlay unavailable in this frontend"), level="warning"

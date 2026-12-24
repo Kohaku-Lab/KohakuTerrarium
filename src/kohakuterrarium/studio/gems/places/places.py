@@ -8,9 +8,11 @@ from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.errors import KTError
 from kohakuterrarium.llm.media.reference import session_media_path
+from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.studio.chat.conversation import Conversation, Said, TurnOver
 from kohakuterrarium.studio.chat.door import ChatDoor
 from kohakuterrarium.studio.chat.record import MINE, Heard, Link, Place
+from kohakuterrarium.studio.gems.places.pictures import sees, symbol_parts
 from kohakuterrarium.studio.gems.rhythm.times import local, zone_of
 from kohakuterrarium.studio.gems.talk.places import places_prompt
 from kohakuterrarium.studio.manage.caller import Outcome, Reach
@@ -113,7 +115,7 @@ class GemPlaces:
                 await self._read_on()
                 times += self._tell_results()
             except Exception:  # noqa: BLE001 - the next look may do better
-                logger.exception("What a Gem said was not read", gem=self._gem.name)
+                logger.exception("What a Gems said was not read", gem=self._gem.name)
             await self._clock.wait_until(min(times), self._changed)
 
     async def _read_on(self) -> None:
@@ -124,10 +126,11 @@ class GemPlaces:
             self._listen(store)
             if store is None:
                 return
-            path, since, after = str(store.path), self._read_to, 0.0
+            path, since, after = lasting_path(store.path), self._read_to, 0.0
             position = self.door.record.position
             if path != self._path:
-                since = position.get("event") if path == position.get("path") else None
+                read = lasting_path(position.get("path") or "")
+                since = position.get("event") if path == read else None
                 if self._conversation is None:
                     self._conversation = Conversation()
                 if since is None or self._path:
@@ -141,7 +144,7 @@ class GemPlaces:
             if not events:
                 return
             for found in self._conversation.read(events):
-                self._pass_on(found, path, live=self._last_ts > 0)
+                self._pass_on(found, Path(store.path), live=self._last_ts > 0)
             last_ts = events[-1].get("ts") or 0
             same = [comparable_event(e) for e in events if e.get("ts") == last_ts]
             self._last = same + (self._last if last_ts == self._last_ts else [])
@@ -166,7 +169,7 @@ class GemPlaces:
             or (ts == after and known and comparable_event(event) not in known)
         ]
 
-    def _pass_on(self, found: Said | TurnOver, path: str, *, live: bool) -> None:
+    def _pass_on(self, found: Said | TurnOver, session: Path, *, live: bool) -> None:
         """``live``: it has happened in this process, so a stop was the user's."""
         if isinstance(found, TurnOver):
             if found.stopped and not live:
@@ -181,11 +184,11 @@ class GemPlaces:
         if not again:
             self.door.say(
                 found.text,
-                source=f"{path}:{found.event}",
+                source=f"{lasting_path(session)}:{found.event}",
                 user=found.by_user,
                 not_to=came_from,
                 quiet=found.quiet,
-                files=self._local_files(found.files, Path(path)),
+                files=self._local_files(found.files, session),
             )
 
     def _local_files(self, addresses: tuple[str, ...], session: Path) -> list[str]:
@@ -264,7 +267,7 @@ class GemPlaces:
         if heard not in self.door.record.heard:
             return True
         heard.handed = True
-        key, content = heard.key, self._content(heard)
+        key, content = heard.key, self._content(heard, creature.agent)
         if heard.begun:
             key, content = f"{key}{AGAIN}{heard.tries}", GO_ON
         turn = asyncio.create_task(self._turn(creature.agent, content, key, heard))
@@ -292,6 +295,7 @@ class GemPlaces:
             f"{self._words(message)}"
             for message in heard.messages
         ]
+        symbols = [one for message in heard.messages for one in _symbols(message)]
         names = dict.fromkeys(message["author"] for message in heard.messages)
         link = self.door.record.link(place.link)
         self._gem.hear(
@@ -304,6 +308,7 @@ class GemPlaces:
                 "path": "",
                 "creature": ", ".join(names),
                 "text": "\n".join(lines)[-LETTER_CHARS:],
+                **({"symbols": symbols} if symbols else {}),
             }
         )
 
@@ -314,23 +319,34 @@ class GemPlaces:
             if (place := self.door.record.place(key)) is not None:
                 self.door.inbox.show_typing(place, self._gem.is_busy)
 
-    def _content(self, heard: Heard) -> str | list[dict[str, Any]]:
+    def _content(self, heard: Heard, agent: Any) -> str | list[dict[str, Any]]:
         """The user's messages as one, with pictures and files attached."""
+        seeing = sees(agent)
         text = "\n".join(
-            words for message in heard.messages if (words := self._words(message))
+            words
+            for message in heard.messages
+            if (words := self._words(message, seeing=seeing))
         )
+        symbols = [one for message in heard.messages for one in _symbols(message)]
+        shown = symbol_parts(agent, symbols)
         paths = [
             Path(file["path"])
             for message in heard.messages
             for file in message["files"]
             if file["path"]
         ]
-        if not paths:
+        if not (paths or shown):
             return text
-        return [{"type": "text", "text": text}, *map(_part, paths)]
+        return [{"type": "text", "text": text}, *shown, *map(_part, paths)]
 
-    def _words(self, message: dict[str, Any]) -> str:
-        words = [message["text"]] if message["text"] else []
+    def _words(self, message: dict[str, Any], *, seeing: bool = False) -> str:
+        """``seeing``: the pictures of its emoji and stickers are shown as well."""
+        words = [
+            f'[{one["author"]} put {one["emoji"]} on your message "{one["to"]}"]'
+            for one in message.get("reactions") or []
+        ]
+        if message["text"]:
+            words.append(_explained(message, seeing=seeing))
         for file in message["files"]:
             words.append(f"[file: {file['path'] or file['name'] + ', not loaded'}]")
         text = "\n".join(words)
@@ -361,8 +377,39 @@ class GemPlaces:
         problem = self.door.problem_of(place)
         did = {"do": "wrote", "session": place.address, "text": text}
         if problem:
-            return Outcome(f"It waits: {problem}", did=did)
+            return Outcome(f"It waits: {problem.text}", did=did)
         return Outcome(f"{place.address} gets it.", did=did)
+
+    def react(self, address: str, emoji: str) -> Outcome:
+        """Put an emoji on the last message of ``address``, or of the user."""
+        mine = address == "user"
+        place = self.door.last_of_mine() if mine else self.door.find(address)
+        if place is None or not place.heard:
+            return Outcome(f"{address} has no message to react to.", failed=True)
+        if emoji.isascii() and not self.door.symbols.can_write(place, emoji):
+            return Outcome(
+                f"There is no emoji {emoji} there; use one as a character, like 👍.",
+                failed=True,
+            )
+        self.door.react(place, emoji)
+        return Outcome(
+            f"{emoji} is on the last message of {address}. When that says it all, end "
+            "your turn without a word."
+        )
+
+
+def _symbols(message: dict[str, Any]) -> list[dict[str, Any]]:
+    return message.get("symbols") or []
+
+
+def _explained(message: dict[str, Any], *, seeing: bool) -> str:
+    """The text, with what a symbol shows where its picture is not seen."""
+    text = message["text"]
+    for symbol in _symbols(message):
+        token, about = symbol["token"], symbol["about"]
+        if about and not (seeing and symbol["view"]):
+            text = text.replace(token, f"{token} ({about})", 1)
+    return text
 
 
 def _source(result: dict[str, Any]) -> str:

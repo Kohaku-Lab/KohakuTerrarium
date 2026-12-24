@@ -8,10 +8,12 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.spent import used
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
 from kohakuterrarium.builtins.ktui.trace import Trace, step_props
+from kohakuterrarium.builtins.ktui.words import many, say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.pending import Pending
@@ -40,9 +42,9 @@ class Detail:
 
 
 class Gone(Detail):
-    def __init__(self, shell: "KtuiShell", text: str = "no longer listed"):
+    def __init__(self, shell: "KtuiShell", text: str = say("no longer listed")):
         super().__init__(shell)
-        self.doc.add(Text(text, tone="muted"))
+        self.doc.add(Text(say(text), tone="muted"))
 
 
 class Question(Detail):
@@ -58,14 +60,18 @@ class Question(Detail):
             self.doc.add(Markdown(source=about) if card else Code(value=about))
         labels = [str(o.get("label") or o.get("id")) for o in pending.options()]
         if labels:
-            self.doc.add(Text("answers: " + " · ".join(labels), tone="muted"))
+            self.doc.add(
+                Text(
+                    say("answers: {answers}", answers=" · ".join(labels)), tone="muted"
+                )
+            )
 
     def facts(self) -> str:
         waited = clock(time.monotonic() - self.pending.created)
         name = self.pending.view.name
-        parts = [f"waiting {waited}", name] if name else [f"waiting {waited}"]
+        parts = [say("waiting {waited}", waited=waited)] + ([name] if name else [])
         if until := self.pending.deadline():
-            parts.append(f"answer by {until}")
+            parts.append(say("answer by {until}", until=until))
         return " · ".join(parts)
 
 
@@ -91,8 +97,10 @@ class TraceDetail(Detail):
     def __init__(self, shell: "KtuiShell", trace: Trace, view: "CreatureView"):
         super().__init__(shell)
         self.trace, self.view = trace, view
-        task = Markdown(source=trace.task or "(no task text)")
-        self.doc.add(Cell(role="user", title="task", tone="agent", children=[task]))
+        task = Markdown(source=trace.task or say("(no task text)"))
+        self.doc.add(
+            Cell(role="user", title=say("task"), tone="agent", children=[task])
+        )
         self._calls = self.doc.add(Stack())
         self._drawn: list[tuple[Node, dict]] = []
         self._result: Node | None = None
@@ -113,14 +121,15 @@ class TraceDetail(Detail):
 
     def facts(self) -> str:
         trace = self.trace
-        plural = "" if len(trace.steps) == 1 else "s"
-        state = "running" if trace.running else FINAL.get(trace.status, trace.status)
-        where = "background" if trace.background else "foreground"
+        final = FINAL.get(trace.status, trace.status)
+        state = say("running" if trace.running else final)
+        where = say("background" if trace.background else "foreground")
+        calls = many(len(trace.steps), "{n} call", "{n} calls")
         spent = used(self.view.usage.children.get(trace.job_id, {}))
         return (
-            f"{state} {clock(trace.took())} · {self.view.name} · sub-agent"
+            f"{state} {clock(trace.took())} · {self.view.name} · {say('sub-agent')}"
             + (f" · {where}" if trace.running else "")
-            + f" · {len(trace.steps)} call{plural}"
+            + f" · {calls}"
             + (f" · {spent}" if spent else "")
         )
 
@@ -137,9 +146,11 @@ FINAL = {
 
 
 def _result(trace: Trace) -> Cell:
+    if plain := plain_end(trace.error):
+        return Cell(role="assistant", children=[Text(plain, tone="muted")])
     if trace.error:
         return Cell(role="error", children=[Text(trace.error)])
-    text = trace.result or "(it returned nothing)"
+    text = trace.result or say("(it returned nothing)")
     return Cell(role="assistant", children=[Markdown(source=text)])
 
 

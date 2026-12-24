@@ -1,7 +1,7 @@
 import { mount } from "@vue/test-utils"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { nextTick } from "vue"
+import { nextTick, ref } from "vue"
 
 const opened = vi.hoisted(() => [])
 vi.mock("@/features/shell/places/places", () => ({
@@ -10,6 +10,9 @@ vi.mock("@/features/shell/places/places", () => ({
 
 import PointLayer from "@/features/pointing/PointLayer.vue"
 import { end, point, progress, step } from "@/features/pointing/pointing"
+
+const covered = ref(0)
+vi.mock("@/platform/device/useSoftKeyboard", () => ({ useSoftKeyboard: () => ({ covered }) }))
 
 let layer
 let beat
@@ -31,6 +34,7 @@ function put(html, seen = true) {
   return holder
 }
 const show = async () => {
+  await new Promise((go) => setTimeout(go))
   beat()
   await nextTick()
 }
@@ -57,6 +61,7 @@ beforeEach(() => {
   layer = mount(PointLayer)
 })
 afterEach(() => {
+  covered.value = 0
   end()
   layer.unmount()
   document.body.innerHTML = ""
@@ -116,6 +121,43 @@ it("leads through a setup that waits for the server, where the user already is",
   expect(opened).toEqual([])
 })
 
+it("shows first what has to be opened, when whoever made the guide left that out", async () => {
+  const list = put('<button data-control="keys.unfold" id="more">More</button>')
+  point([{ control: "key.field:openrouter", text: "Paste it here" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]").id).toBe("more")
+  expect(shown("point-note")).toBe(true)
+  expect(find("point-note").textContent).not.toContain("Paste it here")
+  await click("#more")
+  put('<button data-control="key.edit:openrouter" id="edit">Set</button>')
+  await show()
+  expect(document.querySelector("[data-pointed]").id).toBe("edit")
+  await click("#edit")
+  put('<input data-control="key.field:openrouter" id="field">')
+  await show()
+  expect([...document.querySelectorAll("[data-pointed]")].map((one) => one.id)).toEqual(["field"])
+  expect(find("point-note").textContent).toContain("Paste it here")
+  expect(progress.value).toEqual({ at: 0, of: 1 })
+  list.remove()
+})
+
+it("waits behind a tab that is open already, instead of asking to open it", async () => {
+  const tab = put('<button data-control="gem.settings" id="tab">Settings</button>').firstChild
+  point([{ control: "chat.add", text: "Connect it here" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]")).toBe(tab)
+  tab.setAttribute("aria-selected", "true")
+  await show()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]")).toBeNull()
+  expect(find("point-wait")).not.toBeNull()
+})
+
 it("opens the place of a control that is not in view, and a click beside ends it", async () => {
   point([{ control: "keys.unfold", text: "Here", done: "click" }])
   expect(opened).toEqual(["settings/providers"])
@@ -125,6 +167,78 @@ it("opens the place of a control that is not in view, and a click beside ends it
   await click("#other")
   expect(step.value).toBeNull()
   expect(find("point-note")).toBeNull()
+})
+
+it("brings its control back when the page pushes it away, not when the user scrolls", async () => {
+  let brought = 0
+  Element.prototype.scrollIntoView = () => (brought += 1)
+  const button = put('<button data-control="keys.unfold">More</button>').firstChild
+  point([{ control: "keys.unfold", text: "Here" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(brought).toBe(1)
+  const below = { left: 50, right: 150, width: 100, height: 30, top: 2000, bottom: 2030 }
+  button.getBoundingClientRect = () => below
+  await show()
+  expect(brought).toBe(2)
+  window.dispatchEvent(new Event("wheel"))
+  await show()
+  expect(brought).toBe(2)
+})
+
+it("keeps a field and its note above a keyboard that lies over the page", async () => {
+  vi.stubGlobal("innerHeight", 844)
+  const holder = put('<input data-control="provider.address" id="address">')
+  const field = holder.querySelector("#address")
+  let top = 600
+  field.getBoundingClientRect = () => ({ left: 50, top, right: 300, bottom: top + 40, width: 250, height: 40 }) // prettier-ignore
+  const brought = vi.fn()
+  field.scrollIntoView = brought
+  point([{ control: "provider.address", text: "The address", done: "filled" }])
+  await nextTick()
+  await show()
+  await show()
+  expect(brought).toHaveBeenCalledTimes(1)
+
+  // Safari: the window stays as high as it was.
+  covered.value = 336
+  await show()
+  expect(brought).toHaveBeenCalledTimes(2)
+  top = 300
+  await show()
+  await show()
+  expect(brought).toHaveBeenCalledTimes(2)
+})
+
+it("skips what only opens the next step, and goes on when something was chosen", async () => {
+  put(
+    '<button data-control="provider.add">Cancel</button><label data-control="provider.name"><input></label>',
+  )
+  const list = put('<div data-control="model.found"><input id="search"><b id="row">m</b></div>')
+  put(
+    '<ul class="el-popper"><li id="option">x</li></ul><button data-control="model.save">Save</button>',
+  )
+  point([
+    { control: "provider.add", text: "open" },
+    { control: "provider.name", text: "name", done: "next" },
+    { control: "model.found", text: "choose" },
+    { control: "model.save", text: "save" },
+  ])
+  await nextTick()
+  await show()
+  await show()
+  // The form is open already; its button would close it now.
+  expect(step.value.text).toBe("name")
+  find("point-next").click()
+  await show()
+  await show()
+  await click("#search")
+  await click("#option")
+  expect(step.value.text).toBe("choose")
+  list.remove()
+  await show()
+  expect(step.value.text).toBe("save")
 })
 
 it("takes no guide with a control that no page has", () => {

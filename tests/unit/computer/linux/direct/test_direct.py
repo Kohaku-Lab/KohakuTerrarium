@@ -3,14 +3,23 @@
 import importlib.util
 import shutil
 import sys
+from types import SimpleNamespace
 
 import pytest
 
 from kohakuterrarium.computer.errors import PlaceUnavailableError
 from kohakuterrarium.computer.linux.direct import place as place_module
 from kohakuterrarium.computer.linux.direct.place import PROGRAMS, DirectPlace
-from kohakuterrarium.computer.places.protocol import NOT_HERE, READY, Desk
+from kohakuterrarium.computer.places.protocol import (
+    CAN_SET_UP,
+    NOT_HERE,
+    READY,
+    Desk,
+    PlaceState,
+)
 from kohakuterrarium.computer.session import ComputerSession
+from kohakuterrarium.computer.shared import reader_package
+from tests.helpers.fake_reader import serve_wheels, write_reader
 
 RUNS_HERE = (
     sys.platform.startswith("linux")
@@ -18,12 +27,42 @@ RUNS_HERE = (
     and importlib.util.find_spec("Xlib") is not None
 )
 
+# A script that opens a program, holds a button and a key, and does not end.
+HOLDS = """
+import subprocess, time
+from Xlib import X, display
+from Xlib.ext import xtest
+subprocess.Popen(["xev"], stdout=subprocess.DEVNULL)
+screen = display.Display()
+xtest.fake_input(screen, X.ButtonPress, 1)
+xtest.fake_input(screen, X.KeyPress, screen.keysym_to_keycode(ord("a")))
+screen.sync()
+time.sleep(60)
+"""
+PRESSED = """
+from Xlib import display
+screen = display.Display()
+print(screen.screen().root.query_pointer().mask & 0x700, sum(screen.query_keymap()))
+"""
+
 
 @pytest.fixture
 def linux(monkeypatch):
     monkeypatch.setattr(place_module.sys, "platform", "linux")
     monkeypatch.setattr(place_module.shutil, "which", lambda name: f"/usr/bin/{name}")
     monkeypatch.setattr(place_module.importlib.util, "find_spec", lambda name: object())
+    has(monkeypatch)
+
+
+def has(
+    monkeypatch, platform="linux", machine="x86_64", libc=("glibc", "2.36"), bits=64
+):
+    """Make this look like another computer to what chooses the runtime."""
+    size = 2 ** (bits - 1) - 1
+    here = SimpleNamespace(platform=platform, version_info=(3, 13), maxsize=size)
+    monkeypatch.setattr(reader_package, "sys", here)
+    known = SimpleNamespace(machine=lambda: machine, libc_ver=lambda: libc)
+    monkeypatch.setattr(reader_package, "platform", known)
 
 
 async def test_it_says_what_is_missing_and_how_to_get_it(linux, monkeypatch, tmp_path):
@@ -42,6 +81,69 @@ async def test_it_says_what_is_missing_and_how_to_get_it(linux, monkeypatch, tmp
     assert (await place.state()).reason == "not_linux"
 
 
+async def test_it_gets_what_reads_words_and_works_without(linux, monkeypatch, tmp_path):
+    place, broken = DirectPlace(tmp_path), {"rapidocr"}
+    serve_wheels(monkeypatch, broken)
+    assert (await place.state()).reason == "reader_missing"
+    with pytest.raises(PlaceUnavailableError, match="could not get"):
+        await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (READY, "reader_missing")
+    assert "rapidocr" in state.detail and not place.features.installs
+    broken.clear()
+    await place.set_up(lambda stage: None)
+    assert await place.state() == PlaceState(READY) and place.features.installs
+    assert [path.name for path in place.reader.path.parent.iterdir()] == [
+        place.reader.path.name
+    ]
+    await place.clear()
+    assert (await place.state()).reason == "reader_missing"
+
+
+@pytest.mark.parametrize("missing", ["python_xlib", "six"])
+async def test_it_cannot_work_before_its_hand_is_there(
+    linux, monkeypatch, tmp_path, missing
+):
+    monkeypatch.setattr(place_module.importlib.util, "find_spec", lambda name: None)
+    place, broken = DirectPlace(tmp_path), {missing}
+    serve_wheels(monkeypatch, broken)
+    assert (await place.state()).status == CAN_SET_UP
+    with pytest.raises(PlaceUnavailableError, match="could not get"):
+        await place.set_up(lambda stage: None)
+    state = await place.state()
+    assert (state.status, state.reason) == (CAN_SET_UP, "hand_missing")
+    assert missing in state.detail
+    broken.clear()
+    broken.add("onnxruntime")
+    with pytest.raises(PlaceUnavailableError, match="onnxruntime"):
+        await place.set_up(lambda stage: None)
+    assert (await place.state()).reason == "reader_missing"
+    broken.clear()
+    await place.set_up(lambda stage: None)
+    assert await place.state() == PlaceState(READY)
+    assert {"Xlib", "six.py"} <= {path.name for path in place.xlib.path.iterdir()}
+    await place.clear()
+    assert (await place.state()).status == CAN_SET_UP and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("computer", "wheel"),
+    [
+        ({}, "cp313-cp313-manylinux_2_28_x86_64"),
+        ({"machine": "aarch64"}, "cp313-cp313-manylinux_2_28_aarch64"),
+        ({"platform": "win32", "machine": "AMD64"}, "cp313-cp313-win_amd64"),
+        ({"libc": ("glibc", "2.27")}, None),
+        ({"libc": ("", "")}, None),
+        ({"machine": "aarch64", "bits": 32}, None),
+        ({"platform": "darwin", "machine": "arm64"}, None),
+    ],
+)
+def test_only_a_runtime_that_starts_here_is_fetched(monkeypatch, computer, wheel):
+    has(monkeypatch, **computer)
+    found = reader_package.runtime_for_here()
+    assert (found and found.url.endswith(f"-{wheel}.whl")) == (wheel and True)
+
+
 async def test_a_desk_without_network_is_refused_not_given_one(linux, tmp_path):
     with pytest.raises(PlaceUnavailableError, match="cannot keep a desktop from"):
         await DirectPlace(tmp_path).open(Desk("s1", "alice", network=False))
@@ -52,14 +154,23 @@ async def test_a_desk_without_network_is_refused_not_given_one(linux, tmp_path):
 async def test_two_desks_and_a_stop_that_keeps_the_files(tmp_path, monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "sk-1")
     place = DirectPlace(tmp_path)
+    write_reader(place.reader)
     alice = ComputerSession(place, Desk("s1", "alice"))
     bob = ComputerSession(place, Desk("s1", "bob"))
-    code = "env | grep -c SECRET; echo $DISPLAY > ~/screen"
+    code = "env | grep -Ec 'SECRET|PYTHONPATH'; echo $DISPLAY > ~/screen"
     write = [{"do": "run", "language": "bash", "code": code}]
     try:
         for session in (alice, bob):
             done = await session.do(write)
             assert done.report.notes[0].endswith("0")
+        assert await (await place.open(alice.desk)).words() == []
+        held = [{"do": "run", "language": "python", "code": HOLDS, "timeout": 2}]
+        stopped = await alice.do(held)
+        alice.round += 1
+        assert stopped.report.stopped and stopped.report.opened == ["Event Tester"]
+        asked = {"do": "run", "language": "python", "code": PRESSED}
+        assert (await alice.do([asked])).report.notes == ["1 run: 0 0"]
+        assert [w.title for w in (await alice.look()).windows] == ["Event Tester"]
         homes = [tmp_path / place.desk_id(s.desk) / "home" for s in (alice, bob)]
         screens = {(home / "screen").read_text() for home in homes}
         assert len(screens) == 2

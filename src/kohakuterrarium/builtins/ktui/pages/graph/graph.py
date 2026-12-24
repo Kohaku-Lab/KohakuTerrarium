@@ -26,6 +26,7 @@ from kohakuterrarium.builtins.ktui.pages.graph.team import (
     read,
 )
 from kohakuterrarium.builtins.ktui.pages.sections import Sections
+from kohakuterrarium.builtins.ktui.words import say
 
 if TYPE_CHECKING:
     from kohakuterrarium.builtins.ktui.shell import KtuiShell
@@ -174,8 +175,8 @@ class GraphPage:
         team, at = self._team, self.at
         said = facts.sentence(team, at)
         if self.naming:
-            said = (
-                "A new channel: type its name, then choose who sends and who listens."
+            said = say(
+                "A new channel: type its name. Everyone here sends and listens at first."
             )
         if is_narrow(self.shell.size[0]):
             told = (said, *([] if self.naming else facts.brief(self.shell, team, at)))
@@ -242,7 +243,7 @@ class GraphPage:
                 edits.start(edits.add_creature())
             case "remove" if at.channel is not None:
                 on = [self._team.on(at.channel, d) for d in (SEND, LISTEN)]
-                members = ", ".join(dict.fromkeys(on[0] + on[1])) or facts.NOBODY
+                members = ", ".join(dict.fromkeys(on[0] + on[1])) or say(facts.NOBODY)
                 edits.start(edits.remove_channel(at.channel, members))
             case "remove":
                 edits.start(edits.remove_creature(at.column, self._team))
@@ -298,7 +299,7 @@ class GraphPage:
         self.naming = naming
         if naming:
             self._new = self._doc.add(Cell(role="output"), index=1)
-            field = Field(label="#", placeholder="the channel's name")
+            field = Field(label="#", placeholder=say("the channel's name"))
             self._field = self._new.add(field)
         else:
             self._new.remove()
@@ -310,7 +311,7 @@ class GraphPage:
             return
         graph = self._team
         if name in graph.channels:
-            self.shell.app.notify(f"#{name} is there already", "warning")
+            self.shell.app.notify(say("#{name} is there already", name=name), "warning")
             return
         self.shell.chrome.back()
         self.edits.start(self._created(name))

@@ -1,8 +1,7 @@
 # session/store
 
 `SessionStore`: one `.kohakutr` file holding metadata, per-agent state, the
-append-only event log, channel history, sub-agent runs, jobs, turn rollups and
-the full-text index.
+append-only event log, channel history, sub-agent runs, jobs and turn rollups.
 
 `from kohakuterrarium.session.store import SessionStore` is the only import
 path callers need. The class is assembled in `assembly.py` from the parts
@@ -16,7 +15,7 @@ store/
 ├── __init__.py          lazy facade: SessionStore
 ├── assembly.py          class SessionStore(<mixins>) + __init__ ordering
 ├── meta.py              StoreMetaMixin          meta table: identity, status
-├── derived.py           StoreDerivedMixin       search, token usage, fork entry points
+├── derived.py           StoreDerivedMixin       token usage, fork entry points
 ├── fork.py              perform_fork            fork implementation
 ├── protocol.py          SessionStoreLike        structural type for helpers
 ├── identity.py          stable identities for persisted conversations
@@ -28,6 +27,7 @@ store/
 │   ├── lock.py          writer lock, table disposal helpers
 │   ├── open.py          open_owned_store        cancellation-safe off-loop open
 │   ├── tables.py        open_store_tables       native table open order
+│   ├── marker.py        the format a file says it has
 │   ├── table_policy.py  per-table cache and reader-pool sizing
 │   └── version.py       format detection and fail-closed writable admission
 ├── events/              the event log
@@ -42,7 +42,7 @@ store/
 │   ├── former_names.py  current_type            event types under their present names
 │   ├── path_codec.py    BranchPathCodec         branch paths stored once as lineage nodes
 │   ├── counters.py      counter restore + persistence helpers
-│   ├── flush.py         EventFlushPipeline      batched commit of events + FTS rows
+│   ├── flush.py         EventFlushPipeline      batched commit of events
 │   ├── values.py        value iteration over key ranges
 │   └── discovery.py     agent names from event keys
 ├── joined/              one history read from several record names
@@ -55,11 +55,15 @@ store/
     ├── channels.py      ChannelRecordsMixin
     ├── subagents.py     SubagentRecordsMixin
     ├── jobs.py          JobRecordsMixin
-    ├── plugin_state.py  keys of creature-owned plugin state
+    ├── plugin_state.py  PluginStateMixin        what plugins keep: keys, rows, subscribers
     ├── artifacts.py     session-local binary artifacts
+    ├── mentions.py                              words found in any record of the file
     ├── rollup.py        denormalized per-turn summaries
     ├── resume_point.py  clean empty-tail continuation publication
-    └── snapshot.py      independent conversation checkpoints per branch lineage
+    ├── snapshot.py      independent conversation checkpoints per branch lineage
+    ├── segments.py      Segments                conversations cut into shared pieces
+    ├── key_order.py                             the order of keys in messages and events
+    └── storage.py       ConversationTable       whole or segments, as the file has it
 ```
 
 ## Pseudo-class rules
@@ -89,11 +93,61 @@ beyond assembly (constructor ordering, cross-part glue).
 ## `__init__` order
 
 `_init_affinity` → `_init_handle` (path, enrolment) → `_init_events` →
-`_init_channels` → `_init_subagents` → `_init_joined` → open tables → restore
-counters → join record names (restores the event counters again if it joined any).
+`_init_channels` → `_init_subagents` → `_init_plugin_state` → `_init_joined` → open
+tables → restore counters → join record names (restores the event counters again if it joined any).
 Enrolment precedes any native open; a failed open discards partial handles.
 Writable construction consumes a previous clean continuation record after counter
 restoration; read-only construction does not consume it.
+
+## One file, one writer
+
+A session file has one writable store at a time. A store that writes keeps in
+memory how often each segment is used, the next event id and what is not committed
+yet; a second writable store on the same file knows none of that, and the saved
+conversation can be lost between the two. Whoever continues a session opens it with
+`writer_lock=True`, which refuses a second writer in any process. Everything else
+that writes to a file it does not run goes through `session/occupancy/`, and what
+only reads uses `SessionStore.open_readonly`.
+
+## Damaged files
+
+A session opens with everything that can be read. The tables with rows of their own
+(`vault/lenient.py`) read a damaged row as absent and remember it; segments, branch
+paths and conversations are made again from the events where that is possible.
+`session/repair/` deals with a file that is damaged as a whole: `check.py` finds it,
+`mend.py` puts it aside as `<name>.damaged-<n>`, never deletes it, and makes a new
+one from its readable rows and the file of the older format. `older.py` keeps what
+an older KT wrote into the old file of a converted session as a session of its own.
+Each of these leaves a `file_note` event (`note.py`, texts in
+`session/file_note.py`), one line in every
+view of the history.
+
+Only SQLite's own words for damage count (`is_corruption`): a file that is locked,
+busy, not permitted or on a full disk is never repaired. A session opened to be
+continued is looked through as a whole (`PRAGMA quick_check`, about 0.2 seconds for
+200 MB); a file that is only read is not. Values that are cut short inside a text cannot be told from
+whole ones.
+
+## A file that cannot be written
+
+A write that fails for its file (full disk, locked by another program) makes every
+table of the store keep its rows in memory (`vault/held.py`), so nothing else waits
+for SQLite's five seconds. Reads through the store see these rows; a second handle on
+the file does not. `HeldWrites` tries again every second and writes the tables in one
+order: branch paths, events, then the rest, so that a checkpoint is never ahead of its
+events. Rows put together with `put_many` are committed together. One table keeps at
+most 256 MB; what goes beyond it is lost. `store.flush()` makes an attempt of its own and raises when it fails;
+`store.flush_or_hold()` and every read leave the rows waiting. The chat shows one line
+(`session/output/saving.py`). What waits is lost when the store is closed
+or the process ends before that.
+
+## What a commit costs
+
+Every table is a SQLite connection of its own, and a commit writes each page it
+touches as a whole into the write-ahead log. Files are created with pages of
+4 KB (`session/vault/pages.py`), and `events/flush.py` commits the events of
+0.1 seconds together. The kinds in `WRITTEN_AT_ONCE` (`events/append.py`) are
+committed when they are appended, with everything appended before them.
 
 ## Record names
 
@@ -111,8 +165,32 @@ name; a read-only open computes the same view and writes nothing.
 
 ## Conversation checkpoints
 
-`save_branch_snapshot` rewrites the agent's checkpoints and the latest
-conversation. A caller that passes `content_sequence(agent)` as `sequence` lets
+A file of format 4 keeps conversations in the table `messages`
+(`records/segments.py`). `c:<hash>` is a segment: 32 messages at fixed positions,
+fewer when they are large. `r:<agent>:<slot>` is one saved conversation: the
+segments it is made of, its unfinished end, and what a checkpoint records about
+it (path, watermark, compact counters). The row written last is the latest
+conversation, so it is not stored a second time. A save writes the segments that
+are new and one row, in one commit; it cuts only the groups of 32 that changed.
+Rows and segments no longer used are emptied in that commit. How often a segment
+is used is counted when the file is first written to and kept in memory.
+
+KohakuVault returns the keys of a dict in alphabetical order. The parts, tool calls and
+provider fields of a message go back to the provider, whose prompt cache applies
+only to the same bytes, so `records/key_order.py` saves their order beside them:
+the field `_kt_key_order` holds, for each dict in sorted traversal, its keys as
+places in the sorted keys, 0 when they are sorted. Segments and events are
+written with it and read without it, and `session/sync.py` sends it to a mirror.
+A reader that does not know the field finds the values unchanged.
+
+Formats 2 and 3 keep whole conversations: one per checkpoint in the state
+`<agent>:branch_snapshots`, and the latest in the table `conversation`.
+`store.conversation` is a `ConversationTable` that reads and writes whichever
+form the file has. Such a file is written on only while it cannot be converted,
+which is while it runs; `session/migrations/v4/` converts it at the next opening.
+
+`save_branch_snapshot` saves a checkpoint and makes it the latest conversation.
+A caller that passes `content_sequence(agent)` as `sequence` lets
 the store recognise a state it has already written: the messages, branch and
 compact counters are equal and nothing but hook timing was recorded for the
 agent since. Such a save updates only the small marks. The record of what was

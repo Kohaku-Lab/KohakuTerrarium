@@ -1,6 +1,9 @@
 """The answers of the slash commands in Korean."""
 
 WORDS = {
+    # The end of a session
+    "Session saved. To resume:": "세션을 저장했습니다. 이어서 하려면:",
+    'Session "{title}" saved. To resume:': "세션 “{title}”을(를) 저장했습니다. 이어서 하려면:",
     # Shared
     "{n} message": "메시지 {n}개",
     "{n} messages": "메시지 {n}개",
@@ -201,8 +204,8 @@ WORDS = {
     "The settings overlay needs a terminal. Here, open the Settings page of the app.": (
         "이 설정 화면에는 터미널이 필요합니다. 여기서는 앱의 설정 페이지를 여세요."
     ),
-    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit ~/.kohakuterrarium/*.yaml directly.": (
-        "설정 화면은 Rich CLI에서만 쓸 수 있습니다.\n셸에서 `kt config`로 같은 변경을 하거나\n~/.kohakuterrarium/*.yaml을 직접 편집하세요."
+    "Settings overlay is only available in the Rich CLI.\nUse `kt config` from the shell for the same mutations, or\nedit {files} directly.": (
+        "설정 화면은 Rich CLI에서만 쓸 수 있습니다.\n셸에서 `kt config`로 같은 변경을 하거나\n{files}을 직접 편집하세요."
     ),
     "Settings overlay unavailable in this frontend": "이 화면에서는 설정을 열 수 없습니다",
     "This creature does not expose get_system_prompt.": (
@@ -565,4 +568,8 @@ WORDS = {
     "{name} is deleted.": "{name}을(를) 삭제했습니다.",
     "size unknown": "크기 알 수 없음",
     "session {id}": "세션 {id}",
+    "No model is connected": "연결된 모델이 없습니다",
+    "Connect one with {command}, then send the message again. The conversation is kept.": (
+        "{command}(으)로 모델을 연결한 뒤 메시지를 다시 보내세요. 대화는 그대로 남아 있습니다."
+    ),
 }

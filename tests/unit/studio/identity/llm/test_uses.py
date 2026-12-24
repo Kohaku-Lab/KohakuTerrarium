@@ -58,7 +58,7 @@ def test_what_is_told_says_what_still_has_to_be_chosen():
         "The default model was acme/fast: choose another one.",
         "The model of the sub-agent explore was acme/fast: "
         "it follows the creature's again.",
-        "The model of the Gem Amber is acme/fast, which does not work now: "
+        "The model of Amber (Gems) is acme/fast, which does not work now: "
         "choose another one.",
     ]
     kept = told(

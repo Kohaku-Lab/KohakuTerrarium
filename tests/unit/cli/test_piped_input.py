@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import re
 
 import pytest
 import yaml
@@ -34,7 +35,8 @@ class _Model(ScriptedLLM):
 
     async def chat(self, messages, **kwargs):
         said = self._normalize_messages(messages)[-1]["content"]
-        if "bad" in str(said):
+        # A whole word: the id of a job may have the letters in it.
+        if re.search(r"\bbad\b", str(said)):
             raise RuntimeError("401: wrong key")
         async for chunk in super().chat(messages, **kwargs):
             yield chunk
@@ -91,7 +93,7 @@ async def test_each_line_is_answered_and_the_end_of_the_lines_ends_the_run(
     assert await _run(_creature(tmp_path), session=session) == 0
     out = capsys.readouterr()
     assert out.out == "ONE\nTWO\n"
-    assert "Session saved" in out.err
+    assert "saved. To resume:" in out.err
 
     lines("three\n")
     code = await asyncio.wait_for(resume._run(session, None, None, None), 20)

@@ -1,0 +1,13 @@
+{
+  "description": "코드 옆에서 KohakuTerrarium의 크리처와 함께 작업합니다. 채팅, 그래프, 캔버스, 되돌릴 수 있는 변경.",
+  "ask": "KohakuTerrarium: 여기에 대해 묻기",
+  "fix": "KohakuTerrarium: 여기를 고치기",
+  "explain": "KohakuTerrarium: 여기를 설명하기",
+  "openTab": "편집기 탭에서 열기",
+  "reload": "다시 불러오기",
+  "configure": "KohakuTerrarium 주소 설정",
+  "useAutomaticDiscovery": "KohakuTerrarium 자동으로 찾기",
+  "open": "KohakuTerrarium 열기",
+  "setting.startAutomatically": "KohakuTerrarium 화면을 열 때 실행 중인 것이 없으면 시작합니다. VS Code를 닫아도 계속 실행됩니다.",
+  "setting.command": "kt 명령의 전체 경로입니다. 비워 두면 PATH에 있는 것이나 설치 프로그램이 둔 것을 씁니다."
+}

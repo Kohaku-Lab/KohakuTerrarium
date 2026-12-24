@@ -21,13 +21,14 @@ import SplitNotice from "@/features/session/SplitNotice.vue"
 import ChatTab from "@/features/session/chat/ChatTab.vue"
 import { provideSessionCanvas } from "@/features/session/model/canvas/sessionCanvas"
 import { TABS } from "@/features/session/model/registry"
+import { useEditorLink } from "@/features/session/model/editor/useEditorLink"
 import { createSessionV2, provideSessionV2 } from "@/features/session/model/sessionContext"
 import { awayInstance } from "@/features/session/model/sessionModel"
 import { useSessionCommands } from "@/features/session/model/useSessionCommands"
 import { useUnseenWork } from "@/features/session/model/useUnseenWork"
 import { firstMessageOf } from "@/features/shell/newSession/firstMessage"
 import { TouchSession } from "@/features/shell/touch/lazyParts"
-import { useWaiting } from "@/features/shell/waiting/useWaiting"
+import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
 import { useChatStore } from "@/features/chat/store/chat"
 
@@ -68,17 +69,27 @@ const ctx = provideSessionV2(
 )
 provideSessionCanvas(ctx, { phone: isCompact })
 useUnseenWork(ctx)
+useEditorLink(ctx)
 useSessionCommands(ctx, { phone: isCompact })
 
-// Who waits is answered in the chat, whatever page of the session is open.
-const { led } = useWaiting()
+// "Open chat" leads to the chat, whatever page of the session is open.
+const tabs = useTabsStore()
 watch(
-  led,
-  (id) => {
-    if (!id || id !== props.instanceId) return
-    led.value = ""
+  () => tabs.wantedChats[props.instanceId],
+  (wanted) => {
+    if (!wanted) return
+    const { conversation } = tabs.takeWantedChat(props.instanceId)
     ctx.setTab("chat")
+    // A chat that is not loaded yet begins with the conversation its tab names.
+    if (conversation && chat._instanceId) chat.openTab(conversation)
   },
+  { immediate: true },
+)
+
+// A conversation opened from elsewhere is shown where conversations are.
+watch(
+  () => chat.landing,
+  (landing) => landing && !["chat", "workspace"].includes(ctx.tab.value) && ctx.setTab("chat"),
   { immediate: true },
 )
 

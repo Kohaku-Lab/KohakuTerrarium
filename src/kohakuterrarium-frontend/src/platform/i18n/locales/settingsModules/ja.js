@@ -7,7 +7,7 @@ export default {
   "settings.modules.tools": "ツール",
   "settings.modules.plugins": "プラグイン",
   "settings.modules.filter": "ツールとプラグインを絞り込む…",
-  "settings.modules.refresh": "更新",
+  "settings.modules.refresh": "再読み込み",
   "settings.modules.loading": "読み込み中…",
   "settings.modules.empty": "一致する設定可能なコンポーネントはありません。",
   "settings.modules.native": "プロバイダーネイティブ",
@@ -18,7 +18,7 @@ export default {
   "settings.modules.off": "オフ",
   "settings.modules.toggleWarning": "{name} をオフにしました。{warning}",
   "settings.modules.toggleMissing":
-    "{name} はこのクリーチャーにもうありません。一覧を更新しました。",
+    "{name} はこのクリーチャーにもうありません。一覧を再読み込みしました。",
   "settings.modules.originKind.builtin": "KohakuTerrarium に同梱され、このマシンで実行されます。",
   "settings.modules.originKind.package": "インストール済みのパッケージが提供します。",
   "settings.modules.originKind.custom": "このクリーチャー自身のツールファイルです。",

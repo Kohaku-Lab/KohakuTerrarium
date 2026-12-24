@@ -1,7 +1,8 @@
 """Coalesce streamed assistant text and preserve partial segments for recovery.
 
 The buffer mirrors in-flight text to ``<namespace>:open_text`` while leaving
-event persistence to ``SessionOutput``.
+event persistence to ``SessionOutput``. Of a long text that slot holds only the
+end: ``{"pieces": n, "tail": text}``, after the pieces in ``open_text:<i>``.
 """
 
 import time
@@ -56,7 +57,9 @@ def _turn_branch(
 # Gate durable writes by size and time to limit streaming-path overhead. A
 # hard crash can lose only the text accumulated since the most recent gate.
 _FLUSH_CHARS = 512
-_FLUSH_SECONDS = 0.5
+_FLUSH_SECONDS = 0.8
+# Characters in one stored piece of a long text; each piece is written once.
+_PIECE_CHARS = 1500
 
 
 class OpenTextSegment:
@@ -77,6 +80,9 @@ class OpenTextSegment:
         self._key = f"{prefix}:{_SLOT_SUFFIX}"
         self._buf = ""
         self._persisted_len = 0
+        # What the slot holds now, as far as known, and its pieces; the writer's.
+        self._held: str | None = None
+        self._pieces: list[str] = []
         self._last_persist = time.monotonic()
         self._pending_lock = Lock()
         self._pending: list[str] | None = None
@@ -129,6 +135,8 @@ class OpenTextSegment:
         self._store = store
         self._key = f"{prefix}:{_SLOT_SUFFIX}"
         self._slot_active = False
+        self._held = None
+        self._pieces = []
 
     def _reset(self) -> None:
         with self._pending_lock:
@@ -139,10 +147,40 @@ class OpenTextSegment:
 
     def _load(self) -> str:
         try:
-            value = self._store.state.get(self._key)
+            state = self._store.state
+            value = state.get(self._key)
+            if not isinstance(value, dict):
+                return value if isinstance(value, str) else ""
+            stored = range(value["pieces"])
+            self._pieces = [state.get(self._piece(i), "") for i in stored]
+            return "".join(self._pieces) + value["tail"]
         except (KeyError, TypeError):
             return ""
-        return value if isinstance(value, str) else ""
+
+    def _piece(self, index: int) -> str:
+        return f"{self._key}:{index}"
+
+    def _put(self, text: str) -> None:
+        """Make the slot hold ``text``, writing only the pieces that changed."""
+        self._held = None
+        self._write_rows(text)
+        self._held = text
+
+    def _write_rows(self, text: str) -> None:
+        held, end = self._pieces, len(text) - len(text) % _PIECE_CHARS
+        pieces = [text[i : i + _PIECE_CHARS] for i in range(0, end, _PIECE_CHARS)]
+        if not pieces and not held:
+            self._store.state[self._key] = text
+            return
+        rows: list[tuple[str, Any]] = [
+            (self._piece(i), piece)
+            for i, piece in enumerate(pieces)
+            if held[i : i + 1] != [piece]
+        ]
+        rows += [(self._piece(i), "") for i in range(len(pieces), len(held))]
+        slot = {"pieces": len(pieces), "tail": text[end:]} if pieces else text
+        self._store.state.put_many([*rows, (self._key, slot)])
+        self._pieces = pieces
 
     def _persist(self, text: str, *, after: Future | None = None) -> None:
         if self._submit is None:
@@ -185,10 +223,12 @@ class OpenTextSegment:
                 # The affinity queue has already completed this predecessor.
                 # Propagate its failure before removing the recovery copy.
                 after.result()
+            if text == self._held:
+                return
             if not text:
                 # Event appends may still be in the native write-back cache.
                 # Commit them before removing the durable recovery copy.
-                self._store.flush()
-            self._store.state[self._key] = text
+                self._store.flush_or_hold()
+            self._put(text)
         except Exception as e:  # pragma: no cover - buffering cannot fail the turn
             logger.warning("open_text slot write failed", error=str(e), exc_info=True)

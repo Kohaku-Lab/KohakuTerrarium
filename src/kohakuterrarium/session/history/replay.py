@@ -1,7 +1,5 @@
 """Normalize, branch-select, and replay persisted session events."""
 
-import json
-from collections.abc import Hashable
 from typing import Any, Iterable
 
 from kohakuterrarium.core.compact.branch import (
@@ -22,15 +20,19 @@ from kohakuterrarium.session.history.assistant import (
     replay_assistant_event,
 )
 from kohakuterrarium.session.history.branch_paths import (  # noqa: F401 - re-exported
+    GrowingSelection,
     InvalidBranchViewError,
     _coerce_branch_view,
     _coerce_path,
-    _path_matches,
     index_parent_paths,
     recorded_branch_path,
     resolve_branch_view_strict,
 )
 from kohakuterrarium.session.history.selection import SelectionCompatibility
+from kohakuterrarium.session.store.events.digest import REWOUND_EVENT
+from kohakuterrarium.session.store.events.duplicates import (  # noqa: F401 - re-exported
+    dedupe_adjacent_duplicate_events,
+)
 
 # Parent paths identify the selected branches of earlier turns. Legacy events
 # derive this ancestry from event order when no explicit path was persisted.
@@ -62,12 +64,11 @@ def resolve_selected_branches(
             bucket.append((path, bi))
 
     selected: dict[int, int] = {}
+    selection = GrowingSelection(selected)
     override = dict(branch_view or {})
     for ti in sorted(branches_by_turn.keys()):
         candidates = [
-            (path, bi)
-            for path, bi in branches_by_turn[ti]
-            if _path_matches(path, selected)
+            (path, bi) for path, bi in branches_by_turn[ti] if selection.allows(path)
         ]
         if not candidates:
             continue
@@ -276,67 +277,6 @@ def select_live_event_ids(
     return live
 
 
-# Fields that identify a stored row rather than what it records.
-_ROW_FIELDS = frozenset({"event_id", "ts"})
-_SCALARS = frozenset({str, int, float, bool, type(None)})
-_ABSENT = object()
-
-
-def _event_signature_value(value: Any) -> Hashable:
-    try:
-        hash(value)
-    except TypeError:
-        return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
-    return value
-
-
-def _records_equal(one: dict[str, Any], other: dict[str, Any]) -> bool:
-    """Whether two events record the same thing in two stored rows.
-
-    Scalars compare directly. Containers compare as canonical JSON, and only
-    once every scalar agrees; one object shared by both events is equal.
-    """
-    containers = []
-    fields = 0
-    for key, value in other.items():
-        if key in _ROW_FIELDS:
-            continue
-        fields += 1
-        previous = one.get(key, _ABSENT)
-        if previous is value:
-            continue
-        if previous is _ABSENT:
-            return False
-        if type(previous) in _SCALARS and type(value) in _SCALARS:
-            if previous != value:
-                return False
-        else:
-            containers.append((previous, value))
-    if fields != sum(key not in _ROW_FIELDS for key in one):
-        return False
-    return all(
-        _event_signature_value(previous) == _event_signature_value(value)
-        for previous, value in containers
-    )
-
-
-def dedupe_adjacent_duplicate_events(
-    events: Iterable[dict[str, Any]],
-) -> list[dict[str, Any]]:
-    """Collapse identical adjacent persisted events.
-
-    Duplicate sink attachment can persist equivalent neighboring rows with distinct
-    identifiers and timestamps. Replay consumers collapse them while the raw log
-    remains unchanged.
-    """
-    out: list[dict[str, Any]] = []
-    for evt in events:
-        if out and _records_equal(out[-1], evt):
-            continue
-        out.append(evt)
-    return out
-
-
 def _clean_tool_name(evt: dict) -> str:
     """Prefer recorded identity, repairing legacy labels or missing names."""
     name = evt.get("tool_name") or evt.get("name", "")
@@ -423,10 +363,6 @@ def compact_covered_event_ids(
         } and isinstance(event.get("event_id"), int):
             covered.add(event["event_id"])
     return covered
-
-
-# Messages from a place in a turn onward were taken out of the conversation.
-REWOUND_EVENT = "context_rewound"
 
 
 def _bind_replayed_slip(
@@ -660,6 +596,7 @@ def replay_conversation(
             "scratchpad_write",
             CHANGED_EVENT,
             SEEN_EVENT,
+            "file_note",
             "plugin_hook_timing",
             "processing_start",
             "processing_complete",

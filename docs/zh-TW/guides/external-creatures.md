@@ -13,6 +13,8 @@ tags:
 
 `ExternalCreature` 繼承 KT 的生物執行期類別（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、頻道、輸出接線與工作階段都像對待其他生物一樣使用它。只有一步不同：一般生物執行 KT 控制器迴圈的地方，外部生物呼叫子類別的 `run_turn`。
 
+有兩個套件帶來可以直接使用的外部生物，只要那個程式已在這台電腦上安裝並登入：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code)（Claude Code）與 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy)（Google Antigravity；先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。本頁其餘部分說明如何自己寫一個。
+
 **harness 擁有自己的迴圈。** KT 從不逐步驅動 harness，也從不把 harness 或它的後端當作模型使用。KT 提供給 harness 的一切（工具、子代理、策略、審核、輸出）都是 harness 主動呼叫的服務。
 
 ## 撰寫子類別

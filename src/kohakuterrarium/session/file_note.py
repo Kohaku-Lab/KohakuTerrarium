@@ -1,0 +1,157 @@
+"""Lines in a session about its file, a turn that broke off, or a machine that was away.
+
+A note is an event of type ``file_note`` in the log of one creature. Every view of
+the history shows it as a line; the model never reads it.
+"""
+
+from collections.abc import Mapping
+from datetime import datetime
+from typing import Any
+
+FILE_NOTE = "file_note"
+# Part of the file could not be read: ``entries`` of the log, the ``conversation``,
+# ``others`` such as settings or messages of a channel.
+UNREADABLE = "unreadable"
+# An older version of KT went on in the old file; that is the session ``session``.
+WENT_ON = "went_on"
+# The whole file was damaged and was made anew, ``from_old`` with the older file.
+DAMAGED = "damaged"
+# Writing to the file failed with ``error`` while the session ran.
+NOT_SAVED = "not_saved"
+# The process ended in the middle of the turn above.
+CUT_OFF = "cut_off"
+# The machine ``machine`` went on alone from ``since`` to ``until``: ``messages``. Theirs is
+# the branch ``there`` of the turn ``turn`` up to ``last``, a turn and its branch. ``here`` is
+# the branch of ``turn`` that went on here, None when nothing did.
+AWAY = "away"
+# ``machine`` was answering the message of ``turn`` on ``branch`` when the session went on
+# elsewhere; ``waits`` while its answer may still come.
+ANSWERING = "answering"
+
+# The command that has the last message answered again.
+ANSWER_AGAIN = "/regen"
+
+# Rows after which a question is no longer the last thing said.
+_ASKED = frozenset({"user_message", "user_input"})
+_SAID = _ASKED | {"processing_start", "context_cleared"}
+
+
+def notes_at_their_turn(
+    events: list[dict], branches: Mapping[int, int] | None = None
+) -> list[dict]:
+    """Shown ``events`` with each ``away`` note before the turn where the two parted.
+
+    ``branches`` are the shown ones; a note tells of its turn's in ``shown``. A note
+    about an open question is left out once something was said after it.
+    """
+    placed = [event for event in _without_settled(events) if not _is_away(event)]
+    for note in filter(_is_away, events):
+        turn = note["turn"]
+        at = next(
+            (i for i, one in enumerate(placed) if (one.get("turn_index") or 0) >= turn),
+            len(placed),
+        )
+        placed.insert(at, note | {"shown": (branches or {}).get(turn)})
+    return placed
+
+
+def _without_settled(events: list[dict]) -> list[dict]:
+    kept, asked = [], {
+        (event.get("turn_index"), event.get("branch_id"))
+        for event in events
+        if event.get("type") in _ASKED
+    }
+    settled = False
+    for event in reversed(events):
+        if event.get("type") == FILE_NOTE and event.get("kind") == ANSWERING:
+            if settled or (event["turn"], event["branch"]) not in asked:
+                continue
+        settled = settled or event.get("type") in _SAID or _is_away(event)
+        kept.append(event)
+    return kept[::-1]
+
+
+def _is_away(event: Mapping[str, Any]) -> bool:
+    return event.get("type") == FILE_NOTE and event.get("kind") == AWAY
+
+
+def away_times(note: Mapping[str, Any]) -> tuple[str, str]:
+    """When a machine went on alone, from and to; with the date unless it was today."""
+    day, times = datetime.now().date(), []
+    for ts in (note["since"], note["until"]):
+        at = datetime.fromtimestamp(ts)
+        times.append(at.strftime("%H:%M" if at.date() == day else "%Y-%m-%d %H:%M"))
+        day = at.date()
+    return times[0], times[1]
+
+
+def other_branch(note: Mapping[str, Any]) -> tuple[str, bool] | None:
+    """What to type for the branch of an ``away`` note that is not shown.
+
+    With whether that is the one of the other machine; None when there is only one.
+    """
+    if note.get("here") is None:
+        return None
+    if note.get("shown") == note["there"]:
+        return f"/branch {note['turn']} {note['here']}", False
+    turn, branch = note["last"]
+    return f"/branch {turn} {branch}", True
+
+
+# What a running session sends once its file takes writes again. It is not recorded.
+SAVED_AGAIN = "session_saved"
+
+
+def is_over(event: dict, unsaved_since: float | None) -> bool:
+    """Whether an event tells of a write that failed and was made up for. Rows wait for
+    the file since ``unsaved_since``; None when all are in it."""
+    if event.get("type") != FILE_NOTE or event.get("kind") != NOT_SAVED:
+        return False
+    return unsaved_since is None or event.get("ts", 0) < unsaved_since
+
+
+def file_note_text(note: dict) -> str:
+    """The line of a note, in English."""
+    file = str(note.get("file") or "")
+    match note.get("kind"):
+        case "went_on":
+            return (
+                "An older version of KT went on in the old file of this session. "
+                f'That part is in the session "{note.get("session") or ""}".'
+            )
+        case "damaged":
+            older = " and in the older file" if note.get("from_old") else ""
+            return (
+                "The file of this session was damaged. What could be read in it"
+                f"{older} is here. The damaged file: {file}"
+            )
+        case "cut_off":
+            return "This turn was cut off before it was done."
+        case "not_saved":
+            return (
+                f"This session could not be saved: {note.get('error') or ''}. KT keeps "
+                "trying by itself. If the session or KT is closed before that works, the latest "
+                "messages are lost."
+            )
+        case "away":
+            count, (since, until) = note["messages"], away_times(note)
+            line = (
+                f"{note['machine']} went on by itself from {since} to {until}: "
+                f"{count} message{'s' * (count != 1)}."
+            )
+            if (other := other_branch(note)) is None:
+                return line
+            return f"{line} {'Shown' if other[1] else 'Back'} with {other[0]}."
+        case "answering":
+            line = f"{note['machine']} was answering this when it went out of reach. "
+            if note.get("waits"):
+                line += "If it finishes, the answer comes when it is back. "
+            return f"{line}{ANSWER_AGAIN} answers again here."
+    entries = note.get("entries") or 0
+    parts = [f"{entries} entries of the history"] if entries else []
+    if note.get("others"):
+        parts.append(f"{note['others']} other records")
+    if note.get("conversation"):
+        parts.append("the saved conversation, put together again from the history")
+    line = f"Part of this session could not be read: {', '.join(parts)}."
+    return f"{line} The file as it was: {file}" if file else line

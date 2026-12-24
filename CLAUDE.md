@@ -217,11 +217,10 @@ Topology can change at runtime. The engine keeps it consistent:
   session stores into one (with `parent_session_ids` recording lineage).
 - Disconnect / remove channel → may auto-split, allocate fresh environments
   per side, duplicate session store into each side.
-- Each graph has one session store; resume reconstructs topology from the
-  recipe path stored in session metadata, NOT from a frozen snapshot. The
-  recipe is the source of truth on resume; lineage metadata
-  (`parent_session_ids`, `merged_at`, `split_at`) survives but split state
-  does not.
+- Each graph has one session store. Resume brings back the creatures, configs,
+  channels and wiring the session was saved with (the live graph manifest in its
+  metadata), not the recipe file as it is now; lineage metadata
+  (`parent_session_ids`, `merged_at`, `split_at`) survives too.
 
 ### Privileged tools and the `group_*` surface
 
@@ -859,7 +858,7 @@ CI is defined in `.github/workflows/ci.yml`. PRs are not reviewed until CI is gr
 - **Dependency-graph guard** (`test-dep-graph`, Python 3.13): `pytest tests/unit/test_dep_graph_lint.py`
 - **Desktop shell** (`desktop-shell`): `cargo fmt --check`, `cargo clippy` and the tests in `packaging/desktop/src-tauri/`, with and without the `source-dev` feature, on Windows, Linux x64 and Linux arm64; macOS is added except on a pull request that leaves the shell alone
 - **Frontend** (`frontend-check`, Node 24): in `src/kohakuterrarium-frontend/`, `npm ci` + `npm run format:check` + `npm run test:desktop-dev` + selected vitest groups (not the whole suite) + `npm run build`, plus a check that the build output landed in `src/kohakuterrarium/web_dist/`
-- **VS Code extension** (`vscode-extension-check`, Node 24): in `extensions/vscode/`, format check, chat import boundary, tests, build, and a check of the packaged extension
+- **VS Code extension** (`vscode-extension-check`, Node 24): in `extensions/vscode/`, format check, tests, the package with a build of the web page in it, and a check of what it holds
 - **Wheel build** (`package-check`, Python 3.13): build the frontend and the wheel, install it into a clean venv, run `--help` of `kt`, `kt app`, `kt-cli` and `kt-tui`, and `kt shims status`
 
 Local pre-flight commands and the contribution policy are in [`CONTRIBUTING.md`](CONTRIBUTING.md).

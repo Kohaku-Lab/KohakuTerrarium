@@ -6,10 +6,10 @@
         <div v-if="way.address" class="kt-text-caption mt-1 font-mono break-all select-all text-warm-700 dark:text-warm-200" data-address>{{ way.address }}</div>
         <KButton v-if="settled && !active" size="sm" variant="ghost" class="mt-1 -ml-2 !h-auto !whitespace-normal text-left" :disabled="remote.busy" data-action="forget" @click="forget">{{ devices ? t("remote.setup.againDevices", { n: devices }) : t("remote.setup.again") }}</KButton>
       </template>
-      <KButton v-if="active" size="sm" :disabled="remote.busy" data-action="close" @click="remote.close()">{{ t("remote.close") }}</KButton>
-      <KButton v-else-if="way.download" size="sm" :disabled="remote.busy || downloading" data-action="download" @click="download">{{ t("remote.download") }}</KButton>
-      <KButton v-else-if="way.missing === 'setup_needed'" size="sm" :aria-expanded="settingUp" data-action="set-up" @click="settingUp = !settingUp">{{ t("remote.setup.start") }}</KButton>
-      <KButton v-else size="sm" :variant="other ? 'secondary' : 'primary'" :disabled="remote.busy || Boolean(way.missing)" data-action="open" @click="remote.open(way.id)">{{ t("remote.open") }}</KButton>
+      <KButton v-if="active" size="sm" :disabled="remote.busy" :data-control="`way.close:${way.id}`" data-action="close" @click="remote.close()">{{ t("remote.close") }}</KButton>
+      <KButton v-else-if="way.download" size="sm" :disabled="remote.busy || downloading" :data-control="`way.download:${way.id}`" data-action="download" @click="download">{{ t("remote.download") }}</KButton>
+      <KButton v-else-if="way.missing === 'setup_needed'" size="sm" :aria-expanded="settingUp" :data-control="`way.set-up:${way.id}`" data-action="set-up" @click="settingUp = !settingUp">{{ t("remote.setup.start") }}</KButton>
+      <KButton v-else size="sm" :variant="other ? 'secondary' : 'primary'" :disabled="remote.busy || Boolean(way.missing)" :data-control="`way.open:${way.id}`" data-action="open" @click="remote.open(way.id)">{{ t("remote.open") }}</KButton>
     </SettingsRow>
     <WaySetup v-if="way.missing === 'setup_needed' && (settingUp || way.setup.busy)" :way="way" />
   </div>

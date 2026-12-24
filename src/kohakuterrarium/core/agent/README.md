@@ -32,6 +32,7 @@ agent/
 │   ├── handlers.py        AgentHandlersMixin    event dispatch, controller loop
 │   ├── call_ends.py       AgentCallEndsMixin    reports finished calls to plugins, ends a turn for them
 │   ├── mid_turn.py        takes queued events into the running turn at a round boundary
+│   ├── pictures.py        pictures in waiting events become files of the session
 │   ├── waiting.py         AgentWaitingMixin     publishes what waits for a turn
 │   ├── input.py           input polling + startup trigger
 │   ├── pre_dispatch.py    pre-dispatch plugin chain

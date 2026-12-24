@@ -16,7 +16,15 @@ from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
 from kohakuterrarium.errors import SessionNotResumableError
-from kohakuterrarium.session.resume.target import resolve_resume_path
+from kohakuterrarium.session.files import session_key
+from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.target import (
+    SUCCESSOR_KEY,
+    current_file,
+    merged_into,
+    noted_file,
+    resolve_resume_path,
+)
 from kohakuterrarium.studio._runtime import host_engine_or_none
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.sessions.live.registry import live_sessions, path_key
@@ -26,6 +34,7 @@ from kohakuterrarium.studio.sessions.live.run_classes import (
     read_run_classes,
     read_waiting_inputs,
 )
+from kohakuterrarium.studio.sessions.live.unfinished import remove_unfinished
 from kohakuterrarium.studio.sessions.registry import release_stale_store
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 from kohakuterrarium.utils.logging import get_logger
@@ -70,7 +79,8 @@ async def restore_row(
     if not target.is_file():
         registry.remove(path)
         return {"path": path, "status": "missing"}
-    registry.update(path, claimed_by=run_state.BOOT_ID, failed=None)
+    boot = run_state.BOOT_ID
+    registry.update(path, claimed_by=boot, coming=boot, starting=None, failed=None)
     try:
         if refusal_for is not None:
             session_dir = row.get("session_dir") or ""
@@ -83,12 +93,16 @@ async def restore_row(
         session = await resume_session(service, target, restore_runs=False)
     except Exception as exc:  # noqa: BLE001 - recorded for the Lab's Retry
         logger.warning("session restore failed", path=str(target), error=str(exc))
-        registry.update(path, failed=str(exc))
+        registry.update(path, failed=str(exc), coming=None)
         return {"path": path, "status": "failed", "error": str(exc)}
-    if path_key(target) != path_key(path):
+    registry.update(path, coming=None)
+    engine = host_engine_or_none(service)
+    store = engine and engine._session_stores.get(session.session_id)
+    # Resuming may have converted the file, which gave it another name.
+    if path_key(store.path if store else target) != path_key(path):
         registry.remove(path)
     applied = await apply_run_classes(
-        host_engine_or_none(service),
+        engine,
         session.session_id,
         classes,
         nudge=nudge,
@@ -112,7 +126,7 @@ async def restore_row(
     }
 
 
-def _hosted_by_another_server(row: dict) -> bool:
+def hosted_by_another_server(row: dict) -> bool:
     """Whether ``row`` belongs to a different server sharing this config dir."""
     server = row.get("server")
     return bool(server and run_state.SERVER_KEY and server != run_state.SERVER_KEY)
@@ -137,6 +151,72 @@ def _held_elsewhere(path: str) -> bool:
     return False
 
 
+def _runs_now(row: dict | None) -> bool:
+    return row is not None and row.get("boot_id") == run_state.BOOT_ID
+
+
+def _running() -> set[str]:
+    """The sessions that run in this process now, whoever opened them."""
+    return {session_key(r["path"]) for r in live_sessions().rows() if _runs_now(r)}
+
+
+def _forget_unless_running(path: str) -> None:
+    """Drop the row of ``path``, another name of a session that has a row of its own."""
+    if not _runs_now(live_sessions().get(path)):
+        live_sessions().remove(path)
+
+
+def _went_on_in(path: str) -> list[str]:
+    """The keys of the sessions that the one at ``path`` went on in since it was merged.
+
+    One that was deleted since does not count, nor what came after it.
+    """
+    found: list[str] = []
+    file = current_file(path)
+    while into := merged_into(read_session_meta(file, keys=(SUCCESSOR_KEY,))):
+        file = current_file(noted_file(into, file.parent))
+        if not file.is_file() or session_key(file) in found:
+            break
+        found.append(session_key(file))
+    return found
+
+
+def drop_merged(rows: list[dict]) -> tuple[list[dict], list[dict]]:
+    """``rows`` without sessions that went on in one with a row, and what became of those.
+
+    Requires blocking. A file that cannot be read keeps its row.
+    """
+    registry = live_sessions()
+    known = {session_key(row["path"]) for row in registry.rows()}
+    kept, outcomes = [], []
+    for row in rows:
+        try:
+            merged = not known.isdisjoint(_went_on_in(row["path"]))
+        except Exception as exc:  # noqa: BLE001 - restoring it tells what is wrong
+            logger.debug("live row not looked at", path=row["path"], error=str(exc))
+            merged = False
+        if merged:
+            registry.remove(row["path"])
+            outcomes.append({"path": row["path"], "status": "merged"})
+        else:
+            kept.append(row)
+    return kept, outcomes
+
+
+async def _cleared_up(row: dict) -> bool:
+    """Whether a session whose start was cut off is not to be opened: its row goes then."""
+    start = row.get("starting")
+    if not start:
+        return False
+    again = not start["comes_back"]
+    removed = await asyncio.to_thread(
+        remove_unfinished, row["path"], even_recorded=again
+    )
+    if removed or again:
+        live_sessions().remove(row["path"])
+    return removed or again
+
+
 async def restore_live_sessions(
     service_for_dir: ServiceForDir,
     refusal_for: RefusalFor | None = None,
@@ -147,18 +227,23 @@ async def restore_live_sessions(
     """Restore the rows an earlier boot left, every one or those of ``rows``.
 
     ``service_for_dir`` maps a row's session dir to its service; ``nudge`` is the one
-    of :func:`restore_row`.
+    of :func:`restore_row`. Of several rows of one session, which may name files of
+    different formats, one is restored; a session that runs already is left alone.
     """
-    outcomes = []
     seen: set[str] = set()
     registry = live_sessions()
-    for row in registry.rows() if rows is None else rows:
-        if (
-            row.get("claimed_by") == run_state.BOOT_ID
-            or row.get("boot_id") == run_state.BOOT_ID
-            or _hosted_by_another_server(row)
-            or _held_elsewhere(row["path"])
-        ):
+    left = [
+        row
+        for row in (registry.rows() if rows is None else rows)
+        if run_state.BOOT_ID not in (row.get("claimed_by"), row.get("boot_id"))
+        and not hosted_by_another_server(row)
+    ]
+    left, outcomes = await asyncio.to_thread(drop_merged, left)
+    for row in left:
+        if _held_elsewhere(row["path"]):
+            continue
+        if await _cleared_up(row):
+            outcomes.append({"path": row["path"], "status": "never_started"})
             continue
         try:
             target = await _target_of(row["path"])
@@ -172,10 +257,10 @@ async def restore_live_sessions(
                 {"path": row["path"], "status": "failed", "error": str(exc)}
             )
             continue
-        key = path_key(target)
-        if key in seen:
-            if path_key(row["path"]) != key:
-                registry.remove(row["path"])
+        key = session_key(target)
+        if key in seen or key in _running():
+            if path_key(row["path"]) != path_key(target):
+                _forget_unless_running(row["path"])
             outcomes.append({"path": row["path"], "status": "merged"})
             continue
         seen.add(key)

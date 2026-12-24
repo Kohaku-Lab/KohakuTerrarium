@@ -35,6 +35,7 @@ from kohakuterrarium.studio.persistence.session_index.reconcile import (
 from kohakuterrarium.studio.persistence.session_index.stats import aggregate_stats
 from kohakuterrarium.studio.persistence.session_index.store import (
     SEARCH_COLUMNS,
+    IndexReading,
     SessionIndex,
     SessionIndexPage,
 )
@@ -46,6 +47,7 @@ logger = get_logger(__name__)
 __all__ = [
     "SCHEMA_VERSION",
     "SEARCH_COLUMNS",
+    "IndexReading",
     "SessionIndex",
     "SessionIndexEntry",
     "SessionIndexHook",
@@ -54,6 +56,8 @@ __all__ = [
     "aggregate_stats",
     "close_session_index",
     "get_session_index_default",
+    "index_reading",
+    "open_session_index",
     "push_index_update",
     "read_entry_from_disk",
     "sidecar_path_for",
@@ -97,9 +101,11 @@ def get_session_index_default(session_dir: Path | None = None) -> SessionIndex:
     an incremental fingerprint reconciliation so sessions changed by sibling
     processes while the server was down are discovered. Push hooks and explicit
     refreshes handle drift during the current process lifetime. Each normalized
-    session directory owns an independent cached index.
+    session directory owns an independent cached index. Callers that come while
+    the first one reads the files wait for it; :func:`index_reading` tells how far
+    it is.
     """
-    instance = _get_open_index(session_dir)
+    instance = open_session_index(session_dir)
     if instance._startup_reconciled:
         return instance
     with instance._reconcile_lock:
@@ -109,8 +115,14 @@ def get_session_index_default(session_dir: Path | None = None) -> SessionIndex:
             return instance
         normalized_dir = Path(instance.path).parent
         is_first_bootstrap = instance.meta_get(_BOOTSTRAP_FLAG) != "1"
+
+        def on_read(done: int, total: int) -> None:
+            instance.reading = IndexReading(done, total, instance.replaces_older)
+
         try:
-            report = _run_reconcile(instance, normalized_dir, full=is_first_bootstrap)
+            report = _run_reconcile(
+                instance, normalized_dir, full=is_first_bootstrap, on_read=on_read
+            )
             if not report.aborted:
                 instance.meta_put(_BOOTSTRAP_FLAG, "1")
                 instance._startup_reconciled = True
@@ -118,11 +130,22 @@ def get_session_index_default(session_dir: Path | None = None) -> SessionIndex:
             logger.exception(
                 "session index startup reconcile failed; serving stale data"
             )
+        finally:
+            instance.reading = None
         return instance
 
 
-def _get_open_index(session_dir: Path | None = None) -> SessionIndex:
-    """Open the shared sidecar without reading unrelated session files."""
+def index_reading(session_dir: Path) -> IndexReading | None:
+    """How far the first look at the files of ``session_dir`` is, while it runs."""
+    instance = _singletons.get(file_key(coerce_fs_path(session_dir)))
+    return None if instance is None else instance.reading
+
+
+def open_session_index(session_dir: Path | None = None) -> SessionIndex:
+    """The shared index as it is, for a caller that only writes rows of its own.
+
+    It may lack sessions while the first look at the files runs.
+    """
     if session_dir is None:
         session_dir = _default_session_dir()
     folder = coerce_fs_path(session_dir)

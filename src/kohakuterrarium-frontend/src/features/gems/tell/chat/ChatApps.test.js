@@ -3,12 +3,14 @@ import ElementPlus from "element-plus"
 import { createPinia, setActivePinia } from "pinia"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-const { gems } = vi.hoisted(() => ({ gems: {} }))
+const { gems, market } = vi.hoisted(() => ({ gems: {}, market: {} }))
 vi.mock("@/features/gems/api", () => ({ gemsAPI: gems }))
+vi.mock("@/features/catalog/store/marketplaceApi", () => ({ marketplaceAPI: market }))
 
 import ChatApps from "@/features/gems/tell/chat/ChatApps.vue"
 import { stepParts } from "@/features/gems/tell/chat/steps"
 import { fakeGemsAPI } from "@/features/gems/testing"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useLocaleStore } from "@/platform/i18n/locale"
 
 const APP = {
@@ -39,7 +41,7 @@ const PLACE = {
   collect_seconds: 10,
   shows_typing: true,
   passers_by: { eve: "Eve" },
-  problem: "",
+  problem: null,
 }
 
 let wrapper
@@ -138,14 +140,37 @@ it("shows nobody to listen to in a place that is only mine", async () => {
 })
 
 it("says what is wrong with a bot, checks again and disconnects", async () => {
-  const problems = ["The token does not work any more."]
+  const problems = [{ text: "The token does not work any more.", key: "", values: {} }]
   gems.chat.mockResolvedValue({ apps: [APP], links: [{ ...BOT, state: "problem", problems }] })
   await open()
-  expect(part("gem-chat-bot-l1").text()).toContain(problems[0])
+  expect(part("gem-chat-bot-l1").text()).toContain(problems[0].text)
   await part("gem-chat-check").trigger("click")
   expect(gems.checkBot).toHaveBeenCalledWith("ruby", "l1")
   await part("gem-chat-disconnect").trigger("click")
   expect(gems.removeBot).toHaveBeenCalledWith("ruby", "l1")
+})
+
+const PROBLEM = {
+  text: "No [page](https://a.b).",
+  key: "gone",
+  values: { page: "https://discord.com/x" },
+}
+it.each([
+  ["as the package says it", { gone: "打開 [它的頁面]({page})。" }, "打開 它的頁面。"],
+  ["in English where the package has no such words", {}, "No page."],
+])("says what is refused %s", async (_, words, shown) => {
+  const app = { ...APP, errors_i18n: { "zh-TW": words } }
+  const link = { ...BOT, problems: [PROBLEM], places: [{ ...PLACE, problem: PROBLEM }] }
+  gems.chat.mockResolvedValue({ apps: [app], links: [link] })
+  gems.checkBot.mockRejectedValue({ response: { data: { detail: "-", problem: PROBLEM } } })
+  useLocaleStore().locale = "zh-TW"
+  await open()
+  await part("gem-chat-check").trigger("click")
+  await flushPromises()
+  for (const name of ["gem-chat-bot-l1", "gem-chat-place-work", "gem-chat-error"])
+    expect(part(name).text()).toContain(shown)
+  if (words.gone)
+    expect(part("gem-chat-error").find("a").attributes("href")).toBe(PROBLEM.values.page)
 })
 
 it("names the package when no chat app is installed, and is gone where KT has none", async () => {
@@ -158,6 +183,51 @@ it("names the package when no chat app is installed, and is gone where KT has no
   const asked = gems.chat.mock.calls.length
   await vi.advanceTimersByTimeAsync(60_000)
   expect(gems.chat.mock.calls).toHaveLength(asked)
+})
+
+it("shows the bot that is there, not the form for another, to one who comes for it", async () => {
+  gems.chat.mockResolvedValue({ apps: [APP], links: [BOT] })
+  await open({ begin: true })
+  expect(part("gem-chat-bot-l1").exists()).toBe(true)
+  expect(part("gem-chat-connect").exists()).toBe(false)
+})
+
+it("installs the package with the chat apps where it stands and goes on to connect", async () => {
+  const biome = { name: "kt-biome", versions: [{ tag: "v9" }] }
+  market.listPackages = async () => ({ packages: [biome] })
+  market.install = vi.fn(async () => {
+    gems.chat.mockResolvedValue({ apps: [APP], links: [] })
+    return { name: "kt-biome" }
+  })
+  await open()
+  await part("gem-chat-install").trigger("click")
+  await flushPromises()
+  await wrapper
+    .findComponent({ name: "InstallConfirmModal" })
+    .findComponent({ name: "ElDialog" })
+    .find('[data-control="package.confirm"]')
+    .trigger("click")
+  await flushPromises()
+  expect(market.install).toHaveBeenCalledWith({ spec: "@kt-biome" })
+  expect(part("gem-chat-connect").text()).toContain("Reset Token")
+})
+
+it("leaves the package to the administrator where the user may not install", async () => {
+  vi.spyOn(useAuthStore(), "mayChangeHost", "get").mockReturnValue(false)
+  await open()
+  expect(part("gem-chat-none").exists()).toBe(true)
+  expect(part("gem-chat-install").exists()).toBe(false)
+})
+
+it("tells the steps in the language of the page where the app has it", async () => {
+  const steps_i18n = { "zh-TW": ["打開頁面。"] }
+  gems.chat.mockResolvedValue({ apps: [{ ...APP, steps_i18n }], links: [] })
+  await open({ begin: true })
+  expect(part("gem-chat-connect").text()).toContain("Reset Token")
+  useLocaleStore().locale = "zh-TW"
+  await flushPromises()
+  expect(part("gem-chat-connect").text()).toContain("打開頁面。")
+  expect(part("gem-chat-connect").text()).not.toContain("Reset Token")
 })
 
 it("draws only links and bold text of a step", () => {

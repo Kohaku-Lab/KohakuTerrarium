@@ -14,12 +14,12 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
-from kohakuterrarium.builtins.ktui.absence import absence_in, absence_of
+from kohakuterrarium.builtins.ktui.absence import Absence, absence_in, absence_of
 from kohakuterrarium.builtins.ktui.remote_drives import RemoteDrives
 from kohakuterrarium.builtins.ktui.remote_errors import RemoteError
+from kohakuterrarium.builtins.ktui.remote_history import RemoteHistory
 from kohakuterrarium.builtins.ktui.remote_parts import (
     RemoteChannel,
-    RemoteEvents,
     RemoteInlineStates,
     RemoteModules,
     RemoteTriggers,
@@ -27,6 +27,7 @@ from kohakuterrarium.builtins.ktui.remote_parts import (
 )
 from kohakuterrarium.builtins.ktui.splits import Moved
 from kohakuterrarium.builtins.ktui.tool_bodies import MediaPlace
+from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import ui_notify
 from kohakuterrarium.utils.host_api import is_loopback
 from kohakuterrarium.utils.logging import get_logger
@@ -47,7 +48,7 @@ class NotAttachedLocally(RuntimeError):
     """An action only a local engine can do."""
 
     def __init__(self) -> None:
-        super().__init__(NOT_HERE)
+        super().__init__(say(NOT_HERE))
 
 
 @dataclass
@@ -102,7 +103,16 @@ class RemoteRouter:
         if output is not None:
             object.__setattr__(output, "_router", self)
 
+    @property
+    def away_at(self) -> str:
+        """The machine of the creature while that is away: it gets no answer now."""
+        agent = self.agent
+        away = absence_of(agent.session.creatures.get(agent.creature_id))
+        return away.machine if away is not None else ""
+
     def submit_reply_with_status(self, reply: Any) -> tuple[bool, str]:
+        if text := (reply.values or {}).get("text"):
+            self.agent.session.typed_answers[reply.event_id] = str(text)
         self.agent.session.send_frame(
             {
                 "type": "ui_reply",
@@ -154,7 +164,7 @@ class RemoteAgent:
         self.workspace = RemoteWorkspace(self)
         self.executor = SimpleNamespace(_working_dir=self.pwd)
         # the history last read from the server, for message actions and versions
-        self.session_store = RemoteEvents()
+        self.session_store = RemoteHistory()
         # the version chosen per turn, as last read from the server with the history
         self._branch_view: dict[int, int] = {}
         self.input = SimpleNamespace(_user_commands={})
@@ -277,10 +287,17 @@ class RemoteAgent:
         )
 
     async def refresh_events(self) -> None:
-        """The history again (after a re-run or a version switch)."""
+        """What came to the history (after a re-run or a version switch)."""
+        await self._read_history(anew=False)
+
+    async def read_back(self, turns: int) -> None:
+        """Reads the history further back, until ``turns`` turns of it are held."""
+        await self._read_history(turns=turns)
+
+    async def _read_history(self, **how: Any) -> None:
         for creature in list(self.session.creatures.values()):
             if creature.agent is self:
-                await self.session.history(creature)
+                await self.session.history(creature, **how)
 
     async def export(self, fmt: str) -> str:
         return await self.session.export(self.config.name, fmt)
@@ -387,8 +404,10 @@ class RemoteAgent:
         self.llm_name = str((body or {}).get("model") or selector)
         await self.session.refresh_creatures()
         return CommandResult(
-            output=f"Switched to: {self.llm_name}",
-            data=ui_notify(f"Model switched to {self.llm_name}", level="success"),
+            output=say("Switched to: {name}", name=self.llm_name),
+            data=ui_notify(
+                say("Model switched to {name}", name=self.llm_name), level="success"
+            ),
         )
 
 
@@ -405,22 +424,30 @@ class RemoteCreature:
         self.agent.update(info)
         self._wiring(info)
 
+    @property
+    def graph_id(self) -> str:
+        """The attached session, whose graph spans every machine of the team."""
+        return self._session.session_id
+
     def media_place(self) -> MediaPlace:
         """Where the pictures of this creature are, seen from this computer."""
         server = self._session.base_url
         here = is_loopback(urlsplit(server).hostname or "")
         return MediaPlace(
             server=server,
-            conversation=self.graph_id,
+            conversation=self.home_graph,
             speaker=self.creature_id,
             elsewhere=not here or self._home != HOST_NODE,
         )
 
     def _wiring(self, info: dict) -> None:
-        self.graph_id = str(info.get("graph_id") or self._session.session_id)
+        # the graph that its own machine has it in
+        self.home_graph = str(info.get("graph_id") or self._session.session_id)
         self.listen_channels = list(info.get("listen_channels") or [])
         self.send_channels = list(info.get("send_channels") or [])
         self.is_privileged = bool(info.get("is_privileged"))
+        # whose chat is shown first
+        self.is_root = bool(info.get("is_root"))
         self.parent_creature_id = info.get("parent_creature_id")
         # last contact and whether it waits, for one whose agent runs outside KT
         self.guest = info.get("guest")
@@ -428,6 +455,12 @@ class RemoteCreature:
         self.absence = absence_in(info)
         # how many may live below it; None from a server that does not say
         self.growth = info.get("spawn")
+
+    def left(self, away: Absence | None) -> None:
+        """Its session does not run in the server now: it is ``away``, or stopped."""
+        self.absence = away
+        self.agent.processing = False
+        self.agent._running = away is not None
 
 
 class RemoteEngine:
@@ -502,6 +535,15 @@ class RemoteEngine:
         if history is None:
             raise KeyError(name)
         return RemoteChannel(self.session, name, history)
+
+    async def channel_history_page(
+        self, graph_id: str, name: str, *, limit: int, before: str | None = None
+    ) -> dict:
+        """What the session recorded of a channel: its end, or what is before a cursor."""
+        target = quote(f"ch:{name}", safe=":")
+        cursor = {"before": before} if before else {}
+        path = f"/api/sessions/{graph_id}/creatures/{target}/history"
+        return await self.session.get(path, limit=limit, **cursor) or {}
 
     def subscribe(self, event_filter: Any = None) -> Any:
         return self.session.events(event_filter)

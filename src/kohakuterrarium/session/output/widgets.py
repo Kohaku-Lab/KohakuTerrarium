@@ -4,7 +4,7 @@ from collections.abc import Collection
 from typing import Any
 
 from kohakuterrarium.modules.output.event import OutputEvent
-from kohakuterrarium.session.pearls.record import EVENT_TYPE
+from kohakuterrarium.session.pearls.record import EVENT_TYPE, is_deletion
 from kohakuterrarium.session.resume.checkpoint import verified_text_checkpoint
 
 # Display-only legacy kinds were never part of the session history.
@@ -107,7 +107,9 @@ class SessionWidgetsMixin:
             case "inline_ui_state":
                 self._record("inline_ui_state", dict(payload))
             case kind if kind == EVENT_TYPE:
-                self._record(EVENT_TYPE, dict(payload))
+                # A deletion belongs to no turn, so that it counts in every branch.
+                in_turn = not is_deletion(payload)
+                self._record(EVENT_TYPE, dict(payload), in_turn=in_turn)
 
     def on_widget_close(self, event: OutputEvent) -> None:
         """Record a close, with the reason a question ended.

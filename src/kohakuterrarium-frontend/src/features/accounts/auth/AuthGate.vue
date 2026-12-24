@@ -9,6 +9,7 @@ import { onBeforeUnmount, onMounted, watch } from "vue"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { HOSTS_KEY, useHostsStore } from "@/platform/hosts/hosts"
 import { lazyView } from "@/platform/pageVersion/lazyView"
+import { reloadPage } from "@/platform/pageVersion/reloadPage"
 
 /**
  * Covers the page while its server wants a token or a login first, or while
@@ -35,7 +36,7 @@ watch(
   ([host, gate], [hostBefore, gateBefore] = []) => {
     const same = host === hostBefore
     if (gate && !(same && gateBefore)) untouched = !auth.openedByHost[host]
-    else if (!gate && gateBefore && same && untouched) window.location.reload()
+    else if (!gate && gateBefore && same && untouched) reloadPage()
   },
   { immediate: true },
 )

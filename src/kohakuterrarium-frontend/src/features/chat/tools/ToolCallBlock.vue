@@ -11,8 +11,9 @@
           ><span v-if="piece.file && openFile" role="link" tabindex="0" class="hover:text-iolite dark:hover:text-iolite-light underline decoration-dotted underline-offset-2" :title="piece.file.path" data-testid="tool-file-link" @click.stop="openFile(piece.file)" @keydown.enter.stop="openFile(piece.file)">{{ piece.text }}</span
           ><template v-else>{{ piece.text }}</template></template
         >
-        <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: tc.llm_name || tc.model }) }}</span>
+        <span v-if="tc.kind === 'subagent' && (tc.llm_name || tc.model)"> · {{ t("chat.call.model", { name: nameOfModel(tc.llm_name || tc.model) }) }}</span>
       </span>
+      <span v-if="decision" class="text-[11px] text-warm-500 shrink-0 max-w-[45%] truncate" :title="decision" data-testid="tool-decision">{{ decision }}</span>
       <span v-if="tc.notStarted" class="text-[11px] text-warm-500 shrink-0" data-testid="tool-not-started">{{ t("chat.call.notStarted") }}</span>
       <span v-if="away" class="text-[10px] text-warm-500 shrink-0">{{ t("machine.awayShort") }}</span>
       <span v-else-if="elapsed" class="text-[10px] text-warm-400 font-mono shrink-0">{{ elapsed }}</span>
@@ -28,7 +29,7 @@
          the tool's media policy decides, so a file the creature merely looked at folds away. -->
     <div v-if="tc.kind !== 'subagent' && pinnedMediaParts.length" class="flex flex-col gap-2 p-2 border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-pinned">
       <template v-for="(part, i) in pinnedMediaParts" :key="i">
-        <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+        <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
         <VideoFilePreview v-else :file="part.file" />
       </template>
     </div>
@@ -47,12 +48,12 @@
               <div class="flex flex-col gap-2">
                 <template v-for="(part, i) in tc.resultParts" :key="i">
                   <MarkdownRenderer v-if="part.type === 'text'" :content="part.text || ''" :origin="markdownOrigin" />
-                  <img v-else-if="part.type === 'image_url'" :src="part.image_url?.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
+                  <MediaImage v-else-if="part.type === 'image_url'" :src="part.image_url?.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url?.url)" />
                   <VideoFilePreview v-else-if="part.type === 'file' && part.file?.mime?.startsWith('video/')" :file="part.file" />
                 </template>
               </div>
             </template>
-            <MarkdownRenderer v-else :content="tc.result" :origin="markdownOrigin" />
+            <MarkdownRenderer v-else :content="ended || tc.result" :origin="markdownOrigin" />
           </div>
         </div>
         <div v-else-if="tc.status === 'interrupted'" class="px-3 py-2 text-xs text-amber dark:text-amber-light bg-amber/6 dark:bg-amber/10">{{ t("chat.call.interrupted") }}</div>
@@ -83,7 +84,7 @@
         <!-- Collapsible media: shown only while the block is expanded. -->
         <div v-if="collapsibleMediaParts.length" class="flex flex-col gap-2 p-2 border-b border-sapphire/15 dark:border-sapphire/20 bg-sapphire/4 dark:bg-sapphire/6" data-testid="tool-media-collapsible">
           <template v-for="(part, i) in collapsibleMediaParts" :key="i">
-            <img v-if="part.type === 'image_url'" :src="part.image_url.url" class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
+            <MediaImage v-if="part.type === 'image_url'" :src="part.image_url.url" image-class="tool-inline-image" @dragstart="dragToolImageOut($event, part.image_url.url)" />
             <VideoFilePreview v-else :file="part.file" />
           </template>
         </div>
@@ -97,7 +98,7 @@
             </div>
           </template>
           <template v-else>
-            {{ tc.result || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
+            {{ ended || tc.result || (away ? t("machine.callAway", { machine: awayAt }) : t("chat.call.noOutput")) }}
           </template>
         </div>
         <div v-if="tc.resultMeta?.truncated" class="px-3 py-1 text-[10px] border-t border-sapphire/15 dark:border-sapphire/20 bg-sapphire/8 dark:bg-sapphire/10 text-amber-shadow dark:text-amber-light font-mono">
@@ -120,12 +121,14 @@ import { computed, inject, unref } from "vue"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import { toolRenderers } from "@/ext/kinds/renderers"
 import { useChatStore } from "@/features/chat/store/chat"
+import { useDecision } from "@/features/chat/tools/decisions"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 
 import MarkdownRenderer from "@/features/chat/markdown/MarkdownRenderer.vue"
 import { useFileLinks } from "@/features/chat/markdown/fileLinks.js"
 import { safeArtifactUrl } from "@/features/chat/markdown/mediaRefs.js"
 import { useMediaParts } from "@/features/chat/markdown/mediaResolver.js"
-import { usePlatformOrigin } from "@/platform/links/platformOrigin.js"
+import { pageOrigin } from "@/platform/hosts/pageOrigin"
 import { useI18n } from "@/platform/i18n/i18n"
 import { holdsTurn } from "@/features/shell/waiting/model"
 import SubagentConversationPanel from "@/features/chat/subagent/SubagentConversationPanel.vue"
@@ -133,13 +136,16 @@ import SubagentUsage from "./SubagentUsage.vue"
 import { builtinToolBody } from "./bodies/builtinToolBodies.js"
 import { isMediaPinned } from "./pinnedMedia.js"
 import { toolName } from "./chatToolGrouping.js"
+import { plainEnd } from "./callEnd.js"
 import { toolArgPieces } from "./toolArgs.js"
 import { dragToolImageOut } from "./toolImageDrag.js"
+import { MediaImage } from "@/features/chat/markdown/MediaPreview.js"
 import VideoFilePreview from "@/features/chat/message/VideoFilePreview.vue"
 import WaitingLine from "./WaitingLine.vue"
 import WorkWindowLine from "./WorkWindowLine.vue"
 import { useScreenLink, worksAtScreen } from "./screenLink.js"
 
+const nameOfModel = useModelNames()
 const props = defineProps({
   tc: { type: Object, required: true },
   expanded: { type: Boolean, default: false },
@@ -153,18 +159,14 @@ const messageTab = inject("messageTab", null)
 const name = computed(() => toolName(props.tc.name))
 const toolRenderer = computed(() => toolRenderers.get(props.tc.name) || builtinToolBody(props.tc))
 const { t } = useI18n()
+const decision = useDecision(() => props.tc.jobId, t)
 const openFile = useFileLinks()
 const openScreen = useScreenLink()
 const showScreen = computed(() => Boolean(openScreen) && worksAtScreen(props.tc))
 const shownMedia = useMediaParts()
 const pearlHost = usePearlHost()
 const argPieces = computed(() => toolArgPieces(props.tc, { carded: Boolean(pearlHost) }))
-// The shared platform-origin seam (installed by the host) owns the origin
-// tool-result Markdown links resolve against. It is left uninstalled by the
-// Dashboard, which keeps the browser origin; the VS Code webview installs an
-// explicit value so its opaque document origin is never treated as backend.
-const platformOrigin = usePlatformOrigin()
-const markdownOrigin = computed(() => (platformOrigin !== undefined ? platformOrigin : typeof window !== "undefined" ? window.location.origin : null))
+const markdownOrigin = pageOrigin()
 const mediaParts = computed(() => shownMedia(props.tc.resultParts))
 const mediaPinned = computed(() => isMediaPinned(props.tc, Boolean(pearlHost)))
 const pinnedMediaParts = computed(() => (mediaPinned.value ? mediaParts.value : []))
@@ -284,10 +286,15 @@ const canPromote = computed(() => {
   return Date.now() - (props.tc.startedAt || 0) > 1000
 })
 
+const ended = computed(() => {
+  const plain = props.tc.status === "error" || props.tc.status === "interrupted" ? plainEnd(props.tc.result) : null
+  return plain ? t(plain.key, plain.values) : ""
+})
+
 const statusIcon = computed(() => {
   if (away.value) return { icon: "\u25cb", class: "text-warm-500" }
   if (props.tc.status === "running") return { icon: "\u2699", class: "text-amber kohaku-pulse" }
-  if (props.tc.notStarted) return { icon: "\u25cb", class: "text-warm-500" }
+  if (props.tc.notStarted || ended.value) return { icon: "\u25cb", class: "text-warm-500" }
   if (props.tc.status === "error") return { icon: "\u2717", class: "text-coral" }
   if (props.tc.status === "interrupted") return { icon: "\u25cb", class: "text-amber" }
   return { icon: "\u2713", class: "text-sage" }

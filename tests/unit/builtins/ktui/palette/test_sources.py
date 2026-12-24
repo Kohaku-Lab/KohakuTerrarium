@@ -49,7 +49,7 @@ def _shell(mode="fullscreen"):
     listed = SimpleNamespace(presets=PRESETS, lists={})
     return SimpleNamespace(
         mode=mode,
-        models=SimpleNamespace(listed=lambda entry: listed),
+        models=SimpleNamespace(listed=lambda entry: listed, called=str),
         engine=SimpleNamespace(get_graph=lambda gid: graph),
         entries=entries,
         focus_id="id-coder",
@@ -74,6 +74,9 @@ def test_the_order_with_no_words():
         "creature",
         "running",
         "channel",
+        "creature",
+        "channel",
+        "new session",
         "command",
         "model for coder",
         "plugin",

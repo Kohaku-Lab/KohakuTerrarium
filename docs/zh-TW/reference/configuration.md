@@ -56,7 +56,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `termination` | dict | `null` | 否 | 終止條件。見 [終止](#終止)。 |
 | `sanitize_orphan_tool_calls` | bool | `true` | 否 | 送出歷史給 provider 前，移除孤立的 tool-call / tool-result 片段。 |
 | `pwd_guard` | str | `"warn"` | 否 | 工作目錄之外的檔案存取：`warn` (放行；第一次用到某個路徑時，結果會註明)、`block` (一律拒絕) 或 `off` (不檢查)。工作目錄只是預設位置，不是沙箱；需要真正的能力限制請用 `sandbox` 外掛。 |
-| `tool_format` | str \| dict | `"bracket"` | 否 | `bracket`、`xml`、`native`，或自訂 dict 格式。`native` 需要設定的 LLM provider 支援結構化的 tool calling。 |
+| `tool_format` | str \| dict | `"native"` | 否 | `bracket`、`xml`、`native`，或自訂 dict 格式。`native` 需要設定的 LLM provider 支援結構化的 tool calling。 |
 | `mcp_servers` | list | `[]` | 否 | 每隻代理的 MCP server。見 [MCP server](#生物-config-裡的-mcp-server)。 |
 | `plugins` | list | `[]` | 否 | 外掛。見 [外掛](#外掛)。 |
 | `no_inherit` | list[str] | `[]` | 否 | 改成**取代**而非合併的 key。例如 `[tools, subagents]`。 |
@@ -67,7 +67,7 @@ Config 裡指到其他檔案或套件的欄位，解析順序：
 | `skills` | list[str] | `[]` | 否 | 要打開的套件 skill。套件的 skill 沒列在這裡就是停用；`"*"` 打開找到的所有套件 skill。 |
 | `skill_index_budget_bytes` | int | `4096` | 否 | system prompt 裡 skill 索引的位元組上限。 |
 | `framework_hint_overrides` | dict[str,str] | `{}` | 否 | 這隻生物對內建框架提示文字的覆寫。 |
-| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自動得到的工具：目前 backend 的提供者原生工具與 MCP meta-tool。 |
+| `disable_provider_tools` | list[str] | `[]` | 否 | 不要生物自動得到的工具：目前 backend 的供應商原生工具與 MCP meta-tool。 |
 | `max_iterations` | int \| null | `null` | 否 | 父控制器與繼承它的子代理共用的次數預算。 |
 
 ### Controller 區塊
@@ -152,7 +152,7 @@ codex/gpt-6.1-sol@context=500000                # 同一個預算
 |---|---|---|
 | Codex (ChatGPT-OAuth) | 頂層 `reasoning_effort`、`service_tier` | GPT-6 Sol 檔位：`low\|medium\|high\|xhigh\|max`。Fast 模式：在 `codex/gpt-6-sol` 上用 `speed=fast` variation，它會對映到 `service_tier: priority`。直接寫 `service_tier: fast` 會被 OpenAI API 拒絕。 |
 | OpenAI direct (`-api` preset) | `extra_body.reasoning.effort` | 完整級距 `none\|low\|medium\|high\|xhigh`。 |
-| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 統一級距 `minimal\|low\|medium\|high`；只有少數幾個 model (Opus 4.7、GPT-5.x) 會認 `xhigh`。 |
+| OpenRouter (`-or` preset) | `extra_body.reasoning.effort` | 每個模型有自己的級距，取自 `none\|minimal\|low\|medium\|high\|xhigh\|max`；在模型選擇器裡建立的 preset 提供 OpenRouter 為該模型列出的級別。 |
 | Anthropic direct | `extra_body.output_config.effort` | Compat endpoint 會默默丟掉頂層 `reasoning_effort` / `service_tier`。Opus 4.7、Sonnet 5、Haiku 5.5 起的所有 Claude preset：`low\|medium\|high\|xhigh\|max`。Haiku 4.5 用較舊的 `thinking.budget_tokens`。 |
 | Gemini direct | `extra_body.google.thinking_config.thinking_level` | `LOW\|MEDIUM\|HIGH` (Pro) 或 `MINIMAL\|LOW\|MEDIUM\|HIGH` (Flash / Flash-Lite)。 |
 
@@ -215,7 +215,7 @@ controller:
 
 因位元組大小被拒絕的請求（任何 HTTP 413，包括代理的 HTML 頁面；「payload too large」、「request_too_large」、「message too big」）會先把學到的上限降到被拒絕大小的 3/4，把圖片壓縮到它以下再重試；只要請求還在變小，最多三次。學到的上限之後適用於這個 provider、它的子代理與它的其他模型的每個請求，即使 `request_max_bytes: 0`。
 
-之後仍被拒絕，或因內容被拒絕（無效、不支援或過多的圖片，超過長度的欄位）的請求，會在有任何輸出之前移除被拒絕的內容再重試：先是最新一則帶圖片的訊息裡的圖片，再來是所有圖片，最後是最新一輪工具。移除處放入一則附有提供者錯誤的註記，存下的對話也做同樣的修改，所以之後的回合不會再送出它。經過這一切仍因大小被拒絕時，退到上下文壓縮。
+之後仍被拒絕，或因內容被拒絕（無效、不支援或過多的圖片，超過長度的欄位）的請求，會在有任何輸出之前移除被拒絕的內容再重試：先是最新一則帶圖片的訊息裡的圖片，再來是所有圖片，最後是最新一輪工具。移除處放入一則附有供應商錯誤的註記，存下的對話也做同樣的修改，所以之後的回合不會再送出它。經過這一切仍因大小被拒絕時，退到上下文壓縮。
 
 OpenAI 與 Codex 的 provider 逾時預設是 **300 秒**，或傳給 provider Python 建構式的 `timeout`。在這裡設定 `open_timeout` 或 `ping_timeout` 只覆寫對應的連線期限。這些是連線與心跳的設定，不是完成生成的期限：有回應的 WebSocket 可以繼續生成更久；上游的生成期限仍然適用。
 
@@ -296,7 +296,7 @@ Dict 欄位：`{type, module?, class?, options?, ...型別專屬 key}`。
 - `trigger`：把一個通用 trigger 類別暴露成 LLM 可呼叫的 setup 工具。`name` 必須與 trigger 的 `setup_tool_name` 相符。出廠 setup 工具：`add_timer` (TimerTrigger)、`watch_channel` (ChannelTrigger)、`add_schedule` (SchedulerTrigger)。
 - `custom` / `package`：從 `module` + `class` 載入類別。
 
-提供者原生工具依目前 backend 的 `provider_native_tools` 宣告自動加入。生物不需要在 `tools:` 列出這種工具，除非要覆寫它的選項。內建的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
+供應商原生工具依目前 backend 的 `provider_native_tools` 宣告自動加入。生物不需要在 `tools:` 列出這種工具，除非要覆寫它的選項。內建的例子是使用 Codex 的生物得到的 `image_gen`（Codex backend 提供的一般工具）。
 
 簡寫：
 
@@ -403,6 +403,7 @@ subagents:
 | `enabled` | bool | `true` | 開啟自動壓縮；關閉後仍可手動執行 `/compact`。 |
 | `max_tokens` | int | profile 預設 | 目標 token 上限。 |
 | `threshold` | float | `0.8` | 達到 `max_tokens` 多少比例時啟動壓縮。 |
+| `at_most` | int | 無 | 這個 Token 數小於視窗比例時，到這個數就開始壓縮；`target` 也改以它計算比例。 |
 | `target` | float | `0.5` | 壓縮後的目標比例；預算允許時近期回合仍原樣保留。 |
 | `keep_recent_turns` | int | `8` | 原樣保留的回合數。 |
 | `compact_model` | str | 設定裡的 | 撰寫摘要的模型。沒有寫時用設定裡**壓縮用的模型**（`llm_profiles.yaml` 的 `compact_model:`），再沒有就用生物自己的；`inherit` 一律是生物自己的。 |
@@ -588,17 +589,17 @@ spawn:
 
 ## 節點程序 (`node.json`)
 
-伺服器（`kt web`、`kt serve`、`kt app`）可以在自己的程序裡執行生物，也可以另開一個程序。
+伺服器（`kt web`、`kt serve`、`kt app`）讓生物在單獨的程序裡執行，也可以在伺服器自己的程序裡執行。
 在設定（生物執行 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
 或在 `~/.kohakuterrarium/node.json` 裡選擇：
 
 ```json
-{ "process": "separate", "idle_minutes": 15 }
+{ "process": "same", "idle_minutes": 15 }
 ```
 
-- `same`（預設）：一個程序做所有事。
-- `separate`：生物卡住自己的程序時頁面仍然有反應；那個程序結束時，KT 會重新啟動它並開啟
-  它的工作階段。每個帳號一個程序，各約 60 MB；兩種方式下一隻生物都約占 5 MB。
+- `separate`（預設）：生物卡住自己的程序時頁面仍然有反應；那個程序結束時，KT 會重新啟動它並開啟
+  它的工作階段。每個帳號一個程序，各約 60 MB；兩種方式下一隻生物都約占 3 MB。
+- `same`：一個程序做所有事，省下這些記憶體。生物卡住或結束這個程序時，頁面也一起停下。
 - `idle_minutes`（預設 15；`0` 表示從不）：有[帳號](../guides/authentication.md)時，帳號的程序這麼多
   分鐘沒有事做就會結束，帳號需要時再啟動。沒有帳號時它一直執行。
 
@@ -637,7 +638,6 @@ terrarium:
   max_creatures: int     # 預設 0：不限
   root:                  # 選用：指定圖中面向使用者的特權節點
     base_config: str     # 或任何 AgentConfig 欄位直接行內寫
-    ...
   creatures:
     - name: str
       base_config: str   # 舊別名：`config:`
@@ -647,7 +647,7 @@ terrarium:
         can_send: [str]
       output_log: bool         # 預設 false
       output_log_size: int     # 預設 100
-      ...                      # 任何 AgentConfig 覆寫
+                               # 以及任何 AgentConfig 覆寫
   channels:
     <name>:
       description: str
@@ -726,7 +726,7 @@ Root（面向使用者的特權節點）：
 - 由 `kohakuterrarium.studio.identity.drive_settings.settings` 載入 / 校驗。
 - 只存可序列化的選擇和選項——絕不存活的 Python 物件，也絕不存 Drive
   記錄（那些活在 Drive 倉庫 / session sidecar 裡）。
-- **缺失** 的檔案解析為執行期 **停用** 的預設。**格式錯誤** 的檔案丟一個
+- 沒有這個檔案時執行期是 **開啟** 的，帶內建的 `generic` 與 `goal` 兩種。**格式錯誤** 的檔案丟一個
   型別化校驗錯誤，最後一個有效檔案保持不動——一個壞設定絕不會悄悄啟用
   程式碼。
 
@@ -735,7 +735,7 @@ Root（面向使用者的特權節點）：
 ```yaml
 schema_version: 1
 runtime:
-  enabled: false                  # 預設關閉；在變 true 之前什麼都不跑
+  enabled: true                   # false：完全沒有 Drive
   max_active_per_creature: 8
   max_pending_per_graph: 100
   max_consecutive_drive_turns: 3
@@ -756,12 +756,14 @@ runtime:
     dead_letter_days: 90
     progress_max_count: 500
     progress_max_age_days: 90
-registrations:
+registrations:                    # 省略：這兩項；寫出：只有寫到的
   generic:                        # 一個註冊項以它的穩定 name 為鍵
     enabled: true
+    unconditional_wake: false     # 等到條件滿足或明確恢復
     options: {}
   goal:
-    enabled: false                # 已安裝 != 已啟用（見下）
+    enabled: true
+    unconditional_wake: false
     options: {}
 ```
 
@@ -772,7 +774,7 @@ registrations:
 
 | 欄位 | 型別 | 預設 | 含義 |
 |---|---|---|---|
-| `enabled` | bool | `false` | 主開關。`false` = 引擎不擁有 Drive manager、tools、prompt 或分發器。 |
+| `enabled` | bool | `true` | 主開關。`false` = 引擎不擁有 Drive manager、tools、prompt 或分發器。 |
 | `max_active_per_creature` | int ≥ 1 | `8` | 每個受指派者並行活躍 Drive 的上限。 |
 | `max_pending_per_graph` | int ≥ 1 | `100` | 每個圖待投遞的背壓上限。 |
 | `max_consecutive_drive_turns` | int ≥ 1 | `3` | 連續這麼多個 Drive 回合後，分發讓出一個位置給排隊的 user / 頻道 / trigger 工作。 |
@@ -847,6 +849,8 @@ Drive 記錄保持按使用者隔離。
 
 ## LLM profile (`~/.kohakuterrarium/llm_profiles.yaml`)
 
+這個檔案可以手動編輯。儲存一項設定只會改動那一項：註解、順序、KT 不認識的鍵，以及為內建 provider 寫的項目（例如給 `openrouter` 換一個 `base_url`）都會保留。
+
 ```yaml
 version: 3
 default_model: <preset name>
@@ -893,7 +897,23 @@ presets:
 
 舊值 `codex-oauth` 為了向後相容仍會被接受，讀取時會正規化為 `codex`。
 
-`backend_type: openai` 的後端可用 `api_dialect` 指定閘道實際接受的請求格式。模型預設中的同名欄位優先於後端；兩者皆省略時，沿用原有的 URL 偵測。`generic` 明確停用廠商專屬處理；`gemini` 省略工作階段快取鍵、還原工具呼叫的思考簽章，並將工具傳回的圖片移到使用者訊息；`anthropic` 加上提示快取標記；`opencode-go` 使用 Go 工作階段路由。這些選項不會更換客戶端或憑證。同一閘道服務多種模型時，可只在 Gemini 預設中設定 `api_dialect: gemini`，其他預設繼續繼承後端設定。
+`backend_type: openai` 的後端可用 `api_dialect` 指定閘道實際接受的請求格式。模型預設集中的同名欄位優先於後端；兩者皆省略時，沿用原有的 URL 偵測。`generic` 明確停用廠商專屬處理；`gemini` 省略工作階段快取鍵、還原工具呼叫的思考簽章，並將工具傳回的圖片移到使用者訊息；`anthropic` 加上提示快取標記；`opencode-go` 使用 Go 工作階段路由。這些選項不會更換客戶端或憑證。同一閘道服務多種模型時，可只在 Gemini 預設集中設定 `api_dialect: gemini`，其他預設集繼續繼承後端設定。
+
+```yaml
+backends:
+  gateway:
+    backend_type: openai
+    base_url: https://gateway.example/v1
+    api_key_env: GATEWAY_API_KEY
+    api_dialect: generic
+presets:
+  gateway:
+    Gemini:
+      model: google-ai-studio/gemini-4-argon
+      api_dialect: gemini
+    Other:
+      model: other-model
+```
 
 兩個選填的標記說明外掛可以怎麼在生物旁邊使用模型（[外掛 hook](plugin-hooks.md)）：preset 上的 `background: true` 讓它成為該供應商做這類工作的小模型，`background: false` 則排除它。backend 上的 `parallel: false` 表示它的伺服器不該同時收到另一個請求；沒寫時，本機或私人網路上的伺服器視為如此。
 
@@ -954,14 +974,14 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 
 直連的 Anthropic provider 在串流與非串流請求之前都會準備內嵌圖片，包括工具結果裡的圖片。支援的靜態圖片會縮到 2000×2000 像素以內，並朝每張 512,000 位元組壓縮。完整的 JSON 請求超過 28 MB 時，provider 會降低每張圖片的目標，但保留每個圖片區塊。準備好的副本會快取；來源檔案與存下的對話不變。
 
-壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成提供者的大小錯誤。
+壓縮可能減少圖片細節。透明會保留；轉成 PNG 反而更大時，透明圖片保留原本的編碼。圖片預算需要時，不透明的灰階圖片可能使用 JPEG。在每張目標之內的動畫圖片原樣送出；超過的只送第一格，並像靜態圖片一樣準備。損壞、不支援（包括高位元深度）或超過 4000 萬像素的圖片，由 provider 的限制決定。位元組目標是盡力而為：很長的文字、文件或壓不小的圖片仍可能造成供應商的大小錯誤。
 
 若要在程式碼裡加入新的 transport 實作，請在 `src/kohakuterrarium/llm/` 下建立 `BaseLLMProvider` 子類，用 KohakuTerrarium 內部 OpenAI-shaped message dict 實作 `_stream_chat()` 與 `_complete_chat()`，把 backend type 加進 `validate_backend_type()`，並擴充 `bootstrap/llm.py` 讓解析後的 `LLMProfile.backend_type` 能實例化它。provider 專屬的 request/response 轉換應停留在這個邊界，不要為了單一 provider 改 controller 或 conversation storage。
 
 自訂 backend 還可以宣告：
 
-- `provider_name`：檢查提供者原生工具是否支援這個 backend 時使用的身分。
-- `provider_native_tools`：要自動加入使用這個 backend 的生物的內建提供者原生工具。
+- `provider_name`：檢查供應商原生工具是否支援這個 backend 時使用的身分。
+- `provider_native_tools`：要自動加入使用這個 backend 的生物的內建供應商原生工具。
 
 所有附帶的 preset 請看 [builtins.md：LLM presets](builtins.md#llm-presets)；每個 preset 的 group 與 option 目錄見 [builtins.md：Variation groups](builtins.md#variation-groups)；在 controller config 裡怎麼選特定 variation 見 [Variation selector](#variation-selector)。
 
@@ -980,7 +1000,7 @@ Anthropic backend preset 可以透過 `extra_body` 傳遞 SDK request field；pr
 - name: web_api
   transport: streamable_http
   url: https://mcp.example.com/mcp
-  env: { API_KEY: ${MCP_API_KEY} }
+  env: { API_KEY: "${MCP_API_KEY}" }
 ```
 
 欄位：

@@ -15,7 +15,7 @@
         </h4>
         <div v-else-if="group.id === 'channels' && group.items.length" class="kt-v2-line mx-1.5 mb-2 border-t" />
         <div v-for="o in group.items" :key="o.creature?.creature_id || o.key" class="kt-v2-rail-row relative" :class="{ 'can-pair': !collapsed && canPair(o), 'is-beside': !collapsed && o.key === beside }">
-          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg text-[13px] transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && configOf(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
+          <button class="kt-v2-rail-pick relative w-full flex items-center rounded-lg text-[13px] transition-colors" :class="[collapsed ? 'h-9 justify-center' : 'min-h-8 gap-2 px-2', !collapsed && configOf(o) ? 'py-1' : '', o.key === chat.activeTab ? 'bg-iolite/12 text-iolite-shadow dark:text-iolite-light font-medium' : o.key === beside ? 'bg-warm-200/60 dark:bg-warm-800 text-warm-800 dark:text-warm-100 font-medium' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800']" :title="titleOf(o)" :data-test="`switch-${o.key}`" @click="pick(o, $event)">
             <template v-if="collapsed">
               <span class="relative w-7 h-7 flex items-center justify-center text-[11px] font-semibold" :class="[o.kind === 'channel' ? 'rounded-md' : 'rounded-full uppercase', badgeTone(o)]">
                 <template v-if="o.kind === 'channel'"><span class="opacity-60">#</span>{{ o.name.slice(0, 1) }}</template>
@@ -25,8 +25,9 @@
               </span>
             </template>
             <template v-else>
-              <span v-if="o.kind === 'channel'" class="w-3 text-center text-aquamarine">#</span>
+              <span v-if="o.kind === 'channel'" class="w-3 text-center text-aquamarine-shadow dark:text-aquamarine-light">#</span>
               <span v-else class="w-3 shrink-0 flex justify-center"><CreatureMark :state="stateOf(o)" /></span>
+              <LookFace v-if="o.kind === 'creature'" :id="o.creature.look" :size="22" />
               <span v-if="o.kind === 'creature'" class="min-w-0 flex-1 flex flex-col text-left leading-tight">
                 <InlineName class="truncate" :value="labelOf(o)" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
                 <span v-if="configOf(o)" class="truncate text-[11px] font-normal text-warm-500" :data-test="`rail-config-${o.key}`">{{ configOf(o) }}</span>
@@ -52,6 +53,7 @@
 import { computed, onBeforeUnmount, ref } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

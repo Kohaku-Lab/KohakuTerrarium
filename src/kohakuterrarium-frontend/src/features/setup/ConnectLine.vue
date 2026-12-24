@@ -7,10 +7,12 @@
 </template>
 
 <script setup>
+import { ElMessage } from "element-plus"
 import { computed } from "vue"
 
 import { connectModel, loadSetup, setup, unfinished, wasFine } from "@/features/setup/state"
 import { setupAPI } from "@/features/setup/setupApi"
+import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /** The way to a model over a lab where something runs, as after the demo, until one is connected or put off. */
@@ -20,7 +22,8 @@ const open = computed(() => unfinished(setup.view) && setup.view.audience === "o
 async function later() {
   try {
     await setupAPI.dismiss()
-  } catch {
+  } catch (err) {
+    ElMessage.error(apiErrorDetail(err))
     return
   }
   await loadSetup()

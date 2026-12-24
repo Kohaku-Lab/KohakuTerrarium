@@ -1,30 +1,30 @@
 <template>
-  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-900 overflow-hidden">
+  <div class="kt-tap h-full flex flex-col bg-warm-50 dark:bg-warm-950 overflow-hidden">
     <!-- Header row: tab toggle + search + actions -->
     <div class="flex items-center gap-2 px-3 pt-3 shrink-0 flex-wrap">
-      <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5">
-        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 py-1 rounded text-[11px] font-medium transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-400 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
+      <div class="flex items-center gap-0.5 rounded bg-warm-100 dark:bg-warm-800 p-0.5 min-w-0 overflow-x-auto scrollbar-none" @wheel="wheelAlong">
+        <button v-for="tab in tabs" :key="tab.id" type="button" :aria-pressed="activeTab === tab.id" :data-test="`library-${tab.id}`" class="px-2.5 max-sm:px-2 py-1 rounded text-[12px] font-medium whitespace-nowrap transition-colors" :class="activeTab === tab.id ? 'bg-white dark:bg-warm-900 text-iolite dark:text-iolite-light shadow-sm' : 'text-warm-600 dark:text-warm-300 hover:text-warm-800 dark:hover:text-warm-200'" @click="activeTab = tab.id">
           {{ tab.label }}
-          <span v-if="tab.count != null" class="ml-1 text-[10px] text-warm-500 font-normal">({{ tab.count }})</span>
+          <span v-if="tab.count != null" class="ml-1 text-[12px] text-warm-500 font-normal">({{ tab.count }})</span>
         </button>
       </div>
 
-      <div class="relative flex-1 min-w-[12rem]" :class="activeTab === 'pearls' ? '' : 'max-sm:basis-full'">
+      <div class="relative flex-1 min-w-[12rem]" :class="activeTab === 'pearls' ? '' : 'max-sm:basis-[calc(100%-6.5rem)]'">
         <span class="absolute left-2 top-1/2 -translate-y-1/2 i-carbon-search text-[12px] text-warm-400 pointer-events-none" aria-hidden="true" />
-        <input v-model="query" type="search" class="input-field !pl-7 !py-1 !text-[11px]" :placeholder="searchPlaceholder" />
+        <input v-model="query" type="search" data-control="library.search" class="input-field !pl-7 !py-1 !text-[12px]" :placeholder="searchPlaceholder" />
       </div>
 
       <button type="button" class="btn-icon !w-7 !h-7" :title="t('library.refresh')" :disabled="loading" @click="onRefresh">
         <span class="i-carbon-renew text-[13px]" :class="{ 'kohaku-pulse': loading }" />
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
-        <span class="i-carbon-renew text-[10px] mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
+      <button v-if="auth.mayChangeHost && activeTab === 'installed'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !text-[12px]" :disabled="updatingAll || gitInstalled.length === 0" :title="gitInstalled.length === 0 ? t('library.updateAll.none') : t('library.updateAll.hint', { n: gitInstalled.length })" @click="onUpdateAll">
+        <span class="i-carbon-renew text-[12px] mr-1" :class="{ 'kohaku-pulse': updatingAll }" />
         {{ t("library.updateAll") }}
       </button>
 
-      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary !py-1 !px-2 !text-[11px]" :title="t('library.fromSource.hint')" @click="installFromSourceOpen = true">
-        <span class="i-carbon-add text-[10px] mr-1" />
+      <button v-if="auth.mayChangeHost && activeTab !== 'pearls'" type="button" class="btn-secondary max-sm:order-1 !py-1 !px-2 !text-[12px]" :title="t('library.fromSource.hint')" data-control="library.from-source" @click="installFromSourceOpen = true">
+        <span class="i-carbon-add text-[12px] mr-1" />
         {{ t("library.fromSource") }}
       </button>
 
@@ -35,15 +35,20 @@
 
     <!-- Tag chips (browse-tab only) -->
     <div v-if="activeTab === 'browse' && allTags.length" class="flex flex-wrap gap-1 shrink-0 px-3 pt-2 [@media(pointer:coarse)]:flex-nowrap [@media(pointer:coarse)]:overflow-x-auto scrollbar-none">
-      <button type="button" class="chip shrink-0 justify-center" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
-      <button v-for="tag in allTags" :key="tag" type="button" class="chip shrink-0 justify-center" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
+      <button type="button" class="chip !text-[12px] shrink-0 justify-center" :class="!activeTag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = null">{{ t("library.allTags") }}</button>
+      <button v-for="tag in allTags" :key="tag" type="button" class="chip !text-[12px] shrink-0 justify-center" :class="activeTag === tag ? 'chip-iolite' : 'chip-warm hover:bg-warm-200 dark:hover:bg-warm-700'" @click="activeTag = activeTag === tag ? null : tag">
         {{ tag }}
       </button>
     </div>
 
     <!-- Status / error banner -->
-    <div v-if="errorText" class="mx-3 mt-2 rounded border border-coral/40 px-3 py-2 text-[12px] text-coral shrink-0">
-      {{ errorText }}
+    <div v-if="errorText" class="mx-3 mt-2 rounded border border-coral/40 px-3 py-2 text-[12px] text-coral shrink-0 flex items-center gap-3">
+      <span class="flex-1 min-w-0">{{ errorText }}</span>
+      <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
+    </div>
+    <div v-else-if="activeTab === 'browse' && marketplace.unanswered.length" class="mx-3 mt-2 rounded border border-amber/40 bg-amber/10 px-3 py-1.5 text-[12px] text-amber-shadow dark:text-amber-light shrink-0 flex items-center gap-3" data-test="library-unanswered">
+      <span class="flex-1 min-w-0 [overflow-wrap:anywhere]" :title="marketplace.unanswered.map((source) => source.error).join('\n')">{{ silentText }}</span>
+      <button type="button" class="kt-tap-around shrink-0 font-medium hover:underline disabled:opacity-50" :disabled="loading" data-test="library-retry" @click="onRefresh">{{ t("common.retry") }}</button>
     </div>
 
     <!-- Content -->
@@ -73,13 +78,13 @@
         <h3 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300">
           {{ emptyTitle }}
         </h3>
-        <p class="text-[11px] text-warm-500 max-w-xs">{{ emptyHint }}</p>
-        <button v-if="query || activeTag" class="btn-secondary !py-1 !px-2.5 !text-[11px] mt-1" @click="clearFilters">{{ t("library.clearFilters") }}</button>
+        <p class="text-[12px] text-warm-500 max-w-xs">{{ emptyHint }}</p>
+        <button v-if="query || activeTag" class="btn-secondary !py-1 !px-2.5 !text-[12px] mt-1" @click="clearFilters">{{ t("library.clearFilters") }}</button>
       </div>
 
       <!-- Browse: card grid -->
       <div v-else-if="activeTab === 'browse'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="isInstalled(pkg.name)" @install="onInstall" @tag-click="onTagClick" />
+        <CatalogCard v-for="pkg in currentList" :key="pkgKey(pkg)" :pkg="pkg" :installed="installedByName.get(pkg.name) || null" :updating="updatingSet.has(installedByName.get(pkg.name)?.name)" @install="onInstall" @update="onUpdate" @tag-click="onTagClick" />
       </div>
 
       <!-- Installed: section header + accordion (one row per package,
@@ -89,14 +94,14 @@
       <div v-else class="flex flex-col gap-2">
         <h2 class="text-[12px] font-semibold text-warm-700 dark:text-warm-300 px-1">
           {{ t("library.installedTitle") }}
-          <span class="text-[10px] font-normal text-warm-500"> ({{ currentList.length }}) </span>
+          <span class="text-[12px] font-normal text-warm-500"> ({{ currentList.length }}) </span>
         </h2>
         <InstalledPackagesAccordion :packages="currentList" :marketplace-by-name="marketplaceByName" :updating-set="updatingSet" @update="onUpdate" @uninstall="onUninstall" @edit-files="onEditFiles" @open-studio="onOpenStudio" />
       </div>
     </div>
 
     <!-- Status footer -->
-    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between text-[10px] text-warm-500 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
+    <div v-if="activeTab === 'browse' || activeTab === 'installed'" class="flex items-center justify-between text-[12px] text-warm-500 px-3 py-2 shrink-0 border-t border-warm-200 dark:border-warm-700">
       <span>
         {{ activeTab === "browse" ? t("library.shown.browse", { shown: currentList.length, total: marketplace.packages.length }) : t("library.shown.installed", { shown: currentList.length, total: installed.length }) }}
       </span>
@@ -114,6 +119,8 @@
 import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage, ElMessageBox } from "element-plus"
 
+import { wheelAlong } from "@/design/dom/wheelAlong"
+import { useLibraryPlaceStore } from "@/features/canvas/library/libraryPlace"
 import PearlLibrary from "@/features/canvas/library/PearlLibrary.vue"
 import CatalogCard from "@/features/catalog/CatalogCard.vue"
 import InstallConfirmModal from "@/features/catalog/InstallConfirmModal.vue"
@@ -152,7 +159,7 @@ const modulesEl = ref(null)
 const moduleCount = ref(null)
 const pearlsEl = ref(null)
 const pearlCount = ref(null)
-const query = ref("")
+const query = ref((activeTab.value === "pearls" && useLibraryPlaceStore().returnTo()?.query) || "")
 const activeTag = ref(null)
 const sourcesOpen = ref(false)
 const installOpen = ref(false)
@@ -185,20 +192,27 @@ const loading = computed(() => (activeTab.value === "browse" ? marketplace.loadi
 const errorText = computed(() => {
   const err = activeTab.value === "browse" ? marketplace.error : installedError.value
   if (!err) return ""
+  if (err?.response?.status === 503) return t("library.sources.noAnswer")
   return typeof err === "string" ? err : err?.response?.data?.detail || err?.message || String(err)
 })
 
 const allTags = computed(() => marketplace.allTags)
-// Browse-side "Installed" badge: match the marketplace card by EITHER
+const silentText = computed(() => {
+  const names = marketplace.unanswered.map((source) => source.alias || source.url).join(", ")
+  return t("library.sources.silent", { n: marketplace.unanswered.length, total: marketplace.sources.length, names })
+})
+// Browse-side "Installed" mark: match the marketplace card by EITHER
 // the install-dir name OR the manifest name (a rename via
 // ``kt install --name X`` decouples them).
-const installedNameSet = computed(() => {
-  const s = new Set()
+const installedByName = computed(() => {
+  const found = new Map()
   for (const p of installed.value) {
-    if (p.name) s.add(p.name)
-    if (p.manifest_name) s.add(p.manifest_name)
+    if (p.manifest_name) found.set(p.manifest_name, p)
   }
-  return s
+  for (const p of installed.value) {
+    if (p.name) found.set(p.name, p)
+  }
+  return found
 })
 // "Update all" target list: non-editable packages.  ``registryAPI.updateAll``
 // already filters out non-git internally, so we just exclude editable
@@ -240,10 +254,6 @@ function pkgKey(pkg) {
 function clearFilters() {
   query.value = ""
   activeTag.value = null
-}
-
-function isInstalled(name) {
-  return installedNameSet.value.has(name)
 }
 
 // Bound store getter passed to the accordion so it can flag
@@ -395,5 +405,5 @@ onMounted(() => {
 })
 useServerChanged(["packages"], loadInstalled)
 // The list of libraries is one of the settings.
-useServerChanged(["settings"], () => marketplace.fetch())
+useServerChanged(["settings"], () => marketplace.fetch({ force: true }))
 </script>

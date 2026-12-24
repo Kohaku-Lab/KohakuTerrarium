@@ -69,10 +69,11 @@ asyncio.run(main())
 （完整脚本：[`examples/code/programmatic_chat.py`](https://github.com/Kohaku-Lab/KohakuTerrarium/blob/main/examples/code/programmatic_chat.py)。）
 
 `Agent.build` 接受配置文件夹路径、`@pkg/...` 包引用，或已加载的
-`AgentConfig`。它返回的 Agent **尚未启动**：`await agent.start()`
-一定要和 `await agent.stop()` 成对出现（`Agent` 上没有 `async with`）。
+`AgentConfig`。它返回的 Agent **尚未启动**：`async with agent:`
+会启动它并在最后停止；也可以自己成对调用 `await agent.start()` 与
+`await agent.stop()`。
 
-`agent.run_forever()` 是传统的自治主循环（输入模块 + 触发器驱动
+`agent.run_forever()` 是自治主循环（输入模块 + 触发器驱动
 Agent，直到输入退出），`kt run` 用的就是它。脚本几乎总是应该用
 `run` / `run_stream`。
 
@@ -143,7 +144,7 @@ def check_stock(item: str) -> str:
 
 agent = await kt.Agent.build(
     "@kt-biome/creatures/general",
-    llm="default",                 # profile name; a typo raises here
+    llm="default",                 # 你的默认模型，或一个名称；打错字会在这里就抛错
     tools=[check_stock],           # instances, in the initial prompt
     plugins=[MyTracePlugin()],
 )
@@ -162,8 +163,8 @@ agent.add_subagent(subagent_cfg)
 `compose.agent`）接受四种形态：
 
 - `None`：从配置解析；
-- 选择器字符串，即 profile / preset 名称或
-  `provider/model[@variations]`；
+- 选择器字符串：profile / preset 名称、`provider/model[@variations]`，
+  或代表你的默认模型的 `default`；
 - 一个 `LLMProfile` 实例；
 - 一个提供商实例，例如测试用的 `ScriptedLLM`。
 
@@ -194,6 +195,7 @@ async def grade_one(engine, folder, gate):
             llm="default",
             pwd=folder,                                   # no global os.chdir
             session=folder / "scoring_session.kohakutr",  # resumable later
+            io="headless",
         )
         try:
             return folder.name, await creature.run(
@@ -215,15 +217,18 @@ async def main():
 ```python
 from kohakuterrarium import Terrarium
 
-async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engine:
+async with await Terrarium.from_recipe(
+    "@kt-biome/terrariums/swe_team", io="headless"
+) as engine:
     swe = engine["swe"]
     result = await swe.run("Fix the off-by-one in pagination.py")
     print(result.text)
 ```
 
 配方描述的是“添加这些生物、声明这些频道、接好这些监听/发送边”。
-`from_recipe` 把所有生物落进一张图并启动它们。给 `apply_recipe` 加
-`session=`（或用 `session_dir=` 构建引擎）即可持久化整张图。
+`from_recipe` 把所有生物落进一张图并启动它们；`io="headless"` 让它们自己的
+输出不印到控制台。加 `session=`（或用 `session_dir=` 构建引擎）即可持久化
+整张图，加 `llm=` 则为所有成员选择模型。
 
 ### 热插拔与拓扑
 
@@ -233,8 +238,8 @@ async with await Terrarium.from_recipe("@kt-biome/terrariums/swe_team") as engin
 
 ```python
 async with Terrarium() as engine:
-    a = await engine.add_creature("@kt-biome/creatures/general")
-    b = await engine.add_creature("@kt-biome/creatures/general")
+    a = await engine.add_creature("@kt-biome/creatures/general", name="a")
+    b = await engine.add_creature("@kt-biome/creatures/general", name="b")
 
     result = await engine.connect(a, b, channel="a_to_b")
     # result.delta_kind == "merge": one graph, one environment
@@ -299,8 +304,7 @@ async with creature.attach() as stream:
 
 ## 在代码里使用会话
 
-持久化由引擎持有（旧的 `SessionStore` + `init_meta` +
-`attach_session` 仪式已经不存在了）：
+持久化由引擎持有，一个关键字参数就能打开：
 
 ```python
 # Autosession: every graph gets runs/<graph_id>.kohakutr automatically.
@@ -309,10 +313,11 @@ engine = Terrarium(session_dir="runs/")
 # Or per creature: exact file, True (default dir), False (off), or a store.
 c = await engine.add_creature("@kt-biome/creatures/general",
                               session="runs/student-42.kohakutr")
+await engine.shutdown()        # 一个会话文件同时只由一个引擎开着
 
-# Resume later: fresh engine or into a running one.
+# 之后恢复：开新引擎，或恢复进运行中的引擎。
 engine2 = await Terrarium.resume("runs/student-42.kohakutr")
-graph_id = await engine.adopt_session("runs/other.kohakutr")
+graph_id = await engine2.adopt_session("runs/other.kohakutr")
 ```
 
 `engine.shutdown()` 会关闭引擎创建的所有存储。已完成的文件用
@@ -339,7 +344,7 @@ await agent.stop()
 
 ## 干净地停下来
 
-- `Agent`：在 `try/finally` 里成对调用 `start()` / `stop()`。
+- `Agent`：用 `async with`，或在 `try/finally` 里成对调用 `start()` / `stop()`。
 - `Terrarium`：用 `async with`，退出时跑 `shutdown()`，停止所有生物，
   关闭引擎创建的所有会话存储。
 - `agent.interrupt()` / `creature.agent.interrupt()` 可以从任意 asyncio

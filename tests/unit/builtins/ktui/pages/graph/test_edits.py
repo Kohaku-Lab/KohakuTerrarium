@@ -49,6 +49,16 @@ async def test_a_new_channel_is_taken_back_only_while_it_is_empty(edits):
     assert "empty" not in engine.graph.channels
 
 
+async def test_a_new_channel_is_made_without_who_is_away():
+    away = entry("b")
+    away.creature.absence = Absence("shed", 0.0, "")
+    edits = GraphEdit(shell(entry("a"), away))
+    await edits._run(edits.add_channel("ops"))
+    graph = edits.shell.engine.graph
+    assert "ops" in graph.send_edges["a"] and "ops" in graph.listen_edges["a"]
+    assert "ops" not in graph.send_edges.get("b", ()) and "b" in edits.shell.said[-1]
+
+
 async def test_a_change_that_fails_is_said_and_not_undone_later(edits):
     del edits.shell.engine.graph.channels["tasks"]
     await edits._run(edits.toggle("a", "tasks", "send"))
@@ -132,6 +142,9 @@ async def test_one_whose_machine_is_away_is_changed_for_when_it_is_back(edits):
         "far is not stopped any more",
         f"removed far. Still to be removed: {when}",
     ]
+    await edits._run(edits.toggle("far", "tasks", "send"))
+    assert here.said[-1] == "far can be changed once w1 is back"
+    assert "far" not in here.engine.graph.send_edges and not edits.changes
 
 
 async def test_the_last_creature_stays(edits):

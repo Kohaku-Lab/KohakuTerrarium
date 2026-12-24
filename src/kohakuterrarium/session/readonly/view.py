@@ -29,15 +29,20 @@ from kohakuterrarium.session.store.joined.names import (
     has_messages,
     resolve_joined,
 )
+from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import key_text, read_prefix, scan_keys
-from kohakuterrarium.session.vault.read import AbsentTable, open_read_table
+from kohakuterrarium.session.vault.lenient import LenientTable
+from kohakuterrarium.session.vault.read import AbsentTable, OpenedOnUse, open_read_table
 from kohakuterrarium.utils.file.path import coerce_fs_path
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
-_TABLES = frozenset({"meta", "events", "state", "conversation"})
+_TABLES = frozenset(
+    {"meta", "events", "state", "conversation", "messages", "channels", "subagents"}
+)
+_LENIENT = frozenset({"meta", "state", "messages"})
 _PATHS = "event_paths"
 
 
@@ -66,7 +71,7 @@ class SessionReadView:
                     raise SessionNotReadyError(
                         f"Session is still opening: {self._source}"
                     )
-                live.flush()
+                live.flush_or_hold()
         except BaseException as primary:
             try:
                 self.close()
@@ -84,12 +89,24 @@ class SessionReadView:
         self._check_open()
         if table not in self._handles:
             self._handles[table] = open_read_table(self._source, table, snapshot=True)
+            if table in _LENIENT and self._handles[table] is not None:
+                self._handles[table] = LenientTable(self._handles[table])
             if table == "events" and self._handles[table] is not None:
                 self._handles[table] = self._with_paths(self._handles[table])
                 joined = self._joined_names()
                 if joined:
                     self._handles[table] = joined.events(self._handles[table])
+            if table == "conversation":
+                whole = self._handles[table]
+                self._handles[table] = ConversationTable(
+                    AbsentTable(table) if whole is None else LenientTable(whole),
+                    *map(self._or_absent, ("messages", "meta")),
+                )
         return self._handles[table]
+
+    def _or_absent(self, table: str) -> Any:
+        found = self._table(table)
+        return AbsentTable(table) if found is None else found
 
     def _joined_names(self) -> JoinedNames:
         """The creatures of this file whose history lies under several names."""
@@ -105,7 +122,7 @@ class SessionReadView:
             return JoinedNames({})
         saved = self._table("conversation")
         known = {*(self.get("meta", "agents") or [])}
-        known.update(() if saved is None else map(key_text, scan_keys(saved)))
+        known.update(map(key_text, scan_keys(saved)))
         # Event keys are listed only when the file names a creature it no longer has.
         if self.get("meta", JOINED_KEY) is None and not known - set(live):
             return JoinedNames({})
@@ -118,11 +135,13 @@ class SessionReadView:
 
     def _with_paths(self, events: KVault) -> Any:
         """``events`` decoding branch paths through the file's node table."""
+        return coded_events(events, OpenedOnUse(self._open_paths), encodes=_never)
+
+    def _open_paths(self) -> Any:
+        self._check_open()
         paths = open_read_table(self._source, _PATHS, snapshot=True)
         self._handles[_PATHS] = paths
-        return coded_events(
-            events, AbsentTable(_PATHS) if paths is None else paths, encodes=_never
-        )
+        return AbsentTable(_PATHS) if paths is None else paths
 
     def get(self, table: str, key: str, default: Any = None) -> Any:
         vault = self._table(table)
@@ -136,6 +155,11 @@ class SessionReadView:
             )
             return default
         return default if value is _MISSING else value
+
+    def has_rows(self, table: str) -> bool:
+        """Whether ``table`` holds anything; reads no value."""
+        found = self._table(table)
+        return found is not None and next(iter(found.keys()), None) is not None
 
     def items(self, table: str, *, prefix: str = "") -> Iterator[tuple[str, Any]]:
         """Yield decoded rows in key order, skipping unreadable ones.

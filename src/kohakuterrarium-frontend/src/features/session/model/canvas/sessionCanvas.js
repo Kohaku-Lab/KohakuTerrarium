@@ -42,6 +42,7 @@ export function provideSessionCanvas(ctx, { phone }) {
       drafts: drafts.value,
       untitled: t("pearl.untitled"),
       pearls: pearls.pearls,
+      deleted: pearls.deleted,
       locals: locals.artifacts,
       recorded: pearls.recorded(creatureOf()),
       widget: (id) => findWidgetMessage(ctx.chat, id)?.message || null,
@@ -137,6 +138,7 @@ export function provideSessionCanvas(ctx, { phone }) {
     canRestore,
     errorsOf,
     tabOf,
+    awayFrom: (pearl) => ctx.chat.machineAwayAt?.(tabOf(pearl.creature)) || "",
   }
   provide(KEY, canvas)
   provideCodePin(keepBlock)
@@ -184,7 +186,9 @@ function loadPearls(ctx, pearls, tabOf) {
 
   function stamp({ name, id }) {
     const revision = ctx.chat.pearlRevisionByTab?.[tabOf(name)] || 0
-    return JSON.stringify([ctx.sessionId.value, id, revision])
+    // A machine that was away may bring pearls along.
+    const away = ctx.chat.machineAwayAt?.(tabOf(name)) || ""
+    return JSON.stringify([ctx.sessionId.value, id, revision, away])
   }
 
   function browsed(name) {
@@ -263,14 +267,14 @@ function showWanted(ctx, canvas) {
 
 /**
  * Open the canvas again when it was open before a reload, and, except on a phone,
- * for the first entry a creature makes or begins; both only while the side is free. When nothing came of what it began, close it again.
+ * for the first entry a creature makes or begins; both only while the side is free or has a pinned window. When nothing came of what it began, close it again.
  */
 function openWhenFirst(ctx, canvas, ready, phone) {
   const { pearls, entries, settled } = canvas
   let reopen = pearls.open
   let hadEntries = false
   let onlyDrafts = false
-  const free = () => !ctx.side.value
+  const free = () => !ctx.side.value || ctx.side.value.kind === "widget"
 
   watch(
     () => ctx.side.value,

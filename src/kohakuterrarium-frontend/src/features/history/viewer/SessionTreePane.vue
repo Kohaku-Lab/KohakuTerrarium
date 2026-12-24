@@ -24,6 +24,17 @@
         <span class="font-mono text-[12px] text-iolite truncate" :title="detail.name" data-test="tree-focus">{{ displayName || focus.title || focus.label || focus.id }}</span>
       </div>
 
+      <!-- The machines of a team, each with its creatures -->
+      <div v-if="team.length" class="flex flex-col gap-0.5 ml-2" data-test="tree-team">
+        <div v-for="part in team" :key="part.name" class="text-[12px] px-2 py-0.5 flex items-center gap-1.5 text-warm-700 dark:text-warm-300">
+          <div class="shrink-0 text-warm-500" :class="part.state ? 'i-carbon-cloud-offline' : 'i-carbon-laptop'" />
+          <span class="min-w-0">
+            <span class="font-mono [overflow-wrap:anywhere]">{{ part.agents.join(", ") }}</span>
+            <span class="text-warm-600 dark:text-warm-400"> · {{ part.node_id === "_host" ? t("cluster.site.host") : part.node_id }}</span>
+          </span>
+        </div>
+      </div>
+
       <!-- Forked children -->
       <div v-if="children.length" class="flex flex-col gap-0.5 ml-2">
         <div class="text-[10px] uppercase tracking-wider text-warm-400">{{ t("sessionViewer.tree.child") }}</div>
@@ -32,6 +43,8 @@
           <span v-if="c.fork_turn != null" class="text-[10px] text-warm-400">{{ t("sessionViewer.tree.atTurn", { n: c.fork_turn }) }}</span>
         </button>
       </div>
+
+      <MergedSessions class="ml-2" />
 
       <!-- Attached agents (recursive — share the same store) -->
       <div v-if="attached.length" class="flex flex-col gap-0.5 ml-2">
@@ -44,7 +57,7 @@
 
       <!-- Hint when truly standalone (no parent/forks/attached) so
            the user knows the empty space below isn't a load failure. -->
-      <div v-if="!hasParent && !children.length && !attached.length" class="text-[10px] text-warm-400 leading-relaxed mt-1">{{ t("sessionViewer.tree.standalone") }}</div>
+      <div v-if="!hasParent && !children.length && !attached.length && !merged && !team.length" class="text-[10px] text-warm-400 leading-relaxed mt-1">{{ t("sessionViewer.tree.standalone") }}</div>
     </div>
   </div>
 </template>
@@ -52,6 +65,7 @@
 <script setup>
 import { computed } from "vue"
 
+import MergedSessions from "@/features/history/viewer/MergedSessions.vue"
 import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -81,6 +95,10 @@ const children = computed(() => {
   if (!tree || !tree.nodes) return []
   return tree.nodes.filter((n) => n.is_child_stub)
 })
+
+const merged = computed(() => detail.tree?.nodes?.some((n) => n.is_merged_stub))
+
+const team = computed(() => (detail.parts.length > 1 ? detail.parts : []))
 
 const attached = computed(() => {
   const tree = detail.tree

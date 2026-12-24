@@ -9,14 +9,14 @@
             <span>{{ t("common.rootAgent") }}</span>
           </template>
           <template v-else-if="tab.startsWith('ch:')">
-            <span class="text-aquamarine font-bold shrink-0">&rarr;</span>
+            <span class="text-aquamarine-shadow dark:text-aquamarine-light font-bold shrink-0">&rarr;</span>
             <span>{{ tab.slice(3) }}</span>
             <span v-if="chat.unreadCounts[tab]" class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-shadow text-white text-[9px] font-bold leading-none">{{ chat.unreadCounts[tab] }}</span>
           </template>
           <template v-else>
             <StatusDot :status="getCreatureStatus(tab)" />
             <span>{{ tab }}</span>
-            <SiteChip :node-id="getCreatureHomeNode(tab)" />
+            <SiteChip v-if="getCreatureHomeNode(tab)" :node-id="getCreatureHomeNode(tab)" />
           </template>
 
           <button v-if="!readOnly && tab !== 'root' && (viewTabs.length > 1 || multipleGroupsExist)" class="ml-1 w-7 h-7 sm:w-4 sm:h-4 flex items-center justify-center rounded-sm text-warm-400 hover:text-warm-600 dark:hover:text-warm-300 transition-colors" :aria-label="t('chat.closeTab', { tab })" @click.stop="closeTab(tab)">
@@ -31,13 +31,13 @@
 
       <div v-if="activeTokens > 0 || (!isCompact && viewModelDisplay) || (!props.instance?.id && viewModelDisplay) || readOnly" class="flex items-center gap-2 px-2 py-2 -mb-px text-[10px] text-warm-400 font-mono">
         <template v-if="(!isCompact || !props.instance?.id || readOnly) && viewModelDisplay">
-          <span class="text-warm-500">{{ viewModelDisplay }}</span>
+          <span class="text-warm-500" :title="viewModelDisplay">{{ nameOfModel(viewModelDisplay) }}</span>
           <span v-if="activeTokens > 0" class="text-warm-300 dark:text-warm-600">|</span>
         </template>
         <template v-if="activeTokens > 0">
           <span class="i-carbon-meter text-amber" />
           <span :title="t('chat.cumulativeInputTokens')">{{ t("common.in") }}: {{ formatTokens(activeUsage.prompt) }}</span>
-          <span v-if="activeUsage.cached > 0" class="text-aquamarine" :title="t('chat.cachedInputTokens')">(cache {{ formatTokens(activeUsage.cached) }})</span>
+          <span v-if="activeUsage.cached > 0" class="text-aquamarine-shadow dark:text-aquamarine-light" :title="t('chat.cachedInputTokens')">({{ t("common.cached") }} {{ formatTokens(activeUsage.cached) }})</span>
           <span :title="t('chat.cumulativeOutputTokens')">{{ t("common.out") }}: {{ formatTokens(activeUsage.completion) }}</span>
         </template>
         <template v-if="viewModelInfo.compactThreshold > 0 && activeUsage.prompt > 0">
@@ -132,10 +132,12 @@ import { createChatScrollScheduler } from "@/features/chat/transcript/chatScroll
 import SlashCommandMenu from "@/features/chat/composer/slash/SlashCommandMenu.vue"
 import { toolArgsProgressLabel } from "@/features/chat/tools/toolArgsProgress"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
+import { useModelNames } from "@/features/models/inventory/useModelNames"
 import ModelSwitcher from "@/features/models/switcher/ModelSwitcher.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useSlashCommandCompletion } from "@/features/chat/composer/slash/useSlashCommandCompletion"
+import { useAwayMedia } from "@/features/session/model/files/awayMedia"
 import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
 import { _parseSlashCommand, useChatStore } from "@/features/chat/store/chat"
@@ -168,7 +170,7 @@ const emit = defineEmits(["focus-group"])
 const injectedChat = inject("chatStore", null)
 const chat = injectedChat || useChatStore(props.instance?.id || props.instance?.graph_id || undefined)
 provide("chatStore", chat)
-provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) })))
+provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) }), useAwayMedia()))
 const { t } = useI18n()
 const { isCompact, byFinger } = useDensity()
 const inputText = ref("")
@@ -228,6 +230,7 @@ const viewModelInfo = computed(() => {
     compactThreshold: info.compactThreshold || chat.sessionInfo.compactThreshold || 0,
   }
 })
+const nameOfModel = useModelNames()
 const viewModelDisplay = computed(() => viewModelInfo.value.llmName || viewModelInfo.value.model || "")
 const isFocusedGroup = computed(() => !!(props.groupId && chat.focusedGroupId === props.groupId))
 
@@ -502,7 +505,7 @@ function getCreatureStatus(name) {
 
 function getCreatureHomeNode(name) {
   const creature = props.instance.creatures.find((c) => c.name === name)
-  return creature?.home_node || props.instance?.home_node || "_host"
+  return creature?.home_node || props.instance?.home_node || (props.readOnly ? "" : "_host")
 }
 
 function closeTab(tab) {
@@ -513,8 +516,6 @@ function closeTab(tab) {
 function onInputKeydown(e) {
   if (movePending.value) return
   if (props.readOnly) return
-  // The one shared slash-menu keyboard policy (extracted from this panel so the
-  // VS Code webview drives the exact same behavior instead of a fork).
   if (
     handleSlashKeydown(e, {
       open: slashMenuOpen.value,
@@ -1163,18 +1164,6 @@ async function triggerClear() {
   } catch (err) {
     console.error("Clear failed:", err)
     ElMessage.error(`Clear failed: ${err?.message || err}`)
-  }
-}
-
-async function stopTask(jobId, jobName) {
-  try {
-    const tab = viewActiveTab.value
-    const sid = chat._instanceGraphId || chat._instanceId
-    await terrariumAPI.stopCreatureTask(sid, tab || "root", jobId)
-    const job = chat.runningJobs[jobId]
-    if (job) job.cancelling = true
-  } catch (err) {
-    console.error("Failed to stop task:", err)
   }
 }
 

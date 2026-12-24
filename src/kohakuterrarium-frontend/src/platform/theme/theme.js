@@ -5,6 +5,7 @@ import {
   setHybridPref,
   writeLocalPref,
 } from "@/platform/prefs/uiPrefs"
+import { inEditor, watchEditorTheme } from "@/platform/desktop/vscode/editor"
 
 export const MIN_UI_ZOOM = 0.6
 export const MAX_UI_ZOOM = 2
@@ -12,6 +13,8 @@ export const DEFAULT_DESKTOP_ZOOM = 1
 export const DEFAULT_MOBILE_ZOOM = 1
 export const DEFAULT_READING_SIZE = "default"
 const THEMES = ["light", "dark"]
+// Inside VS Code the page looks as VS Code does until it is switched there.
+const EDITOR_THEME = "kt.vscode.theme"
 export const READING_SIZES = ["smaller", DEFAULT_READING_SIZE, "larger"]
 // Stored values of an earlier scale, whose "large" is today's default.
 const LEGACY_READING_SIZES = { large: DEFAULT_READING_SIZE }
@@ -21,6 +24,14 @@ function normalizeReadingSize(value) {
   return READING_SIZES.includes(size) ? size : DEFAULT_READING_SIZE
 }
 
+/** "light" or "dark" as chosen for this place, or "system". */
+const chosenTheme = () =>
+  (inEditor() ? readLocalPref(EDITOR_THEME) : getHybridPrefSync("theme", "system")) || "system"
+
+/** The light / dark setting around the page: `{matches, addEventListener}`. */
+const systemTheme = () =>
+  inEditor() ? watchEditorTheme() : window.matchMedia("(prefers-color-scheme: dark)")
+
 function clampZoom(value, fallback) {
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback
@@ -29,7 +40,7 @@ function clampZoom(value, fallback) {
 
 export const useThemeStore = defineStore("theme", {
   state: () => ({
-    dark: getHybridPrefSync("theme", "system") === "dark",
+    dark: chosenTheme() === "dark",
     desktopZoom: clampZoom(
       getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
       DEFAULT_DESKTOP_ZOOM,
@@ -51,8 +62,10 @@ export const useThemeStore = defineStore("theme", {
     /** Switch light / dark; from then on the choice is kept instead of the system's. A phone keeps its own. */
     toggle() {
       this.dark = !this.dark
-      const save = this._isMobile ? writeLocalPref : setHybridPref
-      save("theme", this.dark ? "dark" : "light")
+      const theme = this.dark ? "dark" : "light"
+      if (inEditor()) writeLocalPref(EDITOR_THEME, theme)
+      else if (this._isMobile) writeLocalPref("theme", theme)
+      else setHybridPref("theme", theme)
       this.apply()
     },
 
@@ -117,9 +130,9 @@ export const useThemeStore = defineStore("theme", {
 
     /** Take the system's light / dark setting until the user has chosen one. */
     followSystem() {
-      const system = window.matchMedia("(prefers-color-scheme: dark)")
+      const system = systemTheme()
       const follow = () => {
-        if (THEMES.includes(getHybridPrefSync("theme", "system"))) return
+        if (THEMES.includes(chosenTheme())) return
         this.dark = system.matches
         this.apply()
       }
@@ -129,10 +142,8 @@ export const useThemeStore = defineStore("theme", {
 
     /** Show what this browser keeps now: something else than this page changed it. */
     readAgain() {
-      const chosen = getHybridPrefSync("theme", "system")
-      this.dark = THEMES.includes(chosen)
-        ? chosen === "dark"
-        : window.matchMedia("(prefers-color-scheme: dark)").matches
+      const chosen = chosenTheme()
+      this.dark = THEMES.includes(chosen) ? chosen === "dark" : systemTheme().matches
       this.desktopZoom = clampZoom(
         getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
         DEFAULT_DESKTOP_ZOOM,
@@ -150,7 +161,7 @@ export const useThemeStore = defineStore("theme", {
     },
 
     init() {
-      this.dark = getHybridPrefSync("theme", "system") === "dark"
+      this.dark = chosenTheme() === "dark"
       this.desktopZoom = clampZoom(
         getHybridPrefSync("kt-desktop-zoom", DEFAULT_DESKTOP_ZOOM),
         DEFAULT_DESKTOP_ZOOM,

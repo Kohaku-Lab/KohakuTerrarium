@@ -5,11 +5,14 @@ import os
 import subprocess
 import sys
 import threading
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from kohakuterrarium.laboratory.node.apart.order import NodeOrder
+from kohakuterrarium.laboratory.node.settings import runs_separate
+from kohakuterrarium.utils.desktop_launch import LAUNCH_ENV
 from kohakuterrarium.utils.interpreter import python_command
 from kohakuterrarium.utils.logging import get_logger, log_dir, log_file_name
+from kohakuterrarium.utils.process_name import process_name
 
 logger = get_logger(__name__)
 
@@ -18,8 +21,13 @@ ENTRY = "kohakuterrarium.serving.node"
 VENV_LAUNCHER = "__PYVENV_LAUNCHER__"
 
 
-def _interpreter() -> tuple[list[str], dict[str, str] | None]:
-    """The interpreter to start, and its environment when that is not ours.
+def _environment() -> dict[str, str]:
+    """Our environment, without the key to the window of the desktop app."""
+    return {key: value for key, value in os.environ.items() if key != LAUNCH_ENV}
+
+
+def _interpreter() -> tuple[list[str], dict[str, str]]:
+    """The interpreter to start, and its environment.
 
     On Windows the ``python.exe`` of a virtual environment only starts the real one;
     that is started directly, and told which environment it belongs to.
@@ -27,8 +35,54 @@ def _interpreter() -> tuple[list[str], dict[str, str] | None]:
     command = python_command()
     base = getattr(sys, "_base_executable", sys.executable)
     if sys.platform != "win32" or command != [sys.executable] or base == command[0]:
-        return command, None
-    return [base], {**os.environ, VENV_LAUNCHER: sys.executable}
+        return command, _environment()
+    return [base], {**_environment(), VENV_LAUNCHER: sys.executable}
+
+
+def _start() -> subprocess.Popen:
+    """Start a process that loads its modules and then waits for its order."""
+    command, environment = _interpreter()
+    return subprocess.Popen(
+        [*command, "-m", ENTRY],
+        stdin=subprocess.PIPE,
+        env=environment,
+        # A window of its own would take Ctrl+C, which is for the host alone.
+        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+    )
+
+
+@dataclass(frozen=True)
+class _Early:
+    process: subprocess.Popen
+    environment: dict[str, str]
+
+
+_early: list[_Early] = []
+
+
+def start_early() -> None:
+    """Have the first node process load its modules while the server loads its own.
+
+    It ends with this process when nobody needs it. Nothing happens where creatures
+    run in the server.
+    """
+    if _early or not runs_separate():
+        return
+    try:
+        _early.append(_Early(_start(), _environment()))
+    except OSError as exc:
+        logger.warning("the node process does not start early", error=str(exc))
+
+
+def _take_or_start() -> subprocess.Popen:
+    """The process that started early, if it runs in our present environment."""
+    if not _early:
+        return _start()
+    early = _early.pop()
+    if early.process.poll() is None and early.environment == _environment():
+        return early.process
+    early.process.stdin.close()
+    return _start()
 
 
 class NodeProcess:
@@ -39,16 +93,7 @@ class NodeProcess:
     """
 
     def __init__(self, order: NodeOrder) -> None:
-        command, environment = _interpreter()
-        self._process = subprocess.Popen(
-            [*command, "-m", ENTRY],
-            stdin=subprocess.PIPE,
-            env=environment,
-            # A window of its own would take Ctrl+C, which is for the host alone.
-            creationflags=(
-                subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-            ),
-        )
+        self._process = _take_or_start()
         self.pid = self._process.pid
         name = log_file_name(self.pid)
         self.log_path = log_dir() / name
@@ -57,8 +102,9 @@ class NodeProcess:
         threading.Thread(
             target=self._wait, args=(loop,), name=f"node-{self.pid}", daemon=True
         ).start()
+        told = replace(order, log_name=name, process_name=process_name())
         try:
-            self._process.stdin.write(replace(order, log_name=name).to_line())
+            self._process.stdin.write(told.to_line())
             self._process.stdin.flush()
         except OSError as exc:
             logger.warning("the node process ended at once", error=str(exc))
@@ -88,4 +134,4 @@ class NodeProcess:
         return await asyncio.shield(self.ended)
 
 
-__all__ = ["ENTRY", "VENV_LAUNCHER", "NodeProcess"]
+__all__ = ["ENTRY", "VENV_LAUNCHER", "NodeProcess", "start_early"]

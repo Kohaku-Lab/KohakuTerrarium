@@ -1,5 +1,6 @@
 import { useChatStore } from "@/features/chat/store/chat"
 import { useInstancesStore } from "@/features/shell/store/instances"
+import { matchesInstance } from "@/features/shell/store/matchesInstance"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 
 /** Show the session ``scope`` in its own tab, opening the tab when it is not open. */
@@ -7,7 +8,7 @@ export function openSessionScope(scope) {
   if (!scope) return false
   const tabs = useTabsStore()
   const id = `attach:${scope}`
-  tabs.openTab({ kind: "attach", id, target: scope })
+  void tabs.openSurface(scope, "chat")
   tabs.activateTab(id)
   return true
 }
@@ -26,14 +27,6 @@ export function navigateToAttention({ scope, tab }) {
   return true
 }
 
-function _matchesInstance(inst, id) {
-  if (!inst || !id) return false
-  if (inst.id === id || inst.graph_id === id || inst.session_id === id) return true
-  return (inst.creatures || []).some(
-    (c) => c.creature_id === id || c.agent_id === id || c.name === id,
-  )
-}
-
 /**
  * Resolve a human-readable attention target for notification bodies.
  *
@@ -45,7 +38,7 @@ function _matchesInstance(inst, id) {
  */
 export function attentionTargetLabel({ scope, tab }) {
   const instances = useInstancesStore()
-  const inst = instances.list.find((it) => _matchesInstance(it, scope)) || null
+  const inst = instances.list.find((it) => matchesInstance(it, scope)) || null
   // Detached/editor windows bind the DEFAULT chat store (scope "default"),
   // which is a routing placeholder, not an instance identity — showing it
   // verbatim would leak "default · …" into localized bodies.
@@ -65,5 +58,7 @@ export function attentionTargetLabel({ scope, tab }) {
   // creature's WS source name, so it is a safe label fallback.
   const creatureName = creature?.name || tab || ""
   if (!creatureName) return sessionName
+  // A session of one creature often has its name.
+  if (creatureName === sessionName) return creatureName
   return sessionName ? `${sessionName} · ${creatureName}` : creatureName
 }

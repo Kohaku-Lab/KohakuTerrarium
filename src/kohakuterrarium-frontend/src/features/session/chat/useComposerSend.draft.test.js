@@ -4,7 +4,8 @@ import { computed, defineComponent, h, nextTick, ref } from "vue"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 import { useChatStore } from "@/features/chat/store/chat"
-import { draftKeyFor, useComposerSend } from "./useComposerSend"
+import { draftKeyFor } from "./drafts"
+import { useComposerSend } from "./useComposerSend"
 
 let wrapper
 let chat

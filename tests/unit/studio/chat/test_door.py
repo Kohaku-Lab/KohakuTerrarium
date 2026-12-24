@@ -118,7 +118,7 @@ async def test_a_token_that_is_gone_is_said(house, chat):
     save_api_key(link.token_name, "")
     await house.enter()
     (row,) = house.door.show()
-    assert row["state"] == "problem" and "Paste it again" in row["problems"][0]
+    assert row["state"] == "problem" and row["problems"][0]["key"] == "token_gone"
     assert not house.door.say("x", source="1")
 
 

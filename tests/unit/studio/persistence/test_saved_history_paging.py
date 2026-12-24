@@ -159,17 +159,17 @@ def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
     original_many = KVault.get_many
 
     def get(vault, key, *args, **kwargs):
-        if vault is store.events.raw:
+        if vault is store.events.raw.raw:
             reads.append(key)
         return original_get(vault, key, *args, **kwargs)
 
     def item(vault, key):
-        if vault is store.events.raw:
+        if vault is store.events.raw.raw:
             reads.append(key)
         return original_item(vault, key)
 
     def many(vault, keys, *args, **kwargs):
-        if vault is store.events.raw:
+        if vault is store.events.raw.raw:
             reads.extend(keys)
         return original_many(vault, keys, *args, **kwargs)
 
@@ -185,7 +185,7 @@ def test_index_viewer_agents_are_key_only_and_do_not_expand_history_targets(
         build_summary_payload(store, "discovery", None)["agents"]
         == index["viewer_agents"]
     )
-    assert reads
+    assert store.get_events("alice") and reads  # the watch above does see a read
     with pytest.raises(NotFoundError):
         history_page_from_store(
             store, session_id="s", session_name="s", target=attached

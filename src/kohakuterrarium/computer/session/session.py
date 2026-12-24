@@ -6,10 +6,16 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from kohakuterrarium.computer.desks import note_owner, note_used, remove_desk
+from kohakuterrarium.computer.desks import (
+    has_owner,
+    note_owner,
+    note_used,
+    remove_desk,
+)
 from kohakuterrarium.computer.errors import (
     ComputerError,
     PlaceUnavailableError,
+    ScreenError,
     ScreenLostError,
 )
 from kohakuterrarium.computer.pictures import opened, share_different
@@ -31,6 +37,7 @@ from kohakuterrarium.computer.session.control import USER, Control
 from kohakuterrarium.computer.steps.beside import NOBODY, Tell
 from kohakuterrarium.computer.steps.check import checked_region, checked_steps
 from kohakuterrarium.computer.steps.kinds import STOP
+from kohakuterrarium.computer.steps.reading import in_reading_order
 from kohakuterrarium.computer.steps.run import StepReport, StepRun, StepStopped
 
 # The part of the screen around a point that must still look the same.
@@ -43,6 +50,7 @@ STARTS_AGAIN = (
     "the next call starts the desktop again, with its files but without the programs "
     "that were open"
 )
+STARTS_NEW = "the user has deleted this desktop; the next call starts a new, empty one"
 
 USER_HOLDS = "you have the control of the screen"
 
@@ -112,7 +120,7 @@ class ComputerSession:
             else:
                 part = checked_region(region, screen.size)
             look = await self._look(screen, part, words)
-            look.note = screen.note
+            look.note = " ".join(filter(None, (screen.note, look.note)))
             return look
 
     async def do(
@@ -194,7 +202,8 @@ class ComputerSession:
                     yield screen
                 except ScreenLostError as exc:
                     await self._forget(screen)
-                    raise ScreenLostError(f"{exc}; {STARTS_AGAIN}") from exc
+                    then = STARTS_AGAIN if has_owner(self.desk) else STARTS_NEW
+                    raise ScreenLostError(f"{exc}; {then}") from exc
 
     @contextmanager
     def _held(self):
@@ -236,7 +245,7 @@ class ComputerSession:
 
     async def _ready(self) -> None:
         state = await self.place.state()
-        if state.status == SETTING_UP:
+        if state.status == SETTING_UP and not state.usable:
             raise PlaceUnavailableError(
                 f"{self.place.id} is still being set up"
                 + (f" ({state.detail})" if state.detail else "")
@@ -255,17 +264,21 @@ class ComputerSession:
             self._shown = await screen.picture()
 
     async def _look(self, screen: Screen, region: Region | None, words: bool) -> Look:
+        """What is there now; where no words can be read, the note says why."""
         picture = await screen.picture(region)
         if region is None:
             self._shown = picture
-        return Look(
-            picture,
-            screen.size,
-            region,
-            await screen.windows(),
-            await screen.words(region) if words else None,
-            others=(await screen.others() if isinstance(screen, SharedScreen) else []),
-        )
+        look = Look(picture, screen.size, region, await screen.windows())
+        if words:
+            try:
+                look.words = in_reading_order(await screen.words(region))
+            except ScreenLostError:
+                raise
+            except ScreenError as exc:
+                look.note = f"No words were read: {exc}."
+        if isinstance(screen, SharedScreen):
+            look.others = await screen.others()
+        return look
 
     def _still_the_same(self, screen: Screen) -> Callable[[dict[str, Any]], Any]:
         """Refuse a first point where the screen no longer looks as the creature saw it."""

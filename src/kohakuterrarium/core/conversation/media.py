@@ -10,7 +10,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import ConflictError, InvalidRequestError, NotFoundError
+from kohakuterrarium.errors import (
+    ArtifactDeletedError,
+    ConflictError,
+    InvalidRequestError,
+    NotFoundError,
+)
 from kohakuterrarium.core.conversation.continuation import (
     live_branch_path,
     require_no_running_jobs,
@@ -195,6 +200,8 @@ def _unavailable_image(
         try:
             path = session_media_path(url, session_path=Path(session_path))
             return None if path and _readable_image_path(path) else ("artifact", False)
+        except ArtifactDeletedError:
+            return None
         except (NotFoundError, FileNotFoundError):
             return "artifact", True
         except (OSError, ValueError, InvalidRequestError):

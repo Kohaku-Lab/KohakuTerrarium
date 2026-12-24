@@ -122,7 +122,8 @@ Construction:
   - `config`: config folder path, `@pkg/...` reference, or an
     `AgentConfig` instance.
   - `llm`: provider instance (e.g. `ScriptedLLM`), selector string
-    (profile / preset name or `provider/model[@variations]`),
+    (profile / preset name, `provider/model[@variations]`, or `default` for
+    the user's default model),
     `LLMProfile`, or `None` (resolve from config).
   - `io`: `"config"` (boot I/O as declared), `"none"` (input
     suppressed), `"headless"` (input suppressed AND default output
@@ -139,9 +140,9 @@ Construction:
 
 Lifecycle:
 
-- `await agent.start()` / `await agent.stop()`: always pair them
-  (there is no `async with` on `Agent`).
-- `await agent.run_forever()`: the legacy autonomous main loop
+- `async with agent:` starts it and stops it at the end; or pair
+  `await agent.start()` / `await agent.stop()` yourself.
+- `await agent.run_forever()`: the autonomous main loop
   (input module + triggers drive the agent until the input exits).
   This is what `kt run` does; one-shot scripts use `run` instead.
 - `agent.interrupt()`: cancel the active turn (non-blocking). With
@@ -228,6 +229,8 @@ sync or async function into an agent tool: name from the function name,
 description from the first docstring line, JSON-schema parameters from
 the type hints. Sync functions run via `asyncio.to_thread`. A `context`
 parameter receives the `ToolContext`.
+What the function returns becomes text. Return an `ImagePart`, or a list with
+parts in it (`["Here it is:", ImagePart(url=...)]`), to show the model a picture.
 
 - `tool(fn=None, *, name=None, description=None, execution_mode=ExecutionMode.DIRECT, url_arguments=(), network_hosts=(), network_access=False) -> FunctionTool | decorator`:
   works as `@tool`, `@tool(name=..., description=...)`, or a direct
@@ -274,9 +277,10 @@ the package root). The typed observation surface returned / yielded by
 - `TurnEnded`: `result: TurnResult`; terminal event of a `run_stream`.
 - `TurnEvent = TextChunk | Activity | TurnEnded`: the union the
   streams yield.
-- `AgentEventStream`: the open-ended observer behind
+- `AgentEventStream`: the observer behind
   `Creature.attach()`: async context manager + async iterator of
-  `TurnEvent`s; non-destructive and multi-consumer.
+  `TurnEvent`s; non-destructive and multi-consumer. It ends when the
+  creature stops.
 
 Semantics worth knowing:
 
@@ -319,8 +323,9 @@ Construction:
   `session_dir` turns on **autosession**: every new graph automatically
   gets a `<session_dir>/<graph_id>.kohakutr` store (merge / split
   children land there too).
-- `await Terrarium.from_recipe(recipe, *, pwd=None) -> Terrarium`:
-  engine with a recipe applied (`TerrariumConfig` or YAML path / `@pkg` ref).
+- `await Terrarium.from_recipe(recipe, *, pwd=None, llm=None, io="config", session=None) -> Terrarium`:
+  engine with a recipe applied (`TerrariumConfig` or YAML path / `@pkg` ref);
+  the arguments are those of `apply_recipe`.
 - `await Terrarium.resume(store, *, pwd=None, llm=None, io="none") -> Terrarium`:
   fresh engine + adopt a saved session (`SessionStore` or path;
   `llm` is a selector string override). `io` as in `add_creature`; the
@@ -347,7 +352,8 @@ Creature CRUD:
     place in the line and its config give.
   - `io`: by default `"config"` (the declared input and output run) for a path
     or an `AgentConfig`, and `"none"` for a `CreatureConfig`, which then uses its
-    declared input only with `io="config"`.
+    declared input only with `io="config"`. `"hosted"` is `"none"` without the
+    output that prints on the terminal: what `Studio` and the servers use.
   - `llm` / `strict` / `tools` / `plugins`: same contract as `Agent.build`.
   - `name`: spawn-time display-name override.
 - `await engine.remove_creature(creature, *, subtree=False)`: stop + remove; may
@@ -386,7 +392,7 @@ Recipes and resume-into:
 
 - `await engine.apply_recipe(recipe, *, graph=None, pwd=None, llm=None, strict=True, session=None, creature_builder=None, io="config") -> GraphTopology`:
   `io` is `"config"` (each creature's declared input runs, except one that
-  reads the terminal), `"none"` or `"headless"`, as in `add_creature`.
+  reads the terminal), `"none"`, `"hosted"` or `"headless"`, as in `add_creature`.
   `session` follows the `add_creature` contract but mints one
   terrarium-typed store for the whole graph.
 - `await engine.adopt_session(store, *, pwd=None, llm=None) -> str`:
@@ -765,7 +771,7 @@ Runs with a record:
 ```python
 from kohakuterrarium.compose import agent, factory, pure
 
-async with await agent("@kt-biome/creatures/swe", llm="fast") as swe:
+async with await agent("@kt-biome/creatures/swe", llm="default") as swe:
     pipeline = swe >> pure(str.strip) >> (lambda t: f"Review:\n{t}")
     result = await (pipeline.retry(3, backoff=1.0))("Implement the feature")
 ```
@@ -799,9 +805,9 @@ on the first problem; `kt doctor` is the CLI wrapper.
 import kohakuterrarium as kt
 
 kt.validate.config("./scoring-agent")
-kt.validate.llm("openai/gpt-5@reasoning=high")
+kt.validate.llm("openai/gpt-5.5@reasoning=high")
 report = kt.validate.creature("./scoring-agent")
-await kt.validate.ping("openai/gpt-5")
+await kt.validate.ping("openai/gpt-5.5")
 ```
 
 ---
@@ -819,8 +825,8 @@ Module: `kohakuterrarium.testing`.
   `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10)`.
 - `OutputRecorder` (`testing.output`): captures `chunks`, `writes`,
   `activities`, `all_text`.
-- `EventRecorder` (`testing.events`): `record`, `get_all`,
-  `get_by_type`, `clear`.
+- `EventRecorder` (`testing.events`): `record`, `of_type`,
+  `of_source`, `types_in_order`, `count`, `clear`, `assert_order`, `assert_before`.
 - `TestAgentBuilder` (`testing.agent`): fluent harness for unit-style
   agent tests (`with_llm_script`, `with_builtin_tools`, `build()`).
 

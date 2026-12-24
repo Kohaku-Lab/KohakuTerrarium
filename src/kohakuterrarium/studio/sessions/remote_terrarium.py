@@ -1,6 +1,7 @@
 """Start Studio terrarium sessions on a selected laboratory worker."""
 
 import asyncio
+from contextlib import suppress
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from kohakuterrarium.studio.sessions.module_defaults import (
     session_defaults,
 )
 from kohakuterrarium.studio.sessions.registry import meta_for
+from kohakuterrarium.studio.sessions.undone_start import cut_off_told, undone_on_failure
 from kohakuterrarium.terrarium.config import load_terrarium_config
 from kohakuterrarium.terrarium.multi_node.claims import choose_for_recipe, claim_ids
 from kohakuterrarium.terrarium.multi_node.routing import ids_elsewhere
@@ -72,59 +74,58 @@ async def start_remote_terrarium(
     recipe = load_terrarium_config(config_path)
     models = await asyncio.to_thread(recipe_models, recipe)
     choose = choose_for_recipe(recipe_names(recipe))
+    session_name = _free_name(service, (name or "").strip() or recipe.name)
     with claim_ids(service) as claim:
-        graph, creatures = await remote_service.apply_recipe(
-            remote_recipe,
-            pwd=pwd,
-            llm=llm,
-            persist=True,
-            start=not defaults,
-            taken_ids=await claim.take(on_node, choose),
-            models=models,
-        )
+        taken_ids = await claim.take(on_node, choose)
+        with cut_off_told(service, on_node, asked=False):
+            graph, creatures = await remote_service.apply_recipe(
+                remote_recipe,
+                pwd=pwd,
+                llm=llm,
+                persist=True,
+                taken_ids=taken_ids,
+                models=models,
+                defaults=defaults,
+                session_name=session_name,
+            )
+        # A worker too old to do so leaves the defaults and the start to the host.
+        staged = bool(defaults) and not all(one.prepared for one in creatures)
         registered_ids: list[str] = []
-        try:
-            elsewhere = await ids_elsewhere(service, on_node)
-            collisions = [
-                c.creature_id for c in creatures if c.creature_id in elsewhere
-            ]
-            if collisions:
-                raise ValueError(
-                    f"remote recipe creature_id collision: {collisions[0]!r}"
-                )
-            for creature in creatures:
-                service._home[creature.creature_id] = on_node
-                registered_ids.append(creature.creature_id)
-            for creature in creatures:
-                await initialize_modules(service, creature.creature_id, defaults)
-            if defaults:
-                for creature in creatures:
-                    await service.start_creature(creature.creature_id)
-            requested_name = name.strip() if name and name.strip() else None
-            base_name = requested_name or recipe.name
-            existing_names = {
-                entry.get("name")
-                for session_id, entry in meta_for(service).items()
-                if session_id != graph.graph_id
-            }
-            session_name = base_name
-            suffix = 2
-            while session_name in existing_names:
-                session_name = f"{base_name} #{suffix}"
-                suffix += 1
-            created_at = datetime.now(timezone.utc).isoformat()
-        except BaseException:
-            for creature_id in registered_ids:
-                if service._home.get(creature_id) == on_node:
-                    service._home.pop(creature_id, None)
+
+        async def undo() -> None:
             try:
-                await _discard_remote_recipe(remote_service, graph.graph_id)
-            except BaseException:
-                logger.exception(
-                    "remote recipe compensation failed",
-                    extra={"graph_id": graph.graph_id},
-                )
-            raise
+                await remote_service.discard_recipe(graph.graph_id)
+            except Exception:
+                # One that is away removes them when it is back.
+                for creature_id in registered_ids:
+                    with suppress(KeyError):
+                        await service.remove_creature(creature_id)
+                raise
+            for creature_id in registered_ids:
+                service.forget_creature(creature_id)
+
+        with cut_off_told(service, on_node):
+            async with undone_on_failure(undo):
+                elsewhere = await ids_elsewhere(service, on_node)
+                collisions = [
+                    c.creature_id for c in creatures if c.creature_id in elsewhere
+                ]
+                if collisions:
+                    raise ValueError(
+                        f"remote recipe creature_id collision: {collisions[0]!r}"
+                    )
+                for creature in creatures:
+                    service.take_in(creature, on_node)
+                    registered_ids.append(creature.creature_id)
+                if staged:
+                    for creature in creatures:
+                        await initialize_modules(
+                            service, creature.creature_id, defaults
+                        )
+                    with cut_off_told(service, on_node):
+                        for creature in creatures:
+                            await service.start_creature(creature.creature_id)
+        created_at = datetime.now(timezone.utc).isoformat()
     await _tell_name(service, on_node, graph.graph_id, session_name)
     meta_for(service)[graph.graph_id] = {
         "session_id": graph.graph_id,
@@ -163,23 +164,22 @@ async def start_remote_terrarium(
     )
 
 
+def _free_name(service: MultiNodeTerrariumService, base_name: str) -> str:
+    """``base_name``, with a number when a running session is called so."""
+    taken = {entry.get("name") for entry in meta_for(service).values()}
+    name, number = base_name, 2
+    while name in taken:
+        name, number = f"{base_name} #{number}", number + 1
+    return name
+
+
 async def _tell_name(
     service: MultiNodeTerrariumService, on_node: str, session_id: str, name: str
 ) -> None:
-    """Have the worker save the session's name; what splits off is called after it."""
+    """Have the worker show the session's name; what splits off is called after it."""
     # As one of a team, a creature that is alone in it keeps its own name.
     args = {"session_id": session_id, "name": name, "in_team": True}
     try:
         await service.node_call("sessions.rename", args, node=on_node)
     except Exception as exc:  # noqa: BLE001 - an older worker goes on without it
         logger.info("the worker does not know the session's name", error=str(exc))
-
-
-async def _discard_remote_recipe(remote_service, graph_id: str) -> None:
-    """Finish the worker-side discard even when the caller is cancelled."""
-    cleanup = asyncio.create_task(remote_service.discard_recipe(graph_id))
-    try:
-        await asyncio.shield(cleanup)
-    except asyncio.CancelledError:
-        await cleanup
-        raise

@@ -4,7 +4,9 @@ import argparse
 import math
 from typing import Any
 
+from kohakuterrarium.cli.parser.base import help_with
 from kohakuterrarium.cli.select.args import add_attach_args, add_missing_images_arg
+from kohakuterrarium.utils.config_dir import saved_sessions_dir
 
 # Seconds ``kt run --task`` waits while only background jobs are running.
 TASK_BACKGROUND_WAIT = math.inf
@@ -23,42 +25,46 @@ def add_run(subparsers: Any) -> None:
     run_parser = subparsers.add_parser("run", help="Run a creature")
     run_parser.add_argument(
         "agent_path",
-        help="Path to creature config folder (e.g., creatures/swe)",
+        help="A creature folder, a recipe folder, or @package/creatures/name",
     )
     run_parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-        help="Logging level",
+        default=None,
+        help="How much goes into the log",
     )
     run_parser.add_argument(
         "--log-stderr",
         choices=["auto", "on", "off"],
         default="auto",
         help=(
-            "Mirror logs to stderr. auto=on when I/O is not cli/tui "
-            "(custom, package, stdout, plain), off=never, on=always"
+            "Print the log in the terminal too. auto: with --log-level, "
+            "unless ktui owns the terminal"
         ),
     )
     session_group = run_parser.add_mutually_exclusive_group()
-    session_group.add_argument(
+    to_file = session_group.add_argument(
         "--session",
         nargs="?",
         const="__auto__",
         default="__auto__",
-        help="Session file path (default: auto in ~/.kohakuterrarium/sessions/). Use --no-session to disable.",
+    )
+    help_with(
+        to_file,
+        "Save the session in this file (default: a new one in %(folder)s)",
+        folder=saved_sessions_dir(),
     )
     session_group.add_argument(
         "--no-session",
         action="store_true",
-        help="Disable session persistence",
+        help="Do not save the session",
     )
     run_parser.add_argument(
         "--llm",
         default=None,
         help=(
-            "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
+            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "anthropic/claude-sonnet-5.6"
         ),
     )
     run_parser.add_argument(
@@ -66,19 +72,12 @@ def add_run(subparsers: Any) -> None:
         choices=["cli", "plain", "tui", "ktui", "none"],
         default=None,
         help=(
-            "Input/output mode. ``cli`` = rich inline prompt-toolkit "
-            "Application, ``tui`` = full-screen Textual app, "
-            "``ktui`` = the kohakutui front end (inline / hybrid / "
-            "full screen, remembered in ktui.json), "
-            "``plain`` = dumb stdout/stdin, ``none`` = headless: don't "
-            "mount any user-facing IO shell, let the creature drive "
-            "itself via its configured input/output modules (Discord "
-            "bot, webhook listener, etc.). When omitted, the choice "
-            "is auto-derived from the creature config's ``input.type`` "
-            "— ``cli`` / ``tui`` get the matching shell, anything "
-            "else (custom / package / none) runs headless. Without a "
-            "terminal, the lines of standard input are the input and "
-            "their end ends the run."
+            "Where you talk to it. ktui: inline, hybrid or full screen, as "
+            "it was last; cli: inline; tui: full screen; plain: standard "
+            "input and output; none: nowhere, only its own input and output "
+            "modules run. Without this option the config of the creature "
+            "decides. Without a terminal, the lines of standard input are "
+            "the input and their end ends the run."
         ),
     )
     task_group = run_parser.add_mutually_exclusive_group()
@@ -130,10 +129,8 @@ def add_run(subparsers: Any) -> None:
         metavar="CONFIG",
         dest="add_creatures",
         help=(
-            "Spawn an additional creature into the same graph at startup. "
-            "Accepts a path or ``@pkg/creatures/<name>`` reference. May be "
-            "repeated to assemble an ad-hoc team without writing a recipe. "
-            "The added creatures are privileged, like the first."
+            "Start one more creature in the same session, like the first one. "
+            "May be repeated."
         ),
     )
     run_parser.add_argument(
@@ -143,11 +140,8 @@ def add_run(subparsers: Any) -> None:
         metavar="NAME",
         dest="add_channels",
         help=(
-            "Create a shared channel and wire every creature in the graph "
-            "as both listener and sender. May be repeated. Combined with "
-            "``--add`` this lets you compose a multi-creature graph from "
-            "the command line, e.g. ``kt run general --add critic "
-            "--channel reviews``."
+            "Make a channel in which all creatures of the session read and "
+            "write. May be repeated."
         ),
     )
 
@@ -165,15 +159,15 @@ def add_doors(subparsers: Any) -> None:
 
 def add_resume(subparsers: Any) -> None:
     parser = subparsers.add_parser(
-        "resume", help="Resume a session (by name, path, or list recent)"
+        "resume", help="Resume a session (by title, name or path, or list recent)"
     )
     parser.add_argument(
         "session",
         nargs="?",
         default=None,
-        help="Session name/prefix, full path, or omit to list recent sessions",
+        help="Title, name or path of the session; without it the recent ones are listed",
     )
-    parser.add_argument("--pwd", help="Override working directory")
+    parser.add_argument("--pwd", help="Work in this folder instead of the one it had")
     add_missing_images_arg(parser)
     parser.add_argument(
         "--last",
@@ -185,18 +179,17 @@ def add_resume(subparsers: Any) -> None:
         choices=["cli", "plain", "tui", "ktui"],
         default=None,
         help=(
-            "Input/output surface. cli/plain=rich inline CLI, "
-            "tui=full-screen Textual app, ktui=kohakutui front end. Omit for the default "
-            "full-screen TUI. Without a terminal, plain or no mode reads the lines of "
-            "standard input and ends after them."
+            "Where you talk to it. ktui: as it was last; cli and plain: inline; "
+            "tui: full screen. Without a terminal, plain or no mode reads the "
+            "lines of standard input and ends after them."
         ),
     )
     parser.add_argument(
         "--llm",
         default=None,
         help=(
-            "Override LLM profile "
-            "(e.g., codex/gpt-6-sol, gemini, anthropic/claude-sonnet-5.6)"
+            "The model to use, for example codex/gpt-6-sol, gemini or "
+            "anthropic/claude-sonnet-5.6"
         ),
     )
     parser.add_argument(
@@ -209,8 +202,8 @@ def add_resume(subparsers: Any) -> None:
         choices=["auto", "on", "off"],
         default="auto",
         help=(
-            "Mirror logs to stderr. auto=on when I/O is not cli/tui "
-            "(custom, package, stdout, plain), off=never, on=always"
+            "Print the log in the terminal too. auto: only when ktui does "
+            "not own the terminal"
         ),
     )
 
@@ -225,5 +218,5 @@ def add_attach(subparsers: Any) -> None:
         "--mode",
         choices=["inline", "hybrid", "fullscreen"],
         default=None,
-        help="ktui renderer for this run (default: the remembered one)",
+        help="How ktui is drawn this once (default: as it was last)",
     )

@@ -3,11 +3,13 @@
  * `/?open=settings/setup/approvals`, `/?open=library/installed`, `/?open=guide/cost`.
  *
  * A click on such a link in the app goes there without loading the page again; opened in
- * a new window the app starts there. The managers of a KT write these links
- * (`studio/manage/know/settings`). An unknown place opens nothing.
+ * a new window the app starts there. With `&point=ID` a manager's guide begins there.
+ * The managers of a KT write these links (`studio/manage/know/settings`). An unknown place
+ * opens nothing.
  */
 
 import { useGemsStore } from "@/features/gems/store/gems"
+import { takeGuide } from "@/features/pointing/wanted"
 import { openSettingsPage, openSettingsSection } from "@/features/settings/store/settingsNav"
 import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
@@ -16,6 +18,7 @@ import { guideUrl } from "@/platform/links/guide"
 import { openExternal } from "@/platform/links/openLinks"
 
 const PARAM = "open"
+const POINT = "point"
 const PLAIN = /^[a-z0-9][a-z0-9.-]{0,63}$/
 const LIBRARY = ["browse", "installed", "modules", "pearls"]
 
@@ -32,6 +35,12 @@ export function placeOf(href, base = window.location.href) {
   return parts.every((part) => PLAIN.test(part)) ? parts : null
 }
 
+/** The guide a link of this page asks for (`/?open=PLACE&point=ID`); empty for none. */
+function guideIn(href) {
+  const id = new URL(href, window.location.href).searchParams.get(POINT) || ""
+  return /^[\w-]{1,40}$/.test(id) ? id : ""
+}
+
 /** Go to a place; false when there is none like it. */
 export function openPlace([place, ...rest]) {
   if (!Object.hasOwn(PLACES, place)) return false
@@ -46,12 +55,7 @@ const PLACES = {
   library: (tabs, view) =>
     tabs.openTab({ kind: "catalog", id: "catalog", view: LIBRARY.includes(view) ? view : "" }),
   history: (tabs) => tabs.openTab({ kind: "saved-sessions", id: "saved-sessions" }),
-  gems: (tabs) => {
-    const [gem] = useGemsStore().gems
-    tabs.openTab(
-      gem ? { kind: "gem", id: `gem:${gem.id}`, name: gem.name } : { kind: "gem", id: "gem" },
-    )
-  },
+  gems: () => useGemsStore().openFirst(),
   admin: (tabs) => tabs.openTab({ kind: "admin", id: "admin" }),
   studio: () => {},
   guide: (_tabs, ...page) =>
@@ -62,8 +66,10 @@ const PLACES = {
 export function takePlace() {
   const place = placeOf(window.location.href)
   if (!place) return null
+  takeGuide(guideIn(window.location.href))
   const url = new URL(window.location.href)
   url.searchParams.delete(PARAM)
+  url.searchParams.delete(POINT)
   window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash)
   return place
 }
@@ -78,6 +84,7 @@ export function installPlaceLinks(root = document) {
     if (!place) return
     event.preventDefault()
     openPlace(place)
+    takeGuide(guideIn(href))
   }
   root.addEventListener("click", onClick, true)
   return () => root.removeEventListener("click", onClick, true)

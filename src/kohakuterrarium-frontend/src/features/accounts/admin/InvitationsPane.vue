@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-2">
-      <p class="text-[12px] text-warm-400">{{ t("admin.invitations.subtitle") }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <p class="flex-[1_1_12rem] text-[12px] text-warm-400">{{ t("admin.invitations.subtitle") }}</p>
       <div class="flex items-center gap-2">
         <el-button size="small" plain @click="reload">
           <span class="i-carbon-renew mr-1" />
@@ -28,13 +28,18 @@
           {{ t("admin.invitations.copyLink") }}
         </el-button>
       </div>
-      <p class="text-[11px] text-warm-400 italic">{{ t("admin.invitations.linkHint") }}</p>
-      <p v-if="onlyHere" class="text-[11px] text-amber-shadow dark:text-amber" data-test="link-only-here">{{ t("admin.invitations.onlyHere") }}</p>
+      <p class="text-[12px] text-warm-400 italic">{{ t("admin.invitations.linkHint") }}</p>
+      <p v-if="onlyHere" class="text-[12px] text-amber-shadow dark:text-amber" data-test="link-only-here">{{ t("admin.invitations.onlyHere") }}</p>
     </div>
 
     <div v-if="admin.loadingInvitations" class="text-[12px] text-warm-400 py-3">{{ t("common.loading") }}</div>
     <div v-else-if="!admin.invitations.length" class="text-[12px] text-warm-400 italic py-3">
       {{ t("admin.invitations.none") }}
+    </div>
+    <div v-else-if="compact" class="border-0 border-t border-solid border-warm-200 dark:border-warm-700" data-test="invitation-rows">
+      <AccountRow v-for="row in admin.invitations" :key="row.id" :account="row" :name="nameOf(row)" :under="expiry(row)" @more="chosenId = row.id">
+        <template #name>{{ nameOf(row) }}</template>
+      </AccountRow>
     </div>
     <el-table v-else :data="admin.invitations" size="small" stripe>
       <el-table-column :label="t('admin.invitations.id')" width="70">
@@ -42,9 +47,9 @@
           <span class="text-[12px] text-warm-400">#{{ row.id }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('admin.invitations.role')" width="100">
+      <el-table-column :label="t('admin.invitations.role')" width="130">
         <template #default="{ row }">
-          <el-tag size="small" :type="row.role === 'admin' ? 'warning' : 'info'" effect="plain">{{ row.role }}</el-tag>
+          <el-tag size="small" :type="row.role === 'admin' ? 'warning' : 'info'" effect="plain">{{ t(row.role === "admin" ? "kinds.admin" : "kinds.user") }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column :label="t('kinds.column')" min-width="170">
@@ -75,15 +80,15 @@
     <el-dialog v-model="createOpen" :title="t('admin.invitations.create')" width="460px" align-center>
       <div class="flex flex-col gap-2 text-[13px]">
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
+          <label class="text-[12px] text-warm-400 block mb-1">{{ t("admin.invitations.role") }}</label>
           <el-select v-model="form.role" size="small" class="w-full">
-            <el-option value="user" label="user" />
-            <el-option value="admin" label="admin" />
+            <el-option value="user" :label="t('kinds.user')" />
+            <el-option value="admin" :label="t('kinds.admin')" />
           </el-select>
         </div>
         <KindChoice v-if="form.role !== 'admin'" v-model="kind" />
         <div>
-          <label class="text-[11px] text-warm-400 block mb-1">
+          <label class="text-[12px] text-warm-400 block mb-1">
             {{ t("admin.invitations.expiresInHours") }}
             <span class="text-warm-400 font-normal">{{ t("admin.invitations.expiresOptional") }}</span>
           </label>
@@ -98,6 +103,7 @@
         </el-button>
       </template>
     </el-dialog>
+    <InvitationSheet v-if="chosen" :invitation="chosen" :name="nameOf(chosen)" :about="[`${t('admin.invitations.created')}: ${formatTs(chosen.created_at)}`, expiry(chosen)]" @close="chosenId = null" @revoke="revokeChosen" />
   </div>
 </template>
 
@@ -108,20 +114,30 @@ import { ElButton, ElDialog, ElMessage, ElMessageBox, ElOption, ElSelect, ElTabl
 import KindChoice from "@/features/accounts/admin/KindChoice.vue"
 import KindLabel from "@/features/accounts/admin/KindLabel.vue"
 import { kindForm, kindRequest } from "@/features/accounts/admin/accountKind"
+import AccountRow from "@/features/accounts/admin/touch/AccountRow.vue"
+import InvitationSheet from "@/features/accounts/admin/touch/InvitationSheet.vue"
 import { useAdminStore } from "@/features/accounts/store/admin"
+import { useShellKind } from "@/platform/device/useShellKind"
 import { useAuthStore } from "@/platform/hosts/auth"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { copyText } from "@/platform/clipboard/clipboard"
 import { isLoopback, pageOrigin } from "@/platform/hosts/address"
 import { useI18n } from "@/platform/i18n/i18n"
+import "@/platform/i18n/accountsTexts"
 import { invitationLink } from "@/features/accounts/auth/invitation"
-import { apiErrorDetail } from "@/platform/api/apiErrors"
+import { refusalText } from "@/features/accounts/refusal"
 import { dateText } from "@/platform/time/dateText"
 
 const admin = useAdminStore()
 const auth = useAuthStore()
 const hosts = useHostsStore()
 const { t } = useI18n()
+
+const { compact } = useShellKind()
+const chosenId = ref(null)
+const chosen = computed(() => admin.invitations.find((row) => row.id === chosenId.value))
+const nameOf = (row) => t("admin.invitations.name", { id: row.id })
+const expiry = (row) => `${t("admin.invitations.expiresAt")}: ${row.expires_at ? formatTs(row.expires_at) : t("admin.invitations.noExpiry")}`
 
 const createOpen = ref(false)
 const createBusy = ref(false)
@@ -155,7 +171,7 @@ async function onCreate() {
     createOpen.value = false
     ElMessage.success(t("admin.invitations.createdOk"))
   } catch (e) {
-    createError.value = apiErrorDetail(e)
+    createError.value = refusalText(e, t)
   } finally {
     createBusy.value = false
   }
@@ -176,15 +192,21 @@ async function onRevoke(row) {
     createdToken.value = ""
     ElMessage.success(t("admin.invitations.revoked"))
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
+}
+
+function revokeChosen() {
+  const row = chosen.value
+  chosenId.value = null
+  onRevoke(row)
 }
 
 async function reload() {
   try {
     await admin.fetchInvitations()
   } catch (e) {
-    ElMessage.error(apiErrorDetail(e))
+    ElMessage.error(refusalText(e, t))
   }
 }
 

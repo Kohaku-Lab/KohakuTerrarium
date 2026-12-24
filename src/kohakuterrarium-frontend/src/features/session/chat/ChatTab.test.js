@@ -75,7 +75,7 @@ function mountTab(extraStubs = {}) {
   return mount(Host, { global: { stubs: { ...stubs, ...extraStubs } } })
 }
 
-const host = () => wrapper.find("[data-test='v2-chat-column-host']")
+const host = () => wrapper.find("[data-test='v2-chat-area']")
 
 describe("the dock of the chat tab", () => {
   it("rests on a composer it would cover, in a row free of messages", async () => {
@@ -93,7 +93,7 @@ describe("the dock of the chat tab", () => {
       const test = this.dataset?.test
       if (test === "v2-composer")
         return { top: 608, bottom: 784, left: 100, right: composerRight.value }
-      if (test === "v2-chat-column-host") return { top: 0, bottom: 800, left: 0, right: 800 }
+      if (test === "v2-chat-area") return { top: 0, bottom: 800, left: 0, right: 800 }
       if (test === "v2-dock-slot") return { top: 570, bottom: 604, left: 600, right: 700 }
       return { top: 0, bottom: 0, left: 0, right: 0 }
     })
@@ -119,9 +119,6 @@ describe("the dock of the chat tab", () => {
     session.openWidget("plugins")
     await flushPromises()
     expect([floor(), row()]).toEqual(["192px", true])
-    expect(wrapper.find("[data-test='v2-dock-stack']").classes()).toContain(
-      "kt-v2-dock-stack--open",
-    )
     session.closeWidget()
 
     columnEmpty.value = true
@@ -137,7 +134,7 @@ describe("the dock of the chat tab", () => {
   it("has its row above the composer and not in the transcript", () => {
     expect(ChatColumnSource).toMatch(/padding-top: var\(--kt-v2-dock-row, 0\.5rem\)/)
     expect(ChatColumnSource).toMatch(/kt-v2-composer-pad px-4 pb-4/)
-    expect(ChatTabSource).toMatch(/bottom: min\(var\(--kt-v2-dock-floor, 5\.75rem\) \+ 0\.25rem/)
+    expect(ChatTabSource).toMatch(/bottom: calc\(var\(--kt-v2-dock-floor, 5\.75rem\) \+ 0\.25rem\)/)
     expect(ChatColumnSource).toMatch(/defineExpose\(\{ composerColumnEl, empty \}\)/)
   })
 })

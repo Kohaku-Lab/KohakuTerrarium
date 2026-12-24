@@ -6,20 +6,14 @@
     </div>
     <button v-if="way === 'window' && !offers" type="button" class="h-9 px-3 rounded-lg shrink-0 kt-text-body text-warm-700 dark:text-warm-200 hover:bg-warm-300/50 dark:hover:bg-warm-700/50" data-test="gem-quit-app" @click="quitApp(t('gems.stay.askQuit'))">{{ t("gems.stay.quit") }}</button>
   </div>
-  <label v-if="way === 'tray' && offers && startsAlone === false" class="kt-v2-card -mt-1.5 min-h-11 px-3 py-1.5 flex items-center gap-2.5 cursor-pointer">
-    <span class="i-carbon-power shrink-0 text-warm-500" />
-    <span class="flex-1 min-w-0">
-      <span class="block kt-text-body text-warm-800 dark:text-warm-100">{{ t("gems.stay.withComputer") }}</span>
-      <span class="block" :class="HINT">{{ t("gems.stay.withComputerHint") }}</span>
-    </span>
-    <el-switch v-model="wanted" data-test="gem-with-computer" />
-  </label>
+  <WithComputer v-if="way === 'tray' && offers && startsAlone === false" v-model="wanted" class="-mt-1.5" :hint="t('gems.stay.withComputerHint')" />
 </template>
 
 <script setup>
 import { onMounted, ref } from "vue"
 
 import { HINT, LABEL } from "@/features/gems/setup/words"
+import WithComputer from "@/features/gems/stay/WithComputer.vue"
 import { getAutostart, quitApp } from "@/platform/desktop/hostBridge"
 import { useI18n } from "@/platform/i18n/i18n"
 

@@ -14,7 +14,9 @@ import { computed, onMounted, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import { quickStarts } from "@/features/lab/model/quickStarts"
-import { historyRow, resumeNode } from "@/features/history/list/historyRows"
+import { historyRow, liveOf, resumeNode, statusNow } from "@/features/history/list/historyRows"
+import { useComingBack } from "@/features/history/list/useComingBack"
+import { openSaved } from "@/features/history/list/openSaved"
 import { useClusterStore } from "@/features/cluster/store/cluster"
 import { useConversationsStore } from "@/features/shell/store/conversations"
 import { getRuntimeScope } from "@/platform/scope/runtimeScope"
@@ -41,9 +43,8 @@ export function useRecentSessions(refreshKey) {
   const rows = computed(() =>
     sessions.value.map((s) => {
       const row = historyRow(s)
-      const live = conversations.liveBySavedName.get(s.name) || null
-      // One that another machine has taken runs before the list is read again.
-      return { ...row, live, status: live && row.status === "away" ? "running" : row.status }
+      const live = liveOf(s, conversations.liveBySavedName)
+      return { ...row, live, status: statusNow(row, live) }
     }),
   )
   const starts = computed(() => quickStarts(sessions.value))
@@ -55,22 +56,14 @@ export function useRecentSessions(refreshKey) {
     try {
       const data = await sessionAPI.list({ limit: RECENT_LIMIT, sort: "last_active" })
       if (mine !== request) return
-      sessions.value = (data?.sessions || []).filter((s) => !s.kept_by)
-      total.value = data?.total ?? sessions.value.length
+      const listed = data?.sessions || []
+      sessions.value = listed.filter((s) => !s.kept_by)
+      total.value = (data?.total ?? listed.length) - (listed.length - sessions.value.length)
     } catch (err) {
       if (mine === request) error.value = err?.response?.data?.detail || err?.message || String(err)
     } finally {
       if (mine === request) loading.value = false
     }
-  }
-
-  function view(row) {
-    tabs.openTab({
-      kind: "session-viewer",
-      id: `session:${row.key}`,
-      name: row.key,
-      config_name: row.label,
-    })
   }
 
   function openHistory() {
@@ -90,7 +83,7 @@ export function useRecentSessions(refreshKey) {
         kind: "resume",
         sessionName: row.key,
         attachMode: "chat",
-        onNode: resumeNode(session, ""),
+        onNode: resumeNode(session, "", cluster.connected),
       })
     } catch (err) {
       ElMessage.error(
@@ -123,7 +116,19 @@ export function useRecentSessions(refreshKey) {
       load()
     },
   )
+  useComingBack(rows, load)
   onMounted(load)
 
-  return { rows, total, loading, error, resuming, starts, load, view, resume, openHistory }
+  return {
+    rows,
+    total,
+    loading,
+    error,
+    resuming,
+    starts,
+    load,
+    view: openSaved,
+    resume,
+    openHistory,
+  }
 }

@@ -11,7 +11,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `shell.py` | `KtuiShell`: the app, composer (its border names the conversation, the model and the context), active-items row; input, queue, `@name`, focus |
 | `commands.py` | Slash commands: ktui's own and the focused creature's, and running one |
 | `board.py` | `Board`: the list behind ctrl+b, `/agents` and inline the active-items row (creatures, sub-agents, jobs, approvals) and the live sub-agent trace |
-| `everywhere.py` | `Everywhere`: takes what the user had set for all screens (a Gem's or an outside agent's `kt_set`), and reads the Settings page again when a setting changed |
+| `everywhere.py` | `Everywhere`: takes what the user had set for all screens, the language too (`kt_set` of a Gems or an outside agent), and reads the Settings page again when a setting changed |
 | `settings.py` | `Settings`: what is set now (display, models, approvals, spawn limits, keys, providers, MCP) and setting it; inline, `/config`, `/model` and `/theme` as lists |
 | `trace.py` | `Traces`: every sub-agent's task, tool calls and result, recorded focused or not; the trace view |
 | `runs.py` | `ToolRuns`: consecutive tool calls grouped into batch cells; tool output in scroll boxes |
@@ -37,6 +37,7 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `pages/work/` | The Work page (`work`): its list (`items`), what is shown of an entry (`detail`, `output`, `goals`, `memory`) |
 | `pages/debug/` | The Debug page (`debug`): logs (and an attached local server's log), events, prompt and trace as lists of records (`records`), the one the list is on in full beside it |
 | `pages/settings/` | The Settings page (`settings`): its sections (`sections`, `facts`), their rows (`rows`), plugins and tools with their options (`modules`, `options`; local or in a server) |
+| `words/` | What ktui says in the six languages of the web page: `say(sentence)` with the English sentence as key, `many` for one or several, one table of sentences per part of the screen (`engine` holds kohakutui's own); a sentence also in `command_words` is taken from there |
 | `forms.py` | `Forms`: several fields at once (a page in full screen, one prompt at a time inline); a value that is not taken stays, with the reason under it |
 | `config_edit.py` | Providers, models and MCP servers: add, edit, delete |
 | `guests.py` | `Guests`: `/invite`, agents outside KT (Symbionts), in the session or managing the whole KT: the line that lets one join, who was invited, taking one out |
@@ -46,19 +47,24 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `prompt_history.py` | `PromptHistory`: what was typed, per creature, across runs (`history/` in the config directory) |
 | `messages.py` | Message actions: copy, edit, retry, branch versions; loading older turns |
 | `attach.py` | `ComposerHelper`: `@` completion, file and image attachments, the external editor |
-| `shell_input.py` | `ShellInput`: submitting, queueing, `!` shell commands |
-| `keys/` | `table.py` every key, `line.py` the last line, `words.py` its words in the user's language, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
-| `shell_extras.py` | `!` commands and `Attention` (terminal title, notification and bell while the window is away) |
+| `shell_input.py` | `ShellInput`: submitting, queueing, which `!` command runs last |
+| `user_command.py` | `UserCommand`: a `!` command: runs until it ends or is stopped, is a job of the creature meanwhile, keeps the newest part of its output |
+| `view_commands.py` | `CommandCells`: the cells of `!` commands; inline, one that still runs is closed when something follows it |
+| `plain.py` | `Plain`: terminal output without escape sequences |
+| `keys/` | `table.py` every key, `line.py` the last line, `stack.py` the way back, `arming.py` esc and ctrl+c, `driver.py` the shell's side of them |
+| `shell_extras.py` | `Attention` (terminal title, notification and bell while the window is away) |
 | `tool_bodies.py` | File edits as diffs, images in tool results |
 | `splits.py` | `Splits`: one notice for creatures that go on in a session of their own; `@name` leads there from an attached session |
 | `remote.py` | `RemoteSession`: a session in a KT server over REST and the chat socket; frames into `KtuiOutput`; reconnect |
 | `remote_drives.py` | Drives of a session in a server through its drive routes, shaped like the local drive service; `drive_service` picks one |
 | `remote_frames.py` | `FrameDispatch`: the chat socket's frames as output calls |
-| `remote_parts.py` | Smaller stand-ins: history events, triggers, widget and `<ui>` state, a channel, modules |
+| `remote_news.py` | The server's change feed: the members of a session in a server are read again as soon as they change |
+| `remote_history.py` | The history of a creature in a server as it is held here: its last turns, what came since, and further back when older turns are asked for |
+| `remote_parts.py` | Smaller stand-ins: triggers, widget and `<ui>` state, a channel, modules |
 | `remote_proxies.py` | Stand-ins for the engine, creatures, agents and router of a remote session |
 | `servers.py` | Finding a KT server, its running sessions (and stopping one) and its log file |
 | `launcher.py` | The `kt-ui` launcher: running (attach, stop), recent (resume, rename, delete) and installed (start) |
-| `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile and asks about approvals; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
+| `setup/` | First run and `/setup`: `setup.py` offers what was found while no model is connected, holds messages typed meanwhile, asks about approvals and how to begin, and fetches the ready-made creatures; `steps.py` is the dialogs of one source, `attempt.py` its progress card |
 | `updates.py` | A newer release, said once at start (launcher-managed installs) |
 | `channels.py` | `ChannelView`: a channel's conversation (history, live traffic) in a document; the composer sends to it as `human` while it is shown |
 | `logtail.py` | `LogTail`: while ktui runs, `print`, stderr, Python warnings and log records (KT's from INFO, other packages' from WARNING) go to the Logs tab and `/logs` instead of over the UI |
@@ -86,9 +92,11 @@ every creature of a running engine, rendered inline (scrollback), hybrid or full
 | `view_state.py` | The plain state beside a creature's document: jobs, messages |
 | `spent.py` | Tokens and money of a conversation and its sub-agents, and the words for them |
 | `drawn.py` | What a transcript shows, set against the recorded history: after a lost connection or a change of members only what is new is drawn, all of it when another branch is shown |
-| `replay.py` | Session resume through the view (live branch only) |
+| `turns.py` | Which turns of a history are drawn: the last ones, those up to a message, or those before the ones shown; read through the session's index, so a long session opens at once |
+| `replay.py` | Draws them through the view: a resumed session, a redraw, older turns above those shown |
+| `above.py` | The place above the turns shown, where older ones are drawn a little at a time |
 | `input.py` | `KtuiInput`: placeholder input so nothing else reads the terminal |
-| `config.py` | `KtuiConfig`: renderer, theme, verbosity, links and the panel sizes remembered in `ktui.json` |
+| `config.py` | `KtuiConfig`: renderer, theme, language (`auto` follows the computer), verbosity, links and the panel sizes remembered in `ktui.json` |
 | `format.py` | Short display strings: tool arguments, results, durations, token counts |
 
 The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium/engine/cli/ktui_remote.py`; `kt-ui` is `cli/entry/ui.py`.
@@ -206,12 +214,12 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   `/resume` lists the saved sessions the same way and finds them by words said in them.
 - **esc** is one step back: the palette, a dialog, a page or a detail beside the chat (to the
   page it was opened from), an edit, the draft. Only when nothing of that is left does it stop the
-  creature, and only pressed twice: the first press shows `esc again stops <name>` for two
+  creature (or the `!` command, when that began last), and only pressed twice: the first press shows `esc again stops <name>` for two
   seconds, and any other key ends that (one that only moves the cursor in the input box is not
   seen). A cleared draft comes back with ↑, in
   this run only. Inline, esc with nothing to do also lets the live `<ui>` blocks go to
   scrollback.
-- **ctrl+c** clears the draft, else stops the creature at once; with nothing to stop a second
+- **ctrl+c** clears the draft, else stops the same at once; with nothing to stop a second
   one leaves. Three within a second each leave whatever is open, as KohakuTUI would end the
   process then. A channel has no creature to stop.
 - **Selecting text** (full screen): a drag selects and copies on release; shift+drag is the
@@ -235,7 +243,7 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `ctrl+t` | full screen on, off |
 | `ctrl+o` | open every folded call |
 | `esc` | one step back; it also clears the draft (↑ returns it) |
-| `esc esc` | stop the creature you see |
+| `esc esc` | stop what runs last: the creature you see or your ! command |
 | `ctrl+k` | go to anything: a creature, channel, command, model, setting |
 | `ctrl+c` | clear the draft, else stop at once; twice when idle: leave |
 | `F1` | these keys (? in an empty input, /keys) |
@@ -271,9 +279,9 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | `t` | stop the creature, or start it again |
 | `x` | remove the creature or the channel whose name it is on |
 | `e` | change the channel, or how many the creature may spawn |
+| `a` | add a creature |
 | `n` | a new channel |
 | `u` | undo the last change to a channel or to who sends or listens |
-| `a` | add a creature |
 | `i` | invite an agent outside KT; who was invited |
 | `↑ ↓ ← →` | over the creatures, the channels and where they cross |
 | **On the Work page** | |

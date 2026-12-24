@@ -4,7 +4,7 @@ const IMAGE = /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i
 const VIDEO = /\.(?:mp4|webm|mov|m4v|ogv)$/i
 const AUDIO = /\.(?:mp3|wav|ogg|flac|m4a|aac)$/i
 const BINARY =
-  /\.(?:zip|tar|gz|7z|rar|whl|exe|dll|so|dylib|bin|db|sqlite|parquet|npy|npz|safetensors|ckpt|pth?|onnx|gguf|kohakutr|docx?|xlsx?|pptx?|tiff?|mkv)$/i
+  /\.(?:zip|tar|gz|7z|rar|whl|exe|dll|so|dylib|bin|db|sqlite|parquet|npy|npz|safetensors|ckpt|pth?|onnx|gguf|kohakutr(?:-v\d+)?|docx?|xlsx?|pptx?|tiff?|mkv)$/i
 
 /** One of image, pdf, video, audio, markdown, html, binary, text. */
 export function fileKind(path) {

@@ -73,7 +73,7 @@ def _stream(client, body, **kwargs):
 def test_without_accounts_whoever_opens_the_server_sets_it_up(host):
     view = host().get("/api/setup", params={"lang": "zh-TW"}).json()
     assert view["audience"] == "owner" and view["needed"]
-    assert view["texts"]["title"]["text"] == "接上模型"
+    assert view["texts"]["title"]["text"] == "連接模型"
 
 
 @pytest.mark.parametrize("mode", ["optional", "required"])
@@ -135,7 +135,7 @@ def test_a_server_is_connected_and_the_first_creature_prepared(host):
     assert started["creature"] == "@/creatures/my-creature"
     assert Path(started["folder"]).is_dir() and started["message"]
     own = load_agent_config(resolve_package_path(started["creature"]))
-    assert [tool.name for tool in own.tools] == ["read", "glob", "grep", "tree"]
+    assert {"read", "grep", "write", "edit", "bash"} <= {t.name for t in own.tools}
     kept = client.post("/api/setup/start", json={}).json()
     assert kept["creature"] == started["creature"]
     assert client.get("/api/setup").json()["fresh"]

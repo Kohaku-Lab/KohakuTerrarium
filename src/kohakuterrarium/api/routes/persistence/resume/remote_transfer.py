@@ -1,7 +1,8 @@
 """Transfer and adopt saved session stores on Laboratory workers."""
 
 import asyncio
-from collections.abc import Awaitable, Callable, Collection
+import sqlite3
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 from uuid import uuid4
@@ -15,10 +16,20 @@ from kohakuterrarium.laboratory.file_transfer import (
     stream_write_path,
 )
 from kohakuterrarium.session.resume.staged import staged_path
+from kohakuterrarium.session.run_sync.leave_out import (
+    discard,
+    whole_copy,
+    without_runs,
+)
 from kohakuterrarium.session.sync import SessionMirrorWriter
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.service.limited import addressed, require_limits_known
-from kohakuterrarium.terrarium.service.node.calls import NodeLink, finish_job
+from kohakuterrarium.terrarium.service.node.calls import NodeLink, hear_job
+from kohakuterrarium.terrarium.service.node.jobs import job_result
+from kohakuterrarium.terrarium.service.node.unanswered import told
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # After this the worker gets no more logins for a resume that still runs.
 LONGEST_RESUME_SECONDS = 3600.0
@@ -47,9 +58,31 @@ async def _resume_on_worker(
         if not isinstance(answer, dict) or "job" not in answer:
             return answer
         link = NodeLink(host, on_node)
-        return await finish_job(link, link.named(answer["job"]))
+        return job_result(await hear_job(link, link.named(answer["job"])))
     finally:
         building.close()
+
+
+async def _send_file(host: Any, on_node: str, rel: str, path: Path) -> None:
+    """Send a saved session, which waits for no conversation of a sub-agent.
+
+    Those stay readable in the file here.
+    """
+    light = None
+    try:
+        light = await asyncio.to_thread(without_runs, path)
+    except Exception as exc:
+        logger.warning("session sent with its sub-agent runs", error=error_text(exc))
+    if light is None:
+        try:
+            light = await asyncio.to_thread(whole_copy, path)
+        except sqlite3.Error as exc:
+            raise FileTransferSourceError(error_text(exc)) from exc
+    try:
+        await stream_write_path(host, on_node, "config://", rel, light or path)
+    finally:
+        if light is not None:
+            await asyncio.to_thread(discard, light)
 
 
 async def push_and_resume_member(
@@ -67,6 +100,7 @@ async def push_and_resume_member(
     models: Collection[str] = (),
     mirror: SessionMirrorWriter | None = None,
     bring: Callable[[], Awaitable[None]] | None = None,
+    cut: Mapping[str, Any] | None = None,
 ) -> tuple[str, dict, bool | None, str, list[dict[str, Any]]]:
     """Transfer one saved store and return its adopted worker identity.
 
@@ -75,6 +109,7 @@ async def push_and_resume_member(
     are creature ids in use on other workers, which this one then does not give out.
     ``models`` are the selectors of its creatures, whose logins the worker may need.
     ``bring`` puts pictures that the sent history names beside the saved store.
+    ``cut`` names the machine that may have been answering in it.
     """
     saved_id = normalize_session_stem(path)
     if mirror is not None:
@@ -87,7 +122,7 @@ async def push_and_resume_member(
     transferred = False
     resumed_sid = ""
     try:
-        await stream_write_path(host, on_node, "config://", rel, path)
+        await _send_file(host, on_node, rel, path)
         transferred = True
         if bring is not None:
             await bring()
@@ -138,6 +173,7 @@ async def push_and_resume_member(
                 "taken_ids": sorted(taken_ids),
                 "closed_members": sorted(closed_members),
                 "models": list(models),
+                "cut": dict(cut or {}),
             },
         )
         worker_response = await _resume_on_worker(host, on_node, verb, resume_body)
@@ -253,6 +289,8 @@ async def push_and_resume_member(
             raise
         if not isinstance(exc, Exception):
             raise
+        if (said := told(exc)) is not None:
+            raise said from exc
         raise HTTPException(
             status_code=502, detail=f"lab transport error: {error_text(exc)}"
         ) from exc

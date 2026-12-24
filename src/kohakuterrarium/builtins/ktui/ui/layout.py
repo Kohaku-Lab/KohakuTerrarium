@@ -9,6 +9,7 @@ from kohakuterrarium.builtins.kt_ui.salvage import LEFT_OUT
 from kohakuterrarium.builtins.ktui.ui.mount import REPEATED, mount, mount_children
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import day, flag, number, rich, text
+from kohakuterrarium.builtins.ktui.words import say
 
 MAX_EACH = 50
 # kinds that take one row, so entries of them need no gap
@@ -117,7 +118,7 @@ def _each(parent: Slot, node: dict, scope: dict) -> None:
         at = (*scope.get(REPEATED, ()), index)
         mount(parent, child, {**scope, name: item, "index": index, REPEATED: at})
     if len(entries) > MAX_EACH:
-        parent.add(Text(f"… {len(entries) - MAX_EACH} more", tone="muted"))
+        parent.add(Text(say("… {n} more", n=len(entries) - MAX_EACH), tone="muted"))
 
 
 HANDLERS = {

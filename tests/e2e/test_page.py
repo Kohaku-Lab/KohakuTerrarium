@@ -2,28 +2,34 @@
 
 ``kt serve`` runs as its own process on a new home; the only seam is the model
 (``KT_TEST_LLM_SCRIPT``). In a real Chromium the person starts a session, gets
-an answer, allows one change to a file and denies another, loads the page
-again, types while the connection ends, and goes on after the server was killed
-and started once more. Every message arrives, and once.
+an answer about a picture, allows one change to a file and denies another,
+loads the page again, types while the connection ends, and goes on after the
+server was killed and started once more. Every message arrives, and once; one
+typed into a page that closes while it still connects waits there to be sent.
+A window opened over the conversation moves none of its lines, until it is pinned.
+A tab in the background goes over to the session its own was joined to. An answer
+in their channel says whom it answers, there and in the chat of who hears it, and
+the creature itself reads that name as its own. They find the session again by
+words of it.
 
 Needs the built page (``npm run build``), Playwright and a Chromium; skips
 without them, and fails instead under ``KT_TEST_REQUIRE_BROWSER=1``.
 """
 
 import json
-import os
 import re
 
 import pytest
+from PIL import Image
 
-from kohakuterrarium.serving.web import WEB_DIST_DIR
 from tests.e2e._kt import Kt
-from tests.helpers.browser_site import PAGE_NOT_BUILT, browsers_env
 from tests.helpers.waiting import wait_until_sync
 
 pytestmark = pytest.mark.timeout(240)
 
 SHOWN = 30_000
+# Long before the server looks for changed lists by itself, on a slow machine too.
+SOON = 10_000
 
 
 def _writes(name: str) -> str:
@@ -43,6 +49,11 @@ SCRIPT = [
     },
     {"match": "And this one", "response": "That one too."},
     {"match": "Are you there", "response": "Yes, still here."},
+    {"match": "Is this one lost", "response": "No, here it is."},
+    {
+        "match": "Tell the others",
+        "response": "[/send_channel]\n@@channel=plan\nI take the minutes.\n[send_channel/]",
+    },
     {"response": "That step is over."},
 ]
 
@@ -51,10 +62,10 @@ WORDS = [
     "Which room is it?",
     "The meeting is in room 4.",
     "Save the agenda",
-    "→ Allow once",
+    "Allow once",
     "That step is over.",
     "Save the budget",
-    "→ Deny",
+    "Deny",
     "That step is over.",
 ]
 CUT = ["Did you get this?", "Yes, I got it."]
@@ -65,13 +76,57 @@ CUT_AT_WORK = [
     "That one too.",
 ]
 LATER = ["Are you there?", "Yes, still here."]
+KEPT = ["Is this one lost?", "No, here it is."]
+
+
+# The files of what a person opens later, by the names the build gives them.
+OPENED_LATER = re.compile(
+    r"/assets/((?:element-|touch-)?(?:pages|page-parts|session|views)|\S+-later)-"
+)
+SAVE_DATA = "Object.defineProperty(navigator, 'connection', {value: {saveData: true}})"
+# What shows that the page is there, the file of the other kind of screen, and the screen.
+SCREENS = [
+    (
+        "[data-test=rail-new-session]",
+        "/assets/touch",
+        {"viewport": {"width": 1280, "height": 860}},
+    ),
+    (
+        "[data-test=touch-nav-settings]",
+        "/assets/desk",
+        {
+            "viewport": {"width": 390, "height": 844},
+            "has_touch": True,
+            "is_mobile": True,
+        },
+    ),
+]
+
+
+def opened_early(browser, url: str) -> list[str]:
+    """What the first screen of a desktop and a phone loads for later or for the other one."""
+    early = []
+    for shown, other, screen in SCREENS:
+        asked = []
+        page = browser.new_page(locale="en-US", **screen)
+        # Without this the page loads the other views by itself once it is idle.
+        page.add_init_script(SAVE_DATA)
+        page.on("request", lambda request, asked=asked: asked.append(request.url))
+        page.goto(url)
+        page.locator(shown).wait_for(timeout=SHOWN)
+        page.wait_for_load_state("networkidle")
+        page.close()
+        early += [url for url in asked if other in url or OPENED_LATER.search(url)]
+    return early
 
 
 class Line:
-    """The chat connection of the page; it can end while a message is under way."""
+    """The chat connection of the page; it can end while a message is under way, or not open."""
 
     def __init__(self, page) -> None:
         self._cut = ""
+        self._page = page
+        self.opens = True
         page.route_web_socket(re.compile(r"/ws/sessions/.*/chat"), self._opened)
 
     def cut(self, when: str) -> None:
@@ -79,6 +134,10 @@ class Line:
         self._cut = when
 
     def _opened(self, ws) -> None:
+        if not self.opens:
+            while not self.opens:
+                self._page.wait_for_timeout(50)
+            return
         server = ws.connect_to_server()
 
         def end() -> None:
@@ -104,32 +163,15 @@ class Line:
         ws.on_message(typed)
 
 
-@pytest.fixture
-def browser(monkeypatch):
-    sync_api = pytest.importorskip("playwright.sync_api")
-    if not (WEB_DIST_DIR / "index.html").is_file():
-        pytest.skip(PAGE_NOT_BUILT)
-    for name, value in browsers_env().items():
-        monkeypatch.setenv(name, value)
-    with sync_api.sync_playwright() as playwright:
-        try:
-            chromium = playwright.chromium.launch(
-                executable_path=os.environ.get("KT_CHROMIUM_PATH") or None
-            )
-        except sync_api.Error as e:
-            pytest.skip(f"no Chromium for Playwright: {e}")
-        yield chromium
-        chromium.close()
-
-
 def test_a_person_works_in_the_page(tmp_path, browser):
-    creature = tmp_path / "secretary"
-    creature.mkdir()
-    (creature / "config.yaml").write_text(
-        "name: secretary\nsystem_prompt: You help.\ntool_format: bracket\n"
-        "tools:\n  - { name: write, type: builtin }\n",
-        encoding="utf-8",
-    )
+    creature, clerk = tmp_path / "secretary", tmp_path / "clerk"
+    for folder in (creature, clerk):
+        folder.mkdir()
+        (folder / "config.yaml").write_text(
+            f"name: {folder.name}\nsystem_prompt: You help.\ntool_format: bracket\n"
+            "tools:\n  - { name: write, type: builtin }\n",
+            encoding="utf-8",
+        )
     kt = Kt(tmp_path / "home", SCRIPT)
     errors = []
 
@@ -159,19 +201,98 @@ def test_a_person_works_in_the_page(tmp_path, browser):
     def talk():
         """What the conversation shows of the words that matter, in order."""
         found = page.evaluate("() => document.body.innerText")
-        words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
+        words = [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
         return re.findall("|".join(map(re.escape, words)), found)
+
+    def text_stands():
+        """Width, height and place of the messages, and where they are scrolled to."""
+        return page.locator(".kt-conversation-list").last.evaluate(
+            "list => [list.offsetWidth, list.offsetHeight, list.getBoundingClientRect().top]"
+        )
+
+    def a_window_lies_over_the_text():
+        """Opened while a person reads further up, and at the end; closed by Esc; pinned."""
+        window = page.locator("section[data-test=v2-widget-agents]")
+        more = page.locator("[data-test=v2-dock-more]")
+        jump = page.locator("[data-test=jump-to-latest]")
+        whole = page.viewport_size
+        text = page.locator(".kt-conversation-list").last
+        for width in (1280, 1440):
+            page.set_viewport_size({"width": width, "height": 560})
+            text.hover()
+            page.mouse.wheel(0, -300)
+            jump.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(300)
+            before = text_stands()
+            more.click()
+            page.locator("[data-test=v2-more-agents]").click()
+            window.wait_for(timeout=SHOWN)
+            page.wait_for_timeout(300)
+            assert text_stands() == before, "the text wrapped anew or moved"
+            # Playwright refuses a click on what something else lies over.
+            jump.click(trial=True)
+            page.locator("textarea:visible").last.click(trial=True)
+            page.keyboard.press("Escape")
+            window.wait_for(state="hidden", timeout=SOON)
+            assert text_stands() == before
+            assert more.evaluate("button => button === document.activeElement")
+        # At the end the last line can be scrolled out from under the window.
+        jump.click()
+        page.wait_for_timeout(500)
+        before = text_stands()
+        more.click()
+        page.locator("[data-test=v2-more-search]").click()
+        over = page.locator("section[data-test=v2-widget-search]")
+        over.wait_for(timeout=SHOWN)
+        page.wait_for_timeout(300)
+        assert text_stands() == before
+        text.hover(position={"x": 20, "y": before[1] - 200})
+        page.mouse.wheel(0, 3000)
+        page.wait_for_timeout(300)
+        edges = [one.bounding_box() for one in (text, over)]
+        assert edges[0]["y"] + edges[0]["height"] <= edges[1]["y"]
+        page.locator("[data-test=v2-window-close]").click()
+        over.wait_for(state="hidden", timeout=SOON)
+        page.wait_for_timeout(300)
+        assert text_stands() == before
+        more.click()
+        page.locator("[data-test=v2-more-agents]").click()
+        page.locator("[data-test=v2-window-pin]").click()
+        beside = page.locator("[data-test=v2-side-unpin]")
+        beside.wait_for(timeout=SHOWN)
+        assert text_stands()[0] < before[0]
+        page.reload()
+        beside.wait_for(timeout=SHOWN)
+        beside.click()
+        page.locator("[data-test=v2-window-close]").click()
+        page.set_viewport_size(whole)
+
+    def shows_the_plan():
+        """The picture of the first message is drawn, from a file of the session."""
+        plan = page.locator("img[src*='/artifacts/given_images/']")
+        plan.wait_for(timeout=SHOWN)
+        wait_until_sync(
+            lambda: plan.evaluate("image => image.naturalWidth") == 40,
+            what="the picture",
+        )
 
     with kt.serve() as server:
         page = browser.new_page(viewport={"width": 1280, "height": 860}, locale="en-US")
         page.on("pageerror", lambda error: errors.append(str(error)))
         line = Line(page)
 
+        # The first screen brings nothing of what is only opened later.
+        assert opened_early(browser, server.url) == []
+
         # A new session, started the way a person does it.
         page.goto(server.url)
         page.locator("[data-test=rail-new-session]").click()
         page.locator("[data-test=new-config-path-input]").fill(str(creature))
         page.locator("[data-test=new-submit]").click()
+        Image.new("RGB", (40, 30), "orange").save(tmp_path / "plan.png")
+        attach = page.locator("input[type=file][accept='image/*']").last
+        attach.set_input_files(tmp_path / "plan.png")
+        page.get_by_text("plan.png").first.wait_for(timeout=SHOWN)
         say("Which room is it?")
         shows("The meeting is in room 4.")
 
@@ -187,11 +308,48 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         shows("That step is over.", times=2)
         assert not (kt.work / "budget.txt").exists(), "written although denied"
 
+        # The figure of the creature leans on the input and covers no words.
+        figure = page.locator("[data-test=edge-figure][data-up=true] img")
+        figure.wait_for(timeout=SHOWN)
+        said = page.get_by_text("That step is over.", exact=True).last
+
+        def stands_free() -> bool:
+            last, drawn = said.bounding_box(), figure.bounding_box()
+            return last["y"] + last["height"] <= drawn["y"]
+
+        wait_until_sync(stands_free, what="the last line to stand above the figure")
+
+        # She stands beside the dock and beside a window that is open over the page.
+        def stands_beside(*others) -> bool:
+            her = figure.bounding_box()
+            boxes = [page.locator(f"{name}:visible").bounding_box() for name in others]
+            return her["width"] > 0 and all(
+                box["x"] >= her["x"] + her["width"]
+                or box["y"] + box["height"] <= her["y"]
+                for box in boxes
+            )
+
+        whole = page.viewport_size
+        for width in (1240, 1440, 1800):
+            page.set_viewport_size({"width": width, "height": 760})
+            alone = f"the figure to stand beside the dock at {width}"
+            wait_until_sync(
+                lambda: stands_beside("[data-test=v2-dock-slot]"), what=alone
+            )
+            page.locator("[data-test=v2-dock-more]").click()
+            page.locator("[data-test=v2-more-agents]").click()
+            names = ("[data-test=v2-dock-slot]", "section[data-test=v2-widget-agents]")
+            both = f"the figure to stand beside the window at {width}"
+            wait_until_sync(lambda: stands_beside(*names), what=both)
+            page.locator("[data-test=v2-window-close]").click()
+        page.set_viewport_size(whole)
+
         # Loading the page again shows the same conversation, nothing asked twice.
         assert talk() == WORDS
         page.reload()
         shows("That step is over.", times=2)
         assert talk() == WORDS
+        shows_the_plan()
 
         # The connection ends with a message under way: the page sends it again.
         line.cut("before")
@@ -207,11 +365,163 @@ def test_a_person_works_in_the_page(tmp_path, browser):
 
     # The server was ended at once. A new one on the same port brings the session
     # back, and the page that stayed open goes on with it.
-    with kt.serve(port=server.port):
+    kt.command = "tests.helpers.kt_seldom_looks"
+    with kt.serve(port=server.port) as server:
         say(LATER[0])
         shows(LATER[1])
+        shows_the_plan()
         assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER]
+
+        # The page closes before its connection opened: what was typed is still there.
+        line.opens = False
+        page.reload()
+        say(KEPT[0])
+        page.reload()
+        line.opens = True
+        unsent = page.locator("[data-test=queue-unsent]")
+        unsent.wait_for(timeout=SHOWN)
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, KEPT[0]]
+        page.locator("[data-test=queue-send-unsent]").click()
+        shows(KEPT[1])
+        page.reload()
+        shows(KEPT[1])
+        assert not unsent.count()
+        assert talk() == [*WORDS, *CUT, *CUT_AT_WORK, *LATER, *KEPT]
+        a_window_lies_over_the_text()
+
+        # What another session does shows at once in the lists of every page, though
+        # none of them has it open.
+        page.locator("[data-test=rail-nav-lab]").click()
+        page.get_by_role("button", name="Running", exact=True).click()
+        made = server.post(
+            "/api/sessions/active/creature",
+            {"config_path": str(clerk), "pwd": str(kt.work), "watched": True},
+        )
+        at = f"{made['session_id']}/creatures/{made['creatures'][0]['creature_id']}"
+
+        def tell_clerk(text):
+            body = {"content": text, "event_id": text}
+            server.post(f"/api/sessions/{at}/input", body)
+
+        phone = browser.new_page(locale="en-US", **SCREENS[1][2])
+        phone.on("pageerror", lambda error: errors.append(str(error)))
+        phone.goto(server.url)
+        row = page.locator("[draggable]", has_text="clerk")
+        card = phone.locator(f"[data-test=lab-session-{made['session_id']}]")
+        for shown in (row, card):
+            shown.wait_for(timeout=SHOWN)
+        turn = row.locator("[data-test=rail-turn]")
+        doing = card.locator("[data-test=lab-doing]")
+        tell_clerk("Take your time.")
+        turn.get_by_text("Running").wait_for(timeout=SOON)
+        doing.wait_for(timeout=SOON)
+        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        doing.wait_for(state="hidden", timeout=SOON)
+        tell_clerk("Save the budget")
+        row.locator("[data-test=waiting-line]").wait_for(timeout=SOON)
+        card.locator("[data-test=lab-waits]").wait_for(timeout=SOON)
+        # Answered on the phone, it is over on the desktop too.
+        card.tap()
+        allow = phone.locator("[data-test=prompt-allow]")
+        allow.wait_for(timeout=SHOWN)
+
+        def allowed():
+            """A question that just appeared takes no tap for a moment."""
+            allow.evaluate_all("buttons => buttons.forEach((one) => one.click())")
+            return not allow.count()
+
+        wait_until_sync(allowed, what="the answer on the phone", timeout=20)
+        turn.get_by_text("Completed").wait_for(timeout=SOON)
+        phone.close()
+
+        # From the Lab the search finds the session by what was said in it.
+        page.keyboard.press("Control+k")
+        page.locator("[data-test=palette-input]").fill("room whi")
+        found = page.locator("[data-test=find-sessions] [role=option]")
+        found.first.wait_for(timeout=SHOWN)
+        assert found.count() == 1
+        page.keyboard.press("Enter")
+        shows(LATER[1])
+
+        # Both sessions become one while their tabs are in the background: one is left.
+        row.get_by_role("button", name="Open chat").click()
+        surfaces = page.locator("[data-tab-id^='attach:']")
+        surfaces.nth(1).wait_for(timeout=SHOWN)
+        page.locator("[data-test=rail-nav-lab]").click()
+        (other,) = [
+            one
+            for one in server.get("/api/sessions/active")
+            if one["session_id"] != made["session_id"]
+        ]
+        full = server.get(f"/api/sessions/active/{other['session_id']}")
+        server.post(
+            f"/api/sessions/topology/{other['session_id']}/connect",
+            {
+                "sender": full["creatures"][0]["creature_id"],
+                "receiver": made["creatures"][0]["creature_id"],
+                "channel": "plan",
+            },
+        )
+        page.wait_for_function(
+            "() => document.querySelectorAll(\"[data-tab-id^='attach:']\").length === 1",
+            timeout=SOON,
+        )
+
+        # They answer what the clerk said in the channel of the two.
+        [sid] = [one["session_id"] for one in server.get("/api/sessions/active")]
+        made = server.get(f"/api/sessions/active/{sid}")["creatures"]
+        ids = {one["name"]: one["creature_id"] for one in made}
+        # A session started in the page gives its creature a name of its own.
+        [first] = set(ids) - {"clerk"}
+        for cid in ids.values():
+            for way in ("listen", "send"):
+                server.post(
+                    f"/api/sessions/topology/{sid}/creatures/{cid}/wire",
+                    {"channel": "plan", "direction": way, "enabled": True},
+                )
+        at = f"{sid}/creatures/{ids['clerk']}"
+        tell_clerk("Tell the others")
+        surfaces.click()
+        page.locator("[data-test='switch-ch:plan']").click(timeout=SHOWN)
+        minutes = page.locator("article.room-row", has_text="I take the minutes.")
+        minutes.hover(timeout=SHOWN)
+        minutes.locator("[data-test=room-reply]").click()
+        say("Good, thank you.")
+        quote = page.locator("[data-test=room-quote]:visible")
+        quote.wait_for(timeout=SHOWN)
+        whom = re.compile(r"clerk\s*I take the minutes\.")
+        assert whom.fullmatch(quote.inner_text())
+        page.locator(f"[data-test='switch-{first}']").click()
+        heard = page.locator("[data-testid=inbound-messages]", has=quote).last
+        for again in (False, True):
+            if again:
+                page.reload()
+            heard.get_by_text("Good, thank you.").wait_for(timeout=SHOWN)
+            assert whom.fullmatch(heard.locator(quote).inner_text())
+        # A click on the quote leads to the message in the channel.
+        heard.locator(quote).click()
+        lit = page.locator(".room-row--flash", has_text="I take the minutes.")
+        lit.first.wait_for(timeout=SHOWN)
         page.close()
+
+        # Both read the name the clerk has for itself, and it knows its own words.
+        for name, author in ((first, "clerk's"), ("clerk", "your")):
+            of = f"/api/sessions/{sid}/creatures/{ids[name]}"
+            line = f'(in reply to {author} message: "I take the minutes.")'
+            wait_until_sync(
+                lambda: json.dumps(line)[1:-1]
+                in json.dumps(server.get(f"{of}/history")),
+                what=f"{line} in what {name} read",
+            )
+            assert f"You are `{name}`" in str(server.get(f"{of}/system-prompt"))
+        # Under another name it is told so, before anybody answers it again.
+        clerk_at = f"{sid}/creatures/{ids['clerk']}"
+        server.post(f"/api/sessions/active/{clerk_at}/rename", {"name": "scribe"})
+        wait_until_sync(
+            lambda: "You are `scribe`"
+            in str(server.get(f"/api/sessions/{clerk_at}/system-prompt")),
+            what="the new name in the clerk's prompt",
+        )
     assert errors == []
 
 

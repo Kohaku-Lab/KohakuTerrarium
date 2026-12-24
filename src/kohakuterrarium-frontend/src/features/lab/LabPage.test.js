@@ -52,7 +52,7 @@ import { useRailWidth } from "@/features/shell/rail/useRailWidth"
 import { GraphSurface } from "@/features/graph/lazyGraphSurface"
 import { TILE } from "@/features/lab/model/labSessions"
 import { _resetWaitingForTests } from "@/features/shell/waiting/useWaiting"
-import { loadFirstTouchScreen } from "@/features/shell/touch/lazyParts"
+import { loadFirstScreen } from "@/features/shell/macro/lazyParts"
 import { _resetDensityForTests, useDensity } from "@/platform/device/useDensity"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { useClusterStore } from "@/features/cluster/store/cluster"
@@ -61,7 +61,7 @@ import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { loadView } from "@/platform/pageVersion/lazyView"
 
 beforeAll(async () => {
-  await loadView(GraphSurface)
+  await Promise.all([loadView(GraphSurface), loadFirstScreen()])
   globalThis.ResizeObserver = class {
     constructor(cb) {
       this.cb = cb
@@ -138,7 +138,7 @@ afterEach(() => {
 
 async function mountLab(snapshot = SNAPSHOT) {
   const live = useGraphLiveStore()
-  useConversationsStore().asked = true
+  useConversationsStore().runningKnown = true
   wrapper = mount(LabPage, { attachTo: document.body })
   live.snapshot = snapshot
   live.loading = false
@@ -192,7 +192,8 @@ describe("LabPage on a desktop", () => {
     expect(w.find("[data-test='lab-count-running']").text()).toContain("1")
     expect(w.find("[data-test='lab-recent-saved_ab12']").exists()).toBe(true)
     expect(w.find("[data-test='lab-recent-ruby_1']").exists()).toBe(false)
-    conversations.asked = false
+    expect(w.find("[data-test='lab-recent']").text()).toContain("21")
+    conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-tile-g1']").exists()).toBe(false)
     expect(w.find("[data-test='lab-empty']").exists()).toBe(false)
@@ -490,6 +491,23 @@ describe("LabPage on a desktop", () => {
     expect(chip()).toBe(false)
   })
 
+  it("reads the recent list again while the server still brings a session back", async () => {
+    vi.useFakeTimers()
+    sessionApi.list.mockResolvedValue({
+      total: 1,
+      sessions: [{ name: "s_1", stop_reason: "coming" }],
+    })
+    const { w } = await mountLab()
+    expect(w.find("[data-test='lab-recent-status-coming']").exists()).toBe(true)
+    sessionApi.list.mockResolvedValue({
+      total: 1,
+      sessions: [{ name: "s_1", stop_reason: "crash" }],
+    })
+    await vi.advanceTimersByTimeAsync(15000)
+    vi.useRealTimers()
+    expect(w.find("[data-test='lab-recent-status-crashed']").exists()).toBe(true)
+  })
+
   it("re-reads the recent list when the running set changes", async () => {
     const { live } = await mountLab()
     expect(sessionApi.list).toHaveBeenCalledTimes(1)
@@ -524,7 +542,7 @@ describe("LabPage on a phone", () => {
   beforeEach(async () => {
     _resetWaitingForTests()
     useDensity().setOverride("compact")
-    await loadFirstTouchScreen()
+    await loadFirstScreen()
   }, 60_000)
 
   it("lists running and recent sessions as rows with one New session bar", async () => {
@@ -546,11 +564,11 @@ describe("LabPage on a phone", () => {
   it("shows no session before the server said who waits, so that no row moves under a finger", async () => {
     const { w } = await mountLab()
     const conversations = useConversationsStore()
-    conversations.asked = false
+    conversations.runningKnown = false
     await flushPromises()
     expect(w.find("[data-test='lab-loading']").exists()).toBe(true)
     expect(w.find("[data-test='lab-session-g1']").exists()).toBe(false)
-    conversations.asked = true
+    conversations.runningKnown = true
     await flushPromises()
     expect(w.find("[data-test='lab-loading']").exists()).toBe(false)
     expect(w.find("[data-test='lab-session-g1']").exists()).toBe(true)

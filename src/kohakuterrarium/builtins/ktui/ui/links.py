@@ -7,6 +7,7 @@ from kohakutui.ui import Button, Code, Columns, Stack, Text
 from kohakuterrarium.builtins.kt_ui.fallback_extra import html_summary
 from kohakuterrarium.builtins.ktui.ui.slot import Slot
 from kohakuterrarium.builtins.ktui.ui.values import text, tone_of
+from kohakuterrarium.builtins.ktui.words import say
 
 ICONS = {
     "check": "✓",
@@ -26,6 +27,8 @@ ICONS = {
     "idea": "✦",
 }
 OPEN = "open in browser ↗"
+# what a view is called that names itself nowhere
+UNNAMED = "custom view"
 NO_BROWSER = "no KT server runs this session, so a browser cannot show it"
 # the longest value that stands on one row with its button
 COPY_ROW = 48
@@ -79,7 +82,7 @@ def _copy(parent: Slot, node: dict, scope: dict) -> None:
             row.add(Text(label, tone="muted"))
         row.add(Text(value, tone="code"))
     if ui is not None and ui.live:
-        drawn = push_button(row, "copy")
+        drawn = push_button(row, say("copy"))
         ui.on_select(drawn.node, lambda _: ui.copy(value))
 
 
@@ -88,18 +91,20 @@ def browser_button(parent: Slot) -> bool:
     ui = parent.ui
     if ui is None or not ui.live or ui.web is None:
         return False
-    drawn = push_button(parent, OPEN)
+    drawn = push_button(parent, say(OPEN))
     ui.on_select(drawn.node, lambda _: ui.open(ui.web))
     return True
 
 
 def _html(parent: Slot, node: dict, scope: dict) -> None:
     title = html_summary(node.get("source"), text(node.get("title"), scope))
+    if title == UNNAMED:
+        title = say(UNNAMED)
     box = parent.add(Stack(gap=0))
-    note = {"text": "   an HTML view, for the browser", "tone": "muted"}
+    note = {"text": say("   an HTML view, for the browser"), "tone": "muted"}
     box.add(Text(spans=[{"text": title, "bold": True}, note]))
     if not browser_button(box):
-        box.add(Text(NO_BROWSER, tone="muted"))
+        box.add(Text(say(NO_BROWSER), tone="muted"))
 
 
 HANDLERS = {"link": _link, "icon": _icon, "copy": _copy, "html": _html}

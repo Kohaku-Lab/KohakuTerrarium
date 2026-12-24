@@ -1,6 +1,6 @@
 <template>
-  <main class="h-full min-w-0 min-h-0 flex flex-col bg-white dark:bg-warm-950" data-test="v2-editor-column">
-    <div class="h-9 shrink-0 flex items-center gap-0.5 px-2 border-b kt-v2-line overflow-x-auto scrollbar-none">
+  <main class="h-full min-w-0 min-h-0 flex flex-col" data-test="v2-editor-column">
+    <div class="h-9 shrink-0 flex items-center gap-0.5 px-2 border-b kt-v2-line overflow-x-auto scrollbar-none" @wheel="wheelAlong">
       <button v-for="path in editor.openFilePaths" :key="path" class="group flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs shrink-0 max-w-48" :class="!activeDiff && editor.activeFilePath === path ? 'bg-warm-100 dark:bg-warm-800 text-warm-800 dark:text-warm-100' : 'text-warm-500 hover:text-warm-800 dark:hover:text-warm-200'" :title="path" @click="selectFile(path)">
         <span v-if="editor.openFiles[path]?.dirty" class="w-1.5 h-1.5 rounded-full bg-amber shrink-0" />
         <span class="truncate">{{ baseName(path) }}</span>
@@ -56,6 +56,7 @@
 import { ElMessageBox } from "element-plus"
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 
+import { wheelAlong } from "@/design/dom/wheelAlong"
 import { findPlace } from "@/features/canvas/pointing/fileReference"
 import MonacoEditor from "@/features/editor/MonacoEditor.vue"
 import { VditorEditor } from "@/features/editor/lazyVditor"

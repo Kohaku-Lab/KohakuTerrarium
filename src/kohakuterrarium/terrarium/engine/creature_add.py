@@ -1,7 +1,8 @@
 """Creature construction and insertion helpers for the Terrarium engine."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +15,7 @@ import kohakuterrarium.terrarium.wiring.wiring as _wiring
 from kohakuterrarium.core.agent.tools.gate import one_prompt_refresh
 from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.looks import pick
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.terrarium.creature.host import (
@@ -34,6 +36,10 @@ from kohakuterrarium.terrarium.spawn.budget import (
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
     from kohakuterrarium.terrarium.graph.topology import GraphTopology
+
+
+# What the new creature is given, or how to tell from the one that was built.
+CreatureSettings = Mapping[str, Any] | Callable[[Creature], Mapping[str, Any]]
 
 
 async def add_creature(
@@ -61,11 +67,13 @@ async def add_creature(
     sync_tools: Callable[[Creature], None] | None = None,
     identity_reserved: bool = False,
     admit: Callable[[], None] | None = None,
+    settings: CreatureSettings | None = None,
 ) -> Creature:
     """Build, insert, optionally start, persist, and checkpoint one creature.
 
     ``admit`` raises to refuse the creature; it runs in the loop step that
     inserts it. ``creator`` stands for a parent that lives on another machine.
+    ``settings`` are only recorded here.
     """
     creature = _prepare_creature(
         engine,
@@ -82,6 +90,8 @@ async def add_creature(
         builder=builder,
     )
     _identity.bind_runtime_creature_id(creature)
+    if settings is not None:
+        expect_settings(creature, settings)
     claimed_identity = False
     if not identity_reserved:
         claimed_identity = await engine._recipe_identities.claim_exact(
@@ -119,6 +129,8 @@ async def add_creature(
     if claimed_identity:
         await engine._recipe_identities.release_exact(creature.creature_id)
     creature.graph_id = gid
+    if not creature.look and not is_guest(creature):
+        creature.look = _look_for(engine, gid)
     if parent_creature_id is not None:
         creature.parent_creature_id = parent_creature_id
     if is_privileged is None:
@@ -144,6 +156,7 @@ async def add_creature(
     _channels.bind_creature_to_environment(creature, graph_env)
     _channels.register_engine_handle(graph_env, engine)
     engine._creatures[creature.creature_id] = creature
+    creature.on_turn = partial(_tell_turn, engine)
     _share_attendance(engine, creature)
     _share_answerers(engine, creature)
     _wiring.install_output_wiring_resolver(engine)
@@ -190,13 +203,42 @@ async def add_creature(
             await minted.discard()
         if engine._creatures.get(creature.creature_id) is not creature:
             raise
-        cleanup = asyncio.create_task(engine.remove_creature(creature.creature_id))
+        cleanup = asyncio.create_task(
+            engine.remove_creature(creature.creature_id, split=False)
+        )
         try:
             await asyncio.shield(cleanup)
         except asyncio.CancelledError:
             await cleanup
             raise
         raise
+
+
+def expect_settings(creature: Creature, settings: CreatureSettings) -> None:
+    """Record with ``creature`` what it has to be given; nothing when that is empty."""
+    found = settings(creature) if callable(settings) else settings
+    creature.unsettled = dict(found) if any(found.values()) else None
+
+
+def _look_for(engine: "Terrarium", graph_id: str) -> str:
+    """A look for a new creature of a graph."""
+    members = engine._topology.graphs[graph_id].creature_ids
+    near, elsewhere = [], []
+    for creature_id, creature in engine._creatures.items():
+        (near if creature_id in members else elsewhere).append(creature.look)
+    return pick(near, engine.looks_taken(), elsewhere)
+
+
+def _tell_turn(engine: "Terrarium", creature: Creature, is_processing: bool) -> None:
+    """Emit that a turn of ``creature`` began, waits for the user, goes on or ended."""
+    engine._emit(
+        EngineEvent(
+            kind=EventKind.CREATURE_TURN,
+            creature_id=creature.creature_id,
+            graph_id=creature.graph_id,
+            payload={"is_processing": is_processing, "turn": creature.turn_status()},
+        )
+    )
 
 
 def _share_attendance(engine: "Terrarium", creature: Creature) -> None:

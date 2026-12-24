@@ -11,7 +11,9 @@ from kohakuterrarium.errors import (
     NotFoundError,
 )
 from kohakuterrarium.external.types import is_guest
+from kohakuterrarium.session.files import lasting_path, same_session
 from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage.caller import Reach
 from kohakuterrarium.studio.persistence.resume import resume_session
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
@@ -19,6 +21,7 @@ from kohakuterrarium.studio.persistence.viewer.paths import (
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.studio.node.find import find_addressed
+from kohakuterrarium.terrarium.creature.naming import as_member, root_id
 
 
 @dataclass(frozen=True)
@@ -38,9 +41,9 @@ def running(service: Any) -> dict[str, str]:
 
 
 def session_path(service: Any, session_id: str) -> str:
-    """The file of a running session; empty when it has none."""
+    """The lasting path of a running session's file; empty when it has none."""
     store = as_engine(service)._session_stores.get(session_id)
-    return str(store.path) if store is not None else ""
+    return lasting_path(store.path) if store is not None else ""
 
 
 def session_name(service: Any, session_id: str) -> str:
@@ -69,11 +72,8 @@ def main_creature(service: Any, session_id: str) -> Any:
     creatures = residents(service, session_id)
     if not creatures:
         raise NotFoundError(f"Session {session_id} has no creature")
-    for fits in (lambda c: c.name == "root", lambda c: c.is_privileged):
-        for creature in creatures:
-            if fits(creature):
-                return creature
-    return creatures[0]
+    lead = root_id(as_member(c) for c in creatures)
+    return next((c for c in creatures if c.creature_id == lead), creatures[0])
 
 
 def find_running(service: Any, name: str) -> str | None:
@@ -105,21 +105,25 @@ def split_address(text: str) -> tuple[str, str]:
     return session, rest
 
 
-async def saved_file(session_dir: Path, name: str) -> Path | None:
+async def saved_file(reach: Reach, name: str) -> Path | None:
     """The file of the saved session with exactly that name."""
     if ":" in name:
         return None
-    return await asyncio.to_thread(
-        resolve_session_path, name, session_dir, partial=False
-    )
+    for folder in reach.session_dirs:
+        path = await asyncio.to_thread(
+            resolve_session_path, name, folder, partial=False
+        )
+        if path is not None:
+            return path
+    return None
 
 
 class Targets:
     """Resolve addresses, bringing a saved session back when it is needed."""
 
-    def __init__(self, service: Any, session_dir: Path) -> None:
+    def __init__(self, service: Any, reach: Reach) -> None:
         self._service = service
-        self._session_dir = session_dir
+        self._reach = reach
         self._resuming = asyncio.Lock()
 
     async def resolve(self, address: str) -> Target:
@@ -148,13 +152,13 @@ class Targets:
             session_id = find_running(self._service, name)
             if session_id is not None:
                 return session_id
-            path = await saved_file(self._session_dir, name)
+            path = await saved_file(self._reach, name)
             if path is None:
                 raise NotFoundError(
                     f"No session is called {name!r}. kt_look shows them all"
                 )
             for running_id in running(self._service):
-                if Path(session_path(self._service, running_id) or ".") == path:
+                if same_session(session_path(self._service, running_id) or ".", path):
                     return running_id
             try:
                 session = await resume_session(self._service, path)

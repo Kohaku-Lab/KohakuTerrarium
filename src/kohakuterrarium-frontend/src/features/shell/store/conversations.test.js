@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createPinia, setActivePinia } from "pinia"
 
 vi.mock("@/platform/api/api", () => ({
@@ -25,6 +25,36 @@ beforeEach(() => {
   sessionAPI.listActive = vi.fn().mockResolvedValue([])
   const auth = useAuthStore()
   auth.sameOriginUser = null
+})
+
+describe("conversations store: a server that reads its session files first", () => {
+  afterEach(() => vi.useRealTimers())
+
+  it("knows what runs before the whole list is there, and what starts meanwhile", async () => {
+    vi.useFakeTimers()
+    const store = useConversationsStore()
+    const live = (id) => ({ id, runtime_id: id, is_live: true })
+    const whole = promiseWithResolvers()
+    let running = [live("a")]
+    sessionAPI.listOpen.mockImplementation((ask) => (ask?.running ? running : whole.promise))
+    const first = store.fetchAll()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(store.liveRows.map((row) => row.id)).toEqual(["a"])
+    expect([store.runningKnown, store.asked]).toEqual([true, false])
+    running = [live("a"), live("b")]
+    void store.fetchAll()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.liveRows.map((row) => row.id)).toEqual(["a", "b"])
+    // An early answer that comes late does not hide the saved ones.
+    const late = promiseWithResolvers()
+    sessionAPI.listOpen.mockReturnValueOnce(late.promise)
+    void store.fetchAll()
+    whole.resolve([live("a"), live("b"), { id: "saved", is_live: false }])
+    await first
+    late.resolve([live("a")])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.rows.map((row) => row.id)).toEqual(["a", "b", "saved"])
+  })
 })
 
 describe("conversations store", () => {
@@ -401,6 +431,23 @@ describe("conversations store", () => {
 
     expect(store.rows.map((row) => row.id)).toEqual(["newer"])
     expect(store.loading).toBe(false)
+  })
+
+  it("reads again when a poll finds an older read of somebody else under way", async () => {
+    const store = useConversationsStore()
+    const older = promiseWithResolvers()
+    sessionAPI.listOpen
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValueOnce([{ id: "newer", is_live: true, runtime_id: "newer" }])
+
+    void store.fetchAll()
+    store.startPolling()
+    older.resolve([{ id: "older", is_live: true, runtime_id: "older" }])
+    await flushPromises()
+    await flushPromises()
+    store.stopPolling()
+
+    expect(store.rows.map((row) => row.id)).toEqual(["newer"])
   })
 
   it("ignores a poll response after the last subscriber stops", async () => {

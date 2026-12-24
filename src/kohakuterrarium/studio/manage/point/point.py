@@ -1,0 +1,298 @@
+"""``kt_point``: frame one control of the page after the other for the user."""
+
+import asyncio
+import json
+from collections.abc import Mapping
+from difflib import get_close_matches
+from typing import Any
+
+from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.llm.profiles.resolve import get_default_model
+from kohakuterrarium.studio._runtime import as_engine
+from kohakuterrarium.studio.manage.caller import Outcome, Reach
+from kohakuterrarium.studio.manage.know.settings.entry import Entry, Here
+from kohakuterrarium.studio.manage.know.settings.show import ENTRIES
+from kohakuterrarium.studio.manage.point.controls import (
+    DONE,
+    Control,
+    control_of,
+    controls,
+)
+from kohakuterrarium.studio.manage.point.pages import Guide, Page, pages_of
+from kohakuterrarium.studio.setup.readiness import usable_model
+
+STEPS = 20
+TEXT = 300
+IN_VIEW = 60
+WORDS = 80
+
+_HOW = """\
+kt_point(steps=[{"control": NAME, "text": ONE SENTENCE}, ...]) frames these one after the
+other. The user does each step; the next one comes by itself, in another part of the page
+too. Say in each text what to do there and why, in {language}, and call the
+control what stands on it: the words in quotes behind its name. Name every control they have
+to use, until what they want works and not only to the first save. A control that only opens
+the next one is left out when that is open already, and shown when it is closed, also if you
+did not name it.
+A name that ends with ':' goes on with whose it is, such as key.edit:openrouter.
+More for a step, seldom needed: "unless", a control or a list of them: when one is in view and
+the control of the step is not, it is left out. "done", what ends it, when it is not what
+stands behind the name: click, filled, gone (something was chosen and it went away), next (a button on the note)."""
+_SHOW = (
+    "## The user has KT open now\n\nWhen they ask how to do something, show it before you "
+    "answer: call kt_point with steps, each a control of these and a text of yours in "
+    "{language}, which calls the control what stands on it (the words in quotes behind "
+    "its name), one for each thing they press or fill in, until what they want "
+    "works and not only to the first save. It frames them one after the other in their "
+    "page, across parts of it too. Then one sentence that it is there is enough."
+)
+_SHOWN = (
+    "It is shown now in the page the user has open, which went to the right part by "
+    "itself: they open nothing first. Tell them so in one sentence and do "
+    "not repeat the steps; when they speak from ktui or a chat app, name them in a few "
+    "words. kt_look(at='page') says how far they are."
+)
+_ENOUGH = " After {last}, new creatures start with {model}."
+_GO_ON = (
+    " But it ends at {last}, and KT has no model that works yet. Call kt_point again now, "
+    "with all these steps and then {then}, so that they end with one."
+)
+_OFFER = (
+    " It ends at {last}; new creatures go on starting with {model}. Say so in your "
+    "sentence, and offer to show the rest too: {then}."
+)
+_BEHIND = (
+    "It is shown in the page the user has open, which is behind something else now. Tell "
+    "them to look there, or name the steps in a few words."
+)
+_NOT_OPEN = (
+    "No open page of KT could show it. Give them this link, which opens KT and shows it: "
+    "[words]({link}). In ktui, a terminal or a chat app a link does not open the page; "
+    "there say the steps in words, with the names the page has."
+)
+
+
+def _is_there(here: Here, control: Control) -> bool:
+    """Whether the user has the part of the page that ``control`` is in."""
+    about = [e for e in ENTRIES if _covers(e, control.place)]
+    if not about:
+        return True
+    return any((here.runs_host or not e.host) and e.there(here) for e in about)
+
+
+def _covers(entry: Entry, place: str) -> bool:
+    """Whether ``place`` is the part of ``entry``, one of its cards, or a page around it."""
+    section = entry.page.rpartition("/")[0]
+    parts = (entry.page, *(f"{section}/{card}" for card in entry.cards))
+    return any(
+        part == place or part.startswith(f"{place}/") or place.startswith(f"{part}/")
+        for part in parts
+        if part
+    )
+
+
+def _steps(here: Here, given: Any) -> list[dict[str, Any]]:
+    """The steps as the page takes them; the first mistake is raised."""
+    if isinstance(given, str):
+        try:
+            given = json.loads(given)
+        except ValueError as exc:
+            raise InvalidRequestError(f"'steps' is no JSON: {exc}") from exc
+    if isinstance(given, Mapping):
+        # "steps.1.control=..." of a command line.
+        given = [given[key] for key in sorted(given, key=lambda k: (len(k), k))]
+    if not isinstance(given, list) or not 1 <= len(given) <= STEPS:
+        raise InvalidRequestError(
+            f"'steps' is a list of 1 to {STEPS} objects with control and text"
+        )
+    steps: list[dict[str, Any]] = []
+    for number, step in enumerate(given, 1):
+        if isinstance(step, Mapping):
+            step = {**step, "control": _whose(str(step.get("control") or ""), steps)}
+        steps.append(_step(here, number, step))
+    return steps
+
+
+def _whose(name: str, before: list[dict[str, Any]]) -> str:
+    """``key.save`` after a step at ``key.edit:openai`` as ``key.save:openai``."""
+    known = controls().get(f"{name.rstrip(':')}:")
+    if known is None or control_of(name) is not None or not known.behind.endswith(":"):
+        return name
+    opened = [s["control"] for s in before if s["control"].startswith(known.behind)]
+    return known.name + opened[-1].removeprefix(known.behind) if opened else name
+
+
+def _step(here: Here, number: int, given: Any) -> dict[str, Any]:
+    if not isinstance(given, Mapping) or not str(given.get("text") or "").strip():
+        raise InvalidRequestError(f"Step {number} needs a control and a text")
+    text = str(given["text"]).strip()
+    if len(text) > TEXT:
+        raise InvalidRequestError(
+            f"The text of step {number} is too long: one or two short sentences"
+        )
+    control = _named(here, number, given.get("control"))
+    done = given.get("done") or control.done
+    if done not in DONE:
+        raise InvalidRequestError(f"'done' of step {number}: {', '.join(DONE)}")
+    unless = given.get("unless") or []
+    unless = [unless] if isinstance(unless, str) else list(unless)
+    for name in unless:
+        _named(here, number, name)
+    step = {"control": str(given["control"]), "text": text, "done": done}
+    return {**step, "unless": unless} if unless else step
+
+
+def _missing(here: Here, steps: list[dict[str, Any]]) -> str:
+    """What the last step leaves the user with, when it makes models usable."""
+    last = steps[-1]["control"]
+    provider = last.partition(":")[2]
+    then = [name for name in control_of(last).then if _is_there(here, controls()[name])]
+    if not then:
+        return ""
+    model = get_default_model(with_provider=provider)
+    if provider and model.startswith(f"{provider}/"):
+        return _ENOUGH.format(last=last, model=model)
+    model = usable_model()
+    more = _OFFER if model else _GO_ON
+    return more.format(last=last, model=model, then=", ".join(then))
+
+
+def _named(here: Here, number: int, name: Any) -> Control:
+    control = control_of(str(name or ""))
+    if control is None:
+        known = [c.name for c in controls().values()]
+        near = get_close_matches(str(name), known, 4, 0.4)
+        hint = f" Near it: {', '.join(near)}." if near else ""
+        raise InvalidRequestError(
+            f"Step {number}: there is no control {name!r}.{hint} "
+            "kt_look(at='page') lists them; one that ends with ':' needs a name behind it"
+        )
+    if not _is_there(here, control):
+        raise InvalidRequestError(
+            f"Step {number}: {name} is not in the page of this user; whoever runs this "
+            "KT has it"
+        )
+    return control
+
+
+async def point(service: Any, reach: Reach, args: dict[str, Any]) -> Outcome:
+    """Show the user where to do something, in the page they have open."""
+    here = Here(service, reach)
+    steps = await asyncio.to_thread(_steps, here, args.get("steps"))
+    pages = pages_of(as_engine(service))
+    page = pages.front()
+    guide = await pages.show(steps)
+    if guide.shown:
+        text = _SHOWN if page.visible else _BEHIND
+        text += await asyncio.to_thread(_missing, here, steps)
+    else:
+        text = _NOT_OPEN.format(link=_link(guide))
+    words = [step["text"] for step in steps]
+    did = {"do": "point", "text": words[0], "steps": words, "shown": guide.shown}
+    return Outcome(text, did=did)
+
+
+def _link(guide: Guide) -> str:
+    """The page of the first step, without its card, which settings would frame, too."""
+    place = control_of(guide.steps[0]["control"]).place.split("/")
+    return f"/?open={'/'.join(place[:2])}&point={guide.id}"
+
+
+def has_page(service: Any) -> bool:
+    """Whether the user has a page of KT open."""
+    return service is not None and pages_of(as_engine(service)).front() is not None
+
+
+async def ways_to_show(here: Here, entries: list[Entry]) -> str:
+    """What can be framed of the settings ``entries``; empty when nothing can."""
+    known = controls()
+    near = [
+        control
+        for control in known.values()
+        if any(_covers(entry, control.place) for entry in entries)
+    ]
+    after = [known[name] for control in near for name in control.then]
+    there = [
+        control
+        for control in dict.fromkeys([*near, *after])
+        if await asyncio.to_thread(_is_there, here, control)
+    ]
+    page = pages_of(as_engine(here.service)).front()
+    if not there or page is None:
+        return ""
+    _, words = await page.look()
+    lines = [_line(control, words) for control in there]
+    return "\n".join([_in_language(_SHOW, page), *lines])
+
+
+def _in_language(text: str, page: Page | None) -> str:
+    """``text`` with the language the notes of a guide are written in."""
+    shown = f" (their page is in {page.language})" if page and page.language else ""
+    return text.replace("{language}", f"the language they write to you in{shown}")
+
+
+def _line(control: Control, words: Mapping[str, str]) -> str:
+    says = _quoted(words.get(control.name))
+    return f"- {control.name} ({control.done}){says}: {control.what}"
+
+
+def _quoted(words: str | None) -> str:
+    plain = " ".join((words or "").replace('"', "'").split())[:WORDS]
+    return f' "{plain}"' if plain else ""
+
+
+async def look_at_page(service: Any, reach: Reach) -> str:
+    """The page the user has open, and every control that can be shown."""
+    here = Here(service, reach)
+    pages = pages_of(as_engine(service))
+    page = pages.front()
+    how = _in_language(_HOW, page)
+    in_view, words = await page.look() if page else (None, {})
+    lines = [*_open_page(page, in_view, words), *_last(pages.last_guide()), "", how]
+    place = ""
+    for control in controls().values():
+        if not await asyncio.to_thread(_is_there, here, control):
+            continue
+        if control.place != place:
+            place = control.place
+            lines += ["", f"/?open={place}"]
+        lines.append(_line(control, words))
+    return "\n".join(lines)
+
+
+def _open_page(
+    page: Page | None, in_view: list[str] | None, words: Mapping[str, str]
+) -> list[str]:
+    if page is None:
+        return ["The user has no page of KT open now."]
+    device = "a phone" if page.layout == "phone" else "a computer"
+    state = "looks at" if page.visible else "has open, behind something else,"
+    lines = [
+        f"The user {state} KT on {device}, in the language {page.language or '?'}, "
+        f"at {page.place or 'its start'}.",
+    ]
+    if in_view is not None:
+        names = [f"{n}{_quoted(words.get(n))}" for n in in_view if control_of(n)]
+        listed = ", ".join(names[:IN_VIEW]) or "none of the controls"
+        lines.append(f"In view there now: {listed}")
+    return lines
+
+
+def _last(guide: Guide | None) -> list[str]:
+    if guide is None:
+        return []
+    many = len(guide.steps)
+    match guide.ended:
+        case "done":
+            state = "The user went through all of it."
+        case "closed":
+            state = f"The user closed it at step {guide.at + 1} of {many}."
+        case _ if not guide.shown:
+            state = "It has not been opened."
+        case _:
+            step = guide.steps[guide.at]["text"]
+            state = f"The user is at step {guide.at + 1} of {many}: {step}"
+    return [f"The last guide you showed: {state}"]
+
+
+__all__ = ["has_page", "look_at_page", "point", "ways_to_show"]

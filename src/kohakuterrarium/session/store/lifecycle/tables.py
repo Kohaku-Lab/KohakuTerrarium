@@ -4,10 +4,14 @@ from functools import partial
 from pathlib import Path
 from typing import Any
 
-from kohakuvault import KVault, TextVault
+from kohakuvault import KVault
 
 from kohakuterrarium.session.store.events.path_codec import coded_events, writes_nodes
 from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
+from kohakuterrarium.session.store.records.storage import ConversationTable
+from kohakuterrarium.session.vault.held import HeldWrites
+from kohakuterrarium.session.vault.lenient import LenientTable
+from kohakuterrarium.session.vault.pages import PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 
 # Open order; each table is assigned as soon as it opens so a failed open
@@ -21,8 +25,13 @@ TABLE_NAMES: tuple[str, ...] = (
     "subagents",
     "jobs",
     "conversation",
+    "messages",
     "turn_rollup",
 )
+
+
+# What a table refers to is written before it; the rest follows in open order.
+_WRITTEN_FIRST = ("event_paths", "events")
 
 
 def _never() -> bool:
@@ -30,9 +39,14 @@ def _never() -> bool:
 
 
 def open_store_tables(
-    store: Any, path: str, *, read_only: bool, policy: dict[str, TablePolicy]
+    store: Any,
+    path: str,
+    *,
+    read_only: bool,
+    policy: dict[str, TablePolicy],
+    writes: HeldWrites,
 ) -> None:
-    """Assign every table on ``store``; ``store.fts`` is None when read-only.
+    """Assign every table on ``store``; those of a writable one belong to ``writes``.
 
     Read-only tables never write: a table missing from the file reads as empty.
     """
@@ -44,16 +58,21 @@ def open_store_tables(
                 Path(path), name, snapshot=False, **options
             )
         else:
-            table = KVault(path, table=name, **options)
+            table = KVault(path, table=name, page_size=PAGE_SIZE, **options)
             table.enable_auto_pack()
         setattr(store, name, table)
+    if not read_only:
+        for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
+            table = getattr(store, name)
+            setattr(store, name, writes.table(table, buffers=name == "events"))
+    store.meta = LenientTable(store.meta)
+    store.state = LenientTable(store.state)
+    store.messages = LenientTable(store.messages)
     store.events = coded_events(
         store.events,
         store.event_paths,
         encodes=_never if read_only else partial(writes_nodes, store.meta),
     )
-    if read_only:
-        store.fts = None
-        return
-    store.fts = TextVault(path, table="fts")
-    store.fts.enable_auto_pack()
+    store.conversation = ConversationTable(
+        LenientTable(store.conversation), store.messages, store.meta
+    )

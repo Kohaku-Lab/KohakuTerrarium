@@ -20,6 +20,7 @@ from kohakuterrarium.builtins.tools.canvas.call import (
 from kohakuterrarium.builtins.tools.canvas.hosts import parse_allowed_hosts
 from kohakuterrarium.builtins.tools.canvas.page import (
     RENDERER,
+    files_asked,
     page_answer,
     page_fallback,
     page_spec,
@@ -262,6 +263,7 @@ class CanvasTool(BaseTool):
         )
         shown = f"page {kept.pearl_id} version {kept.number} "
         shown += f"shown in {surface}" if looking else UNSEEN
+        shown += files_asked(html)
         return await self._shown(handle, call, shown, context)
 
     async def _make_text(
@@ -342,7 +344,7 @@ class CanvasTool(BaseTool):
         async with book.lock:
             newest = await book.version(call.pearl)
             if newest is None:
-                return ToolResult(error=f"no pearl with id {call.pearl!r}")
+                return ToolResult(error=await book.missing(call.pearl))
             if newest.creature != book.creature:
                 return ToolResult(
                     error=f"{newest.creature} made this pearl and changes it; send "
@@ -373,6 +375,8 @@ class CanvasTool(BaseTool):
                 said += f', now called "{call.title}"'
         else:
             said = f"{kept.kind} {kept.pearl_id} is now version {kept.number}"
+            if kept.kind == "page" and kept.text != newest.text:
+                meanwhile += files_asked(kept.text)
         return await self._shown(handle, call, said + meanwhile, context)
 
     def _is_based_on(self, call: CanvasCall, newest: KeptVersion) -> bool:
@@ -517,8 +521,7 @@ class CanvasTool(BaseTool):
             return ToolResult(output=_listed(await book.listing(), book), exit_code=0)
         kept = await book.version(call.pearl, call.version)
         if kept is None:
-            which = f" version {call.version}" if call.version is not None else ""
-            return ToolResult(error=f"no pearl with id {call.pearl!r}{which}")
+            return ToolResult(error=await book.missing(call.pearl, call.version))
         if kept.number == kept.latest:
             self._saw(kept)
             self._unread.discard(kept.pearl_id)

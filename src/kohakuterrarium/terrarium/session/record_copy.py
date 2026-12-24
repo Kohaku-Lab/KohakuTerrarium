@@ -1,14 +1,20 @@
 """Copy what a session store keeps beside its events for graph split / merge."""
 
+import re
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator, Mapping
+from contextlib import suppress
+from dataclasses import replace
 from pathlib import Path
 from shutil import copy2
 from typing import Any
+from uuid import uuid4
 
 import kohakuterrarium.session.store.lifecycle.tables as _tables
 from kohakuterrarium.core.memory.team.board import ROW_PREFIX
+from kohakuterrarium.session.file_note import UNREADABLE
 from kohakuterrarium.session.job_reaper import REAPED_PREFIX
+from kohakuterrarium.session.repair.note import add_file_note
 from kohakuterrarium.session.run_state import RUN_PREFIX
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.events.counters import (
@@ -17,13 +23,28 @@ from kohakuterrarium.session.store.events.counters import (
 )
 from kohakuterrarium.session.store.events.digest_store import is_digest_key
 from kohakuterrarium.session.store.joined.state import retarget_trigger
-from kohakuterrarium.session.store.records.artifacts import artifacts_dir_for
+from kohakuterrarium.session.store.records.artifacts import (
+    DELETED_SUFFIX,
+    INCOMING_FOLDER,
+    artifacts_dir_for,
+    artifacts_folder,
+    deleted_state,
+    is_incoming,
+    put_artifact,
+    state,
+    was_deleted,
+)
 from kohakuterrarium.session.store.records.plugin_state import (
     PLUGIN_STATE_PREFIX,
     plugin_state_agents,
     plugin_state_prefix,
 )
 from kohakuterrarium.session.store.records.resume_point import POINT_KEY
+from kohakuterrarium.session.store.records.snapshot import (
+    SavedConversations,
+    is_records_key,
+    saved_agents,
+)
 from kohakuterrarium.session.vault.io import (
     READ_CHUNK,
     key_text,
@@ -34,6 +55,7 @@ from kohakuterrarium.session.vault.io import (
 )
 from kohakuterrarium.terrarium.session.event_ids import (
     EventIdMap,
+    remap_checkpoint,
     remap_messages,
     remap_state,
 )
@@ -55,12 +77,13 @@ _RULED_TABLES = frozenset(
         "subagents",
         "jobs",
         "conversation",
+        "messages",
     }
 )
 # State that describes one file's own event log or its last close.
 _FILE_STATE_KEYS = frozenset({MAX_EVENT_ID_KEY, EXACT_EVENT_ID_KEY, POINT_KEY})
 # Text already flushed into the event log before a copy.
-_FLUSHED_SUFFIX = "open_text"
+_FLUSHED = re.compile(r":open_text(:\d+)?$")
 # State keys that name their agent after one of these.
 _OWNER_PREFIXES = (RUN_PREFIX, REAPED_PREFIX, "attach_seq:")
 # Plugin state without a creature, which any creature's plugin falls back to.
@@ -118,8 +141,8 @@ class RecordCopy:
         them: its rows replace theirs in ``dst``. Rows of any other agent only
         fill gaps, and so do rows no agent owns. ``duplicate`` marks ``dst`` as
         an independent copy of the whole session, which also takes plugin state
-        saved without its creature. A part that fails is logged and the others
-        still copy.
+        saved without its creature. The others still copy when a part fails, and
+        a note in the chat says what is missing and names the file of ``src``.
         """
         names = list(dict.fromkeys(live))
         src, dst = self.src, self.dst
@@ -135,10 +158,12 @@ class RecordCopy:
             ("artifacts", self._artifacts.finish),
         )
         dst.checkpoints_replaced()
+        failed = []
         for what, copy in parts:
             try:
                 copy()
             except Exception:
+                failed.append(what)
                 logger.warning(
                     "Failed to migrate session records",
                     records=what,
@@ -146,6 +171,17 @@ class RecordCopy:
                     destination=str(dst.path),
                     exc_info=True,
                 )
+        if failed:
+            agent = renamed(names[0], self._renames) if names else None
+            others = len([what for what in failed if what != "conversations"])
+            add_file_note(
+                dst,
+                UNREADABLE,
+                agent=agent,
+                file=str(src.path),
+                others=others,
+                conversation="conversations" in failed,
+            )
 
 
 def _owner(key: str, agents: list[str]) -> tuple[str, str, str] | None:
@@ -209,7 +245,8 @@ def _state_rows(
         if not key.startswith(PLUGIN_STATE_PREFIX)
         and not is_digest_key(key)
         and key not in _FILE_STATE_KEYS
-        and not key.endswith(f":{_FLUSHED_SUFFIX}")
+        and not is_records_key(key)
+        and not _FLUSHED.search(key)
     }
     return {
         key: owner
@@ -279,13 +316,20 @@ def _copy_conversations(
     names: list[str],
     event_ids: dict[str, EventIdMap],
 ) -> None:
-    present = set(map(key_text, scan_keys(dst.conversation)))
+    """Copy every checkpoint and the latest conversation; ``dst`` keeps its form."""
+    present = set(saved_agents(dst))
     hidden = src.joined.hidden_names()
-    for key in map(key_text, scan_keys(src.conversation)):
-        target = renamed(key, renames)
-        if key not in hidden and (key in names or target not in present):
-            ids = event_ids.get(key) or EventIdMap()
-            dst.conversation[target] = remap_messages(src.conversation[key], ids)
+    for agent in saved_agents(src):
+        target = renamed(agent, renames)
+        if agent in hidden or (agent not in names and target in present):
+            continue
+        ids = event_ids.get(agent) or EventIdMap()
+        saved = SavedConversations.of(src, agent)
+        replace(
+            saved,
+            records=[remap_checkpoint(record, ids) for record in saved.records],
+            latest=remap_messages(saved.latest, ids),
+        ).write(dst, target)
 
 
 def _message_identity(row: Any) -> str:
@@ -502,35 +546,58 @@ def _copy_tables(
 
 
 class ArtifactCopy:
-    """Copy every artifact file whose relative path ``dst`` does not use."""
+    """Copy every artifact file whose relative path ``dst`` does not use.
 
-    def __init__(self, src: SessionStore, dst: SessionStore) -> None:
-        path = Path(src.path)
-        self._root = path.parent / f"{path.stem}.artifacts"
+    A file that one of two sessions deleted stays when the other has it. ``same`` says
+    that both are one session: what either deleted is gone.
+    """
+
+    def __init__(
+        self, src: SessionStore, dst: SessionStore, *, same: bool = False
+    ) -> None:
+        self._root = artifacts_folder(Path(src.path))
+        self._same = same
         self.dst = dst
-        # Size and mtime of each source file when it was copied.
-        self._copied: dict[Path, tuple[int, int]] = {}
+        # The state of each source file when it was copied.
+        self._copied: dict[str, tuple[int, int]] = {}
 
     def warm(self) -> Iterator[None]:
         if not self._root.is_dir():
             return
         into = artifacts_dir_for(Path(self.dst.path))
         for item in self._root.rglob("*"):
-            if not item.is_file():
+            name = item.relative_to(self._root).as_posix()
+            if not item.is_file() or is_incoming(name):
                 continue
-            name = item.relative_to(self._root)
             stat = item.stat()
-            state = (stat.st_size, stat.st_mtime_ns)
-            target = into / name
-            if self._copied.get(name) == state or (
-                name not in self._copied and target.exists()
-            ):
+            now = (stat.st_size, stat.st_mtime_ns)
+            if self._copied.get(name) == now or not self._is_wanted(name, into):
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
-            copy2(item, target)
-            self._copied[name] = state
+            partial = into / INCOMING_FOLDER / uuid4().hex
+            partial.parent.mkdir(parents=True, exist_ok=True)
+            copy2(item, partial)
+            put_artifact(into, name, partial)
+            self._copied[name] = now
             yield
+
+    def _is_wanted(self, name: str, into: Path) -> bool:
+        """Whether ``dst`` takes the file ``name``, or the mark of a deleted one."""
+        file = name.removesuffix(DELETED_SUFFIX)
+        gone, there = was_deleted(into, file), (into / file).is_file()
+        if name != file:
+            if gone or not there or file in self._copied:
+                return True
+            was = deleted_state(self._root, file)
+            return self._same and was in (None, state(into / file))
+        if was_deleted(self._root, file):
+            return False
+        if gone and self._same:
+            was = deleted_state(into, file)
+            return was not in (None, state(self._root / file))
+        return gone or not there or file in self._copied
 
     def finish(self) -> None:
         for _ in self.warm():
             pass
+        with suppress(OSError):
+            (artifacts_folder(Path(self.dst.path)) / INCOMING_FOLDER).rmdir()

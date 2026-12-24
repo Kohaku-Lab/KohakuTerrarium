@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
-from kohakuterrarium.cli.session_file import session_dir
+from kohakuterrarium.cli.session_file import session_dir, shown_title
 from kohakuterrarium.core.events import EventType
 from kohakuterrarium.terrarium.engine.cli.ktui_support import resume_note
 from kohakuterrarium.utils.deferred import deferred
@@ -27,6 +27,7 @@ _session_targets = deferred(
 _delete_session = deferred(
     "kohakuterrarium.studio.persistence.store:delete_session_files"
 )
+_saved_meta = deferred("kohakuterrarium.session.readonly.metadata:read_session_meta")
 _count_drives = deferred("kohakuterrarium.terrarium.drive.snapshot.saved:count_drives")
 
 _OWN_EVENTS = (EventType.STARTUP, EventType.SHUTDOWN)
@@ -38,8 +39,7 @@ class RunEnd:
     Enter it outside the engine: the file is looked at again after its store closed.
     """
 
-    def __init__(self, io_mode: str | None, notes: TextIO):
-        self._io_mode = io_mode
+    def __init__(self, notes: TextIO):
         self._notes = notes
         self._path: Path | None = None
         self._title = ""
@@ -64,7 +64,9 @@ class RunEnd:
         ``removable`` is a file this run named itself.
         """
         self._path = Path(store.path)
-        self._title = str(store.meta.get("name") or "")
+        # The engine closed it when the last creature was removed.
+        meta = _saved_meta(self._path) if store._closed else store.meta
+        self._title = str(meta.get("name") or "")
         unused = False
         try:
             unused = removable and await self._looks_unused(engine, graph_id, store)
@@ -94,7 +96,8 @@ class RunEnd:
             return False
 
     def _announce(self) -> None:
-        note = resume_note(self._io_mode, self._path, session_dir(), self._title)
+        shown = shown_title(self._path)
+        note = resume_note(self._path, session_dir(), self._title, shown)
         print(f"\n{note}", file=self._notes)
 
 
