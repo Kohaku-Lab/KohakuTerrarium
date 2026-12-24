@@ -44,12 +44,14 @@ Suites are the channels: `stable`, `beta`, `nightly`. A list keeps the newest fi
 
 `.github/workflows/release.yml`:
 
-1. `build-linux-packages`, `build-portable`: build on each system, install or run there.
-2. `package-indexes`: sign, write lists, tap and manifests. A dry run does this with a throwaway key
-   and then installs, runs and removes the packages in fresh containers; `check-homebrew` does the
-   same with Homebrew on a Mac.
-3. `publish-package-indexes`, `publish-winget`: after the release exists. Homebrew and winget get
-   stable releases only. Every step says so and does nothing when its secret is missing.
+1. `build-linux-packages`, `build-portable`: build on Linux and Windows, install or run there.
+2. `package-indexes`: sign, write lists and winget manifests. A dry run does this with a throwaway key
+   and then installs, runs and removes the packages in fresh containers.
+3. `publish-package-indexes`, `publish-winget`: after the release exists. winget gets stable releases
+   only. Every step says so and does nothing when its secret is missing.
+4. `build-macos-*`, `publish-macos`, `publish-macos-manifests`, `publish-homebrew`: the macOS files join
+   the release as soon as GitHub has a Mac, then the formula and the cask of a stable release. Nothing
+   else waits for them. A dry run installs, runs and removes both on a Mac (`check-homebrew`).
 
 | Name in the repository settings | Kind | For |
 |---|---|---|

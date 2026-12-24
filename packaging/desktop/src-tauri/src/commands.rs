@@ -205,6 +205,9 @@ pub async fn check_shell_update(app: AppHandle) -> Value {
             "current": update.current_version,
         }),
         Ok(None) => json!({ "available": false }),
+        Err(error) if crate::updater::not_for_this_system_yet(&error) => {
+            json!({ "available": false })
+        }
         Err(error) => json!({ "available": false, "error": error.to_string() }),
     }
 }

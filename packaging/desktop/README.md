@@ -210,7 +210,7 @@ The Tauri bundler signs neither the interpreter nor its libraries, because they 
 | any other program | the same, hardened runtime, no entitlements |
 | the app with the shell | the same, hardened runtime, `macos/app.entitlements` |
 | the disk image | Developer ID, timestamp |
-| libraries in the release tree | Developer ID, timestamp; signed in the `build-release-tree` job, before the tree is packed |
+| libraries in the release tree | Developer ID, timestamp; signed in the `build-macos-release-tree` job, before the tree is packed |
 
 The backend has no program of its own: it is the interpreter running the launcher and then
 the release tree. The terminal runtime of the one-line installers is not signed; files

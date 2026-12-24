@@ -552,7 +552,7 @@ class TestApiSettingsJourney:
             resp = client.patch("/api/settings/mcp/sandbox", json={"transport": "sse"})
             assert resp.status_code == 200, resp.text
             probe = client.post("/api/settings/mcp/sandbox/test").json()
-            assert "try the streamable_http transport" in probe["error"]
+            assert probe["ok"] is True, "the other way was not tried"
             servers = {
                 s["name"]: s for s in client.get("/api/settings/mcp").json()["servers"]
             }

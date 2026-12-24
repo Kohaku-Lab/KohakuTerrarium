@@ -37,35 +37,42 @@ _SAID_START, _SAID_END, _SAID_SUMMARY, _SAID_ALL = 220, 140, 1500, 4000
 def flatten_text(content: Any, limit: int = 200) -> str:
     """Flatten message content to bounded text.
 
-    Multimodal and unknown parts become bracketed markers (``[image]``,
-    ``[file]``) so the text never embeds binary or base64 payloads. Beside
-    text of its own a file has no marker.
+    What was given beside words has no mark in it. Without words, a picture and a file
+    are their names, or a mark (``[image]``, ``[file]``), so that the text never holds
+    binary or base64 payloads.
     """
     if content is None:
         return ""
     if isinstance(content, str):
         return content[:limit]
-    if isinstance(content, list):
-        bits: list[str] = []
-        for part in content:
-            if isinstance(part, str):
-                bits.append(part)
-            elif isinstance(part, dict):
-                kind = part.get("type") or ""
-                if kind == "text":
-                    bits.append(str(part.get("text") or ""))
-                elif kind in ("image_url", "image"):
-                    bits.append("[image]")
-                elif kind == "file":
-                    bits.append("[file]")
-                else:
-                    bits.append(f"[{kind or 'attachment'}]")
-        if any(b.strip() and b != "[file]" for b in bits):
-            bits = [b for b in bits if b != "[file]"]
-        return " ".join(b for b in bits if b)[:limit]
     if isinstance(content, dict):
-        return flatten_text([content], limit)
-    return str(content)[:limit]
+        content = [content]
+    if not isinstance(content, list):
+        return str(content)[:limit]
+    words = [_words_of(part) for part in content]
+    if not any(text.strip() for text in words):
+        words = [_name_of(part) for part in content]
+    return " ".join(filter(None, words))[:limit]
+
+
+def _words_of(part: Any) -> str:
+    if isinstance(part, dict):
+        return str(part.get("text") or "") if part.get("type") == "text" else ""
+    return part if isinstance(part, str) else ""
+
+
+def _name_of(part: Any) -> str:
+    """What a part without words is called."""
+    kind = part.get("type") if isinstance(part, dict) else "text"
+    if kind == "text":
+        return ""
+    if kind in ("image_url", "image"):
+        meta = part.get("meta") or {}
+        given = meta.get("source_type") == "attachment"
+        return str(given and meta.get("source_name") or "[image]")
+    if kind == "file":
+        return str((part.get("file") or {}).get("name") or "[file]")
+    return f"[{kind or 'attachment'}]"
 
 
 def said_by(message: dict) -> Said:
