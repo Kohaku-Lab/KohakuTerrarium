@@ -10,7 +10,7 @@ import gc
 import os
 import shutil
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import ExitStack, contextmanager
 from functools import partial
 from pathlib import Path
@@ -27,7 +27,10 @@ from kohakuterrarium.session.store.lifecycle.lock import (
     unique_lock_authorities as _unique_lock_authorities,
 )
 from kohakuterrarium.session.store.records.artifacts import artifacts_folder
-from kohakuterrarium.studio.persistence.artifact_use import shown_elsewhere
+from kohakuterrarium.studio.persistence.artifact_use import (
+    remove_incoming,
+    shown_elsewhere,
+)
 from kohakuterrarium.studio.persistence.delete_family import (
     detach_file_family,
     remove_detached_family,
@@ -413,13 +416,26 @@ def delete_session_files(
         kept = not artifacts or (shown_elsewhere(targets) if shared is None else shared)
         aside = [file for path in targets for file in damaged_files(path)]
         deleted = remove_files(targets, aside)
-        for path in () if kept else targets:
-            _remove_artifacts(path)
+        for path in targets:
+            if kept:
+                remove_incoming(artifacts_folder(path))
+            else:
+                _remove_artifacts(path)
 
     _purge_index_entries(targets, session_dir)
     for path in targets:
         _live.forget(path)
     return deleted
+
+
+def delete_when(path: Path, unneeded: Callable[[], bool]) -> bool:
+    """Delete one session file if ``unneeded`` says so while nobody else can write it."""
+    with held_for_deletion([path]):
+        if not unneeded():
+            return False
+        remove_files([path])
+    _purge_index_entries([path], path.parent)
+    return True
 
 
 def _remove_artifacts(path: Path) -> None:

@@ -81,6 +81,10 @@ compact manager 就会启动一个背景 task。`at_most` 是一个 token 数，
 提示词、固定内容和最新的用户消息本身就超过窗口，请求会原样发出，由
 provider 的溢出恢复处理。`enabled: false` 也会关闭这项检查。
 
+每次派出的压缩都有一个结束事件，还没开始就取消的也有。`compact_complete` 表示内存里已经
+换上摘要；存档在它之后，可能还没写完。取消、重试与轮次编号见
+[取消与结束事件](../impl-notes/non-blocking-compaction.md)。
+
 ### 生物的记忆
 
 摘要会漏掉细节，所以必须一字不差的东西由生物自己写下来：`memory` 工具保存有名字的短笔记，每次压缩之后笔记原文跟在摘要后面。大约 2,000 token 以内的笔记整份回来，新的在前；太长的一条只回开头，其余列出名字与第一行，用 `read` 取得全文。每条会标明是几个回合前写的、几个回合前改的，也会告诉生物：摘要或消息里有更晚的改变时，以更晚的为准。快要压缩时，会把笔记给生物看一次，请它补上缺的、改掉过时的。
@@ -112,12 +116,14 @@ provider 的溢出恢复处理。`enabled: false` 也会关闭这项检查。
 - `session/search/index.py`：FTS5 查询与向量搜寻。
 - `session/search/embedding.py`：model2vec / sentence-transformer / API
   provider 的 embeddings。
+- `core/memory/`：记忆的笔记、它们怎么回来，以及有改动时怎么告诉模型；`core/slips/` 与
+  `core/conversation/slips.py` 放置只有模型读得到的文字。
 - `core/compact/manager.py`：使用 atomic-splice 技巧的 `CompactManager`。
   见 [impl-notes/non-blocking-compaction](../impl-notes/non-blocking-compaction.md)。
 
 Embedding provider（`kt embedding`）：
 
-- **model2vec**（预设，不需要 torch；预设组合包含 `@tiny`、
+- **model2vec**（默认，不需要 torch；预设包含 `@tiny`、
   `@best`、`@multilingual-best` 等）
 - **sentence-transformer**（需要 torch）
 - **api**（外部 embedding 端点，例如 jina-v5-nano）

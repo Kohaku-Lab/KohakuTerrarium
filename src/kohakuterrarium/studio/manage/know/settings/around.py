@@ -9,6 +9,7 @@ from kohakuterrarium.packages.walk import list_packages
 from kohakuterrarium.studio.chat.record import ChatRecord
 from kohakuterrarium.studio.gems.record.folder import GemFolder
 from kohakuterrarium.studio.gems.saved import gems_folder, saved_gems
+from kohakuterrarium.studio.manage.catalog import saved_sessions
 from kohakuterrarium.studio.manage.know.settings.entry import (
     ACCESS,
     NOTHING,
@@ -20,8 +21,6 @@ from kohakuterrarium.studio.manage.know.settings.entry import (
 )
 from kohakuterrarium.studio.manage.know.settings.write import brought, creatures
 from kohakuterrarium.studio.manage.know.usage import in_short
-from kohakuterrarium.studio.persistence.session_index import get_session_index_default
-from kohakuterrarium.studio.persistence.session_index.refresh import reconcile_guarded
 from kohakuterrarium.studio.symbionts.record import SymbiontFolder
 from kohakuterrarium.studio.symbionts.saved import saved_symbionts, symbionts_folder
 
@@ -68,8 +67,11 @@ def _sources(here: Here) -> str:
 
 
 def _gems_there(here: Here) -> list[tuple[str, Path]]:
-    folders = saved_gems(gems_folder(here.reach.session_dir))
-    found = [(GemFolder(path).load(), path) for path in folders]
+    found = [
+        (GemFolder(path).load(), path)
+        for folder in here.reach.session_dirs
+        for path in saved_gems(gems_folder(folder))
+    ]
     return [(gem.name, path) for gem, path in found if gem is not None]
 
 
@@ -100,16 +102,17 @@ def _chat_apps(here: Here) -> str:
 
 
 def _outside_agents(here: Here) -> str:
-    folders = saved_symbionts(symbionts_folder(here.reach.session_dir))
-    found = [SymbiontFolder(path).load() for path in folders]
+    found = [
+        SymbiontFolder(path).load()
+        for folder in here.reach.session_dirs
+        for path in saved_symbionts(symbionts_folder(folder))
+    ]
     return counted([one.name for one in found if one is not None]) or "none"
 
 
 def _sessions(here: Here) -> str:
-    folder = here.reach.session_dir
-    index = get_session_index_default(folder)
-    reconcile_guarded(folder, index, full_rescan=False)
-    return f"{index.list(limit=1).total} there, in {folder}"
+    folders = " and ".join(map(str, here.reach.session_dirs))
+    return f"{saved_sessions(here.reach).list(limit=1).total} there, in {folders}"
 
 
 async def _spent(here: Here) -> str:
@@ -172,7 +175,7 @@ ENTRIES = (
     Entry(
         "chat-apps",
         "gems",
-        "Talking to a Gem from a chat app such as Discord.",
+        "Talking to Gems from a chat app such as Discord.",
         _chat_apps,
         "gems",
         more=_links,

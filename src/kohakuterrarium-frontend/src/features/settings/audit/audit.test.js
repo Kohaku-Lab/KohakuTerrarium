@@ -67,6 +67,27 @@ describe("what counts as newly opened", () => {
     expect(audit.fresh).toEqual([])
   })
 
+  it("is each package the user installed, and none that KohakuTerrarium brought itself", async () => {
+    const packages = (...items) => ({ ...lasting("packages.full_access"), items })
+    const brought = { label: "kt-biome", brought: true }
+    const audit = await looked()
+    answer(packages(brought))
+    await audit.load()
+    expect(audit.fresh).toEqual([])
+    answer(packages(brought, { label: "a" }))
+    await audit.load()
+    expect(audit.fresh).toHaveLength(1)
+    audit.markSeen()
+    answer(packages(brought, { label: "a" }, { label: "b" }))
+    await audit.load()
+    expect(audit.fresh).toHaveLength(1)
+    await audit.accept("packages.full_access")
+    expect(audit.fresh).toEqual([])
+    answer(packages({ label: "kt-biome" }, { label: "a" }, { label: "b" }))
+    await audit.load()
+    expect(audit.fresh).toHaveLength(1)
+  })
+
   it("is something closed and opened again, but not a machine that was away", async () => {
     const audit = await looked(lasting("a"), lasting("a", "gpu"))
     answer()

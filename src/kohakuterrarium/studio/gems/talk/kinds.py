@@ -102,7 +102,7 @@ WORDS = {
         "Du hast etwas auf seine Liste gesetzt",
     ),
     "You woke it": (
-        "你叫醒牠",
+        "你叫醒它",
         "你叫醒了它",
         "あなたが起こした",
         "당신이 깨움",
@@ -137,7 +137,7 @@ WORDS = {
         "Jemand hat in einem Chat geschrieben",
     ),
     "A creature wrote to it": (
-        "有生物寫訊息給牠",
+        "有生物寫訊息給它",
         "有生物写消息给它",
         "クリーチャーからメッセージ",
         "크리처가 메시지를 보냄",
@@ -179,7 +179,7 @@ WORDS = {
         "KT wurde mittendrin beendet oder neu gestartet",
     ),
     "its model could not be reached": (
-        "連不上牠的模型",
+        "連不上它的模型",
         "连不上它的模型",
         "モデルにつながりませんでした",
         "모델에 연결할 수 없었습니다",
@@ -214,7 +214,7 @@ WORDS = {
         "sein Zug wurde von außen gestoppt",
     ),
     "KT has no model for it yet": (
-        "KT 還沒有模型給牠用",
+        "KT 還沒有模型給它用",
         "KT 还没有模型给它用",
         "KT に使えるモデルがまだありません",
         "KT에 아직 쓸 모델이 없습니다",

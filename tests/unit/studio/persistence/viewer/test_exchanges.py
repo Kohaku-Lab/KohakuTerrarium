@@ -50,6 +50,20 @@ def test_default_is_the_last_three_exchanges_of_the_primary_agent(store):
     assert payload["agents"] == ["root", "worker"]
 
 
+def test_turns_go_on_over_what_a_compaction_took_out(store):
+    store.save_conversation(
+        "root",
+        [
+            {"role": "assistant", "content": "What was said before."},
+            {"role": "user", "content": "a", "metadata": {"turn_index": 41}},
+            {"role": "user", "content": "b"},
+        ],
+    )
+    payload = build_exchanges_payload(store, "s")
+    assert [one["turn"] for one in payload["exchanges"]] == [41, 42]
+    assert payload["turn_count"] == 42
+
+
 def test_limit_is_clamped_and_agent_selectable(store):
     assert len(build_exchanges_payload(store, "s", limit=0)["exchanges"]) == 1
     assert len(build_exchanges_payload(store, "s", limit=999)["exchanges"]) == 5

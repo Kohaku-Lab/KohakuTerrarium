@@ -26,13 +26,13 @@ def end_script(script: int, command: list[str], with_window: set[int]) -> bool:
         for child in _children(process):
             stays = child in with_window or _is_apart(child, script)
             (staying if stays else ending).append(child)
-    readers = _readers(ending[1:], staying)
+    readers = readers_of(ending[1:], staying)
     for process in reversed(ending):
         _tell(process, signal.SIGCONT if process in readers else signal.SIGKILL)
     return True
 
 
-def _readers(processes: list[int], staying: list[int]) -> set[int]:
+def readers_of(processes: list[int], staying: list[int]) -> set[int]:
     """Those of ``processes`` that read what ``staying`` say, also through others."""
     found: set[int] = set()
     said = {_pipe(process, end) for process in staying for end in (OUTPUT, ERRORS)}

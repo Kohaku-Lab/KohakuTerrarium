@@ -1,4 +1,4 @@
-import { defineExtension, useMessageBlock } from "@kohakuterrarium/ui-sdk"
+import { ActionButton, defineExtension, useMessageBlock } from "@kohakuterrarium/ui-sdk"
 
 function parsePoll(text) {
   try {
@@ -12,6 +12,7 @@ function parsePoll(text) {
 }
 
 const Poll = {
+  components: { ActionButton },
   setup() {
     const block = useMessageBlock()
     return {
@@ -24,7 +25,7 @@ const Poll = {
     <div v-if="poll()" style="display:flex;flex-direction:column;gap:6px">
       <strong>{{ poll().question }}</strong>
       <div style="display:flex;flex-wrap:wrap;gap:6px">
-        <button v-for="option in poll().options" :key="option" @click="pick(option)">{{ option }}</button>
+        <ActionButton v-for="option in poll().options" :key="option" @click="pick(option)">{{ option }}</ActionButton>
       </div>
     </div>
     <pre v-else style="white-space:pre-wrap">{{ block.source.value }}</pre>

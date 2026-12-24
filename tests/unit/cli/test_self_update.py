@@ -37,14 +37,14 @@ class TestRefusesOutsideLauncher:
         rc = _u.self_update_cli(_args())
         out = capsys.readouterr().out
         assert rc == 2
-        assert "not running inside a launcher install" in out
+        assert "pip install -U kohakuterrarium" in out
 
     def test_check_only_outside_launcher_returns_2(self, monkeypatch, capsys):
         monkeypatch.setattr(_u, "is_launcher_install", lambda: False)
         rc = _u.self_update_cli(_args(check_only=True))
         out = capsys.readouterr().out
         assert rc == 2
-        assert "current=" in out
+        assert "pip install -U kohakuterrarium" in out
 
 
 class TestLauncherInstall:

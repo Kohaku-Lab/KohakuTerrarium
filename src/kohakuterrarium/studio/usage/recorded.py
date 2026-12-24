@@ -13,7 +13,7 @@ from kohakuterrarium.session.store.events.carried import without_carried
 from kohakuterrarium.studio.persistence.viewer.costs import with_models
 from kohakuterrarium.studio.persistence.viewer.rollups import (
     list_agent_namespaces,
-    priced_events,
+    Usage,
 )
 
 _CHILD = frozenset({"subagent_token_usage", "subagent_result"})
@@ -106,7 +106,7 @@ def recorded(store: SessionStore) -> list[Used]:
     rows = []
     for name, _kind in list_agent_namespaces(store):
         creature = name.partition(":attached:")[0]
-        events = counting(with_models(priced_events(store.get_events(name))))
+        events = counting(with_models(Usage.of(store, name).events))
         rows += [_used(event, creature) for event in events]
     return rows
 

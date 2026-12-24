@@ -190,11 +190,21 @@ _FORK_FRESH_STATE: dict[str, Callable[[], Any]] = {
 }
 
 
+class _ConfiguredModel:
+    """``provider.model``: the model of its configuration until it sets its own."""
+
+    def __get__(self, provider: Any, owner: type | None = None) -> Any:
+        return self if provider is None else provider.config.model
+
+
 class BaseLLMProvider:
     """Provide shared chat, normalization, and overflow-recovery behavior."""
 
     # An empty name deliberately prevents provider-native tool compatibility.
     provider_name: str = ""
+
+    # The model id the provider sends.
+    model: Any = _ConfiguredModel()
 
     # The ``provider/name[@variations]`` it was built from; empty without one.
     _llm_identifier: str = ""

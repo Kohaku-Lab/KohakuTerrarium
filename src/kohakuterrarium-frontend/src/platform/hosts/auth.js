@@ -61,6 +61,8 @@ export const useAuthStore = defineStore("auth", {
     capabilitiesByHost: {},
     /** What the last ``check()`` found per host: a status of ``platform/hosts/probe``. */
     statusByHost: {},
+    /** What a host without an administrator says per host: ``"make"`` one here, or ``"ask"``. */
+    firstAdminByHost: {},
     /** Host → true once this page could use it. */
     openedByHost: {},
     /** Pending host-token prompt: { promise, resolve, reject, hostKey } while
@@ -110,6 +112,11 @@ export const useAuthStore = defineStore("auth", {
     /** ``open`` | ``invite_only`` | ``admin_only``. */
     registrationMode() {
       return this.capabilities.multi_user?.registration || "admin_only"
+    },
+
+    /** ``"make"`` or ``"ask"`` while accounts are on and nobody manages them, else ``""``. */
+    firstAdmin() {
+      return this.firstAdminByHost[this._activeKey] || ""
     },
 
     /** True when L3 is configured on the active host. */
@@ -182,6 +189,7 @@ export const useAuthStore = defineStore("auth", {
         ...this.capabilitiesByHost,
         [key]: answer.capabilities || this.capabilitiesByHost[key] || _defaultCapabilities(),
       }
+      this.firstAdminByHost = { ...this.firstAdminByHost, [key]: answer.firstAdmin || "" }
       if (answer.user !== undefined) this._keepUser(hosts.activeHost, answer.user)
       this._setStatus(key, answer.status)
       this.ready = true
@@ -289,19 +297,27 @@ export const useAuthStore = defineStore("auth", {
 
     /** L4 registration.  Same shape as ``login`` plus optional
      *  ``invitationToken`` for invite-only hosts. */
-    async register({ username, password, invitationToken = "", host = null }) {
+    register({ username, password, invitationToken = "", host = null }) {
+      const account = { username, password, invitation_token: invitationToken }
+      return this._makeAccount("register", host, account)
+    },
+
+    /** Make the first administrator of a server that says ``firstAdmin: "make"``. */
+    makeFirstAdmin({ username, password, host = null }) {
+      return this._makeAccount("first-admin", host, { username, password })
+    },
+
+    async _makeAccount(route, host, account) {
       const hosts = useHostsStore()
       const target = _addressed(host || hosts.loginHost)
       const remote = target.id !== null
       const clientKind = remote ? "api" : "browser"
-      const url = `${target.url}/api/auth/register`
-      const headers = _hostTokenHeader(target)
-      const body = {
-        username,
-        password,
-        client_kind: clientKind,
-        invitation_token: invitationToken,
+      const url = `${target.url}/api/auth/${route}`
+      const headers = {
+        ...hostHeaders({ adminToken: target.adminToken }),
+        ..._hostTokenHeader(target),
       }
+      const body = { ...account, client_kind: clientKind }
       const config = { headers, timeout: 30000 }
       if (!remote) config.withCredentials = true
       const { data } = await axios.post(url, body, config)
@@ -327,6 +343,7 @@ export const useAuthStore = defineStore("auth", {
 
     /** The gate opens and whoever waits for the login goes on. */
     _loggedIn() {
+      this.firstAdminByHost = { ...this.firstAdminByHost, [this._activeKey]: "" }
       this._setStatus(this._activeKey, "ok")
       this.resolveLoginPrompt()
     },

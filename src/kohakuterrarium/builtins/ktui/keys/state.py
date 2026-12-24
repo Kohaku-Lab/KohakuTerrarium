@@ -26,6 +26,8 @@ class KeyState:
     editing: bool = False
     # the creature whose conversation is shown works; empty: none does (or a channel is shown)
     working: str = ""
+    # the ``!`` command there that runs last, after what the creature does
+    command: str = ""
     # conversations to switch between, approvals waiting, queued messages, active-row entries
     chats: int = 1
     waiting: int = 0
@@ -33,6 +35,11 @@ class KeyState:
     active: int = 0
     # what the keys of the shown page do where it is (its ``can``)
     can: frozenset[str] = frozenset()
+
+    @property
+    def stops(self) -> str:
+        """What esc twice and ctrl+c stop."""
+        return self.command or self.working
 
     @property
     def typing(self) -> bool:

@@ -1,0 +1,47 @@
+# Looks
+
+A look is the small dragon girl that stands for a creature or a Gems and acts out what it is doing.
+`src/kohakuterrarium/looks/` says which there are and gives them out; this folder draws them.
+
+| Folder      | What is in it                                                                                                             |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `store/`    | the set (`catalog.js`, fetched after the first screen), the switch and the sizes (`shown.js`)                             |
+| `play/`     | what a figure acts (`situation.js`), when it plays which loop (`tempo.js`), how many of a crowd move at once (`stage.js`) |
+| `figure/`   | the figure itself, the face for small places, the one clock all of them move by                                           |
+| `chat/`     | the figure leaning on the composer                                                                                        |
+| `graph/`    | the figure on or in a card of the graph                                                                                   |
+| `helpers/`  | an axolotl for each sub-agent, a fish for each command in the background                                                  |
+| `pictures/` | what `scripts/looks/build.py` makes of the drawings; never edited by hand                                                 |
+
+## Pictures
+
+`pictures/girls/<id>/` holds, all with a transparent ground:
+
+- `still.webp`: the figure leaning on the lower edge, 480 × 480
+- `face.webp`: the face, 96 × 96, shown round on the colour of the look
+- `work`, `busy`, `wait`, `idle`, `sleep` `.webp`: the frames of a loop in rows of four. Only `work`
+  or `busy` has to be there; for what is missing the still picture stands.
+
+`pictures/girls/loops.json` says of each loop how long every frame stays (`ms`), and in sizes of the
+still picture how large a frame is drawn (`width`, `height`) and how far up the drawing reaches (`tall`).
+
+The page fetches a picture when it is drawn. The size of all of them is part of the wheel, of the
+desktop app and of the VS Code extension.
+
+## What moves when
+
+- At work: the quiet loop `work`; the strong one `busy` at the beginning and again every 20 to 40 seconds.
+- Waiting for the user: `wait` at once, again after 20 seconds, then each time twice as late.
+- Idle: the still picture; `idle` once every 15 to 40 seconds.
+- Three minutes without anything, stopped or away: `sleep`.
+- Out of view, in a hidden tab or with reduced motion asked for: the still picture, and nothing runs.
+- In the graph three move at once; one that waits for the user goes first.
+
+## Where they stand
+
+- In the chat the figure leans on the composer and the conversation ends above it. It goes below the
+  edge while the reader is further up or the composer is tall. The pointer goes through it.
+- In the graph it is there while its creature works or waits, or while the pointer is on the card. It
+  stands on the card where all of it has room, else in the card with its feet on the lower edge.
+  Nothing marked `data-words` is covered; what is marked `data-soft` fades while it stands there. It
+  never touches the card of another, a port or the end of a line, and is never smaller than 64 px.

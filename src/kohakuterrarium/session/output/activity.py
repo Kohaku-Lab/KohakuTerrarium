@@ -8,6 +8,7 @@ all persistence goes through the host class's write-behind queue.
 import json
 from typing import Any
 
+from kohakuterrarium.core.channel import quoted
 from kohakuterrarium.core.jobs.label import canonical_tool_name, make_job_label
 from kohakuterrarium.core.memory.compaction import NOTES_CHARS
 from kohakuterrarium.core.memory.model import CHANGED_EVENT
@@ -103,6 +104,7 @@ class SessionActivityMixin:
                 "channel": metadata.get("channel", ""),
                 "sender": metadata.get("sender", ""),
                 "content": metadata.get("content", ""),
+                **quoted(metadata),
             },
         )
 

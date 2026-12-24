@@ -140,18 +140,18 @@ Terrarium config:
 ```yaml
 terrarium:
   name: my-team
-  root:                         # optional; user-facing agent outside the team
-    base_config: "@pkg/creatures/general"
+  root:                         # optional; the member you talk to, privileged
+    base_config: "@kt-biome/creatures/general"
     system_prompt_file: prompts/root.md   # team-specific delegation prompt
   creatures:
     - name: swe
-      base_config: "@pkg/creatures/swe"
+      base_config: "@kt-biome/creatures/swe"
       output_wiring: [reviewer]           # deterministic edge → reviewer
       channels:
         listen:    [tasks, feedback]
         can_send:  [status]
     - name: reviewer
-      base_config: "@pkg/creatures/swe"   # reviewer role via prompt, not a dedicated creature
+      base_config: "@kt-biome/creatures/swe"   # reviewer role via prompt, not a dedicated creature
       system_prompt_file: prompts/reviewer.md
       channels:
         listen:    [status]
@@ -246,8 +246,7 @@ trigger uses.
 Use wiring for the **deterministic pipeline edge** ("always next goes
 to runner"). Keep channels for the conditional / broadcast / observation
 cases wiring can't express. The two compose cleanly in a single
-terrarium; the kt-biome `auto_research` and `deep_research` terrariums
-do exactly that.
+terrarium; kt-biome's `deep_research` and `swe_team` do exactly that.
 
 See [the terrariums guide](../../guides/terrariums.md#output-wiring)
 for the config shape and mixed patterns.

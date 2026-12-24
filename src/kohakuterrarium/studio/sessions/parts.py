@@ -21,6 +21,7 @@ from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.staged import staged_path
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY
 from kohakuterrarium.session.run_state import read_lifecycle
+from kohakuterrarium.session.run_sync.leave_out import whole_copy
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.fork import new_child_id
 from kohakuterrarium.session.store.identity import new_conversation_id
@@ -139,7 +140,12 @@ class PartKeeper:
         """Copy a part and its artifacts to ``node``; return where, below its config."""
         host = self._service._host
         rel = staged_path(uuid4().hex, path.name)
-        await stream_write_path(host, node, "config://", rel, path)
+        copy = await asyncio.to_thread(whole_copy, path)
+        try:
+            await stream_write_path(host, node, "config://", rel, copy or path)
+        finally:
+            if copy is not None:
+                await asyncio.to_thread(discard, copy)
         folder = artifacts_folder(path)
         into = PurePosixPath(rel).parent / folder.name
         for name in await asyncio.to_thread(folder_files, folder, None):
@@ -173,6 +179,8 @@ def _add_to(file: Path, path: Path) -> None:
     store = SessionStore(file, writer_lock=True)
     try:
         bring_into_file(store, path)
+        # The part is deleted next, so it has to be in the file.
+        store.flush()
         store.checkpoint()
         push_index_update(store, get_session_index_default(file.parent))
     finally:
@@ -206,6 +214,7 @@ def _keep_apart(path: Path, folder: Path, part: dict, meta: dict) -> None:
         )
         for key in (PART_KEY, COMPLETE_KEY):
             store.meta.pop(key, None)
+        store.flush()
     finally:
         store.close(update_status=False)
     target = folder / f"{copy_id}.kohakutr"

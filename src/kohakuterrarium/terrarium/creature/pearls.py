@@ -180,7 +180,8 @@ async def delete_pearl(
         found = await store.run(
             deletion_in, store, record_key(creature), pearl_id, version_id
         )
-        await _record_deletion(agent, found.record)
+        if not found.recorded:
+            await _record_deletion(agent, found.record)
         await store.run(delete_files, store, found.files)
     return await creature_pearls(creature, store)
 

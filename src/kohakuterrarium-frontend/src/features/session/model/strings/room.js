@@ -95,7 +95,7 @@ export default {
     "room.undo": "復原",
     "room.memberFailed": "無法變更 {name}",
     "room.members": "成員：{n}",
-    "room.nobody": "這裡還沒有生物。點一個，牠就加入。",
+    "room.nobody": "這裡還沒有生物。點一個，它就加入。",
     "room.ready": "{names} 在這裡了。寫第一句話吧。",
   },
   "zh-CN": {

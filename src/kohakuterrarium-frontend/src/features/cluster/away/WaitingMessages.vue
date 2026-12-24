@@ -14,6 +14,7 @@
 <script setup>
 import { ref, watch } from "vue"
 
+import { sayNotTakenBack } from "@/features/cluster/away/notTakenBack"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { terrariumAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -42,6 +43,7 @@ async function takeBack(one) {
     await terrariumAPI.withdrawInput(props.sessionId, one.creature_id, one.event_id)
   } catch (err) {
     console.warn("Message not taken back:", err)
+    sayNotTakenBack(t)
   } finally {
     leaving.value = ""
   }

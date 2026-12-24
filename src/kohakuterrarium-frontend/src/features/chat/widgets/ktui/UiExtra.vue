@@ -40,7 +40,7 @@
   <div v-else-if="type === 'copy'" class="ktui-copy" data-test="ktui-copy">
     <span v-if="node.label" class="ktui-label">{{ text(node.label) }}</span>
     <code class="ktui-copy-value">{{ copyValue }}</code>
-    <el-button size="small" data-test="ktui-copy-button" @click="copy"><span :class="copied ? 'i-carbon-checkmark' : 'i-carbon-copy'" class="mr-1" />{{ copied ? t("chat.inlineUi.copied") : t("chat.inlineUi.copy") }}</el-button>
+    <el-button size="small" data-test="ktui-copy-button" @click="copy(copyValue)"><span :class="copied ? 'i-carbon-checkmark' : 'i-carbon-copy'" class="mr-1" />{{ copied ? t("chat.inlineUi.copied") : t("chat.inlineUi.copy") }}</el-button>
   </div>
   <UiTimer v-else-if="type === 'timer'" :mode="node.mode || 'countdown'" :seconds="num(node.seconds, 0)" :label="node.label ? text(node.label) : ''" :autostart="flagValue(node.autostart)" />
   <div v-else-if="type === 'quiz'" class="ktui-quiz" data-test="ktui-quiz">
@@ -85,7 +85,7 @@ import katex from "katex/dist/katex.js"
 import { translate, useI18n } from "@/platform/i18n/i18n"
 
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
-import { copyText } from "@/platform/clipboard/clipboard.js"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { findWidgetRenderer } from "@/ext/kinds/widgets.js"
 import { BUILTIN_KEY } from "@/features/chat/widgets/builtin.js"
 import { useKtUi } from "./context.js"
@@ -127,7 +127,6 @@ const ICON_CLASSES = {
   money: "i-carbon-currency-dollar",
 }
 const OUTWARD = /^https?:\/\/[^\s<>"']+$/i
-const COPIED_MS = 1500
 
 const props = defineProps({
   node: { type: Object, required: true },
@@ -140,7 +139,7 @@ const t = getActivePinia() ? useI18n().t : (key, args) => translate("en", key, a
 const ctx = useKtUi()
 const zoomed = ref(null)
 const groupName = `ktui-quiz-${++instances}`
-const copied = ref(false)
+const { copied, copy } = useCopy()
 
 const type = computed(() => props.node.type)
 const ui = computed(() => ctx.uiState?.(props.path) || {})
@@ -235,15 +234,5 @@ async function openLink() {
   } catch {
     /* dismissed */
   }
-}
-
-async function copy() {
-  try {
-    await copyText(copyValue.value)
-  } catch {
-    return
-  }
-  copied.value = true
-  setTimeout(() => (copied.value = false), COPIED_MS)
 }
 </script>

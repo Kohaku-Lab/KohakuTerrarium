@@ -4,12 +4,9 @@
 name: planner
 version: "1.0"
 
+# It runs on your default model; `--llm NAME` picks another one.
 controller:
-  model: gpt-6-sol
   temperature: 0.5
-  max_tokens: 65536
-  auth_mode: codex-oauth
-  tool_format: native
 
 system_prompt_file: prompts/system.md
 
@@ -22,7 +19,3 @@ output:
 tools:
   - name: send_message
     type: builtin
-
-
-compact:
-  max_tokens: 272000

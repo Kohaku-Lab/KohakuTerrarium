@@ -96,6 +96,10 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
     disable.add_argument("username")
     enable = users_sub.add_parser("enable", help="Re-enable a disabled user")
     enable.add_argument("username")
+    reset = users_sub.add_parser(
+        "reset-password", help="Set a new password and sign the user out everywhere"
+    )
+    reset.add_argument("username")
     delete = users_sub.add_parser(
         "delete", help="Delete a user (cascades sessions + API tokens)"
     )
@@ -130,12 +134,12 @@ def add_admin_subparser(subparsers: argparse._SubParsersAction) -> None:
 
     migrate = admin_sub.add_parser(
         "migrate",
-        help="Move shared-state UI prefs / sessions into a user namespace",
+        help="Move shared-state UI prefs, projects and sessions into a user namespace",
     )
     migrate.add_argument(
         "--from-shared-state",
         action="store_true",
-        help="Migrate the shared <config_dir>/ui_prefs.json + sessions/ dir",
+        help="Migrate the shared <config_dir>/ui_prefs.json, projects.json and sessions/ dir",
     )
     migrate.add_argument(
         "--to-user",

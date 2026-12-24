@@ -41,7 +41,7 @@ _GEM_TAKES = {
     "model": "the model it uses, as provider/name; empty: the default model",
     "looks_after": "the full paths of the folders it looks after, all of them",
     "creature": "the creature it is made of",
-    "color": "the color it is drawn in",
+    "look": "the id of its picture",
     "settings": "an object of its settings: rhythm (day, patrol, steady), slots (times "
     "such as 09:00), quiet_from, quiet_to and more; settings/gems/NAME of kt_look "
     "shows all",
@@ -208,7 +208,7 @@ CREATURES = Writer(
 def _gem(here: Any, name: str) -> tuple[Any, Gem]:
     host = letters.house(here.service.engine, "gems")
     if host is None:
-        raise NotFoundError("No Gem is set up")
+        raise NotFoundError("No Gems is set up")
     return host, host.get(name).gem
 
 
@@ -217,7 +217,7 @@ def gem_lines(here: Any, name: str) -> list[str]:
     _, gem = _gem(here, name)
     about = [key for key in _GEM_TAKES if key not in ("gem", "settings")]
     return [
-        f"The Gem {gem.name}",
+        f"{gem.name} (Gems)",
         *(f"- {key}: {said(getattr(gem, key))}" for key in about),
         *(f"- settings.{key}: {said(v)}" for key, v in gem.settings.to_dict().items()),
     ]

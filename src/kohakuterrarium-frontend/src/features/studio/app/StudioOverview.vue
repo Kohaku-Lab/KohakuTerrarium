@@ -112,7 +112,7 @@ import { setAppMode } from "@/features/shell/rail/useAppMode"
 import { CREATURE_ICON, MODULE_KINDS, TERRARIUM_ICON, kindMeta, workspaceLabel, workspaceModules } from "@/features/studio/app/studioKinds"
 import { goStudio } from "@/features/studio/app/useStudioRoute"
 import { useStudioWorkspaceStore } from "@/features/studio/store/workspace"
-import { copyText } from "@/platform/clipboard/clipboard"
+import { useCopy } from "@/platform/clipboard/useCopy"
 import { starterAPI } from "@/features/studio/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -132,13 +132,10 @@ const modules = computed(() => workspaceModules(ws.summary))
 const terrariums = computed(() => ws.summary?.terrariums || [])
 const runRecipe = ref("")
 
+const { copy: copyRef } = useCopy()
+
 async function copy(text) {
-  try {
-    await copyText(text)
-    ElMessage.success(t("studioApp.overview.copied", { ref: text }))
-  } catch {
-    /* the clipboard is unavailable */
-  }
+  if (await copyRef(text)) ElMessage.success(t("studioApp.overview.copied", { ref: text }))
 }
 
 onMounted(async () => {

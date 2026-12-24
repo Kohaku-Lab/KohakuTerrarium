@@ -41,7 +41,7 @@ def test_a_page_groups_every_route_with_what_it_takes():
     assert "| `WS /ws/gems` | Watch them. |  |" in page
     assert "/api/hidden" not in page
     headings = [line for line in page.split("\n") if line.startswith("## ")]
-    assert headings == ["## Gem", "## WebSocket", "## `/api/new`"]
+    assert headings == ["## Gems", "## WebSocket", "## `/api/new`"]
 
 
 def test_a_route_without_a_docstring_has_an_empty_cell():

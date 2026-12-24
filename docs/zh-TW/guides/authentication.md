@@ -23,6 +23,7 @@ loopback 上執行，作業系統使用者即為信任邊界。其他情境（�
 | 設定或更換管理員權杖 | **管理** → **安全性** | `kt admin set-admin-token` |
 | 啟用帳號 | | `config.toml` 的 `multi_user` |
 | 新增帳號、選擇它能做什麼 | **管理** → **使用者** | `kt admin users add`、`trust`、`limit` |
+| 替忘記密碼的人設新密碼 | | `kt admin users reset-password` |
 | 讓別人自己建立帳號 | **管理** → **邀請** | `kt admin invitations create` |
 | 讓應用程式連到另一台伺服器 | 側邊欄的伺服器名稱 → **新增伺服器** | |
 
@@ -357,7 +358,7 @@ kt admin set-admin-token
 #    multi_user = "required"
 #    registration = "invite_only"
 
-# 3. 建立第一個管理員使用者（互動式密碼提示）。
+# 3. 建立第一個管理員（會詢問密碼；網頁上也可以做）。
 kt admin users add operator --role admin
 
 # 4. 為家庭成員產生邀請。
@@ -370,18 +371,33 @@ kt serve start --host 0.0.0.0
 把連結 ``<KT 的位址>/#invite=<權杖>`` 傳給每位家庭成員，打開後就能取名字、設密碼。
 在管理頁面建立的邀請會直接顯示成這條連結。
 
-## 把現有單一使用者主機遷移到多使用者
+坐在伺服器那台電腦前的人，或持有主機權杖或管理員權杖的人，可以在網頁上建立第一個管理員。
+如果你自己的代理沒有表明自己是代理（沒有 `X-Forwarded-For` 之類的標頭），每個訪客看起來都像坐在
+那台電腦前：請在把代理開放給別人之前先建立第一個管理員，或設定主機權杖並加上
+`loopback_bypass = false`。
 
-當你在原本單一使用者的主機上啟用 L4 時，現有的 ``ui_prefs.json``
-和 ``sessions/`` **不會**被自動移動。請明確宣告它們的歸屬：
+`kt admin` 使用 `~/.kohakuterrarium`。如果伺服器以 `--home-dir` 啟動，請先把 `KT_CONFIG_DIR` 設成同一個
+資料夾：
 
 ```bash
-# 把共用狀態的 UI 偏好 + .kohakutr 工作階段移到某使用者的命名空間。
-kt admin migrate --from-shared-state --to-user operator
+KT_CONFIG_DIR=/srv/kt kt admin users add operator --role admin
 ```
 
-這是刻意設計：多使用者升級中的自動遷移可能把某人的工作階段移到
-錯誤的命名空間。
+在 PowerShell 中，請先執行 `$env:KT_CONFIG_DIR = "D:\kt"`，再執行指令。
+
+## 把現有單一使用者主機遷移到多使用者
+
+要求帳號時，第一個管理員擁有原本就在的東西：工作階段、Gems、Symbiont 與機器。檔案留在原處；再把帳號關掉時，所有人又都能使用它們。
+
+要把工作階段、專案和網頁的偏好設定交給另一個帳號，就搬過去：
+
+```bash
+kt admin migrate --from-shared-state --to-user NAME --dry-run   # 只說會搬什麼
+kt admin migrate --from-shared-state --to-user NAME
+```
+
+請先停止 KT：開著的工作階段不會被搬走，指令會說是哪些。原本在執行的工作階段、Gems 與 Symbiont，
+會在 KT 再次啟動時於新位置恢復。
 
 ## 加密原語
 
@@ -396,7 +412,7 @@ API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法�
 
 ## 威脅模型
 
-**設定 → 檢查** 列出主機現在開放的事，例如別人不用登入就連得到的伺服器、開放的註冊，每一項都有一個按鈕。`kt doctor` 會印出同一份清單。
+**設定 → 檢查** 列出主機現在開放的事，例如別人不用登入就連得到的伺服器、開放的註冊，每一項都有一個按鈕。`kt doctor` 會印出同一份清單；伺服器要求帳號時，只印出這台機器本身開放的事。
 
 | 威脅 | 防禦層 |
 |---|---|
@@ -416,7 +432,7 @@ API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法�
 
 ## TLS
 
-框架在 1.5.0 中**不**自己終止 TLS。營運者在前面放置反向代理
+框架**不**自己終止 TLS。營運者在前面放置反向代理
 （Caddy / nginx / Traefik）來處理 HTTPS。請參閱
 [反向代理部署](deployment-reverse-proxy.md)。
 
@@ -428,5 +444,3 @@ API 權杖和邀請由 CSPRNG 產生並以雜湊形式儲存，DB 洩漏無法�
   指令傳遞 ``[auth]`` 設定
 - [反向代理部署](deployment-reverse-proxy.md)：TLS 終止 +
   CORS 白名單用於託管的靜態前端
-
-要把本機已登入的 Antigravity CLI（``agy``）當作外部生物使用，請安裝官方的 [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) 套件。

@@ -60,6 +60,8 @@ class Job:
     waiting_for: str = ""
     # that job's id
     holder: str = ""
+    # the ``UserCommand`` it is, when the user runs it and not the creature
+    by_user: Any = None
 
     @property
     def where(self) -> str:

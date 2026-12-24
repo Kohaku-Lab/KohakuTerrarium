@@ -24,6 +24,7 @@ single-user open-host behaviour.
 | Set or replace the admin token | **Admin** → **Security** | `kt admin set-admin-token` |
 | Switch accounts on | | `multi_user` in `config.toml` |
 | Add an account, choose what it may do | **Admin** → **Users** | `kt admin users add`, `trust`, `limit` |
+| Set a new password for somebody who forgot theirs | | `kt admin users reset-password` |
 | Let people make their own account | **Admin** → **Invitations** | `kt admin invitations create` |
 | Connect the app to another server | The server name in the sidebar → **Add a server** | |
 
@@ -401,7 +402,7 @@ kt admin set-admin-token
 #    multi_user = "required"
 #    registration = "invite_only"
 
-# 3. Create the first admin user (interactive password prompt).
+# 3. Create the first administrator (it asks for a password; the page can do it too).
 kt admin users add operator --role admin
 
 # 4. Generate invitations for family members.
@@ -415,19 +416,35 @@ Send each family member a link, ``<address of KT>/#invite=<token>``: it opens
 the page where they choose a name and a password. An invitation created in the
 admin page is shown as that link.
 
-## Migrating an existing single-user host to multi-user
+The page lets somebody at the computer of the server, or with the host or admin token, create the
+first administrator. Behind a proxy of your own that does not say it is one (no `X-Forwarded-For`
+or similar header), every visitor looks like somebody at that computer: create the first
+administrator before you open the proxy to others, or set a host token and `loopback_bypass = false`.
 
-When you enable L4 on a host that's been used in single-user mode,
-existing ``ui_prefs.json`` and ``sessions/`` are NOT auto-moved.
-Claim them explicitly:
+`kt admin` works in `~/.kohakuterrarium`. For a server started with `--home-dir`, set `KT_CONFIG_DIR`
+to the same folder first:
 
 ```bash
-# Move shared-state UI prefs + .kohakutr sessions into a user's namespace.
-kt admin migrate --from-shared-state --to-user operator
+KT_CONFIG_DIR=/srv/kt kt admin users add operator --role admin
 ```
 
-This is deliberate: automatic migration in a multi-user upgrade could
-move someone else's session into the wrong namespace.
+In PowerShell, run `$env:KT_CONFIG_DIR = "D:\kt"` before the command.
+
+## Migrating an existing single-user host to multi-user
+
+When accounts are required, the first administrator has what was there before: sessions, Gems,
+symbionts and workers. The files stay where they are, and when you switch accounts off again,
+everybody has them again.
+
+To give the sessions, projects and preferences of the page to another account, move them:
+
+```bash
+kt admin migrate --from-shared-state --to-user NAME --dry-run   # says what it would move
+kt admin migrate --from-shared-state --to-user NAME
+```
+
+Stop KT first: a session that is open is not moved, and the command says which. Sessions that were
+running, Gems and symbionts come back in the new place when KT starts again.
 
 ## Cryptography
 
@@ -445,7 +462,8 @@ so a DB leak cannot be replayed.
 
 **Settings → Check** lists what a host leaves open at the moment, such as a server
 others reach without a login or open registration, with a button for each.
-`kt doctor` prints the same list.
+`kt doctor` prints the same list, for a server that requires accounts only what the machine itself
+leaves open.
 
 | Threat | Defended by |
 |---|---|
@@ -467,7 +485,7 @@ What auth does **not** defend against:
 
 ## TLS
 
-The framework does NOT terminate TLS itself in 1.5.0.  Operators put
+The framework does NOT terminate TLS itself.  Operators put
 a reverse proxy (Caddy / nginx / Traefik) in front for HTTPS.  See
 [Reverse-proxy deployment](deployment-reverse-proxy.md).
 
@@ -479,6 +497,3 @@ a reverse proxy (Caddy / nginx / Traefik) in front for HTTPS.  See
   via ``LoadCredential=`` directives
 - [Reverse-proxy deployment](deployment-reverse-proxy.md): TLS
   termination + CORS allowlist for hosted static frontends
-
-
-To run a local signed-in Antigravity CLI (``agy``) as an external creature, install the official [``@kt-agy``](https://github.com/Kohaku-Lab/kt-agy) package.

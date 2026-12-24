@@ -73,7 +73,7 @@ def _stream(client, body, **kwargs):
 def test_without_accounts_whoever_opens_the_server_sets_it_up(host):
     view = host().get("/api/setup", params={"lang": "zh-TW"}).json()
     assert view["audience"] == "owner" and view["needed"]
-    assert view["texts"]["title"]["text"] == "接上模型"
+    assert view["texts"]["title"]["text"] == "連接模型"
 
 
 @pytest.mark.parametrize("mode", ["optional", "required"])

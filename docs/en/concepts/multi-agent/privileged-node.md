@@ -143,7 +143,6 @@ terrarium:
     - name: planner
       base_config: "@kt-biome/creatures/general"
       privileged: true
-      ...
 ```
 
 Used when you want a privileged member that isn't the user-facing

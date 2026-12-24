@@ -41,8 +41,8 @@ The first of these that is set:
 
 A choice in a session changes that one creature. The others in the session, and new sessions, keep theirs.
 
-A model is written `provider/name`, for example `codex/gpt-6-sol`. `kt model list` shows all of them;
-variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-4.7@reasoning=xhigh`.
+A model is written `provider/name`, for example `codex/gpt-6-sol`. `kt model list` shows those you
+have a key for, `kt model list --all` every one; variations such as the reasoning effort follow an `@`: `anthropic/claude-opus-4.7@reasoning=xhigh`.
 
 ## Where keys are kept
 

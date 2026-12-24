@@ -5,7 +5,6 @@ import time
 from collections.abc import Iterator
 from typing import Any
 
-from kohakuterrarium.session.store.events.carried import CARRIED
 from kohakuterrarium.session.store.events.digest import (
     CHILD_TYPES,
     CHUNK_ROWS,
@@ -14,6 +13,7 @@ from kohakuterrarium.session.store.events.digest import (
 )
 from kohakuterrarium.session.store.events.paths import share_branch_paths
 from kohakuterrarium.session.store.events.seq_index import EventSeqIndex
+from kohakuterrarium.session.store.events.tally import TurnTally, usage_among
 from kohakuterrarium.session.vault.io import READ_CHUNK, read_values
 from kohakuterrarium.utils.logging import get_logger
 
@@ -37,23 +37,8 @@ _TABLES = (
     "loose",
     "rewinds",
     "joined",
-)
-_FOLDED_FIELDS = (
-    "event_id",
-    "turn_index",
-    "branch_id",
-    "parent_branch_path",
-    "type",
-    "call_id",
-    "job_id",
-    "renderer",
-    "widget_id",
-    "canvas_preview",
-    "answered",
-    "interactive",
-    "asks",
-    "ui_event_id",
-    CARRIED,
+    "turns",
+    "usage",
 )
 
 
@@ -109,7 +94,7 @@ class EventDigestMixin:
                 return
             pending = self._digest_pending.get(agent)
             if pending is not None:
-                pending.append((seq, {k: event.get(k) for k in _FOLDED_FIELDS}))
+                pending.append((seq, event))
             elif seq == 0:
                 digest = EventDigest()
                 digest.fold(seq, event)
@@ -165,6 +150,7 @@ class EventDigestMixin:
                 return None
             if found[0].get("event_id") != anchor[1]:
                 return None
+            digest.tally.previous = found[0]
         return digest
 
     def _load_digest(self, agent: str) -> EventDigest | None:
@@ -175,9 +161,11 @@ class EventDigestMixin:
         try:
             self._flush_events_cache()
             digest = self._stored_digest(agent)
-            stored = digest is not None
+            saved = None
             if digest is None:
                 digest = EventDigest()
+            else:
+                saved = {table: digest.header()[table] for table in _TABLES}
             total = self._seq_index.count(self.events, agent) - digest.count
             started = time.monotonic()
             if total >= BUILD_LOG_EVERY:
@@ -206,11 +194,8 @@ class EventDigestMixin:
                     if seq >= digest.seq:
                         digest.fold(seq, event)
                 self._digests[agent] = digest
-                if stored:
-                    self._digest_saved[agent] = {
-                        table: digest.header()[table] for table in _TABLES
-                    }
-                    digest.dirty_pairs.clear()
+                if saved is not None:
+                    self._digest_saved[agent] = saved
             return digest
         finally:
             with self._digest_lock:
@@ -270,7 +255,10 @@ class EventDigestMixin:
                 "loose": digest.loose,
                 "rewinds": digest.rewinds,
                 "joined": digest.joined,
+                "turns": digest.tally.rows(),
+                "usage": digest.tally.usage,
             }
+            changed = {"pairs": digest.dirty_pairs, "turns": digest.tally.dirty}
             writes: list[tuple[str, Any]] = []
             for table, rows in tables.items():
                 chunks = set(
@@ -279,15 +267,15 @@ class EventDigestMixin:
                         (len(rows) + CHUNK_ROWS - 1) // CHUNK_ROWS,
                     )
                 )
-                if table == "pairs":
-                    chunks |= {order // CHUNK_ROWS for order in digest.dirty_pairs}
+                chunks |= {row // CHUNK_ROWS for row in changed.get(table, ())}
                 for index in sorted(chunks):
                     low = index * CHUNK_ROWS
                     writes.append(
                         (_chunk_key(agent, table, index), rows[low : low + CHUNK_ROWS])
                     )
             writes.append((digest_key(agent), header))
-            digest.dirty_pairs.clear()
+            for rows in changed.values():
+                rows.clear()
             self._digest_saved[agent] = {table: header[table] for table in _TABLES}
         try:
             self.state.put_many(writes)
@@ -394,14 +382,39 @@ class EventDigestMixin:
         return [found[seq] for seq in sorted(found)]
 
     def subagent_events(self, agent: str) -> list[dict]:
-        """The calls, token counts and results of ``agent``'s sub-agents, in order."""
+        """The calls, token counts and results of ``agent``'s sub-agents, each once."""
         digest = self.event_digest(agent)
         with self._digest_lock:
-            seqs = [seq for (seq,) in digest.children] if digest.complete else None
-        if seqs is None:
-            return [e for e in self.get_events(agent) if e.get("type") in CHILD_TYPES]
+            once = {seq for (seq,) in digest.tally.usage}
+            seqs = [seq for (seq,) in digest.children if seq in once]
+            complete = digest.complete
+        if not complete:
+            events, _ = self.usage_events(agent)
+            return [e for e in events if e.get("type") in CHILD_TYPES]
         found = self.get_events_at_seqs(agent, seqs)
         return [found[seq] for seq in sorted(found)]
+
+    def usage_events(self, agent: str) -> tuple[list[dict], TurnTally]:
+        """The events that say what ``agent`` used, each once, and what its turns did."""
+        self.event_digest(agent)
+        kept = self.kept_usage(agent)
+        if kept is None:
+            return usage_among(self.get_events(agent))
+        keys, tally = kept
+        rows = read_values(self.events, keys, what="event")
+        return [event for _, event in rows], tally
+
+    def kept_usage(self, agent: str) -> tuple[list[str], TurnTally] | None:
+        """Keys of the usage events and the tally, if they are kept for ``agent``."""
+        with self._digest_lock:
+            digest = self._digests.get(agent)
+            if digest is None or not digest.complete:
+                return None
+            tally = digest.tally.copy()
+        self._flush_events_cache()
+        wanted = {seq for (seq,) in tally.usage}
+        rows = self._seq_index.rows(self.events, agent)
+        return [key for seq, key in rows if seq in wanted], tally
 
     def agent_max_event_id(self, agent: str) -> int:
         """The largest event id ``agent`` has recorded, without reading its events."""

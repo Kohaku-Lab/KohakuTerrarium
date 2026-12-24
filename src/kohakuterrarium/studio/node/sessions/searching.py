@@ -10,7 +10,10 @@ from typing import Any
 from kohakuterrarium.errors import ConflictError
 from kohakuterrarium.studio.node.sessions.open_store import require_open_store
 from kohakuterrarium.studio.sessions.search.build import build_index, index_status_of
-from kohakuterrarium.studio.sessions.search.search import search_session_history
+from kohakuterrarium.studio.sessions.search.search import (
+    prepare_search,
+    search_session_history,
+)
 from kohakuterrarium.terrarium.service.node.registry import node_op
 
 # The session files whose index is being built. Two builds of one would each
@@ -29,6 +32,15 @@ async def search_history(service: Any, *, name: str, **query: Any) -> dict[str, 
     return await search_session_history(
         Path(store.path), engine=service.engine, **query
     )
+
+
+@node_op("sessions.prepare_search")
+async def prepare_history_search(
+    service: Any, *, name: str, wait: float = 0.0
+) -> dict[str, int]:
+    """Have the index of a running session completed; how far it is."""
+    _, store = require_open_store(service.engine, name)
+    return await prepare_search(Path(store.path), engine=service.engine, wait=wait)
 
 
 @node_op("sessions.search_status")

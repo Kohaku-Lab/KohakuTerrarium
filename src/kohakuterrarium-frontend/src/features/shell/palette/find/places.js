@@ -85,9 +85,10 @@ export function usePlaces() {
           ...gemStore.gems.map((gem) => ({
             id: `gem:${gem.id}`,
             gem: gem.state,
+            look: gem.look,
             label: gem.name,
             also: "gem",
-            description: "Gem",
+            description: "Gems",
             words: gemWords(),
             run: () => openTab({ kind: "gem", id: `gem:${gem.id}`, name: gem.name }),
           })),

@@ -100,7 +100,7 @@ describe("deleting a provider", () => {
       "Deleted presets: acme/fast",
       "Without a working model now, choose another one for:",
       "· Default model (acme/fast)",
-      "· Gem Amber (acme/fast)",
+      "· Gems Amber (acme/fast)",
       "These use the model of their creature again:",
       "· Sub-agent explore (acme/fast)",
     ])

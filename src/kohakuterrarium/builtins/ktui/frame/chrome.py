@@ -304,18 +304,23 @@ class Chrome:
         self._chat_input(True)
         if self.tabs is not None:
             self.tabs.update(active=0)
-        doc = self.channel.doc if self.channel else self.shell.focused.view.doc
-        self.shell.app.show_document(doc)
+        self._show_conversation()
         self.pages.hide()
         self.shell.refresh()
+
+    def _show_conversation(self) -> None:
+        view = self.shell.focused.view
+        if self.channel:
+            self.shell.app.show_document(self.channel.doc)
+        else:
+            self.shell.app.show_document(view.doc, view.heading())
 
     def restore_document(self) -> None:
         """Shows what the current page shows again (after a form drawn in its place), with the
         keys where they start."""
         shell = self.shell
         if self.page == CHAT:
-            doc = self.channel.doc if self.channel else shell.focused.view.doc
-            shell.app.show_document(doc)
+            self._show_conversation()
             if shell.composer is not None:
                 shell.composer.focus()
         else:

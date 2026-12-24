@@ -1,6 +1,6 @@
 ---
 title: Drive
-summary: 引擎以普通事件投递的持久、可指派的运行时承诺。它是与 session、频道并列的 Terrarium 资源，选用性质，绝不是一个推理循环。
+summary: 引擎以普通事件投递的持久、可指派的运行时承诺。它是与 session、频道并列的 Terrarium 资源，绝不是一个推理循环。
 tags:
   - concepts
   - multi-agent
@@ -17,11 +17,11 @@ tags:
 承诺，决定它*何时*可以被推进，向持有它的生物投递一个唤醒事件，能
 挺过重启，并在图在它脚下变化时自我校正。
 
-Drive 是一种 **选用的、由 Terrarium 管理的运行时资源**，与
+Drive 是一种 **由 Terrarium 管理的运行时资源**，与
 [session](../modules/session-and-environment.md) 或
 [频道](../modules/channel.md) 同属一族。引擎拥有这套设施；每个图像拥有它
 的 session store 一样拥有自己的 Drive 记录。一只生物在零个 Drive
-下也能正常运行，一个不带 Drive 配置构建的 Terrarium 根本没有任何 Drive
+下也能正常运行，以 `DriveRuntimeConfig(enabled=False)` 构建的 Terrarium 没有任何 Drive
 机制。
 
 Drive 刻意 **不是**：
@@ -35,7 +35,7 @@ Drive 刻意 **不是**：
 
 ## 它为什么存在
 
-应用程序已经用插件状态、scratchpad、计时器、命令和手工编排来近似持久的
+应用程序已经用插件状态、记忆、计时器、命令和手工编排来近似持久的
 追求。这些拼块证明了这个想法可以组合，但每个应用都重造了一套微妙不同、
 通常也不完整的外层生命周期：持久身份、指派、resume 校正、带版本的变更、
 重试、以及管理性检视。缺的那块是 **运行时协调，而非推理**，它和 Terrarium
@@ -129,9 +129,16 @@ waiting、blocked、paused 或 cancelled 的 Drive 继续，不论是谁停下�
 受派者自己恢复的 Drive 仍看就绪；由其他人恢复或唤醒的会立刻得到一个回合。Drive 停下时若它的
 回合还在生物的队列里等待，那个回合会取消；已经开始的则继续做完。
 
-waiting 的 Drive 只携带
-确定性的唤醒条件——一个时间戳、一个依赖谓词、一个具名外部信号、一个注册
-就绪函数，或一位被授权 actor 的手动唤醒。管理器绝不从自由文本推断就绪。
+定期扫描只在 `waiting` 的 Drive 写明的 `not_before` 与／或 `dependency_ids` 条件满足时
+唤醒它。两者都没有时，它会一直等到有权的 actor 启动或唤醒它。外部结果到了，受派者可以
+要求 `waiting -> active`；运行时不会从结果的内容推断这件事，也从不从自由文本推断就绪。
+
+`registrations.<name>.unconditional_wake: true` 让某个注册项的 kind 即使没有这些条件，
+也由扫描自动从 `waiting` 变成 `active`；默认是 false，写明的时间与依赖条件仍然有效。见
+[Drive 设置](../../reference/configuration.md#drive-设置-drive-settingsyaml)。
+
+自动唤醒只改变状态；之后 active 的 Drive 能不能得到一次投递，由注册项的 **就绪** 函数
+决定。扫描不会对 waiting 的记录调用就绪函数。
 
 ## 投递：至少一次，逻辑去重
 
@@ -184,7 +191,7 @@ store 附着之前就启动生物；Drive 要求一个显式的次序：
 
 ```text
 构建 creature
--> 恢复 conversation / scratchpad / 插件 / session 状态
+-> 恢复 conversation / 记忆 / 插件 / session 状态
 -> 附着图的 SessionStore 与 Drive 仓库
 -> 重放运行时拓扑
 -> 启动 creature
@@ -203,15 +210,15 @@ store 附着之前就启动生物；Drive 要求一个显式的次序：
 一个 Drive 的 `kind` 由一个 **Drive 注册项** 服务，它是一个确定性的
 运行时扩展，为那个 kind 提供 schema 校验、就绪规则、事件投影、可选的
 完成验证器，以及一段有界的 prompt 贡献。注册项不运行 LLM、不写仓库、也
-不分发事件；它只回答核心问过来的确定性问题。框架自带一个内置的
-`generic` 注册项（不透明 spec、手动终态提议）；其他 kind——例如
-`goal`——以已安装的包的形式到来。
+不分发事件；它只回答核心问过来的确定性问题。框架自带两个，都已启用：
+`generic`（不透明 spec、手动终态提议）与 [`goal`](../../guides/goal.md)。其他
+kind 以已安装的包的形式到来。
 
 两个容易混淆的独立概念：
 
 - **发现** —— 一个包声明 `drive_registrations:` manifest 槽位使某注册项
   *可用*。Studio 目录可以列出它而无需 import 它的代码。
-- **启用** —— 一个注册项只有被显式启用（在 Drive 设置里，或把实例传给
+- **启用** —— 包的注册项只有被显式启用（在 Drive 设置里，或把实例传给
   `Terrarium(drive_registrations=[...])`）才变得可用。**已安装绝不会被
   自动启用。** 只有已启用的注册项才能为它的 kind 创建、校验、投影、
   调度或贡献 prompt 文本。

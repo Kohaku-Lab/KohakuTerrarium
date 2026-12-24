@@ -19,13 +19,35 @@ from rich.text import Text
 from kohakuterrarium.builtins.cli_rich.live_state import LiveRegionState
 
 _PEEK_WINDOW_SECONDS = 30.0
-_MAX_PEEK_LINES = 60
+_MAX_PEEK_LINES = 24
+_JOBS = ("tool_", "subagent_")
+
+
+def _lines(events: list) -> list[str]:
+    """What happened, a line for each job and the words of the creature together."""
+    lines: list[str] = []
+    said = ""
+    for event in events:
+        if isinstance(event, dict) and "text" in event:
+            said += event["text"]
+            continue
+        if isinstance(event, dict) and "activity_type" not in event:
+            continue
+        if isinstance(event, dict) and not event["activity_type"].startswith(_JOBS):
+            continue
+        if said.strip():
+            lines.extend(said.strip().splitlines())
+        said = ""
+        lines.append(_summarize_event(event))
+    return lines + said.strip().splitlines()
 
 
 def _summarize_event(event) -> str:
     """Best-effort one-line label for whatever event shape we got."""
     if isinstance(event, str):
         return f"[text] {event}"
+    if isinstance(event, dict):
+        return f"[{event['activity_type']}] {event['detail']}"
     kind = getattr(event, "type", None) or getattr(event, "kind", None) or "event"
     payload = getattr(event, "payload", None) or getattr(event, "content", "")
     if isinstance(payload, dict):
@@ -51,14 +73,15 @@ def render_peek(
     rows: list[RenderableType] = []
     rows.append(Text(f"Last {int(_PEEK_WINDOW_SECONDS)}s of output:", style="dim"))
     rows.append(Text(""))
-    if not payloads:
-        rows.append(Text("(no recent activity)", style="dim"))
+    lines = _lines(payloads)
+    if lines:
+        for line in lines[-_MAX_PEEK_LINES:]:
+            rows.append(Text("  " + line))
     else:
-        for event in payloads[-_MAX_PEEK_LINES:]:
-            rows.append(Text("  " + _summarize_event(event)))
-    if state.text_buffer:
+        rows.append(Text("(no recent activity)", style="dim"))
+    if state.text_buffer and not lines:
         rows.append(Text(""))
-        rows.append(Text("Text buffer:", style="dim"))
+        rows.append(Text("Said before:", style="dim"))
         rows.append(
             Text(
                 "  "
@@ -72,7 +95,7 @@ def render_peek(
     rows.append(Text(""))
     rows.append(
         Text(
-            "[Reply: type below — routes to this creature while peek is open]",
+            "What you type below goes to this creature.",
             style="dim italic",
         )
     )

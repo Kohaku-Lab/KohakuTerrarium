@@ -14,6 +14,7 @@ from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.store.records.artifacts import (
     artifacts_dir_for,
     artifacts_folder,
+    is_incoming,
 )
 from kohakuterrarium.session.store.records.plugin_state import stays_when_forked
 from kohakuterrarium.session.store.records.snapshot import (
@@ -275,7 +276,7 @@ def _copy_artifacts(source_path: Path, dest_path: Path) -> None:
     dest_art = artifacts_dir_for(dest_path)
     for item in source_art.iterdir():
         target = dest_art / item.name
-        if target.exists():
+        if target.exists() or is_incoming(item.name):
             continue
         if item.is_dir():
             shutil.copytree(item, target)

@@ -60,6 +60,8 @@ async def _bring_in(engine: Any, session_id: str, file: Path) -> None:
             await store.run(add_branch, store, away, rows, {})
         else:
             await _add_live(agent, store, away, rows)
+    # Whoever has the part deletes it next, so it has to be in the file.
+    await store.run(store.flush)
 
 
 async def _add_live(agent: Any, store: Any, away: Away, rows: AwayRows) -> None:

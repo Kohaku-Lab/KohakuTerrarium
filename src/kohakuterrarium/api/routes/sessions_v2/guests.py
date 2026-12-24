@@ -6,11 +6,12 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from kohakuterrarium.api.auth.dependencies import get_optional_user
+from kohakuterrarium.api.auth.dependencies import get_auth_config, get_optional_user
+from kohakuterrarium.api.auth.first_admin import owned_ids
 from kohakuterrarium.api.auth.models import User
 from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.link.door import OpenSession, open_sessions
-from kohakuterrarium.api.link.keys import LinkKeys
+from kohakuterrarium.api.link.keys import Link, LinkKeys
 from kohakuterrarium.link.lines import invitation_text
 from kohakuterrarium.terrarium.multi_node.cluster import session_scope
 from kohakuterrarium.terrarium.service.service import TerrariumService
@@ -26,6 +27,11 @@ class InvitationPayload(BaseModel):
 
     privileged: bool = False
     at: str = ""
+
+
+def _links_of(conn: Request, session: OpenSession, user: User | None) -> list[Link]:
+    owners = owned_ids(get_auth_config(conn), user)
+    return LinkKeys().of_session(session.graph_id, session.session_name, owners)
 
 
 async def _open(service: TerrariumService, session_id: str) -> OpenSession:
@@ -67,17 +73,13 @@ async def invite_guest(
 @router.get("/{session_id}/guests")
 async def list_guests(
     session_id: str,
+    request: Request,
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """The agents that hold a key of this session, here or away, and open codes."""
     session = await _open(service, session_id)
-    links = await asyncio.to_thread(
-        LinkKeys().of_session,
-        session.graph_id,
-        session.session_name,
-        user.id if user is not None else None,
-    )
+    links = await asyncio.to_thread(_links_of, request, session, user)
     seated = {g["creature_id"]: g for g in session.guests}
     return {
         "guests": [
@@ -107,22 +109,17 @@ async def list_guests(
 async def remove_guest(
     session_id: str,
     guest_id: str,
+    request: Request,
     service: TerrariumService = Depends(get_service),
     user: User | None = Depends(get_optional_user),
 ) -> dict[str, Any]:
     """Take back an invitation or a key; a guest that is here leaves at once."""
     session = await _open(service, session_id)
-    keys = LinkKeys()
-    links = await asyncio.to_thread(
-        keys.of_session,
-        session.graph_id,
-        session.session_name,
-        user.id if user is not None else None,
-    )
+    links = await asyncio.to_thread(_links_of, request, session, user)
     seated = guest_id in {g["creature_id"] for g in session.guests}
     if not seated and guest_id not in {link.guest_id for link in links}:
         raise HTTPException(404, f"guest {guest_id!r} is not in this session")
-    await asyncio.to_thread(keys.forget, guest_id)
+    await asyncio.to_thread(LinkKeys().forget, guest_id)
     if seated:
         await service.remove_creature(guest_id)
     return {"removed": guest_id}

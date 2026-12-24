@@ -8,7 +8,10 @@
  *
  * `chat` is the scoped chat store, `tabKey` the conversation shown,
  * `instanceId` the session handle (both computed refs); `positions` holds
- * each conversation's scroll offset and may outlive the column.
+ * each conversation's scroll offset and may outlive the column. `roomBelow`
+ * is the px of empty room under the last row while a window covers the end:
+ * the end is that of the text, and a reader may scroll on into the room, which
+ * following the tail then keeps.
  */
 
 import {
@@ -59,7 +62,13 @@ const FILL_VIEWS = 3
 // How often in a row an older page may be refused before a search for a message gives up.
 const READ_BACK_RETRIES = 3
 
-export function useTranscriptViewport({ chat, tabKey, instanceId, positions = new Map() }) {
+export function useTranscriptViewport({
+  chat,
+  tabKey,
+  instanceId,
+  positions = new Map(),
+  roomBelow = ref(0),
+}) {
   const viewportEl = ref(null)
   const isNearBottom = ref(true)
   const forceScrollOnNextUpdate = ref(true)
@@ -70,6 +79,21 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
 
   const scrollKey = (inst = instanceId.value, tab = tabKey.value) =>
     inst && tab ? `${inst}:${tab}` : ""
+
+  const textEnd = (el) => el.scrollHeight - roomBelow.value
+  const tailTop = (el) => Math.max(0, textEnd(el) - el.clientHeight)
+  // How far the reader scrolled into the room below, and where the last scroll to the end came to stand.
+  let raised = 0
+  let placedAt = 0
+  function toEnd(el) {
+    raised = Math.min(raised, roomBelow.value)
+    el.scrollTop = roomBelow.value ? tailTop(el) + raised : el.scrollHeight
+    placedAt = el.scrollTop
+  }
+  function noteRaised(el) {
+    if (Math.abs(el.scrollTop - placedAt) < 1) return
+    raised = Math.max(0, Math.min(roomBelow.value, el.scrollTop - tailTop(el)))
+  }
 
   // False while a cached column is hidden: its detached element measures zero.
   let shown = true
@@ -113,7 +137,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   /** Whether the mounted rows leave too little to scroll through. */
   function isShort() {
     const el = viewportEl.value
-    return !!el && shown && el.clientHeight > 0 && el.scrollHeight < FILL_VIEWS * el.clientHeight
+    return !!el && shown && el.clientHeight > 0 && textEnd(el) < FILL_VIEWS * el.clientHeight
   }
 
   // The view as last seen: its offset, the largest it could have, its size, and the first mounted row.
@@ -241,13 +265,13 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   function updateNearBottom() {
     const el = viewportEl.value
     if (!el || !shown) return
-    isNearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
+    isNearBottom.value = textEnd(el) - el.scrollTop - el.clientHeight < NEAR_BOTTOM_PX
     remember(el)
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
   }
 
   function letGo(el) {
-    const left = el.scrollHeight - el.scrollTop - el.clientHeight
+    const left = textEnd(el) - el.scrollTop - el.clientHeight
     isNearBottom.value = gesture.acting() ? left < 1 : left <= AT_END_PX
     remember(el)
     readingAnchor = isNearBottom.value ? null : captureReadingAnchor(el)
@@ -295,7 +319,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     let at = 0
     let height = 0
     const go = () => {
-      el.scrollTop = el.scrollHeight
+      toEnd(el)
       at = el.scrollTop
       height = el.scrollHeight
       updateNearBottom()
@@ -374,7 +398,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       if (!shown || !width || !height) return
       const wasAtEnd =
         isNearBottom.value ||
-        viewport.scrollHeight - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX
+        textEnd(viewport) - viewport.scrollTop - viewportHeight < NEAR_BOTTOM_PX
       const resized = height !== viewportHeight
       viewportHeight = height
       if (Math.abs(width - viewportWidth) < 1) {
@@ -383,7 +407,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       }
       viewportWidth = width
       if (isNearBottom.value && !isHistoryMode.value) return keepEnd(viewport)
-      if (isNearBottom.value) viewport.scrollTop = viewport.scrollHeight
+      if (isNearBottom.value) toEnd(viewport)
       else restoreReadingAnchor(viewport, readingAnchor)
       updateNearBottom()
     })
@@ -441,7 +465,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     gesture.sign()
     const el = viewportEl.value
     if (!el) return
-    if (el.scrollHeight <= el.clientHeight + 1) {
+    if (textEnd(el) <= el.clientHeight + 1) {
       historyExpander.startInitialFill()
       return
     }
@@ -469,6 +493,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
         return
       }
       if (el) {
+        noteRaised(el)
         scrolledDown ||= el.scrollTop > lastScrollTop
         remember(el)
       }

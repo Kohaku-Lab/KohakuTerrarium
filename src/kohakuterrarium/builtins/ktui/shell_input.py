@@ -7,7 +7,7 @@ import asyncio
 import uuid
 from typing import TYPE_CHECKING, Any
 
-from kohakuterrarium.builtins.ktui.shell_extras import run_shell
+from kohakuterrarium.builtins.ktui.user_command import UserCommand
 from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.terrarium.creature.kept_inputs import (
     KeptInput,
@@ -43,6 +43,21 @@ class ShellInput:
             return True
         return bool(task is not None and not task.done())
 
+    def last_command(self, entry: "Entry") -> UserCommand | None:
+        """The ``!`` command of ``entry`` that runs last: no turn began after it."""
+        view = entry.view
+        running = [job for job in view.jobs.values() if job.by_user]
+        if not running:
+            return None
+        turn = self.is_busy(entry)
+        if turn and not (view.processing and running[-1].started > view.turn_began):
+            return None
+        return running[-1].by_user
+
+    def _run_command(self, line: str) -> None:
+        if line:
+            self.spawn(UserCommand(self, self.focused, line).run())
+
     async def _submit(self, value: Any) -> None:
         if isinstance(value, dict):
             text, now = str(value.get("text", "")), bool(value.get("now"))
@@ -62,7 +77,7 @@ class ShellInput:
             self.spawn(self.show_help())
             return
         if text.startswith("!") and len(text) > 1:
-            self.spawn(run_shell(self, self.focused, text[1:].strip()))
+            self._run_command(text[1:].strip())
             return
         if await self.chrome.submit(text):
             return

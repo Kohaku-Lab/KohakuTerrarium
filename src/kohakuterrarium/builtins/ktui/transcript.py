@@ -34,10 +34,12 @@ class Transcript(Node):
         node.update(tab_order="newest")
         return cls(app, node.id, node.kind)
 
-    def add(self, spec: Component, **where) -> Node:
-        """As :meth:`Node.add`; a user message counts as one turn."""
+    def add(self, spec: Component, turns: int | None = None, **where) -> Node:
+        """As :meth:`Node.add`; without ``turns`` a user message counts as one turn."""
         node = super().add(spec, **where)
-        self._record(node, int(isinstance(spec, Cell) and spec.role == "user"))
+        if turns is None:
+            turns = int(isinstance(spec, Cell) and spec.role == "user")
+        self._record(node, turns)
         return node
 
     def add_mark(self, spec: Component, turns: int, index: int | None = None) -> Node:
@@ -53,6 +55,16 @@ class Transcript(Node):
         node = super().add(spec, index=index)
         self._pending.insert(index - self._printed, (node, turns))
         return node
+
+    def replace(self, node: Node, spec: Component) -> Node | None:
+        """A cell in the place of the finished ``node``; None when scrollback has that."""
+        for at, (one, turns) in enumerate(self._pending):
+            if one is node:
+                with self.app.batch():
+                    fresh = self.insert(spec, self._printed + at, turns)
+                    self.discard(node)
+                return fresh
+        return None
 
     def place_of(self, node_id: int) -> int | None:
         """Where a cell stands; None when scrollback has a part of the document."""

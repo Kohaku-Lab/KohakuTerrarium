@@ -13,6 +13,9 @@ composer redraws. Splitting them out is a layout-only change — no
 behaviour shifts.
 """
 
+# The keys that move the list of creatures while an answer is being typed.
+_LIST_KEYS = ("up", "down", "escape")
+
 
 class AppPickersMixin:
     """Route keyboard input to the active modal overlay."""
@@ -45,6 +48,8 @@ class AppPickersMixin:
                 self._invalidate()
             return consumed
         if self.agent_overlay is not None and self.agent_overlay.visible:
+            if self.is_writing_to_peeked() and key not in _LIST_KEYS:
+                return False
             consumed = self.agent_overlay.handle_key(key)
             if consumed:
                 self._invalidate()
@@ -81,6 +86,9 @@ class AppPickersMixin:
                 self._invalidate()
             return consumed
         if self.agent_overlay is not None and self.agent_overlay.visible:
+            if self.agent_overlay.state.peek_id and char != " ":
+                self.composer.text_area.buffer.insert_text(char)
+                return True
             consumed = self.agent_overlay.handle_text(char)
             if consumed:
                 self._invalidate()
@@ -98,5 +106,5 @@ class AppPickersMixin:
         if self.drive_overlay.visible:
             return True
         if self.agent_overlay is not None and self.agent_overlay.visible:
-            return True
+            return not self.is_writing_to_peeked()
         return False

@@ -38,6 +38,7 @@ from kohakuterrarium.api.deps import get_service
 from kohakuterrarium.api.routes.persistence._executor import (
     run_in_persistence_executor,
 )
+from kohakuterrarium.api.routes.persistence.coming_rows import say_coming
 from kohakuterrarium.api.routes.persistence.kept import kept_names
 from kohakuterrarium.api.routes.persistence.resume.coordinator import detachable
 from kohakuterrarium.api.routes.persistence.saved_parts import member_files_or_404
@@ -63,7 +64,7 @@ from kohakuterrarium.studio.persistence.session_index import (
     get_session_index_default,
     index_reading,
 )
-from kohakuterrarium.studio.persistence.session_index.joined import JoinedIndex
+from kohakuterrarium.studio.persistence.session_index.joined import as_one_index
 from kohakuterrarium.studio.persistence.session_index.refresh import (
     reconcile_guarded as _reconcile_guarded,
 )
@@ -237,8 +238,7 @@ def _list_via_index(
         taken = index.names() if kept else set()
         kept = {name: by for name, by in kept.items() if name not in taken}
         kept |= kept_names(session_dir)
-    if len(parts) > 1 or parts[0][1] is not None:
-        index = JoinedIndex(*parts)
+    index = as_one_index(*parts)
     view, locations = session_scope(index, project, user_id=user_id)
     page = index.list(
         search=search,
@@ -309,7 +309,9 @@ async def list_sessions(
         user_id=user.id if user is not None else None,
     )
     mirror = getattr(service, "mirror", None)
-    judge_worker_rows(found.get("sessions", []), service, mirror)
+    rows = found.get("sessions", [])
+    judge_worker_rows(rows, service, mirror)
+    await run_in_persistence_executor(say_coming, request.app, folders, rows)
     return found
 
 

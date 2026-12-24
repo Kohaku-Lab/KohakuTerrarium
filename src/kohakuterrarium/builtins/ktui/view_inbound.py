@@ -29,11 +29,14 @@ MESSAGES = ("message", "wire", "channel")
 
 @dataclass(frozen=True)
 class Inbound:
-    """A message of another creature, sent directly or to a ``channel``."""
+    """A message of another creature, sent directly or to a ``channel``; ``answers`` names
+    who wrote the message it answers, and ``quote`` is how that one begins."""
 
     sender: str
     channel: str
     text: str
+    answers: str = ""
+    quote: str = ""
 
     @property
     def place(self) -> str:
@@ -45,13 +48,29 @@ class Inbound:
             return self.sender
         return f"{self.place} · {self.sender}" if self.sender else self.place
 
+    @property
+    def quoted(self) -> str:
+        """The line above an answer, with its line end; empty for another message."""
+        return f"{answered_line(self.answers, self.quote)}\n" if self.answers else ""
+
+
+def answered_line(sender: str, text: str) -> str:
+    """``↳ bob: how it begins``, the message that another one answers."""
+    return one_line(f"↳ {sender}: {text}", LINE_MAX)
+
+
+def _answered(data: dict) -> tuple[str, str]:
+    quote = data.get("quote") or {}
+    return str(quote.get("sender", "") or ""), str(quote.get("text", "") or "")
+
 
 def inbound_of(data: dict) -> Inbound:
     """The message a ``wire_inbound`` or a channel's ``trigger_fired`` tells of."""
     channel = str(data.get("channel", "") or "")
     if channel:
         text = content_display_text(data.get("content", ""))
-        return Inbound(str(data.get("sender", "") or ""), channel, text)
+        sender = str(data.get("sender", "") or "")
+        return Inbound(sender, channel, text, *_answered(data))
     text = str(data.get("content_preview", "") or "")
     return Inbound(str(data.get("from", "") or ""), "", text)
 
@@ -70,23 +89,25 @@ def heading(messages: list[Inbound]) -> str:
 def listing(messages: list[Inbound]) -> str:
     """Every message in full, in the order it came, after where it was sent."""
     if len(messages) == 1:
-        return messages[0].text
+        return messages[0].quoted + messages[0].text
     several = len({m.sender or m.place for m in messages}) > 1
     marks = [f"{m.sender}  {m.place}" if several else m.place for m in messages]
     width = max(map(cell_len, marks)) + 2
     return "\n".join(
         mark
         + " " * (width - cell_len(mark))
-        + m.text.strip().replace("\n", "\n" + " " * width)
+        + (m.quoted + m.text.strip()).replace("\n", "\n" + " " * width)
         for mark, m in zip(marks, messages)
     )
 
 
 def _folded(messages: list[Inbound]) -> dict[str, Any]:
+    last = messages[-1]
+    mark = f"↳ {last.answers} · " if last.answers else ""
     return {
         "title": heading(messages),
         "collapsed": True,
-        "summary": one_line(messages[-1].text, LINE_MAX),
+        "summary": mark + one_line(last.text, LINE_MAX),
     }
 
 
@@ -132,10 +153,14 @@ class InboundCells:
         if len(taken.messages) == 1 and one_line(message.text, LINE_MAX) == (
             message.text.strip()
         ):
-            line = f"{message.source}: {message.text.strip()}"
-            taken.body.update(value=line, tone="attention")
+            line = {
+                "text": f"{message.source}: {message.text.strip()}",
+                "tone": "attention",
+            }
+            quote = {"text": message.quoted, "tone": "muted"}
+            taken.body.update(spans=[quote, line] if message.quoted else [line])
             return
-        taken.body.update(value=listing(taken.messages), tone="muted")
+        taken.body.update(value=listing(taken.messages), tone="muted", spans=None)
         taken.cell.update(tone="attention", **_folded(taken.messages))
 
     def _inbound_end(self) -> None:
@@ -231,6 +256,7 @@ def _messages(items: list[dict]) -> list[Inbound]:
             str(w.get("from", "") or ""),
             str(w.get("channel", "") or ""),
             str(w.get("preview", "") or ""),
+            *_answered(w),
         )
         for w in items
     ]

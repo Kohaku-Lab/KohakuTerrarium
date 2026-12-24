@@ -31,6 +31,16 @@ def merged_into(meta: Mapping[str, Any]) -> Path | None:
     return None
 
 
+def noted_file(path: str | Path, folder: Path) -> Path:
+    """Where the session at ``path`` is, by what one in ``folder`` noted.
+
+    That is ``path``, or beside the other one when both were moved since.
+    """
+    noted = folder / path
+    beside = folder / noted.name
+    return noted if archive_family(noted) or not archive_family(beside) else beside
+
+
 def current_file(path: str | Path) -> Path:
     """The newest file this version can read of the session at ``path``.
 
@@ -74,7 +84,7 @@ def _in_force(marker: Any, folder: Path) -> Any:
         return marker
     paths = [one.get("path") if isinstance(one, Mapping) else None for one in targets]
     if all(isinstance(path, str) and path for path in paths):
-        if all(_was_deleted(folder / path) for path in paths):
+        if all(_was_deleted(noted_file(path, folder)) for path in paths):
             return None
     return marker
 
@@ -152,7 +162,8 @@ def resolve_resume_path(
             )
             if required_agents - agents:
                 raise SessionNotResumableError(
-                    "Resume successor membership changed after a split or rename; choose the current session explicitly"
+                    "This session was joined with another one, which was divided"
+                    " since; open one of the sessions that came of it"
                 )
             return current
         if not isinstance(successor, dict):
@@ -168,7 +179,7 @@ def resolve_resume_path(
             or len(targets) != 1
         ):
             raise SessionNotResumableError(
-                "Session has split successors; choose a current session explicitly"
+                "This session was divided; open one of the sessions that came of it"
             )
         target = targets[0]
         if (
@@ -189,8 +200,7 @@ def resolve_resume_path(
             raise SessionNotResumableError("Invalid resume successor agent namespaces")
         required_agents.update(names)
         expected_identity = identity
-        next_path = Path(target["path"])
-        current = next_path if next_path.is_absolute() else current.parent / next_path
+        current = noted_file(target["path"], current.parent)
     raise SessionNotResumableError("Resume successor chain is too long")
 
 

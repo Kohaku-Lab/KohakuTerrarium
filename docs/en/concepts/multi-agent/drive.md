@@ -1,6 +1,6 @@
 ---
 title: Drive
-summary: A durable, assignable runtime commitment the engine delivers as ordinary events. A Terrarium resource beside Session and Channel, opt-in, and never a reasoning loop.
+summary: A durable, assignable runtime commitment the engine delivers as ordinary events. A Terrarium resource beside Session and Channel, and never a reasoning loop.
 tags:
   - concepts
   - multi-agent
@@ -20,12 +20,12 @@ it is ready to be worked, delivers a wake event to the creature that
 owns it, survives a restart, and reconciles itself when the graph
 changes underneath it.
 
-Drive is an **optional Terrarium-managed runtime resource**, in the
+Drive is a **Terrarium-managed runtime resource**, in the
 same family as a [Session](../modules/session-and-environment.md) or a
 [Channel](../modules/channel.md). The engine owns the facility; each
 graph owns its Drive records the same way it owns its session store.
-A creature runs perfectly well with zero Drives, and a Terrarium
-constructed without a Drive config has no Drive machinery at all.
+A creature runs perfectly well with zero Drives, and a Terrarium built
+with `DriveRuntimeConfig(enabled=False)` has no Drive machinery at all.
 
 A Drive is deliberately **not**:
 
@@ -39,7 +39,7 @@ A Drive is deliberately **not**:
 ## Why it exists
 
 Applications already approximate durable pursuit with plugin state,
-scratchpads, timers, commands, and hand-rolled orchestration. Those
+memory notes, timers, commands, and hand-rolled orchestration. Those
 pieces prove the idea composes, but each app reinvents a subtly
 different — and usually incomplete — outer lifecycle: durable identity,
 assignment, resume reconciliation, versioned mutation, retry, and
@@ -147,15 +147,14 @@ condition it stays waiting until an authorized actor activates or wakes it.
 An external result can prompt the assignee to request `waiting -> active`;
 the runtime does not infer this transition from the result's contents.
 
-For compatibility, `registrations.<name>.unconditional_wake: true` can opt a
-registration's kind into the previous automatic `waiting -> active` scan even
-without those conditions. It defaults to false. Explicit time/dependency conditions
+`registrations.<name>.unconditional_wake: true` lets the scan move a
+registration's kind from `waiting` to `active` even without those conditions.
+It defaults to false. Explicit time/dependency conditions
 still apply. See [Drive settings](../../reference/configuration.md#drive-settings-drive-settingsyaml).
 
 Automatic wake changes status; registration **readiness** decides whether an
 active Drive earns a delivery afterward. The scanner does not call readiness
-on waiting records. Its `ready`, initial-grant, budget, and continuation rules
-are unchanged. A Drive its own assignee resumes still observes readiness; one
+on waiting records. A Drive its own assignee resumes still observes readiness; one
 that anybody else resumes or wakes gets a turn at once. A Drive that is stopped
 while its turn still waits in the creature's queue loses that turn; one that has
 begun goes on.
@@ -256,16 +255,16 @@ that kind's schema validation, readiness rules, event projection,
 optional completion verifier, and a bounded prompt contribution. A
 registration runs no LLM, writes no repository, and dispatches no
 events; it only answers the deterministic questions the core asks. The
-framework ships a built-in `generic` registration (opaque spec, manual
-terminal proposals); other kinds — such as `goal` — arrive as installed
-packages.
+framework ships two, both enabled: `generic` (opaque spec, manual terminal
+proposals) and [`goal`](../../guides/goal.md). Other kinds arrive as
+installed packages.
 
 Two separate ideas that are easy to conflate:
 
 - **Discovery** — a package declaring a `drive_registrations:` manifest
   slot makes a registration *available*. The Studio catalog can list it
   without importing its code.
-- **Enablement** — a registration only becomes usable when it is
+- **Enablement** — a package's registration only becomes usable when it is
   explicitly enabled (in Drive settings, or by passing the instance to
   `Terrarium(drive_registrations=[...])`). **Installed is never
   automatically enabled.** Only an enabled registration can create,

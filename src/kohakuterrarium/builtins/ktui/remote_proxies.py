@@ -536,6 +536,15 @@ class RemoteEngine:
             raise KeyError(name)
         return RemoteChannel(self.session, name, history)
 
+    async def channel_history_page(
+        self, graph_id: str, name: str, *, limit: int, before: str | None = None
+    ) -> dict:
+        """What the session recorded of a channel: its end, or what is before a cursor."""
+        target = quote(f"ch:{name}", safe=":")
+        cursor = {"before": before} if before else {}
+        path = f"/api/sessions/{graph_id}/creatures/{target}/history"
+        return await self.session.get(path, limit=limit, **cursor) or {}
+
     def subscribe(self, event_filter: Any = None) -> Any:
         return self.session.events(event_filter)
 

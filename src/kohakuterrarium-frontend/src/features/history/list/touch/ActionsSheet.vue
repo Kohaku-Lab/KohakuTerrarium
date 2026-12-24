@@ -45,7 +45,7 @@ const props = defineProps({
 })
 defineEmits(["close", "act"])
 
-const HINTS = ["crashed", "shutdown", "away"]
+const HINTS = ["crashed", "shutdown", "coming", "away"]
 
 const { t, locale } = useI18n()
 const headline = computed(() => recentHeadline(props.row))
@@ -54,7 +54,7 @@ const about = computed(() => {
   const machine = machineOf(row)
   const what = [recentTitle(row), row.recipe, row.agents > 1 && t("sessions.agentCount", { count: row.agents }), row.turns && t("lab.history.turns", { n: row.turns })]
   const where = [row.projectName || row.pwd, machine && t("lab.rail.projects.onNode", { node: machine }), row.lastActive && momentLabel(row.lastActive, locale.value)]
-  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gem", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.migratedFrom && t("lab.history.migrated", { v: row.migratedFrom })]
+  const from = [row.keptFrom ? t("machine.copy.chip", { machine: row.keptFrom }) : row.forkedFrom && t("lab.history.fork"), row.forks && t("lab.history.forks", { n: row.forks }), row.gemId && "Gems", row.startedBy && t("symbionts.startedBy", { name: row.startedBy }), row.migratedFrom && t("lab.history.migrated")]
   return [what, where, from].map((line) => [...new Set(line.filter(Boolean))].join(" · ")).filter(Boolean)
 })
 const note = computed(() => {

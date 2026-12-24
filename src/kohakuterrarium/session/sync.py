@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any
 from weakref import WeakKeyDictionary
 
+from kohakuterrarium.core.agent.history.settings import (
+    keep_settings,
+    saved_settings,
+)
 from kohakuterrarium.core.conversation.continuation import (
     keep_branch_views,
     saved_branch_views,
@@ -52,9 +56,13 @@ from kohakuterrarium.session.parts import (
 )
 from kohakuterrarium.session.path_list import PathList
 from kohakuterrarium.session.run_state import LIFECYCLE_KEY, read_lifecycle, stop_reason
+from kohakuterrarium.session.plugin_sync.receive import PluginStateReceiver
+from kohakuterrarium.session.plugin_sync.send import PluginStateTee
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.repair.mark import SOURCE_KEY
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, current_file
+from kohakuterrarium.session.run_sync.receive import RunReceiver
+from kohakuterrarium.session.run_sync.send import RunTee
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.lifecycle.open import finish_owned, open_owned_store
 from kohakuterrarium.session.store.lifecycle.version import FORMAT_VERSION
@@ -100,7 +108,8 @@ class SessionEventTee:
     events the queue has no room for are read from the store later. After a lost
     connection the mirror is asked what it has, and gets the rest of the store
     before anything newer. The artifacts follow on their own, so that events never
-    wait for a large file.
+    wait for a large file. What plugins keep goes when no record has to, and the
+    sub-agent runs when nothing else has to.
 
     ``held`` is how many events of each namespace the mirror already has; the
     rest is sent first. None means it has everything recorded so far.
@@ -150,13 +159,17 @@ class SessionEventTee:
         self._final: tuple[dict[str, int], dict[str, Any], dict[str, int]] | None = None
         self._last_meta: dict[str, Any] | None = None
         self._artifacts: ArtifactTee | None = None
+        self._runs: RunTee | None = None
+        self._plugins: PluginStateTee | None = None
+        # Set while the queue holds nothing and nothing out of it is on its way.
+        self._quiet = asyncio.Event()
         self._channels = ChannelTee(self._ask_channels, self._read, self._send_channel)
         # Whether the queue has an item for the channels.
         self._channels_wait = False
         # Set once the mirror has every record of a session that has ended.
         self.records_sent = asyncio.Event()
-        # Whether the controller has all artifacts as well.
-        self.artifacts_sent = True
+        # Whether the controller has all artifacts and sub-agent runs as well.
+        self.rest_sent = True
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
 
@@ -184,14 +197,19 @@ class SessionEventTee:
         if self._behind:
             self._enqueue(("missed", {}), "missed")
         self._store.subscribe(self._on_event)
-        self._store.subscribe_views(self._on_view)
+        self._store.subscribe_choices(self._on_choice)
         self._store.subscribe_channels(self._on_channels)
         if self._store.channel_ends():
             self._enqueue_channels()
-        self._pump_task = self._loop.create_task(self._pump())
+        self._pump_task = self._loop.create_task(self._run_pump())
         if self._link is not None:
             self._artifacts = self._send_artifacts()
             self._store.subscribe_artifacts(self._artifacts.note)
+            if not is_part(self._session_id):
+                self._runs = self._send_runs()
+                self._store.subscribe_runs(self._runs.note)
+                self._plugins = self._send_plugin_state()
+                self._store.subscribe_plugin_state(self._plugins.note)
         self._attached = True
 
     def _send_artifacts(self) -> ArtifactTee:
@@ -200,13 +218,46 @@ class SessionEventTee:
             self._session_id, folder, self._node, NAMESPACE, self._target
         )
 
+    def _send_runs(self) -> RunTee:
+        return RunTee(
+            self._session_id,
+            self._read,
+            self._node,
+            NAMESPACE,
+            self._target,
+            free=self._nothing_to_send,
+        )
+
+    def _send_plugin_state(self) -> PluginStateTee:
+        return PluginStateTee(
+            self._session_id,
+            self._read,
+            self._node,
+            NAMESPACE,
+            self._target,
+            free=self._no_record_to_send,
+        )
+
+    async def _no_record_to_send(self) -> None:
+        await self._quiet.wait()
+
+    async def _nothing_to_send(self) -> None:
+        """Wait until no record and no artifact has to be sent."""
+        while not self._quiet.is_set() or not self._artifacts.idle.is_set():
+            await self._quiet.wait()
+            await self._artifacts.idle.wait()
+
     def _follow_no_more(self) -> None:
         self._attached = False
         self._store.unsubscribe(self._on_event)
-        self._store.unsubscribe_views(self._on_view)
+        self._store.unsubscribe_choices(self._on_choice)
         self._store.unsubscribe_channels(self._on_channels)
         if self._artifacts is not None:
             self._store.unsubscribe_artifacts(self._artifacts.note)
+        if self._runs is not None:
+            self._store.unsubscribe_runs(self._runs.note)
+        if self._plugins is not None:
+            self._store.unsubscribe_plugin_state(self._plugins.note)
 
     def send_meta(self) -> None:
         """Queue the metadata that changed since it was last queued."""
@@ -242,9 +293,10 @@ class SessionEventTee:
     def finish(self) -> asyncio.Task | None:
         """Follow the store no longer, and return the pump.
 
-        The pump ends once the mirror was sent all events, the last metadata and the
-        artifacts, and raises when they cannot be read. A store finished before it closes
-        is only read again for events the queue had no room for.
+        The pump ends once the mirror was sent all events, the last metadata, what the
+        plugins keep, the artifacts and the sub-agent runs, and raises when the events
+        cannot be read. A store finished before it closes is only read again for events
+        the queue had no room for, and for runs the mirror lacks.
         """
         if self._attached:
             self._follow_no_more()
@@ -254,6 +306,10 @@ class SessionEventTee:
                     _told_meta(self._store),
                     self._store.channel_ends(),
                 )
+                if self._runs is not None:
+                    self._runs.closing(self._store)
+                if self._plugins is not None:
+                    self._plugins.closing(self._store)
             # Behind the events that other threads handed to the loop.
             self._loop.call_soon_threadsafe(self._enqueue, ("end", {}), "end")
         return self._pump_task
@@ -262,10 +318,14 @@ class SessionEventTee:
         """Idempotently unsubscribe from the store and stop the outbound pump."""
         if self._attached:
             self._follow_no_more()
-        if self._artifacts is not None:
-            self._artifacts.stop()
+        self._stop_followers()
         if self._pump_task is not None and not self._pump_task.done():
             self._pump_task.cancel()
+
+    def _stop_followers(self) -> None:
+        for follower in (self._artifacts, self._runs, self._plugins):
+            if follower is not None:
+                follower.stop()
 
     def _on_event(self, key: str, data: dict) -> None:
         try:
@@ -284,18 +344,19 @@ class SessionEventTee:
         except RuntimeError:  # pragma: no cover - loop closed during shutdown
             pass
 
-    def _on_view(self) -> None:
-        """Send which branches are shown, before the events that come after that."""
+    def _on_choice(self) -> None:
+        """Send the shown branches and settings, before the events that come after."""
         with suppress(RuntimeError):  # The loop closed during shutdown.
-            self._loop.call_soon_threadsafe(self._send_view)
+            self._loop.call_soon_threadsafe(self._send_choices)
 
-    def _send_view(self) -> None:
+    def _send_choices(self) -> None:
         if not self._attached or self._store._closed:
             return
-        views = json_safe(saved_branch_views(self._store))
-        if views != self._meta.get(_VIEWS_KEY):
-            self._meta[_VIEWS_KEY] = views
-            body = {"session_id": self._session_id, "meta": {_VIEWS_KEY: views}}
+        choices = json_safe(_choices(self._store))
+        changed = {k: v for k, v in choices.items() if v != self._meta.get(k)}
+        if changed:
+            self._meta |= changed
+            body = {"session_id": self._session_id, "meta": changed}
             self._enqueue(("meta", body), "meta")
 
     def _on_channels(self) -> None:
@@ -331,6 +392,7 @@ class SessionEventTee:
         store instead, before any newer one, and queued metadata becomes one item.
         Metadata right behind metadata joins it.
         """
+        self._quiet.clear()
         if item[0] == "meta" and self._last_queued is not None:
             self._last_queued["meta"] |= item[1]["meta"]
             return
@@ -351,8 +413,17 @@ class SessionEventTee:
                 return
         self._queue.put_nowait(item)
 
+    async def _run_pump(self) -> None:
+        """Pump until the end; what follows the records does not outlive it."""
+        try:
+            await self._pump()
+        finally:
+            self._stop_followers()
+
     async def _pump(self) -> None:
         while True:
+            if self._queue.empty():
+                self._quiet.set()
             wire_type, body = await self._queue.get()
             if body is self._last_queued:
                 self._last_queued = None
@@ -363,9 +434,15 @@ class SessionEventTee:
                 except LinkLostError:
                     await self._continue_over_new_link()
             if wire_type == "end":
+                self._quiet.set()
+                # A resume reads it from the copy, like the records.
+                if self._plugins is not None:
+                    self.rest_sent = await self._plugins.finish()
                 self.records_sent.set()
                 if self._artifacts is not None:
-                    self.artifacts_sent = await self._artifacts.finish()
+                    self.rest_sent &= await self._artifacts.finish()
+                if self._runs is not None:
+                    self.rest_sent &= await self._runs.finish()
                 return
 
     async def _send_item(self, wire_type: str, body: dict[str, Any]) -> None:
@@ -501,12 +578,20 @@ class SessionEventTee:
         await self._send_last_meta(self._retirement(meta) | ended)
         if self._link is not None:
             await mirror_ends(self._node, self._session_id, target_node=self._target)
-            self.records_sent.set()
-            artifacts = self._send_artifacts()
+            self._quiet.set()
             try:
-                self.artifacts_sent = await artifacts.finish()
+                # A file that lacks events may have older state than the copy.
+                if events and not is_part(self._session_id):
+                    self._plugins = self._send_plugin_state()
+                    self.rest_sent = await self._plugins.finish()
+                self.records_sent.set()
+                self._artifacts = self._send_artifacts()
+                self.rest_sent &= await self._artifacts.finish()
+                if not is_part(self._session_id):
+                    self._runs = self._send_runs()
+                    self.rest_sent &= await self._runs.finish()
             finally:
-                artifacts.stop()
+                self._stop_followers()
 
     async def undo(self) -> None:
         """Give a mirror that is no longer fed its ``lifecycle_before`` back."""
@@ -740,9 +825,9 @@ async def complete_mirror(
 
     A mirror that another machine continues is left alone. One that holds events the
     file does not, because this machine died before it wrote them, keeps its events
-    and is told why the session ended. ``records_sent`` is set when only artifacts are
-    still to come. False when some of those were not taken. Raises when the
-    controller does not answer.
+    and is told why the session ended. ``records_sent`` is set when only artifacts and
+    sub-agent runs are still to come. False when some of those were not taken. Raises
+    when the controller does not answer.
     """
     ends = await mirror_ends(node, session_id)
     if ends is None:
@@ -760,7 +845,7 @@ async def complete_mirror(
             tee.records_sent = records_sent
         await tee.send_rest(events=whole)
         await mirror_ends(node, session_id)
-        return tee.artifacts_sent
+        return tee.rest_sent
     finally:
         await asyncio.to_thread(store.close, update_status=False)
 
@@ -784,8 +869,13 @@ async def announce_copy(
 
 
 def _told_meta(store: SessionStore) -> dict[str, Any]:
-    """The metadata of a session, and which branches it shows."""
-    return store.load_meta() | {_VIEWS_KEY: saved_branch_views(store)}
+    """The metadata of a session, and what is chosen for its creatures."""
+    return store.load_meta() | _choices(store)
+
+
+def _choices(store: SessionStore) -> dict[str, Any]:
+    """Which branch each creature shows, and its settings."""
+    return {_VIEWS_KEY: saved_branch_views(store), _SETTINGS_KEY: saved_settings(store)}
 
 
 def _last_event(store: SessionStore, name: str, end: int) -> list[Any]:
@@ -811,8 +901,9 @@ def _continues(store: SessionStore, ends: Mapping[str, list[Any]]) -> bool:
 
 DEFAULT_MIRROR_MAX_OPEN_STORES = 64
 
-# Beside the metadata a tee sends: the branches its session shows of each creature.
+# Beside the metadata a tee sends: the branch shown of each creature, and its settings.
 _VIEWS_KEY = "branch_views"
+_SETTINGS_KEY = "creature_settings"
 
 _TYPES = ("meta", "event", CHANNEL_TYPE, "withdraw", "ends", "part_done")
 
@@ -865,6 +956,8 @@ class SessionMirrorWriter:
             lambda session_id: artifacts_folder(self.path_of(session_id)),
             self.store_for,
         )
+        self._runs = RunReceiver(self.store_for)
+        self._plugins = PluginStateReceiver(self.store_for)
         lab_node.register_app_extension(NAMESPACE, self._dispatch)
 
     @property
@@ -986,6 +1079,7 @@ class SessionMirrorWriter:
 
     def release(self, session_id: str) -> None:
         """Close the mirror of a session, with everything written that came for it."""
+        self._plugins.forget(session_id)
         store = self._stores.pop(session_id, None)
         if store is None:
             return
@@ -1074,7 +1168,7 @@ class SessionMirrorWriter:
         if not isinstance(meta, dict):
             return None
         meta = {key: value for key, value in meta.items() if key not in _OWN_META}
-        views = meta.pop(_VIEWS_KEY, None)
+        views, settings = meta.pop(_VIEWS_KEY, None), meta.pop(_SETTINGS_KEY, None)
         # The end of a session whose copy was deleted does not bring it back.
         if body.get("last") and not self.path_of(session_id).exists():
             return None
@@ -1088,6 +1182,7 @@ class SessionMirrorWriter:
             if (team := self._teams.pop(session_id, None)) is not None:
                 _set_team(store, team)
             keep_branch_views(store, views)
+            keep_settings(store, settings)
         except Exception:  # pragma: no cover - mirroring must not affect the source
             logger.exception("session-sync mirror: store_for failed for %s", session_id)
             return None
@@ -1248,7 +1343,9 @@ class SessionMirrorWriter:
     async def _dispatch(self, msg: AppMessage) -> dict[str, Any] | None:
         body = msg.body or {}
         artifacts = msg.type in ArtifactReceiver.TYPES
-        if not artifacts and msg.type not in _TYPES:
+        runs = msg.type in RunReceiver.TYPES
+        plugins = msg.type in PluginStateReceiver.TYPES
+        if not (artifacts or runs or plugins) and msg.type not in _TYPES:
             return {
                 "error": {
                     "kind": "unknown_type",
@@ -1280,6 +1377,14 @@ class SessionMirrorWriter:
             return await self._artifacts.handle(
                 msg.type, session_id, body, msg.sender_node
             )
+        if plugins:
+            if is_part(session_id) or not self._is_from(session_id, msg.sender_node):
+                return {"lacks": None, "kept": False}
+            return await self._plugins.handle(msg.type, session_id, body)
+        if runs:
+            if is_part(session_id) or not self._is_from(session_id, msg.sender_node):
+                return {"runs": None, "kept": False}
+            return await self._runs.handle(msg.type, session_id, body)
         if msg.type == "ends":
             return await self._ends(
                 session_id, msg.sender_node, channels=bool(body.get(ASK_KEY))

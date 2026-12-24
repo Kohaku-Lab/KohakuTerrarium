@@ -32,8 +32,8 @@
   --kt-fs-title: 1.125rem; /* card title */
   --kt-fs-h2: 1.25rem;
   --kt-fs-h1: 1.5rem;
-  --kt-chat-code-size: 0.95rem;
-  --kt-chat-code-meta-size: 0.8rem;
+  --kt-chat-code-size: 0.875em;
+  --kt-chat-code-meta-size: 0.75em;
   --kt-chat-code-line-height: 1.55;
 
   /* Light mode surfaces ("stone"): page under white cards, framed by the stone shell. */
@@ -978,6 +978,25 @@ input:placeholder-shown {
 
 :root .animate-pulse {
   animation-timing-function: steps(30, jump-none);
+}
+
+/* A pressed refresh button turns its icon once, also when what it brings is the same as before. */
+button .i-carbon-renew,
+button.i-carbon-renew {
+  transition: rotate 0.5s ease-out;
+}
+
+button:active:enabled .i-carbon-renew,
+button.i-carbon-renew:active:enabled {
+  rotate: -360deg;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button .i-carbon-renew,
+  button.i-carbon-renew {
+    transition: none;
+  }
 }
 
 /* A tab drag keeps the grabbing cursor everywhere, iframes included. */

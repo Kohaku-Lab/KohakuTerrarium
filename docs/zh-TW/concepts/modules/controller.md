@@ -61,6 +61,8 @@ loop:
   同一個發送者後來的事件會排在它後面。
 - **工具在串流中途派發。** 控制器不會等 LLM 整段說完才觸發工具。
   見 [impl-notes/stream-parser](../impl-notes/stream-parser.md)。
+- **可以插手的地方。** 工具呼叫可以在 executor 看到之前改寫，回答可以在 LLM
+  說完之後改寫，控制器命令也可以增加。
 
 ## 我們怎麼實作它
 
@@ -69,6 +71,9 @@ loop:
 `Registry`（工具）、`SubAgentManager`、`Executor` 與
 `OutputRouter` 的參照。
 
+控制器也有自己的命令表。內建的 `info`、`jobs`、`read_job`、`wait` 一直都在；套件與外掛
+可以再加，有程序性技能的生物會自動得到 `skill` 命令。
+
 關鍵不變條件：
 
 - `_processing_lock` 會在整個「collect → stream → dispatch → await
@@ -76,6 +81,9 @@ loop:
 - 不可堆疊事件（錯誤、優先訊號）會中斷當前 batch，自己拿到獨立回合。
 - 控制器絕不直接呼叫工具；它會把工作交給 `Executor`，由後者產生
   `asyncio.Task`。
+- Provider-native 工具會向 LLM 宣告，但不交給 executor 執行。
+- `post_llm_call` 外掛改寫最後的回答時，畫面上的文字會跟著更新，並發出一筆可供稽核的
+  活動事件。
 
 ## 因此你可以做什麼
 

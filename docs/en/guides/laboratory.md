@@ -115,8 +115,8 @@ Flags:
 - `--session-dir`: optional override; defaults to
   `<home-dir>/sessions`.
 
-When the worker connects, the host logs a CONTROL `register_creature`
-trace and the dashboard's site picker gains a new entry.
+When the worker connects, it appears under Settings → **Machines** and in
+every **Run on** list.
 
 A worker refused on its first attempt stops with the reason. One that
 has been connected keeps trying after every loss, also while the host
@@ -129,6 +129,9 @@ the host's or lower. A worker with a higher one is refused and says "the host
 is older than this machine: update KohakuTerrarium on the host". So when you
 update, update the host first. `GET /api/lab/status` gives `lab_version` and
 `kt_version` of the host and of each connected worker.
+
+A worker that still runs KohakuTerrarium 2 connects and its sessions can be
+read, but its creatures do not answer until KohakuTerrarium is updated there.
 
 ## Start a worker when you log in
 
@@ -241,20 +244,19 @@ host start a child on another worker, but not on the host itself.
 
 ## Spawn a creature on a worker
 
-### From the UI
+### From the page
 
-In the dashboard's "New creature" modal, the **Run on** picker shows
+In **New session**, **Run on** shows
 the host and the connected workers. The host is selected at first. If the
 selected worker disconnects, choose a site again before
-starting. Pick a worker, configure as usual, click Start.
+starting. Pick a worker, choose the creature, click **Start**.
 Creature choices reload from the selected worker's installed
 packages and local configuration roots (`KT_CREATURES_DIRS`, `./creatures`, and
 `./agents` on that worker). Switching workers clears the previous choice.
-If discovery fails, the modal reports the error instead of showing host choices;
-older workers without the discovery operation need to be updated.
+If that fails, the window says why and shows no choices.
 
 The same list is available through `GET /api/configs/creatures?on_node=<worker>`.
-Omitting `on_node` preserves host-local discovery. The frontend posts:
+Without `on_node` it is the list of the host. The page posts:
 
 ```http
 POST /api/sessions/active/creature
@@ -364,7 +366,7 @@ async def main():
         on_node="worker-gpu-1",
         is_privileged=True,
     )
-    print(info.creature_id, info.graph_id, info.home_node)
+    print(info.creature_id, info.graph_id, service.home_of(info.creature_id))
 
     # 5. Drive chat over the Protocol.
     async for token in service.chat(info.creature_id, "hello"):
@@ -412,7 +414,7 @@ cfg = AgentConfig(
     system_prompt="You are a tiny SWE agent.",
     input=InputConfig(type="cli"),
     output=OutputConfig(type="stdout"),
-    llm_profile="openai/gpt-4o-mini",
+    llm_profile="openai/gpt-5.4-mini",
 )
 info = await service.add_creature(cfg, on_node="worker-gpu-1")
 ```
@@ -551,8 +553,12 @@ again by itself. Until then the host remembers what it runs:
   shows once the worker is back.
 - Its [pearls](canvas.md) and the memory notes of the session can be read from the mirror
   too, also after a reload. A text you change is kept in your browser and saved once the
-  worker is back. Notes can be changed only then; drives, plugins, sub-agent
-  conversations and notes for later sessions are on the worker alone.
+  worker is back. Notes can be changed only then; drives, plugins and notes for later
+  sessions are on the worker alone.
+- The conversation of a sub-agent can be read from the mirror as well. It is sent once,
+  when the sub-agent has ended, after everything else, so over a slow line it can take
+  a while; what had not arrived shows once the worker is back. A worker with an older
+  KohakuTerrarium sends none.
 - Channel messages, `group_send` messages and wired outputs for its creatures
   wait on the sender's machine and arrive in order, each once, when it is back.
   They wait as long as it takes, on disk, so that they also outlive a restart of
@@ -600,7 +606,8 @@ session is stopped by then:
   part of a team brings back the conversations of its creatures only.
 - Pictures and pearls come along. The files the creature changed stay in the folder on
   that worker, and a note at the end of the branch tells the creature so. Its drives,
-  its memory and the conversations of its sub-agents stay in the file on that worker.
+  its memory and the conversations its sub-agents had meanwhile stay in the file on that
+  worker.
 
 If the session was joined with another or divided meanwhile, there is no one conversation
 to add a branch to. Then it becomes a saved session with the name of the worker
@@ -630,15 +637,15 @@ ssh gpu-box "kt lab-client --host ws://laptop.tailnet:8100 \
                            --token T --name gpu-box \
                            --home-dir ~/.kohakuterrarium-gpu"
 
-# In the dashboard pick "gpu-box" in the New-creature site picker.
+# In the page: New session, Run on, gpu-box.
 ```
 
 ### Codex on a worker
 
 To give a worker a Codex login of its own, log in on the worker:
 
-1. Settings → Providers → set **Manage on:** to your worker.
-2. Click **Codex login**. It shows an address and a code of the worker; enter
+1. Settings → **Providers** → set **Manage on** to your worker.
+2. Click **Log in** next to **Codex**. It shows an address and a code of the worker; enter
    the code on any device.
 3. The login lands in
    `<worker --home-dir>/codex-auth.json`.
@@ -664,20 +671,12 @@ proxies stdin/stdout/stderr.
 
 ```bash
 # On the host
-curl http://localhost:8001/api/runtime/graph | jq '.nodes'
-
-# Should list both host and every connected worker, each with
-# its creature roster.
+curl http://localhost:8001/api/lab/status          # the workers that are connected, and those away
+curl http://localhost:8001/api/runtime/graph \
+  | jq '.graphs[].creatures[] | {name, home_node}' # each creature and its machine
 ```
 
-```python
-from kohakuterrarium.api.deps import get_service
-svc = get_service()
-print(list(svc.connected_nodes()))      # ['worker-1', 'worker-2']
-print(svc._cluster_links)               # set of frozenset((node, gid)) pairs
-```
-
-If a worker shows up in `connected_nodes()` but its creatures
+If a worker is connected but its creatures
 aren't visible: check the worker's stderr; most boot-time
 adapter errors are logged at WARNING level on the worker side and
 won't appear in the host's logs.
@@ -688,7 +687,7 @@ won't appear in the host's logs.
 |---------|--------------|
 | A creature runs on the host instead of a worker | The request named no `on_node`. Pick the worker under **Run on**. A recipe runs wholly on the machine you pick; it is not split across machines automatically. |
 | Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
-| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The mirror file pre-dates 1.5.x meta-sync ordering. Spawn the creature fresh and resume from the new file. |
+| `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The saved file does not say which creature it belongs to. Start the creature again. |
 | Codex `re-login due to process mismatch` errors | The worker's own Codex login was renewed elsewhere. Log Codex in **on the worker** via Settings → Providers (with Manage on: set to that worker). |
 | `worker 'X' is not a connected lab node` (resume) | Worker disconnected. Reconnect via `kt lab-client …` and retry. |
 | Path-form `add_creature("./creature/")` fails on a remote spawn | The worker can't see that path. Either share the filesystem or `studio.deploy.deploy_creature_to_node(...)` first. |

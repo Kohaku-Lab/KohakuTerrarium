@@ -325,7 +325,7 @@ class LivingSymbiont:
         session_id = find_running(self._service, name)
         path = session_path(self._service, session_id) if session_id else ""
         if not path:
-            path = str(await saved_file(self._reach.session_dir, name) or "")
+            path = str(await saved_file(self._reach, name) or "")
         if not path:
             raise NotFoundError(f"No session is called {name!r}.")
         if on:

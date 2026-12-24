@@ -1,4 +1,4 @@
-"""Requests of ``kt gem`` to the running server."""
+"""Requests of ``kt gems`` to the running server."""
 
 import json
 import os

@@ -106,7 +106,7 @@ class TestSymbionts:
             [line] = re.findall(r"^  kt-link (join .*)$", text, re.MULTILINE)
             said = await kt_link(*line.split(), "--name", "Ruby")
             assert said.startswith("You are Ruby and manage the whole KT.")
-            assert "Ruby  seen 0m ago" in await user("list")
+            assert "Ruby  manages the whole KT  seen 0 min ago" in await user("list")
             assert "No session is running." in await kt_link("who")
             (row,) = (await page("GET"))["symbionts"]
             assert row["here"] and not row["left"]

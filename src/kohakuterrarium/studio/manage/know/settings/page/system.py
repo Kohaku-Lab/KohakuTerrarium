@@ -92,17 +92,18 @@ def _logs(here: Here) -> str:
 
 
 def _folders(here: Here) -> str:
+    sessions = " and ".join(map(str, here.reach.session_dirs))
     return (
-        f"settings in {config_path()}, sessions in {here.reach.session_dir}, "
+        f"settings in {config_path()}, sessions in {sessions}, "
         f"log files in {log_dir()}"
     )
 
 
 def _left_files(here: Here) -> str:
-    left = find_leftovers([here.reach.session_dir])
+    left = find_leftovers(here.reach.session_dirs)
     files = sum(len(one.files) for one in left)
     said = f"{files} files of {len(left)} sessions" if left else "there are none"
-    old = len(find_old_files([here.reach.session_dir]))
+    old = len(find_old_files(here.reach.session_dirs))
     if old:
         said += (
             f"; old files of {old} sessions that go on in a new one, "

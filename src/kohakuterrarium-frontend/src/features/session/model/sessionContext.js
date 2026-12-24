@@ -3,13 +3,17 @@
  * component injects — the instance, its scoped chat store, the active
  * session tab, the open floating widget and the side view.
  *
- * - `openWidget(id)` / `closeWidget()`: one floating widget at a time.
+ * - `openWidget(id)` / `closeWidget()`: one floating widget at a time; the
+ *   pinned one is shown already.
  * - `openSide(kind, payload)` / `closeSide()`: the side view beside the
  *   chat column (opening one closes the floating widget and shows
  *   the Chat tab);
- *   `pinWidget(id)` moves the open widget there.
+ *   `pinWidget(id)` puts a widget there for good, in every session on this
+ *   device: another side view stands before it until it closes, and closing
+ *   the widget itself unpins it.
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
  *   Phones have no Workspace tab: picking it there is ignored.
+ * - `showConversation(tabKey)`: opens a conversation of the session in its chat.
  * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
  * - `openSettings(section)`: the Settings tab on one of its sections, for the
  *   creature of the active conversation (`settingsRequest` counts these).
@@ -51,6 +55,7 @@ import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { createUndo } from "./changes/undo"
 import { openInEditor } from "./editor/openInEditor"
 import { createViewing } from "./files/reference/viewing"
+import { pinnedSide, setPinnedWindow } from "./pinnedWindow"
 import { visibleChannels } from "./sessionChannels"
 import { SESSION_TABS, sessionTabs } from "./sessionModel"
 import { createLayers } from "@/features/session/touch/model/layers"
@@ -74,7 +79,8 @@ export function createSessionV2({
   const floating = ref(null)
   const beside = shallowRef(null)
   const widget = computed(() => (phone.value ? over.widget.value : floating.value))
-  const side = computed(() => (phone.value ? over.side.value : beside.value))
+  const side = computed(() => (phone.value ? over.side.value : beside.value || pinnedSide.value))
+  const showsPinned = (id) => side.value === pinnedSide.value && pinnedSide.value?.payload.id === id
   const addKind = ref(null)
   const addChannel = ref("")
   const debugView = ref("events")
@@ -131,7 +137,8 @@ export function createSessionV2({
   function showSide(kind, payload) {
     if (phone.value) return over.openSide(kind, payload)
     floating.value = null
-    beside.value = { kind, payload }
+    beside.value = kind === "widget" ? null : { kind, payload }
+    if (kind === "widget") setPinnedWindow(payload.id)
     if (tab.value !== "chat") setTab("chat")
   }
 
@@ -245,6 +252,7 @@ export function createSessionV2({
     settingsSection,
     settingsRequest,
     setTab,
+    showConversation: (tabKey) => chat.openTab(tabKey),
     stop,
     openSettings(section) {
       settingsSection.value = section
@@ -254,7 +262,7 @@ export function createSessionV2({
     },
     openWidget(id) {
       if (phone.value) over.openSheet("widget", { id })
-      else floating.value = floating.value === id ? null : id
+      else if (!showsPinned(id)) floating.value = floating.value === id ? null : id
     },
     /** Close the floating widget; on a phone it stays under what it opened. */
     closeWidget() {
@@ -269,12 +277,10 @@ export function createSessionV2({
     },
     closeSide() {
       if (phone.value) over.leavePage()
-      else beside.value = null
+      else if (beside.value) beside.value = null
+      else setPinnedWindow("")
     },
-    pinWidget(id) {
-      floating.value = null
-      beside.value = { kind: "widget", payload: { id } }
-    },
+    pinWidget: (id) => showSide("widget", { id }),
     sheet: over.sheet,
     sheetDepth: over.depth,
     openSheet: over.openSheet,
@@ -296,6 +302,9 @@ export function provideSessionV2(ctx) {
   provide(KEY, ctx)
   return ctx
 }
+
+/** The session around a component that may also stand outside one, or null. */
+export const findSessionV2 = () => inject(KEY, null)
 
 export function useSessionV2() {
   const ctx = inject(KEY, null)

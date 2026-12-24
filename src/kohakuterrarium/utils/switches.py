@@ -63,7 +63,9 @@ class Switch:
         return ", ".join(self.choices or ("true", "false"))
 
 
-ACCOUNTS = Switch("KT_AUTH_MULTI_USER", ("off", "optional", "required"), no="off")
+ACCOUNTS = Switch(
+    "KT_AUTH_MULTI_USER", ("off", "optional", "required"), yes="required", no="off"
+)
 REGISTRATION = Switch("KT_AUTH_REGISTRATION", ("open", "invite_only", "admin_only"))
 LOOPBACK_BYPASS = Switch("KT_AUTH_LOOPBACK_BYPASS")
 REFUSE_PUBLIC = Switch("KT_AUTH_REFUSE_PUBLIC_WITHOUT_LOGIN")
