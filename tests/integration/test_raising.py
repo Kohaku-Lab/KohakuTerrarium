@@ -262,24 +262,6 @@ def test_the_keeper_builds_a_creature(studio):
     # The user sees what the keeper tried, and goes on with it.
     assert "(2)" in studio.say("trial", "And black?")
 
-    # While the creature answers the user, the keeper does not take it away.
-    trial = studio.raising()["trial"]
-    sid, cid = trial["session_id"], trial["creature_id"]
-    again = {"message": "Hello", "fresh": True}
-    _Model.keeper += [ScriptEntry(calls=[("try_creature", again)])]
-    _Model.held.touch()
-    with studio.client.websocket_connect(
-        f"/ws/sessions/{sid}/creatures/{cid}/chat"
-    ) as ws:
-        ws.send_json({"type": "input", "content": "And white?"})
-        studio.until(lambda: studio.raising()["trial"]["busy"])
-        studio.say("keeper", "Try it from the start")
-        _Model.held.unlink()
-        studio.until(lambda: not studio.raising()["trial"]["busy"])
-    assert "is answering the user" in _Model.read_by_keeper[-1]
-    assert studio.raising()["trial"]["session_id"] == sid
-    assert "(3)" in studio.said("trial")[-1]
-
     # What it changed can be compared, under the new name, and is taken back.
     path = f"/studio/raise/creatures/{studio.name}"
     was = studio.ask("GET", f"{path}/before")
@@ -311,6 +293,24 @@ def test_the_keeper_builds_a_creature(studio):
     assert studio.raising()["before"] == ""
     studio.raising("/start-over", kind="keeper")
     assert not list((studio.root.parent / "studio" / "before").iterdir())
+
+    # While the creature answers the user, the keeper does not take it away.
+    trial = studio.raising()["trial"]
+    sid, cid = trial["session_id"], trial["creature_id"]
+    again = {"message": "Hello", "fresh": True}
+    _Model.keeper += [ScriptEntry(calls=[("try_creature", again)])]
+    _Model.held.touch()
+    with studio.client.websocket_connect(
+        f"/ws/sessions/{sid}/creatures/{cid}/chat"
+    ) as ws:
+        ws.send_json({"type": "input", "content": "And white?"})
+        studio.until(lambda: studio.raising()["trial"]["busy"])
+        studio.say("keeper", "Try it from the start")
+        _Model.held.unlink()
+        studio.until(lambda: not studio.raising()["trial"]["busy"])
+    assert "is answering the user" in _Model.read_by_keeper[-1]
+    assert studio.raising()["trial"]["session_id"] == sid
+    assert "(3)" in studio.said("trial")[-1]
 
 
 def test_the_keeper_builds_one_that_descends_and_wakes_by_itself(studio):
