@@ -1,6 +1,6 @@
 <template>
   <div class="kt-tap relative flex flex-col gap-1.5">
-    <AnswersOut :chat="chat" />
+    <AnswersOut :chat="chat" :tab="tabKey || ''" />
     <div v-if="queue.length" class="flex flex-col gap-1.5">
       <template v-for="qm in visibleQueue" :key="qm.id">
         <WaitingEventRow v-if="qm.waitingEvent" :row="qm" />
@@ -78,7 +78,7 @@ import { guestsAPI } from "@/features/guests/guestsApi"
 import WaitingEventRow from "@/features/chat/message/row/WaitingEventRow.vue"
 import { momentLabel } from "@/features/cluster/away/useMachineTexts"
 import { isOpenQuestion } from "@/features/chat/widgets/widgetModel"
-import AnswersOut from "@/features/session/chat/AnswersOut.vue"
+import AnswersOut from "@/features/questions/AnswersOut.vue"
 import ComposerContextMeter from "@/features/session/chat/ComposerContextMeter.vue"
 import ComposerModelPicker from "@/features/session/chat/ComposerModelPicker.vue"
 import AttachmentMark from "@/features/session/chat/AttachmentMark.vue"

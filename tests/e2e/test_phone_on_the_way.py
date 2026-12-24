@@ -1,7 +1,8 @@
 """A phone away from home: a notification comes, it is opened, and the network goes in the lift.
 
 A connection that lost its network stays open without a word. What the user says into it
-must be neither lost nor shown as arrived, and goes out by itself when KT answers again.
+must be neither lost nor shown as arrived, and goes out by itself when KT answers again,
+also an answer whose page was closed meanwhile.
 """
 
 import pytest
@@ -47,6 +48,9 @@ def test_a_question_answered_in_the_lift(tmp_path, browser):
         {"match": "Paint the shed", "response": ASKS},
         {"match": "Green", "response": "Green it is."},
         {"match": "And the door", "response": "The door too."},
+        {"match": "Paint the fence", "response": ASKS},
+        {"match": "Blue", "response": "Blue it is."},
+        {"match": "Paint the gate", "response": ASKS},
         {"response": "Hello."},
     ]
     kt = Kt(tmp_path / "home", script)
@@ -142,5 +146,41 @@ def test_a_question_answered_in_the_lift(tmp_path, browser):
         text("The door too.").wait_for(timeout=SHOWN)
         assert text("And the wall").count() == 0
         assert text("And the door").count() == 1
+
+        # An answer outlives its page, also seen from a computer.
+        def answer_in_the_lift(words: str) -> None:
+            part("question-words").wait_for(timeout=SHOWN)
+            lift.leave_network()
+            part("question-words").fill(words)
+            part("question-send").click()
+            page.clock.fast_forward(2_100)
+            page.clock.fast_forward(4_100)
+            part("answer-out").wait_for(timeout=SHOWN)
+            page.clock.fast_forward(100)
+            page.clock.fast_forward(5_100)
+            part("server-silent-unsent").wait_for(timeout=SHOWN)
+
+        def open_again() -> None:
+            page.goto("about:blank")
+            lift.come_back()
+            page.goto(f"{lift.url}/?open=session/{session}")
+
+        page.set_viewport_size({"width": 1280, "height": 800})
+        say("Paint the fence")
+        answer_in_the_lift("Blue")
+        assert part("question-unsent").count() == 1
+        open_again()
+        text("Blue it is.").wait_for(timeout=SHOWN)
+        assert part("answer-out").count() == 0
+
+        # The creature stopped asking meanwhile: the answer is not sent, and that is said.
+        say("Paint the gate")
+        answer_in_the_lift("Red")
+        server.post(f"/api/sessions/{session}/creatures/{one}/interrupt", {})
+        open_again()
+        part("answer-ended").wait_for(timeout=SHOWN)
+        assert "Red" in part("answer-out").inner_text()
+        part("answer-out-back").click()
+        part("answer-out").wait_for(state="detached", timeout=SHOWN)
         assert errors == []
         context.close()

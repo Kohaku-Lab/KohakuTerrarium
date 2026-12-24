@@ -228,7 +228,7 @@ const outage = useOutage(
   (tab) => openModel(ctx, tab),
 )
 // Nothing is known of the work while the server does not answer.
-const answerWaits = computed(() => Object.values(chat.answersOut || {}).includes(tabKey.value))
+const answerWaits = computed(() => Object.values(chat.answersOut || {}).some((answer) => !answer.ended && answer.tab === tabKey.value))
 const showProcessing = computed(() => !serverSilent.value && !answerWaits.value && (!!outage.line.value || !!room.workingLine.value || !!recovery.value || (!askedBelow.value && (runningJobs.value > 0 || streaming.value))))
 const processingLabel = computed(() => {
   if (room.channel.value) return room.workingLine.value

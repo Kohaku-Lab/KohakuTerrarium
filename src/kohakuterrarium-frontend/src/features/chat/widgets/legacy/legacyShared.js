@@ -15,15 +15,16 @@ export function optionLabel(options, id) {
   return option?.label || String(id ?? "")
 }
 
-/** What was answered to a confirm prompt, and by whom when it was not the user. */
+/** What was answered to a confirm prompt, by whom when it was not the user, and whether it is yet to be sent. */
 export function answerLine(widget, t) {
-  const { repliedActionId, repliedBy } = widget.resolution || {}
+  const { repliedActionId, repliedBy, waits } = widget.resolution || {}
   const answer = optionLabel(confirmWords(widget.spec, t).options, repliedActionId)
-  return [answer, repliedBy].filter(Boolean).join(" · ")
+  return [answer, repliedBy, waits && t("chat.awaitsLink")].filter(Boolean).join(" · ")
 }
 
 /** How an interaction ended, or what it waits for, in words; "" while it can be answered. */
 function endingLabel(resolution, t) {
+  if (resolution.waits) return t("chat.awaitsLink")
   if (resolution.timedOut) return t("interaction.timedOut")
   if (resolution.cancelled || resolution.repliedActionId === "cancel")
     return t("interaction.cancelled")
@@ -48,11 +49,12 @@ function foldedApproval(widget, t) {
   const answered = resolution.repliedActionId
   const denied = answered === approval.deny
   return {
-    icon: !answered
-      ? "i-carbon-time"
-      : denied
-        ? "i-carbon-close text-coral"
-        : "i-carbon-checkmark text-sage",
+    icon:
+      !answered || resolution.waits
+        ? "i-carbon-time"
+        : denied
+          ? "i-carbon-close text-coral"
+          : "i-carbon-checkmark text-sage",
     name: approval.subagent ? `${approval.tool} (${approval.subagent})` : approval.tool,
     text: promptSummary(message),
     ending: answered ? `→ ${answerLine(widget, t)}` : ending,

@@ -44,15 +44,34 @@ function create() {
   }
   read()
 
+  const chats = computed(() =>
+    Object.keys(finished.value).map((id) => {
+      const chat = useChatStore(id)
+      return { sessionId: chat._instanceGraphId || id, chat }
+    }),
+  )
+  // The sessions with answers of this page that KT does not have.
+  const unsent = computed(() =>
+    chats.value.filter(({ chat }) => Object.keys(chat.answersOut || {}).length),
+  )
   // Who has an answer of this page that waits for a connection.
   const answered = computed(() => {
     const keys = new Set()
-    for (const id of Object.keys(finished.value)) {
-      const chat = useChatStore(id)
-      for (const tab of Object.values(chat.answersOut || {}))
-        keys.add(waiterKey(chat._instanceGraphId || id, creatureNameFor(tab, chat._rootSourceName)))
+    for (const { sessionId, chat } of unsent.value) {
+      const waits = Object.values(chat.answersOut).filter((answer) => !answer.ended)
+      for (const { tab } of waits)
+        keys.add(waiterKey(sessionId, creatureNameFor(tab, chat._rootSourceName)))
     }
     return keys
+  })
+  /** How many answers and messages of this page go out as soon as KT answers. */
+  const unsentCount = computed(() => {
+    const answers = unsent.value.flatMap(({ chat }) => Object.values(chat.answersOut))
+    const rows = chats.value.flatMap(({ chat }) => Object.values(chat.queuedMessagesByTab || {}))
+    return (
+      answers.filter((answer) => !answer.ended).length +
+      rows.flat().filter((row) => row.awaitsLink).length
+    )
   })
 
   const list = (rows) =>
@@ -121,12 +140,14 @@ function create() {
     }
   }
 
-  return { open, all, items, finished, sessionName, answer, show, stop: subscribeAttention(read) }
+  const stop = subscribeAttention(read)
+  return { open, all, items, unsent, unsentCount, finished, sessionName, answer, show, stop }
 }
 
 /**
  * What waits for the user in any session, shared by the pill, the sheet, the Lab and the
- * session: `items` those someone stands still for, `all` also the questions left open.
+ * session: `items` those someone stands still for, `all` also the questions left open,
+ * `unsent` the sessions with answers that KT does not have yet.
  */
 export function useWaiting() {
   if (!shared) {

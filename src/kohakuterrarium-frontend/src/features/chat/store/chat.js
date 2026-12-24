@@ -2664,7 +2664,7 @@ const _chatStoreOptions = {
     queuedMessagesByTab: {},
     // Open questions of turns that are not loaded, as messages.
     questionsBesideByTab: {},
-    /** @type {Object<string, string>} Answers that wait for a connection: question → tab. */
+    /** @type {Object<string, object>} Answers that are not sent yet, by question. */
     answersOut: {},
     // Events the backend holds for the next round of a tab's creature; see
     // ``features/chat/store/inbound/waitingEvents.js``. Never part of the transcript.
@@ -3069,6 +3069,7 @@ const _chatStoreOptions = {
       this.capabilitiesByTab = {}
       syncRoster(this, instance, true)
       this.takeKeptMessages()
+      this.takeKeptAnswers()
 
       // Reset status store too. Actions run detached from any Vue
       // setup context, so ``injectScope()`` would return null —
@@ -4244,7 +4245,7 @@ const _chatStoreOptions = {
       const tab = source || ""
       const list = this.messagesByTab[tab] || []
       const target = list.find((m) => m.role === "ui_event" && m.eventId === data.event_id)
-      this._settleAnswer(data.event_id)
+      this._noteAnswerAck(data.event_id, data.status)
       if (target) _answerAcked(target, data.event_id, data.status)
     },
 
@@ -4347,7 +4348,7 @@ const _chatStoreOptions = {
       const target = this._findWidgetMessage(source || "", data.event_id)
       if (!target) return
       const kind = data.kind || "message"
-      if (kind === "message") this._settleAnswer(data.event_id)
+      if (kind === "message") this._noteAnswerAck(data.event_id, data.status)
       if (target.role === "widget") {
         target.lastAck = { kind, status: data.status || "" }
         if (kind === "state") this._forgetOwnWidgetState(source || "", data.event_id)

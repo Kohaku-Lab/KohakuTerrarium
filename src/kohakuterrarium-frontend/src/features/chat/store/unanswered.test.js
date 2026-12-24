@@ -309,6 +309,7 @@ describe("a change of a queued message whose connection is gone", () => {
 })
 
 describe("an answer given without a connection", () => {
+  const GREEN = { repliedActionId: "submit", repliedValues: { text: "Green" } }
   const question = () => ({
     id: "w1",
     role: "ui_event",
@@ -320,25 +321,82 @@ describe("an answer given without a connection", () => {
     socket.send.mock.calls
       .map(([frame]) => JSON.parse(frame))
       .filter((frame) => frame.type === "ui_reply")
+  /** Answer in the session of `ALICE` while nothing is connected. */
   const answerWithoutConnection = () => {
+    chat.initForInstance(ALICE)
     chat.messagesByTab.alice = [question()]
-    last().readyState = 3
-    last().onclose({ code: 1006, reason: "" })
     expect(chat.submitUIReply("alice", "ev_1", "submit", { text: "Green" })).toBe(true)
-    expect(chat.answersOut).toEqual({ ev_1: "alice" })
+    expect(chat.answersOut).toMatchObject({ ev_1: { tab: "alice", ended: false } })
+  }
+  const historyHas = (message) =>
+    vi.spyOn(chat, "_loadHistory").mockImplementation(async () => {
+      chat.messagesByTab.alice = message ? [message] : []
+      return true
+    })
+  async function connected() {
+    open()
+    await vi.waitFor(() => expect(chat._historyLoaded).toBe(true))
+  }
+  const ack = (status) => {
+    const frame = { type: "ui_reply_ack", source: "alice", event_id: "ev_1", status }
+    last().onmessage({ data: JSON.stringify(frame) })
   }
 
-  it.each([
-    ["is sent once over the next one", {}, 1],
-    ["is not sent when the question was answered elsewhere", { replied: true }, 0],
-    ["is not sent when the question is withdrawn", { superseded: true }, 0],
-  ])("%s", (_, meanwhile, times) => {
+  afterEach(() => vi.restoreAllMocks())
+
+  describe.each([
+    ["the page stays open", () => {}],
+    ["the page is closed and opened again", openAgain],
+  ])("when %s", (_, meanwhile) => {
+    it.each([
+      ["is sent when the question is open", {}, 1, false],
+      ["is not sent twice when it had arrived", { replied: true, ...GREEN }, 0, false],
+      [
+        "is not sent when another answer counted",
+        { replied: true, repliedActionId: "no" },
+        0,
+        true,
+      ],
+      ["is not sent when the question is withdrawn", { cancelled: true }, 0, true],
+    ])("%s", async (_, state, times, ended) => {
+      answerWithoutConnection()
+      meanwhile()
+      historyHas({ ...question(), ...state })
+      await connected()
+      expect(answers(last())).toHaveLength(times)
+      expect(chat.answersOut).toEqual(ended ? { ev_1: expect.objectContaining({ ended }) } : {})
+    })
+  })
+
+  it("that nobody waits for any more is told until the user closes it", async () => {
     answerWithoutConnection()
-    vi.advanceTimersByTime(10_000)
-    // The history of the new connection takes the place of what this page showed.
-    chat.messagesByTab.alice = [{ ...question(), ...meanwhile }]
-    open()
-    expect(answers(last())).toHaveLength(times)
+    openAgain()
+    // The question is older than the part of the history that is read.
+    historyHas(null)
+    await connected()
+    expect(answers(last())).toMatchObject([{ target: "alice", values: { text: "Green" } }])
+    ack("unknown")
+    const told = { ev_1: { ended: true, about: "Which colour?", ...GREEN } }
+    expect(chat.answersOut).toMatchObject(told)
+
+    openAgain()
+    expect(chat.answersOut).toMatchObject(told)
+    historyHas(null)
+    await connected()
+    expect(answers(last())).toEqual([])
+    chat.takeAnswerBack("ev_1")
+    openAgain()
     expect(chat.answersOut).toEqual({})
+  })
+
+  it("is forgotten by the device once the server has it", async () => {
+    answerWithoutConnection()
+    historyHas(question())
+    await connected()
+    ack("accepted")
+    openAgain()
+    historyHas(question())
+    await connected()
+    expect(answers(last())).toEqual([])
   })
 })
