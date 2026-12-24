@@ -133,13 +133,15 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
   /**
    * Whether the layout alone explains that a view at the end now has a smaller
    * offset: rows left the render window above it, the view got another height,
-   * or the content got shorter by at least as much. Never right after an upward
-   * gesture.
+   * the content got shorter by at least as much, or, while `arriving` at the end,
+   * taller by more than that. Never right after an upward gesture.
    */
-  function movedByLayout(el) {
+  function movedByLayout(el, arriving) {
     if (performance.now() - gestureUpAt < GESTURE_MS) return false
     if (windowStart.value !== lastWindowStart || el.clientHeight !== lastHeight) return true
-    return lastMaxTop - (el.scrollHeight - el.clientHeight) >= lastScrollTop - el.scrollTop
+    const shorter = lastMaxTop - (el.scrollHeight - el.clientHeight)
+    const up = lastScrollTop - el.scrollTop
+    return shorter >= up || (arriving && -shorter > up)
   }
 
   const historyExpander = createChatHistoryExpander({
@@ -275,7 +277,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
       tailFrame = null
       if (!shown || viewportEl.value !== el) return
       const dropped = el.scrollTop < at - 1
-      if (dropped && !movedByLayout(el)) return
+      if (dropped && !movedByLayout(el, true)) return
       if (!dropped && el.scrollHeight === height) still += 1
       else {
         still = 0
@@ -435,7 +437,7 @@ export function useTranscriptViewport({ chat, tabKey, instanceId, positions = ne
     onScroll() {
       const el = viewportEl.value
       const following = isNearBottom.value && !isHistoryMode.value
-      const byLayout = () => resizeFrame !== null || movedByLayout(el)
+      const byLayout = () => resizeFrame !== null || movedByLayout(el, tailFrame !== null)
       if (el && el.scrollTop < lastScrollTop && following && byLayout()) {
         goToTail(el)
         return

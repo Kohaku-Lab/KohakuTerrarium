@@ -189,7 +189,8 @@ describe("useTranscriptViewport and a reply that comes in large pieces", () => {
 
 describe("useTranscriptViewport and rows that grow once in view", () => {
   // A row off screen has a guessed height and takes its real one a frame after it is reached.
-  function growingViewport(growth) {
+  // Rows above that turn out shorter than guessed move the view up by `up` in the same frame.
+  function growingViewport(growth, { up = 0, onMove = () => {} } = {}) {
     const el = fakeViewport()
     let top = 0
     let grown = false
@@ -199,7 +200,11 @@ describe("useTranscriptViewport and rows that grow once in view", () => {
         top = Math.min(value, el.scrollHeight - el.clientHeight)
         if (!grown && value >= el.scrollHeight) {
           grown = true
-          requestAnimationFrame(() => (el.scrollHeight += growth))
+          requestAnimationFrame(() => {
+            el.scrollHeight += growth
+            top -= up
+            if (up) onMove()
+          })
         }
       },
     })
@@ -213,6 +218,16 @@ describe("useTranscriptViewport and rows that grow once in view", () => {
     for (let i = 0; i < 5; i += 1) await settle()
     expect(el.scrollHeight).toBe(2300)
     expect(el.scrollTop).toBe(1900)
+    expect(s.viewport.isNearBottom.value).toBe(true)
+    s.wrapper.unmount()
+  })
+
+  it("ends at the real end when the rows above get shorter and those in view taller", async () => {
+    const s = setup()
+    const el = growingViewport(33, { up: 2, onMove: () => s.viewport.handlers.onScroll() })
+    s.viewport.handlers.onViewportReady(el)
+    for (let i = 0; i < 5; i += 1) await settle()
+    expect(el.scrollTop).toBe(1633)
     expect(s.viewport.isNearBottom.value).toBe(true)
     s.wrapper.unmount()
   })
