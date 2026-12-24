@@ -254,6 +254,31 @@ async def test_ready_made_goes_on_here_when_this_is_its_creature(
     assert shell.draft == "Look around"
 
 
+async def test_what_was_chosen_when_kt_started_is_not_asked_again(
+    view, monkeypatch, tmp_path
+):
+    view["start"] = {"title": {"text": "Begin?"}, "options": [], "available": True}
+    view["texts"]["first_message"] = {"text": "Look around"}
+    prepared = []
+
+    async def choose(self, choice):
+        prepared.append(choice)
+        return f"@kt-biome/creatures/{choice}"
+
+    monkeypatch.setattr(SetupFlow, "choose_start", choose)
+    monkeypatch.setattr(mod, "resolve_package_path", lambda ref: tmp_path / ref[-5:])
+    state.update(begun=True, start="ready")
+    shell = _Shell()
+    shell.agent.config = SimpleNamespace(agent_path=tmp_path / "ready")
+    chrome = SimpleNamespace(channel=None)
+    screen = SimpleNamespace(composer=None, focus_id="c", chrome=chrome)
+    shell.composing = ComposerHelper(screen)
+    await mod.Setup(shell)._choose_start()
+    assert prepared == ["ready"] and shell.panels == []
+    assert shell.composing.drafts == {"c": "Look around"}
+    assert any("/setup" in told for told in shell.notices)
+
+
 async def test_a_package_that_cannot_be_fetched_leaves_the_other_ways(
     view, monkeypatch, tmp_path
 ):

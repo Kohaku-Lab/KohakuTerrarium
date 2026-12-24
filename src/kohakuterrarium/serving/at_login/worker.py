@@ -46,11 +46,15 @@ SETTING_NAMES = (
 class LoginStart:
     """Switches the start at login on and off for the worker of ``home``."""
 
+    # Below ``home``, for what the system runs at the login.
+    FOLDER = "at-login"
+    PREFIX = PREFIX
+
     def __init__(self, home: Path) -> None:
         self.home = Path(os.path.realpath(home))
-        self.files = self.home / "at-login"
+        self.files = self.home / self.FOLDER
         text = unicodedata.normalize("NFC", os.path.normcase(self.home))
-        self.name = PREFIX + hashlib.sha256(text.encode()).hexdigest()[:12]
+        self.name = self.PREFIX + hashlib.sha256(text.encode()).hexdigest()[:12]
         self.entries = login_entries()
 
     @property
@@ -60,6 +64,14 @@ class LoginStart:
             return self.settings().get("client_name") or self.home.name
         except (OSError, ValueError, yaml.YAMLError):
             return self.home.name
+
+    @property
+    def title(self) -> str:
+        return f"worker {self.worker}"
+
+    @property
+    def order_file(self) -> Path:
+        return self.files / keeper.ORDER
 
     @property
     def log(self) -> Path:
@@ -85,17 +97,21 @@ class LoginStart:
     def on(self, settings: Mapping[str, Any], environment: Mapping[str, str]) -> None:
         """Keep the settings in the folder and add the entry of this folder."""
         self.keep_settings(settings)
+        self.add(start_order(["lab-client", "--home-dir", str(self.home)], environment))
+
+    def add(self, order: Mapping[str, Any]) -> None:
+        """Add the entry of this folder; ``order`` says what the keeper starts."""
         self.files.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(keeper.__file__, self._script)
-        order = _order(self.home, environment)
-        (self.files / keeper.ORDER).write_text(
-            json.dumps(order, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        # What a server needs can be a secret.
+        fresh = self.files / f"{keeper.ORDER}.new"
+        write_private_text(fresh, json.dumps(order, ensure_ascii=False, indent=2))
+        fresh.replace(self.order_file)
         self.entries.write(self.name, self._command())
 
     def off(self) -> None:
         """Remove the entry of this folder; a running worker runs on."""
-        (self.files / keeper.ORDER).unlink(missing_ok=True)
+        self.order_file.unlink(missing_ok=True)
         self.entries.remove(self.name)
 
     def is_on(self) -> bool:
@@ -105,7 +121,7 @@ class LoginStart:
 
     def missing(self) -> str:
         """The first file that the entry needs and that is gone; empty when none is."""
-        needed = [*(self.entries.read(self.name) or []), str(self.files / keeper.ORDER)]
+        needed = [*(self.entries.read(self.name) or []), str(self.order_file)]
         paths = [part for part in needed if os.path.isabs(part)]
         return next((path for path in paths if not os.path.exists(path)), "")
 
@@ -154,20 +170,23 @@ class LoginStart:
         return [*_windowless(_python()), str(self._script)]
 
 
-def installed() -> list[LoginStart]:
-    """The workers of this user that have an entry."""
+def installed(kind: type[LoginStart] = LoginStart) -> list[LoginStart]:
+    """The workers of this user that have an entry; ``kind``: what else starts so."""
     entries = login_entries()
     if entries is None:
         return []
-    scripts = [Path((entries.read(name) or [""])[-1]) for name in entries.names()]
-    return [LoginStart(script.parent.parent) for script in scripts]
+    names = entries.names(kind.PREFIX)
+    scripts = [Path((entries.read(name) or [""])[-1]) for name in names]
+    return [kind(script.parent.parent) for script in scripts]
 
 
-def installed_from(folders: list[Path]) -> list[LoginStart]:
-    """The workers whose entry runs a program inside one of ``folders``."""
+def installed_from(
+    folders: list[Path], kind: type[LoginStart] = LoginStart
+) -> list[LoginStart]:
+    """Those of ``kind`` whose entry runs a program inside one of ``folders``."""
     inside = [Path(os.path.normcase(os.path.realpath(one))) for one in folders]
     found = []
-    for start in installed():
+    for start in installed(kind):
         program = Path(os.path.normcase((start.entries.read(start.name) or [""])[0]))
         if any(folder in program.parents for folder in inside):
             found.append(start)
@@ -189,8 +208,8 @@ def _windowless(command: list[str]) -> list[str]:
     return command
 
 
-def _order(home: Path, environment: Mapping[str, str]) -> dict[str, Any]:
-    """How the keeper starts the worker: its command and what changes around it."""
+def start_order(words: list[str], environment: Mapping[str, str]) -> dict[str, Any]:
+    """How the keeper starts ``kt`` with ``words``: the command and what changes around it."""
     # A launcher puts the release it chose on PYTHONPATH; the next start chooses anew.
     kept = (
         ["KT_CONFIG_DIR"] if is_briefcase_runtime() else ["KT_CONFIG_DIR", "PYTHONPATH"]
@@ -210,8 +229,15 @@ def _order(home: Path, environment: Mapping[str, str]) -> dict[str, Any]:
             "KT_BOOTSTRAP_DIR": bootstrap,
             TERMINAL_ENV: "1",
         }
-    command = [*_python(), "-m", module, "lab-client", "--home-dir", str(home)]
+    command = [*_python(), "-m", module, *words]
     return {"command": command, "env": env, "without": list(SETTING_NAMES)}
 
 
-__all__ = ["SETTINGS", "SETTING_NAMES", "LoginStart", "installed", "installed_from"]
+__all__ = [
+    "SETTINGS",
+    "SETTING_NAMES",
+    "LoginStart",
+    "installed",
+    "installed_from",
+    "start_order",
+]

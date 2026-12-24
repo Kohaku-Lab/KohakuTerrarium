@@ -20,48 +20,18 @@ def add_serve_subparser(subparsers) -> None:
     serve_sub = serve_parser.add_subparsers(dest="serve_command")
 
     start_parser = serve_sub.add_parser("start", help="Start the web daemon")
-    start_parser.add_argument("--host", default="127.0.0.1")
-    start_parser.add_argument("--port", type=int, default=8001)
+    _add_start_options(start_parser)
     start_parser.add_argument("--dev", action="store_true")
-    start_parser.add_argument(
-        "--log-level",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        default="INFO",
-    )
-    start_parser.add_argument(
-        "--mode",
-        choices=["standalone", "lab-host"],
-        default="standalone",
-        help="standalone (default) or lab-host (multi-node controller)",
-    )
-    start_parser.add_argument(
-        "--lab-bind",
-        default="",
-        help="lab-host: host:port to bind the Lab WebSocket transport (default 127.0.0.1:8100)",
-    )
     start_parser.add_argument(
         "--lab-token",
         default="",
         help="lab-host: token workers must present (default: one the host makes and shows)",
     )
     start_parser.add_argument(
-        "--home-dir",
-        default="",
-        help=(
-            "config home (api keys, OAuth tokens, profiles, MCP servers, "
-            "sessions). Sets KT_CONFIG_DIR. Default: ~/.kohakuterrarium."
-        ),
-    )
-    start_parser.add_argument(
         "-f",
         "--foreground",
         action="store_true",
         help="Run inline instead of spawning a daemon (Ctrl+C to stop)",
-    )
-    start_parser.add_argument(
-        "--no-resume",
-        action="store_true",
-        help="Do not restore the sessions that were running when the server last stopped",
     )
 
     stop_parser = serve_sub.add_parser("stop", help="Stop the web daemon")
@@ -97,11 +67,57 @@ def add_serve_subparser(subparsers) -> None:
     restart_parser.add_argument("--no-resume", action="store_true")
 
     serve_sub.add_parser("status", help="Show daemon status")
+    at_login = serve_sub.add_parser(
+        "at-login", help="Start the web daemon whenever you log in (off by default)"
+    )
+    at_login.add_argument(
+        "at_login_action",
+        nargs="?",
+        choices=("on", "off", "status"),
+        default="status",
+        help="on, with the options it starts with; off; or how it stands (default)",
+    )
+    _add_start_options(at_login)
     add_tunnel_subparser(serve_sub)
 
     logs_parser = serve_sub.add_parser("logs", help="Show daemon logs")
     logs_parser.add_argument("--follow", action="store_true")
     logs_parser.add_argument("--lines", type=int, default=80)
+
+
+def _add_start_options(parser: Any) -> None:
+    """How a background server starts, now or at the login."""
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8001)
+    parser.add_argument(
+        "--log-level",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        default="INFO",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["standalone", "lab-host"],
+        default="standalone",
+        help="standalone (default) or lab-host (multi-node controller)",
+    )
+    parser.add_argument(
+        "--lab-bind",
+        default="",
+        help="lab-host: host:port to bind the Lab WebSocket transport (default 127.0.0.1:8100)",
+    )
+    parser.add_argument(
+        "--home-dir",
+        default="",
+        help=(
+            "config home (api keys, OAuth tokens, profiles, MCP servers, "
+            "sessions). Sets KT_CONFIG_DIR. Default: ~/.kohakuterrarium."
+        ),
+    )
+    parser.add_argument(
+        "--no-resume",
+        action="store_true",
+        help="Do not restore the sessions that were running when the server last stopped",
+    )
 
 
 def add_tunnel_subparser(serve_sub: Any) -> None:
@@ -207,3 +223,10 @@ def add_run_server(subparsers: Any) -> None:
     parser.add_argument("--lab-bind", default=None)
     parser.add_argument("--lab-token", default=None)
     parser.add_argument("--idle-exit", type=float, default=None)
+
+
+def add_run_at_login(subparsers: Any) -> None:
+    """``kt __serve-at-login``: what the system starts at the login."""
+    parser = subparsers.add_parser("__serve-at-login", help=argparse.SUPPRESS)
+    _add_start_options(parser)
+    parser.set_defaults(dev=False)

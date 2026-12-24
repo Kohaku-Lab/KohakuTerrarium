@@ -78,7 +78,10 @@ def _ask(flow: SetupFlow, prompts: Prompts, lang: str) -> int:
     dialog.choose_approvals()
     if not creature:
         try:
-            creature = dialog.choose_creature()
+            if begins := flow.chosen_start():
+                creature = asyncio.run(flow.choose_start(begins))
+            else:
+                creature = dialog.choose_creature()
         except (KTError, OSError) as error:
             prompts.say(prompts.text("cli.details", text=str(error)))
             return 1

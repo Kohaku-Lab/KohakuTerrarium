@@ -81,6 +81,7 @@ kt serve logs --lines 200
 kt serve stop                   # ends in order, and is ended after 30 s
 kt serve stop --timeout 60       # give it longer
 kt serve restart                # stop then start
+kt serve at-login on            # start it whenever you log in; off by default
 ```
 
 `stop` and `restart` have the server save its sessions and end what they run. While creatures are at work, the command names them. After `--timeout` seconds the server is ended whatever it does. The sessions that ran come back with the next start, and a creature that was in the middle of a turn goes on with it.

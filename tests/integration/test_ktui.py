@@ -49,6 +49,7 @@ from kohakuterrarium.core.jobs.job import JobState
 from kohakuterrarium.llm.codex.sign_in import flow as codex_flow
 from kohakuterrarium.llm.deferred_provider import DeferredLLMProvider
 from kohakuterrarium.llm.demo.provider import DemoProvider
+from kohakuterrarium.llm.demo.script import script
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.resolve import load_presets, save_backend
 from kohakuterrarium.llm.profiles.types import LLMBackend
@@ -740,6 +741,19 @@ async def _lessons(monkeypatch, tmp_path) -> None:
         app.inject({"key": "down"}, {"key": "enter"})
         await _until(lambda: "Five tasks are in" in screen(), "the file")
         assert (practice_folder() / "list.md").is_file()
+
+        # asked for it again and refused: one plain line for the user
+        await _settled()
+        await _type(app, script("en").send["list"])
+        await _until(lambda: shell.interactions.count == 2, "the question again")
+        app.inject({"key": "alt+j"})
+        await _until(lambda: "Allow tool: write?" in screen(), "the next one")
+        await _settled()
+        app.inject({"key": "f2"})
+        await _until(lambda: "Allow once" in screen(), "the answers")
+        app.inject({"key": "enter"})
+        await _until(lambda: "You said no to write." in screen(), "the refusal")
+        assert not any(word in screen() for word in ("ERROR", "permgate"))
         await next_step("2/5  Tools", "Next lesson")
 
         await next_step("3/5  Channels", "Add reviewer and ask it", opened=True)

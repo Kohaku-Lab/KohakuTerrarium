@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from kohakutui.ui import Cell, Code, Markdown, Node, Stack, Text
 
+from kohakuterrarium.builtins.ktui.call_ends import plain_end
 from kohakuterrarium.builtins.ktui.format import clock
 from kohakuterrarium.builtins.ktui.spent import used
 from kohakuterrarium.builtins.ktui.tool_bodies import image_cell, media_cell
@@ -145,6 +146,8 @@ FINAL = {
 
 
 def _result(trace: Trace) -> Cell:
+    if plain := plain_end(trace.error):
+        return Cell(role="assistant", children=[Text(plain, tone="muted")])
     if trace.error:
         return Cell(role="error", children=[Text(trace.error)])
     text = trace.result or say("(it returned nothing)")

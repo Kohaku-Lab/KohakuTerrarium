@@ -5,6 +5,7 @@ import io
 import pytest
 
 from kohakuterrarium.cli.gem import chat as chat_module
+from kohakuterrarium.utils.language import LANGUAGES, prefer
 
 from tests.unit.cli.gem.conftest import run
 
@@ -92,6 +93,32 @@ def test_who_sits_at_a_terminal_picks_the_app_and_reads_its_steps(
     assert asked[1][2]["app"] == "tele"
     err = capsys.readouterr().err
     assert "1. 打開 BotFather。" in err and "開く" not in err
+
+
+@pytest.mark.parametrize("language", LANGUAGES[1:])
+def test_the_places_are_told_in_the_language_of_the_user(server, capsys, language):
+    _, answers = server
+    crowd = {**PLACE, "everybody": True, "people": {}}
+    mine = {**PLACE, "kind": "mine", "people": {}, "where": ""}
+    links = [
+        {**LINK, "places": [crowd, mine]},
+        {**LINK, "state": "connecting"},
+        {**LINK, "state": "problem"},
+    ]
+    answers[CHAT] = (200, {"apps": [], "links": links})
+    prefer(language)
+    try:
+        assert run("chat", "ruby") == 0
+        assert run("connect", "ruby") == 1
+        answers[CHAT] = (200, {"apps": [], "links": []})
+        assert run("chat", "ruby") == 0
+    finally:
+        prefer(None)
+    out, err = capsys.readouterr()
+    for english in ("heard", "nobody", "everybody", "connected", "a group", "Not in"):
+        assert english not in out
+    assert "#work" in out and "installed package" not in err
+    assert "kt install @kt-biome" in err
 
 
 def test_who_is_heard(server, capsys):
