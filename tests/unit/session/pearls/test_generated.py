@@ -8,15 +8,12 @@ from kohakuterrarium.core.tools.output import artifact_served_url
 from kohakuterrarium.session.pearls.generated import content_digest, keep_generated
 from kohakuterrarium.session.pearls.read import list_pearls
 from kohakuterrarium.session.pearls.record import new_version, publish_version
-from kohakuterrarium.session.store import SessionStore
 from tests.helpers.pearl_agents import RecordedAgent
 
 
 @pytest.fixture
-def agent(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    yield RecordedAgent(store)
-    store.close()
+def agent(store):
+    return RecordedAgent(store)
 
 
 def _picture(store, body):
@@ -71,6 +68,5 @@ async def test_what_is_not_stored_is_left_alone(agent):
     await keep_generated(agent, ["data:image/png;base64,AA", "https://x/y.png"], "t")
     await keep_generated(agent, ["/api/sessions/s/artifacts/gone.png"], "t")
     assert await _pearls(agent) == []
-    agent.session_store, store = None, agent.session_store
+    agent.session_store = None
     await keep_generated(agent, ["/api/sessions/s/artifacts/a.png"], "t")
-    agent.session_store = store

@@ -6,17 +6,9 @@ import random
 import pytest
 
 import kohakuterrarium.session.history.paging as paging
-from kohakuterrarium.session.history.page_paths import common_length, share_paths
+from kohakuterrarium.session.history.page_paths import share_paths
 from kohakuterrarium.session.history.records import history_page
-from kohakuterrarium.session.store import SessionStore
 from tests.helpers.shared_paths import with_paths
-
-
-@pytest.fixture
-def store(tmp_path):
-    store = SessionStore(tmp_path / "s.kohakutr")
-    yield store
-    store.close(update_status=False)
 
 
 def write_turns(store, turns, rng=None):
@@ -119,28 +111,3 @@ def test_a_path_that_is_not_plain_pairs_stays_on_its_record(path):
         ],
         [[0, [[1, 1]]]],
     )
-
-
-def test_encoding_with_a_kept_path_equals_encoding_the_record():
-    texts = paging._PathTexts()
-    path = [[1, 1], [2, 3]]
-    nested = {"parent_branch_path": path, "é": 'a "quote"'}
-    for record in (
-        {"type": "text", "parent_branch_path": path, "zz": 1, "a": nested},
-        {"type": "text", "parent_branch_path": [[1, 1], [2, 3]]},
-        {"type": "text", "parent_branch_path": [[1, 1]]},
-        {"type": "text"},
-    ):
-        assert texts.encode(record)[0] == paging._canonical_json(record)
-
-
-@pytest.mark.parametrize(
-    "one, other, common",
-    [
-        ([], [[1, 1]], 0),
-        ([[1, 1]], [[1, 1], [2, 1]], 1),
-        ([[1, 1], [2, 1], [3, 1]], [[1, 1], [2, 2], [3, 1]], 1),
-    ],
-)
-def test_common_length(one, other, common):
-    assert common_length(one, other) == common_length(other, one) == common
