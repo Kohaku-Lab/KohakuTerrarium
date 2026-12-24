@@ -34,10 +34,22 @@ def test_contributes_one_configured_canvas_tool():
     assert tool.allowed_hosts == ("cdn.tailwindcss.com",)
     assert tool.default_surface == "chat"
     assert plugin.get_options() == {
-        "allowed_hosts": ["cdn.tailwindcss.com"],
+        "allowed_hosts": ["tailwind"],
         "default_surface": "chat",
         "max_document_kb": 256,
     }
+
+
+def test_options_changed_in_a_session_reach_the_tool_together_or_not_at_all():
+    plugin = AppsPlugin()
+    plugin.set_options({"allowed_hosts": ["cdn.example.org"], "max_document_kb": 64})
+    assert plugin.tool.allowed_hosts == ("cdn.example.org",)
+    assert plugin.tool.max_document_bytes == 64 * 1024
+    before = plugin.get_options()
+    with pytest.raises(ValueError):
+        plugin.set_options({"max_document_kb": 8, "allowed_hosts": ["http://a.b"]})
+    assert plugin.get_options() == before
+    assert plugin.tool.max_document_bytes == 64 * 1024
 
 
 def test_options_dict_and_defaults():

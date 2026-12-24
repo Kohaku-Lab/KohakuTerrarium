@@ -26,6 +26,7 @@ from kohakuterrarium.terrarium.drive.errors import (
     DriveRegistrationNotFoundError,
 )
 from kohakuterrarium.terrarium.drive.models import ActorRef
+from kohakuterrarium.terrarium.drive.standing import standing_word, stop_text
 
 _SUBCOMMANDS = frozenset(
     {"list", "show", "create", "pause", "resume", "wake", "cancel", "progress"}
@@ -117,7 +118,7 @@ class DrivesCommand(BaseUserCommand):
             return UserCommandResult(output=ctx.say("No drives in this graph."))
         items = [
             {
-                "label": f"{r['title']} [{r['status']}]",
+                "label": f"{r['title']} [{standing_word(r)}]",
                 "description": (
                     f"id={r['drive_id']} {ctx.say('owner')}={r['owner']} "
                     f"{ctx.say('assignee')}={r.get('assignee_creature_id') or '-'}"
@@ -347,7 +348,8 @@ def _panel(say: Say, title: str, record: dict[str, Any]) -> UserCommandResult:
     fields = [
         {"key": "id", "value": record.get("drive_id", "")},
         {"key": say("title"), "value": record.get("title", "")},
-        {"key": say("status"), "value": record.get("status", "")},
+        {"key": say("status"), "value": say(standing_word(record))},
+        *_stopped(say, record.get("stopped")),
         {"key": say("last change"), "value": changed},
         {"key": say("revision"), "value": str(record.get("revision", ""))},
         {"key": say("kind"), "value": record.get("kind", "")},
@@ -368,11 +370,21 @@ def _panel(say: Say, title: str, record: dict[str, Any]) -> UserCommandResult:
     return UserCommandResult(output=text, data=ui_info_panel(title, fields))
 
 
+def _stopped(say: Say, stopped: dict[str, Any] | None) -> list[dict[str, str]]:
+    """Why a drive has no next turn, and what came of it."""
+    if not stopped:
+        return []
+    fields = [{"key": say("reason"), "value": stop_text(stopped, say)}]
+    if stopped["last"]:
+        fields.append({"key": say("last result"), "value": stopped["last"]})
+    return fields
+
+
 def _rows_text(say: Say, rows: list[dict[str, Any]]) -> str:
     lines = [f"{say('Drives')}:"]
     for r in rows:
         lines.append(
-            f"  {r['drive_id']}  [{r['status']}]  rev {r['revision']}  {r['title']}"
+            f"  {r['drive_id']}  [{standing_word(r)}]  rev {r['revision']}  {r['title']}"
         )
     return "\n".join(lines)
 

@@ -99,6 +99,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "패키지 {package} {installed}이(가) 쓰는 내장 하위 에이전트 '{name}'은(는) 이제 없어 건너뛰었습니다. 나머지 설정은 그대로 불러옵니다. 작은 조사에는 explore나 critic을, 큰 일에는 그래프의 크리처를 쓰세요.",
         "Das Paket {package} {installed} nutzt den eingebauten Sub-Agenten '{name}', den es nicht mehr gibt; er wird übersprungen, der Rest wird geladen. Für kleine Prüfungen gibt es explore und critic, für größere Arbeit Kreaturen im Graphen.",
     ),
+    "`{name}` no longer exists and is left out": (
+        "`{name}` 已經沒有了，會略過",
+        "`{name}` 已经没有了，会略过",
+        "`{name}` はなくなったため、読み込みません",
+        "`{name}`은(는) 이제 없으므로 건너뜁니다",
+        "`{name}` gibt es nicht mehr; es wird weggelassen",
+    ),
+    "`{name}` no longer exists and is left out; add `ask` if the creature should ask the user": (
+        "`{name}` 已經沒有了，會略過；要讓生物能問使用者，請加上 `ask`",
+        "`{name}` 已经没有了，会略过；要让生物能问用户，请加上 `ask`",
+        "`{name}` はなくなったため、読み込みません。生物がユーザーに質問できるようにするには `ask` を加えてください",
+        "`{name}`은(는) 이제 없으므로 건너뜁니다. 생물이 사용자에게 물어볼 수 있게 하려면 `ask`를 추가하세요",
+        "`{name}` gibt es nicht mehr; es wird weggelassen. Ergänze `ask`, wenn die Kreatur den Nutzer fragen können soll",
+    ),
     "Sub-agent '{name}' sets interactive, which has no effect: it runs as a normal sub-agent. Remove interactive and context_mode from its config.": (
         "子代理「{name}」設了 interactive，但沒有作用：它就是一般的子代理。請從設定移除 interactive 和 context_mode。",
         "子代理“{name}”设了 interactive，但没有作用：它就是一般的子代理。请从配置移除 interactive 和 context_mode。",

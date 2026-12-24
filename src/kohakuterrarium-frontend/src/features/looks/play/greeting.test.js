@@ -33,6 +33,19 @@ it("answers at once, each time with another of its own loops, never with the cal
   expect(names.every((name, nth) => name !== names[nth - 1])).toBe(true)
 })
 
+it("answers with the whole quiet loop, its event too", () => {
+  const tempo = createTempo({ work: { ms: [100, 100, 100, 100], again: [1, 0] } })
+  tempo.want("idle", 0)
+  tempo.greet(0)
+  expect([0, 100, 200, 300, 400].map((now) => tempo.at(now)?.frame)).toEqual([
+    0,
+    1,
+    2,
+    3,
+    undefined,
+  ])
+})
+
 it("ends the loop it is in and does not begin another one for a greeting meanwhile", () => {
   const tempo = createTempo(WORKS)
   tempo.want("idle", 0)

@@ -571,6 +571,8 @@ jobs:
 
 `python_dependencies` 列出的库在那里也要装好：检查之前先执行 `kt install .`。
 
+为 2.2 写的包：[从 2.2 到 3.0](from-2-to-3.md) 说明要改什么，以及怎么用一个包同时支持两个版本。
+
 ## 发布
 
 1. 把仓库推到任何 git 服务器，并打上版本：`git tag v0.1.0`，再 `git push --tags`。`kohaku.yaml` 里的 `version:` 写同一个号码。

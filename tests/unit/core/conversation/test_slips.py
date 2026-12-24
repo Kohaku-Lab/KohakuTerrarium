@@ -143,12 +143,12 @@ class TestConversation:
         assert conversation.to_messages() == plain
 
     def test_json_round_trip_keeps_slips_beside_the_same_parts(self):
-        # Conversation JSON drops file parts, so later positions move up.
         loaded = Conversation.from_json(self._conversation().to_json())
         request = loaded.to_messages(slips=True)
         assert request[1]["content"] == "<a>one<b>two"
         assert [p.get("text", p["type"]) for p in request[2]["content"]] == [
             "<a>",
+            "file",
             "image_url",
             "<b>",
             "end",

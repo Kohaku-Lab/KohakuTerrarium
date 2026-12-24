@@ -72,6 +72,7 @@ from kohakuterrarium.builtins.user_commands import (
 )
 from kohakuterrarium.external.access import selectable_entries
 from kohakuterrarium.llm.profiles.resolve import list_all as list_all_presets
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.creature.kept_inputs import inject_typed
 from kohakuterrarium.utils.logging import get_logger
@@ -135,7 +136,7 @@ class RichCLIApp(AppPickersMixin, AppOutputMixin, AppMultiCreatureMixin, AppDriv
         model = agent.llm_identifier() or getattr(agent.llm, "model", "") or ""
         if model:
             self.live_region.update_footer_model(model)
-        max_ctx = getattr(agent.llm, "_profile_max_context", 0) or 0
+        max_ctx = room_of(agent.llm).tokens
         if max_ctx:
             self.live_region.footer._max_context = max_ctx
 

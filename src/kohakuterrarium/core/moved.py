@@ -2,6 +2,7 @@
 
 # A former module -> the one of today, which may take other arguments.
 _NOW = {
+    "kohakuterrarium.builtins.tools.app": "kohakuterrarium.builtins.tools.canvas",
     "kohakuterrarium.builtins.tools.ask_user": "kohakuterrarium.builtins.tools.ask",
     "kohakuterrarium.builtins.tools.app": "kohakuterrarium.builtins.tools.canvas",
     "kohakuterrarium.builtins.tools.app.show": "kohakuterrarium.builtins.tools.canvas",
@@ -14,6 +15,21 @@ _NOW = {
     "kohakuterrarium.builtins.user_commands.scratchpad": (
         "kohakuterrarium.builtins.user_commands.memory"
     ),
+    "kohakuterrarium.modules.sandbox.host_api": "kohakuterrarium.utils.host_api",
+    "kohakuterrarium.studio.attach.pty": "kohakuterrarium.studio.node.attach.pty",
+    "kohakuterrarium.studio.attach.widget_frames": (
+        "kohakuterrarium.studio.node.attach.widget_frames"
+    ),
+    "kohakuterrarium.studio.sessions.memory": "kohakuterrarium.studio.sessions.search",
+    "kohakuterrarium.studio.sessions.wiring": (
+        "kohakuterrarium.studio.node.sessions.wiring"
+    ),
+    **{
+        f"kohakuterrarium.studio.sessions.creature.{name}": (
+            f"kohakuterrarium.studio.node.creature.{name}"
+        )
+        for name in ("command", "model", "modules", "plugins", "state")
+    },
     **{
         f"kohakuterrarium.session.memory.{name}": f"kohakuterrarium.session.search.{name}"
         for name in (

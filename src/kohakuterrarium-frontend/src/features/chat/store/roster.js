@@ -70,6 +70,22 @@ function modelInfo(c) {
     contextWindow: c.context_window || null,
     compactThreshold: c.compact_threshold || 0,
     contextLimit: c.context_limit || 0,
+    given: c.given || null,
+  }
+}
+
+/** Go on with a conversation whose creature or channel got another name, here or anywhere else. */
+function followNames(chat, members, channels) {
+  for (const { creature_id: id, name } of members) {
+    const known = chat.creatureIdsByTab
+    if (!id || Object.hasOwn(known, name)) continue
+    const before = Object.keys(known).find((tab) => tab !== "root" && known[tab] === id)
+    if (before && !members.some((one) => one.name === before)) chat.retarget(before, name)
+  }
+  for (const { name, former_names: former = [] } of channels) {
+    const before = former.findLast((one) => chat.tabs.includes(`ch:${one}`))
+    if (before && !channels.some((one) => one.name === before))
+      chat.retarget(`ch:${before}`, `ch:${name}`)
   }
 }
 
@@ -77,6 +93,7 @@ function modelInfo(c) {
 export function syncRoster(chat, instance, initial = false) {
   const members = (instance.creatures || []).filter((c) => c?.name)
   if (!initial && !members.length) return
+  if (!initial) followNames(chat, members, instance.channels || [])
   const root = (instance.has_root && members.find((c) => c.is_root)?.name) || null
   const current = new Map(members.map((c) => [c.name, c]))
   if (root) current.set("root", current.get(root))

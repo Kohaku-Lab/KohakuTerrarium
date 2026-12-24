@@ -164,14 +164,23 @@ def test_a_long_text_is_written_once_and_recovered_whole():
         text += part
         segment.append(part)
         assert _saved(store) == text
-    pieces = [key for rows in store.state.written for key in rows[:-1]]
-    assert len(pieces) == len(set(pieces)) == len(text) // 1500
-    assert max(len(value) for value in map(str, store.state.values())) < 1600
+    assert {len(rows) for rows in store.state.written} == {1}
+    assert max(map(len, store.state.values())) <= 800 + 600
 
     segment.take()
     segment.clear()
     assert _saved(store) == ""
     assert not any(store.state.values()), "nothing of the text is left behind"
+
+
+def test_a_text_that_an_earlier_kt_left_is_recovered_and_cleared():
+    store = _Memory()
+    store.state["alice:open_text"] = {"pieces": 2, "tail": "end"}
+    store.state.put_many([("alice:open_text:0", "a "), ("alice:open_text:1", "b ")])
+    segment = OpenTextSegment(store, "alice")
+    assert segment.recover() == "a b end"
+    segment.clear()
+    assert not any(store.state.values())
 
 
 def test_a_shorter_text_replaces_a_long_one_that_was_never_cleared():

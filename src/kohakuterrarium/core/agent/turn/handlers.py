@@ -4,6 +4,10 @@ import asyncio
 import json
 
 from kohakuterrarium.errors import AgentNotRunningError
+from kohakuterrarium.core.agent.model_room import (
+    follow_model_server,
+    tell_calls_as_text,
+)
 from kohakuterrarium.core.agent.turn.mid_turn import AgentMidTurnMixin
 from kohakuterrarium.core.agent.turn.output_wiring import (
     AgentOutputWiringMixin,
@@ -196,6 +200,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """
         ctx = event.context or {}
         is_rerun = bool(ctx.get("rerun"))
+        paused = getattr(self, "_paused", False)
         if not self._running:
             # A stopped agent must not report a dropped event as accepted.
             if event.type == "user_input" and getattr(self, "_strict", True):
@@ -206,28 +211,25 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
             logger.debug("Dropping event, agent stopped", event_type=event.type)
             return None
 
-        if getattr(self, "_paused", False):
-            # A caller that waits for its turn is turned away instead of being
-            # held for the length of the pause.
-            if is_rerun or ctx.get("await_turn"):
-                logger.info("Rejecting ingress while paused", event_type=event.type)
-                return None
-            stamp_pending_id(event)
-            self._queue_event(EventEnvelope(event))
+        # A caller that waits for its turn is turned away instead of being
+        # held for the length of the pause.
+        if paused and (is_rerun or ctx.get("await_turn")):
+            logger.info("Rejecting ingress while paused", event_type=event.type)
             return None
 
-        if (
+        joins = (
             not is_rerun
             and not keeps_own_turn(event)
             and self._processing_lock.locked()
             and getattr(self, "_active_turn_open", True)
-        ):
+        )
+        if joins or paused:
             stamp_pending_id(event)
             if capture is not None:
-                self._attach_folded_capture(capture)
+                self._attach_folded_capture(capture, joins=joins)
             self._put_in_inbox(EventEnvelope(event, capture=capture))
             logger.info(
-                "Event folded into running turn",
+                "Event folded into running turn" if joins else "Event waits for resume",
                 event_type=event.type,
                 queued=len(self._event_inbox),
             )
@@ -288,6 +290,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
         """Inner loop: run LLM → dispatch tools → collect feedback → repeat."""
         if self._mcp_start is not None and not self._interrupt_requested:
             await self._mcp_start.wait()
+        await follow_model_server(self)
         tries = self.outage.tries()
         # The text of an answer that broke off, while the next one goes on from it.
         begun: list[str] = []
@@ -312,6 +315,7 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                 begun = [*begun, *round_result.text_output] if goes_on else []
                 continue
             tries.answered()
+            tell_calls_as_text(self)
             _add_round(said, round_result, goes_on=bool(begun))
             # Track the final round's text separately for output-wiring
             # emission (REPLACE each iteration — we want only the last round).
@@ -749,16 +753,6 @@ class AgentHandlersMixin(AgentMidTurnMixin, AgentToolsMixin, AgentOutputWiringMi
                     if text:
                         feedback_parts.append(text)
                         jobs = [job_id for job_id in handle_order if job_id in results]
-
-        # A direct job promoted to background mid-wait also defers this
-        # turn's output wire (deliverable — promoted directs are ordinary
-        # tools/sub-agents that report back). Record it so the guard sees it.
-        if had_promotions:
-            for jid, promoted_handle in handles.items():
-                if getattr(
-                    promoted_handle, "promoted", False
-                ) and self._bg_controller_notify.get(jid, True):
-                    self._expect_background_report(jid)
 
         # If promotions happened, the controller must continue so the model
         # sees the placeholder and can proceed working on other tasks.

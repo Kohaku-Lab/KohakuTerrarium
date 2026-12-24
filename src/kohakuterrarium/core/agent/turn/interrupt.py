@@ -177,12 +177,7 @@ class AgentInterruptMixin:
             if not handle.promote():
                 return False
             self.executor.let_go(job_id)
-            self.output_router.notify_activity(
-                "task_promoted",
-                f"[{job_id}] Moved to background",
-                metadata={"job_id": job_id},
-            )
-            logger.info("Task promoted", job_id=job_id)
+            self._handle_promotion(job_id)
             return True
 
         # Thread-safe promotion: asyncio.Event.set() must run on the

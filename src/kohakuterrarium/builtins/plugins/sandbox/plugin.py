@@ -88,8 +88,9 @@ class SandboxPlugin(BasePlugin):
     """Enforce a hard sandbox policy through plugin hooks."""
 
     name = "sandbox"
-    description = "Hard sandbox policy for file/network/subprocess execution"
-    priority = 1
+    description = "Limits which files, hosts and programs the tools reach."
+    # Judges the arguments that other plugins leave, before permgate asks about them.
+    priority = 90
     inherit_fork_policy = True
 
     @classmethod

@@ -6,18 +6,26 @@ its key here. One without a translation is said in English.
 
 from typing import Any
 
-from kohakuterrarium.builtins.command_words import de, ja, ko, refused, zh_cn, zh_tw
+from kohakuterrarium.builtins.command_words import (
+    de,
+    ja,
+    ko,
+    refused,
+    stopped,
+    zh_cn,
+    zh_tw,
+)
 from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.language import DEFAULT, closest
 
 cell_len = deferred("rich.cells:cell_len")
 
 WORDS: dict[str, dict[str, str]] = {
-    "zh-TW": zh_tw.WORDS | refused.words(0),
-    "zh-CN": zh_cn.WORDS | refused.words(1),
-    "ja": ja.WORDS | refused.words(2),
-    "de": de.WORDS | refused.words(4),
-    "ko": ko.WORDS | refused.words(3),
+    "zh-TW": zh_tw.WORDS | refused.words(0) | stopped.words(0),
+    "zh-CN": zh_cn.WORDS | refused.words(1) | stopped.words(1),
+    "ja": ja.WORDS | refused.words(2) | stopped.words(2),
+    "de": de.WORDS | refused.words(4) | stopped.words(4),
+    "ko": ko.WORDS | refused.words(3) | stopped.words(3),
 }
 
 
