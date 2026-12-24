@@ -336,8 +336,9 @@ tags:
 | `GET /api/catalog/marketplace/sources` | Configured source list (in lookup order). |  |
 | `POST /api/catalog/marketplace/sources` |  | `{url*, alias}` |
 | `GET /api/catalog/models` | Load profile availability without blocking the event loop on config reads. |  |
+| `POST /api/catalog/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/catalog/modules/{kind}` |  |  |
-| `POST /api/catalog/modules/{kind}` |  | `{name*, template, plug_into}` |
+| `POST /api/catalog/modules/{kind}` |  | `{name*, template, description, plug_into}` |
 | `DELETE /api/catalog/modules/{kind}/{name}` |  | `?confirm` |
 | `GET /api/catalog/modules/{kind}/{name}` |  |  |
 | `PUT /api/catalog/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |
@@ -404,6 +405,7 @@ tags:
 | `GET /api/settings/backends` | Return all configured LLM backends, and the file they and the presets are in. |  |
 | `POST /api/settings/backends` | Validate and persist an LLM backend record. | `{name*, backend_type, base_url, api_key_env, provider_name, provider_native_tools, api_dialect, parallel}` |
 | `DELETE /api/settings/backends/{name}` | Delete a user's LLM backend, with `presets` its presets too. | `?presets` |
+| `POST /api/settings/backends/{name}/look` | Say whether the address, the key and a model of a provider are right. | `?lang` `{model}` |
 | `POST /api/settings/backends/{name}/models` | Read the named host provider's catalog without saving presets. | `?refresh, revalidate` |
 | `PUT /api/settings/backends/{name}/outage` | Change how a provider that does not answer is asked again. | `{enabled, tries, first_wait}` |
 | `GET /api/settings/browser` | The switch, the state of the program, and what is kept of logins. | `?node` |
@@ -712,8 +714,9 @@ tags:
 | `GET /api/studio/creatures/{name}/prompts/{rel}` |  |  |
 | `PUT /api/studio/creatures/{name}/prompts/{rel}` |  | `{content*}` |
 | `POST /api/studio/module_schema` |  | `{kind*, name, type, module, class_name}` |
+| `POST /api/studio/modules/tools/{name}/try` | Call the saved tool once; `{ok, output, error, line, seconds}`. | `{args, pwd}` |
 | `GET /api/studio/modules/{kind}` |  |  |
-| `POST /api/studio/modules/{kind}` |  | `{name*, template, plug_into}` |
+| `POST /api/studio/modules/{kind}` |  | `{name*, template, description, plug_into}` |
 | `DELETE /api/studio/modules/{kind}/{name}` |  | `?confirm` |
 | `GET /api/studio/modules/{kind}/{name}` |  |  |
 | `PUT /api/studio/modules/{kind}/{name}` |  | `{mode, form, execute_body, raw_source}` |

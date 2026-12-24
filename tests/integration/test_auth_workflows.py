@@ -239,6 +239,23 @@ def _an_account_does_what_its_administrator_chose(client, host, admin, folders):
     assert read(friend, other).json()["content"] == "note"
     assert {"read", "bash"} <= tools(friend, other)
 
+    # Code in their Studio runs for the friend and not for the guest.
+    for who, runs in ((guest, False), (friend, True)):
+        studio, ran = "/api/studio", other / f"ran-{runs}"
+        opened = client.post(
+            f"{studio}/workspace/open", json={"path": "@"}, headers=who
+        )
+        assert opened.status_code == 200, opened.text
+        made = client.post(f"{studio}/modules/tools", json={"name": "t"}, headers=who)
+        assert made.status_code == 201, made.text
+        source = f"open({str(ran)!r}, 'w').close()\n" + made.json()["raw_source"]
+        saved = {"mode": "raw", "raw_source": source}
+        url = f"{studio}/modules/tools/t"
+        assert client.put(url, json=saved, headers=who).status_code == 200
+        for asked in ("check", "try"):
+            answer = client.post(f"{url}/{asked}", json={"args": {}}, headers=who)
+            assert (answer.status_code, ran.exists()) == (200, runs), answer.text
+
     # The keys of the servers all accounts use are for who sets them up.
     servers = "/api/settings/mcp"
     for server in (
