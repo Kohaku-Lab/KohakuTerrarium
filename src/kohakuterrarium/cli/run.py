@@ -37,7 +37,6 @@ from kohakuterrarium.cli.recipe_terminal import (
 )
 from kohakuterrarium.cli.run_end import RunEnd
 from kohakuterrarium.cli.session_file import session_dir
-from kohakuterrarium.cli.task_notes import TaskNotes
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.core.config.load import load_agent_config
 from kohakuterrarium.external.types import is_guest
@@ -501,7 +500,8 @@ async def _run(
         try:
             if task is not None:
                 agent = engine.get_creature(focus_creature_id).agent
-                agent.output_router.add_secondary(TaskNotes())
+                if from_recipe:
+                    agent.output_router.add_secondary(TaskNotes())
                 return await _run_task(agent, task, task_timeout, task_background_wait)
             if piped_run is not None:
                 return await piped_run.wait()
