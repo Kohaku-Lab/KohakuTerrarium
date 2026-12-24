@@ -1,1 +1,10 @@
-[]
+[
+  {"product": "terminal", "system": "linux", "name": "apt", "first": "sudo curl -fsSLo /etc/apt/sources.list.d/kohakuterrarium.sources https://terrarium.kohaku-lab.org/apt/kohakuterrarium.sources && sudo apt update", "line": "sudo apt install kt"},
+  {"product": "terminal", "system": "linux", "name": "dnf", "first": "sudo curl -fsSLo /etc/yum.repos.d/kohakuterrarium.repo https://terrarium.kohaku-lab.org/rpm/kohakuterrarium.repo", "line": "sudo dnf install kt"},
+  {"product": "terminal", "system": "windows", "name": "winget", "line": "winget install KohakuLab.kt"},
+  {"product": "terminal", "system": "macos", "name": "Homebrew", "line": "brew install kohaku-lab/tap/kt"},
+  {"product": "app", "system": "linux", "name": "apt", "first": "sudo curl -fsSLo /etc/apt/sources.list.d/kohakuterrarium.sources https://terrarium.kohaku-lab.org/apt/kohakuterrarium.sources && sudo apt update", "line": "sudo apt install kohakuterrarium"},
+  {"product": "app", "system": "linux", "name": "dnf", "first": "sudo curl -fsSLo /etc/yum.repos.d/kohakuterrarium.repo https://terrarium.kohaku-lab.org/rpm/kohakuterrarium.repo", "line": "sudo dnf install kohakuterrarium"},
+  {"product": "app", "system": "windows", "name": "winget", "line": "winget install KohakuLab.KohakuTerrarium"},
+  {"product": "app", "system": "macos", "name": "Homebrew", "line": "brew install --cask kohaku-lab/tap/kohakuterrarium"}
+]

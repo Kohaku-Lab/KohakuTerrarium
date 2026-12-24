@@ -12,5 +12,6 @@ export function managers(product, system, t, list = known) {
   if (!own.length) return ''
   const names = own.map(({ name }) => name).join(t('pkg.or'))
   const steps = own.map(({ name, first, line }) => `${own.length > 1 ? `<h4>${name}</h4>` : ''}${first ? `<p>${t('pkg.first')}</p>${command(escape(first), t)}<p>${t('pkg.then')}</p>` : ''}${command(escape(line), t)}`)
-  return `<details class="managers"><summary>${t('pkg.h', { names })}</summary>${steps.join('')}</details>`
+  const updates = own.some(({ first }) => first) ? `${t('pkg.updates')} ` : ''
+  return `<details class="managers"><summary>${t('pkg.h', { names })}</summary>${steps.join('')}<p>${updates}${t('pkg.more')}</p></details>`
 }

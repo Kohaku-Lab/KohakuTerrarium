@@ -42,6 +42,12 @@ export default {
   'pkg.or': [' or ', ' 或 ', ' 或 '],
   'pkg.first': ['Once, so that your system knows our packages:', '先做一次，讓系統認得我們的套件：', '先做一次，让系统认得我们的包：'],
   'pkg.then': ['Then install it:', '再安裝：', '再安装：'],
+  'pkg.updates': [
+    'Once you have added our source, updates to KT come with your system’s own updates.',
+    '加入我們的來源以後，KT 的更新會跟著系統的更新一起來。',
+    '添加我们的源以后，KT 的更新会跟着系统的更新一起来。',
+  ],
+  'pkg.more': ['[Update and remove](/docs/guides/package-managers)', '[更新與移除](/docs/guides/package-managers)', '[更新与卸载](/docs/guides/package-managers)'],
   'term.docker': ['With Docker', '用 Docker', '用 Docker'],
   'term.docker.p': ['The page opens on port 8001, and the volume `kt` keeps the data. Before other people can reach it, read about [the host token](/docs/guides/authentication).', '網頁開在 8001 埠，資料存在 `kt` 這個 volume。讓別人連得到之前，先看[主機權杖](/docs/guides/authentication)。', '网页开在 8001 端口，数据存在 `kt` 这个 volume。让别人连得到之前，先看[主机令牌](/docs/guides/authentication)。'],
 
@@ -63,7 +69,7 @@ export default {
   'file.apk': ['Android app', 'Android app', 'Android app'],
   'app.windows': ['The installers are not signed yet. If SmartScreen stops one, choose **More info**, then **Run anyway**.', '安裝程式還沒有簽章。如果被 SmartScreen 擋下，選**其他資訊**，再選**仍要執行**。', '安装程序还没有签名。如果被 SmartScreen 拦下，选**更多信息**，再选**仍要运行**。'],
   'app.macos': ['The app is not signed yet. The first time, open **System Settings**, **Privacy & Security**, and choose **Open Anyway**. There is no build for Intel.', 'App 還沒有簽章。第一次打開時，到**系統設定**的**隱私權與安全性**選**強制打開**。沒有 Intel 版。', '应用还没有签名。第一次打开时，到**系统设置**的**隐私与安全性**选**仍要打开**。没有 Intel 版。'],
-  'app.linux': ['For Ubuntu 22.04, Debian 12, Fedora 36 or newer. Make the AppImage executable before you open it: `chmod +x KohakuTerrarium_*.AppImage`. It updates itself; the packages do not.', '適用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上執行權限再打開：`chmod +x KohakuTerrarium_*.AppImage`。它會自己更新，deb 與 rpm 不會。', '适用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上执行权限再打开：`chmod +x KohakuTerrarium_*.AppImage`。它会自己更新，deb 与 rpm 不会。'],
+  'app.linux': ['For Ubuntu 22.04, Debian 12, Fedora 36 or newer. Make the AppImage executable before you open it: `chmod +x KohakuTerrarium_*.AppImage`. It updates itself. A .deb or .rpm that you download yourself is not updated until you add our source.', '適用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上執行權限再打開：`chmod +x KohakuTerrarium_*.AppImage`。它會自己更新。自己下載的 .deb 或 .rpm 要加入我們的來源以後才會更新。', '适用 Ubuntu 22.04、Debian 12、Fedora 36 以上。AppImage 要先加上执行权限再打开：`chmod +x KohakuTerrarium_*.AppImage`。它会自己更新。自己下载的 .deb 或 .rpm 要添加我们的源以后才会更新。'],
 
   'phone.h': ['On a phone or tablet', '手機與平板', '手机与平板'],
   'phone.p': [

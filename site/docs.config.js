@@ -2,7 +2,7 @@
 // ../docs/docs.config.js; this file adds the pages around them, the menu, the
 // name and a sidebar in groups.
 
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import docs from "../docs/docs.config.js"
 import release from "./src/data/release.json" with { type: "json" }
 import { MENU, SOURCE } from "./src/menu.mjs"
@@ -40,6 +40,10 @@ const pages = [
   [
     "tutorials",
     overview("tutorials/README.md"),
+    "tutorials/start-here.md",
+    "tutorials/creature-from-scratch.md",
+    "tutorials/thinking-in-modules.md",
+    "tutorials/first-trigger.md",
     "tutorials/first-creature.md",
     "tutorials/first-custom-tool.md",
     "tutorials/first-plugin.md",
@@ -105,6 +109,7 @@ const pages = [
       "guides/ui-extensions.md",
       "guides/desktop-app.md",
       "guides/vscode.md",
+      "guides/package-managers.md",
       "guides/app-update.md",
     ],
     [
@@ -267,6 +272,16 @@ const moved = [
   ["concepts/modules/memory-and-compaction", "concepts/modules/history-and-compaction"],
 ]
 
+// The addresses that apt and dnf ask, in the order of the file: the first match counts.
+const repositories = readFileSync(
+  new URL("../packaging/linux/repository/redirects.txt", import.meta.url),
+  "utf8",
+)
+  .trim()
+  .split(/\r?\n/)
+  .map((line) => line.split(" "))
+  .map(([from, to, status]) => [from, to, Number(status)])
+
 export default {
   ...docs,
   docsDir: "../docs",
@@ -276,6 +291,7 @@ export default {
     ["/install.sh", `${installers}/install.sh`],
     ["/install.ps1", `${installers}/install.ps1`],
     ["/download", "/en/download"],
+    ...repositories,
     ...Object.keys(docs.locales).flatMap((locale) =>
       moved.map(([from, to]) => [`/${locale}/docs/${from}`, `/${locale}/docs/${to}`]),
     ),

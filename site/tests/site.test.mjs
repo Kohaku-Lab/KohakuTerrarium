@@ -120,6 +120,9 @@ test('a package manager shows below its own product and system, folded, and not 
   assert.match(some.app('linux'), /echo &quot;a&quot; \| sudo tee b &amp;&amp; sudo apt update.*sudo apt install A/)
   assert.doesNotMatch(some.app('linux'), /install T/)
   assert.match(some.terminal('linux'), /With apt or dnf.*sudo apt install T.*sudo dnf install T/)
+  // Only where a source was added do updates come with those of the system.
+  assert.match(some.app('linux'), /own updates/)
+  assert.doesNotMatch(some.app('windows'), /own updates/)
   assert.doesNotMatch(some.terminal('macos') + some.app('macos') + some.terminal('windows'), /<details/)
 })
 
@@ -340,4 +343,11 @@ test('the short addresses of the installers lead to the release that holds them'
   for (const name of ['install.sh', 'install.ps1']) {
     assert.match(rules, new RegExp(`^/${name.replace('.', '\\.')} https://github\\.com/Kohaku-Lab/KohakuTerrarium/releases/download/manifests-stable/${name.replace('.', '\\.')} 302$`, 'm'))
   }
+})
+
+test('apt and dnf are led to the index and the release, in the order of the package repository and never for good', async () => {
+  const wanted = (await fs.readFile(path.join(site, '../packaging/linux/repository/redirects.txt'), 'utf8')).trim().split(/\r?\n/)
+  const rules = (await read('_redirects')).trim().split('\n')
+  assert.deepEqual(rules.filter((rule) => /^\/(apt|rpm)\//.test(rule)), wanted)
+  assert.ok(wanted.every((rule) => rule.endsWith(' 302')))
 })

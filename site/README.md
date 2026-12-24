@@ -18,6 +18,7 @@ the same pages without their dates and says so.
 | `src/menu.mjs` | the pages in the menu, for the bar of the site and the docs and for the end of a page |
 | `src/words/` | the words, each in English, Traditional and Simplified Chinese |
 | `src/data/release.json` | files, sizes and SHA-256 of the newest release |
+| `src/data/managers.json` | the install lines of apt, dnf, winget and Homebrew |
 | `src/data/teams.json`, `recordings.json` | the examples, from their recipes, and what was recorded of four of them |
 | `src/data/replays.mjs` | what the examples play of the recordings: fewer steps, shorter sentences, the recorded order |
 | `src/data/family.mjs` | the family tree: what each creature has and what is its own |
@@ -50,7 +51,9 @@ Terminal and desktop app are two products: the one-line install is for `kt-ui` a
 `kt serve`, the installers are the desktop app. No page mixes them.
 
 `/install.sh` and `/install.ps1` redirect to the installers on the `manifests-stable`
-release, so they never need a deploy.
+release, so they never need a deploy. `/apt/` and `/rpm/` follow
+`packaging/linux/repository/redirects.txt`: the packages of a release, and the index on the
+`package-index` branch.
 
 ## Pages
 
