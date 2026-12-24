@@ -9,7 +9,9 @@ module is strictly the rich-CLI presentation layer.
 import argparse
 import sys
 
+from kohakuterrarium.builtins.command_words.turn_error import said_service_error
 from kohakuterrarium.cli.session_file import resolve_session
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.session.search.embedding import BaseEmbedder, create_embedder
 from kohakuterrarium.session.search.index import HistoryIndex
 from kohakuterrarium.session.search.rebuild import (
@@ -45,7 +47,7 @@ def embedding_cli(
             dimensions=dimensions,
         )
     except Exception as e:
-        print(f"Error: {e}")
+        print(say("Error: {error}", error=said_service_error(str(e))))
         return 1
 
     print(f"Session: {path.name}")
@@ -153,7 +155,7 @@ def rebuild_index_cli(
         return 0
     except Exception as exc:
         # Report provider and index maintenance failures with retry guidance.
-        print(f"Rebuild refused or incomplete: {exc}")
+        print(f"Rebuild refused or incomplete: {said_service_error(str(exc))}")
         print(
             "Check that the Session is closed and the embedding provider is "
             "available, then retry. Any existing backup is left intact."
@@ -172,6 +174,7 @@ def _search_embedder(store: SessionStore) -> BaseEmbedder | None:
         logger.warning(
             "Failed to create embedder for search", error=str(e), exc_info=True
         )
+        print(say("Searching by keywords only."), said_service_error(str(e)))
         return None
 
 
