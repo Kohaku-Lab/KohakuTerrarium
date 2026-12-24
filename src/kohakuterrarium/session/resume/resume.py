@@ -664,6 +664,7 @@ def inject_saved_state(
     except Exception:  # pragma: no cover - resume continues without selections
         logger.warning("selection restore failed", agent=agent_name, exc_info=True)
     rebuild_system_prompt(agent, store)
+    agent.workspace.tell_after_resume()
 
     stage_resume_compact_state(agent, store, agent_name, prepared)
     unread = 0 if clean_checkpoint else saved.unread_events
