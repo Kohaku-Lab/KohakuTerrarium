@@ -18,31 +18,44 @@ worth keeping small.
 
 ## 1. Group chat via tool + trigger
 
-**Shape.** One creature has a `send_message` tool. Another creature
-has a `ChannelTrigger` listening on the same channel name. When the
-first sends, the second wakes up with a `channel_message` event.
+**Shape.** Every creature of a [graph](glossary.md#graph) listens on the
+same channel, and the ones that may speak have it in `can_send`. When one
+of them calls `send_channel`, each other listener wakes up with a
+`channel_message` event.
 
-**Why it works.** The channel is just a named queue. The tool writes
-to it; the trigger reads from it. Neither module knows about the
-other.
+**Why it works.** The channel is a broadcast: every listener gets every
+message, and none of them takes it away from another. The tool sends, a
+`ChannelTrigger` on each listener receives, and neither knows about the
+other. `listen:` puts the trigger there, and every creature of an engine
+already has `send_channel`.
 
-**Use when.** You want horizontal multi-agent without importing
-`terrarium.yaml` machinery, or when the sender's decision to emit is
-conditional (approve vs. revise, keep vs. discard).
+**Use when.** The decision to speak is conditional (approve vs. revise,
+answer vs. stay silent), or more than one creature has to hear the same
+message.
 
 **Minimal config.**
 
 ```yaml
-# creature_a
-tools:
-  - name: send_message
-
-# creature_b
-triggers:
-  - type: channel
-    options:
-      channel: chat
+# terrarium.yaml
+terrarium:
+  name: chat_room
+  creatures:
+    - name: writer
+      base_config: "@kt-biome/creatures/general"
+      channels:
+        listen:   [chat]
+        can_send: [chat]
+    - name: reviewer
+      base_config: "@kt-biome/creatures/general"
+      channels:
+        listen:   [chat]
+        can_send: [chat]
+  channels:
+    chat: "Where everybody talks"
 ```
+
+What a creature writes in its own answer stays in its own chat. Only
+`send_channel` puts a message in the channel.
 
 ## 1b. Deterministic pipeline edge via output wiring
 

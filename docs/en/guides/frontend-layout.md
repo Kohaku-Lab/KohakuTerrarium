@@ -136,6 +136,7 @@ KT, in groups:
   line opens History with everything that was found.
 - **Gems** and their chat apps, or the way to a first Gems.
 - **Settings**, by the words the search in Settings knows, and the **pages** of KT.
+- **Pearls**, by title, below everything else. The last line opens the page **Pearls** with the search.
 - **Commands**: a new session, the practice session, the pages and tools of the session on screen,
   the running creatures, and the commands of extensions.
 

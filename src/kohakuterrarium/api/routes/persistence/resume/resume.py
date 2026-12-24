@@ -21,7 +21,9 @@ from kohakuterrarium.api.routes.persistence.resume.absent import (
     expect_members,
     one_team_at_a_time,
     rejoins_teams,
+    stays_away,
     who_returns,
+    without_ended,
 )
 from kohakuterrarium.api.routes.persistence.resume.artifacts import bringing_pictures
 from kohakuterrarium.api.routes.persistence.resume.cluster_compensation import (
@@ -102,6 +104,7 @@ from kohakuterrarium.terrarium.multi_node.claims import (
     claim_ids,
 )
 from kohakuterrarium.terrarium.multi_node.record import (
+    cut_off_on,
     record_of,
     resumed_on,
     teams_changed,
@@ -402,6 +405,8 @@ async def _resume_session(
     if len(members or ()) < 2:
         async with one_resume(path):
             path = await _file_in_use(path, session_dir)
+            if by_itself and not await _still_returns(present, path, on_node):
+                return {}
             return await _resume_present(
                 session_name,
                 request,
@@ -448,6 +453,13 @@ async def _file_in_use(path: Path, session_dir: Path) -> Path:
             status_code=409, detail="Session successor changed; retry resume"
         )
     return current
+
+
+async def _still_returns(service: Any, path: Path, node: str) -> bool:
+    """Whether nobody resumed, stopped or ended a session that is to come back alone."""
+    if cut_off_on(service, normalize_session_stem(path)) != node:
+        return False
+    return not await stays_away(service, path, node)
 
 
 async def _resume_team(
@@ -526,7 +538,9 @@ async def _resume_who_is_there(
         there, absent = await who_returns(service, there, absent, running, file_of)
         if not there:
             return {}
-    elif not running:
+    elif running:
+        there = await without_ended(there, running, path, file_of)
+    else:
         notes.withdraw_sessions({graph_of(one) for one in absent})
     if there and home_of(there, primary_sid) is None:
         # It is away, or stays so: the others resume, led by the first of them.
@@ -594,16 +608,23 @@ def _without(
 async def _rejoin_team(
     service: TerrariumService, path: Path, work: WorkFolders
 ) -> None:
-    """Bring a saved session and those of its team that run or can together again."""
+    """Bring a saved session and those of its team that run or can together again.
+
+    One without a team comes back when its machine went down together with this host.
+    """
     session_dir = service.mirror.folder.parent
     path = await asyncio.to_thread(canonical_resume_path, path, session_dir)
+    request = ResumeRequest()
     if len(await asyncio.to_thread(_read_saved_cluster_members, path) or ()) < 2:
-        return
+        node = cut_off_on(service, normalize_session_stem(path))
+        if node is None:
+            return
+        request = ResumeRequest(on_node=node)
     await when_open(
         lambda: _resume_session(
             normalize_session_stem(path),
             object(),
-            ResumeRequest(),
+            request,
             path,
             session_dir,
             lambda: service,
@@ -822,6 +843,7 @@ async def _resume_with_workers(
         models=models,
         mirror=service.mirror,
         cut=cut,
+        goes_on=cut_off_on(service, normalize_session_stem(path)) == on_node,
         bring=bringing_pictures(service, service.mirror, work, path, on_node),
     )
     try:

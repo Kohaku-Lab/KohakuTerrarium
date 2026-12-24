@@ -1,6 +1,6 @@
 ---
 title: Your first creature
-summary: Author a creature config, run it in CLI / TUI / web, and customise the prompt and tools.
+summary: Take a ready creature, run it, and make it your own with another prompt and more tools.
 tags:
   - tutorials
   - creature
@@ -9,12 +9,13 @@ tags:
 
 # First Creature
 
-**Problem:** you have KohakuTerrarium installed and you want to go from
-zero to a customised, runnable creature that you understand.
+**Problem:** you have KohakuTerrarium installed and you want a creature
+of your own. The quickest way is to take a ready one and change it; this
+page does that.
 
 **End state:** you have run an out-of-the-box creature, resumed a
 session, forked the creature into your own folder, changed its system
-prompt, added one tool, and run it again.
+prompt, added two tools, and run it again.
 
 **Prerequisites:** `kt` on your `PATH` (`uv pip install -e .` from the
 repo, or a released install) and an API-capable machine.

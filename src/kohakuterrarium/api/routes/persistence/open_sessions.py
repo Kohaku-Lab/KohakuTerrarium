@@ -25,6 +25,7 @@ from kohakuterrarium.session.files import lasting_path, session_key
 from kohakuterrarium.session.resume.staged import sent_name
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
+from kohakuterrarium.studio.persistence.one_resume import one_resume
 from kohakuterrarium.studio.persistence.projects import (
     annotate_rows,
     build_view,
@@ -293,17 +294,21 @@ async def end_open_conversation(
     session_dir: Path = Depends(resolve_request_session_dir),
 ) -> dict[str, Any]:
     """End a live or dormant conversation without implicitly resuming it."""
-    rows = await asyncio.to_thread(
-        build_open_session_rows, service, session_dir, await live_facts(service)
-    )
-    row = next(
-        (
-            item
-            for item in rows
-            if (item.get("conversation_id") or item.get("id")) == conversation_id
-        ),
-        None,
-    )
+
+    async def find() -> dict[str, Any] | None:
+        rows = await asyncio.to_thread(
+            build_open_session_rows, service, session_dir, await live_facts(service)
+        )
+        return next(
+            (
+                item
+                for item in rows
+                if (item.get("conversation_id") or item.get("id")) == conversation_id
+            ),
+            None,
+        )
+
+    row = await find()
     if row is None:
         raise HTTPException(status_code=404, detail="open conversation not found")
 
@@ -324,6 +329,11 @@ async def end_open_conversation(
     )
 
     async def _end() -> dict[str, Any]:
+        """End it once it is not being resumed any more, as it is then."""
+        async with one_resume(*(() if path is None else (path,))) as waited:
+            return await _end_now((await find() if waited else None) or row)
+
+    async def _end_now(row: dict[str, Any]) -> dict[str, Any]:
         ended = {"status": "ended", "conversation_id": conversation_id, "waiting": []}
         if row.get("runtime_id"):
             waiting = await lifecycle.end_session(service, str(row["runtime_id"]))

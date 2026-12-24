@@ -6,6 +6,7 @@ import subprocess
 import sys
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
 from kohakuterrarium.serving.desktop import server, shell_process
@@ -39,11 +40,29 @@ def test_source_starts_without_built_assets_on_exact_loopback_port(
         lambda instance, **kw: calls.append(kw) or (instance, kw["requested_port"]),
     )
     assert server.start_desktop_server(18001, "ERROR", source=True) == (app, 18001)
-    assert calls[0]["static_dir"] is None
     assert (calls[1]["host"], calls[1]["max_tries"]) == ("127.0.0.1", 1)
     assert app.state.desktop_source is True
     with pytest.raises(RuntimeError, match="web_dist not found"):
         server.start_desktop_server(18001, "ERROR")
+
+
+@pytest.mark.parametrize("built", [True, False], ids=["built", "not built"])
+def test_a_paired_device_gets_a_page_of_a_kt_run_from_source(
+    monkeypatch, tmp_path, built
+):
+    """The dev server's page is on this computer only; other devices ask this one."""
+    if built:
+        (tmp_path / "dist").mkdir()
+        (tmp_path / "dist" / "index.html").write_text("<html>KT</html>")
+    monkeypatch.setattr(server, "WEB_DIST_DIR", tmp_path / "dist")
+    running, port = server.start_desktop_server(0, "ERROR", source=True)
+    try:
+        got = httpx.get(f"http://127.0.0.1:{port}/", timeout=20)
+        expected = (200, "<html>KT</html>") if built else (503, "npm run build")
+        assert got.status_code == expected[0] and expected[1] in got.text
+    finally:
+        running.should_exit = True
+        server.wait_ended(running)
 
 
 def test_a_child_tells_how_its_server_came_and_went(child, monkeypatch):

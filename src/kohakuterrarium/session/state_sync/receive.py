@@ -3,6 +3,7 @@
 from collections.abc import Callable, Collection, Mapping
 from typing import Any
 
+from kohakuterrarium.session.state_sync.shelves import SHELVES, Shelf
 from kohakuterrarium.session.state_sync.values import (
     MOST_BYTES,
     digest,
@@ -10,11 +11,6 @@ from kohakuterrarium.session.state_sync.values import (
     to_text,
 )
 from kohakuterrarium.session.store import SessionStore
-from kohakuterrarium.session.store.records.state_rows import (
-    belongs_to_copy,
-    keys_for_copy,
-    rows_for_copy,
-)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -27,33 +23,36 @@ class StateReceiver:
     is complete.
     """
 
-    TYPES = frozenset({"state", "state_piece"})
+    _SHELVES = {type_: one for one in SHELVES for type_ in (one.type, one.piece_type)}
+    TYPES = frozenset(_SHELVES)
 
     def __init__(self, store_for: Callable[[str], SessionStore]) -> None:
         self._store_for = store_for
-        # Per session, the digest of the row that is under way, and what came of it.
-        self._begun: dict[str, tuple[str, list[str]]] = {}
+        # Per session and shelf, the digest of the row under way, and what came of it.
+        self._begun: dict[tuple[str, str], tuple[str, list[str]]] = {}
 
     def forget(self, session_id: str) -> None:
         """Drop what is under way for a session."""
-        self._begun.pop(session_id, None)
+        for shelf in SHELVES:
+            self._begun.pop((session_id, shelf.type), None)
 
     async def handle(
         self, type_: str, session_id: str, body: Mapping[str, Any]
     ) -> dict[str, Any]:
         """Answer one message of the worker whose session it is."""
-        store = self._store_for(session_id)
-        if type_ == "state":
+        store, shelf = self._store_for(session_id), self._SHELVES[type_]
+        if type_ == shelf.type:
             told = dict(body["marks"]), set(body["unsent"])
-            return {"lacks": await store.run(_compare, store, *told)}
+            return {"lacks": await store.run(_compare, shelf, store, *told)}
+        place = (session_id, shelf.type)
         key, size, mark = body["key"], body["size"], body["sha256"]
-        if not belongs_to_copy(key):
+        if not shelf.belongs(key):
             # Another version of KT may send rows that this one does not take.
             logger.debug("Row not taken into a copy", key=key, session_id=session_id)
             return {"kept": True}
         if not 0 < size <= MOST_BYTES:
             raise ValueError(f"a row of {size} bytes")
-        begun, pieces = self._begun.get(session_id, ("", []))
+        begun, pieces = self._begun.get(place, ("", []))
         if begun != mark or body["offset"] == 0:
             pieces = []
         held = sum(map(len, pieces))
@@ -61,28 +60,28 @@ class StateReceiver:
             pieces = [*pieces, body["data"]]
             held += len(body["data"])
         if held < size:
-            self._begun[session_id] = (mark, pieces)
+            self._begun[place] = (mark, pieces)
             return {"held": held}
-        self.forget(session_id)
+        self._begun.pop(place, None)
         text = "".join(pieces)
         if digest(text) != mark:
             raise ValueError(f"other content than announced for {key!r}")
         value = from_text(text)
-        await store.run(store.state.__setitem__, key, value)
+        await store.run(shelf.write, store, key, value)
         return {"kept": True}
 
 
 def _compare(
-    store: SessionStore, marks: dict[str, str], unsent: Collection[str]
+    shelf: Shelf, store: SessionStore, marks: dict[str, str], unsent: Collection[str]
 ) -> list[str]:
     """Which of the marked rows the copy does not have like that.
 
     A row of the copy that is neither marked nor ``unsent`` is deleted.
     """
-    for key in keys_for_copy(store).keys() - marks.keys() - unsent:
-        store.state.delete(key)
-    wanted = [key for key in marks if belongs_to_copy(key)]
-    held = rows_for_copy(store, wanted)
+    there, held = shelf.read(store, None)
+    if gone := there.keys() - marks.keys() - unsent:
+        shelf.delete(store, gone)
+    wanted = [key for key in marks if shelf.belongs(key)]
     return [key for key in wanted if _mark(held, key) != marks[key]]
 
 

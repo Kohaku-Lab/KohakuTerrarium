@@ -130,8 +130,12 @@ session can read them; only the creature that made one, and you, change it. A fo
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
 The page **Pearls** lists the pearls of every session, running or not and on every machine, and finds
-them by name, project, creature, or what the session is about. Opening one opens its session with the pearl
-on the canvas; back on the page you are where you left it.
+them by name, project, creature, what the session is about, or the words of a page, document or code
+(the first 200,000 characters of each); then the card shows the line with your words. A click on the
+name of a project keeps to that project. The same unchanged pearl in several sessions, as after a fork,
+is one card. Opening it opens the newest of these sessions with the pearl on the canvas; back on the
+page you are where you left it. The search of KT
+(Ctrl+K) finds pearls by title, and the list on the canvas has a search of its own from eleven pearls on.
 
 When the machine of that session is away, its pearls are shown from the copy on this computer; pictures that a
 page or document takes from the working folder are missing. A text you change then is kept in your browser and
@@ -142,13 +146,14 @@ runs again; if the session no longer exists, you can download it.
 ## Delete one
 
 **More** → **Delete** on the canvas deletes the pearl you see; the session has to run. On the page **Pearls**
-it is the bin on the pearl's card, also for sessions that do not run. One question says where the pearl was made.
-Then it is gone with all its versions and their files, and cannot be brought back.
+it is the bin on the pearl's card, also for sessions that do not run. **Undo** in the notice brings it back for a
+few seconds. After that, or when you close the notice or KT, it is gone with all its versions and their files.
 
 - The conversation stays as it is. The pearl's cards in the chat say **Deleted**.
 - The creature learns of it with your next message. It can no longer read the pearl or change it.
 - A picture that a message shows stays in that message; it only leaves the canvas and the page **Pearls**.
-- A fork keeps its own copy.
+- Deleted on the canvas, a copy in a fork stays. The bin on the page **Pearls** deletes every unchanged copy the
+  card stands for, and the notice says from how many sessions; a copy that was changed has a card of its own and stays.
 - When another machine has a copy of the session and is away, the pearl goes from this computer at once. That
   machine deletes it once it is back, together with what was changed there meanwhile.
 
