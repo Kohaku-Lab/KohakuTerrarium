@@ -26,7 +26,7 @@ preset。`kt install` 把它放到 `~/.kohakuterrarium/packages/<name>/`，
 |---|---|---|---|
 | 寻找并安装 | **资源库** → **浏览** | | `kt marketplace search`、`kt install @<name>` |
 | 从网址、文件夹或 zip 文件安装 | **资源库** → **从来源安装** | | `kt install <网址、文件夹或 zip 文件>` |
-| 看装了什么 | **资源库** → **已安装** | 全屏（`ctrl+t`）的设置（`alt+5`） → **软件包** | `kt list` |
+| 看装了什么 | **资源库** → **已安装** | 全屏（`ctrl+t`）的设置（`alt+5`） → **包** | `kt list` |
 | 更新 | **资源库** → **已安装** → **更新** | | `kt update <name>`、`kt update --all` |
 | 卸载 | **资源库** → **已安装** → **卸载** | | `kt uninstall <name>` |
 | 修改包的文件 | **资源库** → **已安装** → **编辑文件** | | `kt edit @<package>/creatures/<name>` |
@@ -147,6 +147,7 @@ Python 模块按点路径解析（`my_pack.tools.my_tool:MyTool`）。配置经
 
 这个包或别的包里的生物，用 `name` 加上 `type: package` 使用清单列出的东西：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 # creatures/researcher/config.yaml
 tools:
@@ -219,6 +220,7 @@ llm_backends:
     description: 设置页上的一行说明。
     credentials: api_key            # api_key（默认）| external | none
     subscription: false             # 可选：由固定方案支付（默认：只有 external）
+    model_discovery: true           # 可选，让下面的模型目录可以列出
 
 llm_presets:
   - name: my-model
@@ -232,6 +234,7 @@ profile 构建实例的类方法：
 
 ```python
 from kohakuterrarium.llm.base import BaseLLMProvider, LLMConfig
+from kohakuterrarium.llm.discovery import DiscoveredModel
 
 
 class MyProvider(BaseLLMProvider):
@@ -241,6 +244,11 @@ class MyProvider(BaseLLMProvider):
 
     async def _stream_chat(self, messages, *, tools=None, **kwargs):
         yield "..."
+
+    @classmethod
+    async def discover_models(cls, backend) -> list[DiscoveredModel]:
+        rows = await fetch_catalog(backend)  # 你自己的连接和凭证
+        return [DiscoveredModel(id=row["id"], name=row.get("name", "")) for row in rows]
 
     @classmethod
     def doctor(cls) -> str:          # 可选：由 `kt doctor --llm my-transport/my-model` 显示
@@ -258,9 +266,12 @@ class MyProvider(BaseLLMProvider):
 - 错误可以用属性 `refusal`（一个字典）说明自己是什么。聊天、终端和首次设置就会用用户的语言显示标题和处理办法：
 
   ```python
-  error = LLMNotConfiguredError("my-program is not signed in")
-  error.refusal = {"kind": "sign_in", "command": "my-program login"}
-  raise error
+  from kohakuterrarium.errors import LLMNotConfiguredError
+
+  def not_signed_in():
+      error = LLMNotConfiguredError("my-program is not signed in")
+      error.refusal = {"kind": "sign_in", "command": "my-program login"}
+      return error
   ```
 
   `kind` 是 `sign_in`（附上在终端里执行的 `command`）、`program`（没有安装、版本太旧或无法启动）、`credit`、`limit`、`model`，或 `kohakuterrarium.utils.refusal.OF_A_MODEL` 里的其他种类。`said` 是服务的原话，`note` 是包自己的话。没有这个属性的错误，按 `status_code` 和文字判断。额度什么时候恢复，从 `error.body = {"error": {"type": "usage_limit_reached", "resets_at": 1790000000}}` 读取。
@@ -274,6 +285,23 @@ class MyProvider(BaseLLMProvider):
   `temperature`、`extra_body`、`provider_native_tools`。用户从目录保存模型时，这些字段
   优先于 KT 推断的值（同一后端上最接近的同系列 preset，或上报的推理档位）。它们和用户
   preset 经过同样的检查；无效的建议会被丢弃并记录警告，改用推断出的草稿。其他键会被忽略。
+
+  ```python
+  DiscoveredModel(
+      id="real-model-2",
+      max_context=400000,
+      reasoning_levels=("low", "high"),
+      preset={
+          "reasoning_effort": "high",
+          "variation_groups": {
+              "reasoning": {
+                  "low": {"extra_body.effort": "low"},
+                  "high": {"extra_body.effort": "high"},
+              }
+          },
+      },
+  )
+  ```
 - 与内置后端类型同名的条目会被忽略。两个包声明同一个名字会报错。
 
 ## 安装方式
@@ -282,7 +310,7 @@ class MyProvider(BaseLLMProvider):
 
 ```bash
 kt install @kt-biome              # newest non-yanked version
-kt install @kt-biome@v1.2.0       # explicit version pin
+kt install @kt-biome@v4.1.0       # explicit version pin
 kt install @myfork/kt-biome       # name restricted to a specific source
 ```
 
@@ -374,6 +402,7 @@ kt uninstall my-pack
 `kohakuterrarium.packages` 导入。这是个惰性门面，导入它不会拖进
 市场 / 安装器那一摞东西，碰到那些名字时才加载。
 
+<!-- kt-docs: not run: installs from the network -->
 ```python
 from kohakuterrarium import packages
 
@@ -383,11 +412,11 @@ from kohakuterrarium import packages
 packages.ensure("@kt-biome")
 
 # Explicit installs (marketplace spec / git URL / local dir):
-packages.install_package_spec("@kt-biome@v1.2.0")
+packages.install_package_spec("@kt-biome@v4.1.0")
 packages.install_package("https://github.com/you/my-pack.git")
+packages.update_package("my-pack")        # git pull --ff-only; refuses pins
 packages.install_package("./my-pack", editable=True)
 
-packages.update_package("my-pack")        # git pull --ff-only; refuses pins
 packages.uninstall_package("my-pack")
 
 # Resolution and enumeration:
@@ -442,7 +471,7 @@ kt marketplace reset                         # restore the default-only source l
 | 形式 | 解析为 |
 |---|---|
 | `@kt-biome` | 第一个列出它的源里最新的未撤回 (non-yanked) 版本，优先选作者标明支持你的 KohakuTerrarium 的版本；都没标明时安装最新的并提示 |
-| `@kt-biome@v1.2.0` | 精确版本锁定（为了可复现，允许已撤回的版本） |
+| `@kt-biome@v4.1.0` | 精确版本锁定（为了可复现，允许已撤回的版本） |
 | `@myfork/kt-biome` | 限定从别名为 `myfork` 的源解析 `kt-biome` |
 
 ### 配置源
@@ -553,6 +582,7 @@ kt install @my-pack          # the newest one, and `kt update` works again
 框架加载生物时，加载器先在生物自己的本地配置里查工具/插件名，再查
 已安装包的清单。包声明的工具在配置里通过 `type: package` 引出：
 
+<!-- kt-docs: not run: a package of your own -->
 ```yaml
 tools:
   - name: my_tool

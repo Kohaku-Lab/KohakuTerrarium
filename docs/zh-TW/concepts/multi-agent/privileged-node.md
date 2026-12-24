@@ -101,11 +101,12 @@ tags:
 terrarium:
   root:
     base_config: "@kt-biome/creatures/general"
-    system_prompt_file: prompts/root.md     # 團隊專用的委派提示詞
+    system_prompt_file: prompts/root.md     # 這個團隊專用的提示詞
     controller:
       reasoning_effort: high
   creatures:
-    - ...
+    - name: coder
+      base_config: "@kt-biome/creatures/swe"
 ```
 
 配方載入器會建立該節點、把它標記為特權、開啟（或重用）一條
@@ -130,16 +131,18 @@ terrarium:
 ### 3. 自己加入生物
 
 ```python
+from kohakuterrarium import Terrarium
+
 async with Terrarium() as engine:
     sup = await engine.add_creature("@kt-biome/creatures/general")
     assert sup.is_privileged
 
-    # 像配方成員一樣的一般生物：
+    # 一般成員，和配方裡一樣：
     worker = await engine.add_creature(
         "@kt-biome/creatures/swe", graph=sup.graph_id, is_privileged=False
     )
 
-    # root 風格的接線（report_to_root + 監聽每一條頻道）：
+    # 像 root 一樣接線（report_to_root，並聽每個頻道）：
     await engine.assign_root(sup)
 ```
 

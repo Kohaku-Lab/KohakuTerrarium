@@ -359,6 +359,7 @@ history. Retain referenced successor files when archiving a merged run.
 
 Programmatic resume mirrors this (see [Sessions from Python](#sessions-from-python)):
 
+<!-- kt-docs: not run: needs two saved sessions -->
 ```python
 from kohakuterrarium import Terrarium
 
@@ -692,7 +693,7 @@ reading never bumps `last_active` or flips `status`:
 ```python
 from kohakuterrarium import SessionReader
 
-with SessionReader("~/backups/graph_1a2b3c4d5e6f_7a8b9c0d.kohakutr") as r:
+with SessionReader("runs/student-42.kohakutr") as r:
     print(r.meta["status"], r.agents)
 
     for turn in r.turns():               # live-branch turns, reassembled

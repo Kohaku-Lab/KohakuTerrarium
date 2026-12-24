@@ -60,16 +60,16 @@ asyncio.run(main())
 - Every convenience constructor forwards the same three arguments:
 
 ```python
+drives = {
+    "drive_config": DriveRuntimeConfig(max_active_per_creature=2),
+    "drive_registrations": default_registrations(),
+}
 engine = await Terrarium.from_recipe(
-    "team.yaml",
-    drive_config=drive_config,
-    drive_registrations=registrations,
+    "@kt-biome/terrariums/swe_team", session="runs/run.kohakutr", **drives
 )
-engine = await Terrarium.resume(
-    "run.kohakutr",
-    drive_config=drive_config,
-    drive_registrations=registrations,
-)
+await engine.shutdown()
+
+engine = await Terrarium.resume("runs/run.kohakutr", **drives)
 ```
 
 The recipe object is unchanged — recipes never carry Drive fields (see
@@ -187,6 +187,7 @@ directly. Completion and failure go through a **proposal** so
 registration validators and any required verifier run first:
 
 ```python
+view = await service.get_drive(drive_id, actor=operator)   # waking changed the revision
 result = await service.propose_drive_transition(
     drive_id, DriveStatus.COMPLETED,
     evidence={"tests": "green", "run": "ci#4821"},
@@ -294,6 +295,8 @@ reconciles it. It never reapplies "recipe Drive seeds" because no such
 thing exists — a recipe never creates a Drive.
 
 ```python
+await engine.shutdown()        # one engine at a time has a session file open
+
 engine = await Terrarium.resume(
     "runs/run.kohakutr",
     drive_config=DriveRuntimeConfig(enabled=True),

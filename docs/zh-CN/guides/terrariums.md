@@ -24,7 +24,7 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行、文件 |
 |---|---|---|---|
 | 把一个团队写成配方 | | | 含有 `terrarium.yaml` 的文件夹 |
-| 启动 | **新会话** → **由配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
+| 启动 | **新会话** → **用配方** | | `kt run <recipe>`、`kt-ui <recipe>` |
 | 在运行中的会话加入生物或频道 | 会话里 **生物** 或 **频道** 旁的 **+**；关系图 → **添加** | 关系图页（`alt+2`），或 `/spawn` | `kt run` 的 `--add`、`--channel` |
 | 改变谁听得到谁 | 频道的成员；关系图 | 关系图页 | 配方里的 `channels` 与 `output_wiring` |
 | 设置团队能长多大 | 设置 → **行为**；单只生物则在关系图里它的详细信息 | `ctrl+k` → **派生的生物** | `kt config spawn` |
@@ -221,8 +221,9 @@ async with Terrarium() as engine:
 ```python
 from kohakuterrarium import EventFilter, EventKind
 
-async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
-    print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
+async def watch(engine):
+    async for ev in engine.subscribe(EventFilter(kinds={EventKind.CHANNEL_MESSAGE})):
+        print(f"[{ev.channel}] {ev.creature_id}: {ev.payload}")
 ```
 
 在网页和 ktui 里，打开频道就看得到。
