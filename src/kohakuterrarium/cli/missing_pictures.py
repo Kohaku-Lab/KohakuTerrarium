@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.cli.words import say
+from kohakuterrarium.utils.console import is_terminal
 
 if TYPE_CHECKING:
     from kohakuterrarium.session.resume.images import MissingImagesPolicy
@@ -36,7 +37,7 @@ def ask_about(
     replaceable = confirmation and detail["repairable"] == detail["total"]
     if policy in ("ignore", "warn") and replaceable:
         return confirmation
-    if policy is not None or not sys.stdin.isatty():
+    if policy is not None or not is_terminal(sys.stdin):
         raise NotRepaired(1)
     if not replaceable:
         print(say("Put the missing files back before going on."), file=sys.stderr)

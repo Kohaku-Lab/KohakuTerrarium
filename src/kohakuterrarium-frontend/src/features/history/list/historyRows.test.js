@@ -15,7 +15,7 @@ import {
 const t = (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key)
 
 describe("history rows", () => {
-  it("labels by name, then summary, then recipe, never by the storage name's id", () => {
+  it("labels by name, then summary, then what was said first, then recipe, never by the storage name's id", () => {
     const base = {
       name: "pair_3d736342ab",
       terrarium_name: "pair",
@@ -38,14 +38,15 @@ describe("history rows", () => {
     })
     const bare = historyRow(base)
     expect(bare).toMatchObject({
-      label: "pair",
-      labelFrom: "recipe",
+      label: "older prompt",
+      labelFrom: "first",
+      recipe: "pair",
       line: "latest prompt",
     })
     const shown = Object.entries(bare).filter(([k]) => k !== "key")
     expect(shown.some(([, v]) => String(v).includes("3d736342"))).toBe(false)
     expect(historyRow({ name: "solo" })).toMatchObject({ label: "solo", line: "" })
-    expect(historyRow({ name: "x", preview: "p" }).line).toBe("p")
+    expect(historyRow({ name: "x", preview: "p" })).toMatchObject({ label: "p", line: "" })
     const cut = historyRow({
       name: "x",
       summary: "Refactor the session index…",
@@ -105,7 +106,8 @@ describe("history rows", () => {
     })
     expect(row).toMatchObject({
       key: "team_ab12",
-      label: "My team",
+      label: "fix the bug",
+      recipe: "My team",
       config: "swe_team",
       agents: 3,
       pwdName: "project",

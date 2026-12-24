@@ -221,8 +221,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
   seen). A cleared draft comes back with ↑, in
   this run only. Inline, esc with nothing to do also lets the live `<ui>` blocks go to
   scrollback.
-- **ctrl+c** clears the draft, else stops the same at once; with nothing to stop a second
-  one leaves. Three within a second each leave whatever is open, as KohakuTUI would end the
+- **ctrl+c** clears the draft, else stops the same at once, else closes the dialog that is
+  open; with nothing of that a second one leaves. Three within a second each leave whatever is open, as KohakuTUI would end the
   process then. A channel has no creature to stop.
 - **Selecting text** (full screen): a drag selects and copies on release; shift+drag is the
   terminal's own selection (option+drag in iTerm2). A double-click takes a word or a path, a triple-click a

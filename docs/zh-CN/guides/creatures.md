@@ -337,7 +337,7 @@ session_key: shared_workspace
 ```yaml
 input:
   type: cli                  # 或：cli_nonblocking、tui、none、custom、package
-  prompt: "> "
+  prompt: "> "               # 纯文本终端；默认是 creature 的名字
   exit_commands: ["exit", "quit"]
 
 output:

@@ -27,6 +27,7 @@ from kohakuterrarium.cli.session_file import (
 )
 from kohakuterrarium.cli.words import reason, say
 from kohakuterrarium.studio.hooks import register_group_hooks
+from kohakuterrarium.utils.console import is_terminal
 from kohakuterrarium.utils.deferred import deferred, deferred_module
 from kohakuterrarium.utils.fd_limit import raise_fd_limit
 from kohakuterrarium.utils.logging import (
@@ -211,7 +212,7 @@ def _resolve_missing_pwd(path, pwd_override: str | None) -> str | None | Literal
         return pwd_override
     if not saved or os.path.isdir(saved):
         return pwd_override
-    if not sys.stdin.isatty():
+    if not is_terminal(sys.stdin):
         gone = (
             "The folder of this session is gone: {path}. Name another one with --pwd."
         )

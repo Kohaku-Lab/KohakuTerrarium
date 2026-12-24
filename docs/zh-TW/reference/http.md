@@ -331,7 +331,7 @@ Response：`{"status": "deleted", "name", "files", "artifacts", "node", "node_wa
 
 工作階段 metadata 與可用 target。
 
-- Response：`{"session_name", "meta", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。
+- Response：`{"session_name", "meta", "summary", "preview", "targets"}`，targets 包含代理名稱、`"root"`、`"ch:<channel>"`。`summary` 是工作階段的摘要，`preview` 是沒有名字也沒有摘要的工作階段裡第一句說的話。
 
 ### `GET /api/sessions/{session_name}/history/{target}`
 
