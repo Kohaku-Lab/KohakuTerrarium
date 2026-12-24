@@ -27,6 +27,7 @@
             <template v-else>
               <span v-if="o.kind === 'channel'" class="w-3 text-center text-aquamarine-shadow dark:text-aquamarine-light">#</span>
               <span v-else class="w-3 shrink-0 flex justify-center"><CreatureMark :state="stateOf(o)" /></span>
+              <LookFace v-if="o.kind === 'creature'" :id="o.creature.look" :size="22" />
               <span v-if="o.kind === 'creature'" class="min-w-0 flex-1 flex flex-col text-left leading-tight">
                 <InlineName class="truncate" :value="labelOf(o)" :disabled="!ctx.canRenameCreature?.(o.creature)" :rename="(name) => ctx.renameCreature(o.creature, name)" />
                 <span v-if="configOf(o)" class="truncate text-[11px] font-normal text-warm-500" :data-test="`rail-config-${o.key}`">{{ configOf(o) }}</span>
@@ -52,6 +53,7 @@
 import { computed, onBeforeUnmount, ref } from "vue"
 
 import CreatureMark from "@/design/CreatureMark.vue"
+import LookFace from "@/features/looks/figure/LookFace.vue"
 import GuestMark from "@/design/GuestMark.vue"
 import InlineName from "@/design/InlineName.vue"
 import { useSessionV2 } from "@/features/session/model/sessionContext"

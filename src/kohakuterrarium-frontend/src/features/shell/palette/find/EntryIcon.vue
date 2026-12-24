@@ -1,6 +1,6 @@
 <template>
   <span class="shrink-0 inline-flex items-center justify-center">
-    <GemFace v-if="entry.gem" :state="entry.gem" :size="20" part="head" class="-mx-0.5" />
+    <GemFace v-if="entry.gem" :look="entry.look" :state="entry.gem" :size="20" part="head" class="-mx-0.5" />
     <span v-else :class="entry.icon" />
   </span>
 </template>

@@ -17,8 +17,9 @@ import HelperAnimals from "@/features/looks/helpers/HelperAnimals.vue"
 /**
  * The creature of a conversation leaning on the upper edge of what lies below
  * the transcript, at the right end, with its helpers beside it. The pointer
- * goes through all of them. The conversation ends above her. She goes below the edge
- * while the reader is further up, the composer is tall or a greeting reaches behind her.
+ * goes through all of them. The conversation ends above her. She stands left of the dock
+ * and of its open window, and goes below the edge while there is no room beside them, the
+ * reader is further up, the composer is tall or a greeting reaches behind her.
  */
 const props = defineProps({
   look: { type: Object, required: true },
@@ -49,13 +50,14 @@ const STAYS_MS = 200
 const edge = ref(null)
 const grown = ref(false)
 const covers = ref(false)
-// The width at the right end that the dock takes while it lies on the composer.
+// The width at the right end that the dock and its window take while they lie on the composer.
 const docked = ref(0)
+const squeezed = ref(false)
 const right = computed(() => MARGIN + docked.value)
 const animals = computed(() => Math.round(props.size * 0.36))
 const beside = computed(() => Math.min(3, props.helpers.subagents.length) + Math.min(3, props.helpers.commands.length))
 const further = ref(false)
-const up = computed(() => !further.value && !grown.value && !covers.value)
+const up = computed(() => !further.value && !grown.value && !covers.value && !squeezed.value)
 // The end of the conversation leaves the view for a moment when rows change.
 watch(
   () => props.reading,
@@ -114,19 +116,28 @@ function measureSoon() {
 }
 watch([() => props.size, () => props.greeting, right, beside], measureSoon, { flush: "post" })
 
-let dock = null
-/** Moves her out of the way of the dock while that lies beside `place`, on the composer. */
+// Holds the dock and, while one is open, the window above it.
+let stack = null
+/** Moves her out of the way of the dock and its window while they lie beside `place`, on the composer. */
 function makeWay(place) {
   const column = edge.value.parentElement.getBoundingClientRect()
-  const pill = dock?.getBoundingClientRect()
-  const over = pill?.width && pill.top < column.bottom && pill.bottom > place.top ? column.right - pill.left : 0
-  docked.value = over > 0 && over < column.width / 2 ? Math.ceil(over / DOCK_STEP) * DOCK_STEP : 0
+  const zoom = column.width / edge.value.parentElement.offsetWidth || 1
+  let taken = 0
+  for (const part of stack?.children || []) {
+    const box = part.getBoundingClientRect()
+    if (!box.width || box.top >= column.bottom || box.bottom <= place.top) continue
+    const over = (column.right - box.left) / zoom
+    if (over > 0) taken = Math.max(taken, part.dataset.test === "v2-dock-slot" ? Math.ceil(over / DOCK_STEP) * DOCK_STEP : Math.ceil(over))
+  }
+  docked.value = taken
+  squeezed.value = taken > 0 && MARGIN + taken + props.size > place.width / zoom
 }
 
 let sizes = null
+let parts = null
 onMounted(() => {
   const column = edge.value.parentElement
-  dock = column.closest("[data-test='v2-chat-column-host']")?.querySelector("[data-test='v2-dock-slot']")
+  stack = column.closest("[data-test='v2-chat-area']")?.querySelector("[data-test='v2-dock-stack']")
   const box = () => column.querySelector("textarea")?.clientHeight || 0
   const lowest = box()
   sizes = new ResizeObserver(() => {
@@ -134,7 +145,17 @@ onMounted(() => {
     measureSoon()
   })
   sizes.observe(column)
-  if (dock) sizes.observe(dock)
+  const follow = () => {
+    for (const part of stack.children) sizes.observe(part)
+    measureSoon()
+  }
+  if (stack) {
+    follow()
+    parts = new MutationObserver(follow)
+    parts.observe(stack, { childList: true })
+  }
+  // An open window moves the composer to the left without a change of its size.
+  column.addEventListener("transitionend", measureSoon)
 })
 watch(
   () => props.transcript,
@@ -159,6 +180,7 @@ watch(
 )
 onBeforeUnmount(() => {
   sizes?.disconnect()
+  parts?.disconnect()
   cancelAnimationFrame(frame)
 })
 </script>
@@ -179,7 +201,9 @@ onBeforeUnmount(() => {
 .edge-figure__seat {
   position: absolute;
   bottom: 0;
-  transition: transform 0.22s cubic-bezier(0.3, 1.3, 0.5, 1);
+  transition:
+    transform 0.22s cubic-bezier(0.3, 1.3, 0.5, 1),
+    right 0.18s ease;
 }
 .edge-figure__seat.is-down {
   transform: translateY(140%);

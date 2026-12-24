@@ -301,6 +301,9 @@ export function provideSessionV2(ctx) {
   return ctx
 }
 
+/** The session around a component that may also stand outside one, or null. */
+export const findSessionV2 = () => inject(KEY, null)
+
 export function useSessionV2() {
   const ctx = inject(KEY, null)
   if (!ctx) throw new Error("useSessionV2() used outside the v2 session shell")
