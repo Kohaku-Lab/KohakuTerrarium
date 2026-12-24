@@ -187,9 +187,9 @@ async def _delete(app: App, name: str) -> None:
         app.notify("; ".join(told), "success")
 
 
-async def _running(app: App, value: str) -> tuple[str, str] | str | None:
-    """Attach / stop for one running session (``value``: ``url|session_id``); None goes back
-    to the list, ``"stopped"`` after stopping it."""
+async def _running(app: App, value: str, name: str) -> tuple[str, str] | str | None:
+    """Attach / stop for the running session ``name`` (``value``: ``url|session_id``); None
+    goes back to the list, ``"stopped"`` after stopping it."""
     url, _, session_id = value.partition(SEP)
     choice = await app.run_dialog_async(
         Picker(
@@ -198,7 +198,7 @@ async def _running(app: App, value: str) -> tuple[str, str] | str | None:
                 {"label": say("stop"), "value": "stop", "tone": "error"},
                 {"label": say("‹ back"), "value": "back"},
             ],
-            title=say("Running {session_id}", session_id=session_id),
+            title=say("Running {session_id}", session_id=name),
         )
     )
     if choice == "attach":
@@ -208,7 +208,7 @@ async def _running(app: App, value: str) -> tuple[str, str] | str | None:
             Confirm(
                 question=say(
                     "Stop {session_id}? Its creatures stop; it stays saved.",
-                    session_id=session_id,
+                    session_id=name,
                 )
             )
         )
@@ -220,7 +220,7 @@ async def _running(app: App, value: str) -> tuple[str, str] | str | None:
             if later:
                 app.notify(later, "info")
             else:
-                stopped = say("stopped {session_id}", session_id=session_id)
+                stopped = say("stopped {session_id}", session_id=name)
                 app.notify(stopped, "success")
             return "stopped"
     return None
@@ -257,7 +257,8 @@ async def launch(
             if verb == "run":
                 return (verb, value)
             if verb == "attach":
-                chosen = await _running(app, value)
+                called = next(i["label"] for i in items if i["value"] == picked)
+                chosen = await _running(app, value, called)
                 if chosen == "stopped":
                     running = await running_sessions(base)
                     continue
