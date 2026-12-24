@@ -29,6 +29,7 @@ import { computed } from "vue"
 import { ElMessage } from "element-plus"
 
 import { settingsAPI } from "@/platform/api/api"
+import { withOutage } from "@/features/settings/providers/outage"
 import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useI18n } from "@/platform/i18n/i18n"
 
@@ -43,8 +44,7 @@ const MOST_TRIES = 10_000
 const LONGEST_FIRST = 24 * 3600
 
 const { t } = useI18n()
-// An older server does not say `outage`; an agent of another program waits by itself.
-const rows = computed(() => props.backends.filter((one) => one.outage && one.available && !one.exclusive_to))
+const rows = computed(() => withOutage(props.backends))
 
 async function save(row, fields) {
   try {

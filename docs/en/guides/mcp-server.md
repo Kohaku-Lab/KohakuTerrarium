@@ -262,7 +262,7 @@ If the supervisor has not taken over the instance when the wait expires, the sta
 
 ### One address, two programs
 
-The page of KT ([Use from outside](use-from-outside.md)) and `kt mcp-serve` can be set up with the same fixed address: your own domain at Cloudflare, an ngrok address or a tunnel at OpenAI. Both start all the same, and each says so as long as the other one is there: `start` and `status` here, and the page under **Settings → Use from outside**. They look only at the same KT folder, and a change shows within a few seconds.
+The page of KT ([Use from outside](use-from-outside.md)) and `kt mcp-serve` can be set up with the same fixed address: your own domain at Cloudflare, an ngrok address or a tunnel at OpenAI. Both start all the same, and each says so as long as the other one is there: `start` and `status` here, and the page under **Settings → Phone and remote**. They look only at the same KT folder, and a change shows within a few seconds.
 
 - **Cloudflare and OpenAI** can send each request to either of the two, so an agent may meet folders or a sign-in it does not expect, and the check of the address can fail now and then.
 - **ngrok** leads the address to one of them. The other one is refused until the first one stops.

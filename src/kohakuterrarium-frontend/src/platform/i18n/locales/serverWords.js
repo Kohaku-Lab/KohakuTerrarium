@@ -3,8 +3,8 @@
 export default {
   en: {},
   "zh-TW": {
-    "settings.drive.registration.generic.description": "不透明規格的驅力，需手動提交終態提議。",
-    "settings.drive.registration.goal.description": "持久目標推進策略。",
+    "settings.drive.registration.generic.description": "其他需要較久的任務，完成時由生物自己說。",
+    "settings.drive.registration.goal.description": "生物會一直做下去，直到目標達成。",
     "studio.starters.creatures.blank.label": "只聊天",
     "studio.starters.creatures.blank.summary":
       "不帶工具的生物。幫它設定性格和用途，之後再加入模組。",
@@ -51,8 +51,8 @@ export default {
       "輪詢一個檔案，檔案被修改時喚醒生物；在選項裡設定 path。",
   },
   "zh-CN": {
-    "settings.drive.registration.generic.description": "不透明规格的驱力，需手动提交终态提议。",
-    "settings.drive.registration.goal.description": "持久目标推进策略。",
+    "settings.drive.registration.generic.description": "其他需要较久的任务，完成时由生物自己说。",
+    "settings.drive.registration.goal.description": "生物会一直做下去，直到目标达成。",
     "studio.starters.creatures.blank.label": "只聊天",
     "studio.starters.creatures.blank.summary": "不带工具的生物。给它设定性格和用途，之后再加模块。",
     "studio.starters.creatures.coder.label": "在文件夹里干活",
@@ -99,8 +99,9 @@ export default {
   },
   ja: {
     "settings.drive.registration.generic.description":
-      "自由形式のドライブ。終了の提案は手動で行います。",
-    "settings.drive.registration.goal.description": "長く続く目標を追い続ける方針。",
+      "そのほかの時間のかかる作業。終わったらクリーチャーが自分で知らせます。",
+    "settings.drive.registration.goal.description":
+      "目標に届くまでクリーチャーが取り組み続けます。",
     "studio.starters.creatures.blank.label": "会話だけ",
     "studio.starters.creatures.blank.summary":
       "ツールなしのクリーチャー。性格と目的を決めて、モジュールは後から追加できます。",
@@ -155,8 +156,9 @@ export default {
   },
   de: {
     "settings.drive.registration.generic.description":
-      "Drive mit freiem Inhalt; das Ende wird von Hand vorgeschlagen.",
-    "settings.drive.registration.goal.description": "Verfolgt ein dauerhaftes Ziel.",
+      "Jede andere längere Aufgabe. Die Kreatur sagt selbst, wann sie fertig ist.",
+    "settings.drive.registration.goal.description":
+      "Die Kreatur bleibt an einem Ziel, bis es erreicht ist.",
     "studio.starters.creatures.blank.label": "Nur chatten",
     "studio.starters.creatures.blank.summary":
       "Eine Kreatur ohne Werkzeuge. Gib ihr Charakter und Zweck; Module kommen später dazu.",
@@ -211,8 +213,8 @@ export default {
   },
   ko: {
     "settings.drive.registration.generic.description":
-      "자유 형식 드라이브. 종료 제안은 수동으로 제출합니다.",
-    "settings.drive.registration.goal.description": "오래 지속되는 목표를 추진하는 정책.",
+      "시간이 걸리는 다른 작업. 끝나면 크리처가 스스로 알립니다.",
+    "settings.drive.registration.goal.description": "목표에 닿을 때까지 크리처가 계속합니다.",
     "studio.starters.creatures.blank.label": "대화만",
     "studio.starters.creatures.blank.summary":
       "도구가 없는 크리처입니다. 성격과 목적을 정하고 모듈은 나중에 추가하세요.",

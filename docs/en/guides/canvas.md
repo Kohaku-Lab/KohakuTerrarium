@@ -81,7 +81,7 @@ When a page asks for something that will not load, the creature is told so as it
 you before they open. What a page stores, such as a high score or a list, is kept with it. A page loads
 scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). When it wants something
 from another host, such as the tiles of a map, a line above it names the host: **Allow here** lets this pearl load
-from it, **Always allow** every page; the hosts of all pages can be removed under Settings → Check. A page can offer
+from it, **Always allow** every page; the hosts of all pages can be removed under Settings → Security check. A page can offer
 files to download. What you do in
 it can reach the creature as a message, only after you click in the page. The chat then has a line with the
 name of the page and of the message; click it to see what was sent.

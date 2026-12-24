@@ -54,7 +54,8 @@ TOLD_ROWS = {
     "browser.program": "computer-places",
     "computer.new.": "computer-places",
     "computer.place.": "computer-places",
-    "density.layout": "look",
+    "density.layout": "display",
+    "files.where.": "folders",
     "joining.": "machines-join",
     "looks.shown": "pictures",
     "people.": "people",
@@ -72,9 +73,11 @@ TOLD_ROWS = {
     "settings.desktop.terminalTitle": "tray",
     "settings.desktop.updateTitle": "tray",
     "settings.models.": "models",
+    "settings.node.restart": "node",
+    "settings.prefs.inAppIndicators": "notifications",
     "setup.connected": "first-model",
     "setup.practice": "learn",
-    "software.advanced.": "updates",
+    "software.help": "details",
     "textSize.place.": "text-size",
 }
 CARD = re.compile(r'(?<!:)\bdata-place="([^"]+)"')
@@ -389,7 +392,7 @@ async def test_a_page_of_the_guide_ends_with_what_is_set_now(tmp_path):
     ):
         text = await know(here.service, here.reach, "guide", name, search)
         _, _, now = text.partition("## In this KT now")
-        assert "Now: deleted after 9 days. [logs](/?open=settings/software/logs)" in now
+        assert "Now: deleted after 9 days. [logs](/?open=settings/storage/logs)" in now
     found = await know(here.service, here.reach, "guide", "", "log files")
     assert "(from guide/settings):\n| To do | Web page" in found
     assert "([words](/?open=guide/settings) opens this page" in await know(
@@ -424,7 +427,7 @@ def test_every_page_a_setting_matters_in_exists():
 async def test_one_entry_a_section_and_a_search(tmp_path):
     here = _here(tmp_path)
     one = await show(here, "approvals")
-    assert "[words](/?open=settings/setup/approvals)" in one
+    assert "[words](/?open=settings/runtime/approvals)" in one
     assert "from guide/asking-before-changes" in one and "| " in one
     section = await show(here, "providers")
     assert "keys: " in section and "own-providers: " in section
@@ -473,7 +476,7 @@ def test_every_entry_says_whether_a_manager_changes_it():
     nothing = {e.id for e in ENTRIES if e.by_user.startswith(NOTHING)}
     assert nothing == {
         *("usage", "details", "spent", "server", "version", "learn", "sessions"),
-        *("pearls", "waiting"),
+        *("pearls", "waiting", "folders"),
     }
 
 

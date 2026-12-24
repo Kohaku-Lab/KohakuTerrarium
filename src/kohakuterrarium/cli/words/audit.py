@@ -120,12 +120,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "거부함: {page} 사이트의 요청 ({count}건)",
         "Abgelehnt: Anfragen der Website {page} ({count})",
     ),
-    "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Use from outside.": (
-        "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「在外面使用」用代碼允許它。",
-        "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“在外面使用”用代码允许它。",
-        "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「外出先で使う」でコードを使って許可してください。",
-        "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘밖에서 사용’에서 코드로 허용하세요.",
-        "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Von außen nutzen“ mit einem Code.",
+    "It is the website that was refused last since KohakuTerrarium started. If it is yours, allow it with a code under Phone and remote.": (
+        "這是 KohakuTerrarium 啟動後最近一次被拒絕的網站。如果是你自己的，請在「手機與遠端」用代碼允許它。",
+        "这是 KohakuTerrarium 启动后最近一次被拒绝的网站。如果是你自己的，请在“手机与远程”用代码允许它。",
+        "KohakuTerrarium の起動後、最後に拒否されたサイトです。自分のサイトなら「スマホとリモート」でコードを使って許可してください。",
+        "KohakuTerrarium이 시작된 뒤 마지막으로 거부된 사이트입니다. 내 사이트라면 ‘휴대폰과 원격’에서 코드로 허용하세요.",
+        "Es ist die Website, die seit dem Start von KohakuTerrarium zuletzt abgelehnt wurde. Ist es deine, erlaube sie unter „Handy und Fernzugriff“ mit einem Code.",
     ),
     "Anyone who can open the page can make an account": (
         "能打開頁面的人都能自己註冊帳號",

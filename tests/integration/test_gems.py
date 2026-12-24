@@ -418,7 +418,7 @@ class TestGemsIntegration:
         await until(lambda: not minds.gem)
         await life.settled()
         _, found, page, settings = minds.read[before:]
-        link = "(/?open=settings/software/logs)"
+        link = "(/?open=settings/storage/logs)"
         assert "settings#Where to set it" in found
         for text in (found, page, settings):
             assert "deleted after 9 days" in text and link in text
@@ -462,7 +462,7 @@ class TestGemsIntegration:
         assert "| 整個 KT 都先問，或都不問 |" in page
         assert "Now: creatures ask before they run a command" in page
         history = life.ruby.session.creature.agent.controller.conversation
-        assert "](/?open=settings/setup/approvals)" in str(
+        assert "](/?open=settings/runtime/approvals)" in str(
             history.snapshot_messages()[-1]["content"]
         )
         # That one is changed, nothing else, and it knows the way back.

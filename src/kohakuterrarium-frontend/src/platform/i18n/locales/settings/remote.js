@@ -1,7 +1,7 @@
 /** Using this computer's KT from another device: the switch, pairing, and devices. */
 export default {
   en: {
-    "settings.section.remote": "Use from outside",
+    "settings.section.remote": "Phone and remote",
     "settings.desc.remote":
       "Use the KT on this computer from your phone, or let an agent such as ChatGPT use this computer.",
     "remote.ways.title": "How other devices reach this computer",
@@ -119,7 +119,7 @@ export default {
     "remote.device.connected": "Connected now",
     "remote.device.used": "Last used {time}",
     "remote.device.removeNamed": "Remove {name}",
-    "remote.ask.later": "You can still answer in Settings, under “Use from outside”.",
+    "remote.ask.later": "You can still answer in Settings, under “Phone and remote”.",
     "remote.ask.waits": "{name} waits for your answer.",
     "remote.ask.answer": "Answer",
     "remote.ask.title": "Allow {name}?",
@@ -159,7 +159,7 @@ export default {
     "remote.self.leave": "Unpair",
   },
   "zh-TW": {
-    "settings.section.remote": "在外面使用",
+    "settings.section.remote": "手機與遠端",
     "settings.desc.remote": "用手機使用這台電腦上的 KT，或讓 ChatGPT 這類 agent 使用這台電腦。",
     "remote.ways.title": "其他裝置如何連到這台電腦",
     "remote.ways.hint":
@@ -265,7 +265,7 @@ export default {
     "remote.device.connected": "連線中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
-    "remote.ask.later": "之後仍可到設定的「在外面使用」回答。",
+    "remote.ask.later": "之後仍可到設定的「手機與遠端」回答。",
     "remote.ask.waits": "{name} 正在等你回答。",
     "remote.ask.answer": "回答",
     "remote.ask.title": "允許 {name}？",
@@ -302,7 +302,7 @@ export default {
     "remote.self.leave": "解除配對",
   },
   "zh-CN": {
-    "settings.section.remote": "在外面使用",
+    "settings.section.remote": "手机与远程",
     "settings.desc.remote": "用手机使用这台电脑上的 KT，或让 ChatGPT 这类 agent 使用这台电脑。",
     "remote.ways.title": "其他设备如何连到这台电脑",
     "remote.ways.hint":
@@ -408,7 +408,7 @@ export default {
     "remote.device.connected": "连接中",
     "remote.device.used": "上次使用：{time}",
     "remote.device.removeNamed": "移除 {name}",
-    "remote.ask.later": "之后仍可到设置的“在外面使用”回答。",
+    "remote.ask.later": "之后仍可到设置的“手机与远程”回答。",
     "remote.ask.waits": "{name} 正在等你回答。",
     "remote.ask.answer": "回答",
     "remote.ask.title": "允许 {name}？",
@@ -445,7 +445,7 @@ export default {
     "remote.self.leave": "解除配对",
   },
   ja: {
-    "settings.section.remote": "外出先で使う",
+    "settings.section.remote": "スマホとリモート",
     "settings.desc.remote":
       "スマートフォンからこのコンピューターの KT を使ったり、ChatGPT のようなエージェントにこのコンピューターを使わせたりします。",
     "remote.ways.title": "ほかの端末からの接続方法",
@@ -567,7 +567,7 @@ export default {
     "remote.device.connected": "接続中",
     "remote.device.used": "最後の使用: {time}",
     "remote.device.removeNamed": "{name} を削除",
-    "remote.ask.later": "あとで設定の「外出先で使う」から答えられます。",
+    "remote.ask.later": "あとで設定の「スマホとリモート」から答えられます。",
     "remote.ask.waits": "{name} が返事を待っています。",
     "remote.ask.answer": "答える",
     "remote.ask.title": "{name} を許可しますか？",
@@ -609,7 +609,7 @@ export default {
     "remote.self.leave": "ペアリングを解除",
   },
   ko: {
-    "settings.section.remote": "밖에서 사용",
+    "settings.section.remote": "휴대폰과 원격",
     "settings.desc.remote":
       "휴대폰에서 이 컴퓨터의 KT를 쓰거나 ChatGPT 같은 에이전트가 이 컴퓨터를 쓰게 합니다.",
     "remote.ways.title": "다른 기기가 이 컴퓨터에 연결하는 방법",
@@ -725,7 +725,7 @@ export default {
     "remote.device.connected": "지금 연결됨",
     "remote.device.used": "마지막 사용: {time}",
     "remote.device.removeNamed": "{name} 제거",
-    "remote.ask.later": "나중에 설정의 ‘밖에서 사용’에서 답할 수 있습니다.",
+    "remote.ask.later": "나중에 설정의 ‘휴대폰과 원격’에서 답할 수 있습니다.",
     "remote.ask.waits": "{name}이(가) 답을 기다리고 있습니다.",
     "remote.ask.answer": "답하기",
     "remote.ask.title": "{name}을(를) 허용할까요?",
@@ -766,7 +766,7 @@ export default {
     "remote.self.leave": "페어링 해제",
   },
   de: {
-    "settings.section.remote": "Von außen nutzen",
+    "settings.section.remote": "Handy und Fernzugriff",
     "settings.desc.remote":
       "KT auf diesem Computer vom Handy aus nutzen oder einen Agenten wie ChatGPT diesen Computer nutzen lassen.",
     "remote.ways.title": "Wie andere Geräte diesen Computer erreichen",
@@ -891,7 +891,8 @@ export default {
     "remote.device.connected": "Gerade verbunden",
     "remote.device.used": "Zuletzt genutzt: {time}",
     "remote.device.removeNamed": "{name} entfernen",
-    "remote.ask.later": "Du kannst noch in den Einstellungen unter „Von außen nutzen“ antworten.",
+    "remote.ask.later":
+      "Du kannst noch in den Einstellungen unter „Handy und Fernzugriff“ antworten.",
     "remote.ask.waits": "{name} wartet auf deine Antwort.",
     "remote.ask.answer": "Antworten",
     "remote.ask.title": "{name} erlauben?",

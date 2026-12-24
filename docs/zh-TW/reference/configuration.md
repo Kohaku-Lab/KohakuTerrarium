@@ -641,7 +641,7 @@ spawn:
   生物生成的那隻。沒寫的就用整個 KT 的值。
 - `limit`：只給這隻生物的數字，取代規則。特權生物沒有上限，會忽略它。
 
-整個 KT 的值在設定裡 (網頁的「生物執行」、`kt ui` 的 Spawned creatures)，也可以用
+整個 KT 的值在設定裡 (網頁的「行為」、`kt ui` 的 Spawned creatures)，也可以用
 [`kt config spawn`](cli.md#kt-config-spawn) 改，存在 `~/.kohakuterrarium/spawn.json`：
 
 ```json
@@ -656,7 +656,7 @@ spawn:
 ## 節點程序 (`node.json`)
 
 伺服器（`kt web`、`kt serve`、`kt app`）讓生物在單獨的程序裡執行，也可以在伺服器自己的程序裡執行。
-在設定（生物執行 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
+在設定（行為 → 進階 → 生物在哪裡執行）、用 [`kt config node`](cli.md#kt-config-node)
 或在 `~/.kohakuterrarium/node.json` 裡選擇：
 
 ```json
@@ -693,7 +693,7 @@ spawn:
 
 KT 的每個程序有東西要記錄時，會在 `~/.kohakuterrarium/logs/` 裡建立一個檔案。會執行一段時間的
 程式（伺服器、worker、終端機裡的工作階段）在啟動半分鐘後、之後每天一次，在背景刪掉舊的檔案。
-在設定（網頁：軟體；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
+在設定（網頁：檔案；`kt ui`：Log files）、用 [`kt config logs`](cli.md#kt-config-logs)
 或在 `~/.kohakuterrarium/logs.json` 裡改天數：
 
 ```json
@@ -870,7 +870,7 @@ registrations:                    # 省略：這兩項；寫出：只有寫到�
 
 `unconditional_wake` 是框架的規則，和擴充自己的 `options` 分開。預設 `false`：沒有 `not_before` 或 `dependency_ids` 時，Drive 停在 `waiting`，直到明確恢復。設為 `true` 時，那個註冊項的 kind 會自動從 `waiting` 進入 `active`。明確的時間與相依條件仍然決定何時進入；`paused` 與送達的就緒狀態不受影響。就緒 callback 仍會收到 active 的記錄，即使它們自己的送達條件還沒滿足。
 
-設定 → 生物執行會在每張註冊卡片顯示 **無條件自動喚醒**。儲存會保存選擇；只改這一項時，套用 不需重新啟動就發布新的執行中 registry 快照。停用註冊項或修改執行期調校仍依一般規則需要重新啟動。
+設定 → 行為 → 進階 → 驅力，每個已啟用的種類都有 **自己開始**。選擇會立刻儲存；只改這一項時，不需重新啟動就發布新的執行中 registry 快照。停用註冊項或修改執行期調校仍依一般規則需要重新啟動。
 
 自己建立引擎時，先設定註冊項，再傳給 `Terrarium(drive_registrations=[registration])`：
 
@@ -887,7 +887,8 @@ apply_registration_wake_policy(registration, unconditional_wake=True)
 ### 儲存不是套用
 
 持久化設定和把它們套用到一個執行中的引擎是 **兩個分離的操作**，所以 UI
-絕不能把「已為下次啟動儲存」冒充成「現在正在執行」：
+絕不能把「已為下次啟動儲存」冒充成「現在正在執行」。網頁在每次更改後
+兩件都做，並在更改要等下次啟動時說明：
 
 - **儲存** 校驗並原子寫入檔案（`save_settings`）。它由一個內容雜湊
   `revision` 做樂觀並行保護；一次陳舊的寫會丟衝突錯誤，呼叫者必須重新

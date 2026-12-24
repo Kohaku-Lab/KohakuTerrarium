@@ -58,8 +58,8 @@ const BUILTIN_SECTIONS = [
     labelKey: "settings.section.remote",
     descriptionKey: "settings.desc.remote",
     icon: "i-carbon-qr-code",
-    group: "general",
-    order: 40,
+    group: "account",
+    order: 10,
     visible: () => {
       const remote = useRemoteAccessStore()
       return remote.relevant && (!!remote.self.device || !useAuthStore().refusedForGood)
@@ -90,7 +90,7 @@ const BUILTIN_SECTIONS = [
     labelKey: "settings.tabs.mcp",
     descriptionKey: "settings.desc.mcp",
     icon: "i-carbon-connect",
-    group: "ai",
+    group: "agents",
     order: 30,
     visible: mayChangeHost,
   },
@@ -110,7 +110,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-bot",
     group: "agents",
     order: 10,
-    visible: mayChangeHost,
   },
   {
     id: "computer",
@@ -118,7 +117,7 @@ const BUILTIN_SECTIONS = [
     descriptionKey: "computer.desc",
     icon: "i-carbon-cursor-1",
     group: "agents",
-    order: 30,
+    order: 40,
     visible: mayChangeHost,
     component: ComputerSection,
   },
@@ -128,8 +127,7 @@ const BUILTIN_SECTIONS = [
     descriptionKey: "settings.desc.account",
     icon: "i-carbon-user",
     group: "account",
-    order: 10,
-    scope: "node",
+    order: 30,
   },
   {
     id: "sites",
@@ -154,7 +152,7 @@ const BUILTIN_SECTIONS = [
     descriptionKey: "setup.sectionDesc",
     icon: "i-carbon-education",
     group: "system",
-    order: 5,
+    order: 40,
     component: SetupSection,
     visible: mayChangeHost,
   },
@@ -165,7 +163,6 @@ const BUILTIN_SECTIONS = [
     icon: "i-carbon-folder",
     group: "system",
     order: 20,
-    width: "wide",
   },
   {
     id: "audit",

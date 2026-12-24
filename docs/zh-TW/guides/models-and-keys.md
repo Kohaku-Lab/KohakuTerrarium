@@ -15,7 +15,7 @@ tags:
 
 | 要做的事 | 網頁、桌面應用程式 | ktui | 命令列 |
 |---|---|---|---|
-| 連接第一個模型 | 設定 → **設定與導覽** | `/setup` | `kt setup` |
+| 連接第一個模型 | 設定 → **供應商** → **連接模型** | `/setup` | `kt setup` |
 | 輸入金鑰 | 設定 → **供應商** | `ctrl+k` → **API 金鑰** | `kt config key set <provider>` |
 | 用訂閱登入 | 設定 → **供應商** | `/login <provider>` | `kt login codex` |
 | 加入供應商，或自己的模型伺服器 | 設定 → **供應商** | `ctrl+k` → **供應商** | `kt config provider add` |
@@ -33,11 +33,11 @@ tags:
 
 ### 訂閱
 
-ChatGPT、Grok、Kimi Code、GLM Coding 與 OpenCode Go 都不用填位址。ChatGPT：`kt login codex`，或在「設定 → **供應商**」按**登入**。Grok：KT 使用 Grok CLI 的登入。其他幾家在自己的頁面給你金鑰，填在它的名字旁邊。Claude 與 Antigravity 透過套件 `kt-claude-code` 與 `kt-agy` 使用。訂閱還剩多少，在「設定 → **帳戶**」。
+ChatGPT、Grok、Kimi Code、GLM Coding 與 OpenCode Go 都不用填位址。ChatGPT：`kt login codex`，或在「設定 → **供應商**」按**登入**。Grok：KT 使用 Grok CLI 的登入。其他幾家在自己的頁面給你金鑰，填在它的名字旁邊。Claude 與 Antigravity 透過套件 `kt-claude-code` 與 `kt-agy` 使用。訂閱還剩多少，在「設定 → **供應商**」。
 
 ### OpenRouter
 
-一把金鑰就能用許多公司的模型。在**設定與導覽**裡到 OpenRouter 的頁面登入，KT 會自己拿到金鑰；也可以在 **OpenRouter** 那一列輸入金鑰。然後在「設定 → **模型** → **新增模型**」選模型。
+一把金鑰就能用許多公司的模型。在**連接模型**裡到 OpenRouter 的頁面登入，KT 會自己拿到金鑰；也可以在 **OpenRouter** 那一列輸入金鑰。然後在「設定 → **模型** → **新增模型**」選模型。
 
 ### 有位址和金鑰的其他供應商
 
@@ -51,7 +51,7 @@ DeepSeek 與 Qwen 已經在供應商清單裡，直接輸入金鑰。其他的�
 
 ### 自己電腦上的模型
 
-先啟動伺服器；**設定與導覽**會自己找到這台電腦上的 Ollama、LM Studio、vLLM 與 llama.cpp。在別台電腦上的，請在那裡輸入位址，例如 `http://192.168.1.5:8000/v1`。
+先啟動伺服器；**連接模型**會自己找到這台電腦上的 Ollama、LM Studio、vLLM 與 llama.cpp。在別台電腦上的，請在那裡輸入位址，例如 `http://192.168.1.5:8000/v1`。
 
 - **空間。** 生物需要 32,000 個 token 以上的上下文。Ollama：`OLLAMA_CONTEXT_LENGTH=32768`；llama.cpp：`-c 32768`；LM Studio：載入模型時的上下文長度；vLLM：`--max-model-len`。
 - **工具。** 沒有工具，生物只能聊天。llama.cpp：`--jinja`；vLLM：`--enable-auto-tool-choice`，加上模型的 `--tool-call-parser`；Ollama：選標有 *tools* 的模型。

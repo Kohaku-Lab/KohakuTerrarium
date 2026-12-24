@@ -145,7 +145,7 @@ plugins:
 What a change needs: a config counts from the next session with that creature. Python code
 and `kohaku.yaml` count from the next start of KT's process: with `kt run` the next command;
 for a server `kt serve restart`; when the creatures have a process of their own also
-Settings → **Creature runtime** → **Restart the creatures**.
+Settings → **Behaviour** → **Restart the creatures**.
 
 Without `creatures:` or `terrariums:` in the manifest, every folder below `creatures/` and
 `terrariums/` counts.

@@ -57,11 +57,11 @@ _NOT_CONNECTED = (
 _REPLACE = "The address is a new one: replace the URL in ChatGPT."
 _SHARED = (
     "KT's own page has this address open too, so an agent may reach either of the two; "
-    "to stop the other one, press Close under Settings > Use from outside."
+    "to stop the other one, press Close under Settings > Phone and remote."
 )
 _SHARED_NGROK = (
     "KT's own page has this address open too, and ngrok leads it to only one of the "
-    "two; to stop the other one, press Close under Settings > Use from outside."
+    "two; to stop the other one, press Close under Settings > Phone and remote."
 )
 
 

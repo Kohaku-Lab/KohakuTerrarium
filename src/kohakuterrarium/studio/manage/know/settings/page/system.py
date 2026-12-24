@@ -1,5 +1,6 @@
 """The account, connected machines, the software and its files."""
 
+import platform
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -261,7 +262,7 @@ ENTRIES = (
         by_user=ACCESS,
     ),
     setting(
-        "account",
+        "providers",
         "usage",
         "What is left of a Codex or Grok subscription.",
         lambda here: "kt_look at='usage' asks the provider",
@@ -324,6 +325,16 @@ ENTRIES = (
     ),
     setting(
         "software",
+        "details",
+        "What this installation is and runs on, its log to read, and both to send along "
+        "with a report of a problem.",
+        lambda here: f"Python {platform.python_version()} on {platform.platform()}",
+        "settings",
+        words=("diagnostics", "problem", "bug", "report"),
+        by_user=NOTHING,
+    ),
+    setting(
+        "storage",
         "logs",
         "After how many days KT deletes its log files. kt_look at='log' reads them.",
         _logs,
@@ -332,16 +343,16 @@ ENTRIES = (
         write=running.LOGS,
     ),
     setting(
-        "software",
-        "details",
-        "Where KT keeps its files, and what it runs on.",
+        "storage",
+        "folders",
+        "Where KT keeps its files.",
         _folders,
         "settings",
         words=("folder", "path", "where are my sessions"),
         by_user=NOTHING,
     ),
     setting(
-        "setup",
+        "providers",
         "first-model",
         "The guided way to connect a first model.",
         _first_model,
@@ -351,7 +362,7 @@ ENTRIES = (
         by_user=ACCESS,
     ),
     setting(
-        "setup",
+        "runtime",
         "approvals",
         "Whether creatures ask before they run a command or change a file: one switch for "
         "every command and every file, in all sessions.",

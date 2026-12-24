@@ -163,7 +163,7 @@ class GoalDriveRegistration:
     name = "goal"
     kind = "goal"
     schema_version = 1
-    description = "Durable objective pursuit policy."
+    description = "The creature keeps at a goal until it is reached."
 
     def descriptor(self) -> DriveRegistrationDescriptor:
         return DriveRegistrationDescriptor(

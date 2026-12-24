@@ -19,10 +19,10 @@
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="truncate kt-text-body font-medium">{{ overlay.label }}</div>
-          <div class="truncate kt-text-caption text-warm-500">{{ overlay.pkg }}</div>
+          <div v-if="!overlay.options.firstParty" class="truncate kt-text-caption text-warm-500">{{ overlay.pkg }}</div>
         </div>
         <div class="flex items-center gap-2">
-          <el-button size="small" data-test="overlay-reset" @click="reset(overlay.key)">{{ t("overlays.resetPosition") }}</el-button>
+          <el-button v-if="isOverlayVisible(overlay.key)" size="small" data-test="overlay-reset" @click="reset(overlay.key)">{{ t("overlays.resetPosition") }}</el-button>
           <el-switch v-if="!isPetOverlay(overlay)" :model-value="isOverlayVisible(overlay.key)" data-test="overlay-switch" @change="toggleOverlay(overlay.key)" />
         </div>
       </div>

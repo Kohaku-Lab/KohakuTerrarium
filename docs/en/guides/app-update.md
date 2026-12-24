@@ -21,11 +21,11 @@ An update runs no `pip`, `venv` or `git` on your machine.
 
 | To do | Web page, desktop app | Command line |
 |---|---|---|
-| See the version, check, update | Settings → **Software** → **Check for updates**, **Update to …** | `kt self-update --check-only`, `kt self-update` |
-| Go back to the version before | Settings → **Software** → **Roll back to …** | `kt self-update --rollback` |
-| Choose what happens at start | Settings → **Software** → **Automatic updates** | |
-| Choose the channel | Settings → **Software** → **Update channel** | `kt self-update --channel <name>` |
-| Stay on one version, use a mirror | Settings → **Software** → **Advanced** | `--pin <version>`, `--feed-url <url>` |
+| See the version, check, update | Settings → **Version and updates** → **Check for updates**, **Update to …** | `kt self-update --check-only`, `kt self-update` |
+| Go back to the version before | Settings → **Version and updates** → **Roll back to …** | `kt self-update --rollback` |
+| Choose what happens at start | Settings → **Version and updates** → **Automatic updates** | |
+| Choose the channel | Settings → **Version and updates** → **Which versions** | `kt self-update --channel <name>` |
+| Stay on one version, use a mirror | Settings → **Version and updates** → **Advanced** | `--pin <version>`, `--feed-url <url>` |
 | Update the window itself | Settings → **Desktop** → [App updates](desktop-app.md#updates) | |
 
 ## How it works
@@ -71,7 +71,7 @@ stay, and the libraries that packages need are installed again at the next start
 
 | Surface | How |
 |---|---|
-| **Settings → Software** | **Check for updates**, then **Update to …** |
+| **Settings → Version and updates** | **Check for updates**, then **Update to …** |
 | `kt self-update` | Update now |
 | `kt self-update --check-only` | Resolve + print latest; exit 0 if newer, 1 if up-to-date |
 | `kt self-update --dry-run` | Resolve + print what would be installed |
@@ -88,7 +88,7 @@ quit and relaunch the app; the new pointer is read on next launch.
 | `beta` | Pre-release candidates | helping us validate the next major |
 | `nightly` | Daily automatic builds | cutting-edge / contributors |
 
-Choose it in **Settings → Software → Update channel** or with
+Choose it in **Settings → Version and updates → Which versions** or with
 `kt self-update --channel <name>`; the choice is kept.
 
 ## Pinned version
@@ -100,7 +100,7 @@ Useful when:
   to report + wait for a fix.
 - A managed deployment standardises on a known version across nodes.
 
-`kt self-update --pin 3.0.0` sets it; `--pin ""` clears it. **Settings → Software →
+`kt self-update --pin 3.0.0` sets it; `--pin ""` clears it. **Settings → Version and updates →
 Advanced → Pinned version** offers the versions of the channel.
 
 ## Custom feeds (mirrors / offline servers)
@@ -113,7 +113,7 @@ own HTTPS server. The launcher needs:
 - The tarball URLs inside the manifest pointing at wherever you've
   staged the artifacts (your mirror, intranet, S3-like store…).
 
-Choose **Settings → Software → Advanced → Release source → Custom mirror** and paste the base URL, or:
+Choose **Settings → Version and updates → Advanced → Release source → Custom mirror** and paste the base URL, or:
 
 ```
 kt self-update --feed-url https://internal.mirror/kt --channel stable
@@ -161,7 +161,7 @@ Platform tags: `linux-x64`, `linux-arm64`, `macos-x64`, `macos-arm64`,
 | `notify-on-launch` | Check daily; show a banner if newer is available |
 | `auto-on-launch` | Check and install before KohakuTerrarium starts |
 
-Set it in **Settings → Software → Automatic updates**.
+Set it in **Settings → Version and updates → Automatic updates**.
 
 ## Rollback
 
@@ -172,7 +172,7 @@ the pointer to the most-recent non-active version. No re-download.
 kt self-update --rollback
 ```
 
-Or click **Roll back to …** in **Settings → Software**. After an update the launcher keeps the active
+Or click **Roll back to …** in **Settings → Version and updates**. After an update the launcher keeps the active
 version and the `update.keep-versions` most recent others (default 3), and removes older ones.
 
 ## Settings file
