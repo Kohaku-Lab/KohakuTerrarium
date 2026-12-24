@@ -7,5 +7,5 @@ class FetchError(KTError, RuntimeError):
     """The file did not come, or not as it should be; the text is fit to show the user."""
 
 
-class UnreachableError(FetchError, ConnectionError):
+class UnreachableError(FetchError):
     """Nobody answers at the address, or there is no such file."""
