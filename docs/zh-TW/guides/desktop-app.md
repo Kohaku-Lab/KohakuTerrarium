@@ -138,7 +138,7 @@ WebView 自帶的右鍵選單（返回、重新整理、另存新檔、列印）
 
 ## 解除安裝
 
-用系統移除應用程式的方式解除安裝。在 Windows 上，解除安裝程式也會移除終端指令、登入啟動、應用程式解開的版本，以及 KT 下載的東西（例如 Chromium），除非電腦上另一個 KT 還在用。在 macOS、Linux 上，或用 `.msi` 安裝時，請先執行 [`kt self-uninstall`](terminal-commands.md#移除-kt以後再回來)，效果相同。
+用系統移除應用程式的方式解除安裝。在 Windows 上，解除安裝程式也會移除終端指令、登入啟動、應用程式解開的版本，以及 KT 下載的東西（例如 Chromium），除非電腦上另一個 KT 還在用。在 macOS 與 Linux 上，請先執行 [`kt self-uninstall`](terminal-commands.md#移除-kt以後再回來)，效果相同。
 
 工作階段、設定、金鑰與套件都留在 `~/.kohakuterrarium`，即使在 Windows 解除安裝程式裡選擇刪除「應用程式資料」也一樣：那只是視窗自己記住的東西。重新安裝後，應用程式會找到它們。要一併移除，請在移除應用程式之前執行 `kt self-uninstall --purge`，或刪除這個資料夾。
 

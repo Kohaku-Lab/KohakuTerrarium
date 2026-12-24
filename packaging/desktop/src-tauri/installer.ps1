@@ -16,11 +16,7 @@ function Stop-Workers {
 
 # Has KT remove what it downloaded and what it added to this computer; sessions and settings stay.
 function Invoke-SelfUninstall {
-    if (-not (Test-Path -LiteralPath (Join-Path (Get-Runtime) 'active'))) { return }
-    $env:PYTHONPATH = $env:KT_BOOTSTRAP_DIR = Join-Path $app 'bootstrap'
-    $env:PYTHONNOUSERSITE = $env:KT_LAUNCHER_TERMINAL = '1'
-    $env:KT_PYTHON = "$($python)python.exe"
-    & $env:KT_PYTHON -m kohakuterrarium.launcher self-uninstall --yes
+    & "$($python)python.exe" -I (Join-Path $app 'bootstrap\kohakuterrarium\launcher\leave_app.py')
 }
 
 # Removes the app's Python and launcher when the Python to be installed (KT_NEW_PYTHON) is another version, so that their files do not mix.

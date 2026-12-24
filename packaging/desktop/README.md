@@ -124,7 +124,10 @@ the launcher.
 their folder in `HKCU\Software\kohaku\KohakuTerrarium`, and Tauri's `.msi` takes the folder of
 `setup.exe` for its own. The uninstaller of `setup.exe` therefore deletes its values
 (`installer.ps1`), and the `.msi` ignores a folder of `setup.exe` without an app in it
-(`msi-folder.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+(`msi-hooks.wxs`). While `setup.exe` is installed, the `.msi` still installs into its folder.
+
+Both uninstallers first run `launcher/leave_app.py`, which is `kt self-uninstall`, and then delete `python/`
+and `bootstrap/` with the libraries of packages in them. An update does neither.
 
 ### A newer Python
 

@@ -13,13 +13,22 @@
 
     <!-- A folder without an app is no place to install to: the .msi takes its own. -->
     <CustomAction Id="KtOwnFolder" Property="INSTALLDIR" Value="{}" Execute="firstSequence" />
+
+    <!-- As the uninstaller of setup.exe: KT removes what it added to this computer, then
+         the Python and the launcher go with everything that was written into them. -->
+    <CustomAction Id="KtLeave" Directory="INSTALLDIR" Execute="immediate" Return="ignore"
+                  ExeCommand="&quot;[INSTALLDIR]python\pythonw.exe&quot; -I &quot;[INSTALLDIR]bootstrap\kohakuterrarium\launcher\leave_app.py&quot;" />
+    <CustomAction Id="KtRemovePrograms" Directory="TARGETDIR" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand="&quot;[System64Folder]cmd.exe&quot; /d /c rd /s /q &quot;[INSTALLDIR]python&quot; &quot;[INSTALLDIR]bootstrap&quot;" />
     <InstallUISequence>
       <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
     </InstallUISequence>
     <InstallExecuteSequence>
       <Custom Action="KtOwnFolder" After="AppSearch"><![CDATA[KTSETUPDIR AND NOT KTSETUPAPP AND INSTALLDIR = KTSETUPDIR AND NOT Installed]]></Custom>
+      <Custom Action="KtLeave" Before="InstallValidate"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
+      <Custom Action="KtRemovePrograms" After="RemoveFiles"><![CDATA[Installed AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE]]></Custom>
     </InstallExecuteSequence>
 
-    <ComponentGroup Id="KtFolder" />
+    <ComponentGroup Id="KtHooks" />
   </Fragment>
 </Wix>

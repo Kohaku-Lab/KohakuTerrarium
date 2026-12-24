@@ -271,8 +271,8 @@ Release assets list SHA-256 sums so you can verify the download.
 
 Remove the app the way your system removes apps. On Windows its uninstaller also takes
 away the terminal commands, the start at login, the releases the app unpacked and what KT
-downloaded, such as Chromium, unless another KT on the computer uses them. On macOS, on
-Linux and with the `.msi`, run [`kt self-uninstall`](terminal-commands.md#remove-kt-and-come-back) first, which
+downloaded, such as Chromium, unless another KT on the computer uses them. On macOS and
+Linux, run [`kt self-uninstall`](terminal-commands.md#remove-kt-and-come-back) first, which
 does the same.
 
 Your sessions, settings, keys and packages stay in `~/.kohakuterrarium`, also when the

@@ -48,8 +48,8 @@
     ],
     "windows": {
       "wix": {
-        "fragmentPaths": ["msi-folder.wxs"],
-        "componentGroupRefs": ["KtFolder"]
+        "fragmentPaths": ["msi-hooks.wxs"],
+        "componentGroupRefs": ["KtHooks"]
       },
       "nsis": {
         "installMode": "currentUser",
