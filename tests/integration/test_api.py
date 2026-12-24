@@ -330,9 +330,6 @@ class TestApiIntegration:
         resp = client.get("/api/catalog/builtins/tools/not_a_real_tool/doc")
         assert resp.status_code == 404
 
-        resp = client.get("/api/registry/remote")
-        assert resp.status_code == 200  # bundled registry.json always loads
-
         resp = client.get("/api/catalog/packages")
         assert resp.status_code == 200
         # Every entry is a well-formed package record (vacuously true
@@ -552,6 +549,21 @@ class TestApiIntegration:
         ):
             assert resp.status_code == 400
             assert "line 3" in resp.json()["detail"]["message"]
+            assert "第 3 行" in resp.json()["said"]["zh-TW"]
+        resp = client.get("/api/studio/creatures")
+        said = {row["name"]: row.get("said") for row in resp.json()}
+        assert said["wsbot"] is None and "第 3 行" in said["broken"]["zh-TW"]
+        # So does a session that is to start from it.
+        for config, wrong in (("tools: 5\n", "`tools`"), ("tools: [read,\n", "YAML")):
+            (broken / "config.yaml").write_text(config, "utf-8")
+            resp = client.post(
+                "/api/sessions/active/creature", json={"config_path": str(broken)}
+            )
+            assert resp.status_code == 400
+            answer = resp.json()
+            assert str(broken) in answer["detail"] and wrong in answer["detail"]
+            assert set(answer["said"]) == {"zh-TW", "zh-CN", "ja", "ko", "de"}
+            assert all(str(broken) in said for said in answer["said"].values())
         # Prompt-file round-trip: write then read back the exact bytes.
         resp = client.put(
             "/api/studio/creatures/wsbot/prompts/system.md",
@@ -3715,9 +3727,15 @@ terrarium:
             encoding="utf-8",
         )
         recipes_url = f"/api/sessions/active/{session_id}/recipes"
-        resp = client.post(recipes_url, json={"config_path": str(merge_dir)})
+        client.post("/api/setup/approvals", json={"choice": "ask"})
+        merge = {"config_path": str(merge_dir), "watched": True}
+        resp = client.post(recipes_url, json=merge)
         assert resp.status_code == 200
         assert len(resp.json()["creature_ids"]) == 2
+        # Whoever adds them on the page is asked before they change a file.
+        for name in resp.json()["creature_ids"]:
+            plugins = client.get(f"/api/sessions/{session_id}/creatures/{name}/plugins")
+            assert "permgate" in {p["name"] for p in plugins.json() if p["enabled"]}
         merged_names = {"alice", "dora", "rex", "sam"}
         resp = client.get(f"/api/sessions/active/{session_id}/creatures")
         assert {c["name"] for c in resp.json()} == merged_names

@@ -561,7 +561,7 @@ html.dark .md-content code {
   flex-wrap: wrap;
   row-gap: 0.3em;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 0.35em 0.8em;
   border-bottom: 1px solid var(--kg-line);
   font-size: var(--kt-chat-code-meta-size);
@@ -569,12 +569,12 @@ html.dark .md-content code {
   font-family: var(--font-mono);
 }
 .md-content .code-lang {
-  margin-right: 0.8em;
+  margin-right: auto;
+  padding-right: 0.8em;
   text-transform: lowercase;
   letter-spacing: 0.02em;
 }
 .md-content .code-pin-btn {
-  margin-left: auto;
   margin-right: 0.4em;
 }
 .md-content .code-copy-btn,

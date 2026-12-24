@@ -23,7 +23,7 @@ Concept primer: [history and compaction](../concepts/modules/history-and-compact
 | Search what was said | **History** → **View** → **Find** | | `kt search <session> <words>` |
 | Copy it into a new one | | `/fork` | |
 | Write the conversation to a file | **History** → **View** → **Export** | `/export` | |
-| Delete it | **History** → the session's menu (`···`) → **Delete** | The launcher | |
+| Delete it | **History** → the session's menu (`···`) → **Delete**; tick the box there to delete its pictures and videos too | The launcher | |
 | Keep sessions in another folder | | | `KT_SESSION_DIR`, or `--session <file>` for one run |
 | Do not save this one | | | `--no-session` |
 | Choose who writes the one-line summaries | Settings → **Creature runtime** → **Session summaries** | | |
@@ -57,6 +57,9 @@ A Gems or an outside agent that manages KT sees the same reasons when you ask it
 | `subagents` | sub-agent conversation snapshots keyed by parent + name + run |
 | `jobs` | tool and sub-agent job records |
 | `messages` | saved conversations per agent and branch, in shared segments (for fast resume) |
+| `conversation` | which messages the newest saved conversation of each agent consists of |
+| `event_paths` | the branch each event is on |
+| `turn_rollup` | tokens and cost of each turn |
 | `history_blocks`, `history_vectors` | Keyword (FTS5) and vector index over events (for `kt search`; the vectors come from `kt embedding`) |
 
 The format is append-only for event data and versioned through KohakuVault's auto-pack. Binary artifacts can also live in a sibling `<session>.artifacts/` directory, so when a run generated images or other binary outputs, archive the `.kohakutr` file and its artifacts directory together.
@@ -109,7 +112,8 @@ through the ordinary request and event-writing APIs. It does not execute saved
 tools again.
 
 Sessions with compaction or context cutoffs, pending work, multimodal messages,
-configured plugins, resumable triggers, MCP servers, or a terrarium, files of
+configured or default plugins, configured or resumable triggers, a startup
+trigger, MCP servers, or a terrarium, files of
 older writers, and checkpoints with unsupported or inconsistent metadata use the
 general restoration path.
 
@@ -322,7 +326,7 @@ this computer; the list names its machine. `--here` goes on with it on this comp
 
 A session comes back with all its creatures, channels and wiring. It opens in ktui unless `--mode` says otherwise.
 
-Flags the same as `kt run`: `--mode`, `--llm`, `--log-level`, plus `--pwd <dir>` to override the working directory.
+Flags the same as `kt run`: `--mode` (`cli`, `plain`, `tui`, `ktui`), `--llm`, `--log-level`, `--log-stderr`. `--pwd <dir>` works in another folder; when the old one is gone and there is no `--pwd`, `kt resume` asks for one. `--missing-images` says what happens with [pictures that are gone](#troubleshooting).
 
 After graphs merge, resuming a retired source file follows its recorded successor
 to the current graph and its latest conversation. If that graph is already
@@ -561,8 +565,8 @@ validates the session metadata itself:
 ```python
 from kohakuterrarium import Terrarium
 
-# Autosession: every graph gets <session_dir>/<graph_id>.kohakutr
-# automatically (merge/split children land there too).
+# Autosession: every graph gets a file in session_dir. A creature added alone
+# names it after its id, a recipe, a merge and a split after the graph.
 engine = Terrarium(session_dir="runs/")
 
 # Per-creature control via session=:
@@ -585,10 +589,12 @@ every store the engine minted; until then a file says
 
 ### Resuming
 
-- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none")`:
+- `await Terrarium.resume(store_or_path, *, pwd=None, llm=None, io="none", ...)`:
   build a fresh engine and adopt the saved session.
-- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None)`:
+- `await engine.adopt_session(store_or_path, *, pwd=None, llm=None, io="none", ...)`:
   resume into a running engine; returns the new `graph_id`.
+
+Both also take `workspace_overrides` and `missing_images`; see the [Python API](../reference/python.md#terrarium-engine).
 
 Resume rebuilds the graph the session holds and runs each creature in
 its own working directory; it does not `os.chdir` your process.
@@ -684,7 +690,7 @@ Query parameters on `GET /api/sessions`:
 
 | Param | Default | Notes |
 |---|---|---|
-| `limit` | `20` | page size |
+| `limit` | `20` | page size, at most `500` |
 | `offset` | `0` | page offset |
 | `search` | `""` | Words of the title, summary, first message, latest exchange, paths and creatures; every word has to be there, its beginning is enough |
 | `sort` | `last_active` | `last_active` \| `created_at` \| `name` \| `status` \| `relevance` |
@@ -692,6 +698,7 @@ Query parameters on `GET /api/sessions`:
 | `status` | (none) | exact match (`running`, `paused`, …) |
 | `config_type` | (none) | exact match (`agent`, `terrarium`) |
 | `node_id` | (none) | exact match; filter by which lab node ran the session |
+| `project` | (none) | the id of a [project](#projects), or `none` for sessions without one |
 | `refresh` | `false` | incremental reconcile before listing; re-reads only files whose `(mtime, size)` changed |
 | `full_rescan` | `false` | force re-read of every file (use after manually editing a `.kohakutr` on disk) |
 

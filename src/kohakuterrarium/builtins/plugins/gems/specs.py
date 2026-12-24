@@ -54,6 +54,7 @@ TOOL_SPECS: tuple[dict[str, Any], ...] = (
                     "Empty: one that can read, write and run commands."
                 ),
                 "project": _text("Project, or full path of a folder."),
+                "machine": _text("One of kt_look at='machines'; 'project' is there."),
                 "model": _TEXT,
             },
             "required": ["task", "title"],

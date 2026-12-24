@@ -1,11 +1,11 @@
 <template>
-  <div class="ui-event-card" :class="{ 'ui-event-done': isResolved }">
+  <div class="ui-event-card" :class="isResolved ? 'ui-event-done' : 'ui-event-open'">
     <div class="ui-event-header">
       <span class="i-carbon-chat text-iolite kt-text-body" />
       <span class="kt-text-body font-medium text-iolite">{{ t("chat.widget.inputRequested") }}</span>
       <span v-if="isResolved" class="kt-text-micro text-warm-400 ml-auto">{{ resolvedLabel }}</span>
     </div>
-    <div v-if="spec.prompt" class="kt-text-body py-2 px-1">{{ spec.prompt }}</div>
+    <div v-if="spec.prompt" class="ui-event-prompt kt-text-body py-2 px-1">{{ spec.prompt }}</div>
     <!-- In a narrow card the buttons stand below the field, which keeps room for words. -->
     <div v-if="!isResolved" class="flex gap-2 items-stretch flex-wrap" data-kept-typing>
       <el-input v-model="textValue" :placeholder="spec.placeholder || t('chat.widget.replyPlaceholder')" :type="spec.multiline ? 'textarea' : 'text'" :autosize="spec.multiline ? { minRows: 3, maxRows: 12 } : false" autofocus class="flex-1 !min-w-[min(100%,12rem)]" @keydown.enter.exact.prevent="onSubmit" />

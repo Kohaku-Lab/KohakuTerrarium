@@ -2,6 +2,7 @@
   <SettingsGroup v-if="left" data-place="left-files" :title="t('settings.stored.title')">
     <StoredFilesRow :title="t('settings.left.row')" :hint="t('settings.left.hint')" :summary="summary" :items="items" :busy="busy" :ask="ask" @remove="remove" />
     <OldFilesRow />
+    <OldCopiesRow />
   </SettingsGroup>
 </template>
 
@@ -10,6 +11,7 @@ import { computed, onActivated, onMounted, ref } from "vue"
 import { ElMessage } from "element-plus"
 
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
+import OldCopiesRow from "@/features/settings/storage/OldCopiesRow.vue"
 import OldFilesRow from "@/features/settings/storage/OldFilesRow.vue"
 import { calledOf } from "@/features/settings/storage/calledOf"
 import StoredFilesRow from "@/features/settings/storage/StoredFilesRow.vue"

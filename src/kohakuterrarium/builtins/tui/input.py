@@ -13,7 +13,7 @@ from kohakuterrarium.modules.user_command.base import (
     UserCommandResult,
     parse_slash_command,
 )
-from kohakuterrarium.utils.logging import get_logger, restore_logging, suppress_logging
+from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -180,9 +180,6 @@ class TUIInput(BaseInputModule):
         if terrarium_tabs:
             self._tui.set_terrarium_tabs(terrarium_tabs)
 
-        # The TUI owns the terminal while session output retains framework logs.
-        suppress_logging()
-
         await self._tui.start(self._prompt)
         self._app_task = asyncio.create_task(self._tui.run_app())
         await self._tui.wait_ready()
@@ -192,7 +189,7 @@ class TUIInput(BaseInputModule):
         logger.debug("TUI input started", session_key=self._session_key)
 
     async def _on_stop(self) -> None:
-        """Stop the Textual application and restore stderr logging."""
+        """Stop the Textual application."""
         if self._tui:
             self._tui.stop()
         if self._app_task and not self._app_task.done():
@@ -202,7 +199,6 @@ class TUIInput(BaseInputModule):
             except (asyncio.CancelledError, Exception):
                 pass
 
-        restore_logging()
         logger.debug("TUI input stopped")
 
     async def get_input(self) -> TriggerEvent | None:

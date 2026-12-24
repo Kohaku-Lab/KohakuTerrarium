@@ -570,7 +570,7 @@ async def apply_session_recipe(
         await asyncio.to_thread(paths.check_values, named, base=base)
     try:
         created = await lifecycle.apply_recipe_to_session(
-            service, session_id, config_path=req.config_path
+            service, session_id, config_path=req.config_path, watched=req.watched
         )
     except NotFoundError as e:
         raise HTTPException(404, str(e))

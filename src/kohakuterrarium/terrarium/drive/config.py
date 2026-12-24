@@ -54,32 +54,8 @@ class DriveRetryConfig:
 
 
 @dataclass(frozen=True)
-class DriveRetentionConfig:
-    """Configure retention windows; zero days means immediately eligible."""
-
-    terminal_days: int = 90
-    acknowledged_delivery_days: int = 30
-    superseded_delivery_days: int = 7
-    dead_letter_days: int = 90
-    progress_max_count: int = 500
-    progress_max_age_days: int = 90
-
-    def __post_init__(self) -> None:
-        _require_int(self.terminal_days, "terminal_days", minimum=0)
-        _require_int(
-            self.acknowledged_delivery_days, "acknowledged_delivery_days", minimum=0
-        )
-        _require_int(
-            self.superseded_delivery_days, "superseded_delivery_days", minimum=0
-        )
-        _require_int(self.dead_letter_days, "dead_letter_days", minimum=0)
-        _require_int(self.progress_max_count, "progress_max_count", minimum=1)
-        _require_int(self.progress_max_age_days, "progress_max_age_days", minimum=0)
-
-
-@dataclass(frozen=True)
 class DriveRuntimeConfig:
-    """Configure Drive runtime capacity, delivery, retention, and payload limits."""
+    """Configure Drive runtime capacity, delivery, and payload limits."""
 
     enabled: bool = True
     max_active_per_creature: int = 8
@@ -90,7 +66,6 @@ class DriveRuntimeConfig:
     # limits consecutive Drive turns.
     readiness_cooldown_s: float = 0.0
     retry: DriveRetryConfig = field(default_factory=DriveRetryConfig)
-    retention: DriveRetentionConfig = field(default_factory=DriveRetentionConfig)
     spec_max_bytes: int = 16384
     presentation_max_bytes: int = 8192
     metadata_max_bytes: int = 4096
@@ -108,8 +83,6 @@ class DriveRuntimeConfig:
         _require_number(self.readiness_cooldown_s, "readiness_cooldown_s", minimum=0.0)
         if not isinstance(self.retry, DriveRetryConfig):
             raise DriveValidationError("retry must be a DriveRetryConfig")
-        if not isinstance(self.retention, DriveRetentionConfig):
-            raise DriveValidationError("retention must be a DriveRetentionConfig")
         _require_int(self.spec_max_bytes, "spec_max_bytes", minimum=1)
         _require_int(self.presentation_max_bytes, "presentation_max_bytes", minimum=1)
         _require_int(self.metadata_max_bytes, "metadata_max_bytes", minimum=1)
@@ -158,7 +131,6 @@ class DriveRuntimeSpec:
 
 
 __all__ = [
-    "DriveRetentionConfig",
     "DriveRetryConfig",
     "DriveRuntimeConfig",
     "DriveRuntimeSpec",

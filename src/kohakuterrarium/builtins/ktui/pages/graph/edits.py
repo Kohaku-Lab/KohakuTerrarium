@@ -12,11 +12,11 @@ from kohakutui.ui import Confirm, Picker, Prompt
 
 import kohakuterrarium.builtins.ktui.frame.data as data
 from kohakuterrarium.builtins.ktui.absence import absence_of
-from kohakuterrarium.builtins.ktui.format import one_line
+from kohakuterrarium.builtins.ktui.format import one_line, reason_line
 from kohakuterrarium.builtins.ktui.pages.graph import growth
 from kohakuterrarium.builtins.ktui.pages.graph.team import LISTEN, SEND, Team
 from kohakuterrarium.builtins.ktui.remote_errors import Unanswered
-from kohakuterrarium.builtins.ktui.words import say
+from kohakuterrarium.builtins.ktui.words import said_by_server, say
 from kohakuterrarium.studio.catalog.packages.scan import scan_catalog
 from kohakuterrarium.studio.sessions.module_defaults import asking_first
 from kohakuterrarium.terrarium.service.service import LocalTerrariumService
@@ -72,7 +72,13 @@ class GraphEdit:
                 notify(str(exc), "warning")
             except Exception as exc:
                 logger.warning("graph edit failed", error=str(exc))
-                notify(say("not changed: {why}", why=one_line(str(exc), 90)), "error")
+                notify(
+                    say(
+                        "not changed: {why}",
+                        why=reason_line(said_by_server(str(exc))),
+                    ),
+                    "error",
+                )
         self.shell.sync_creatures()
 
     @property

@@ -55,7 +55,8 @@ def set_cli(field: str | None, value: str | None) -> int:
     """Set a runtime field or toggle a registration, then save (CAS-checked).
 
     ``field`` is either ``registration:<name>`` (value on/off) or a
-    ``runtime.<name>`` / bare runtime field name (value coerced to bool/int/str).
+    ``runtime.<name>`` / bare runtime field name, ``retry.<name>`` included
+    (value coerced to bool/int/float).
     """
     if not field or value is None:
         print("usage: kt config drive set <field> <value>")
@@ -135,7 +136,20 @@ def _apply_set(data: dict[str, Any], field: str, value: str) -> None:
         return
     key = field.split(".", 1)[1] if field.startswith("runtime.") else field
     runtime = data.setdefault("runtime", {})
-    runtime[key] = _coerce_scalar(value)
+    group, dot, name = key.partition(".")
+    into = runtime.get(group) if dot else runtime
+    name = name if dot else key
+    if not isinstance(into, dict) or isinstance(into.get(name, {}), dict):
+        raise DriveError(f"unknown field {field!r}; known: {_known_fields(runtime)}")
+    into[name] = _coerce_scalar(value)
+
+
+def _known_fields(runtime: dict[str, Any]) -> str:
+    """The names ``set`` takes, those of a group with the group before them."""
+    names: list[str] = []
+    for key, value in runtime.items():
+        names += [f"{key}.{one}" for one in value] if isinstance(value, dict) else [key]
+    return ", ".join([*names, "registration:<name>"])
 
 
 def _coerce_bool(value: str) -> bool:
@@ -149,14 +163,16 @@ def _coerce_bool(value: str) -> bool:
 
 
 def _coerce_scalar(value: str) -> Any:
-    """Coerce a CLI value to a boolean or integer when possible."""
+    """Coerce a CLI value to a boolean or a number when possible."""
     lowered = value.strip().lower()
     if lowered in ("true", "false"):
         return lowered == "true"
-    try:
-        return int(value)
-    except ValueError:
-        return value
+    for number in (int, float):
+        try:
+            return number(value)
+        except ValueError:
+            continue
+    return value
 
 
 def _print_registrations(regs: list[dict[str, Any]]) -> None:

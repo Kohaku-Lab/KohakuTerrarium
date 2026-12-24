@@ -100,7 +100,7 @@ def test_a_title_finds_its_session_and_two_of_the_same_are_asked_about(
 def test_a_session_without_a_title_is_found_by_what_the_lists_show(
     saved, tmp_path, monkeypatch, capsys
 ):
-    said = {"a": ["Hello", "Write a shopping list"], "b": ["Book a train"]}
+    said = {"a": ["Write a shopping list", "Thank you"], "b": ["Book a train"]}
     files = {}
     for stem, asked in said.items():
         files[stem] = tmp_path / f"graph_{stem}.kohakutr"

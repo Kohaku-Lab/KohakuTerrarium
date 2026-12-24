@@ -31,7 +31,7 @@ async def know(service: Any, reach: Reach, place: str, name: str, search: str) -
     """The guide, the settings, the machines or the usage, or what fits ``search``."""
     here = Here(service, reach)
     if place == "machines":
-        return "\n".join(machines(here))
+        return "\n".join(await machines(here))
     if place == "settings":
         text = await show(here, name, search)
         entries = find(here, name.partition("/")[0]) if name else []

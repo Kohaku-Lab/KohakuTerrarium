@@ -63,6 +63,7 @@ put_back = deferred("kohakuterrarium.studio.node.attach.input_ops:put_back")
 read_waiting_inputs = deferred(
     "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
 )
+check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
 record_key = deferred("kohakuterrarium.terrarium.creature.naming:record_key")
 damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
 is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
@@ -167,6 +168,7 @@ def resume_cli(
         return 0
 
     try:
+        check_picked_model(llm)
         result = asyncio.run(_run(path, resolved_pwd, llm, io_mode, missing_images))
     except KeyboardInterrupt:
         print(say("\nInterrupted"))

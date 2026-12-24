@@ -103,6 +103,14 @@ A text takes its size from what it is, with a class of the scale (`uno.config.js
 
 `src/style.text-scale.test.js` fails for a size written by hand and lists the places that have sizes of their own.
 
+## Width of a page
+
+A tab may stand in a split pane, so a page asks for its own width and not for that of the window. The root of a page
+has the class `kt-pane`; inside it `narrow:` (below 48 rem) and `tight:` (below 40 rem) hold when the pane is narrow,
+and on a phone. A script asks `useNarrow(element, rem)` in `design/split/`; a side panel that folds by itself uses
+`useSidePanel`. A dialog or menu of a page with `kt-pane` goes to `body`: older browsers place `position: fixed`
+inside the pane.
+
 ## Choosing one of several
 
 The form says how long the list is. Both are in `design/choice/`, scroll sideways when they do not fit, and tell what

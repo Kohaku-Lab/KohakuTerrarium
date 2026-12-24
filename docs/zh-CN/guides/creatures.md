@@ -64,7 +64,7 @@ tools:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high      # Codex；其他供应商：llm: <model>@reasoning=high
+  reasoning_effort: high
 tools:
   - name: my_tool          # 新工具，会附加进去
     type: custom
@@ -165,7 +165,7 @@ KT 会自动加上生物需要知道的事：它的工具、运行方式与工�
 
 `skill` 工具也能不加载内文就找 skill。`skill()` 浏览已启用且模型看得到的 skill；`skill(query="...")` 要求每个以空白分开的字都出现在完整名称或说明里（不分大小写，名称完全相同的排最前）。隐藏与停用的 skill 不列出；每个条目一行，完整名称加上截短的说明，并附总数与下一页的调用；`offset`（默认 0）与 `limit`（默认 10，最多 50）分页。加上 `name` 与选用的 `arguments` 就是使用一个 skill。提示词里的索引放不下时，会提示改用浏览与搜索。
 
-`paths` 条件符合的 skill 还会加入一段简短的工作目录提示。这段提示在用户这一轮的工具调用与后台完成之间保持不变，所以增量的 Responses 请求能沿用历史前缀；下一次用户输入时更新，符合的 skill 改变或停用时，那一次可能需要发送完整历史。这段提示属于请求的上下文，不是存下的对话消息。
+`paths` 条件符合的 skill 还会在用户的消息旁边加入一段关于工作文件夹的简短提示。模型只收到一次：上下文里还有同样的提示时，不会再加入。
 
 ### 技能的按语言描述
 
@@ -287,13 +287,13 @@ termination:
 
 ## Session key
 
-多只生物可通过设置 `session_key` 共享同一个 `Session`（记忆 + channels）：
+在同一个程序里用 `Agent.build` 创建的生物，写了同一个 `session_key` 就共用同一个 `Session`（memory 笔记 + 频道）：
 
 ```yaml
 session_key: shared_workspace
 ```
 
-默认值是生物的 `name`。在生态瓶中，每只生物都有自己的私有 `Session` 与共享 `Environment`；见 [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md)。
+没有设置时，生物用自己的 `Session`；`kt run`、网页与应用里的生物不论设置什么，一律用自己的。在生态瓶中，每只生物都有自己的私有 `Session` 与共享 `Environment`；见 [concepts/modules/session-and-environment](../concepts/modules/session-and-environment.md)。
 
 ## 框架命令
 
@@ -365,7 +365,7 @@ mcp_servers:
     url: https://mcp.example.com/mcp
 ```
 
-控制器通过 meta-tool（`mcp_list`、`mcp_call`）使用 MCP 工具。完整说明见 [MCP](mcp.md)。
+生物也会得到你设置里的服务器（`kt config mcp`）；这里同样 `name` 的条目优先。控制器通过 meta-tool（`mcp_list`、`mcp_call`）使用 MCP 工具。完整说明见 [MCP](mcp.md)。
 
 ## 压缩
 

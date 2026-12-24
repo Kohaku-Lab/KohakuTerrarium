@@ -16,9 +16,15 @@ const refused = (error) => {
 /** Where a message is said: conversation `tab` of `session`, with the creature `owner`. */
 export const placeOf = (session, tab, owner = "") => JSON.stringify([session, tab, owner])
 
-/** The place of conversation `tab` of the chat store `chat`. */
-export const placeIn = (chat, tab) =>
-  placeOf(chat._instanceGraphId || chat._instanceId, tab, chat.creatureIdsByTab?.[tab])
+/**
+ * The place of conversation `tab` of the chat store `chat`. What is said there `beside`
+ * the draft has one of its own.
+ */
+export const placeIn = (chat, tab, beside = false) => {
+  const owner = chat.creatureIdsByTab?.[tab] || ""
+  const session = chat._instanceGraphId || chat._instanceId
+  return placeOf(session, tab, beside ? `${owner}/beside` : owner)
+}
 
 /** An id for a message of a channel. */
 export const channelMessageId = () =>
@@ -33,12 +39,14 @@ export function idFor(place, said, mint) {
 
 /** Send the message `said` under `id` through `send`, and remember it when no answer comes. */
 export async function sendUnder(id, place, said, send) {
+  // Another message may have become unsure meanwhile.
+  const settle = () => unsure.get(place)?.id === id && unsure.delete(place)
   try {
     const answer = await send()
-    unsure.delete(place)
+    settle()
     return answer
   } catch (error) {
-    if (refused(error)) unsure.delete(place)
+    if (refused(error)) settle()
     else unsure.set(place, { said: JSON.stringify(said), id, until: Date.now() + KEPT_MS })
     throw error
   }

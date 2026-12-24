@@ -274,6 +274,7 @@ def _inventory_plugins(agent: Any) -> list[dict[str, Any]]:
             "options": entry.get("options", {}),
             "enabled": entry.get("enabled", True),
             "priority": entry.get("priority"),
+            "standing": entry.get("standing", ""),
         }
         for entry in agent_plugin_inventory(agent)
     ]

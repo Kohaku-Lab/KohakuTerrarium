@@ -505,11 +505,15 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert search.input_value() == ""
         assert not search.evaluate("box => box === document.activeElement")
 
-        # The session that was picked is still picked after a reload.
+        # The session that was picked is still picked after a reload, and a
+        # conversation that was open in its node is open again.
         scope = page.locator("#graph-scope")
         scope.select_option(index=1)
         page.reload()
-        node("Mika").wait_for(timeout=SHOWN)
+        chat = node("Otto").locator("[data-test=graph-node-chat] textarea")
+        chat.wait_for(timeout=SHOWN)
+        assert not chat.evaluate("box => box === document.activeElement")
+        node("Otto").locator("[data-test=graph-opened-close]").click()
         shows(now, "loaded again")
         label = scope.evaluate("box => box.selectedOptions[0].text")
         assert label.startswith("writers "), label
@@ -595,6 +599,18 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
         assert after["width"] > before["width"] * 1.3, "two fingers do not zoom"
         assert not page.locator("[data-test=graph-opened]").count()
         shows(now, "zoomed with two fingers")
+        # A group opens under the finger, and nothing in it is left faint.
+        page.locator("#graph-group-by").select_option("session")
+        page.get_by_title("Collapse group").first.wait_for(timeout=SHOWN)
+        page.wait_for_timeout(400)
+        page.get_by_title("Fit to view").tap()
+        page.wait_for_timeout(400)
+        page.get_by_title("Collapse group").first.tap()
+        page.get_by_title("Expand group").tap()
+        page.get_by_title("Expand group").wait_for(state="detached")
+        page.wait_for_timeout(400)
+        assert not page.locator(".kt-graph-creature.opacity-25").count()
+        page.locator("#graph-group-by").select_option("auto")
         small.close()
         page = desk
         shows(now, "back on the desktop")

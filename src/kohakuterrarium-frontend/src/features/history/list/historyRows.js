@@ -6,7 +6,12 @@
 import { notBackOf } from "@/features/cluster/away/absent"
 import { extractTextPreview } from "@/features/chat/message/multimodal"
 import { plainLine } from "@/features/chat/message/plainText"
-import { savedSessionLabel } from "@/features/shell/store/sessionLabels"
+import {
+  calledBy,
+  firstSaid,
+  savedSessionLabel,
+  writtenSummary,
+} from "@/features/shell/store/sessionLabels"
 import { dateText } from "@/platform/time/dateText"
 
 const HOST = "_host"
@@ -126,16 +131,15 @@ function notBackIn(session) {
 export function historyRow(session) {
   const config = baseName(session?.config_path)
   const recipe = savedSessionLabel(session)
-  const title = (session?.title || "").trim()
   const gemId = session?.kept_by?.kind === "gem" ? session.kept_by.id : ""
-  // The prompts of a Gem are the notes that wake it, not words of the user.
-  const written = !gemId || session?.summary_source !== "heuristic"
-  const summaryText = (written && session?.summary ? session.summary : "").trim()
+  const summaryText = writtenSummary(session)
+  const present = session?.creatures?.length ? session.creatures : session?.agents || []
   const summary = plainLine(summaryText)
   const preview = extractTextPreview(session?.preview, 200)
-  const first = gemId ? "" : plainLine(preview)
-  const labelFrom = title ? "title" : summary ? "summary" : first ? "first" : "recipe"
-  const label = title || summary || first || recipe
+  const first = firstSaid(session)
+  const [from, name] = calledBy(session)
+  const labelFrom = from || "recipe"
+  const label = name || recipe
   const lastUser = (session?.last_user || "").trim()
   const lastReply = (session?.last_reply || "").trim()
   const latest = gemId ? lastReply : lastUser || preview
@@ -155,8 +159,8 @@ export function historyRow(session) {
     chip: recipe !== label && recipe !== config ? recipe : "",
     failed: Boolean(session?.last_turn_failed),
     damage: session?.damage || "",
-    agents: session?.agents?.length || 0,
-    agentNames: session?.agents || [],
+    agents: present.length,
+    agentNames: present,
     pwd: session?.pwd || "",
     pwdName: baseName(session?.pwd),
     projectId: session?.project?.id || "",

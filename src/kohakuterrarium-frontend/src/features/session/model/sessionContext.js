@@ -14,6 +14,7 @@
  * - `setTab(id)`: switches session tab; per-session, remembered locally.
  *   Phones have no Workspace tab: picking it there is ignored.
  * - `showConversation(tabKey)`: opens a conversation of the session in its chat.
+ * - `leaveConversation(tabKey)`: the first of the other conversations takes its place on screen.
  * - `debugView`: the view the Debug tab shows (events, logs, prompt, trace).
  * - `openSettings(section)`: the Settings tab on one of its sections, for the
  *   creature of the active conversation (`settingsRequest` counts these).
@@ -58,7 +59,7 @@ import { openInEditor } from "./editor/openInEditor"
 import { createViewing } from "./files/reference/viewing"
 import { pinnedSide, setPinnedWindow } from "./pinnedWindow"
 import { visibleChannels } from "./sessionChannels"
-import { SESSION_TABS, sessionTabs } from "./sessionModel"
+import { SESSION_TABS, conversationOptions, sessionTabs } from "./sessionModel"
 import { createLayers } from "@/features/session/touch/model/layers"
 
 const KEY = Symbol("kt-session-v2")
@@ -101,6 +102,15 @@ export function createSessionV2({
   const viewing = createViewing({ instance, chat })
   const sessionId = computed(
     () => instance.value?.graph_id || instance.value?.id || instanceId.value,
+  )
+  // What an agent outside KT writes to the user counts as unread elsewhere.
+  watch(
+    () =>
+      conversationOptions(instance.value, chat._rootSourceName)
+        .filter((one) => one.guest)
+        .map((one) => one.key),
+    (keys) => (chat.guestTabs = keys),
+    { immediate: true },
   )
   const undo = createUndo({ instance, chat, sessionId })
   const openHere = shallowRef(null)
@@ -242,6 +252,13 @@ export function createSessionV2({
     settingsRequest,
     setTab,
     showConversation: (tabKey) => chat.openTab(tabKey),
+    leaveConversation(tabKey) {
+      if (chat.secondTab === tabKey) chat.closeSecondTab()
+      if (chat.activeTab !== tabKey) return
+      const others = conversationOptions(instance.value, chat._rootSourceName)
+      const next = others.find((one) => one.key !== tabKey)
+      if (next) chat.openTab(next.key)
+    },
     stop,
     openSettings(section) {
       settingsSection.value = section

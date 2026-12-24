@@ -58,8 +58,11 @@ describe("repairSpec", () => {
     })
     expect(fatal).toEqual([])
     expect(spec.root.children[0]).toEqual({ type: "text", value: "keep" })
-    expect(spec.root.children[1].type).toBe("callout")
-    expect(spec.root.children[1].value).toContain("unknown component 'sparkles'")
+    expect(spec.root.children[1]).toEqual({
+      type: "left_out",
+      what: "sparkles",
+      why: "unknown component 'sparkles'",
+    })
     expect(skipped.length).toBe(1)
     expect(validateSpec(spec)).toEqual([])
   })
@@ -72,7 +75,7 @@ describe("repairSpec", () => {
       ]),
     })
     expect(fatal).toEqual([])
-    expect(spec.root.children[0].type).toBe("callout")
+    expect(spec.root.children[0].type).toBe("left_out")
     expect(spec.root.children[1]).toEqual({ type: "text", value: "after" })
   })
 
@@ -88,7 +91,7 @@ describe("repairSpec", () => {
     })
     expect(fatal).toEqual([])
     expect(spec.root.children[1].type).toBe("tab")
-    expect(spec.root.children[1].children[0].type).toBe("callout")
+    expect(spec.root.children[1].children[0].type).toBe("left_out")
     expect(validateSpec(spec)).toEqual([])
   })
 
@@ -110,12 +113,6 @@ describe("repairSpec", () => {
     expect(validateSpec(spec)).toEqual([])
   })
 
-  it("never makes a placeholder out of template text", () => {
-    const { spec } = repairSpec({ root: stack([{ type: "badge", value: "{{ missing }}" }]) })
-    expect(validateSpec(spec)).toEqual([])
-    expect(spec.root.children[0].value).not.toContain("{{")
-  })
-
   afterEach(() => vi.unstubAllGlobals())
 
   it("repairs a reactive spec where structuredClone is missing, without touching it", () => {
@@ -127,12 +124,13 @@ describe("repairSpec", () => {
     expect(spec.root.children[0].tone).toBe("error")
   })
 
-  it("is fatal only when the root itself cannot be drawn", () => {
+  it("is fatal only without a root", () => {
     expect(repairSpec({ title: "x" }).fatal).toEqual([["root", "is required"]])
-    expect(repairSpec({ root: { type: "sparkles" } }).fatal.length).toBe(1)
-    expect(repairSpec({ root: { type: "stack" } }).fatal).toEqual([
-      ["root.children", "is required"],
-    ])
     expect(repairSpec(null).fatal.length).toBe(1)
+    for (const root of [{ type: "sparkles" }, { type: "stack" }]) {
+      const { spec, fatal } = repairSpec({ root })
+      expect(fatal).toEqual([])
+      expect(spec.root.type).toBe("left_out")
+    }
   })
 })

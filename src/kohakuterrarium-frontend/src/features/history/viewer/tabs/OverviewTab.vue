@@ -7,7 +7,7 @@
       <SessionIdentityCard v-if="detail.name" :session-name="detail.name" />
       <!-- Header card: timestamps + lineage + status -->
       <div class="card p-4 flex flex-col gap-2">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 kt-text-caption">
+        <div class="grid grid-cols-2 tight:grid-cols-1 gap-3 kt-text-caption">
           <Field :label="t('sessionViewer.overview.started')" :value="formatDate(summary.created_at)" />
           <Field :label="t('sessionViewer.overview.lastActive')" :value="formatDate(summary.last_active)" />
           <Field :label="t('sessionViewer.overview.status')">
@@ -18,7 +18,7 @@
         <div v-if="lineageDescription" class="kt-text-caption text-warm-600 dark:text-warm-400">
           <span class="text-warm-400 mr-1">{{ t("sessionViewer.overview.lineage") }}:</span> {{ lineageDescription }}
         </div>
-        <MergedSessions class="lg:hidden" />
+        <MergedSessions class="!hidden lt-lg:!flex narrow:!flex" />
       </div>
 
       <!-- Counts -->

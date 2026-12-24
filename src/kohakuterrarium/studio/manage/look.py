@@ -117,9 +117,13 @@ def creature_state(member: Member) -> str:
         return f"waits: {outage['service']} does not answer, asks it again at {at}"
     state = turn.get("state") or "idle"
     if state in ("failed", "stopped") and member.problem:
-        return f"{state}: {cut(member.problem, PROBLEM)}"
+        limits = " (kt_look at='guide/cost' says where limits are set)"
+        more = limits if "the plugin budget" in member.problem else ""
+        return f"{state}: {cut(member.problem, PROBLEM)}{more}"
     if state == "interrupted" and turn.get("cut_off"):
         return "cut off when KT ended; goes on when somebody writes to it"
+    if state == "completed":
+        return "ready, its last turn is done"
     return f"runs {turn['job']}" if turn.get("job") else state
 
 
@@ -129,7 +133,7 @@ def member_line(member: Member) -> str:
     if not member.machine:
         return f"{member.name} {state}"
     if not member.away:
-        return f"{member.name} on {member.machine} {state}"
+        return f"{member.name} on {member.machine}: {state}"
     later = "; a message waits for it" if member.waits else ""
     return f"{member.name} on {member.machine}, which is away{later}, was {state}"
 
@@ -351,7 +355,8 @@ def _catalog() -> str:
 
 def _projects(reach: Reach) -> str:
     lines = [
-        f"{row['name']}: {row['path']}, {row['session_count']} sessions"
+        f"{row['name']}: {row['path']}{' on ' + row['node'] if row['node'] else ''}, "
+        f"{row['session_count']} sessions"
         for row in projects(reach)
     ]
     return "\n".join(lines) or "No project is known yet."

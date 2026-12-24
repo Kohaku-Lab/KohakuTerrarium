@@ -25,6 +25,7 @@ from typing import IO, Any, cast
 
 from kohakuterrarium.utils.config_dir import config_path
 from kohakuterrarium.utils.kt_logger import KTLogger
+from kohakuterrarium.utils.secrets import hide_logins
 from kohakuterrarium.utils.switches import LOG_STDERR
 
 try:
@@ -192,13 +193,12 @@ _handler: logging.Handler | None = None
 #   "token": "<value>"  (single or double quoted, any value)
 # We keep the surrounding context so the operator can still see WHERE
 # in the log the token would have appeared.
-_TOKEN_QUERY_RE = re.compile(r"([?&]token=)[^\s&\"']+", re.IGNORECASE)
 _TOKEN_JSON_RE = re.compile(r'("token"\s*:\s*")[^"]+(")', re.IGNORECASE)
 _TOKEN_KV_RE = re.compile(r"(\btoken\s*[=:]\s*)[A-Za-z0-9._-]{8,}", re.IGNORECASE)
 
 
 def _mask_tokens(text: str) -> str:
-    """Replace any token-bearing substring in ``text`` with ``****``.
+    """Replace any token in ``text`` with ``****`` and take logins out of addresses.
 
     Best-effort regex masking — covers the three shapes the framework
     produces: WS-URL query (``?token=abc``), JSON dumps
@@ -206,7 +206,7 @@ def _mask_tokens(text: str) -> str:
     Wider patterns (env-var dumps, raw bearer headers) are not in
     scope; those should never reach log records in the first place.
     """
-    text = _TOKEN_QUERY_RE.sub(r"\1****", text)
+    text = hide_logins(text)
     text = _TOKEN_JSON_RE.sub(r"\1****\2", text)
     text = _TOKEN_KV_RE.sub(r"\1****", text)
     return text
@@ -525,12 +525,6 @@ def get_level_name() -> str:
     return logging.getLevelName(logging.getLogger("kohakuterrarium").level)
 
 
-def disable_colors() -> None:
-    """Disable colored output (useful for logging to files)."""
-    if _handler:
-        _handler.setFormatter(ColoredFormatter(use_color=False))
-
-
 class TUILogHandler(logging.Handler):
     """
     Log handler that routes records to a TUI session's Logs tab.
@@ -611,11 +605,3 @@ def disable_tui_logging() -> None:
         root_logger = logging.getLogger("kohakuterrarium")
         root_logger.removeHandler(_tui_handler)
         _tui_handler = None
-
-
-def suppress_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""
-
-
-def restore_logging() -> None:
-    """Deprecated: file-only logging is already quiet. No-op."""

@@ -51,6 +51,7 @@ import TextSizeButton from "@/design/textSize/TextSizeButton.vue"
 import { findPlace, quoteText } from "@/features/canvas/pointing/fileReference"
 import AppFrame from "@/features/chat/widgets/app/AppFrame.vue"
 import { readablePath } from "@/features/chat/widgets/ktui/fileSource"
+import { useSettled } from "@/features/session/model/changes/useSettled"
 import { fileKind, hasSource } from "@/features/session/model/files/fileKind"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
 import { useAskAbout } from "@/features/session/model/files/reference/useAskAbout"
@@ -175,7 +176,8 @@ function dropUrl() {
 const whose = computed(() => (props.payload.machine ? { machine: props.payload.machine } : props.payload.scope))
 const locate = (read) => readBeside(props.payload.from, props.payload.path, read)
 
-async function load() {
+/** Read the file; with `again` a text that did not change stays as it stands, marks and all. */
+async function load({ again = false } = {}) {
   request?.abort()
   const mine = new AbortController()
   request = mine
@@ -189,7 +191,8 @@ async function load() {
     const shown = asText ? "" : await imageUrl(found.value)
     if (request !== mine) return void URL.revokeObjectURL(shown)
     dropUrl()
-    text.value = asText ? found.value : null
+    const same = again && asText && text.value?.content === found.value.content
+    if (!same) text.value = asText ? found.value : null
     url.value = shown
     foundPath.value = found.path
     error.value = null
@@ -221,6 +224,10 @@ watch(
   },
   { immediate: true },
 )
+// What creatures or the reader do to the file shows here too.
+const refresh = () => load({ again: true })
+useSettled(ctx.chat, refresh)
+watch(ctx.undo.times, refresh)
 onBeforeUnmount(() => {
   request?.abort()
   request = null

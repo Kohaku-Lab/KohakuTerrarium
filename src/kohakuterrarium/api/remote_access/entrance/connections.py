@@ -2,9 +2,14 @@
 
 import asyncio
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from kohakuterrarium.api._io_executor import run_in_io_executor
+from kohakuterrarium.utils.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Close code of a socket whose device was removed; the page then asks to pair again.
 DEVICE_REMOVED = 4401
@@ -13,6 +18,8 @@ ENTRANCE_CLOSED = 1001
 ADDRESS_CLOSED = 4410
 # How long a handler may take to notice that its connection was ended.
 _LEAVE_SECONDS = 0.5
+# How soon a device that another server has removed loses what it has open here.
+LOOK_SECONDS = 3.0
 
 
 class _Connection:
@@ -75,10 +82,23 @@ class _Connection:
 
 
 class Connections:
-    """Open connections by device, so that removing a device ends them."""
+    """Open connections by device, so that removing a device ends them.
 
-    def __init__(self, changed: Callable[[], None]) -> None:
+    ``allowed`` reads the ids of all devices (blocking): another server of the same
+    config folder may remove one too.
+    """
+
+    def __init__(
+        self,
+        changed: Callable[[], None],
+        allowed: Callable[[], Collection[str]] | None = None,
+        *,
+        look: float = LOOK_SECONDS,
+    ) -> None:
         self._changed = changed
+        self._allowed = allowed
+        self._look = look
+        self._looking: asyncio.Task[None] | None = None
         self._open: dict[str, set[_Connection]] = {}
         self._sockets: Counter[str] = Counter()
 
@@ -93,6 +113,8 @@ class Connections:
         """Hand one request or socket of a device to ``app``."""
         connection = _Connection(scope, receive, send)
         self._open.setdefault(device_id, set()).add(connection)
+        if self._looking is None and self._allowed is not None:
+            self._looking = asyncio.create_task(self._end_removed())
         is_socket = scope["type"] == "websocket"
         if is_socket:
             self._count(device_id, 1)
@@ -110,6 +132,21 @@ class Connections:
                 self._open.pop(device_id, None)
             if is_socket:
                 self._count(device_id, -1)
+
+    async def _end_removed(self) -> None:
+        """End what devices have open that are not allowed any more."""
+        while self._open:
+            await asyncio.sleep(self._look)
+            # One that is allowed from now on is not in the list that is read now.
+            here = set(self._open)
+            try:
+                allowed = await run_in_io_executor(self._allowed)
+            except OSError as exc:
+                logger.warning("The allowed devices are not read", error=str(exc))
+                continue
+            for device_id in here.difference(allowed):
+                await self.end(device_id)
+        self._looking = None
 
     async def end(self, device_id: str) -> None:
         """End everything a device has open."""

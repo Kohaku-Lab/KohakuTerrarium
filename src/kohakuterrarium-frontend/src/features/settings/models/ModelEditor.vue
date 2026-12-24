@@ -2,7 +2,7 @@
   <div class="flex flex-col" data-test="model-editor">
     <div class="flex flex-col gap-5" data-editor-body>
       <header class="flex items-start gap-3 flex-wrap">
-        <div class="flex-1 min-w-48" :class="usable && !uses.includes('default') && 'max-md:basis-full'">
+        <div class="flex-1 min-w-48" :class="usable && !uses.includes('default') && 'tight:basis-full'">
           <div class="flex items-center gap-2 flex-wrap">
             <h3 v-if="!saved || !isCompact" class="kt-text-title font-semibold text-warm-800 dark:text-warm-100 [overflow-wrap:anywhere]">{{ saved ? form.name : t("settings.models.newModel") }}</h3>
             <span v-if="uses.includes('default')" class="chip-aqua" data-default-tag>{{ t("settings.models.isDefault") }}</span>
@@ -48,7 +48,7 @@
         </SettingsGroup>
 
         <SettingsGroup :title="t('settings.models.section.defaults')" :description="t('settings.models.section.defaultsHint')">
-          <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] max-md:grid-cols-1">
+          <div class="p-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] tight:grid-cols-1">
             <label v-if="sends('temperature')" class="flex flex-col gap-1" data-field="temperature">
               <span :class="LABEL">{{ t("settings.models.field.temperature") }}</span>
               <el-input-number v-model="form.temperature" size="small" :min="0" :max="2" :step="0.1" :precision="2" controls-position="right" class="!w-full" :placeholder="t('settings.models.field.apiDefault')" />

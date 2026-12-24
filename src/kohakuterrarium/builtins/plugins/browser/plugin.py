@@ -1,18 +1,22 @@
 """``browser``: an interactive Chromium per agent, driven by six ``browser_*`` tools.
 
-The plugin owns one :class:`BrowserSession` (launched on first use), publishes
+The plugin is on for every creature and shows nothing until the user opens the
+browser in the settings; a creature whose configuration names it has it anyway.
+It owns one :class:`BrowserSession` (launched on first use), publishes
 it to the tools as the ``browser`` runtime service, links the session's proxy
 and downloads to the sandbox's ``network_policy`` and ``write_policy``
 services as the host publishes them at each moment, and closes the session
 when the agent stops, the plugin unloads, or the plugin is disabled at runtime.
 """
 
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from kohakuterrarium.browser.access import BROWSER_SERVICE
 from kohakuterrarium.browser.errors import BrowserClosedError, BrowserUnavailableError
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.program.here import PROGRAM
 from kohakuterrarium.builtins.plugins.browser.gates import (
     CONFINEMENT_REFUSAL,
     SandboxLink,
@@ -20,6 +24,7 @@ from kohakuterrarium.builtins.plugins.browser.gates import (
     restricted,
 )
 from kohakuterrarium.builtins.plugins.browser.retired import RetiredSessions
+from kohakuterrarium.builtins.plugins.screens import TurnPictures
 from kohakuterrarium.builtins.tools.browser.act import FILES_ARG, BrowserActTool
 from kohakuterrarium.builtins.tools.browser.common import files_list
 from kohakuterrarium.builtins.tools.browser.eval import BrowserEvalTool
@@ -30,8 +35,14 @@ from kohakuterrarium.builtins.tools.browser.screenshot import (
 )
 from kohakuterrarium.builtins.tools.browser.snapshot import BrowserSnapshotTool
 from kohakuterrarium.builtins.tools.browser.tabs import BrowserTabsTool
+from kohakuterrarium.computer.settings import load_settings
 from kohakuterrarium.core.tools.gate import visible_tool_names
-from kohakuterrarium.modules.plugin.base import BasePlugin, PluginContext
+from kohakuterrarium.errors import ConfigError
+from kohakuterrarium.modules.plugin.base import (
+    BasePlugin,
+    PluginContext,
+    ToolVisibility,
+)
 from kohakuterrarium.modules.plugin.option_validation import validate_plugin_options
 from kohakuterrarium.modules.tool.base import BaseTool
 from kohakuterrarium.utils.deferred import deferred
@@ -41,10 +52,12 @@ if TYPE_CHECKING:
     from kohakuterrarium.browser.session import BrowserSession
 
 open_session = deferred("kohakuterrarium.browser.session.assembly:BrowserSession")
+open_kept = deferred("kohakuterrarium.browser.kept.session:kept_session")
 
 logger = get_logger(__name__)
 
 CLOSED = "closed"
+SETTINGS, ON, OFF = "settings", "on", "off"
 OPEN = ("launching", "ready")
 DOWNLOADS_DIR = "browser-downloads"
 ACT_TOOL = "browser_act"
@@ -68,6 +81,17 @@ def _schema() -> dict[str, dict[str, Any]]:
         return {"type": kind, "default": default, "doc": doc, **extra}
 
     return {
+        "use": entry(
+            "enum",
+            "Whether this creature has the browser: as the settings say, on, or off.",
+            SETTINGS,
+            values=[SETTINGS, ON, OFF],
+        ),
+        "fresh": entry(
+            "bool",
+            "Start with an empty browser each time, without the kept logins.",
+            defaults.fresh,
+        ),
         "headless": entry("bool", "Run without a window.", defaults.headless),
         "channel": entry("string", "Browser channel, e.g. chrome or msedge.", None),
         "executable_path": entry("string", "Path of a Chromium-based browser.", None),
@@ -117,20 +141,31 @@ def _schema() -> dict[str, dict[str, Any]]:
     }
 
 
+def parse_use(values: dict[str, Any]) -> str:
+    use = values.get("use") or SETTINGS
+    if use not in (SETTINGS, ON, OFF):
+        raise ConfigError("browser option 'use': must be settings, on or off")
+    return use
+
+
 def parse_options(values: dict[str, Any]) -> BrowserOptions:
     """Validated ``BrowserOptions``; ``None`` (and an empty path or channel) means default."""
     given = {
         key: value
         for key, value in values.items()
-        if value is not None and not (key in OPTIONAL_TEXT and value == "")
+        if key != "use"
+        and value is not None
+        and not (key in OPTIONAL_TEXT and value == "")
     }
     return BrowserOptions.from_mapping(given)
 
 
-def option_values(options: BrowserOptions) -> dict[str, Any]:
+def option_values(options: BrowserOptions, use: str = SETTINGS) -> dict[str, Any]:
     """``options`` as the plain values an options editor shows."""
     width, height = options.viewport
     return {
+        "use": use,
+        "fresh": options.fresh,
         "headless": options.headless,
         "channel": options.channel,
         "executable_path": options.executable_path,
@@ -175,6 +210,7 @@ class BrowserPlugin(BasePlugin):
     # Runs before the sandbox, which then checks the rewritten file arguments.
     priority = 0
     session_factory = open_session
+    kept_factory = open_kept
 
     @classmethod
     def option_schema(cls) -> dict[str, dict[str, Any]]:
@@ -182,8 +218,11 @@ class BrowserPlugin(BasePlugin):
 
     def __init__(self, options: dict[str, Any] | None = None, **kwargs: Any) -> None:
         super().__init__()
-        self._browser_options = parse_options({**kwargs, **(options or {})})
-        self.options = option_values(self._browser_options)
+        given = {**kwargs, **(options or {})}
+        self._use = parse_use(given)
+        self._browser_options = parse_options(given)
+        self.options = option_values(self._browser_options, self._use)
+        self._shares = False
         self._context: PluginContext | None = None
         self._manager: Any = None
         self._session: BrowserSession | None = None
@@ -193,6 +232,7 @@ class BrowserPlugin(BasePlugin):
         self._service = BrowserService(self)
         self._tools: list[BaseTool] | None = None
         self._retired = RetiredSessions()
+        self._pictures = TurnPictures()
 
     @property
     def session(self) -> "BrowserSession | None":
@@ -208,8 +248,9 @@ class BrowserPlugin(BasePlugin):
         cleaned = validate_plugin_options(
             self.name, values or {}, type(self).option_schema()
         )
-        options = parse_options({**self.options, **cleaned})
-        self.options = option_values(options)
+        merged = {**self.options, **cleaned}
+        options, self._use = parse_options(merged), parse_use(merged)
+        self.options = option_values(options, self._use)
         if options != self._browser_options:
             self._browser_options = options
             self._retire_session()
@@ -230,12 +271,44 @@ class BrowserPlugin(BasePlugin):
         return self._tools
 
     def runtime_services(self, context: Any) -> dict[str, Any]:
-        if self._session is None and not self._accepting:
+        if (self._session is None and not self._accepting) or not self.open_here():
             return {}
         return {BROWSER_SERVICE: self._service}
 
+    def open_here(self) -> bool:
+        """Whether this creature has the browser now.
+
+        One that chose it has it, with a word on what is missing; one that has it
+        by the settings only when there is a browser to start.
+        """
+        if self._use != SETTINGS:
+            return self._use == ON
+        if self.chosen:
+            return True
+        return load_settings().browser and bool(PROGRAM.uses())
+
+    def standing(self) -> str:
+        """Whether it is ``closed`` or ``missing`` here, else whose logins it works with:
+        ``shared``, or none: ``own`` options, a ``limited`` network, or ``apart`` from
+        the programs of this computer."""
+        if self._context is None:
+            return ""
+        if not self.open_here():
+            return "missing" if load_settings().browser else "closed"
+        if self._may_share():
+            return "shared"
+        if not self._browser_options.shareable():
+            return "own"
+        return "limited" if self._link.limits else "apart"
+
+    def get_tool_visibility(self, context: PluginContext) -> ToolVisibility | None:
+        if self.open_here():
+            return None
+        names = frozenset(tool.tool_name for tool in self.contribute_tools())
+        return ToolVisibility(hidden_tools=names)
+
     def get_prompt_content(self, context: PluginContext) -> str | None:
-        if self._ended or not self._any_tool_visible(context):
+        if self._ended or not self.open_here() or not self._any_tool_visible(context):
             return None
         return PROMPT
 
@@ -274,6 +347,12 @@ class BrowserPlugin(BasePlugin):
         if session is not None and session.state != CLOSED:
             self._retire_session()
 
+    async def pre_llm_call(self, messages: list[dict], **kwargs: Any) -> None:
+        """Close a browser that this creature may not use any more."""
+        session = self._session
+        if session is not None and session.state in OPEN and not self.open_here():
+            self._retire_session()
+
     async def pre_tool_execute(self, args: dict, **kwargs: Any) -> dict | None:
         """Show the sandbox only real file paths of ``browser_act`` and ``browser_screenshot``.
 
@@ -283,12 +362,17 @@ class BrowserPlugin(BasePlugin):
         Every other tool's call passes unchanged.
         """
         tool_name = kwargs.get("tool_name")
+        if tool_name in {tool.tool_name for tool in self.contribute_tools()}:
+            self._pictures.began(self.name, kwargs.get("job_id"))
         if tool_name == ACT_TOOL:
             return _files_for_sandbox(args)
         path = args.get(PATH_ARG)
         if tool_name == SCREENSHOT_TOOL and isinstance(path, str) and not path.strip():
             return {k: v for k, v in args.items() if k != PATH_ARG}
         return None
+
+    async def on_turn_end(self, event: Any, interrupted: bool) -> None:
+        await self._pictures.turn_ended(self._context, lambda _: self._session)
 
     async def prepare(self, context: Any) -> "BrowserSession":
         """Gate one tool call: closed session, host resources, sandbox; then the session.
@@ -297,13 +381,13 @@ class BrowserPlugin(BasePlugin):
         are judged again by the sandbox as it is now.
         """
         await self._retired.settle()
+        self._link.bind(getattr(context, "runtime_services", None))
         session = self._live_session()
         refusal = host_resource_refusal(self._browser_options, context)
         if refusal is not None:
             raise BrowserUnavailableError(refusal)
         await session.require_bundled(restricted(context))
         await session.require_public(restricted(context))
-        self._link.bind(getattr(context, "runtime_services", None))
         if self._link.requires_confinement:
             if session.state != "new":
                 await session.close_browser()
@@ -311,9 +395,18 @@ class BrowserPlugin(BasePlugin):
         await session.rejudge_connections()
         return session
 
+    async def for_the_user(self) -> "BrowserSession":
+        """The session as a screen of this creature, under the rules of its own calls."""
+        return await self.prepare(self._context)
+
     def _live_session(self) -> "BrowserSession":
         """The open session, made anew after a close; refused while not enabled."""
         enabled = self._enabled()
+        session = self._session
+        if session is not None and self._shares != self._may_share():
+            # a browser of its own may go on; a shared one is not this creature's now
+            if self._shares or session.state not in OPEN:
+                self._retire_session()
         session = self._session
         if (session is None or session.state == CLOSED) and enabled:
             session = self._session = self._new_session()
@@ -324,8 +417,26 @@ class BrowserPlugin(BasePlugin):
             )
         return session
 
+    def _may_share(self) -> bool:
+        """Whether this creature works in the kept browser of its account now.
+
+        One with network rules or options of its own needs a browser of its own, and
+        one that may not use the host's programs has no part in the user's logins.
+        """
+        return (
+            self._browser_options.shareable()
+            and not self._link.limits
+            and self._context is not None
+            and not restricted(self._context)
+        )
+
     def _new_session(self) -> "BrowserSession":
-        return self.session_factory(
+        self._shares = self._may_share()
+        make = self.session_factory
+        if self._shares:
+            account_dir = getattr(self._context.host_agent, "account_dir", None)
+            make = partial(self.kept_factory, account_dir, self._may_share)
+        return make(
             self._browser_options,
             downloads_dir=self._downloads_dir,
             external_check=self._link.check,

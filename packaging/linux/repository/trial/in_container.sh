@@ -94,6 +94,15 @@ printf 'name: extra\nversion: 1.0.0\npython_dependencies: [iniconfig]\n' > /tmp/
 kt install /tmp/extra
 library
 
+step "KT with another Python: the library comes again at the next start, or says it is missing"
+deps=$data/runtime/package-deps
+mv $deps/cp3* $deps/cp30
+said=$(PIP_INDEX_URL=http://127.0.0.1:9 kt model list 2>&1) || true
+holds "$said" "The Python libraries of extra are missing" || fail "nothing said of the library: $said"
+kt model list
+library
+[ -d $deps/cp30 ] || fail "the libraries of the other Python are gone"
+
 step "files in the package's folder are only the package's"
 if [ $manager = apt ]; then dpkg -L "$package"; else rpm -ql "$package"; fi | sort > /tmp/listed
 find $home -type f | sort > /tmp/found
@@ -101,6 +110,11 @@ extra=$(comm -13 /tmp/listed /tmp/found)
 [ -z "$extra" ] || fail "written into the package: $extra"
 
 if [ -n "$newer" ]; then
+    if [ $manager = dnf ]; then
+        step "minutes after a release the list and its signature may differ: the rest still updates"
+        stage bad-signature
+        dnf install -y --refresh hostname
+    fi
     for changed in bad-signature bad-list; do
         step "an index somebody changed is refused: $changed"
         stage $changed

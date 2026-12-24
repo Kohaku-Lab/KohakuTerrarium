@@ -54,7 +54,8 @@ have a key for, `kt model list --all` every one; variations such as the reasonin
 | Models, providers, default model | `~/.kohakuterrarium/llm_profiles.yaml` |
 
 A key you stored counts before one in the environment, such as `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`.
-`kt config key list` shows which providers have one.
+`kt config key list` shows which providers have one. A creature that runs takes a changed key at its
+next turn.
 
 ## When the model does not answer
 

@@ -260,7 +260,7 @@ export function useComposerSend({
     }
     try {
       const parts = await buildMessageParts(text, files)
-      const pending = chat.send(parts, { tab, ...said(tab) })
+      const pending = chat.send(parts, { tab, beside: true, ...said(tab) })
       onSent?.()
       await pending
     } catch (err) {

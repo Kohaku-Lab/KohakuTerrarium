@@ -22,6 +22,7 @@ session/
 ├── navigation.py   SessionNavigationMixin  navigate, snapshot
 ├── acting.py       SessionActMixin         act, ActContext, the post-batch delta
 ├── capture.py      SessionCaptureMixin     screenshot, evaluate
+├── live.py         SessionLiveMixin        the screen the user sees and works in (`../../screen/`)
 ├── tab_ops.py      SessionTabsMixin        tab list / new / select / close, close_browser
 └── reading.py      SessionReadMixin        read_page (PageRead): a hidden tab, plain data
 ```
@@ -42,7 +43,8 @@ session's proxy recorded a block during it for a host on its redirect chain.
 
 ## `__init__` order
 
-`_init_observe` (secrets, token, per-tab observations) → `_init_lifecycle`
+`_init_observe` (secrets, token, per-tab observations) → `_init_live` (who has the
+browser, the steps shown) → `_init_lifecycle`
 (driver, lock, books) → `_init_read` (pages reads own, the running read). Parts follow the pseudo-class rules of
 `session/store/README.md`: each part owns the state its `_init_*` creates and
 declares the attributes it reads from other parts.

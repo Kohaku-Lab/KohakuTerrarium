@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+
+import { detached } from "@/platform/api/api"
 
 import { NEW } from "./addPlan"
-import { errorText, runAddPlan } from "./runAddPlan"
+import { addApi, errorText, runAddPlan } from "./runAddPlan"
 
 function fakeClient({ failOn } = {}) {
   const calls = []
@@ -21,6 +23,20 @@ function fakeClient({ failOn } = {}) {
     applyRecipe: record("applyRecipe", { creature_ids: ["c1", "c2"] }),
   }
 }
+
+it("says that a person sees what is added, so that it asks before changes", async () => {
+  const sent = []
+  vi.spyOn(detached, "post").mockImplementation(async (_url, body) => {
+    sent.push(body)
+    return { data: {} }
+  })
+  await addApi.addCreature("s", { name: "rev" })
+  await addApi.applyRecipe("s", "/r")
+  expect(sent).toEqual([
+    { name: "rev", watched: true },
+    { config_path: "/r", watched: true },
+  ])
+})
 
 describe("runAddPlan", () => {
   it("runs steps in order and substitutes the new creature's id wherever NEW appears", async () => {

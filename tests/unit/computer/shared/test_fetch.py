@@ -29,7 +29,7 @@ def answer(monkeypatch):
 
     client = httpx.AsyncClient
     monkeypatch.setattr(
-        fetch.httpx,
+        httpx,
         "AsyncClient",
         lambda **more: client(transport=httpx.MockTransport(serve), **more),
     )

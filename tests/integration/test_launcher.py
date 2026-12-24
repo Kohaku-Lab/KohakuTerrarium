@@ -6,7 +6,8 @@ drives:
   settings → bundled first_install → run_update (no-op) → manifest
   fetch (urlopen monkeypatched) → run_update with full
   download→extract→smoke→pointer-swap → rollback → reset
-  → the same home under a KT a package manager installed.
+  → the same home under a KT a package manager installed
+  → what that KT no longer uses, listed and deleted.
 
 Per ``tests/README.md`` the integration tier holds at most one
 workflow function per folder; this file IS that function for the
@@ -331,3 +332,30 @@ class TestLauncherJourney:
         kept = {tree.name for tree in _paths.package_releases_dir().iterdir()}
         assert kept == {"0.8.0", "0.9.0"}
         assert _tree.read_active_pointer().version == "1.0.0"
+
+        # ── 12. apt installs KT and never uses the versions of the home folder, nor the
+        # libraries for another Python; the page names our source and deletes both.
+        python = _package(
+            tmp_path / "apt", manager="apt", package="kt", version="3.0.0"
+        )
+        monkeypatch.setattr(sys, "executable", str(python))
+        own = _paths.package_deps_prefix()
+        for folder in (own, own.with_name("cp30")):
+            folder.mkdir(parents=True)
+            (folder / "library.py").write_text("x = 1")
+        with TestClient(app) as client:
+            add_source = client.get("/api/app/state").json()["package"]["add_source"]
+            assert "/etc/apt/sources.list.d/kohakuterrarium.sources" in add_source
+            listed = client.get("/api/app/old-copies").json()
+            rows = {row["id"]: row for row in listed["items"]}
+            assert set(rows) == {"release/1.0.0", "libraries/cp30"}
+            assert rows["libraries/cp30"]["version"] == "3.0"
+            assert rows["libraries/cp30"]["bytes"] == 5
+            # this KT's own folder is not to be had by its name
+            ids = [*rows, f"libraries/{own.name}"]
+            left = client.post("/api/app/old-copies/delete", json={"ids": ids}).json()
+        assert left == {"items": [], "bytes": 0, "kept": []}
+        assert _tree.list_installed_versions() == []
+        assert _tree.read_active_pointer() is None
+        assert (own / "library.py").is_file()
+        assert _boot.prepare([]).version == "3.0.0"

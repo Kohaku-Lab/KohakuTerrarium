@@ -17,7 +17,7 @@
       </template>
     </dl>
 
-    <ul v-else-if="payload?.type === 'list'" class="max-h-64 overflow-y-auto px-3 py-1.5">
+    <ul v-else-if="payload?.type === 'list'" class="list-none max-h-64 overflow-y-auto px-3 py-1.5">
       <li v-for="(item, index) in payload.items || []" :key="`${item.label || 'item'}:${index}`" class="border-b border-warm-200/70 py-1.5 last:border-b-0 dark:border-warm-700/70">
         <div class="break-words kt-text-body text-warm-700 dark:text-warm-200">{{ item.label }}</div>
         <div v-if="item.description" class="break-words kt-text-caption text-warm-500">{{ item.description }}</div>

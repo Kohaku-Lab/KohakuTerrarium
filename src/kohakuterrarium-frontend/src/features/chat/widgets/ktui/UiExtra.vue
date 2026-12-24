@@ -90,42 +90,11 @@ import { findWidgetRenderer } from "@/ext/kinds/widgets.js"
 import { BUILTIN_KEY } from "@/features/chat/widgets/builtin.js"
 import { useKtUi } from "./context.js"
 import { toDisplay, truthy } from "./expr.js"
+import { ICON_CLASSES } from "./icons.js"
 import { normalizeOptions, resolve, resolveText } from "./runtime.js"
 import UiImage from "./UiImage.vue"
 import UiTimer from "./UiTimer.vue"
 
-const ICON_CLASSES = {
-  check: "i-carbon-checkmark",
-  close: "i-carbon-close",
-  warning: "i-carbon-warning-alt",
-  info: "i-carbon-information",
-  error: "i-carbon-error",
-  help: "i-carbon-help",
-  star: "i-carbon-star",
-  heart: "i-carbon-favorite",
-  time: "i-carbon-time",
-  calendar: "i-carbon-calendar",
-  user: "i-carbon-user",
-  users: "i-carbon-user-multiple",
-  settings: "i-carbon-settings",
-  search: "i-carbon-search",
-  link: "i-carbon-link",
-  download: "i-carbon-download",
-  upload: "i-carbon-upload",
-  document: "i-carbon-document",
-  folder: "i-carbon-folder",
-  code: "i-carbon-code",
-  chart: "i-carbon-chart-line",
-  lightning: "i-carbon-lightning",
-  rocket: "i-carbon-rocket",
-  idea: "i-carbon-idea",
-  lock: "i-carbon-locked",
-  flag: "i-carbon-flag",
-  location: "i-carbon-location",
-  email: "i-carbon-email",
-  chat: "i-carbon-chat",
-  money: "i-carbon-currency-dollar",
-}
 const OUTWARD = /^https?:\/\/[^\s<>"']+$/i
 
 const props = defineProps({

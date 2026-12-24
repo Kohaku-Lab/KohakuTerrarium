@@ -9,6 +9,7 @@ import { widgetStateActions } from "./widgetStates"
 import { chatNameActions } from "./names"
 import { releaseRoster, syncRoster } from "./roster"
 import { awayActions } from "./away"
+import { guestWordsActions } from "./guestWords"
 import { queueChangeActions } from "./queueChanges"
 import { secondTabActions } from "./secondTab"
 import { shownTabActions } from "./shownTabs"
@@ -315,6 +316,15 @@ function _genericWidgetMessage(tab, eventId, payload) {
     closeReason: "",
     lastAck: null,
   }
+}
+
+/** The call `jobId` in the last rows of a replay. */
+function _callOf(rows, jobId) {
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const call = rows[i].parts?.find((part) => part.type === "tool" && part.jobId === jobId)
+    if (call) return call
+  }
+  return null
 }
 
 /** The chat card of one pearl version; its number comes from the pearl list. */
@@ -699,6 +709,7 @@ const LOGGED_ACTIVITIES = new Set([
   "page_message",
   "drive_turn",
   "context_cleared",
+  "interrupt",
   "processing_error",
   "assistant_reasoning",
   "token_usage",
@@ -1974,9 +1985,15 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
       }
 
       // ── SessionStore format (persistent): direct type names ──
+    } else if (t === "activity:screen_kept") {
+      const call = _callOf(result, evt.job_id)
+      if (call) call.screen = evt.screen
     } else if (t === "activity:drive_turn") {
       cur = null
       pushKeyed(_driveTurnMessage(evt, stableId("drv_"), ""), evt)
+    } else if (t === "activity:interrupt" && evt.stopped_by) {
+      cur = null
+      pushKeyed({ id: stableId("stop_"), role: "stopped", timestamp: "" }, evt)
     } else if (t === "activity:page_message") {
       cur = null
       pushKeyed(_pageMessage(evt, stableId("h_"), ""), evt)
@@ -2490,6 +2507,8 @@ const _chatStoreOptions = {
     runningJobs: {},
     /** @type {Object<string, number>} Unread message counts per tab */
     unreadCounts: {},
+    /** Conversations with agents outside KT. */
+    guestTabs: [],
     /** @type {Object<string, string>} The first message of a channel that came while it was not shown */
     firstUnreadByTab: {},
     /** @type {Object<string, object[]>} What is attached to the draft of each conversation */
@@ -2872,6 +2891,7 @@ const _chatStoreOptions = {
     ...secondTabActions,
     ...queueChangeActions,
     ...shownTabActions,
+    ...guestWordsActions,
     ...awayActions,
     ...unansweredActions,
     isWorkspaceMovePending(runtimeId) {
@@ -3070,6 +3090,7 @@ const _chatStoreOptions = {
       this._addTab(tabKey)
       this._keepSecondTabApart(tabKey)
       this.activeTab = tabKey
+      delete this.unreadCounts[tabKey]
       this._saveTabs()
       this.ensureVisibleHistory(tabKey)
     },
@@ -3243,9 +3264,10 @@ const _chatStoreOptions = {
     /**
      * Send `text` (a string or content parts) to `tab`, the active conversation by default.
      * In a channel, `replyTo` is the id of the message it answers. `viewing` says to a
-     * creature which file is open beside the chat, empty for none.
+     * creature which file is open beside the chat, empty for none. `beside`: it is not
+     * the draft of the conversation.
      */
-    async send(text, { tab = this.activeTab, replyTo = "", viewing = null } = {}) {
+    async send(text, { tab = this.activeTab, replyTo = "", viewing = null, beside = false } = {}) {
       if (!tab) return
       if (typeof text === "string" ? !text.trim() : !text.length) return
 
@@ -3276,7 +3298,7 @@ const _chatStoreOptions = {
 
       const now = Date.now()
       const contentParts = typeof text === "string" ? [{ type: "text", text }] : text
-      const place = placeIn(this, tab)
+      const place = placeIn(this, tab, beside)
       if (tab.startsWith("ch:")) {
         // The channel's own broadcast shows the message; no local row is added.
         const said = [contentParts, replyTo]
@@ -3984,6 +4006,8 @@ const _chatStoreOptions = {
         // Promote queued user messages (agent is now processing them)
         this._promoteQueuedMessages(source)
       } else if (data.type === "processing_end") {
+        if (!onScreen && !data.replay && !data.history)
+          this.noteGuestWords(source, this._attentionStreamTextByTab[source])
         if (source) this.branchOperationByTab[source] = null
         // A confirmed queued follow-up starts its own turn right after this
         // frame; hold ``processingByTab`` true (and history snapshots
@@ -4611,6 +4635,9 @@ const _chatStoreOptions = {
         if (source && confirmed.length) {
           this._queuedFollowUpByTab[source] = { ids: confirmed, holding: false }
         }
+        const rows = this.messagesByTab[source]
+        if (data.stopped_by && rows && !onScreen && this._frameMatchesViewedBranch(source, data))
+          rows.push({ id: "stop_" + Date.now(), role: "stopped", timestamp: "" })
         this._promoteQueuedMessages(source)
         return
       }
@@ -4733,6 +4760,12 @@ const _chatStoreOptions = {
 
       if (at === "command_result" || at === "command_error") {
         this._showTypedCommandAnswer(source, data)
+        return
+      }
+
+      if (at === "screen_kept") {
+        const call = this._findToolPart(source, msgs, "", data.job_id)
+        if (call) call.screen = data.screen
         return
       }
 

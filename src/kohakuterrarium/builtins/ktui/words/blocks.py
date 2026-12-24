@@ -29,13 +29,6 @@ WORDS = {
         "esc로 나가기",
         "esc verlässt es",
     ),
-    "UI block could not be shown: {why}": (
-        "無法顯示這個 UI 區塊：{why}",
-        "无法显示这个 UI 区块：{why}",
-        "この UI ブロックを表示できません：{why}",
-        "이 UI 블록을 표시할 수 없습니다: {why}",
-        "Dieser UI-Block konnte nicht angezeigt werden: {why}",
-    ),
     "widget could not be shown: {why}": (
         "無法顯示這個元件：{why}",
         "无法显示这个组件：{why}",

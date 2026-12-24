@@ -62,7 +62,8 @@ person watches it in KT and can write to you there.
     kt-link leave                go
 
 - The user reads your answer in KT, not in the chat you run in: when they write to you
-  there, answer with `kt-link send user "text"`.
+  there, answer with `kt-link send user "text"`, in the language the user writes.
+- Each creature works in a folder of its own, not in yours: ask it about its files.
 - Hear messages while you work: keep one `kt-link wait` running in the background.
   It ends when a message arrives. The message is in its output: read that, or run
   `kt-link read --last 5`. Another wait does not show it again, it waits for the next
@@ -94,10 +95,12 @@ If you were invited to the whole KT, you sit in no session and manage all of the
                                       somebody `who` names
     kt-link send QUESTION "text"      answer a creature that asks, by the question's id
     kt-link spawn CONFIG "task"       start a session with a creature: its folder or
-                                      name; --name is the title, --project where it works
+                                      name; --name is the title, --project where it works,
+                                      --machine the other machine it runs on
     kt-link listen SESSION            hear from it each time; mute ends that
     kt-link allow SESSION/CREATURE    let its waiting tool call run; deny refuses it
 
+- To the user a session has its title; names like helper_1a2b3c4d are for your commands.
 - `kt-link wait` ends when the user or a creature writes to you, and when a session you
   started, wrote to or listen to ends its turn, fails or asks something.
 - `kt-link tools` lists the rest: kt_look finds saved sessions, projects and creatures to
@@ -842,8 +845,9 @@ def spawn_cmd(args: argparse.Namespace) -> None:
     if my_place(args.as_name).load().get("whole_kt"):
         title = args.name or " ".join(task.split())[:60]
         values = {"with": args.config, "task": task, "title": title}
-        if args.project:
-            values["project"] = args.project
+        for name in ("project", "machine"):
+            if given := getattr(args, name):
+                values[name] = given
         _run_tool(args, "kt_start", values)
         return
     values: dict[str, Any] = {"config_path": args.config, "task": task}
@@ -967,6 +971,7 @@ def _parser() -> argparse.ArgumentParser:
     sub.add_argument("--name")
     sub.add_argument("--channel", action="append", help="channel it joins")
     sub.add_argument("--project", help="in the whole KT: project or folder it works in")
+    sub.add_argument("--machine", help="in the whole KT: other machine it runs on")
     add("status", status_cmd, "List the sessions joined from this machine.")
     add("leave", leave_cmd, "Give your place back.")
     add("skill", skill_cmd, "Print the instructions for an agent.")

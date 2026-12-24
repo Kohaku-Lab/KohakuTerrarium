@@ -35,6 +35,8 @@ class AccountChanges:
         self._app = app
         self._lock = threading.Lock()
         self._known: dict[int, User] = {}
+        # Accounts that were active again since somebody asked.
+        self._back: set[int] = set()
         # Whether one was followed since the last comparison.
         self._followed = False
         # Ends the pause of the watcher; there is one while a server runs.
@@ -49,6 +51,12 @@ class AccountChanges:
         """Take the accounts as they are, without following anything."""
         with self._lock:
             self._known = {user.id: _rights(user) for user in users}
+
+    def take_back(self) -> set[int]:
+        """The accounts that are active again since the last time this was asked."""
+        with self._lock:
+            back, self._back = self._back, set()
+            return back
 
     def compare(self, conn: sqlite3.Connection) -> bool:
         """Follow every account that differs from what is known.
@@ -70,14 +78,17 @@ class AccountChanges:
     def _apply(self, user_id: int, user: User | None) -> None:
         self._followed = True
         scopes: Scopes | None = getattr(self._app.state, "scopes", None)
-        if user is None:
-            self._known.pop(user_id, None)
-            if scopes is not None:
+        before = self._known.pop(user_id, None)
+        if user is not None:
+            self._known[user_id] = _rights(user)
+            if user.is_active and before is not None and not before.is_active:
+                self._back.add(user_id)
+        if scopes is not None:
+            if user is None or not user.is_active:
                 # Nobody is left who could stop its creatures.
                 scopes.evict(user_id)
-        else:
-            self._known[user_id] = _rights(user)
-            if scopes is not None and scopes.peek(user_id) is not None:
+                self._back.discard(user_id)
+            elif scopes.peek(user_id) is not None:
                 scopes.get_or_create(
                     user_id, is_admin=user.role == "admin", limited=user.limited
                 )

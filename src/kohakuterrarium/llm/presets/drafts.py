@@ -21,6 +21,7 @@ from kohakuterrarium.llm.presets.groups import (
     _GROK_EFFORT_GROUP,
     _OPENAI_56_REASONING_GROUP,
     _OR_REASONING_GROUP_TOP,
+    REASONING_GROUPS,
     REASONING_ORDER,
 )
 from kohakuterrarium.llm.presets.store import load_presets
@@ -60,8 +61,6 @@ _INHERITED = (
     "provider_native_tools",
 )
 
-# Groups whose options are reasoning levels.
-_REASONING_GROUPS = ("reasoning", "thinking")
 _REASONING_EXTRA = {"reasoning", "thinking"}
 # The switch of a KT group and the reported level that both mean no thinking.
 OFF = "off"
@@ -167,7 +166,7 @@ def _default_option(base: dict[str, Any], options: dict[str, dict]) -> str:
 def _trim_reasoning(fields: dict[str, Any], levels: tuple[str, ...]) -> dict[str, Any]:
     """Keep reported levels in each reasoning group and keep its default valid."""
     groups = fields.get("variation_groups", {})
-    for group_name in _REASONING_GROUPS:
+    for group_name in REASONING_GROUPS:
         options = groups.get(group_name)
         if not options or not levels:
             continue
@@ -216,7 +215,7 @@ def _append_reported_levels(fields: dict[str, Any], levels: tuple[str, ...]) -> 
     trim below also keeps it intact.
     """
     groups = fields.get("variation_groups") or {}
-    for group_name in _REASONING_GROUPS:
+    for group_name in REASONING_GROUPS:
         options = groups.get(group_name)
         scale = {k: v for k, v in (options or {}).items() if k != OFF}
         if not scale or not levels or not _level_shaped(scale):
@@ -258,7 +257,7 @@ def _apply_reported_default(
     if not default_level or default_level not in levels:
         return fields
     groups = fields.get("variation_groups") or {}
-    for group_name in _REASONING_GROUPS:
+    for group_name in REASONING_GROUPS:
         options = groups.get(group_name)
         if not options or default_level not in options:
             continue
@@ -347,7 +346,7 @@ def builtin_reasoning(
         if not (names & tails):
             continue
         vg = data.get("variation_groups") or {}
-        groups = {g: vg[g] for g in _REASONING_GROUPS if vg.get(g)}
+        groups = {g: vg[g] for g in REASONING_GROUPS if vg.get(g)}
         effort = next(
             (
                 v.lower()
@@ -421,7 +420,7 @@ def backfill_reasoning_groups(
     backend: LLMBackend | None = None,
 ) -> dict[str, Any]:
     """Add inferred reasoning groups when ``groups`` defines none."""
-    if any(g in groups for g in _REASONING_GROUPS):
+    if any(g in groups for g in REASONING_GROUPS):
         return groups
     inferred = builtin_reasoning(model_id, provider, kind, catalog, backend)
     if "variation_groups" not in inferred:
@@ -729,7 +728,7 @@ def catalog_rows(provider: str, models: list[Any]) -> list[dict[str, Any]]:
         # uses "thinking"); show whichever one the draft actually uses.
         groups = latest.get("variation_groups") or {}
         drafted_levels: list[str] = []
-        for group_name in _REASONING_GROUPS:
+        for group_name in REASONING_GROUPS:
             options = groups.get(group_name)
             if options:
                 drafted_levels = list(options)
