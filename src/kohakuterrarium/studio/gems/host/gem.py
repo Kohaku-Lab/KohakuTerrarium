@@ -1,6 +1,7 @@
 """One living Gem: it waits for its next time, wakes up, and waits again."""
 
 import asyncio
+from dataclasses import replace
 from typing import Any, Callable
 
 import kohakuterrarium.session.run_state as run_state
@@ -69,6 +70,8 @@ class LivingGem:
         self._wake_task: asyncio.Task | None = None
         self._busy_since: float | None = None
         self._waited_before = 0.0
+        # Set when a wake is not to wait for its background work any longer.
+        self._called = asyncio.Event()
         # Whether the running wake was stopped for taking too long.
         self._too_long = False
         # News it was handed in the turn it is in; a failed turn may not have read it.
@@ -155,6 +158,8 @@ class LivingGem:
         if self.is_busy():
             self._hand_letters()
             self.places.at_work()
+            if self._wake_task is not None:
+                times.append(self._make_room(now))
             times.append(await self._watch_over(now))
             return min(times)
         self._busy_since = None
@@ -175,9 +180,20 @@ class LivingGem:
 
     def is_busy(self) -> bool:
         """Whether a wake runs, or its creature is in a turn with the user."""
+        return self._wake_task is not None or self._in_turn()
+
+    def _in_turn(self) -> bool:
         creature = self.session.creature
-        in_turn = creature is not None and creature.agent._processing_lock.locked()
-        return self._wake_task is not None or in_turn
+        return creature is not None and creature.agent._processing_lock.locked()
+
+    def _make_room(self, now: float) -> float:
+        """End a wake that only waits for background work once another is due; when."""
+        ended = replace(self.gem.state, last_end=now, failures=0)
+        due_at = next_wake(replace(self.gem, state=ended), self.folder.work, now).at
+        if self._asked or self._has_news() or due_at <= now:
+            self._called.set()
+            return now + DAY_S
+        return due_at
 
     async def _watch_over(self, now: float) -> float:
         """Let a turn run, but not for ever; the time to look again."""
@@ -192,6 +208,10 @@ class LivingGem:
                 return end
             self._look_when_over()
             return min(end, now + BUSY_LOOK_S)
+        if self._wake_task is not None and not self._in_turn():
+            # Only its background work goes on, which is no turn to stop.
+            self._called.set()
+            return now + BUSY_LOOK_S
         self._busy_since, self._too_long = None, True
         logger.warning("A turn of a Gems takes too long and is stopped", gem=self.name)
         creature = self.session.creature
@@ -316,6 +336,7 @@ class LivingGem:
         self._asked, self._busy_since, self._too_long = False, now, False
         self._waited_before = self._waited_s()
         self._stopped = False
+        self._called.clear()
         self.save()
         self._wake_task = asyncio.create_task(
             self._wake(now, reasons, since), name=f"gem_wake_{self.gem.id}"
@@ -349,7 +370,9 @@ class LivingGem:
                 symbols = [one for e in news for one in e.get("symbols") or []]
                 pictures = symbol_parts(creature.agent, symbols)
                 ways = self.places.ways(news)
-                report = await run_turn(creature, store, text, reasons, pictures, ways)
+                report = await run_turn(
+                    creature, store, text, reasons, pictures, ways, self._called
+                )
         except Exception as exc:  # noqa: BLE001 - becomes a failed wake
             logger.warning("A wake of a Gems failed", gem=self.name, error=str(exc))
             report = TurnReport("failed", f"{type(exc).__name__}: {exc}")
@@ -509,6 +532,7 @@ class LivingGem:
         if wake is None:
             return
         self._stopped = True
+        self._called.set()
         while not wake.done():
             creature = self.session.creature
             if creature is not None and creature.agent._processing_lock.locked():
