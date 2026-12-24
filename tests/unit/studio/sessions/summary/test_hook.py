@@ -12,7 +12,7 @@ from kohakuterrarium.studio.sessions.summary import hook as hook_mod
 from kohakuterrarium.studio.sessions.summary.hook import SummaryHook
 from kohakuterrarium.studio.sessions.summary.record import read_summary
 from kohakuterrarium.studio.sessions.summary.writer import count_turns
-from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 
 
 @pytest.fixture
@@ -89,6 +89,17 @@ async def test_requests_merge_per_agent_summing_turns(store, monkeypatch):
         ("helper", "turn", 1, ""),
     ]
     hook.detach()
+
+
+async def test_a_session_deleted_while_its_title_is_written_is_no_fault(store, caplog):
+    slow = ScriptedLLM([ScriptEntry("Moving house", delay_per_chunk=0.01)])
+    hook = _hook(store, SummarySettings("llm", 5, ""), slow)
+    store.append_event("main", "processing_end", {})
+    while not slow.call_count:
+        await asyncio.sleep(0)
+    store.close()
+    await hook.idle()
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
 
 
 async def test_a_failing_refresh_does_not_stop_later_ones(store, monkeypatch):

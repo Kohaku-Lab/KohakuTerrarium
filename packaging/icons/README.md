@@ -38,7 +38,8 @@ Notes on single formats:
   pixels. Therefore there is none; a screen with a scale of 2 takes the next larger icon.
 - The ico holds bitmaps up to 128 pixels and a PNG for 256, which the installers and old parts of
   Windows need.
-- The macOS icon has the margins of Apple's grid. `MAC_TILE` in the script puts it on a
-  background tile.
+- The macOS icon has the margins of Apple's grid. It stands on a light blue
+  tile, `MAC_TILE` in the script: macOS 26 shrinks an icon without a tile and puts it on
+  one of its own.
 - An adaptive Android icon keeps the head inside the part that every launcher mask shows; the
   lower end of the figure lies outside all masks.

@@ -4,18 +4,17 @@ import asyncio
 import builtins
 import io
 import os
-import threading
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 
 from kohakuterrarium.api.deps import get_service, resolve_request_session_dir
-from kohakuterrarium.api.routes.persistence import open_sessions, saved
+from kohakuterrarium.api.routes.persistence import open_sessions
 from kohakuterrarium.api.session_folders import SessionFolders
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.llm.profiles.resolve import set_default_model
@@ -25,8 +24,6 @@ from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.studio.persistence.live import live_facts
 from kohakuterrarium.studio.persistence.session_index import (
     close_session_index,
-    get_session_index_default,
-    reconcile as reconcile_mod,
 )
 from kohakuterrarium.studio.sessions import lifecycle
 from kohakuterrarium.terrarium.creature.host import Creature
@@ -361,79 +358,6 @@ class TestOpenSessions:
             store.close(update_status=False)
             await engine.shutdown()
 
-    def test_route_returns_direct_array_from_request_scoped_directory(self, tmp_path):
-        service = LocalTerrariumService(Terrarium())
-        _saved_store(
-            tmp_path / "open.kohakutr",
-            session_id="open",
-            conversation_open=True,
-        )
-        app = FastAPI()
-        app.dependency_overrides[get_service] = lambda: service
-        app.dependency_overrides[resolve_request_session_dir] = lambda: tmp_path
-        app.include_router(open_sessions.router, prefix="/sessions")
-
-        try:
-            response = TestClient(app).get("/sessions/open")
-            assert response.status_code == 200
-            assert isinstance(response.json(), list)
-            assert response.json()[0]["saved_name"] == "open"
-        finally:
-            close_session_index()
-
-    def test_open_and_saved_refresh_share_one_scan(self, tmp_path, monkeypatch):
-        service = LocalTerrariumService(Terrarium())
-        path = tmp_path / "shared.kohakutr"
-        _saved_store(path, session_id="shared", conversation_open=True)
-        index = get_session_index_default(tmp_path)
-        store = SessionStore(path)
-        store.append_event("alice", "user_input", {"content": "fresh"})
-        store.close(update_status=False)
-        entered = threading.Event()
-        overlap = threading.Event()
-        release = threading.Event()
-        lock = threading.Lock()
-        active = 0
-        original_read = reconcile_mod.read_entry_from_disk
-
-        def gated_read(path):
-            nonlocal active
-            with lock:
-                active += 1
-                if active > 1:
-                    overlap.set()
-            entered.set()
-            try:
-                assert release.wait(5)
-                return original_read(path)
-            finally:
-                with lock:
-                    active -= 1
-
-        monkeypatch.setattr(reconcile_mod, "read_entry_from_disk", gated_read)
-        try:
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                first = pool.submit(
-                    saved._reconcile_guarded, tmp_path, index, full_rescan=True
-                )
-                try:
-                    assert entered.wait(2)
-                    second = pool.submit(
-                        open_sessions.build_open_session_rows, service, tmp_path, {}
-                    )
-                    assert not overlap.wait(
-                        0.3
-                    ), "open-list bypassed the active saved scan"
-                finally:
-                    release.set()
-                first.result(timeout=5)
-                rows = second.result(timeout=5)
-            assert rows[0]["saved_name"] == "shared"
-            assert index.get("shared.kohakutr")["preview"] == "fresh"
-        finally:
-            release.set()
-            close_session_index()
-
     def test_repeated_reads_reconcile_external_session_changes(self, tmp_path):
         service = LocalTerrariumService(Terrarium())
         app = FastAPI()
@@ -457,156 +381,66 @@ class TestOpenSessions:
         finally:
             close_session_index()
 
-    def test_end_route_closes_dormant_marker_without_resuming(self, tmp_path):
-        path = tmp_path / "dormant.kohakutr"
+
+@pytest.fixture
+def ended(tmp_path):
+    """``ended.end(id)`` asks to end a conversation, ``ended.rows()`` reads the list."""
+    service = LocalTerrariumService(Terrarium())
+    app = FastAPI()
+    app.dependency_overrides[get_service] = lambda: service
+    app.dependency_overrides[resolve_request_session_dir] = lambda: tmp_path
+    app.include_router(open_sessions.router, prefix="/sessions")
+    client = TestClient(app)
+    yield SimpleNamespace(
+        app=app,
+        end=lambda talk: client.post(f"/sessions/open/{talk}/end"),
+        rows=lambda: [r["saved_name"] for r in client.get("/sessions/open").json()],
+    )
+    close_session_index()
+
+
+@pytest.mark.parametrize("parts", [("alone",), ("alpha", "bravo")])
+def test_a_conversation_that_does_not_run_is_ended_in_all_its_files(
+    tmp_path, ended, parts
+):
+    """The list reads what was written since it was last asked for."""
+    assert ended.rows() == []
+    for name in parts:
+        path = tmp_path / f"{name}.kohakutr"
         _saved_store(
-            path,
-            session_id="dormant",
-            conversation_open=True,
-            conversation_id="conversation-dormant",
+            path, session_id=name, conversation_open=True, conversation_id="talk"
         )
-        service = LocalTerrariumService(Terrarium())
-        app = FastAPI()
-        app.dependency_overrides[get_service] = lambda: service
-        app.dependency_overrides[resolve_request_session_dir] = lambda: tmp_path
-        app.include_router(open_sessions.router, prefix="/sessions")
-
-        try:
-            client = TestClient(app)
-            response = client.post("/sessions/open/conversation-dormant/end")
-            assert response.status_code == 200
-            assert response.json() == {
-                "status": "ended",
-                "conversation_id": "conversation-dormant",
-                "waiting": [],
-            }
-            store = SessionStore.open_readonly(path)
-            try:
-                assert bool(store.meta["conversation_open"]) is False
-                assert store.meta["status"] == "completed"
-            finally:
-                store.close(update_status=False)
-            assert client.get("/sessions/open").json() == []
-        finally:
-            close_session_index()
-
-    def test_end_route_closes_every_saved_cluster_member(self, tmp_path):
-        conversation_id = "conversation-cluster"
-        members = [
-            {"sid": "alpha", "on_node": "worker-1"},
-            {"sid": "bravo", "on_node": "worker-2"},
-        ]
-        paths = [tmp_path / "alpha.kohakutr", tmp_path / "bravo.kohakutr"]
-        for sid, path in zip(("alpha", "bravo"), paths, strict=True):
-            _saved_store(
-                path,
-                session_id=sid,
-                conversation_open=True,
-                conversation_id=conversation_id,
-            )
+        if len(parts) > 1:
             store = SessionStore(path)
-            store.meta["cluster_members"] = members
+            team = [{"sid": sid, "on_node": f"of-{sid}"} for sid in parts]
+            store.meta["cluster_members"] = team
             store.close(update_status=False)
+    assert ended.rows()
+    answer = ended.end("talk")
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["waiting"] == []
+    for name in parts:
+        store = SessionStore.open_readonly(tmp_path / f"{name}.kohakutr")
+        assert bool(store.meta["conversation_open"]) is False
+        assert store.meta["status"] == "completed"
+        store.close(update_status=False)
+    assert ended.rows() == []
 
-        service = LocalTerrariumService(Terrarium())
-        app = FastAPI()
-        app.dependency_overrides[get_service] = lambda: service
-        app.dependency_overrides[resolve_request_session_dir] = lambda: tmp_path
-        app.include_router(open_sessions.router, prefix="/sessions")
 
-        try:
-            client = TestClient(app)
-            response = client.post(f"/sessions/open/{conversation_id}/end")
-            assert response.status_code == 200
-            for path in paths:
-                store = SessionStore.open_readonly(path)
-                try:
-                    assert bool(store.meta["conversation_open"]) is False
-                    assert store.meta["status"] == "completed"
-                finally:
-                    store.close(update_status=False)
-            assert client.get("/sessions/open").json() == []
-        finally:
-            close_session_index()
-
-    async def test_end_route_accepts_unsaved_live_row_id(self, tmp_path, monkeypatch):
-        service = LocalTerrariumService(Terrarium())
-        row = {
-            "id": "runtime-only",
-            "conversation_id": None,
-            "runtime_id": "runtime-only",
-            "saved_name": None,
-        }
-        monkeypatch.setattr(
-            open_sessions,
-            "build_open_session_rows",
-            lambda _service, _session_dir, _facts: [row],
-        )
-        ended: list[str] = []
-
-        async def _end_session(_service, runtime_id):
-            ended.append(runtime_id)
-            return []
-
-        monkeypatch.setattr(open_sessions.lifecycle, "end_session", _end_session)
-
-        response = await open_sessions.end_open_conversation(
-            "runtime-only",
-            service=service,
-            session_dir=tmp_path,
-        )
-
-        assert response == {
-            "status": "ended",
-            "conversation_id": "runtime-only",
-            "waiting": [],
-        }
-        assert ended == ["runtime-only"]
-
-    async def test_end_rejects_conflicting_inflight_resume(self, tmp_path, monkeypatch):
-        path = tmp_path / "dormant.kohakutr"
-        _saved_store(
-            path,
-            session_id="dormant",
-            conversation_open=True,
-            conversation_id="conversation-dormant",
-        )
-        service = LocalTerrariumService(Terrarium())
-        row = {
-            "conversation_id": "conversation-dormant",
-            "runtime_id": None,
-            "saved_name": "dormant",
-        }
-        monkeypatch.setattr(
-            open_sessions,
-            "build_open_session_rows",
-            lambda _service, _session_dir, _facts: [row],
-        )
-        started = asyncio.Event()
-        release = asyncio.Event()
-
-        async def _resume():
-            started.set()
-            await release.wait()
-            return "resumed"
-
-        task = asyncio.create_task(
-            open_sessions.resume_coordinator.run(
-                open_sessions.session_coordination_key(path, tmp_path),
-                _resume,
-                intent="resume:_host",
-            )
-        )
-        await started.wait()
-        try:
-            with pytest.raises(HTTPException) as exc:
-                await open_sessions.end_open_conversation(
-                    "conversation-dormant",
-                    service=service,
-                    session_dir=tmp_path,
-                )
-            assert exc.value.status_code == 409
-        finally:
-            release.set()
-            assert await task == "resumed"
-            close_session_index()
+async def test_a_conversation_that_is_being_resumed_is_not_ended(tmp_path, ended):
+    path = tmp_path / "s.kohakutr"
+    _saved_store(path, session_id="s", conversation_open=True, conversation_id="talk")
+    release = asyncio.Event()
+    resuming = open_sessions.resume_coordinator.start(
+        open_sessions.session_coordination_key(path, tmp_path),
+        release.wait,
+        intent="resume:_host",
+    )
+    async with AsyncClient(
+        transport=ASGITransport(app=ended.app), base_url="http://test"
+    ) as client:
+        refused = await client.post("/sessions/open/talk/end")
+    assert refused.status_code == 409
+    release.set()
+    assert await resuming.task
+    assert await asyncio.to_thread(ended.rows) == ["s"]

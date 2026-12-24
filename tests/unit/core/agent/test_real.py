@@ -666,6 +666,7 @@ class TestStopFinalizesInflightJobs:
         self, make_agent, action
     ):
         agent = make_agent()
+        agent.outage.own = False
         llm = InterruptedResponseLLM(["[/hangdirect][hangdirect/]partial", "continued"])
         agent.llm = agent.controller.llm = llm
         started = asyncio.Event()
@@ -998,6 +999,7 @@ class TestOutputWiringEmit:
         self, make_agent, error
     ):
         agent = make_agent()
+        agent.outage.own = False
         llm = InterruptedResponseLLM(
             [
                 ScriptEntry("first output"),

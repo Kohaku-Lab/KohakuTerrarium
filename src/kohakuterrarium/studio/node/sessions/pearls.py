@@ -1,11 +1,13 @@
-"""Delete pearls of the sessions of a node, whether these run or not."""
+"""Change and delete pearls of the sessions of a node, whether these run or not."""
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any
 
-from kohakuterrarium.errors import NotFoundError
+from kohakuterrarium.errors import InvalidRequestError, NotFoundError
+from kohakuterrarium.modules.output.widgets.service import WidgetMessage
 from kohakuterrarium.session.pearls.deletion import delete_saved_pearl, deletion_made
 from kohakuterrarium.session.readonly.metadata import read_session_meta
 from kohakuterrarium.session.resume.target import SUCCESSOR_KEY, noted_file
@@ -18,6 +20,7 @@ from kohakuterrarium.studio.node.sessions.open_store import (
 )
 from kohakuterrarium.studio.persistence.viewer.paths import normalize_session_stem
 from kohakuterrarium.terrarium.creature.naming import graph_members, record_key
+from kohakuterrarium.terrarium.creature.saved_pearls import change_saved_pearl
 from kohakuterrarium.terrarium.service.node.registry import node_op
 from kohakuterrarium.utils.logging import get_logger
 
@@ -33,14 +36,111 @@ async def delete_pearl(
     Returns what a copy of the session needs to do the same. When the session stops
     meanwhile it is :class:`SessionNotLiveError`, and its file may still have the pearl.
     """
-    graph_id, store = require_open_store(service.engine, name)
     what = {"creature": creature, "pearl_id": pearl_id, "version_id": version_id}
-    try:
+    async with _running_store(service.engine, name) as (graph_id, store):
         return await _delete_running(service, graph_id, store, **what)
+
+
+@asynccontextmanager
+async def _running_store(
+    engine: Any, name: str
+) -> AsyncIterator[tuple[str, SessionStore]]:
+    """The session ``name``; what fails because it stopped meanwhile says so."""
+    graph_id, store = require_open_store(engine, name)
+    try:
+        yield graph_id, store
     except Exception as exc:
-        if open_store_entry(service.engine, graph_id) is None:
+        if open_store_entry(engine, graph_id) is None:
             raise SessionNotLiveError(f"Session stopped: {name}") from exc
         raise
+
+
+@node_op("sessions.change_pearl")
+async def change_pearl(
+    service: Any,
+    *,
+    name: str,
+    creature: str,
+    pearl_id: str,
+    do: str,
+    what: dict[str, Any],
+) -> dict[str, Any]:
+    """Change a pearl of ``creature``, by the name the session records it under.
+
+    ``do`` is ``save``, ``restore``, ``state`` or ``message``; the last two are for a
+    page and answer with a ``status``, the others with the pearls. When the session stops
+    meanwhile it is :class:`SessionNotLiveError`.
+    """
+    async with _running_store(service.engine, name) as (graph_id, store):
+        running = _member(service.engine, graph_id, creature)
+        if running is None:
+            args = store, creature, pearl_id, do, what
+            return await store.run(change_saved_pearl, *args)
+        match do:
+            case "save":
+                return await service.save_pearl(
+                    running.creature_id, pearl_id=pearl_id, **what
+                )
+            case "restore":
+                return await service.restore_pearl(
+                    running.creature_id, pearl_id=pearl_id, **what
+                )
+            case "state":
+                widgets = running.agent.output_router.widgets
+                return {"status": widgets.submit_state(pearl_id, what["state"])}
+            case "message":
+                widgets = running.agent.output_router.widgets
+                message = WidgetMessage(widget_id=pearl_id, **what)
+                return {"status": widgets.submit_message(message)}
+            case _:
+                raise InvalidRequestError(f"Unknown change of a pearl: {do}")
+
+
+@node_op("sessions.change_saved_pearl")
+async def change_pearl_in_file(
+    service: Any,
+    *,
+    session_ids: Sequence[str],
+    creature: str,
+    pearl_id: str,
+    do: str,
+    what: dict[str, Any],
+) -> dict[str, Any] | None:
+    """:func:`change_pearl` of a session that this node keeps and that does not run.
+
+    None when it has no file of it. A copy of it elsewhere hears of the change.
+    """
+    engine = service.engine
+    asked = {"creature": creature, "pearl_id": pearl_id, "do": do, "what": what}
+    for session_id in session_ids:
+        if open_store_entry(engine, session_id) is not None:
+            with suppress(SessionNotLiveError):
+                return await change_pearl(service, name=session_id, **asked)
+    files = await asyncio.to_thread(files_of, engine, session_ids)
+    for session_id in session_ids:
+        if (ended := engine._ended_session(session_id)) in files:
+            files = {ended: session_id}
+            break
+    if not files:
+        return None
+    path, session_id = next(iter(files.items()))
+    found = await asyncio.to_thread(_change_file, path, creature, pearl_id, do, what)
+    engine._send_added(session_id, path)
+    return found
+
+
+def _change_file(path: Path, *asked: Any) -> dict[str, Any]:
+    store = SessionStore(path, writer_lock=True)
+    try:
+        return change_saved_pearl(store, *asked)
+    finally:
+        store.close(update_status=False)
+
+
+def _member(engine: Any, graph_id: str, creature: str) -> Any:
+    """The running creature that the session records as ``creature``, if there is one."""
+    members = graph_members(engine, graph_id)
+    return next((one for one in members if record_key(one) == creature), None)
 
 
 async def _delete_running(
@@ -51,8 +151,7 @@ async def _delete_running(
     pearl_id: str,
     version_id: str,
 ) -> dict[str, Any] | None:
-    members = graph_members(service.engine, graph_id)
-    running = next((one for one in members if record_key(one) == creature), None)
+    running = _member(service.engine, graph_id, creature)
     if running is not None:
         what = {"pearl_id": pearl_id, "version_id": version_id}
         await service.delete_pearl(running.creature_id, **what)
@@ -120,7 +219,7 @@ def _running(engine: Any, path: Path) -> str:
 
 
 def _delete_in_file(path: Path, creature: str, pearl_id: str, version_id: str) -> None:
-    store = SessionStore(path)
+    store = SessionStore(path, writer_lock=True)
     try:
         delete_saved_pearl(store, creature, pearl_id, version_id)
     finally:
@@ -137,4 +236,9 @@ def _successors(path: Path) -> dict[Path, str]:
     return {one: normalize_session_stem(one) for one in found}
 
 
-__all__ = ["delete_pearl", "delete_pearl_copies"]
+__all__ = [
+    "change_pearl",
+    "change_pearl_in_file",
+    "delete_pearl",
+    "delete_pearl_copies",
+]

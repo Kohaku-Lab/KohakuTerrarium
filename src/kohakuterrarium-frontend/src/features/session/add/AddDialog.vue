@@ -103,6 +103,7 @@ import ConfigPicker from "@/features/session/add/ConfigPicker.vue"
 import LocalPathField from "@/features/session/add/LocalPathField.vue"
 import WiringPart from "@/features/session/add/WiringPart.vue"
 import { ADD_KINDS, NEW, buildAddPlan, emptyAddForm, suggestName, toldSteps, validateAddForm } from "@/features/session/model/add/addPlan"
+import { popupOpen } from "@/design/openPopup"
 import { errorText, runAddPlan } from "@/features/session/model/add/runAddPlan"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { visibleChannels } from "@/features/session/model/sessionChannels"
@@ -257,11 +258,9 @@ function close() {
 }
 useBackClose(close)
 
-// An open select dropdown or message box takes Esc first; hidden overlays left in the page do not count.
-const visible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden"
 function onKeydown(e) {
   if (e.key !== "Escape") return
-  if ([...document.querySelectorAll(".el-select__popper, .el-overlay")].some(visible)) return
+  if (popupOpen()) return
   e.stopPropagation()
   close()
 }

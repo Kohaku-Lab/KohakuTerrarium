@@ -99,7 +99,7 @@ class AgentStartupMixin:
         )
 
         if self._termination_checker:
-            self._termination_checker.attach_waits(self._turn_waits)
+            self._termination_checker.attach_waits(self._turn_waits, self.outage.waits)
             self._termination_checker.start()
 
         self._loop.call_later(PREPARE_MODEL_AFTER_S, self._prepare_model)

@@ -93,6 +93,8 @@ printf 'What changed?\nWrite it down.\n' | kt run @kt-biome/creatures/general > 
   ends it at once after its turn.
 - A creature that a trigger still wakes, or a team with another input of its own, goes on
   until you stop it, unless `/exit` was among the lines.
+- When the model's service does not answer, the turn fails, unless a setting says to
+  [wait](configuration.md#while-a-service-does-not-answer).
 - The answers go to stdout; errors and the session hint go to stderr. A question from
   `ask_user` is told that nobody is here; one from `permgate` waits, and stderr names it.
 
@@ -116,6 +118,10 @@ kt run @kt-biome/creatures/swe --llm anthropic/claude-sonnet-5.6 \
   not start, including a model with no credentials), `124` `--task-timeout`
   or `--task-background-wait` expired, `130` interrupted, `2` unusable
   arguments.
+- When the model's service does not answer, the run fails with `1`. To have it
+  [wait](configuration.md#while-a-service-does-not-answer) instead, run
+  `kt config provider outage NAME on`, or write `outage: true` under `controller:` in the
+  creature's config.
 - Runs a single creature: not combinable with a recipe or with
   `--mode cli|tui|ktui`.
 - Background jobs still running when a limit expires, or when the run
@@ -470,6 +476,18 @@ Same fields as `add`, pre-filled from the current entry.
 kt config provider edit <name>
 ```
 
+#### `kt config provider outage`
+
+```
+kt config provider outage [name] [on | off | default] [--tries N] [--first-wait SECONDS]
+```
+
+What a creature does [while the service of a provider does not
+answer](configuration.md#while-a-service-does-not-answer). Without a name it lists the
+providers you can use, with a name alone that provider. `--tries 0` has no end, `default` brings
+the defaults back. `on` also has `kt run --task` and piped input wait, which they do only for a
+provider or creature with a setting. A change holds from the next fault on, for running creatures too.
+
 #### `kt config provider delete`
 
 ```
@@ -808,7 +826,7 @@ kt web [flags]
 
 ### `kt app`
 
-Run the native desktop build (requires pywebview).
+Open KT in a desktop window (needs pywebview: `pip install "kohakuterrarium[desktop]"`).
 
 ```
 kt app [--port 8001] [--log-level ...]
@@ -1037,7 +1055,9 @@ Every command takes `--home-dir PATH`: the folder of the server, when it was sta
 ### `kt self-update`
 
 Update an install that the launcher manages (the install script or the desktop
-app). Update a pip install with pip. See [App update](../guides/app-update.md).
+app). Update a pip install with pip. For a KT from a
+[package manager](../guides/package-managers.md) it names the command to run and
+exits with `2`. See [App update](../guides/app-update.md).
 
 ```
 kt self-update [flags]

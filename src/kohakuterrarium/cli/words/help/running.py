@@ -85,12 +85,12 @@ WORDS: dict[str, tuple[str, ...]] = {
         "어디서 대화할지. ktui: 지난번 방식 그대로, cli: 터미널 내용 안에, tui: 전체 화면, plain: 표준 입출력, none: 화면 없이 자신의 입출력 모듈만. 생략하면 크리처 설정을 따릅니다. 터미널이 없으면 표준 입력의 각 줄이 입력이 되고 끝나면 종료합니다.",
         "Wo du mit ihr sprichst. ktui: wie zuletzt; cli: im laufenden Terminal; tui: Vollbild; plain: Standardein- und -ausgabe; none: ohne Oberfläche, nur ihre eigenen Module. Ohne Angabe entscheidet die Konfiguration der Kreatur. Ohne Terminal sind die Zeilen der Standardeingabe die Eingabe, und ihr Ende beendet den Lauf.",
     ),
-    "Run the creature on this input and exit once its background jobs have reported back. The reply is printed to stdout, logs and notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed out, 130 interrupted.": (
-        "把這段話交給生物，等它和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束代碼：0 完成、1 失敗、124 逾時、130 被中斷。",
-        "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出代码：0 完成、1 失败、124 超时、130 被中断。",
-        "この入力をクリーチャーに渡し、バックグラウンドのジョブまで終わったら終了します。返答は標準出力、ログと注記は標準エラーに出ます。終了コード：0 完了、1 失敗、124 時間切れ、130 中断。",
-        "이 입력을 크리처에게 주고 백그라운드 작업까지 끝나면 종료합니다. 답은 표준 출력, 로그와 안내는 표준 오류로 나옵니다. 종료 코드: 0 완료, 1 실패, 124 시간 초과, 130 중단.",
-        "Der Kreatur diese Eingabe geben und enden, sobald auch ihre Hintergrundaufgaben fertig sind. Die Antwort steht in stdout, Protokoll und Hinweise in stderr. Exit-Code: 0 fertig, 1 fehlgeschlagen, 124 Zeit abgelaufen, 130 unterbrochen.",
+    "Run the creature on this input and exit once its background jobs have reported back. The reply is printed to stdout, logs and notes to stderr. Exit code: 0 done, 1 the run failed, 124 timed out, 130 interrupted. When the model's service does not answer the run fails; to have it wait instead: kt config provider outage NAME on.": (
+        "把這段話交給生物，等它和背景工作都做完就結束。回答在標準輸出，日誌和提示在標準錯誤。結束代碼：0 完成、1 失敗、124 逾時、130 被中斷。模型的服務沒有回應時會失敗；要改成等待：kt config provider outage NAME on。",
+        "把这段话交给生物，等它和后台任务都做完就结束。回答在标准输出，日志和提示在标准错误。退出代码：0 完成、1 失败、124 超时、130 被中断。模型的服务没有响应时会失败；要改成等待：kt config provider outage NAME on。",
+        "この入力をクリーチャーに渡し、バックグラウンドのジョブまで終わったら終了します。返答は標準出力、ログと注記は標準エラーに出ます。終了コード：0 完了、1 失敗、124 時間切れ、130 中断。モデルのサービスが応答しないと失敗します。待たせるには：kt config provider outage NAME on",
+        "이 입력을 크리처에게 주고 백그라운드 작업까지 끝나면 종료합니다. 답은 표준 출력, 로그와 안내는 표준 오류로 나옵니다. 종료 코드: 0 완료, 1 실패, 124 시간 초과, 130 중단. 모델 서비스가 응답하지 않으면 실패합니다. 기다리게 하려면: kt config provider outage NAME on",
+        "Der Kreatur diese Eingabe geben und enden, sobald auch ihre Hintergrundaufgaben fertig sind. Die Antwort steht in stdout, Protokoll und Hinweise in stderr. Exit-Code: 0 fertig, 1 fehlgeschlagen, 124 Zeit abgelaufen, 130 unterbrochen. Antwortet der Dienst des Modells nicht, schlägt der Lauf fehl; damit er wartet: kt config provider outage NAME on",
     ),
     "Like --task, reading the input from PATH (``-`` = stdin).": (
         "同 --task，但從檔案讀取（`-` 表示標準輸入）",

@@ -1,16 +1,14 @@
 /**
  * Generic binary split-tree primitive.
  *
- * One tree shape, two users: the chat group tree
- * (``features/chat/store/chat.js`` + ``ChatGroupNode.vue``) and the macro tab-group
- * tree (``features/shell/tabs/store/tabs.js`` + ``SplitTreeNode.vue``).
+ * Used by the macro tab-group tree (``features/shell/tabs/store/tabs.js`` + ``SplitTreeNode.vue``).
  *
  *   LeafNode  = { type: "leaf", id: string }
  *   SplitNode = { type: "split", direction: "horizontal" | "vertical",
  *                 ratio: 10..90, children: [Node, Node] }
  *
- * Leaves are keyed by an opaque ``id`` (a chat ``groupId``, a macro
- * tab-group id — the util does not care). All
+ * Leaves are keyed by an opaque ``id`` (a macro tab-group
+ * id — the util does not care). All
  * functions are pure EXCEPT ``setRatioAt`` which mutates in place (see
  * its doc-comment for why that's deliberate).
  */

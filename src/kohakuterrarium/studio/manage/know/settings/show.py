@@ -53,7 +53,11 @@ async def show(here: Here, name: str = "", search: str = "") -> str:
         return await _one(here, name)
     entries = visible(here)
     if search:
-        entries = _fitting(entries, search) or await _holding(here, entries, search)
+        entries = (
+            _fitting(entries, search)
+            or await _holding(here, entries, search)
+            or await asyncio.to_thread(_told_in_guide, here, entries, search)
+        )
         if not entries:
             return "No setting fits. at='settings' lists all; at='guide' may know more."
     values = await asyncio.gather(*(entry.value(here) for entry in entries))
@@ -74,9 +78,7 @@ async def set_now(here: Here, page: str, search: str = "") -> str:
     """How the things of a page of the guide, and those that fit ``search``, are set."""
     there = visible(here)
     entries = [e for e in there if page in (e.guide, *e.matters_in)]
-    fitting = _fitting(there, search)
-    if len(fitting) <= FEW:
-        entries += [e for e in fitting if e not in entries]
+    entries += [e for e in few_fitting(here, search) if e not in entries]
     if not entries:
         return ""
     values = await asyncio.gather(*(entry.value(here) for entry in entries))
@@ -87,6 +89,12 @@ async def set_now(here: Here, page: str, search: str = "") -> str:
         may = f"{_WRITES} setting={entry.id}" if entry.may_write(here) else ""
         lines.append(f"- {entry.about} Now: {value}.{link}{may}")
     return "\n".join(lines)
+
+
+def few_fitting(here: Here, search: str) -> list[Entry]:
+    """The groups that fit ``search`` best; none when they are many."""
+    fitting = _fitting(visible(here), search)
+    return fitting if len(fitting) <= FEW else []
 
 
 def find(here: Here, name: str) -> list[Entry]:
@@ -155,6 +163,13 @@ def _fitting(entries: Iterable[Entry], search: str) -> list[Entry]:
     return [entry for score, entry in scored if score == best]
 
 
+def _told_in_guide(here: Here, entries: list[Entry], search: str) -> list[Entry]:
+    """The groups of the guide that fits best, which knows the language of the user."""
+    language = guide.language_of_user(here.reach.user_id)
+    _, page = guide.search(language, search)
+    return [entry for entry in entries if entry.guide == page]
+
+
 async def _holding(here: Here, entries: list[Entry], search: str) -> list[Entry]:
     """The groups with a word of ``search`` in what they hold, such as a provider."""
     wanted = [word for word in guide.subjects(search) if len(word) > 2]
@@ -168,4 +183,13 @@ async def _holding(here: Here, entries: list[Entry], search: str) -> list[Entry]
     return fitting
 
 
-__all__ = ["ENTRIES", "NOT_YOURS", "find", "set_now", "show", "visible", "where"]
+__all__ = [
+    "ENTRIES",
+    "NOT_YOURS",
+    "few_fitting",
+    "find",
+    "set_now",
+    "show",
+    "visible",
+    "where",
+]

@@ -55,6 +55,25 @@ describe("an error in the chat", () => {
     }
   })
 
+  it("says first when the model's service answers again, live and from history", () => {
+    const end = { error_type: "RateLimitError", error: "Weekly limit reached." }
+    end.returns_at = new Date(2031, 4, 6, 19, 42).toISOString()
+    const chat = useChatStore()
+    chat.tabs = ["main"]
+    chat.messagesByTab = { main: [] }
+    const live = { type: "activity", activity_type: "processing_error", source: "main" }
+    chat._onMessage({ ...live, ...end })
+    const saved = [{ type: "processing_error", event_id: 1, ...end }]
+    for (const messages of [chat.messagesByTab.main, _replayEvents([], saved).messages]) {
+      const message = messages.find((m) => m.role === "error")
+      const props = { message, messageIdx: 0, tabId: "main" }
+      const shown = mount(ChatMessage, { props }).get("[data-test=error-row]").text()
+      expect(shown).toMatch(/May 6.*42/)
+      const whole = mount(ConversationMessage, { props: { message } }).text()
+      expect(whole).toMatch(/May 6[\s\S]*Weekly limit reached\./)
+    }
+  })
+
   describe("of a turn without a model", () => {
     const said = (why) =>
       `This creature has no usable model yet: ${why}. Once one is set up (a key or sign-in and a default model, or a model picked for this session), send the message again: the conversation is kept.`

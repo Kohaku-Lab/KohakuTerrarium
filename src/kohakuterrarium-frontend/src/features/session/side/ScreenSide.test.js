@@ -23,12 +23,17 @@ import ScreenSide from "./ScreenSide.vue"
 let wrapper
 let session
 
-function open(payload = {}, names = ["alice", "bob"]) {
+/** `screens` gives the places of a creature by its name. */
+function open(payload = {}, names = ["alice", "bob"], screens = {}) {
   const Host = defineComponent({
     setup() {
       session = provideSessionV2(
         createSessionV2({
-          instance: ref({ id: "g1", creatures: names.map((name) => ({ name })), channels: [] }),
+          instance: ref({
+            id: "g1",
+            creatures: names.map((name) => ({ name, screens: screens[name] })),
+            channels: [],
+          }),
           instanceId: ref("g1"),
           chat: reactive({ activeTab: "alice", _rootSourceName: "alice" }),
         }),
@@ -41,9 +46,14 @@ function open(payload = {}, names = ["alice", "bob"]) {
 
 const socket = () => sockets.at(-1)
 async function say(...messages) {
-  for (const message of messages) socket().onmessage({ data: JSON.stringify(message) })
+  for (const message of messages) {
+    socket().onmessage({ data: message === FRAME ? FRAME : JSON.stringify(message) })
+    await vi.advanceTimersByTimeAsync(0)
+  }
   await nextTick()
 }
+/** What the page said beside the messages about the pictures themselves. */
+const sent = () => socket().sent.filter((one) => !["view", "shown"].includes(one.type))
 const state = (more = {}) => ({
   type: "state",
   place: "linux.docker",
@@ -51,10 +61,12 @@ const state = (more = {}) => ({
   size: [1280, 800],
   holder: "creature",
   waiting: false,
+  doing: false,
   ...more,
 })
 const PLACES = { type: "places", place: "linux.docker", places: ["linux.docker"] }
-const FRAME = { type: "frame", jpeg: "AAAA" }
+const FRAME = new Blob(["jpeg"])
+let decoded
 const part = (name) => wrapper.find(name.startsWith("[") ? name : `[data-test='${name}']`)
 
 beforeEach(() => {
@@ -64,6 +76,17 @@ beforeEach(() => {
     addEventListener() {},
     removeEventListener() {},
   }))
+  decoded = vi.fn(async () => ({ width: 640, height: 400, close() {} }))
+  vi.stubGlobal("createImageBitmap", decoded)
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} })
+  vi.stubGlobal("requestAnimationFrame", (then) => setTimeout(then, 16))
   setActivePinia(createPinia())
   sockets.length = 0
 })
@@ -74,37 +97,90 @@ afterEach(() => {
 })
 
 describe("ScreenSide", () => {
-  it("shows the screen of the creature it was opened for, and starts a desktop only on request", async () => {
+  it("shows the screen of the creature it was opened for and starts it once by itself", async () => {
     open({ creature: "bob" })
     expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")
     await say(PLACES, state({ running: false, size: [] }))
     expect(part("screen-picture").exists()).toBe(false)
-    expect(socket().sent).toEqual([])
-    await part("[data-action='start']").trigger("click")
-    expect(socket().sent).toEqual([{ type: "start" }])
+    expect(sent()).toEqual([{ type: "start" }])
     expect(part("screen-said").text()).toContain("starts")
     await say(state(), FRAME)
-    expect(part("screen-picture").attributes("src")).toBe("data:image/jpeg;base64,AAAA")
+    expect(part("screen-picture").exists()).toBe(true)
+    expect(part("screen-picture").attributes("data-shown")).toBe("1")
+    // one that ended while it was shown waits for the user
     await say(state({ running: false }))
     expect(part("screen-picture").exists()).toBe(false)
+    expect(sent()).toHaveLength(1)
+    await part("[data-action='start']").trigger("click")
+    expect(sent()).toHaveLength(2)
   })
 
-  it("sends mouse and keys only while the user has them", async () => {
+  it("asks for the next picture once one is shown, and leaves out what is overtaken", async () => {
+    open()
+    await say(PLACES, state(), FRAME)
+    const shown = () => socket().sent.filter((one) => one.type === "shown").length
+    expect(shown()).toBe(0)
+    vi.advanceTimersByTime(20)
+    expect(shown()).toBe(1)
+    let finish
+    decoded.mockImplementationOnce(() => new Promise((done) => (finish = done)))
+    await say(FRAME, FRAME, FRAME)
+    // the second is overtaken by the third while the first is drawn
+    expect([decoded.mock.calls.length, shown()]).toEqual([2, 2])
+    finish({ width: 640, height: 400, close() {} })
+    await vi.advanceTimersByTimeAsync(40)
+    expect([decoded.mock.calls.length, shown()]).toEqual([3, 4])
+    expect(part("screen-picture").attributes("data-shown")).toBe("3")
+  })
+
+  it("has a tab for every screen of the session", async () => {
+    const both = ["linux.docker", "android"]
+    open({}, ["alice", "bob", "carol"], { bob: ["linux.docker"], carol: both })
+    // alice, whose conversation is open, has none
+    expect(socket().path).toBe("/ws/sessions/g1/creatures/bob/screen")
+    await say(PLACES, state())
+    const tabs = wrapper.findAll("[data-test='screen-tab']")
+    expect(tabs.map((tab) => tab.text())).toEqual([
+      "bob",
+      "carol · Linux desktop in Docker",
+      "carol · Android phone",
+    ])
+    expect(tabs.map((tab) => tab.attributes("aria-selected"))).toEqual(["true", "false", "false"])
+    await tabs[2].trigger("click")
+    expect(socket().path).toBe("/ws/sessions/g1/creatures/carol/screen?place=android")
+  })
+
+  it("takes mouse and keys at once, but during a list of steps only after taking over", async () => {
     open()
     await say(PLACES, state(), FRAME)
     const picture = part("screen-picture")
     picture.element.getBoundingClientRect = () => ({ left: 0, top: 0, width: 640, height: 400 })
+    // crossing the picture is no use of it
+    await picture.trigger("pointermove", { clientX: 5, clientY: 5 })
+    vi.advanceTimersByTime(100)
+    expect(sent()).toEqual([])
     await picture.trigger("pointerdown", { clientX: 10, clientY: 10, button: 0 })
-    expect(socket().sent).toEqual([])
-    await part("[data-action='take']").trigger("click")
-    await say(state({ holder: "user", waiting: true }))
+    await picture.trigger("pointerup", { clientX: 10, clientY: 10, button: 0 })
+    expect(sent().map((one) => one.step.do)).toEqual(["down", "up"])
+    await say(state({ holder: "user", in_passing: true }))
+    expect(part("screen-held").exists()).toBe(false)
+    await say(state({ holder: "user", in_passing: true, waiting: true }))
     expect(part("screen-held").text()).toContain("alice waits")
+
+    socket().sent.length = 0
+    await say(state({ doing: true }))
+    expect(part("screen-busy").text()).toContain("alice")
+    await picture.trigger("pointerdown", { clientX: 10, clientY: 10, button: 0 })
+    await part("screen-keys").trigger("keydown", { key: "a" })
+    expect(sent()).toEqual([])
+    await part("[data-action='take']").trigger("click")
+    await say(state({ holder: "user", in_passing: false, waiting: true }))
     await picture.trigger("pointerdown", { clientX: 10, clientY: 10, button: 0 })
     for (const clientX of [20, 30, 40])
       await picture.trigger("pointermove", { clientX, clientY: 10 })
     await picture.trigger("pointerup", { clientX: 50, clientY: 10, button: 0 })
     await part("screen-keys").trigger("keydown", { key: "s", ctrlKey: true })
-    const [taken, ...inputs] = socket().sent
+    const [taken, ...inputs] = sent()
     expect(taken).toEqual({ type: "take" })
     // the moves between two sendings are one, and none is lost before the button comes up
     expect(inputs.map((one) => one.step)).toEqual([
@@ -114,7 +190,7 @@ describe("ScreenSide", () => {
       { do: "key", keys: "ctrl+s" },
     ])
     await part("[data-action='give-back']").trigger("click")
-    expect(socket().sent.at(-1)).toEqual({ type: "give_back" })
+    expect(sent().at(-1)).toEqual({ type: "give_back" })
   })
 
   it("types what an input method or a paste gives, once", async () => {
@@ -126,7 +202,7 @@ describe("ScreenSide", () => {
     await keys.trigger("compositionend")
     await keys.trigger("keydown", { key: "v", ctrlKey: true })
     await keys.trigger("paste", { clipboardData: { getData: () => "from here" } })
-    expect(socket().sent.map((one) => one.step)).toEqual([
+    expect(sent().map((one) => one.step)).toEqual([
       { do: "type", text: "琥珀" },
       { do: "type", text: "from here" },
     ])
@@ -155,7 +231,7 @@ describe("ScreenSide", () => {
     await say(state({ holder: "user", returns_in: 90 }))
     expect(part("screen-held").text()).toContain("90 s")
     await part("[data-action='keep']").trigger("click")
-    expect(socket().sent).toEqual([{ type: "keep" }])
+    expect(sent()).toEqual([{ type: "keep" }])
   })
 
   it("leads to the settings when no place is chosen, and looks again afterwards", async () => {

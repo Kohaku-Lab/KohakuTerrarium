@@ -500,7 +500,10 @@ Lifecycle / introspection:
 - `await creature.start()` / `await creature.stop()`: idempotent.
 - `creature.get_status() -> dict`: model, provider, session_id,
   tools, subagents, pwd, channels, privilege.
-- `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`.
+- `creature.get_log_entries(last_n=20)` / `creature.get_log_text(last_n=10)`:
+  the newest entries (`timestamp`, `content`, `entry_type`, `metadata`) and the newest
+  texts of a recipe member with [`output_log: true`](configuration.md#terrarium-config-terrariumyaml);
+  empty for any other creature.
 
 ---
 
@@ -822,7 +825,7 @@ Module: `kohakuterrarium.testing`.
   the instance via `llm=`: `Agent.build(cfg, llm=ScriptedLLM([...]))`,
   `engine.add_creature(path, llm=...)`, `compose.agent(cfg, llm=...)`.
   Assertion surface: `call_count`, `call_log`.
-  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10)`.
+  `ScriptEntry(response, match=None, delay_per_chunk=0, chunk_size=10, usage=None, breaks=False)`.
 - `OutputRecorder` (`testing.output`): captures `chunks`, `writes`,
   `activities`, `all_text`.
 - `EventRecorder` (`testing.events`): `record`, `of_type`,

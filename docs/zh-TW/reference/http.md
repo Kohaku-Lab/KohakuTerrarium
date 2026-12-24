@@ -135,7 +135,7 @@ post /api/sessions/topology/$SESSION/channels/review/send '{"content": "Look at 
 | `POST {topology}/channels/{channel}/send` | 送出訊息。內容：[`ChannelSend`](#channelsend)。返回 `{"message_id", "status": "sent"}`。`held_for` 是目前離線、回來後會收到的機器，`not_delivered_to` 是沒有送達的。 |
 | `POST {topology}/creatures/{creature_id}/wire` | 讓生物收聽頻道，或在頻道上發言。內容：[`WireChannel`](#wirechannel)。 |
 | `DELETE {topology}/creatures/{creature_id}/wire` | 取消它，內容相同。 |
-| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個。 |
+| `POST {topology}/connect` | 連接兩隻生物：`{sender, receiver, channel?}`。來自兩個工作階段的生物會讓它們合成一個，名稱沿用接收方的工作階段；使用者取的名稱優先於 KT 自動取的。 |
 | `POST {topology}/disconnect` | 切斷連接，內容相同。 |
 | `POST /api/sessions/topology/{a_session_id}/merge/{b_session_id}` | 把兩個工作階段合成一個。查詢參數：`channel`，要使用的現有頻道；再給 `creature`（工作階段 b 的一個生物）和 `direction`（`send` 或 `listen`），就只把這個生物接到工作階段 a 的頻道上，而且只接這一個方向。不給 `creature` 時，兩個工作階段各取一個生物相連。返回 `{"session_id", "merged"}`。 |
 | `GET \| POST {wiring}/outputs` | 生物的[輸出接線](../guides/terrariums.md#輸出接線)，或新增一條：`{to, with_content?, prompt?, prompt_format?, allow_self_trigger?}`。 |
@@ -463,13 +463,19 @@ job 不存在時回傳 404。
 | 方法 + 路徑 | 用途 |
 |---|---|
 | `GET {base}` | `{"recorded", "pearls": [{"pearl_id", "kind", "title", "surface", "versions": [...]}]}`，舊版本在前。生物沒有工作階段時 `recorded` 為 `false`。Query `branch_view`：JSON 物件 `{"<turn>": <branch>}`；不給則用 生物目前選取的分支。 |
+| `GET {base}/saved-as` | 這些珍珠在 `/api/pearls` 裡使用的 `session` 與 `creature`。團隊分布在多台機器時，每台機器各有自己的檔案。 |
 | `GET {base}/{pearl_id}/versions/{version_id}` | 一個版本。網頁帶有 `html`、`data`、`allowed_hosts` 和 `state`，文件和程式碼帶有 `text`。 |
 | `GET {base}/{pearl_id}/versions/{version_id}/content` | 內容檔案。內容不會改變，可以快取。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/errors` | `{"errors": [{"message", "line"}]}`，使用者打開的頁面發生的腳本錯誤（`version_id` 可以是 `latest`；行號未知時 `line` 為 0）。生物在下一次請求時讀到。返回 `{"told"}`，較早的版本為 `false`。 |
 | `GET /api/sessions/{session_id}/pearls` | 一次取得工作階段中所有生物的清單：`{"creatures": {"<creature_id>": <同 GET {base}>}}`。幾秒內讀不到的生物不會列出。 |
 | `GET /api/pearls` | 所有已儲存工作階段裡每顆珍珠的最新版本，最近修改的在前：`{"pearls", "sessions", "projects", "total", "cut", "unread"}`。好幾個工作階段裡沒有改過的副本是同一行，`in_sessions` 列出全部；`in_text` 是 `search` 中只有珍珠內文才有的詞，這時 `excerpt` 從找到的地方開始；`title_only` 只搜尋標題。頁面只算讀者看得到的文字。每份內文搜尋前 200,000 字；`cut` 是更長而沒有找到的珍珠數。`projects` 是有珍珠的專案。查詢參數：`search`、`kind`、`project`（id 或 `none`）、`limit`（預設 60，最多 1000）、`offset`，以及先尋找新工作階段檔案的 `refresh`。`unread` 是這次來不及讀取的工作階段數；再請求一次就會接著讀。 |
-| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 這台電腦儲存的珍珠最新版本，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定：一個版本的欄位，另有 `kind`、`number` 和 `artifact`。 |
-| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行。回傳 `node` 與 `node_waits`：為真時，`node` 中的機器不在線或沒有回應，會在回來後從自己的副本裡刪除它。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 一顆珍珠，用 `GET /api/pearls` 中該列的 `session` 和 `creature` 指定，不論工作階段是否在執行，也不會啟動任何東西。`{"creature", "pearl", "state", "running", "machine", "away", "session"}`：`pearl` 帶有版本，格式同下方的 `GET {base}`；`state` 是網頁保存的狀態；`running` 是可用於執行中路由的 `{session, creature}`，沒在執行時為 `null`；`away` 表示擁有工作階段的 `machine` 不在線；`session` 是它的列。 |
+| `GET /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}`、`…/content` | 一個版本與它的內容檔，同下方的 `GET {base}/{pearl_id}/versions/{version_id}`。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions` | 加上使用者的版本：`{"based_on", "content", "title"}`。執行中的生物會自己加入；否則寫進已儲存的工作階段（在擁有它的機器上），生物會在下一則訊息時知道。回傳該生物的清單。已有更新的版本時為 `409`，機器不在線時為 `503`，另一個程式正開著工作階段時為 `423`。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/versions/{version_id}/restore` | 把那個版本加為最新版，回應相同。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/state` | 把 `{"state": {...}}` 併入網頁保存的狀態。 |
+| `POST /api/pearls/{session_name}/{creature_name}/{pearl_id}/messages` | 從網頁送出 `{"name", "data", "origin"}` 給它的生物；工作階段沒在執行時為 `400`。 |
+| `DELETE /api/pearls/{session_name}/{creature_name}/{pearl_id}` | 用同樣的名稱刪除，不論工作階段是否在執行；另一個程式正開著工作階段時為 `423`。回傳 `node` 與 `node_waits`：為真時，`node` 中的機器不在線或沒有回應，會在回來後從自己的副本裡刪除它。 |
 | `POST {base}/{pearl_id}/versions/{version_id}/restore` | 把該版本追加為最新版本，回傳更新後的清單。已經是最新版本時回傳 `409`。 |
 | `POST {base}/{pearl_id}/versions` | 追加使用者自己的版本。Body `{"based_on": "<version_id>", "content"?, "title"?}`，回傳更新後的清單。`based_on` 不是最新版本時回傳 `409`，不儲存任何內容。 |
 | `POST {base}` | 新增珍珠。Body `{"kind", "title", "content"}`；圖片用 `{"kind": "image", "artifact"}`，`artifact` 是工作階段 artifacts 中圖片的路徑。回傳更新後的清單和新的 `pearl_id`。已有珍珠包含該圖片時回傳那個珍珠。 |
@@ -556,6 +562,10 @@ job 不存在時回傳 404。
 
 讓生物接著做被中斷的回合（其回合狀態帶有 `"cut_off": true`）。Response：
 `{"going": bool}`，沒有這樣的回合時為 `false`。
+
+### `POST /api/sessions/{session_id}/creatures/{creature_id}/outage`
+
+結束生物對模型服務的等待。Body `{"stop": bool}`：`false`（預設）立刻再問一次，`true` 不再嘗試。Response：`{"waited": bool}`，沒有在等時為 `false`。等待期間，生物的 `turn` 帶有 `"outage": {"service", "at", "try", "of", "who"}`：下次嘗試的時間、第幾次、總共幾次（0：沒有上限），以及在等的子代理，沒有則為空字串。`waits_since`（或 null）與 `waited_s` 說明回合裡有多少時間不是在工作。聊天 socket 以 `service_outage` frame 送出同樣的內容，等待結束時為 `null`。
 
 ## Gems
 
@@ -892,6 +902,13 @@ Response：`{"status": "removed", "provider"}`。
 - Body：`BackendRequest` (`name`、`backend_type` 預設 `"openai"`、`base_url`、`api_key_env`、`provider_name`、`provider_native_tools`)。
 - Response：`{"status": "saved", "name"}`。
 
+#### `PUT /api/settings/backends/{name}/outage`
+
+修改供應商的[服務沒有回應時](configuration.md#服務沒有回應時)怎麼做。Admin。
+
+- Body：`enabled`、`tries`（0 表示沒有上限）、`first_wait`（秒）中的任何幾項；`{}` 回到預設值。
+- Response：`{"name", "outage": {"enabled", "tries", "first_wait"}}`。`GET /api/settings/backends` 的每一列都有同樣的 `outage`。
+
 #### `DELETE /api/settings/backends/{name}`
 
 刪除使用者自己的 provider 及其 key。內建 backend 不能刪 (`400`)。
@@ -1153,7 +1170,7 @@ Response：`{"status": "removed", "name"}`。
 
 - 送入：`{watch: [kind, ...]}`，取代目前關注的集合。kind 有
   `runtime_graph`、`active_sessions`、`open_sessions`、`projects`、`metrics`、
-  `session:<id>`、`drives:<id>`、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
+  `session:<id>`、`drives:<id>`、`pearl:<session>/<creature>/<pearl>`（以儲存的名稱，各自編碼）、`prefs`（為使用者的每個瀏覽器設定的值）、`settings`（整個 KT 的設定）、`packages`（已安裝的套件）。未知的 kind 不會出現在回應中。
 - 送出：開始關注後傳送 `{type: "watching", kinds}`，讀取較慢的清單加入時會再傳送一次；有變化時傳送
   `{type: "changed", kinds}`；20 秒沒有其他訊框時傳送 `{type: "alive"}`。清單每 4 秒讀取一次；任何一台機器上的
   回合開始、詢問使用者、繼續或結束時，也會讀取 `open_sessions`，最多每半秒一次。
@@ -1210,6 +1227,7 @@ Request / response 用到的 Pydantic 模型。
 | `pwd` | str \| None | 否 | 工作目錄；不寫時是伺服器的 `workdir`。 |
 | `name` | str \| None | 否 | |
 | `on_node` | str \| None | 否 | 機器；不寫時是伺服器自己。 |
+| `name_suggested` | bool | 否 | `false`。`name` 由用戶端自動產生，不是使用者輸入的。 |
 | `watched` | bool | 否 | `false`。有人看著這個工作階段，可以被詢問。 |
 
 ### `CreatureAdd`

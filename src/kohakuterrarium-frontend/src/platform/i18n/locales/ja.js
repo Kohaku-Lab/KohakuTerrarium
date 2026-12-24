@@ -768,6 +768,8 @@ export default {
   "graph.toolbar.sample": "サンプル: {name}",
   "graph.toolbar.relayout": "配置し直す（動かした位置は破棄）",
   "graph.toolbar.fit": "全体を表示",
+  "graph.note.fits": "すでに画面に合わせてあります",
+  "graph.note.arranged": "すでに配置どおりです",
   "graph.toolbar.hideMinimap": "ミニマップを隠す（ツールバーの「表示」で戻せます）",
   "graph.toolbar.add": "追加",
   "graph.groupBy.auto": "グループ: 自動",
@@ -1074,6 +1076,7 @@ export default {
   "studio.frame.discard": "破棄",
   "studio.frame.back": "戻る",
   "studio.frame.unsaved": "未保存",
+  "studio.frame.notSaved": "保存できていません。変更は残っています: {reason}",
 
   "studio.common.loading": "読み込み中…",
   "studio.common.error": "エラー",
@@ -1323,7 +1326,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `マシン ${n} 台が接続中 — クリックで詳細`,
   "cluster.popover.title": "接続中のマシン",
   "cluster.popover.close": "閉じる",
-  "cluster.site.host": "ホスト",
   "cluster.site.creatureCount": ({ n }) => `${n} 体のクリーチャー`,
   "cluster.chat.crossSiteBadge": "マシン間",
   "cluster.spawn.label": "実行先",
@@ -1436,6 +1438,9 @@ export default {
   "software.status.available": "バージョン {version} があります",
   "software.status.unmanaged":
     "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
+  "software.package.updates": "KT は {manager} で入れたので、更新も {manager} で行います:",
+  "software.package.noSource": "{manager} にはまだ KT の配布元が登録されていません。",
+  "software.package.addSource": "登録の方法",
   "software.status.unknown": "まだ確認していません",
   "software.status.checked": "{time} に確認",
   "software.action.check": "更新を確認",
@@ -1600,6 +1605,7 @@ export default {
   "settings.desktop.backendState.restarting": "再起動中",
   "settings.desktop.backendState.failed": "停止",
   "settings.desktop.runtimeTitle": "ランタイム",
+  "settings.desktop.runtimePackage": "{version}（{manager} でインストール）",
   "settings.desktop.runtimeSummary": "使用中 {active}、アプリ同梱 {shipped}",
   "settings.desktop.runtimeNewer":
     "このアプリには {version} が同梱されています。バックエンドの再起動時に、使用中のランタイムと入れ替わります。",

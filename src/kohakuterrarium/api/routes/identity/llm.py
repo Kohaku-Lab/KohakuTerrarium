@@ -9,10 +9,13 @@ from pydantic import BaseModel, Field
 from kohakuterrarium.api.auth import verify_admin_token
 from kohakuterrarium.api.auth.host_paths import HostPaths, get_host_paths
 from kohakuterrarium.api.deps import all_session_dirs
+from kohakuterrarium.errors import ConfigError
 from kohakuterrarium.llm.discovery import ModelDiscoveryError
 from kohakuterrarium.llm.profiles.compact_model import get_compact_model
+from kohakuterrarium.llm.profiles.outage import save_outage
 from kohakuterrarium.llm.profiles.resolve import PresetAlreadyExists
 from kohakuterrarium.studio.identity.llm.backends import (
+    get_backend,
     list_backend_types,
     list_backends,
     remove_backend,
@@ -36,6 +39,14 @@ from kohakuterrarium.studio.identity.llm.profiles import (
 )
 
 router = APIRouter()
+
+
+class OutageRequest(BaseModel):
+    """``tries`` 0 has no end; ``first_wait`` is in seconds."""
+
+    enabled: bool | None = None
+    tries: int | None = None
+    first_wait: float | None = None
 
 
 class BackendRequest(BaseModel):
@@ -144,6 +155,22 @@ async def create_backend(req: BackendRequest):
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     return {"status": "saved", "name": req.name}
+
+
+@router.put("/backends/{name}/outage", dependencies=[Depends(verify_admin_token)])
+async def put_outage(name: str, req: OutageRequest):
+    """Change how a provider that does not answer is asked again.
+
+    Fields that are left out stay; without any the default holds again.
+    """
+    if get_backend(name) is None:
+        raise HTTPException(404, f"Provider not found: {name}")
+    fields = req.model_dump(exclude_none=True) or None
+    try:
+        policy = await asyncio.to_thread(save_outage, name, fields)
+    except ConfigError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"name": name, "outage": policy.to_dict()}
 
 
 @router.delete("/backends/{name}", dependencies=[Depends(verify_admin_token)])

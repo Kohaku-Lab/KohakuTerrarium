@@ -179,6 +179,20 @@ WORDS: dict[str, tuple[str, ...]] = {
         "KT가 실행 중이 아니었습니다.",
         "KT lief nicht.",
     ),
+    "`kt app` needs pywebview for its window. Install it with `{command}`, or use `kt web` in the browser.": (
+        "`kt app` 的視窗需要 pywebview。請用 `{command}` 安裝，或改用 `kt web` 在瀏覽器裡使用。",
+        "`kt app` 的窗口需要 pywebview。请用 `{command}` 安装，或改用 `kt web` 在浏览器里使用。",
+        "`kt app` のウィンドウには pywebview が必要です。`{command}` でインストールするか、`kt web` でブラウザーから使ってください。",
+        "`kt app` 창에는 pywebview가 필요합니다. `{command}`로 설치하거나 `kt web`으로 브라우저에서 사용하세요.",
+        "`kt app` braucht für sein Fenster pywebview. Installiere es mit `{command}` oder nutze `kt web` im Browser.",
+    ),
+    "This KT belongs to the desktop app: open KohakuTerrarium itself for a window, or use `kt web` in the browser.": (
+        "這個 KT 屬於桌面應用程式：要有視窗，請直接打開 KohakuTerrarium，或用 `kt web` 在瀏覽器裡使用。",
+        "这个 KT 属于桌面应用：要有窗口，请直接打开 KohakuTerrarium，或用 `kt web` 在浏览器里使用。",
+        "この KT はデスクトップアプリのものです。ウィンドウで使うには KohakuTerrarium を開くか、`kt web` でブラウザーから使ってください。",
+        "이 KT는 데스크톱 앱에 속합니다. 창으로 쓰려면 KohakuTerrarium을 직접 열거나 `kt web`으로 브라우저에서 사용하세요.",
+        "Dieses KT gehört zur Desktop-App: Öffne für ein Fenster KohakuTerrarium selbst oder nutze `kt web` im Browser.",
+    ),
     # Sign in
     "There is no provider '{name}'. There are: {names}": (
         "沒有「{name}」這個供應商。有的是：{names}",

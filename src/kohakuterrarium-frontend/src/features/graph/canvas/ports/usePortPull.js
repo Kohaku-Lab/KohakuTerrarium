@@ -7,7 +7,8 @@
  * (the free end, canvas coordinates), `to` (the end it snaps to), `bare` (the
  * free end is on the empty canvas), `targets` (node id → port it could go to),
  * `waits` (why the node under the free end, or the one that stays, cannot be
- * changed now), `finger` (a finger pulls). `act.waits(node)` tells that, "" when it can.
+ * changed now), `finger` (a finger pulls). `act.waits(node)` tells that, "" when it can;
+ * `act.line(event)` takes the line at a place and tells whether one is there.
  */
 
 import { onBeforeUnmount, shallowReactive } from "vue"
@@ -19,6 +20,9 @@ import { PORTS, portPoint } from "@/features/graph/model/ports"
 const START_PX = 5
 const SNAP_PX = 44
 const RIM_PX = 14
+// The dot of a port, as a finger hits it. The rest of its area is for lines too, which end there.
+const DOT_PX = 14
+const DOT = 8
 
 const idle = () => ({
   from: null,
@@ -50,6 +54,12 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
   function cancel() {
     release()
     Object.assign(state, idle())
+  }
+
+  /** End what the pressing pointer began; a port picked before stays picked. */
+  function drop() {
+    if (press?.pulling) cancel()
+    else release()
   }
 
   // A port lies half outside its node, so its reach counts as the node's.
@@ -111,9 +121,14 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
 
   function onUp(e) {
     if (e.type === "pointercancel") return cancel()
-    const { pulling, nodeId, port } = press
+    const { pulling, nodeId, port, beside } = press
     press = null
-    if (!pulling) return pick(nodeId, port)
+    if (!pulling) {
+      if (beside && !state.armed && act.line(e)) return
+      // The ports of a node lie close together for a finger: it means the one that fits.
+      const fits = e.pointerType === "touch" && state.armed && state.targets.get(nodeId)
+      return pick(nodeId, fits || port)
+    }
     const { from, bare, to } = state
     finish(to)
     if (bare) act.empty(from)
@@ -148,10 +163,11 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
   function onPress(e, onNode, onPort) {
     if (e.button !== 0 || !act.allowed()) return
     e.stopPropagation()
-    const { nodeId, port } = portUnder(e, { nodeId: onNode, port: onPort })
+    const { nodeId, port, away } = portUnder(e, { nodeId: onNode, port: onPort })
+    const beside = e.pointerType === "touch" && away > Math.max(DOT, DOT_PX / zoom())
     release()
     const letGo = holdPointer(e, { move: onMove, end: onUp })
-    press = { x: e.clientX, y: e.clientY, nodeId, port, pulling: false, letGo }
+    press = { x: e.clientX, y: e.clientY, nodeId, port, beside, pulling: false, letGo }
   }
 
   /** The pointer or the focus reaches a port (`null`: leaves it) while another is picked. */
@@ -176,5 +192,5 @@ export function usePortPull({ nodeOf, boxes, direction, edges, flowPoint, zoom, 
     window.removeEventListener("keydown", onKey, true)
   })
 
-  return { state, onPress, pick, aim, cancel }
+  return { state, onPress, pick, aim, cancel, drop }
 }

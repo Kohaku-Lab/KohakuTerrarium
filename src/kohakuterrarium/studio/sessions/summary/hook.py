@@ -129,7 +129,7 @@ class SummaryHook:
                         new_turns=request["turns"],
                     )
             except Exception as exc:  # noqa: BLE001 - summaries are best-effort
-                logger.warning("session summary refresh failed", error=str(exc))
+                self._tell_failed("session summary refresh failed", exc)
 
     def request_side(self, parent: str, event: dict) -> None:
         """Coalesce side results per parent/job independently of parent summaries."""
@@ -169,9 +169,14 @@ class SummaryHook:
                             llm_factory=lambda: self._llm_for(parent, settings),
                         )
                 except Exception as exc:  # noqa: BLE001
-                    logger.warning("side summary refresh failed", error=str(exc))
+                    self._tell_failed("side summary refresh failed", exc)
         finally:
             self._side_tasks.pop(key, None)
+
+    def _tell_failed(self, what: str, exc: Exception) -> None:
+        """Log a refresh that failed; a session that is closed or deleted needs none."""
+        if not self._store.closed:
+            logger.warning(what, error=str(exc))
 
     async def idle(self) -> None:
         while True:

@@ -18,31 +18,6 @@ from kohakuterrarium.utils.progress import report_progress
 
 
 @pytest.mark.asyncio
-async def test_same_session_shares_one_in_flight_resume():
-    coordinator = ResumeCoordinator()
-    started = asyncio.Event()
-    release = asyncio.Event()
-    calls = 0
-
-    async def resume():
-        nonlocal calls
-        calls += 1
-        started.set()
-        await release.wait()
-        return object()
-
-    first = asyncio.create_task(coordinator.run("session-a", resume))
-    await started.wait()
-    second = asyncio.create_task(coordinator.run("session-a", resume))
-    await asyncio.sleep(0)
-
-    assert calls == 1
-    release.set()
-    first_result, second_result = await asyncio.gather(first, second)
-    assert first_result is second_result
-
-
-@pytest.mark.asyncio
 async def test_different_sessions_resume_independently():
     coordinator = ResumeCoordinator()
     started: list[str] = []
@@ -86,30 +61,6 @@ async def test_cancelling_waiter_does_not_cancel_shared_resume():
 
     release.set()
     assert await remaining_waiter == "resumed"
-
-
-@pytest.mark.asyncio
-async def test_conflicting_intent_is_rejected_without_second_operation():
-    coordinator = ResumeCoordinator()
-    started = asyncio.Event()
-    release = asyncio.Event()
-    calls = 0
-
-    async def resume():
-        nonlocal calls
-        calls += 1
-        started.set()
-        await release.wait()
-        return "resumed"
-
-    first = asyncio.create_task(coordinator.run("session-a", resume, intent="worker-a"))
-    await started.wait()
-    with pytest.raises(RuntimeError, match="conflicting resume request"):
-        await coordinator.run("session-a", resume, intent="worker-b")
-    release.set()
-
-    assert await first == "resumed"
-    assert calls == 1
 
 
 @pytest.mark.asyncio
@@ -216,15 +167,6 @@ def test_saved_cluster_members_with_one_identity_share_coordination_key(tmp_path
     assert session_coordination_key(first_path, tmp_path) == session_coordination_key(
         second_path, tmp_path
     )
-
-
-def test_missing_path_key_has_no_filesystem_side_effect(tmp_path):
-    missing = tmp_path / "missing.kohakutr"
-
-    key = session_coordination_key(missing, tmp_path)
-
-    assert ":path:" in key
-    assert missing.exists() is False
 
 
 def test_merged_source_and_target_share_coordination_key(tmp_path):

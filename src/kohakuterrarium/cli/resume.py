@@ -48,6 +48,7 @@ read_session_meta = deferred(
 resolve_drive_kwargs = deferred(
     "kohakuterrarium.studio.identity.drive_settings.settings:resolve_drive_kwargs"
 )
+wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
 put_back = deferred("kohakuterrarium.studio.node.attach.input_ops:put_back")
 read_waiting_inputs = deferred(
     "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
@@ -203,6 +204,8 @@ async def _run(
     surface = io_mode or "lines"
     mark_startup("engine_create_begin", surface=surface)
     register_group_hooks()
+    if _reads_lines(io_mode):
+        wait_only_if_set()
     inputs = await asyncio.to_thread(_inputs_left, path)
     confirmation = None
     while True:

@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import TextIO
 
+from kohakuterrarium.builtins.command_words.trigger import trigger_name
 from kohakuterrarium.llm.message import content_display_text
 from kohakuterrarium.modules.output.base import BaseOutputModule
 from kohakuterrarium.session.file_note import FILE_NOTE, file_note_text
@@ -77,8 +78,11 @@ def _group_resume_events(events: list[dict]) -> list[dict]:
                 turns.append(current)
             channel = evt.get("channel", "")
             sender = evt.get("sender", "")
+            fired = trigger_name(
+                str(evt.get("trigger_id") or ""), str(evt.get("event_type") or "")
+            )
             current = {
-                "user": f"[trigger: {channel} from {sender}]",
+                "user": f"[trigger: {f'{channel} from {sender}' if channel else fired}]",
                 "text": "",
                 "tools": [],
             }

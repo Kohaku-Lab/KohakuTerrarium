@@ -88,15 +88,6 @@ def test_asset_token_admits_import_without_host_token(ui_package, reset_service)
         assert client.get("/api/ext/alpha/hello", headers=host).status_code == 200
 
 
-def test_raw_api_shares_host_state_and_tags_the_package(ui_package, reset_service):
-    ui_package("alpha")
-    with TestClient(create_app()) as client:
-        resp = client.get("/api/ext/alpha/hello")
-        assert resp.status_code == 200
-        assert resp.json() == {"package": "alpha", "creatures": 0}
-        assert client.get("/api/ext/alpha/absent").status_code == 404
-
-
 def test_raw_api_uses_the_per_user_engine_under_multi_user(ui_package, reset_service):
     ui_package("alpha")
     app = create_app()
@@ -143,9 +134,12 @@ def test_installing_another_package_keeps_existing_sub_apps(
 ):
     module = ui_package("alpha")
     with TestClient(create_app()) as client:
-        assert client.get("/api/ext/alpha/hello").status_code == 200
-        ui_package("beta")
-        assert client.get("/api/ext/beta/hello").status_code == 200
+        assert client.get("/api/ext/alpha/absent").status_code == 404
+        hello = client.get("/api/ext/alpha/hello").json()
+        assert hello == {"package": "alpha", "creatures": 0}
+        ui_package("beta", ui={"api": None})
+        none = client.get("/api/ext/beta/hello")
+        assert (none.status_code, none.json()["error"]) == (404, "extension_api")
         assert client.get("/api/ext/alpha/hello").status_code == 200
         assert sys._kt_ui_loads.count(module) == 1
 
@@ -166,10 +160,3 @@ def test_broken_api_reports_500_and_rebuilds_after_manifest_change(
         invalidate_ui_cache()
         assert client.get("/api/ext/alpha/hello").status_code == 200
     importlib.invalidate_caches()
-
-
-def test_package_without_api_has_no_raw_routes(ui_package, reset_service):
-    ui_package("alpha", ui={"api": None})
-    with TestClient(create_app()) as client:
-        resp = client.get("/api/ext/alpha/hello")
-        assert resp.status_code == 404 and resp.json()["error"] == "extension_api"

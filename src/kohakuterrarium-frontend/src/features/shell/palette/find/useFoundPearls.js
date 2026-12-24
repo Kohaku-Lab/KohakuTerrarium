@@ -3,7 +3,7 @@
 import { computed } from "vue"
 
 import { pearlIcon } from "@/features/canvas/cards/pearlText"
-import { openPearl } from "@/features/canvas/everywhere/openPearl"
+import { pearlTab } from "@/features/canvas/alone/pearlTab"
 import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { historyRow, knownBy, whenLabel } from "@/features/history/list/historyRows"
 import { useAsked } from "@/features/shell/palette/find/useAsked"
@@ -34,7 +34,7 @@ export function useFoundPearls(isOpen, text) {
       description: about.filter(Boolean).join(" · "),
       run: () => {
         setAppMode("terrarium")
-        return openPearl(pearl, session)
+        useTabsStore().openTab(pearlTab({ ...pearl, pearl: pearl.pearl_id }))
       },
     }
   }

@@ -8,6 +8,8 @@ from pathlib import Path
 LIST = Path(__file__).with_name("controls.json")
 # What a page says that ends a step; the page has them too (``pointing.js``).
 DONE = ("click", "filled", "gone", "next")
+# The part of the settings page of any setting; its place is that of the setting.
+SETTING = "setting:"
 
 
 @dataclass(frozen=True)
@@ -43,4 +45,4 @@ def control_of(name: str) -> Control | None:
     return found if found is not None and bool(colon) == bool(whose) else None
 
 
-__all__ = ["DONE", "Control", "control_of", "controls"]
+__all__ = ["DONE", "SETTING", "Control", "control_of", "controls"]

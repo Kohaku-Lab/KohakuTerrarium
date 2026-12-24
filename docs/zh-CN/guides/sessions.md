@@ -1,6 +1,6 @@
 ---
 title: 会话与恢复
-summary: .kohakutr 会话文件如何工作、如何恢复一只生物，以及如何重放对话历史。
+summary: 生物为什么停了、.kohakutr 会话文件如何工作、如何恢复一只生物，以及如何重放对话历史。
 tags:
   - guides
   - session
@@ -28,6 +28,22 @@ tags:
 | 把会话放在别的文件夹 | | | `KT_SESSION_DIR`，或这一次加 `--session <文件>` |
 | 这一次不保存 | | | `--no-session` |
 | 选择那一行摘要由谁撰写 | 设置 → **生物运行** → **会话摘要** | | |
+
+## 生物为什么停了
+
+它的聊天最后会说明是哪一种：
+
+| 你看到的 | 为什么停了 | 怎么办 |
+|---|---|---|
+| 它回答完了 | 这一轮结束了；没有工作时生物不会自己继续 | 再写给它，或给它一个一直做下去的 [goal](goal.md) |
+| 有按钮的问题 | 它[改东西前先询问](asking-before-changes.md)，或有事要问你 | 回答它 |
+| 说明何时再试 | 模型的服务没有回应 | [不必做什么，它会自己接着做](models-and-keys.md#模型没有回答时) |
+| 红色的错误 | 模型拒绝了：密钥不对、额度用完、没有这个模型 | 修好或换一个模型，再发一次消息 |
+| **已停止**和原因 | 到了[上限](cost.md#在上限停下来)，或它一直重复同一个调用而没有进展 | 写给它，说说换什么做法；或改掉上限 |
+| 输入框上方有**继续** | 它还在做的时候 KT 结束了 | 按**继续**，或写给它 |
+| 会话只在**历史**里 | 它被结束了，或 KT 关掉了 | **恢复** |
+
+问 Gems 或管理 KT 的外部代理，它们看到的是同样的原因。
 
 ## `.kohakutr` 文件
 
@@ -339,16 +355,13 @@ Resume 按保存会话执行 singleflight：两个浏览器同时请求时只执
 ## 中断与恢复工作流
 
 ```bash
-kt run @kt-biome/creatures/swe
-# work... then Ctrl+C twice while idle (or Ctrl+D / /exit)
-# later:
+kt-ui @kt-biome/creatures/swe
+# 工作中... 然后输入 /exit，或在没有东西运行时按两次 Ctrl+C
+# 之后：
 kt resume --last
 ```
 
-在 Rich CLI 模式下，Ctrl+C 中断当前轮次；空闲时按两次 Ctrl+C
-（或 Ctrl+D / `/exit`）会优雅退出、落盘会话存储并打印恢复提示。
-强制杀死（SIGKILL）会跳过最后的落盘，但得益于追加式写入，最近的
-状态大多已经在磁盘上了。
+在 [ktui](ktui.md) 里，按两次 Esc 会停止正在运行的这一轮，按一次 Ctrl+C 也会。离开时会保存会话，并打印恢复它的命令。被强制结束（SIGKILL）时会跳过最后一次保存，但事件是发生时就写入的，几乎都已经在磁盘上。
 
 ## 复制或归档会话
 
@@ -536,6 +549,7 @@ kt run @kt-biome/creatures/swe --no-session
 
 ## 疑难排解
 
+- **聊天里说文件损坏了。** 不必做什么：KT 把损坏的文件改名为 `<name>.damaged-<n>` 放在一旁，并用还能读取的全部内容做出新文件，在上面继续。
 - **恢复时说有历史图片无法使用。** 应用与终端在打开对话前检查本机 `file://` 参照与会话产物参照。放回文件后重试就能保留图片；所有报告的参照都能安全替换时，也可以确认换成文字注记。Lab worker 检查自己的文件系统。终端脚本可以选 `--missing-images=ignore|warn|error`；Python 调用端可以把同样的 `missing_images=` 传给 `Terrarium.resume`、`adopt_session` 或 `Studio.resume`。Python 默认是 `warn`：历史不变，下一次模型请求若需要那张图仍可能失败。`ignore` 略过检查；`error` 在接入会话前抛出 `MissingResumeImagesError`，例外带有 `report`，含数量与每一个参照。`inspect_resume_images(path)` 不启动代理也能返回这份报告。两者都在 `kohakuterrarium.session.resume.images`。
 - **恢复之后有图片不见了。** 在一只闲置、有持久化会话的生物上运行 `/repair-images`，再用 `/repair-images --apply <confirmation>`（或网页上的确认）确认预览。它只替换可识别、已完成的较早轮次里缺少的原图或会话产物。上下文或文件有变动时需要重新预览。修复会保存当前分支的上下文；记录的事件与其他分支保持完整。被中断、未完成或无法识别的轮次里的图片，请放回或重新附上，不要自动替换。
 - **压缩跑不完 / OOM。** 摘要由生物自己的重模型撰写。在设置 → **模型**选一个便宜的**压缩用的模型**。

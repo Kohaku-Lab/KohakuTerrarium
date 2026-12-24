@@ -20,6 +20,11 @@ class StoreAffinityMixin:
     def _mark_affinity_worker(self) -> None:
         self._affinity_worker_ident = threading.get_ident()
 
+    @property
+    def closed(self) -> bool:
+        """Whether the store takes no more work."""
+        return self._closed
+
     def _ensure_affinity(self) -> ThreadPoolExecutor:
         with self._affinity_lock:
             if self._closed:

@@ -433,6 +433,9 @@ def teams_changed(service: object) -> None:
     teams = getattr(service, "saved_teams", None)
     if teams is not None:
         teams.look()
+    names = getattr(service, "team_names", None)
+    if names is not None:
+        names.look()
 
 
 def awaited_graphs(service: object) -> set[str]:

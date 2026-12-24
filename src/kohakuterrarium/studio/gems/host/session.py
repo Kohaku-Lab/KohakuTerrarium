@@ -5,7 +5,8 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.builtins.plugins.gems.plugin import DESK_KEY, GemsPlugin
-from kohakuterrarium.errors import InvalidRequestError
+from kohakuterrarium.errors import InvalidRequestError, SessionLockedError
+from kohakuterrarium.session.errors import SessionNotReadyError
 from kohakuterrarium.session.files import lasting_path
 from kohakuterrarium.session.resume.target import current_file
 from kohakuterrarium.studio._runtime import as_engine
@@ -43,13 +44,22 @@ logger = get_logger(__name__)
 class GemSession:
     """Brings the creature of a Gem to life whenever it is needed."""
 
-    def __init__(self, service: Any, gem: Gem, desk: Desk, reach: Reach, home: Path):
+    def __init__(
+        self,
+        service: Any,
+        gem: Gem,
+        desk: Desk,
+        reach: Reach,
+        home: Path,
+        clock: Any,
+    ):
         self._service = service
         self._engine = as_engine(service)
         self._gem = gem
         self._desk = desk
         self._reach = reach
         self._home = home
+        self._clock = clock
         self._lock = asyncio.Lock()
         self._replaced = ""
 
@@ -145,6 +155,9 @@ class GemSession:
             await asyncio.to_thread(keep, path, self.keeper)
             try:
                 session = await resume_session(self._service, saved, restore_runs=False)
+            except (SessionLockedError, SessionNotReadyError):
+                # Its past is there, only somebody else has the file open for now.
+                raise
             except Exception as exc:  # noqa: BLE001 - a Gem goes on without its past
                 logger.exception("The session of a Gems cannot be loaded", gem=path)
                 self._replaced = f"its session could not be loaded ({exc})"
@@ -196,6 +209,7 @@ class GemSession:
 
     async def _equip(self, agent: Any) -> None:
         self._desk.agent = agent
+        agent.outage.clock = self._clock
         if agent._path_guard.mode == "warn":
             # No folder is outside for somebody who looks after all of them.
             agent._path_guard.mode = "off"

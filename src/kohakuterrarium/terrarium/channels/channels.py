@@ -449,6 +449,7 @@ async def connect_creatures(
     receiver: "CreatureRef",
     *,
     channel: str | None = None,
+    into: "CreatureRef | None" = None,
 ) -> ConnectionResult:
     """Body of :meth:`Terrarium.connect` — see the engine docstring.
 
@@ -468,7 +469,8 @@ async def connect_creatures(
     ):
         _guard_merge(engine, sid, rid)
         name = channel or _name_between(engine, sid, rid)
-        return _connect(engine, sid, rid, name)
+        joined = engine.get_creature(into).graph_id if into else ""
+        return _connect(engine, sid, rid, name, joined)
 
 
 def _name_between(engine: "Terrarium", sid: str, rid: str) -> str:
@@ -513,7 +515,9 @@ def _guard_merge(engine: "Terrarium", a_id: str, b_id: str) -> list[str]:
     return graph_ids
 
 
-def _connect(engine: "Terrarium", sid: str, rid: str, channel: str) -> ConnectionResult:
+def _connect(
+    engine: "Terrarium", sid: str, rid: str, channel: str, into: str
+) -> ConnectionResult:
     """Apply a connect to the engine in one loop step."""
     sender_creature = engine.get_creature(sid)
     receiver_creature = engine.get_creature(rid)
@@ -533,11 +537,8 @@ def _connect(engine: "Terrarium", sid: str, rid: str, channel: str) -> Connectio
             if c is not None:
                 c.graph_id = engine._topology.creature_to_graph.get(cid, c.graph_id)
         # Coordinate session-store side of the merge.
-        _session_coord.apply_merge(engine, delta, renames)
-        # Mirror the kind promotion done by ``ensure_same_graph`` so
-        # the rail's listing-by-kind doesn't flicker after a
-        # channel-based connect either.
-        _promote_session_kind_after_merge(keep_gid)
+        _session_coord.apply_merge(engine, delta, renames, into=into)
+        _tell_merge_listeners(engine, keep_gid)
         _emit_session_kind_changed(engine, keep_gid, drop_gids, delta)
 
     gid = sender_creature.graph_id  # refreshed by the loop above
@@ -590,7 +591,7 @@ def _connect(engine: "Terrarium", sid: str, rid: str, channel: str) -> Connectio
 
 
 async def ensure_same_graph(
-    engine: "Terrarium", a: "CreatureRef", b: "CreatureRef"
+    engine: "Terrarium", a: "CreatureRef", b: "CreatureRef", *, into: str = ""
 ) -> str:
     """Merge ``a``'s and ``b``'s graphs without creating a channel.
 
@@ -598,7 +599,8 @@ async def ensure_same_graph(
     creatures in the same graph to function but don't want the
     channel/trigger side effects ``connect_creatures`` brings.  Returns
     the surviving graph id (unchanged if both creatures were already
-    in the same graph).
+    in the same graph).  ``into`` is the graph that the other one joins, empty
+    where nobody says it.
     """
     sid = engine._resolve_creature_id(a)
     rid = engine._resolve_creature_id(b)
@@ -621,15 +623,11 @@ async def ensure_same_graph(
                 creature.graph_id = engine._topology.creature_to_graph.get(
                     cid, creature.graph_id
                 )
-        _session_coord.apply_merge(engine, delta, renames)
+        _session_coord.apply_merge(engine, delta, renames, into=into)
     checkpoint = getattr(engine, "checkpoint_graph", None)
     if checkpoint is not None:
         await checkpoint(keep_gid)
-    # Promote the surviving session's meta kind from "creature" to
-    # "terrarium" when the merge produced a multi-creature graph so
-    # the v2 rail (which splits the listing by kind) stops bouncing
-    # between agentAPI.list and terrariumAPI.list as snapshots roll in.
-    _promote_session_kind_after_merge(keep_gid)
+    _tell_merge_listeners(engine, keep_gid)
     _emit_session_kind_changed(engine, keep_gid, drop_gids, delta)
     # Drain the Drive row movement this merge stashed before returning.
     # ``apply_merge`` only stashes the capture; without draining here a caller
@@ -656,18 +654,12 @@ async def ensure_same_graph(
     return keep_gid
 
 
-# Callback list invoked after every cross-graph merge. Higher tiers
-# (notably ``studio.sessions.lifecycle``) register listeners here so
-# they can react to merges (e.g. promote the surviving session's kind
-# from "creature" to "terrarium" once it gains a second creature)
-# without making this module import any studio/ symbol.  We use a
-# registration hook rather than a lazy import to preserve the layer
-# rule that ``terrarium/`` may not depend on ``studio/``.
+# Called after every merge of two graphs; ``studio.sessions.registry`` listens.
 _merge_listeners: list = []
 
 
 def register_merge_listener(callback) -> None:
-    """Register a ``callback(session_id: str)`` to fire after each
+    """Register a ``callback(engine, session_id)`` to fire after each
     successful graph merge.  Idempotent on identity."""
     if callback not in _merge_listeners:
         _merge_listeners.append(callback)
@@ -706,13 +698,13 @@ def _emit_session_kind_changed(
     )
 
 
-def _promote_session_kind_after_merge(session_id: str) -> None:
+def _tell_merge_listeners(engine: "Terrarium", session_id: str) -> None:
     """Notify every registered listener that ``session_id`` has just
     absorbed another graph.  Listener exceptions are swallowed so a
     single misbehaving subscriber can't break the merge path."""
     for callback in list(_merge_listeners):
         try:
-            callback(session_id)
+            callback(engine, session_id)
         except Exception:
             logger.warning(
                 "merge listener raised",

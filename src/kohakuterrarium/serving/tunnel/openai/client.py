@@ -12,6 +12,13 @@ TUNNEL_ID = re.compile(r"tunnel_(?:[a-z0-9]{4}_)?[a-z0-9]{32}")
 # The key, its rights or the ID are wrong; waiting does not change that.
 REFUSALS = frozenset({401, 403, 404})
 
+# How long the program may take after its start until it is ready.
+ANSWER_SECONDS = 60
+SILENT = (
+    "tunnel-client did not answer. Start it once in a terminal to see why; "
+    "macOS may first ask whether it may run."
+)
+
 # Settings of another tunnel-client: other targets, keys, listeners and logs.
 _FOREIGN_PREFIXES = (
     "MCP_",
@@ -101,11 +108,13 @@ class ClientState:
     """What the running ``tunnel-client`` says about itself.
 
     ``said`` tells why it is not ready; ``status`` is the HTTP status of a refusal.
+    ``silent`` means that the program itself has not answered.
     """
 
     ready: bool
     said: str | None = None
     status: int | None = None
+    silent: bool = False
 
 
 async def probe_client(url_file: Path) -> ClientState:
@@ -113,9 +122,11 @@ async def probe_client(url_file: Path) -> ClientState:
     try:
         base = url_file.read_text(encoding="utf-8").strip().rstrip("/")
         if urlsplit(base).hostname != "127.0.0.1":
-            return ClientState(False, "tunnel-client named no local address of its own")
+            return ClientState(
+                False, "tunnel-client named no local address of its own", silent=True
+            )
     except (OSError, ValueError):
-        return ClientState(False, "tunnel-client is starting")
+        return ClientState(False, "tunnel-client is starting", silent=True)
     try:
         async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
             polling = await client.get(base + "/health/control-plane")
@@ -127,7 +138,9 @@ async def probe_client(url_file: Path) -> ClientState:
         state = polling.json()
         details = state.get("details") or {}
     except (httpx.HTTPError, ValueError, AttributeError):
-        return ClientState(False, "tunnel-client does not answer on its local address")
+        return ClientState(
+            False, "tunnel-client does not answer on its local address", silent=True
+        )
     if refused := details.get("http_status"):
         said = f"OpenAI answered tunnel-client with HTTP {refused}"
         if refused in REFUSALS:
@@ -143,9 +156,11 @@ async def probe_client(url_file: Path) -> ClientState:
 
 
 __all__ = [
+    "ANSWER_SECONDS",
     "ClientState",
     "PROXIES",
     "REFUSALS",
+    "SILENT",
     "TUNNEL_ID",
     "check_key_file",
     "probe_client",

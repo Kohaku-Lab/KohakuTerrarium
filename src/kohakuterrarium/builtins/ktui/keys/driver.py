@@ -70,6 +70,7 @@ class Keys:
             editing=shell.messages.editing is not None,
             working=entry.view.name if working else "",
             command=command.title if command else "",
+            outage=not on_channel and bool(entry.view.outage),
             chats=len(chrome.conversations()),
             waiting=shell.interactions.answerable,
             queued=entry.view.cancellable,

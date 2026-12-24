@@ -22,6 +22,7 @@ from typing import Any
 from kohakuterrarium import __version__
 from kohakuterrarium.cli._config_layers import load_layered_config
 from kohakuterrarium.cli.login_service import login_note
+from kohakuterrarium.cli.worker_address import address_meant
 from kohakuterrarium.laboratory import ClientConfig
 from kohakuterrarium.laboratory._internal.client import ClientConnector
 from kohakuterrarium.laboratory._internal.transport.ws import WebSocketTransport
@@ -283,6 +284,12 @@ async def _run_worker(args: argparse.Namespace) -> None:
         loop.add_signal_handler(signal.SIGTERM, _on_signal_posix)
         loop.add_signal_handler(signal.SIGINT, _on_signal_posix)
 
+    if meant := address_meant(args.host):
+        print(
+            f"Nothing listens at {args.host}. If this is the computer of the host, "
+            f"use --host {meant}",
+            file=sys.stderr,
+        )
     watchdog = LoopWatchdog()
     watchdog.start()
     try:

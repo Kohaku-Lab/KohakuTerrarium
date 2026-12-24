@@ -53,7 +53,7 @@ MARGIN = 1 / 22
 MAC_MARGIN = 100 / 1024
 MAC_TILE_RADIUS = 185 / 1024
 # Background tile of the macOS icon, for example "#b5dced"; None leaves the figure alone.
-MAC_TILE: str | None = None
+MAC_TILE: str | None = "#b5dced"
 # Every launcher mask shows the first circle of an adaptive icon; the figure ends below all masks.
 ADAPTIVE_SAFE = 66 / 108
 ADAPTIVE_BOTTOM = 94 / 108

@@ -152,6 +152,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     await ask("sessions.conversation_id", name=sid)
     assert await ask("creatures.go_on", creature_id=alice) is False
+    assert await ask("creatures.outage", creature_id=alice) is False
     await ask("sessions.note_team", name=sid, members=[])
     await ask("creatures.require_input", creature_id=alice)
     await ask("creatures.mcp_connections")
@@ -287,6 +288,16 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.refresh_summary", name=sid)
     await ask("sessions.add_owner", name=sid, owner="7")
     renamed = await ask("sessions.rename", session_id=sid, name="Greeting")
+    # In a team on several machines it is called like another part, until that is apart.
+    await ask("sessions.name_chosen", session_id=sid)
+    lent = {"name": "Harbour", "chosen": False, "source": "graph_far"}
+    await ask("sessions.lend_name", session_id=sid, **lent)
+    found = await ask("sessions.name_fact", session_id=sid)
+    assert (found["name"], found["chosen"]) == ("Harbour", False)
+    apart = {"session_id": sid, "apart_from": ["graph_far"]}
+    assert await ask("sessions.own_name", **apart) == "Greeting"
+    found = await ask("sessions.name_fact", session_id=sid)
+    assert (found["name"], found["chosen"]) == ("Greeting", True)
     assert renamed["name"] == "Greeting"
     alone = await ask("sessions.team", name=sid)
     assert (Path(alone["path"]).is_file(), alone["team"]) == (True, {})
@@ -315,14 +326,23 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.move", **move, pwd=str(root / "not there"))
     await ask("sessions.clear_move_error", name=sid)
     here = script.service
-    copies = {"session_ids": [sid], "version_id": "v_deleted"}
-    for operation, which in (
-        ("sessions.delete_pearl", {"name": sid}),
-        ("sessions.delete_pearl_copies", copies),
+    copies = {"session_ids": [sid]}
+    for change, delete, which, noted in (
+        ("sessions.change_pearl", "sessions.delete_pearl", {"name": sid}, {}),
+        (
+            "sessions.change_saved_pearl",
+            "sessions.delete_pearl_copies",
+            copies,
+            {"version_id": "v_deleted"},
+        ),
     ):
         made = await here.make_pearl(alice, kind="doc", title="Plan", content="# Plan")
         pearl = {"creature": "alice", "pearl_id": made["pearl_id"]}
-        await ask(operation, **which, **pearl)
+        first = made["pearls"][0]["versions"][0]["version_id"]
+        own = {"based_on": first, "content": "# Mine"}
+        changed = await ask(change, **which, **pearl, do="save", what=own)
+        assert len(changed["pearls"][0]["versions"]) == 2
+        await ask(delete, **which, **noted, **pearl)
         assert (await here.list_pearls(alice))["pearls"] == []
     chosen = {"creature_id": alice, "pwd": str(root / "elsewhere")}
     set_to = await ask("sessions.set_folder", **chosen, with_unused=True)

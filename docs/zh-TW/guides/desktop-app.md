@@ -13,7 +13,7 @@ tags:
 
 | | 已安裝的應用程式 | `kt app` |
 |---|---|---|
-| 取得方式 | 發佈頁面的 `.msi` / `.exe`（Windows）、`.dmg`（macOS）、`.AppImage` / `.deb` / `.rpm`（Linux） | `pip install kohakuterrarium` |
+| 取得方式 | 發佈頁面的 `.msi` / `.exe`（Windows）、`.dmg`（macOS）、`.AppImage` / `.deb` / `.rpm`（Linux），或用[套件管理工具](package-managers.md) | `pip install "kohakuterrarium[desktop]"` |
 | 視窗 | Tauri（系統 webview） | pywebview |
 | Python | 隨應用程式打包 | 你自己的直譯器 |
 | 更新 | 透過啟動器的更新流程安裝新版本，無需重新安裝（[應用程式更新](app-update.md)） | `pip install -U` |
@@ -38,6 +38,8 @@ tags:
 ## 更新
 
 有兩部分各自獨立更新。Python 執行環境（發佈樹）透過啟動器更新，無需重新安裝。桌面外殼本身（視窗、系統匣與原生功能）在**設定 → 桌面應用程式 → 應用程式更新**中更新：**檢查更新**會尋找隨最新穩定版發佈的較新外殼，**安裝並重新啟動**會下載它，用應用程式內建的金鑰驗證簽章，安裝後重新啟動。外殼更新很少；大多數版本只變更執行環境。
+
+`.deb` 與 `.rpm` 都由 [apt 或 dnf](package-managers.md) 整個更新；應用程式這時只顯示該執行的指令，不會自己安裝更新。
 
 ## 終端機指令
 

@@ -235,6 +235,8 @@ The engine launcher is `terrarium/engine/cli/ktui.py`; `kt attach` is `terrarium
 | Key | Does |
 | --- | --- |
 | **Everywhere** | |
+| `alt+t` | while the service of a model does not answer: ask it now |
+| `alt+x` | while the service of a model does not answer: stop trying |
 | `tab` | next area, control or field; from the input: into the newest block |
 | `↑↓` | pick; in the input: what was sent before |
 | `←→` | change a choice |

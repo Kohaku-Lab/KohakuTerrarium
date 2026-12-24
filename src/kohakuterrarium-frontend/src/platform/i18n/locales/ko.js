@@ -749,6 +749,8 @@ export default {
   "graph.toolbar.sample": "예시: {name}",
   "graph.toolbar.relayout": "다시 배치(옮긴 위치는 버림)",
   "graph.toolbar.fit": "화면에 맞추기",
+  "graph.note.fits": "이미 화면에 맞춰져 있습니다",
+  "graph.note.arranged": "이미 제자리에 있습니다",
   "graph.toolbar.hideMinimap": "미니맵 숨기기(도구 모음의 ‘표시’에서 다시 켤 수 있음)",
   "graph.toolbar.add": "추가",
   "graph.groupBy.auto": "그룹: 자동",
@@ -1052,6 +1054,7 @@ export default {
   "studio.frame.discard": "버리기",
   "studio.frame.back": "뒤로",
   "studio.frame.unsaved": "저장되지 않음",
+  "studio.frame.notSaved": "저장하지 못했습니다. 변경 내용은 그대로 있습니다: {reason}",
 
   "studio.common.loading": "로드 중…",
   "studio.common.error": "오류",
@@ -1298,7 +1301,6 @@ export default {
   "cluster.pill.tooltip": ({ n }) => `컴퓨터 ${n}대 연결됨 — 자세히 보려면 클릭`,
   "cluster.popover.title": "연결된 컴퓨터",
   "cluster.popover.close": "닫기",
-  "cluster.site.host": "호스트",
   "cluster.site.creatureCount": ({ n }) => `크리처 ${n}개`,
   "cluster.chat.crossSiteBadge": "컴퓨터 간",
   "cluster.spawn.label": "실행 위치",
@@ -1410,6 +1412,9 @@ export default {
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
   "software.status.unmanaged":
     "KT가 이 설치를 스스로 업데이트하지 않습니다. 설치했던 방법으로 업데이트하세요. 예: pip install -U kohakuterrarium",
+  "software.package.updates": "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",
+  "software.package.noSource": "{manager}에 아직 KT 저장소가 등록되어 있지 않습니다.",
+  "software.package.addSource": "등록 방법",
   "software.status.unknown": "아직 확인하지 않음",
   "software.status.checked": "{time}에 확인",
   "software.action.check": "업데이트 확인",
@@ -1573,6 +1578,7 @@ export default {
   "settings.desktop.backendState.restarting": "다시 시작 중",
   "settings.desktop.backendState.failed": "중지됨",
   "settings.desktop.runtimeTitle": "런타임",
+  "settings.desktop.runtimePackage": "{version}, {manager}(으)로 설치됨",
   "settings.desktop.runtimeSummary": "사용 중 {active}, 앱에 포함된 버전 {shipped}",
   "settings.desktop.runtimeNewer":
     "이 앱에는 {version}이(가) 포함되어 있으며, 백엔드가 다시 시작될 때 사용 중인 런타임을 대체합니다.",

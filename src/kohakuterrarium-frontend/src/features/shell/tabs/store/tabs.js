@@ -226,6 +226,14 @@ export const useTabsStore = defineStore("tabs", {
       return search
     },
 
+    /** Keep what an open tab learnt about what it shows, such as its `name`. */
+    describeTab(id, about) {
+      const tab = this.byId[id]
+      if (!tab || Object.keys(about).every((key) => tab[key] === about[key])) return
+      Object.assign(tab, about)
+      this._dirty()
+    },
+
     /** Remember which list of the Library is shown. */
     setLibraryView(id, view) {
       if (!this.byId[id]) return
@@ -748,6 +756,7 @@ export const useTabsStore = defineStore("tabs", {
       sessionName,
       pwd,
       name = null,
+      nameSuggested = false,
       attachMode = "chat",
       alsoOpenInspector = false,
       onNode = "_host",
@@ -789,7 +798,7 @@ export const useTabsStore = defineStore("tabs", {
       } else {
         if (!configPath) throw new Error("createSession: configPath required")
         if (!pwd) throw new Error("createSession: pwd required")
-        id = await instances.create(kind, configPath, pwd, name, { onNode })
+        id = await instances.create(kind, configPath, pwd, name, { onNode, nameSuggested })
       }
       let inst = null
       try {

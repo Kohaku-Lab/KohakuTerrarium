@@ -169,6 +169,23 @@ it("opens the place of a control that is not in view, and a click beside ends it
   expect(find("point-note")).toBeNull()
 })
 
+it("frames the part of the settings page that a setting has", async () => {
+  const place = "settings/appearance/text-size"
+  point([{ control: "setting:text-size", text: "Make it larger here", place }])
+  expect(opened).toEqual(["settings/appearance"])
+  put('<section data-place="look"></section>')
+  const part = put('<section data-place="text-size"><button id="plus">+</button></section>')
+  await nextTick()
+  await show()
+  await show()
+  expect(document.querySelector("[data-pointed]")).toBe(part.firstChild)
+  // The user tries the sizes; the guide stays until they are done.
+  await click("#plus")
+  expect(step.value.text).toBe("Make it larger here")
+  find("point-next").click()
+  expect(step.value).toBeNull()
+})
+
 it("brings its control back when the page pushes it away, not when the user scrolls", async () => {
   let brought = 0
   Element.prototype.scrollIntoView = () => (brought += 1)

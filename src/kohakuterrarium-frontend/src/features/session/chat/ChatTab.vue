@@ -40,6 +40,7 @@ import ChatColumn from "@/features/session/chat/ChatColumn.vue"
 import ColumnHead from "@/features/session/chat/ColumnHead.vue"
 import ConversationRail from "@/features/session/chat/ConversationRail.vue"
 import { useBottomFootprint } from "@/features/session/chat/useBottomFootprint"
+import { useFloatingWindowBack } from "@/features/session/chat/useFloatingWindowBack"
 import { useSecondColumn } from "@/features/session/chat/useSecondColumn"
 import { useWindowPlace } from "@/features/session/chat/useWindowPlace"
 import { textSize } from "@/platform/textSize/sizes"
@@ -70,6 +71,7 @@ const ctx = useSessionV2()
 const t = useV2T()
 const canvas = useSessionCanvas()
 const { isCompact } = useDensity()
+useFloatingWindowBack(ctx)
 const activeChannel = computed(() => {
   const tab = ctx.chat.activeTab || ""
   return tab.startsWith("ch:") ? tab.slice(3) : ""
