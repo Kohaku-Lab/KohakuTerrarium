@@ -42,6 +42,7 @@ import KButton from "@/design/ActionButton.vue"
 import { worksAtScreen } from "@/features/chat/tools/screenLink"
 import WorkWindowLine from "@/features/chat/tools/WorkWindowLine.vue"
 import SiteChip from "@/features/cluster/SiteChip.vue"
+import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
 import { focusedCreature } from "@/features/session/model/widgets/widgetData"
@@ -71,9 +72,11 @@ const known = (name) => (names.value.includes(name) ? name : names.value[0] || "
 const creature = ref(known(wanted()))
 const place = ref("")
 
+/** The machine the creature runs on, while it is away. */
+const away = computed(() => ctx.chat.machineAwayAt?.(tabKeyFor(creature.value, ctx.chat._rootSourceName)) || "")
 const path = computed(() => {
   const sid = ctx.sessionId.value
-  if (!sid || !creature.value || !access.isOpen("screen")) return ""
+  if (!sid || !creature.value || away.value || !access.isOpen("screen")) return ""
   const query = place.value ? `?place=${encodeURIComponent(place.value)}` : ""
   return `/ws/sessions/${encodeURIComponent(sid)}/creatures/${encodeURIComponent(creature.value)}/screen${query}`
 })
@@ -107,6 +110,7 @@ watch([screen, link], () => {
 const said = computed(() => {
   if (!access.isOpen("screen")) return t("side.screen.limited")
   if (!creature.value) return t("side.screen.noCreature")
+  if (away.value) return it("machine.away", { machine: away.value })
   if (link.value === "none") return t("side.screen.none")
   if (link.value === "closed") return t("side.screen.closed")
   if (starting.value || (screen.value?.running && !error.value)) return t("side.screen.starting")

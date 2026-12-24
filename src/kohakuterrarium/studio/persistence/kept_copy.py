@@ -1,4 +1,4 @@
-"""Read the messages of a creature whose machine is away from this computer's copy."""
+"""Read a creature whose machine is away from this computer's copy of its session."""
 
 import asyncio
 from collections.abc import Callable
@@ -10,8 +10,19 @@ from kohakuterrarium.core.conversation.continuation import (
     encode_branch_view,
     load_persisted_branch_view,
 )
+from kohakuterrarium.errors import (
+    ArtifactDeletedError,
+    NotFoundError,
+    WorkspaceFileError,
+)
 from kohakuterrarium.session.history.records import history_detail, history_page
+from kohakuterrarium.session.pearls.read import (
+    pearl_lists,
+    read_content,
+    read_version,
+)
 from kohakuterrarium.session.readonly.metadata import read_session_meta
+from kohakuterrarium.session.resume.memory import saved_memory
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.session.store.joined.names import MANIFEST_KEY
 from kohakuterrarium.terrarium.multi_node.record import record_of
@@ -23,6 +34,7 @@ class KeptCopy:
     """The records of one creature in the file its machine sent them to."""
 
     path: Path
+    node: str
     graph_id: str
     creature_id: str
     record_key: str
@@ -31,7 +43,7 @@ class KeptCopy:
         """One page of its history, as the creature itself would answer."""
 
         def read(store: SessionStore) -> dict[str, Any]:
-            view = load_persisted_branch_view(store, self.record_key)
+            view = self._view(store)
             return history_page(
                 store,
                 self.record_key,
@@ -63,6 +75,49 @@ class KeptCopy:
             raise KeyError(f"event {event_id} not found")
         return {"event": event, "creature_id": self.creature_id}
 
+    async def list_pearls(self, branch_view: dict | None = None) -> dict[str, Any]:
+        """Its pearls, on the branch it shows unless another one is given."""
+        return await self._read(
+            lambda store: pearl_lists(
+                store, self.record_key, branch_view or self._view(store)
+            )
+        )
+
+    async def read_pearl_version(
+        self, pearl_id: str, version_id: str
+    ) -> dict[str, Any]:
+        """One version of a pearl with its text."""
+        return await self._pearl(read_version, pearl_id, version_id)
+
+    async def read_pearl_content(
+        self, pearl_id: str, version_id: str
+    ) -> dict[str, Any]:
+        """The bytes and media type of one version of a pearl."""
+        return await self._pearl(read_content, pearl_id, version_id)
+
+    async def _pearl(
+        self, read: Callable[..., dict[str, Any]], pearl_id: str, version_id: str
+    ) -> dict[str, Any]:
+        try:
+            return await self._read(
+                lambda store: read(store, self.record_key, pearl_id, version_id)
+            )
+        except ArtifactDeletedError:
+            raise
+        except NotFoundError as exc:
+            raise WorkspaceFileError(
+                "away", f"This version is on {self.node}, which is not connected"
+            ) from exc
+
+    async def memory(self) -> dict[str, Any]:
+        """Its notes and those of its team."""
+        return await self._read(
+            lambda store: saved_memory(store, self.record_key, self._view(store))
+        )
+
+    def _view(self, store: SessionStore) -> dict[int, int] | None:
+        return load_persisted_branch_view(store, self.record_key)
+
     async def _read(self, read: Callable[[SessionStore], Any]) -> Any:
         def run() -> Any:
             store = SessionStore.open_readonly(self.path)
@@ -90,7 +145,16 @@ async def kept_copy(service: Any, session_id: str, name: str) -> KeptCopy | None
     key = _record_key(service, absent.node, absent.creature_id, meta)
     if key is None:
         return None
-    return KeptCopy(path, absent.graph_id, absent.creature_id, key)
+    return KeptCopy(path, absent.node, absent.graph_id, absent.creature_id, key)
+
+
+async def kept_copies(service: Any, session_id: str) -> list[KeptCopy]:
+    """The copy for each creature of a session, with its team, whose machine is away."""
+    record = record_of(service)
+    team = record.team_of(service, session_id)
+    away = [one for one in record.ids_away() if record.away[one][1] in team]
+    found = [await kept_copy(service, session_id, one) for one in sorted(away)]
+    return [copy for copy in found if copy is not None]
 
 
 def _meta(path: Path) -> dict[str, Any] | None:
@@ -112,4 +176,4 @@ def _record_key(
     return next((name for name in names if name in recorded), None)
 
 
-__all__ = ["KeptCopy", "kept_copy"]
+__all__ = ["KeptCopy", "kept_copies", "kept_copy"]

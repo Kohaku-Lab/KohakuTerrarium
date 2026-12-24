@@ -127,6 +127,13 @@ def _saved_rows(store: Any) -> list[Any]:
     return [value for _, value in read_prefix(store.state, ROW_PREFIX)]
 
 
+def saved_notes(store: Any) -> list[NoteChange]:
+    """The team notes that a session has, the oldest change first."""
+    records = [r for row in _saved_rows(store) if (r := TeamRecord.from_row(row))]
+    changes = [r.change for r in records if r.change.text is not None]
+    return sorted(changes, key=lambda change: change.at)
+
+
 def keep_from_events(store: Any, events: Iterable[Mapping[str, Any]]) -> None:
     """Save the team notes that recorded events tell of, for a copy built from them."""
     rows = [

@@ -1,11 +1,12 @@
 <template>
   <div class="h-full min-h-0 flex flex-col" data-test="v2-widget-drives">
     <div class="shrink-0 min-h-9 flex items-center gap-2 px-3 py-1.5"><DriveCountBadges class="flex-1 min-w-0" :counts="store.counts" /><span class="flex-1" /><NewDrive /></div>
+    <DrivesAway />
     <DriveFilters v-if="pinned && (store.order.length || filtered)" :store="store" :creatures="creatures" />
     <div class="flex-1 min-h-0 overflow-y-auto">
       <div v-if="store.error && !store.order.length" class="px-3 py-1 text-[11px] text-coral">{{ store.error }}</div>
       <div v-if="!store.loaded" class="px-3 py-6 text-center text-xs text-warm-400" role="status" data-test="drives-loading">{{ store.error ? "" : it("common.loading") }}</div>
-      <div v-else-if="!rows.length" class="px-3 py-6 text-center text-xs text-warm-400" data-test="drives-empty">{{ store.order.length ? dt("list.noMatch") : t("widget.drives.empty") }}</div>
+      <div v-else-if="!rows.length && (store.order.length || !away)" class="px-3 py-6 text-center text-xs text-warm-400" data-test="drives-empty">{{ store.order.length ? dt("list.noMatch") : t("widget.drives.empty") }}</div>
       <section v-for="group in groups" :key="group.key" :data-test="`drive-group-${group.key}`">
         <h4 v-if="showGroups" class="kt-v2-panel kt-v2-line sticky top-0 z-1 flex items-center gap-1.5 px-3 py-1 border-b text-[11px] font-medium text-warm-500">
           <span :class="group.key === UNASSIGNED ? 'i-carbon-unlink' : 'i-carbon-bot'" /><span class="flex-1 min-w-0 truncate">{{ group.name || dt("unassignedGroup") }}</span
@@ -23,6 +24,8 @@ import { computed } from "vue"
 import DriveCountBadges from "@/features/drives/DriveCountBadges.vue"
 import DriveSummaryRow from "@/features/drives/DriveSummaryRow.vue"
 import DriveFilters from "@/features/session/drives/DriveFilters.vue"
+import DrivesAway from "@/features/session/drives/DrivesAway.vue"
+import { machinesAway } from "@/features/session/model/widgets/machinesAway"
 import NewDrive from "@/features/session/drives/NewDrive.vue"
 import { UNASSIGNED, allDrives, groupDrives, hasDriveFilters } from "@/features/session/model/drives/driveGroups"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -43,6 +46,8 @@ const t = useV2T()
 const { t: it } = useI18n()
 const { t: dt } = useDriveText()
 const { store } = useSessionDrives(ctx)
+// An empty list may only mean that the machine with the drives is not here.
+const away = machinesAway(ctx.chat)
 
 const pinned = computed(() => props.mode === "side")
 const creatures = computed(() => ctx.instance.value?.creatures || [])

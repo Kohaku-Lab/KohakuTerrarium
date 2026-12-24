@@ -33,7 +33,8 @@ function setupPearlStore(scope) {
     // The version shown, or "" to follow the newest one.
     const activeVersion = ref(typeof saved.version === "string" ? saved.version : "")
     const open = ref(saved.open === true)
-    // What the user is writing, by entry key: `{basedOn, title, content}`, kept until saved or dropped.
+    // What the user is writing, by entry key: `{basedOn, title, content}`, kept until saved or
+    // dropped. With `waits` it is to be saved once the machine of its creature is back.
     const draftsPrefKey = `kt.v2.canvas.drafts.${scope || "default"}`
     const drafts = ref(readKept(draftsPrefKey, isDraft))
     const requests = new Map()
@@ -174,11 +175,12 @@ function setupPearlStore(scope) {
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
-    /** Delete a pearl, and what the user was writing in it. */
+    /** Delete a pearl, and what the user was writing in it; `node_waits` as `deletePearl` reads it. */
     async function remove(pearl) {
       const current = begin(pearl.creature)
+      let data
       try {
-        const data = await pearlsAPI.remove(pearl.scope, pearl.pearl_id)
+        data = await pearlsAPI.remove(pearl.scope, pearl.pearl_id)
         if (current()) setList(pearl.creature, pearl.scope, data)
       } catch (error) {
         // Deleted somewhere else meanwhile.
@@ -186,6 +188,7 @@ function setupPearlStore(scope) {
         await load(pearl.creature, pearl.scope)
       }
       setDraft(pearl.key, null)
+      return data
     }
 
     /** Change what the user writes for the entry `key`; `null` drops it. */
@@ -203,20 +206,25 @@ function setupPearlStore(scope) {
 
     /**
      * Save the draft of `pearl` as its newest version and show it. When a newer one
-     * exists than it started from, the list is read again and the draft stays.
+     * exists than it started from, the list is read again and the draft stays. So does
+     * one that was written on meanwhile, as a change of the version just saved.
      */
     async function saveDraft(pearl) {
       const { basedOn, title, content } = drafts.value[pearl.key]
       const current = begin(pearl.creature)
       const own = { based_on: basedOn, title, content }
+      let data
       try {
-        const data = await pearlsAPI.save(pearl.scope, pearl.pearl_id, own)
+        data = await pearlsAPI.save(pearl.scope, pearl.pearl_id, own)
         if (current()) setList(pearl.creature, pearl.scope, data)
       } catch (error) {
         if (error?.response?.status === 409) await load(pearl.creature, pearl.scope)
         throw error
       }
-      setDraft(pearl.key, null)
+      const now = drafts.value[pearl.key]
+      const saved = data.pearls.find((one) => one.pearl_id === pearl.pearl_id)
+      const goesOn = now && saved && (now.title !== title || now.content !== content)
+      setDraft(pearl.key, goesOn ? { basedOn: saved.versions.at(-1).version_id } : null)
       if (activeKey.value === pearl.key) select(pearl.key)
     }
 
