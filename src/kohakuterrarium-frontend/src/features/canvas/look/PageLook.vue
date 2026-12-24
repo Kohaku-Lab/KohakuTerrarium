@@ -51,7 +51,7 @@ onMounted(async () => {
   if (isGone) return done()
   release = done
   timer = setTimeout(done, LONGEST_TURN_MS)
-  srcdoc.value = buildSrcdoc({ html, hosts: [...(allowed || []), ...hosts.of(props.pearlId)], init, theme, resting: true })
+  srcdoc.value = buildSrcdoc({ html, hosts: allowed, openHosts: hosts.of(props.pearlId), init, theme, resting: true })
 })
 onBeforeUnmount(() => {
   isGone = true
