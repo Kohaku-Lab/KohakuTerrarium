@@ -29,6 +29,7 @@ from kohakuterrarium.llm.profiles.resolve import (
     save_profile,
     set_default_model,
 )
+from kohakuterrarium.modules.subagent.model_resolve import resolve_subagent_llm
 from kohakuterrarium.studio.identity.api_keys import get_existing_key, set_key
 from kohakuterrarium.studio.sessions.remote_terrarium import start_remote_terrarium
 from kohakuterrarium.terrarium import Terrarium
@@ -232,7 +233,11 @@ async def test_a_subagent_starts_with_the_login_of_its_own_model(
                 ("explore", "openai"),
                 ("summarize", "anthropic"),
             ):
-                llm = manager._resolve_subagent_llm(manager._configs[name])
+                llm = resolve_subagent_llm(
+                    manager.llm,
+                    manager.get_config(name),
+                    subagent_models=manager._subagent_models,
+                )
                 assert llm._client.api_key == KEYS[provider], name
         finally:
             api_keys.clear_api_key_resolver()

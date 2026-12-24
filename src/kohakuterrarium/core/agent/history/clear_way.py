@@ -327,7 +327,7 @@ class AgentClearWayMixin:
                 if executor is not None:
                     task = executor._tasks.get(job_id)
                 if task is None and manager is not None:
-                    task = manager._tasks.get(job_id)
+                    task = manager.get_task(job_id)
                 if task is not None and not task.done():
                     tasks.append(task)
             if not tasks:

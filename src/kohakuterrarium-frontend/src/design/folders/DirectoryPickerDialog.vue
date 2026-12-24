@@ -87,7 +87,7 @@
       <div class="flex justify-between gap-2">
         <KButton @click="close">{{ t("studio.common.cancel") }}</KButton>
         <KButton variant="primary" :disabled="loading || !(selectedPath || typed.trim()) || isBlocked(selectedPath)" @click="pickChosen">
-          {{ t("studio.picker.selectHighlighted") }}
+          {{ selectedName ? t("studio.picker.use", { name: selectedName }) : t("studio.picker.selectHighlighted") }}
         </KButton>
       </div>
     </template>
@@ -100,6 +100,7 @@ import { ElDialog } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
 import KButton from "@/design/PickerButton.vue"
+import { baseName, folderIn } from "@/design/folders/paths"
 import { useHostsStore } from "@/platform/hosts/hosts"
 import { filesAPI } from "@/platform/api/api"
 import { pickFolderNative } from "@/platform/desktop/hostBridge"
@@ -111,6 +112,8 @@ const props = defineProps({
   initialPath: { type: String, default: "" },
   /** The machine whose folders are listed; this server without one. */
   onNode: { type: String, default: "" },
+  /** What the folder is for; "Choose a folder" without one. */
+  title: { type: String, default: "" },
 })
 
 const emit = defineEmits(["update:modelValue", "pick"])
@@ -118,7 +121,7 @@ const emit = defineEmits(["update:modelValue", "pick"])
 const { t } = useI18n()
 const hosts = useHostsStore()
 const remote = computed(() => Boolean(props.onNode && props.onNode !== "_host"))
-const title = computed(() => [t("studio.picker.title"), ...(remote.value ? [props.onNode] : [])].join(" · "))
+const title = computed(() => [props.title || t("studio.picker.title"), ...(remote.value ? [props.onNode] : [])].join(" · "))
 
 const localOpen = ref(false)
 const loading = ref(false)
@@ -154,6 +157,9 @@ const pathParts = computed(() => {
   return { head: path.slice(0, cut + 1), tail: path.slice(cut + 1) }
 })
 
+// A path that is being typed names no folder yet.
+const selectedName = computed(() => (typed.value.trim() ? "" : baseName(selectedPath.value)))
+
 // The latest listing request and the path it asked for.
 let request = null
 let requestedPath = null
@@ -174,7 +180,7 @@ watch(
 async function openNative() {
   if (remote.value || hosts.activeHost) return false
   const picked = await pickFolderNative({
-    title: t("studio.picker.title"),
+    title: title.value,
     defaultPath: (props.initialPath || "").trim(),
   })
   if (picked === undefined) return false
@@ -332,8 +338,7 @@ async function makeFolder() {
   const name = folderName.value.trim()
   if (!name || making.value) return
   const { path } = current.value
-  const separator = path.includes("\\") ? "\\" : "/"
-  const made = `${path.replace(/[\\/]$/, "")}${separator}${name}`
+  const made = folderIn(path, name)
   making.value = true
   error.value = ""
   try {

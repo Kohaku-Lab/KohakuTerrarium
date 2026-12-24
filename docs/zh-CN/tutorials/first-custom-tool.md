@@ -58,6 +58,8 @@ from kohakuterrarium.modules.tool.base import (
 class WordCountTool(BaseTool):
     """Count the words in a string."""
 
+    changes_nothing = True
+
     @property
     def tool_name(self) -> str:
         return "wordcount"
@@ -98,6 +100,7 @@ class WordCountTool(BaseTool):
 - 继承 `BaseTool`，写好 `tool_name`、`description` 和 `_execute`。外面调用的是 `BaseTool` 的 `execute`：它已经包好 try/except，出错时会返回 `ToolResult(error=...)`。
 - `parameters` 是符合 JSON Schema 的 dict，模型靠它知道要填哪些参数。
 - `_execute` 是 async，返回 `ToolResult`。`output` 是一段文字；要带图片之类的内容时，给一串 `ContentPart`。
+- `changes_nothing = True` 表示工具只读取或计算。没写的话，KT 每次执行前都会[先问你](../guides/asking-before-changes.md)。
 - 工具要用到工作文件夹、会话或记忆时，在类上写 `needs_context = True`，`_execute` 就会收到 `context`。它有哪些内容，看[工具](../concepts/modules/tool.md)。
 
 ## 第 3 步：把它接入生物配置

@@ -50,7 +50,8 @@ def resolve_session(
 ) -> Path | None:
     """The session file that ``query`` means; the user picks when it means several.
 
-    It is a path, a file name, a title, or a part of either; None lists the recent ones.
+    It is a path, a file name, a title, a part of either, or words the user said in it;
+    None lists the recent ones.
     With ``elsewhere`` also the sessions that a worker has, by the copies kept here.
     """
     if query and (Path(query).is_file() or is_session_file_name(query)):
@@ -92,7 +93,7 @@ def resolve_session(
 
 
 def none_fits(query: str) -> bool:
-    """Whether no saved session is called like ``query``, in its name or its title."""
+    """Whether no saved session is called like ``query`` or has its words."""
     root = session_dir()
     return not (root.exists() and _meant(query, saved_files(root)))
 
@@ -123,7 +124,8 @@ def shown_title(file: Path) -> str:
 
 
 def _meant(query: str, sessions: list[Path]) -> list[Path]:
-    """The sessions called ``query``, else those with it in their name or title.
+    """The sessions called ``query``, else those with it in their name or title, else those
+    in which the user said each of its words.
 
     One without a title is found by what the lists show in its place.
     """
@@ -145,7 +147,15 @@ def _meant(query: str, sessions: list[Path]) -> list[Path]:
         for file, entry in found.items()
     }
     called = [file for file in sessions if shown[file] == wanted]
-    return called or [file for file in sessions if wanted in shown[file]]
+    if called := called or [file for file in sessions if wanted in shown[file]]:
+        return called
+    words = wanted.split()
+    said = {
+        file: f"{entry.preview} {entry.last_user} {entry.said}".casefold()
+        for file, entry in found.items()
+        if entry
+    }
+    return [f for f in said if words and all(word in said[f] for word in words)]
 
 
 def _asked(rows: "list[Row]", question: str) -> str | None:

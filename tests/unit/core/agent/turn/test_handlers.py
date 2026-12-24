@@ -11,11 +11,11 @@ import pytest
 from kohakuterrarium.core.agent import Agent
 from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.modules.subagent.config import SubAgentConfig
-from kohakuterrarium.modules.subagent.result import SubAgentJob, SubAgentResult
 from kohakuterrarium.modules.tool.base import BaseTool, ExecutionMode, ToolResult
 from kohakuterrarium.parsing import SubAgentCallEvent, ToolCallEvent
 from kohakuterrarium.session.store import SessionStore
 from kohakuterrarium.testing.llm import ScriptedLLM
+from tests.helpers.waiting import wait_until
 
 
 class _Work:
@@ -57,9 +57,7 @@ class _WorkTool(BaseTool):
 
 
 @pytest.mark.parametrize("kind", ["tool", "subagent"])
-async def test_a_call_is_on_disk_before_its_work_begins(
-    tmp_path: Path, monkeypatch, kind: str
-):
+async def test_a_call_is_on_disk_before_its_work_begins(tmp_path: Path, kind: str):
     store = SessionStore(
         tmp_path / "s.kohakutr", flush_every_n_events=0, flush_every_n_seconds=0
     )
@@ -80,11 +78,12 @@ async def test_a_call_is_on_disk_before_its_work_begins(
         manager = agent.subagent_manager
         manager.register(SubAgentConfig(name="work", description="Work", tools=[]))
 
-        async def run_job(job, task):
-            await work.begin()
-            return SubAgentResult(success=True, output="done")
+        class Works(ScriptedLLM):
+            async def chat(self, messages, **kwargs):
+                await work.begin()
+                yield "done"
 
-        monkeypatch.setattr(SubAgentJob, "run", run_job)
+        manager.llm = Works()
         dispatch = agent._dispatch_subagent_event
         event = SubAgentCallEvent(name="work", args=call, raw="")
 
@@ -101,8 +100,7 @@ async def test_a_call_is_on_disk_before_its_work_begins(
         writes_go_on.set()
         await dispatched
         await asyncio.wait_for(work.begun.wait(), 5)
-        await asyncio.gather(*agent.executor._tasks.values())
-        await asyncio.gather(*agent.subagent_manager._tasks.values())
+        await wait_until(lambda: work.seen)
         assert work.recorded(f"{kind}_call") == ["work"]
     finally:
         writes_go_on.set()

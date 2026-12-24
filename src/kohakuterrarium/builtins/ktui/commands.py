@@ -27,6 +27,29 @@ from kohakuterrarium.builtins.ktui.words import say
 from kohakuterrarium.modules.user_command.base import parse_slash_command
 from kohakuterrarium.terrarium.engine.cli.commands import _engine_command_context
 
+# the ones most used, which a bare ``/`` lists first
+FIRST = (
+    "new", "resume", "model", "attach", "config", "copy", "compact", "rename", "export",
+    "help", "keys", "exit",
+)  # fmt: skip
+# other words a command is looked for by
+ALSO = {
+    "agents": "tasks jobs bg",
+    "attach": "file image picture upload",
+    "compact": "summarize",
+    "config": "settings preferences options",
+    "exit": "quit q bye",
+    "keys": "shortcuts hotkeys",
+    "logs": "errors debug",
+    "new": "start create",
+    "older": "history",
+    "renderer": "mode inline fullscreen",
+    "resume": "sessions history continue open load",
+    "setup": "connect provider key",
+    "stop": "kill",
+    "theme": "colors colours dark light",
+}
+
 LOCAL_COMMANDS = [
     {
         "name": "agents",
@@ -98,24 +121,37 @@ def registry_of(entry: Any) -> dict:
     return dict(registry or getattr(entry.agent.input, "_user_commands", {}) or {})
 
 
-def command_list(entry: Any, remote: bool = False) -> list[dict[str, str]]:
-    """ktui's commands, then the creature's. ``/stop`` and ``/logout`` are ktui's only for a
-    session in a server (``remote``)."""
+def command_list(
+    entry: Any, remote: bool = False, alone: bool = False
+) -> list[dict[str, str]]:
+    """The most used commands, then the rest of ktui's, then the creature's; ``also`` has the
+    other names of each. ``/stop`` and ``/logout`` are ktui's only for a session in a server
+    (``remote``), one of the creature's that is also called like one of ktui's is not listed
+    again, and ``/focus`` is for more than one creature (not ``alone``)."""
+    left_out = {"focus"} if alone else set()
+    if not remote:
+        left_out |= {"stop", "logout"}
     listed = [
         {key: text if key == "name" else say(text) for key, text in c.items()}
         for c in LOCAL_COMMANDS
-        if remote or c["name"] not in ("stop", "logout")
+        if c["name"] not in left_out
     ]
     known = {c["name"] for c in listed}
-    for name, cmd in sorted(registry_of(entry).items()):
-        if name not in known:
+    registry = registry_of(entry)
+    for name, cmd in sorted(registry.items()):
+        if known.isdisjoint((name, *(getattr(cmd, "aliases", None) or ()))):
             listed.append(
                 {
                     "name": name,
                     "desc": one_line(say(getattr(cmd, "description", "")), 60),
                 }
             )
-    return listed
+    for command in listed:
+        name = command["name"]
+        aliases = getattr(registry.get(name), "aliases", None) or ()
+        command["also"] = " ".join((ALSO.get(name, ""), *aliases)).strip()
+    place = {name: at for at, name in enumerate(FIRST)}
+    return sorted(listed, key=lambda c: place.get(c["name"], len(place)))
 
 
 def skill_list(entry: Any) -> list[dict[str, str]]:

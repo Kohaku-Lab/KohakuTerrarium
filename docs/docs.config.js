@@ -61,6 +61,7 @@ const sidebarStructure = {
     "guides/chat-widgets.md",
     "guides/ui-extensions.md",
     "guides/packages.md",
+    "guides/from-2-to-3.md",
     "guides/serving.md",
     "guides/use-from-outside.md",
     "guides/laboratory.md",
@@ -80,6 +81,7 @@ const sidebarStructure = {
     "guides/frontend-layout.md",
     "guides/split-tabs.md",
     "guides/multi-chat.md",
+    "guides/giving-files.md",
   ],
   conceptsRoot: ["concepts/README.md"],
   conceptsFoundations: [

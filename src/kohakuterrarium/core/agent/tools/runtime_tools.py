@@ -9,9 +9,10 @@ from kohakuterrarium.core.jobs.job import FINAL_STATE_LABELS, failed_final_state
 from kohakuterrarium.core.jobs.label import make_job_label
 from kohakuterrarium.core.token_ledger import ledger_for
 from kohakuterrarium.core.tools.output import render_content_text
-from kohakuterrarium.llm.cost import add_cost, cost_fields
+from kohakuterrarium.llm.cost import add_cost
 from kohakuterrarium.llm.message import content_parts_to_dicts
 from kohakuterrarium.llm.usage import take_lost_usage
+from kohakuterrarium.modules.subagent.result import run_facts
 from kohakuterrarium.parsing import (
     CommandResultEvent,
     SubAgentCallEvent,
@@ -217,7 +218,7 @@ class AgentRuntimeToolsMixin:
         manager = getattr(self, "subagent_manager", None)
         tracked = (
             (executor is not None and job_id in getattr(executor, "_tasks", {}))
-            or (manager is not None and job_id in getattr(manager, "_tasks", {}))
+            or (manager is not None and manager.get_task(job_id) is not None)
             or (task is not None and not task.done())
             or job_id in getattr(self, "_active_handles", {})
         )
@@ -231,6 +232,7 @@ class AgentRuntimeToolsMixin:
         job_id = getattr(event, "job_id", "")
         cleared = job_id in getattr(self, "_cleared_job_ids", set())
         if not self._running and not cleared:
+            self._clear_direct_job_tracking(job_id)
             return
         self._end_call(job_id, event)
         is_subagent = job_id.startswith("agent_")
@@ -255,8 +257,7 @@ class AgentRuntimeToolsMixin:
             if is_subagent
             else ("tool_done", "tool_error")
         )
-        sa_meta = event.context.get("subagent_metadata", {}) if event.context else {}
-        tools_used = sa_meta.get("tools_used", [])
+        facts = run_facts() | (context.get("subagent_metadata") or {})
 
         if error:
             interrupted = (
@@ -271,9 +272,6 @@ class AgentRuntimeToolsMixin:
                 f"[{label}] {FINAL_STATE_LABELS[final_state]}{error}",
                 metadata={
                     "job_id": job_id,
-                    "subagent": sa_meta.get("subagent", ""),
-                    "llm_name": sa_meta.get("llm_name", ""),
-                    "model": sa_meta.get("model", ""),
                     "error": error,
                     "exit_code": exit_code,
                     "interrupted": interrupted,
@@ -281,35 +279,18 @@ class AgentRuntimeToolsMixin:
                     "final_state": final_state,
                     "result": content if is_subagent else structured_result,
                     **_kept_change(context.get("result_metadata")),
-                    "tools_used": tools_used,
-                    "turns": sa_meta.get("turns", 0),
-                    "duration": sa_meta.get("duration", 0),
-                    "total_tokens": sa_meta.get("total_tokens", 0),
-                    "prompt_tokens": sa_meta.get("prompt_tokens", 0),
-                    "completion_tokens": sa_meta.get("completion_tokens", 0),
-                    "cached_tokens": sa_meta.get("cached_tokens", 0),
-                    **cost_fields(sa_meta),
+                    **facts,
                 },
             )
         elif is_subagent:
-            tools_summary = ", ".join(tools_used[:10]) if tools_used else "none"
+            tools_summary = ", ".join(facts["tools_used"][:10]) or "none"
             self.output_router.notify_activity(
                 activity_done,
                 f"[{label}] tools: {tools_summary}",
                 metadata={
                     "job_id": job_id,
-                    "subagent": sa_meta.get("subagent", ""),
-                    "llm_name": sa_meta.get("llm_name", ""),
-                    "model": sa_meta.get("model", ""),
-                    "tools_used": tools_used,
                     "result": content,
-                    "turns": sa_meta.get("turns", 0),
-                    "duration": sa_meta.get("duration", 0),
-                    "total_tokens": sa_meta.get("total_tokens", 0),
-                    "prompt_tokens": sa_meta.get("prompt_tokens", 0),
-                    "completion_tokens": sa_meta.get("completion_tokens", 0),
-                    "cached_tokens": sa_meta.get("cached_tokens", 0),
-                    **cost_fields(sa_meta),
+                    **facts,
                 },
             )
         else:
@@ -362,10 +343,8 @@ class AgentRuntimeToolsMixin:
             # its turn is being discarded, so drop instead of enqueue.
             self._clear_direct_job_tracking(job_id)
             return
-        if hasattr(self, "_job_spawn_turn"):
-            self._job_spawn_turn.pop(job_id, None)
-        if self._should_notify_controller_on_background_complete(job_id):
+        reports = self._should_notify_controller_on_background_complete(job_id)
+        self._clear_direct_job_tracking(job_id)
+        if reports:
             stamp_pending_id(event)
             self._event_inbox.put(EventEnvelope(event))
-        else:
-            self._bg_controller_notify.pop(job_id, None)

@@ -777,6 +777,12 @@ function resultWithError(output, data) {
   return Array.isArray(output) ? [{ type: "text", text: line }, ...output] : `${line}\n${output}`
 }
 
+/** The open call in `sa` that `data` is about; older records name only its tool. */
+function _openCallOf(sa, name, data, isOpen) {
+  const call = data.call || ""
+  return sa.children.find((c) => isOpen(c) && c.name === name && (c.call || "") === call)
+}
+
 /** What a sub-agent's call changed in a file, with the sub-agent's name. */
 function _madeBy(data) {
   return data.change ? { change: { ...data.change, by: data.subagent || "" } } : {}
@@ -1508,8 +1514,19 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
 
   const _ended = new WeakSet()
 
-  function addSubagentTool(name, args, saName, saJobId) {
-    const sa = findSubagent(saName, saJobId)
+  /** A call inside a sub-agent started or ended. */
+  function subagentToolStep(step, name, evt) {
+    const detail = evt.detail || ""
+    if (step === "tool_start") {
+      keyOwningRow(addSubagentTool(name, { info: detail }, evt), evt)
+    } else if (step === "tool_done" || step === "tool_error") {
+      const opts = step === "tool_error" ? { ..._madeBy(evt), error: true } : _madeBy(evt)
+      keyOwningRow(updateSubagentTool(name, detail, opts, evt), evt)
+    }
+  }
+
+  function addSubagentTool(name, args, evt) {
+    const sa = findSubagent(evt.subagent || "", evt.job_id || "")
     if (sa) {
       const tool = {
         type: "tool",
@@ -1520,6 +1537,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         status: "done",
         result: "",
         tools_used: [],
+        call: evt.call || "",
       }
       if (!sa.children) sa.children = []
       sa.children.push(tool)
@@ -1529,11 +1547,10 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
     return addTool(name, "tool", args)
   }
 
-  function updateSubagentTool(name, result, opts, saName, saJobId) {
-    const sa = findSubagent(saName, saJobId)
+  function updateSubagentTool(name, result, opts, evt) {
+    const sa = findSubagent(evt.subagent || "", evt.job_id || "")
     if (sa?.children?.length) {
-      // Calls of one name end in the order they started.
-      const tc = sa.children.find((p) => p.name === name && !_ended.has(p))
+      const tc = _openCallOf(sa, name, evt, (p) => !_ended.has(p))
       if (tc) {
         _ended.add(tc)
         const payload = toolResultPayload(result || "", opts || {})
@@ -1544,7 +1561,8 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         return tc
       }
     }
-    return updateTool(name, result, opts)
+    // One of the creature's own calls may have the same tool.
+    return sa ? null : updateTool(name, result, opts)
   }
 
   function findToolByJobId(jobId) {
@@ -1990,29 +2008,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
           evt,
         )
       } else if (at?.startsWith("subagent_tool_")) {
-        const subAct = at.replace("subagent_", "")
-        const toolName = evt.tool || evt.name || ""
-        const saName = evt.subagent || ""
-        const saJobId = evt.job_id || ""
-        if (subAct === "tool_start") {
-          keyOwningRow(addSubagentTool(toolName, { info: evt.detail || "" }, saName, saJobId), evt)
-        } else if (subAct === "tool_done") {
-          keyOwningRow(
-            updateSubagentTool(toolName, evt.detail || "", _madeBy(evt), saName, saJobId),
-            evt,
-          )
-        } else if (subAct === "tool_error") {
-          keyOwningRow(
-            updateSubagentTool(
-              toolName,
-              evt.detail || "",
-              { ..._madeBy(evt), error: true },
-              saName,
-              saJobId,
-            ),
-            evt,
-          )
-        }
+        subagentToolStep(at.replace("subagent_", ""), evt.tool || evt.name || "", evt)
       }
 
       // ── SessionStore format (persistent): direct type names ──
@@ -2132,28 +2128,7 @@ function _replayPreparedEvents(messages, prepared, tab = "") {
         tool.cached_tokens = evt.cached_tokens
       }
     } else if (t === "subagent_tool") {
-      const toolName = evt.tool_name || ""
-      const saName = evt.subagent || ""
-      const saJobId = evt.job_id || ""
-      if (evt.activity === "tool_start") {
-        keyOwningRow(addSubagentTool(toolName, { info: evt.detail || "" }, saName, saJobId), evt)
-      } else if (evt.activity === "tool_done") {
-        keyOwningRow(
-          updateSubagentTool(toolName, evt.detail || "", _madeBy(evt), saName, saJobId),
-          evt,
-        )
-      } else if (evt.activity === "tool_error") {
-        keyOwningRow(
-          updateSubagentTool(
-            toolName,
-            evt.detail || "",
-            { ..._madeBy(evt), error: true },
-            saName,
-            saJobId,
-          ),
-          evt,
-        )
-      }
+      subagentToolStep(evt.activity, evt.tool_name || "", evt)
     } else if (t === "channel_message") {
       const channelMessage = channelRow(evt, normalizeMessageContent(evt.content), stableId("ch_"))
       addHistoryKey(channelMessage, evt)
@@ -2600,7 +2575,7 @@ const _chatStoreOptions = {
      * creature — before this map existed, every display surface read
      * the global object, so switching to another creature's tab kept
      * showing the primary's model.
-     * @type {Object<string, {model: string, llmName: string, configName: string, configRef: string, maxContext: number, contextWindow: number | null, compactThreshold: number}>}
+     * @type {Object<string, {model: string, llmName: string, configName: string, configRef: string, maxContext: number, contextWindow: number | null, compactThreshold: number, given: object | null}>}
      */
     modelByTab: {},
     /** Per-creature backend capability flags, keyed by tab/source
@@ -4613,6 +4588,7 @@ const _chatStoreOptions = {
         if (data.context_window !== undefined) info.contextWindow = data.context_window
         if (data.compact_threshold != null) info.compactThreshold = data.compact_threshold
         if (data.max_context != null) info.contextLimit = data.context_limit || data.max_context
+        if (data.given) info.given = data.given
         const tab = source || data.agent_name || ""
         if (tab && data.branch_view) this._adoptAuthoritativeBranchView(tab, data.branch_view)
         if (tab && data.token_usage)
@@ -5046,11 +5022,11 @@ const _chatStoreOptions = {
               args: { info: data.detail || "" },
               status: "running",
               result: "",
+              call: data.call || "",
             })
             if (!sa.tools_used.includes(toolName)) sa.tools_used.push(toolName)
           } else if (["tool_done", "tool_error"].includes(subAct) && toolName) {
-            // Calls of one name end in the order they started.
-            const child = sa.children.find((c) => c.name === toolName && c.status === "running")
+            const child = _openCallOf(sa, toolName, data, (c) => c.status === "running")
             if (child) {
               child.status = subAct === "tool_done" ? "done" : "error"
               child.result = data.detail || ""

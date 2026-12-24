@@ -17,6 +17,7 @@ from kohakuterrarium.core.compact.window import (
     request_tokens,
 )
 from kohakuterrarium.core.memory.compaction import notes_reserve
+from kohakuterrarium.llm.room import room_of
 from kohakuterrarium.utils.async_utils import let_loop_run
 from kohakuterrarium.utils.logging import get_logger
 
@@ -109,6 +110,8 @@ class CompactManager:
         limit, host = self.config.max_tokens, self._controller
         if not self.config.enabled or host is None or self._resting():
             return
+        if (room := room_of(getattr(host, "llm", None))).small:
+            limit = min(limit, room.request)
         size = request_tokens(host)
         # Summarizing cannot help a context whose fixed part alone is too large.
         if size <= limit or mandatory_tokens(host) > limit:
@@ -143,13 +146,15 @@ class CompactManager:
         # The summary itself was refused: its task cannot wait for its own end.
         if host is None or running is asyncio.current_task():
             return None
-        told = getattr(getattr(host, "llm", None), "told_window", 0)
+        told, renewed = getattr(getattr(host, "llm", None), "told_window", 0), False
         if 0 < told < self.config.max_tokens:
             self.config.max_tokens = told
+            follow = getattr(self._agent, "renew_for_room", None)
+            renewed = callable(follow) and follow()
         # A compaction that ended while the request was out has made it smaller.
         if not self.is_compacting and not compacted_since_sent(host):
             if not self.config.enabled or not self.trigger_compact():
-                return None
+                return request_again(host) if renewed else None
         await self.wait_for_current()
         return request_again(host)
 
@@ -176,6 +181,7 @@ class CompactManager:
             return "busy"
         size = request_tokens(host) if size is None else size
         messages = host.conversation.get_messages()
+        room = room_of(getattr(host, "llm", None))
         boundary = select_compact_boundary(
             messages,
             self.config.keep_recent_turns,
@@ -184,6 +190,7 @@ class CompactManager:
             summary_tokens=self.summary_tokens
             + 2 * self.carried_tokens
             + notes_reserve(self._agent, self.config.max_tokens),
+            unread_limit=min(room.request, self.config.max_tokens) if room.small else 0,
         )
         if boundary <= 1:
             return "too_short"
@@ -233,6 +240,14 @@ class CompactManager:
         self._llm = llm
         if window:
             self.config.follow_window(window)
+
+    def follow_room(self, llm: Any) -> None:
+        """Work for the context that ``llm``, the model of the conversation, has now."""
+        room = room_of(llm)
+        if room.tokens:
+            self.config.follow_window(room.tokens)
+        if self._llm is not None and (told := getattr(llm, "told_window", 0)):
+            self._llm.told_window = told
 
     async def wait_for_current(self) -> None:
         """Wait until the running compaction has ended, however it does."""
