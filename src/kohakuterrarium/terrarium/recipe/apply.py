@@ -10,16 +10,18 @@ from kohakuterrarium.core.environment import Environment
 from kohakuterrarium.terrarium.config import CreatureConfig, TerrariumConfig
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.creature.naming import record_key
-from kohakuterrarium.terrarium.recipe.notes import note_gaps
 from kohakuterrarium.terrarium.recipe.transaction import (
     RecipeApplyTransaction,
     rollback_shielded,
 )
 from kohakuterrarium.terrarium.graph.topology import GraphTopology
+from kohakuterrarium.utils.deferred import deferred
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
     from kohakuterrarium.terrarium.engine.engine import Terrarium
+
+note_gaps = deferred("kohakuterrarium.terrarium.recipe.notes:note_gaps")
 
 CreatureBuilder = Callable[..., Creature]
 logger = get_logger(__name__)
