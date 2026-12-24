@@ -655,8 +655,9 @@ def admin_patch_user(
 ) -> dict[str, object]:
     """Change an account; its running creatures follow at once.
 
-    Creatures of an account that becomes limited stop. Their sessions stay saved. Its
-    open connections end, terminals with them, and come back with the new rights.
+    Creatures of an account that becomes limited or inactive stop. Their sessions stay
+    saved, and those that ran come back when it is active again. Its open connections
+    end, terminals with them, and come back with the new rights.
     """
     _require_admin(actor)
     folders = _named_folders(req.folders) if req.folders is not None else None

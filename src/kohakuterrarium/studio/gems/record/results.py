@@ -11,18 +11,21 @@ from kohakuterrarium.studio.gems.rhythm.times import (
     next_clock_time,
     zone_of,
 )
-from kohakuterrarium.utils.file.atomic import read_json, write_json
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_json
 
 KEPT = 500
 RINGING = 5
 
 
 class Results:
-    """The results of one Gem, oldest first; every change is saved at once."""
+    """The results of one Gem, oldest first; every change is saved at once.
+
+    Raises ``OSError`` when the file cannot be opened.
+    """
 
     def __init__(self, path: Path) -> None:
         self._path = path
-        saved = read_json(path)
+        saved = read_json_to_change(path)
         self._results: list[dict[str, Any]] = saved if isinstance(saved, list) else []
 
     def __iter__(self):

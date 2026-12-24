@@ -38,17 +38,21 @@ def read_run_classes(path: str | Path, *, of_boot: str = "") -> dict[str, str]:
     try:
         agents = list(store.meta.get("agents") or [])
         runs = run_state.read_runs(store, agents)
+        shut = run_state.read_lifecycle(store).get("stop_reason")
     finally:
         store.close(update_status=False)
     return {
-        name: _class_of(record)
+        name: _class_of(record, shut == run_state.STOP_SHUTDOWN)
         for name, record in runs.items()
         if not of_boot or (record or {}).get("boot_id") == of_boot
     }
 
 
-def _class_of(record: dict | None) -> str:
+def _class_of(record: dict | None, was_shut: bool) -> str:
+    """``was_shut``: whoever hosted the session went down, in this boot or before."""
     found = run_state.classify(record)
+    if was_shut and run_state.is_open(record):
+        found = INTERRUPTED
     left = found == INTERRUPTED and record.get("left_to_user")
     return LEFT_TO_USER if left else found
 
