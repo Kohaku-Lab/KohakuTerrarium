@@ -33,6 +33,13 @@ QUIET = (
 )
 # The storage of the user appears some seconds after Android says it is up.
 BOOTED = "[ -d /sdcard/ ] && getprop sys.boot_completed"
+# A phone that is saved while something moves on its screen may never draw again.
+SCREEN_OFF = (
+    "input keyevent SLEEP; for i in 1 2 3 4 5 6 7 8 9 10; do "
+    "dumpsys power | grep -q mWakefulness=Asleep && break; sleep 0.1; done; sleep 0.5"
+)
+SCREEN_ON = "input keyevent WAKEUP"
+SCREEN_S = 10.0
 
 
 class RunningPhone:
@@ -59,6 +66,8 @@ class RunningPhone:
 
     async def sleep(self) -> None:
         """Save everything as it is and end; what hangs is ended without saving."""
+        with suppress(ScreenError):
+            await self.phone.shell(SCREEN_OFF, timeout=SCREEN_S)
         with suppress(OSError, asyncio.TimeoutError):
             await asyncio.wait_for(_console(self.console, "kill"), SLEEP_S)
         now = asyncio.get_running_loop().time
@@ -130,6 +139,7 @@ class Starter:
             running = self._running(name, console, program)
             try:
                 await self._wait(running, program, log)
+                await running.phone.shell(SCREEN_ON, timeout=SCREEN_S)
             except BaseException:
                 await asyncio.shield(running.sleep())
                 raise
