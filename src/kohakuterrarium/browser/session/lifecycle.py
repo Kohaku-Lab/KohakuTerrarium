@@ -210,11 +210,12 @@ class SessionLifecycleMixin:
             self._cancel_idle()
             try:
                 if not quiet:
-                    await self.control.free()
+                    waited = await self.control.free()
                     self._require_open()
                     self.doing = steps
                     if self.control.was_used():
                         op.notes.append(USED)
+                        op.overtaken = waited
                 if launch:
                     await self._ensure_ready(op)
                 op.stack = self._stack

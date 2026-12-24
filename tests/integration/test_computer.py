@@ -265,6 +265,21 @@ class TestComputerIntegration:
             "waiting_for_tool": "",
             "waiting_for_about": "",
         }
+
+        # A list that waited while the user worked was written for another screen.
+        place.desktop.steps.clear()
+        await stream.send({"type": "take"})
+        await until(lambda frame: frame.get("holder") == "user")
+        late = [("computer_do", {"steps": [{"do": "type", "text": "late"}]})]
+        working = asyncio.create_task(turn(late))
+        await until(lambda frame: frame.get("waiting"))
+        await stream.send({"type": "input", "step": stroke})
+        await stream.send({"type": "give_back"})
+        ((text, pictures),) = await working
+        assert "worked on this screen while the list waited" in text and pictures == 1
+        assert place.desktop.kinds() == ["drag"]
+        ((text, _),) = await turn(late)
+        assert text.startswith("1 step done")
         await stream.aclose()
 
         # The screen changed at the point the model still believes in.

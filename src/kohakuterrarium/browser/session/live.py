@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from kohakuterrarium.browser.dialogs import DialogManager
+from kohakuterrarium.browser.downloads import Downloads
 from kohakuterrarium.browser.errors import (
     BrowserError,
     BrowserTimeoutError,
@@ -24,6 +25,7 @@ from kohakuterrarium.browser.live.inputs import checked
 from kohakuterrarium.browser.live.view import LiveView
 from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.protocol import ChooserDriver
+from kohakuterrarium.browser.refs import RefBook
 from kohakuterrarium.browser.secrets import SecretStore
 from kohakuterrarium.browser.session.types import (
     CLOSED,
@@ -43,7 +45,11 @@ USED = (
     "The user has worked in this browser since your last call; pages and the active "
     "tab may be others now."
 )
-TAKEN_OVER = "the user took over the browser"
+TAKEN_OVER = "the user took over the browser; go on, your next call waits until they give it back"
+OVERTAKEN = (
+    "the user worked in the browser while this list waited; go on from the page as it "
+    "is now"
+)
 WHERE = "browser"
 # After these the field with the keyboard may be another one.
 MOVES_FOCUS = frozenset({"up", "click", "key"})
@@ -61,6 +67,8 @@ class SessionLiveMixin:
     _state: str
     _tabs: TabRegistry
     _dialogs: DialogManager
+    _downloads: Downloads
+    _refs: RefBook
     _secrets: SecretStore
     _nav_counts: dict[str, int]
     _spawn: Callable[..., Any]
@@ -117,7 +125,24 @@ class SessionLiveMixin:
             },
             "field": self._focus,
             "files": chooser and {"multiple": chooser.multiple},
+            "saved": self._saved(),
         }
+
+    def _saved(self) -> dict[str, Any] | None:
+        """The download that ended last; its ``path`` is empty when it was not kept."""
+        last = self._downloads.last
+        if last is None:
+            return None
+        number, name, path = last
+        return {"id": number, "name": self._redact(name), "path": self._redact(path)}
+
+    def name_of(self, ref: str, tab_id: str | None = None) -> str:
+        """What the page called the control ``ref`` when it was shown; ``""`` if unknown."""
+        try:
+            tab = self._tabs.get(tab_id)
+        except BrowserError:
+            return ""
+        return self._redact(self._refs.name_of(tab.id, ref), tab)
 
     def asked_for_files(self, tab: Tab, chooser: ChooserDriver) -> None:
         """The page in ``tab`` wants files; one that the creature clicked asks nobody."""
@@ -295,4 +320,4 @@ class SessionLiveMixin:
             self._focus = field
 
 
-__all__ = ["SessionLiveMixin", "TAKEN_OVER", "USED"]
+__all__ = ["OVERTAKEN", "SessionLiveMixin", "TAKEN_OVER", "USED"]

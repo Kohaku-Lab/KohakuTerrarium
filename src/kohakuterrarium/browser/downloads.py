@@ -103,6 +103,7 @@ class Downloads:
     files; ``write_check`` judges every path before it is created, and a
     download it refuses is cancelled and reported as refused. Without a
     ``directory`` every download is cancelled and reported as refused.
+    ``last`` is the one that ended last: its number, its name, and its path or ``""``.
     """
 
     def __init__(
@@ -126,6 +127,8 @@ class Downloads:
         self._cancels: set[asyncio.Task] = set()
         self._finished: list[tuple[str, str]] = []
         self._failed: list[tuple[str, str]] = []
+        self._ended = 0
+        self.last: tuple[int, str, str] | None = None
 
     @property
     def directory(self) -> Path | None:
@@ -142,7 +145,7 @@ class Downloads:
         directory = self.directory
         refusal = self._refusal(directory)
         if refusal is not None:
-            self._failed.append((name, refusal))
+            self._fail(name, refusal)
             self._cancel_soon(download)
             return
         self._accepted += 1
@@ -176,14 +179,12 @@ class Downloads:
             await asyncio.wait_for(download.save_as(str(path)), self.save_timeout)
         except WriteRefused as exc:
             await _cancel(download)
-            self._failed.append(
-                (name, f"refused by the file-write policy: {exc.reason}")
-            )
+            self._fail(name, f"refused by the file-write policy: {exc.reason}")
             return
         except asyncio.TimeoutError:
             await _cancel(download)
             _discard(path)
-            self._failed.append((name, f"timed out after {self.save_timeout:g} s"))
+            self._fail(name, f"timed out after {self.save_timeout:g} s")
             return
         except asyncio.CancelledError:
             _discard(path)
@@ -191,17 +192,26 @@ class Downloads:
         except Exception as exc:
             _discard(path)
             logger.debug("Saving a browser download failed", error=type(exc).__name__)
-            self._failed.append((name, str(exc) or type(exc).__name__))
+            self._fail(name, str(exc) or type(exc).__name__)
             return
         size = _size(path)
         if self._bytes + size > self.max_bytes:
             _discard(path)
-            self._failed.append(
-                (name, f"refused: over the {self.max_bytes}-byte total download limit")
+            self._fail(
+                name, f"refused: over the {self.max_bytes}-byte total download limit"
             )
             return
         self._bytes += size
         self._finished.append((name, str(path)))
+        self._end(name, str(path))
+
+    def _fail(self, name: str, reason: str) -> None:
+        self._failed.append((name, reason))
+        self._end(name, "")
+
+    def _end(self, name: str, path: str) -> None:
+        self._ended += 1
+        self.last = (self._ended, name, path)
 
     async def wait(self, timeout: float) -> None:
         """Wait up to ``timeout`` seconds for saves in progress."""

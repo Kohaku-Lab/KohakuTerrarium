@@ -108,13 +108,13 @@ class Control:
                 shown["returns_in"] = max(0, round(RETURN_AFTER_S - idle))
         return shown
 
-    async def free(self, on_wait: Callable[[bool], None] | None = None) -> None:
-        """Wait until the creature may use the screen.
+    async def free(self, on_wait: Callable[[bool], None] | None = None) -> bool:
+        """Wait until the creature may use the screen; whether it had to.
 
         ``on_wait``, or else :data:`waits_told`, hears when a wait begins and ends.
         """
         if self.holder != USER:
-            return
+            return False
         tell = on_wait or waits_told.get() or (lambda waits: None)
         self.waiting += 1
         tell(True)
@@ -126,6 +126,7 @@ class Control:
         finally:
             self.waiting -= 1
             tell(False)
+        return True
 
     def _let_expire(self) -> None:
         if self._last_input is None:

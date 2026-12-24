@@ -47,7 +47,9 @@ AROUND_POINT = 48
 CHANGED_THERE = 0.5
 MOVES_BY_ITSELF = 0.05
 MOMENT_S = 0.15
-TAKEN_OVER = "the user took over the screen"
+TAKEN_OVER = (
+    "the user took over the screen; go on, your next call waits until they give it back"
+)
 STARTS_AGAIN = (
     "the next call starts the desktop again, with its files but without the programs "
     "that were open"
@@ -59,6 +61,10 @@ INPUTS = frozenset({"click", "move", "down", "up", "drag", "scroll", "key", "typ
 
 CLOSED = "its creature is stopped; its computer starts with it again"
 USED = "The user has worked on this screen since your last call."
+OVERTAKEN = (
+    "the user worked on this screen while the list waited; nothing was done, go on "
+    "from the screen as it is now"
+)
 
 
 @dataclass
@@ -109,6 +115,8 @@ class ComputerSession:
         # whether the desk may run, also without a connection to it
         self._started = False
         self._news = ""
+        # whether the user worked on the screen while the call waited
+        self._overtaken = False
         self._holds = holds
         self._lock = asyncio.Lock()
         self._opening = asyncio.Lock()
@@ -235,6 +243,8 @@ class ComputerSession:
     def _gate(self) -> None:
         if self.control.holder == USER:
             raise StepStopped(TAKEN_OVER)
+        if self._overtaken:
+            raise StepStopped(OVERTAKEN)
 
     @asynccontextmanager
     async def _turn(self, tell: Tell, steps: bool = False):
@@ -243,11 +253,13 @@ class ComputerSession:
         A call that does ``steps`` has the screen from the moment the user is done.
         """
         async with self._lock:
-            await self.control.free(
+            waited = await self.control.free(
                 lambda waits: tell.waits(USER_HOLDS if waits else "", "")
             )
             self.doing = steps
-            self._news = USED if self.control.was_used() else ""
+            used = self.control.was_used()
+            self._news = USED if used else ""
+            self._overtaken = waited and used
             try:
                 with self._held():
                     screen = await self._opened()

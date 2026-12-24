@@ -42,7 +42,7 @@ from kohakuterrarium.browser.options import BrowserOptions
 from kohakuterrarium.browser.refs import RefBook
 from kohakuterrarium.browser.secrets import SecretStore, web_origin
 from kohakuterrarium.browser.proxy import EgressRecord
-from kohakuterrarium.browser.session.live import TAKEN_OVER
+from kohakuterrarium.browser.session.live import OVERTAKEN, TAKEN_OVER
 from kohakuterrarium.browser.session.navigation import endpoint_of
 from kohakuterrarium.browser.session.types import (
     LOST_CRASH,
@@ -67,12 +67,14 @@ class ActContext:
         tab: Tab,
         files: Sequence[str],
         seen: Observation | None,
+        refusal: str = "",
     ) -> None:
         self.page = tab.page
         self.timeout = session.options.action_timeout_s
         self.files = files
         self._session = session
         self._tab = tab
+        self._refusal = refusal
         # how the page is now, as long as nothing was done since it was read
         self._now = seen
         self._fresh = seen.fresh if seen is not None else None
@@ -91,6 +93,8 @@ class ActContext:
             self.navigated_at = self._top
 
     def begin(self, action: Action) -> str:
+        if self._refusal:
+            return self._refusal
         if self._session.control.holder == USER:
             return TAKEN_OVER
         self._session.steps.begin(**self._told(action))
@@ -289,7 +293,7 @@ class SessionActMixin:
             op.tab = tab
             mark = self._stack.proxy.mark()
             self._nav_urls[tab.id] = []
-            before = self._last.get(tab.id)
+            before = known = self._last.get(tab.id)
             seen = None
             if self._dialogs.pending is None:
                 try:
@@ -299,7 +303,10 @@ class SessionActMixin:
                 except PageNavigatingError as exc:
                     line = f"Actions not run: {exc}."
                     return self._error_result(tab, op, line, "")
-            ctx = ActContext(self, tab, files, seen)
+            if op.overtaken:
+                before = known
+            refusal = OVERTAKEN if op.overtaken else ""
+            ctx = ActContext(self, tab, files, seen, refusal)
             report = await run_batch(parsed, ctx)
             if report.lost:
                 self._mark_lost(LOST_CRASH)

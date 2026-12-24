@@ -106,7 +106,7 @@ async def test_the_user_stops_a_list_and_the_next_call_waits(place, session):
     await session.look()
     place.desktop.on["click"] = take
     done = await session.do([*CLICK, {"do": "key", "keys": "a"}])
-    assert done.report.stopped == "the user took over the screen"
+    assert "the user took over the screen" in done.report.stopped
     assert place.desktop.kinds() == ["click"]
     looking = asyncio.create_task(session.look())
     await asyncio.sleep(0.05)

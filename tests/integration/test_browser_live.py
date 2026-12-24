@@ -58,6 +58,7 @@ width: 300px; height: 50px }}</style><body style="background: rgb(250, 250, 250)
 <button style="top: 300px" onclick="this.textContent = confirm('Send it?') ? 'Sent' : 'Kept'"
 >Send</button>
 <button style="top: 400px" ondblclick="document.title = 'Twice'">Rename</button>
+<a download="orders.csv" href="data:text/csv,1%2C2" style="top: 600px">Export</a>
 <input id="papers" type="file" multiple aria-label="Papers" style="top: 500px"
  onchange="Promise.all([...this.files].map(async (one) => one.name + '=' + await one.text()))
  .then((all) => document.title = all.join(' '))">"""
@@ -130,7 +131,8 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
     """the user opens it before the creature did → goes to a site → fills in a form, with a
     password field and a list named beside the picture → a dialog → a double click → files
     from their device → a second tab → the creature is told and works on, its steps named without what it
-    types → the user takes over in the middle, which ends the list → gives back → watched
+    types → the user takes over in the middle, which ends the list → gives back → a list that
+    waited while the user typed is not done → watched
     it stays open, unwatched it closes by itself."""
     pytest.importorskip("playwright.async_api")
     for name, value in {**browsers_env(), "KT_T_SITE_PW": SECRET}.items():
@@ -253,6 +255,13 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         await user.do("close_tab", id="t3")
         await user.until(lambda now: now["tab"] == "t2", "the first tab again")
         await user.click(420)
+        # A download says where it went; it is no other place than for the creature.
+        assert user.state["saved"] is None
+        await user.click(620)
+        saved = (await user.until(lambda now: now["saved"], "a download"))["saved"]
+        assert saved["name"] == "orders.csv"
+        file = work / "browser-downloads" / "orders.csv"
+        assert saved["path"] == str(file) and file.read_text() == "1,2"
 
         # The creature gets the page as the user left it, and hears of that.
         await stream.send({"type": "give_back"})
@@ -303,6 +312,23 @@ async def test_the_user_watches_a_browser_works_in_it_and_takes_it_over(
         assert 'button "Rename"' in await within(looking, "it goes on")
         # No field has the keyboard, but a secret can be read on the page.
         assert (kept()["screen"]["private"], kept()["screen"]["picture"]) == (True, "")
+
+        # A list that waited while the user worked was written for another page.
+        await stream.send({"type": "take"})
+        await user.until(lambda now: now["holder"] == "user", "taking over again")
+        typing = {"kind": "type", "ref": name, "text": "Lovelace"}
+        late = asyncio.create_task(creature.call("browser_act", actions=[typing]))
+        await user.until(lambda now: now["waiting"], "the list waits")
+        await user.click(20)
+        await user.do("type", text="Mary ")
+        await stream.send({"type": "give_back"})
+        told = await within(late, "the list ends undone")
+        assert "Actions: 0 of 1 done" in told
+        assert (
+            "worked in the browser while this list waited" in told and "Mary " in told
+        )
+        page = await creature.call("browser_snapshot")
+        assert "Mary " in page and "Lovelace" not in page
 
         # Watched it stays open; once nobody looks, it closes by itself.
         await asyncio.sleep(1.5)
