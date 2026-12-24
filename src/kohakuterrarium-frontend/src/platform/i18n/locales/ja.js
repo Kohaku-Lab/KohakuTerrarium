@@ -1425,7 +1425,7 @@ export default {
   "settings.desc.providers": "API キー、サブスクリプションでのログイン、カスタムプロバイダー。",
   "settings.desc.models": "クリーチャーが使うモデルと、選べるほかのモデル。",
   "settings.desc.mcp":
-    "クリーチャーが呼び出せる MCP サーバー。実行中のクリーチャーは起動時のサーバーのままです。",
+    "すべてのクリーチャーがツールを使える MCP サーバー。実行中のクリーチャーには次のメッセージから反映されます。",
   "settings.desc.runtime": "セッションの要約方法と、クリーチャーが持てるドライブ。",
   "settings.desc.account": "アカウントとプロバイダーの使用量。",
   "settings.desc.sites": "ここのクリーチャーと一緒に働くクリーチャーがいる、ほかのコンピューター。",

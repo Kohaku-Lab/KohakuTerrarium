@@ -65,6 +65,8 @@ export const WORDS = {
   "model.search": "settings.models.search",
   "model.pick:": [],
   "model.default": "settings.models.setAsDefault",
+  "mcp.paste": "settings.mcp.paste",
+  "mcp.addPasted": "settings.mcp.addPasted",
   "mcp.name": "settings.mcp.name",
   "mcp.transport": "settings.mcp.transport",
   "mcp.command": "settings.mcp.command",

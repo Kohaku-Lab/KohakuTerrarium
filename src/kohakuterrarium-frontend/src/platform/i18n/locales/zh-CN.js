@@ -229,7 +229,8 @@ export default {
   "settings.desc.desktop": "桌面应用的窗口、启动、快捷键与终端集成。",
   "settings.desc.providers": "API 密钥、订阅登录与自定义供应商。",
   "settings.desc.models": "生物使用的模型，以及其他可以选择的模型。",
-  "settings.desc.mcp": "生物可以调用的 MCP 服务器。已经在运行的生物，仍用它启动时的那些。",
+  "settings.desc.mcp":
+    "每个生物都能使用其中工具的 MCP 服务器。正在运行的生物从下一条消息开始跟上。",
   "settings.desc.runtime": "会话的摘要怎么写，生物可以有哪些驱力。",
   "settings.desc.account": "你的账号与各供应商的用量。",
   "settings.desc.sites": "其他电脑，上面的生物和这里的一起工作。",

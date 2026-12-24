@@ -1125,7 +1125,7 @@ export default {
   "settings.desc.providers": "API-Schlüssel, Anmeldung mit einem Abo und eigene Anbieter.",
   "settings.desc.models": "Das Modell deiner Kreaturen und alle anderen zur Auswahl.",
   "settings.desc.mcp":
-    "MCP-Server, die Kreaturen aufrufen können. Laufende Kreaturen behalten die Server, mit denen sie gestartet sind.",
+    "MCP-Server mit Werkzeugen für alle Kreaturen. Laufende Kreaturen ziehen mit ihrer nächsten Nachricht nach.",
   "settings.desc.runtime":
     "Wie Sitzungen zusammengefasst werden und welche Drives Kreaturen haben dürfen.",
   "settings.desc.account": "Dein Konto und die Nutzung bei den Anbietern.",

@@ -30,6 +30,11 @@
           <el-input v-model="form.envStr" size="small" type="textarea" :autosize="{ minRows: 3, maxRows: 12 }" placeholder="KEY=value" />
           <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.envHint") }}</p>
         </div>
+        <div>
+          <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.cwd") }}</label>
+          <el-input v-model="form.cwd" size="small" data-test="mcp-cwd" />
+          <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.cwdHint") }}</p>
+        </div>
       </template>
 
       <template v-else>
@@ -47,6 +52,7 @@
       <div>
         <label class="kt-text-body text-warm-400 block mb-1">{{ t("settings.mcp.connectTimeout") }}</label>
         <el-input-number v-model="form.connectTimeout" size="small" :min="0" :step="1" :controls="false" :placeholder="t('settings.mcp.connectTimeoutPlaceholder')" />
+        <p class="kt-text-caption text-warm-400 mt-1">{{ t("settings.mcp.connectTimeoutHint") }}</p>
       </div>
 
       <!-- Test connection block -->
@@ -56,20 +62,12 @@
             <span class="i-carbon-flash mr-1" />
             {{ t("settings.mcp.testConnection") }}
           </el-button>
-          <span v-if="testResult && testResult.ok" class="kt-text-caption text-iolite">
-            <span class="i-carbon-checkmark-filled mr-1 align-middle" />
-            {{ t("settings.mcp.testOk", { tools: testResult.tool_count, ms: testResult.elapsed_ms }) }}
-          </span>
-          <span v-else-if="testResult && !testResult.ok" class="kt-text-caption text-coral">
-            <span class="i-carbon-warning-alt-filled mr-1 align-middle" />
-            {{ testRefused ? t("settings.mcp.testFailed") : testResult.error || t("settings.mcp.testFailed") }}
-          </span>
         </div>
-        <p v-if="testRefused" class="m-0 mt-1 kt-text-caption break-words whitespace-pre-line text-warm-600 dark:text-warm-300" data-test="mcp-refused">{{ testRefused }}</p>
+        <McpTry v-if="testResult" class="mt-2" :result="testResult" :program="form.transport === 'stdio'" />
       </div>
 
       <!-- Usage block -->
-      <div class="pt-2 border-t border-warm-200 dark:border-warm-700">
+      <div v-if="node === '_host'" class="pt-2 border-t border-warm-200 dark:border-warm-700">
         <div class="flex items-center justify-between">
           <span class="kt-text-caption text-warm-700 dark:text-warm-300 font-medium">
             {{ t("settings.mcp.usedByN", { n: usage.length }) }}
@@ -108,7 +106,7 @@ import { computed, reactive, ref, watch } from "vue"
 import { ElMessage } from "element-plus"
 
 import PathText from "@/design/PathText.vue"
-import { saidOfService } from "@/features/chat/message/row/refusedTool.js"
+import McpTry from "@/features/settings/mcp/McpTry.vue"
 import { settingsAPI } from "@/platform/api/api"
 import { useI18n } from "@/platform/i18n/i18n"
 import { argsOf, argsText } from "@/features/settings/modules/commandArgs"
@@ -117,6 +115,8 @@ import { MCP_TRANSPORT_OPTIONS, transportChoice, transportOption } from "@/featu
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   server: { type: Object, default: null },
+  /** The machine the server is saved on. */
+  node: { type: String, default: "_host" },
 })
 const emit = defineEmits(["update:modelValue", "saved"])
 const { t } = useI18n()
@@ -133,14 +133,16 @@ const form = reactive({
   envStr: "",
   headersStr: "",
   url: "",
+  cwd: "",
   connectTimeout: null,
 })
 
 const transportOptions = MCP_TRANSPORT_OPTIONS
+// Seconds a program has for its first start, and a little more.
+const FIRST_START = 185
 const saving = ref(false)
 const testing = ref(false)
 const testResult = ref(null)
-const testRefused = computed(() => (testResult.value?.ok ? "" : saidOfService(t, testResult.value?.error)))
 const usage = ref([])
 const loadingUsage = ref(false)
 
@@ -196,6 +198,7 @@ function reset(srv) {
   form.envStr = envObjectToStr(srv.env)
   form.headersStr = headersObjectToStr(srv.headers)
   form.url = srv.url || ""
+  form.cwd = srv.cwd || ""
   form.connectTimeout = srv.connect_timeout ?? null
   testResult.value = null
   usage.value = []
@@ -212,31 +215,29 @@ watch(
   { immediate: true },
 )
 
+/** The server as the form shows it. */
+function changes() {
+  const stdio = form.transport === "stdio"
+  return {
+    transport: form.transport,
+    command: stdio ? form.command : "",
+    args: stdio ? argsOf(form.argsStr) : [],
+    env: stdio ? envStrToObject(form.envStr) : {},
+    cwd: stdio ? form.cwd : "",
+    url: stdio ? "" : form.url,
+    headers: stdio ? {} : headersStrToObject(form.headersStr),
+    connect_timeout: form.connectTimeout || null,
+  }
+}
+
 async function save() {
   if (!props.server) return
   saving.value = true
   try {
-    const patch = {
-      transport: form.transport,
-    }
-    if (form.transport === "stdio") {
-      patch.command = form.command
-      patch.args = argsOf(form.argsStr)
-      patch.env = envStrToObject(form.envStr)
-      patch.headers = {}
-      patch.url = ""
-    } else {
-      patch.url = form.url
-      patch.headers = headersStrToObject(form.headersStr)
-      patch.command = ""
-      patch.args = []
-      patch.env = {}
-    }
-    patch.connect_timeout = form.connectTimeout || null
-    patch.based_on = newer.value || basedOn.value
-    await settingsAPI.patchMCP(props.server.name, patch)
+    const patch = { ...changes(), based_on: newer.value || basedOn.value }
+    await settingsAPI.patchMCP(props.server.name, patch, props.node)
     ElMessage.success(t("settings.mcp.saved", { name: props.server.name }))
-    emit("saved")
+    emit("saved", { name: props.server.name })
     visible.value = false
   } catch (err) {
     if (err?.response?.status !== 409 || !(await readNewer())) ElMessage.error(err?.response?.data?.detail || t("settings.mcp.saveFailed"))
@@ -247,7 +248,7 @@ async function save() {
 
 /** Read the server as it is now; false when it cannot be read. */
 async function readNewer() {
-  const { servers = [] } = await settingsAPI.listMCP().catch(() => ({}))
+  const { servers = [] } = await settingsAPI.listMCP(props.node).catch(() => ({}))
   newer.value = servers.find((one) => one.name === props.server.name) || null
   return !!newer.value
 }
@@ -255,9 +256,10 @@ async function readNewer() {
 async function testConnection() {
   if (!props.server) return
   testing.value = true
-  testResult.value = null
+  testResult.value = { busy: true }
   try {
-    testResult.value = await settingsAPI.testMCP(props.server.name, props.server.probe_timeout)
+    const seconds = Math.max(props.server.probe_timeout || 0, form.connectTimeout ? form.connectTimeout + 5 : FIRST_START)
+    testResult.value = await settingsAPI.testMCP(props.server.name, seconds, { node: props.node, changes: changes() })
   } catch (err) {
     testResult.value = {
       ok: false,

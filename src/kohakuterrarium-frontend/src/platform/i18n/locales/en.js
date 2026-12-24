@@ -214,7 +214,7 @@ export default {
   "settings.desc.providers": "API keys, sign-in with a subscription, and custom providers.",
   "settings.desc.models": "The model your creatures use, and every other one you can choose.",
   "settings.desc.mcp":
-    "MCP servers that creatures can call. Creatures that run now keep the servers they started with.",
+    "MCP servers with tools for every creature. Running creatures follow with their next message.",
   "settings.desc.runtime": "How sessions are summarised and which Drives creatures may hold.",
   "settings.desc.account": "Your account and provider usage.",
   "settings.desc.sites": "Other computers whose creatures work together with the ones here.",
