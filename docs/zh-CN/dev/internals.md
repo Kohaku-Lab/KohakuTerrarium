@@ -37,7 +37,7 @@ Registry 初始化有三个阶段：接上生物声明的工具、丢掉当前�
 
 ### 1.2 Controller 循环和事件模型
 
-一切都走 `TriggerEvent` (`core/events.py`)。字段：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。类型包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
+一切都走 `TriggerEvent` (`core/events.py`)。字段：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。类型包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
 每个生成事件的地方都调用 `agent.post_event(event)`，它在返回之前就把事件放进 Agent 的 `EventInbox` (`core/event_inbox.py`)。每个 Agent 有一个消费者 (`core/agent/turn/event_loop.py`)，以最前面的事件开启轮次；`core/agent/turn/mid_turn.py` 在每个轮次边界把等待中的事件并入运行中的轮次。可堆叠事件合并成同一条 user message；不可堆叠事件与被等待的 `run()` 有自己的轮次，只会挡住同一个发送者后来的事件。
 

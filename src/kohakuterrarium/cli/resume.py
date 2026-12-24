@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from kohakuterrarium.session.resume.images import MissingImagesPolicy
     from kohakuterrarium.terrarium.engine.engine import Terrarium
 
+run_state = deferred_module("kohakuterrarium.session.run_state")
 _engine = deferred_module("kohakuterrarium.terrarium.engine.engine")
 _images = deferred_module("kohakuterrarium.session.resume.images")
 read_session_meta = deferred(
@@ -62,12 +63,8 @@ resolve_drive_kwargs = deferred(
 )
 resume_there = deferred("kohakuterrarium.cli.resume_there:resume_there")
 wait_only_if_set = deferred("kohakuterrarium.core.outage:wait_only_if_set")
-put_back = deferred("kohakuterrarium.studio.node.attach.input_ops:put_back")
-read_waiting_inputs = deferred(
-    "kohakuterrarium.studio.sessions.live.run_classes:read_waiting_inputs"
-)
+_run_classes = deferred_module("kohakuterrarium.studio.sessions.live.run_classes")
 check_picked_model = deferred("kohakuterrarium.llm.profiles.resolve:check_picked_model")
-record_key = deferred("kohakuterrarium.terrarium.creature.naming:record_key")
 damaged_error = deferred("kohakuterrarium.session.repair.damage:damaged_error")
 is_empty_file = deferred("kohakuterrarium.session.repair.damage:is_empty_file")
 resolve_resume_path = deferred(
@@ -252,7 +249,13 @@ async def _run(
     register_group_hooks()
     if _reads_lines(io_mode):
         wait_only_if_set()
-    inputs = await asyncio.to_thread(_inputs_left, path)
+    last_run = await asyncio.to_thread(_run_classes.read_last_run, path)
+    # Whoever opens a session in a terminal wants its creatures to work.
+    last_run["classes"] = {
+        name: found
+        for name, found in last_run["classes"].items()
+        if found != run_state.STOPPED
+    }
     confirmation = None
     while True:
         try:
@@ -276,9 +279,9 @@ async def _run(
             return 1
         store = engine._session_stores[graph_id]
         focus = _pick_focus(engine, graph_id)
-        for creature_id in list(engine.get_graph(graph_id).creature_ids):
-            creature = engine.get_creature(creature_id)
-            put_back(creature, inputs.get(record_key(creature), []), send=False)
+        await _run_classes.apply_run_classes(
+            engine, graph_id, **last_run, nudge=False, send_inputs=False
+        )
         # Resume rebuilds the focus creature with NoneInput and starts
         # it, so neither launcher's stdin-swap fires; both drive input
         # via ``inject_input``. ``plain`` has no distinct engine surface
@@ -295,15 +298,6 @@ async def _run(
             await run_engine_with_tui(engine, focus, store)
         leaving.begin()
         return 0
-
-
-def _inputs_left(path) -> dict[str, list[dict]]:
-    """What was typed in the session and never reached a turn, by creature (blocking)."""
-    try:
-        return read_waiting_inputs(path)
-    except Exception as exc:
-        logger.warning("typed messages unreadable", path=str(path), error=str(exc))
-        return {}
 
 
 def _pick_focus(engine: "Terrarium", graph_id: str) -> str:

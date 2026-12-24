@@ -38,7 +38,7 @@ Registry 初始化有三個階段：接上生物宣告的工具、丟掉當前�
 
 ### 1.2 控制器迴圈與事件模型
 
-一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`subagent_output`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
+一切都走 `TriggerEvent` (`core/events.py`)。欄位：`type, content, context, timestamp, job_id?, prompt_override?, stackable`。型別包含 `user_input`、`idle`、`timer`、`context_update`、`tool_complete`、`channel_message`、`monitor`、`error`、`startup`、`shutdown`。
 
 每個產生事件的地方都呼叫 `agent.post_event(event)`，它在返回之前就把事件放進 agent 的 `EventInbox` (`core/event_inbox.py`)。每個 agent 有一個消費者 (`core/agent/turn/event_loop.py`)，以最前面的事件開啟輪次；`core/agent/turn/mid_turn.py` 在每個輪次邊界把等待中的事件併入執行中的輪次。可堆疊事件合併成同一則 user message；不可堆疊事件與被等待的 `run()` 有自己的輪次，只會擋住同一個發送者後來的事件。
 

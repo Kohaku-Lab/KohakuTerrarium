@@ -1,6 +1,6 @@
 <template>
   <button v-if="asks.length" type="button" class="flex items-center gap-1 min-w-0 text-left hover:underline" :class="quiet ? 'text-warm-600 dark:text-warm-300' : 'font-medium text-amber-shadow dark:text-amber-light'" :title="title" data-test="waiting-line" @click.stop="$emit('pick', asks[0])">
-    <span v-if="!marked" class="shrink-0" :class="quiet ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
+    <span v-if="!marked" class="shrink-0" :class="asks[0].drive ? 'i-carbon-stop-outline text-warm-500' : quiet ? 'i-carbon-help text-warm-500' : 'i-carbon-warning-alt text-amber'" />
     <span class="min-w-0 truncate">{{ lines[0] }}</span>
     <span v-if="more" class="shrink-0" data-test="waiting-line-more">+{{ more }}</span>
   </button>

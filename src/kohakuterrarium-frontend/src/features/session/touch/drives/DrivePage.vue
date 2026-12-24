@@ -3,9 +3,10 @@
     <p v-if="!record" class="px-4 py-6 text-sm text-warm-600 dark:text-warm-400">{{ t(store.loading ? "touch.drive.loading" : "touch.drive.missing") }}</p>
     <div v-else class="pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <h2 class="px-4 pt-4 text-[17px] leading-6 font-semibold text-warm-800 dark:text-warm-100 break-words" data-test="drive-title">{{ record.title || record.drive_id }}</h2>
-      <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ words.status(record.status) }}</p>
+      <p class="px-4 pt-1 flex items-center gap-1.5 text-sm" :class="TONE_TEXT[look.tone]"><span :class="look.icon" class="shrink-0" />{{ words.standing(record) }}</p>
       <p v-if="change" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-change">{{ change }}</p>
-      <p v-if="record.status_reason && record.status_change?.what !== 'interrupted'" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ record.status_reason }}</p>
+      <StoppedDrive v-if="stop" class="mx-4 mt-3" :session-id="ctx.sessionId.value" :drive="stop" :readonly="!decides" @decided="store.reconcile()" />
+      <p v-else-if="record.status_reason && record.status_change?.what !== 'interrupted'" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400 break-words">{{ record.status_reason }}</p>
       <p v-if="goesOn" class="px-4 pt-1 text-sm text-warm-600 dark:text-warm-400" data-test="drive-goes-on">{{ goesOn }}</p>
       <p v-for="key in troubles" :key="key" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-amber/12 flex items-center gap-2 text-sm text-warm-800 dark:text-warm-100"><span class="i-carbon-warning-alt text-amber shrink-0" />{{ t(key) }}</p>
       <p v-if="proposal" class="mx-4 mt-3 px-3 py-2 rounded-xl bg-iolite/10 text-sm text-warm-800 dark:text-warm-100" data-test="drive-proposal">{{ t("touch.drive.proposed") }}</p>
@@ -58,6 +59,8 @@ import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { assigneeName, driveSteps, driveTroubles, statusLook } from "@/features/session/touch/drives/driveModel"
 import TouchPage from "@/features/shell/touch/TouchPage.vue"
 import { useDriveActions } from "@/features/drives/store/useDriveActions"
+import StoppedDrive from "@/features/drives/StoppedDrive.vue"
+import { useStopOf } from "@/features/drives/store/useStopOf"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
 import { TONE_TEXT } from "@/features/drives/store/driveStatus"
@@ -88,10 +91,14 @@ const creatures = computed(() => ctx.instance.value?.creatures || [])
 const names = computed(() => creatureNames(ctx.instance.value))
 const change = computed(() => words.change(record.value, names.value, now.value))
 const goesOn = computed(() => words.goesOn(record.value, now.value))
-const look = computed(() => statusLook(record.value.status))
+const look = computed(() => statusLook(record.value))
+const { stop, decides } = useStopOf(
+  () => record.value,
+  () => true,
+)
 const troubles = computed(() => driveTroubles(record.value, store.deliveryFlags[driveId.value]))
 const progress = computed(() => detail.value?.progress || [])
-const steps = computed(() => driveSteps(record.value, proposal.value))
+const steps = computed(() => driveSteps(record.value, proposal.value, decides.value))
 const facts = computed(() => [["assignee", assigneeName(record.value, names.value) || t("touch.drive.nobody")], ["owner", words.who(record.value.owner, names.value)], ["kind", record.value.kind], ...(record.value.priority ? [["priority", record.value.priority]] : [])])
 
 const RUN = {

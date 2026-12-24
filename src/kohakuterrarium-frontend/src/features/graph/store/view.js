@@ -20,6 +20,7 @@ import {
   setHybridPref,
   writeLocalJsonPref,
 } from "@/platform/prefs/uiPrefs"
+import { acquireScope, releaseScope } from "@/platform/scope/useScope"
 
 export const VIEW_MODES = ["network", "flow", "tiers", "bus"]
 /** Layer toggles each view follows (the rest it reads its own way). */
@@ -155,6 +156,23 @@ function setupView(key) {
     const mine = kept.length ? { [key]: Object.fromEntries(kept) } : {}
     writeLocalJsonPref(OPENED_KEY, { ...others, ...mine })
   })
+
+  // The conversations of opened nodes are kept while another view or page is shown, with the
+  // place the reader was at and what is attached to their drafts.
+  const read = computed(() => {
+    const there = indexModel(live.model)
+    const ids = Object.keys(opened.value).map((id) => there.get(id)?.item.sessionId)
+    return JSON.stringify([...new Set(ids.filter(Boolean))].sort())
+  })
+  watch(
+    read,
+    (now, before = "[]") => {
+      const [mine, was] = [JSON.parse(now), JSON.parse(before)]
+      for (const id of mine) if (!was.includes(id)) acquireScope(id)
+      for (const id of was) if (!mine.includes(id)) releaseScope(id)
+    },
+    { immediate: true },
+  )
 
   const effectiveSessionId = computed(() => {
     const id = sessionId.value

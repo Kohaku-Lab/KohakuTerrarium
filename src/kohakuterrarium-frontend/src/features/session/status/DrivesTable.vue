@@ -3,10 +3,11 @@
     <template #actions><NewDrive /></template>
     <div v-if="isCompact">
       <button v-for="row in rows" :key="row.drive_id" type="button" class="kt-v2-line border-x-0 border-t-0 w-full min-h-14 flex items-center gap-3 px-4 py-2 border-b last:border-b-0 text-left active:bg-warm-200/60 dark:active:bg-warm-800" :data-test="`status-drive-${row.drive_id}`" @click="open(row)">
-        <span :class="[statusDisplay(row.status).icon, TONE_TEXT[statusDisplay(row.status).tone]]" class="shrink-0" />
+        <span :class="[lookOf(row).icon, TONE_TEXT[lookOf(row).tone]]" class="shrink-0" />
         <span class="flex-1 min-w-0">
           <span class="block truncate kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ row.title || row.drive_id }}</span>
-          <span class="block truncate kt-text-caption text-warm-500">{{ driveStatus(row.status) }} · {{ row.kind || "—" }} · {{ assigneeName(row.assignee_creature_id) }}</span>
+          <span class="block truncate kt-text-caption text-warm-500">{{ words.standing(row) }} · {{ row.kind || "—" }} · {{ assigneeName(row.assignee_creature_id) }}</span>
+          <StoppedLines :record="row" />
           <span v-if="changed(row)" class="block truncate kt-text-caption text-warm-500">{{ changed(row) }}</span>
         </span>
         <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
@@ -28,7 +29,8 @@
             <button type="button" class="block max-w-full truncate text-left bg-transparent border-0 p-0 text-inherit [font:inherit]" @click.stop="open(row)">{{ row.title || row.drive_id }}</button>
           </td>
           <td class="px-2 py-1.5">
-            <span class="flex items-center gap-1 whitespace-nowrap" :class="TONE_TEXT[statusDisplay(row.status).tone]"><span :class="statusDisplay(row.status).icon" />{{ driveStatus(row.status) }}</span>
+            <span class="flex items-center gap-1 whitespace-nowrap" :class="TONE_TEXT[lookOf(row).tone]"><span :class="lookOf(row).icon" />{{ words.standing(row) }}</span>
+            <span class="block max-w-64"><StoppedLines :record="row" /></span>
             <span v-if="changed(row)" class="block text-warm-500">{{ changed(row) }}</span>
           </td>
           <td class="kt-text-caption px-2 py-1.5 text-warm-500">{{ row.kind || "—" }}</td>
@@ -44,6 +46,7 @@
 <script setup>
 import { computed, ref } from "vue"
 
+import StoppedLines from "@/features/drives/StoppedLines.vue"
 import NewDrive from "@/features/session/drives/NewDrive.vue"
 import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
@@ -54,14 +57,13 @@ import StatusSection from "@/features/session/status/StatusSection.vue"
 import { useDensity } from "@/platform/device/useDensity"
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
-import { TONE_TEXT, statusDisplay } from "@/features/drives/store/driveStatus"
+import { TONE_TEXT, standingOf, statusDisplay } from "@/features/drives/store/driveStatus"
 
 /** The session's drives with status, kind, owner and assignee; a row opens its detail beside the chat (full screen on phones). */
 const ctx = useSessionV2()
 const t = useV2T()
 const { isCompact } = useDensity()
 const words = useDriveText()
-const { status: driveStatus } = words
 const now = useNow(30000)
 const { store } = useSessionDrives(ctx, { poll: true, kept: true })
 
@@ -69,6 +71,7 @@ const names = computed(() => creatureNames(ctx.instance.value))
 const PAGE = 20
 const shown = ref(PAGE)
 const rows = computed(() => store.all.slice(0, shown.value))
+const lookOf = (row) => statusDisplay(standingOf(row))
 const open = (row) => ctx.openSide("drive", { driveId: row.drive_id })
 
 function assigneeName(id) {
