@@ -3,7 +3,7 @@
     <h2 class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-warm-500">
       {{ t("machine.awayTitle") }}<span class="font-mono font-normal tracking-normal text-warm-400">{{ machines.length }}</span>
     </h2>
-    <div class="grid content-start items-start gap-3 grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+    <div class="grid content-start items-start gap-3 grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]">
       <article v-for="machine in machines" :key="machine.nodeId" class="kt-v2-card !shadow-none !border-dashed overflow-hidden" :data-test="`lab-away-${machine.nodeId}`">
         <header class="flex items-center gap-2 px-3.5 py-2.5">
           <span class="i-carbon-cloud-offline shrink-0 text-warm-500" />

@@ -34,7 +34,7 @@
             {{ t("lab.running") }}<span class="font-mono font-normal tracking-normal text-warm-400">{{ sessions.length }}</span>
           </h2>
           <div ref="benchEl" class="flex-1 min-h-0 overflow-y-auto" data-test="lab-bench">
-            <div class="grid content-start items-start" :style="{ gap: `${TILE.gap}px`, gridTemplateColumns: `repeat(auto-fill, minmax(${TILE.minWidth}px, 1fr))` }">
+            <div class="grid content-start items-start" :style="{ gap: `${TILE.gap}px`, gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${TILE.minWidth}px), 1fr))` }">
               <LabSessionTile v-for="(s, i) in sessions" :key="s.id" :session="s" :active="active.has(s.id)" :digest="digests[s.id] || null" :graph-height="previews ? heights[i] : 0" :scroller="benchEl" @focus="focusedId = $event" @open="actions.openChat" @menu="menu = $event" />
             </div>
             <LabAwayMachines v-if="cluster.away.length" class="mt-5" :rows="recent.rows.value" />
