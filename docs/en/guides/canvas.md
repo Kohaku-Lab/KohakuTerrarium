@@ -130,10 +130,11 @@ session can read them; only the creature that made one, and you, change it. A fo
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
 The page **Pearls** lists the pearls of every session, running or not and on every machine, and finds
-them by name, project, creature, what the session is about, or the first lines of a document or code; then
-the card shows the line with your words. A click on the name of a project keeps to that project. The
-same unchanged pearl in several sessions, as after a fork, is one card. Opening it opens the newest of these
-sessions with the pearl on the canvas; back on the page you are where you left it. The search of KT
+them by name, project, creature, what the session is about, or the words of a page, document or code
+(the first 200,000 characters of each); then the card shows the line with your words. A click on the
+name of a project keeps to that project. The same unchanged pearl in several sessions, as after a fork,
+is one card. Opening it opens the newest of these sessions with the pearl on the canvas; back on the
+page you are where you left it. The search of KT
 (Ctrl+K) finds pearls by title, and the list on the canvas has a search of its own from eleven pearls on.
 
 When the machine of that session is away, its pearls are shown from the copy on this computer; pictures that a

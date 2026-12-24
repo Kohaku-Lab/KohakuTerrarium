@@ -11,7 +11,8 @@
         <div class="flex items-center gap-2" role="search">
           <label class="kt-v2-edge kt-v2-card flex-1 min-w-0 flex items-center gap-2 px-3" :class="isCompact ? '!rounded-xl h-11' : '!rounded-lg h-9'">
             <span class="i-carbon-search shrink-0 text-warm-400" />
-            <input v-model="query" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" @keydown.escape="query = ''" />
+            <input v-model="query" type="text" enterkeyhint="search" autocomplete="off" spellcheck="false" class="flex-1 min-w-0 h-full text-ellipsis bg-transparent border-none outline-none text-warm-800 dark:text-warm-100 placeholder:text-warm-500" :class="isCompact ? 'kt-text-emphasis' : 'kt-text-body'" :placeholder="t('pearl.list.search')" :aria-label="t('pearl.list.search')" data-test="pearls-search" @keydown.escape="query = ''" />
+            <button v-if="query" type="button" class="kt-tap-around shrink-0 flex text-warm-500" :aria-label="t('common.clear')" @click="query = ''"><span class="i-carbon-close" /></button>
           </label>
           <button v-if="byProject && isCompact" type="button" class="shrink-0 w-11 h-11 rounded-xl border-0 flex items-center justify-center kt-text-title" :class="project ? 'bg-iolite text-white active:bg-iolite-shadow' : 'bg-transparent text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800'" :aria-label="[t('lab.history.project'), project && nameOf(project)].filter(Boolean).join(': ')" aria-haspopup="dialog" data-test="pearls-project" @click="choosing = true"><span class="i-carbon-settings-adjust" /></button>
           <button v-if="isCompact" type="button" :class="AGAIN" :disabled="busy" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
@@ -37,7 +38,7 @@
           <div class="pearl-tile" :class="{ 'is-waiting': opening }" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
             <span class="pearl-tile-look" aria-hidden="true">
               <img v-if="pearl.kind === 'image' && !broken.has(pearl.artifact)" :src="savedPicture(pearl)" loading="lazy" alt="" @error="broken.add(pearl.artifact)" />
-              <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code' }"
+              <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code', 'is-found': pearl.in_text.length }"
                 ><template v-for="(part, i) in shownText(pearl)" :key="i"
                   ><mark v-if="part.hit">{{ part.text }}</mark
                   ><template v-else>{{ part.text }}</template></template
@@ -62,6 +63,7 @@
         </li>
       </ul>
 
+      <div v-if="cut && !busy" class="pearls-note" role="status" data-test="pearls-cut">{{ t("pearl.list.cut", { n: cut }) }}</div>
       <div v-if="unread" class="pearls-note" role="status" data-test="pearls-unread">{{ t("pearl.list.unread", { n: unread }) }}</div>
       <button v-if="pearls.length < total" type="button" class="btn-secondary self-center" data-test="pearls-more" :disabled="busy" @click="more">{{ t("pearl.list.more", { n: total - pearls.length }) }}</button>
     </div>
@@ -117,6 +119,8 @@ const total = ref(place?.found.total || 0)
 // Those that have pearls, `{id, name}`.
 const projects = ref(place?.found.projects || [])
 const unread = ref(0)
+// Pearls not found whose text is too long to be searched to its end.
+const cut = ref(0)
 // How many there are without a search or a kind.
 const everything = ref(place?.everything || 0)
 const kind = ref(place?.kind || "")
@@ -158,6 +162,7 @@ async function read(refresh, before = []) {
     found.projects = answer.projects
     found.total = answer.total
     found.unread = answer.unread
+    found.cut = answer.cut
     offset += answer.pearls.length
     if (!answer.pearls.length || offset >= answer.total) break
   }
@@ -172,6 +177,7 @@ function show(found) {
   const chosen = projects.value.filter((p) => p.id === project.value && !found.projects.some((one) => one.id === p.id))
   projects.value = [...found.projects, ...chosen]
   total.value = found.total
+  cut.value = found.cut
 }
 
 const failed = (err) => (error.value = err?.response?.data?.detail || err?.message || String(err))
@@ -410,6 +416,11 @@ onBeforeUnmount(() => {
   font-family: var(--font-mono, monospace);
   tab-size: 4;
   white-space: pre;
+}
+/* The words that were found are in view on the narrowest card too. */
+.pearl-tile-code.is-found {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .pearl-tile-icon {
   color: var(--kg-ink-iolite);
