@@ -1,0 +1,117 @@
+# Packages for apt, dnf, winget and Homebrew
+
+Two packages: `kt` (terminal and server) and `kohakuterrarium` (desktop app). What a user does with
+them is in `docs/en/guides/package-managers.md`; this page is about making and publishing them.
+
+| | Package | Holds | Made by |
+|---|---|---|---|
+| apt, dnf | `kt`, `kohakuterrarium` | Python, launcher, the release unpacked and compiled | `linux/build_packages.py` |
+| winget | `KohakuLab.kt` | Python, launcher, the release packed | `terminal/build_portable.py` |
+| winget | `KohakuLab.KohakuTerrarium` | the setup `.exe` of the release | Tauri |
+| Homebrew | formula `kt` | as winget's `kt` | `terminal/build_portable.py` |
+| Homebrew | cask `kohakuterrarium` | the `.dmg` of the release | Tauri |
+
+A package manager is the only one that updates its packages: `installed-by.json` tells the launcher
+(`src/kohakuterrarium/launcher/package_install.py`). No package has a script that runs at install or
+removal, and none touches `~/.kohakuterrarium`.
+
+## Where things lie
+
+| What | Where |
+|---|---|
+| `.deb`, `.rpm`, `.zip`, `.tar.gz` | the GitHub release of the version |
+| apt and dnf lists, public keys, source files | branch `package-index` of this repository, one commit, written only by the workflow |
+| The address users see | `terrarium.kohaku-lab.org/apt` and `/rpm`: redirects of the site (`repository/redirects.txt`) to that branch and, for apt's `pool/`, to the release |
+| Formula and cask | `Kohaku-Lab/homebrew-tap` |
+| winget manifests | `microsoft/winget-pkgs`, by pull request |
+
+The site holds nothing but the three redirect lines, so building it again changes nothing. apt takes
+only paths below the address of its source, so the redirect of `pool/` is needed. dnf takes the
+address of the release from its list.
+
+Suites are the channels: `stable`, `beta`, `nightly`. A list keeps the newest five versions.
+
+## The workflow
+
+`.github/workflows/release.yml`:
+
+1. `build-linux-packages`, `build-portable`: build on each system, install or run there.
+2. `package-indexes`: sign, write lists, tap and manifests. A dry run does this with a throwaway key
+   and then installs, runs and removes the packages in fresh containers; `check-homebrew` does the
+   same with Homebrew on a Mac.
+3. `publish-package-indexes`, `publish-winget`: after the release exists. Homebrew and winget get
+   stable releases only. Every step says so and does nothing when its secret is missing.
+
+| Name in the repository settings | Kind | For |
+|---|---|---|
+| `PACKAGE_SIGNING_KEY` | secret | signs the apt and dnf lists and the `.rpm` files |
+| `PACKAGE_SIGNING_KEYRING` | variable | the public halves of the signing key and of the spare |
+| `HOMEBREW_TAP_DEPLOY_KEY` | secret | writes to `Kohaku-Lab/homebrew-tap`, and only there |
+| `WINGET_TOKEN` | secret, optional | opens the winget pull requests |
+
+## Set it up once
+
+Needs `gpg` and `gh`, signed in as an owner of the repository. On Windows run this in Git Bash,
+which brings `gpg`.
+
+**Signing key.** Makes two keys, puts the first into GitHub and writes the second, the spare, to a file:
+
+```sh
+python packaging/linux/repository/keys.py make --spare kt-spare-key.asc
+```
+
+Move `kt-spare-key.asc` to a place that is not on this computer (a password manager, a USB stick) and
+delete it here. The first key exists nowhere but in the GitHub secret. Nothing prints a private key.
+
+**Homebrew tap.** Make the public repository `Kohaku-Lab/homebrew-tap` with a README, then:
+
+```sh
+ssh-keygen -t ed25519 -N "" -C "kt release workflow" -f tap-key
+gh repo deploy-key add tap-key.pub --repo Kohaku-Lab/homebrew-tap --allow-write --title "kt release workflow"
+gh secret set HOMEBREW_TAP_DEPLOY_KEY --repo Kohaku-Lab/KohakuTerrarium < tap-key
+```
+
+Then delete `tap-key` and `tap-key.pub`.
+
+**winget.** The first pull requests are better opened by hand, since a reviewer may ask something.
+Download the artifact `package-indexes` of the release run, then for each of the two folders:
+
+```powershell
+winget install Microsoft.WingetCreate
+wingetcreate submit winget\KohakuLab.kt\<version>
+wingetcreate submit winget\KohakuLab.KohakuTerrarium\<version>
+```
+
+For later releases the workflow can do it with `WINGET_TOKEN`. It has to be a classic token with the
+scope `public_repo`, which reaches every public repository of its account: use an account made for this.
+
+**Site.** Put the lines of `repository/redirects.txt` into its redirects, in that order.
+
+## When a key is lost or stolen
+
+Users trust both public keys from the start, so the spare takes over without anybody doing anything:
+
+```sh
+python packaging/linux/repository/keys.py replace --with kt-spare-key.asc --spare kt-new-spare.asc
+```
+
+Then publish a release, which signs the lists again. New users get the spare and its successor as
+their two keys.
+
+- **Users of before** know the old key and the spare, not the successor. A second loss would make them
+  fetch the source file again, so tell them in the release notes after a replacement.
+- **A stolen key** stays trusted by those users until they fetch the source file again. Whoever has it
+  would still need to change the `package-index` branch or the site to reach anybody.
+- **Both keys lost:** run `make` again. apt and dnf then refuse the source until each user fetches the
+  source file again.
+
+## Try it
+
+```sh
+python packaging/linux/repository/trial/run.py --packages dist/3.0.0 --version 3.0.0 \
+    --newer dist/3.0.1 --newer-version 3.0.1
+```
+
+Needs Docker. It makes a throwaway key, serves the lists and packages as the site and GitHub would, and in
+Ubuntu, Debian and Fedora adds the source, installs, starts `kt serve`, upgrades, goes back and removes;
+changed lists and packages must be refused.
