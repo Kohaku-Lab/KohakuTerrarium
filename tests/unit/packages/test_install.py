@@ -5,6 +5,9 @@ run for real against ``tmp_path``. Every test asserts the on-disk
 result: a copied tree, a ``.link`` pointer, or a clean removal.
 """
 
+import os
+from pathlib import Path
+
 import pytest
 
 from kohakuterrarium.packages import install as install_mod
@@ -392,7 +395,7 @@ class TestPinnedReinstallReplacesCheckout:
         (existing / "kohaku.yaml").write_text("name: myrepo")
         (existing / "OLD_MARKER").touch()
 
-        from kohakuterrarium.packages import git_backend, install as install_mod
+        from kohakuterrarium.packages import git_backend
 
         def fake_clone(url, target, ref=None):
             target.mkdir(parents=True, exist_ok=True)
@@ -401,17 +404,15 @@ class TestPinnedReinstallReplacesCheckout:
 
         monkeypatch.setattr(git_backend, "clone_repo", fake_clone)
 
-        real_replace = install_mod.os.replace
-        calls = {"n": 0}
+        real_replace = os.replace
 
         def angry_replace(src, dst):
-            calls["n"] += 1
-            if calls["n"] == 1:
-                # Simulate Windows refusing the first move.
+            if Path(src) == existing:
+                # Windows refuses to move the installed folder.
                 raise OSError(13, "permission denied (simulated)")
             return real_replace(src, dst)
 
-        monkeypatch.setattr(install_mod.os, "replace", angry_replace)
+        monkeypatch.setattr(os, "replace", angry_replace)
 
         with pytest.raises(OSError, match="permission denied"):
             install_package("https://x/myrepo.git", ref="v2.0.0")
