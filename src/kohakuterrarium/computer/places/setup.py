@@ -31,6 +31,10 @@ class SetUp:
             )
         await asyncio.shield(self._task)
 
+    def forget(self) -> None:
+        """Drop the last failure, as what it was about is deleted."""
+        self.fault = ""
+
     async def _do(
         self, work: Callable[[Report], Awaitable[None]], report: Report
     ) -> None:

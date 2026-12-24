@@ -30,7 +30,7 @@ from kohakuterrarium.computer.places.protocol import (
 )
 
 DESK_SCRIPT = ("sh", "/opt/kt-system/desk.sh")
-SYSTEM_MB = 2500
+SYSTEM_MB = 2900
 SIZE_S = 120.0
 STOP_S = 30.0
 SAID_CHARS = 400

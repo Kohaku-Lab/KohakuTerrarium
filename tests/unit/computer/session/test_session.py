@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 
+from kohakuterrarium.computer.desks import remove_desk
 from kohakuterrarium.computer.errors import (
     ComputerError,
     PlaceBusyError,
@@ -136,6 +137,15 @@ async def test_a_place_that_is_not_ready_says_why(place, session, state, says):
 )
 async def test_a_place_that_gets_something_newer_works_on(place, session, state):
     place.status = state
+    assert (await session.look()).size == (400, 300)
+
+
+async def test_a_creature_hears_that_the_user_deleted_its_desktop(place, session):
+    await session.look()
+    place.desktop.lost = True
+    await remove_desk(place, place.desk_id(session.desk))
+    with pytest.raises(ScreenLostError, match="deleted this desktop"):
+        await session.look()
     assert (await session.look()).size == (400, 300)
 
 

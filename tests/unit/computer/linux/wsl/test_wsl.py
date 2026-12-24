@@ -10,6 +10,7 @@ import pytest
 from kohakuterrarium.computer.errors import PlaceUnavailableError, ScreenLostError
 from kohakuterrarium.computer.linux.wsl import command as command_module
 from kohakuterrarium.computer.linux.wsl import distribution as distribution_module
+from kohakuterrarium.computer.linux.wsl import entries
 from kohakuterrarium.computer.linux.wsl import place as place_module
 from kohakuterrarium.computer.linux.wsl.command import WslError, inside
 from kohakuterrarium.computer.linux.wsl.place import WslPlace
@@ -31,13 +32,15 @@ class FakeWsl:
         self.distributions = ["Ubuntu"]
         self.installed = True
         self.after_install = True
-        self.packages_fail = self.reader_fails = False
+        self.packages_fail = self.reader_fails = self.network_gone = False
         self.given: list[bytes] = []
         self.version = ""
         self.listing = ""
 
-    async def wsl(self, *args, timeout=None, on_line=None):
+    async def wsl(self, *args, timeout=None, on_line=None, temp=None):
         self.asked.append(args)
+        if temp is not None:
+            (temp / "Debian.wsl").write_bytes(b"part")
         match args:
             case ("--status",) if not self.installed:
                 raise WslError("wsl --status: 50")
@@ -45,6 +48,8 @@ class FakeWsl:
                 return "\r\n".join(self.distributions)
             case ("--install", "--no-distribution"):
                 self.installed = self.after_install
+            case ("--install", _, "--name", _, *_) if self.network_gone:
+                raise WslError("wsl --install: the server name was not found")
             case ("--install", _, "--name", name, *_):
                 self.distributions.append(name)
             case ("--unregister", name):
@@ -119,8 +124,24 @@ async def test_the_state_from_nothing_to_ready(fake, monkeypatch):
     assert not any("Ubuntu" in args or "--set-default" in args for args in fake.asked)
     # windows, drives and programs are closed before anything of a creature runs
     assert b"[interop]\nenabled=false" in fake.given[0]
+    assert b"guiApplications=false" in fake.given[0]
     monkeypatch.setattr(place_module.sys, "platform", "linux")
     assert (await place.state()).reason == "not_windows"
+
+
+async def test_a_download_that_was_cut_off_leaves_nothing(fake):
+    fake.network_gone = True
+    place = WslPlace()
+    folder = place.distribution.folder
+    # what stays when KohakuTerrarium itself ends in the middle
+    (folder / "fetched").mkdir(parents=True)
+    (folder / "fetched" / "Debian.wsl").write_bytes(b"old part")
+    with pytest.raises(PlaceUnavailableError, match="name was not found"):
+        await place.set_up(lambda stage: None)
+    assert list(folder.iterdir()) == []
+    fake.network_gone = False
+    await _ready(place)
+    assert [path.name for path in folder.iterdir()] == ["programs"]
 
 
 async def test_programs_that_failed_are_installed_at_the_next_try(fake):
@@ -255,9 +276,34 @@ async def test_listing_and_deleting_desks(fake):
     assert not any("remove" in command for command in fake.inside)
     await place.remove("desk-2")
     assert fake.inside[-1][-2:] == ("remove", "desk-2")
+    place.distribution.folder.joinpath("programs").write_text("older")
+    fake.packages_fail = True
+    with pytest.raises(PlaceUnavailableError):
+        await place.set_up(lambda stage: None)
     await place.clear()
     assert fake.distributions == ["Ubuntu"]
-    assert (await place.state()).status == CAN_SET_UP
+    state = await place.state()
+    # a failure of what is deleted is not told any more
+    assert (state.status, state.detail) == (CAN_SET_UP, "")
+
+
+async def test_only_the_entries_of_our_own_system_are_deleted(monkeypatch, tmp_path):
+    def known(name):
+        paths = [tmp_path / f"{name}.lnk", tmp_path / f"{name}.json"]
+        for path in paths:
+            path.touch()
+        given = zip(entries.ENTRIES, map(str, paths), strict=True)
+        return {"DistributionName": name, **dict(given)}
+
+    # Docker's own has neither, and another program may have deleted one of ours
+    listed = [known("Ubuntu"), {"DistributionName": "docker"}, known("KohakuTerrarium")]
+    monkeypatch.setattr(entries, "distributions", lambda: iter(listed))
+    (tmp_path / "KohakuTerrarium.lnk").unlink()
+    entries.hide("KohakuTerrarium")
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "Ubuntu.json",
+        "Ubuntu.lnk",
+    ]
 
 
 async def test_without_wsl_there_is_no_place_and_no_desk(fake, monkeypatch):
