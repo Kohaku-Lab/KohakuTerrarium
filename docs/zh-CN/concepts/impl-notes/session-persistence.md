@@ -218,7 +218,7 @@ cache：
 
 3. **Startup reconcile**。`get_session_index_default` 这个 singleton
    在每个进程第一次打开时跑 reconcile。第一次开启时跑 full
-   reconcile（bootstrap）并设置 `bootstrap_completed` 旗标；之后的
+   reconcile（bootstrap）并设置 `bootstrap_completed` 标记；之后的
    每次开启（server 重启）跑增量路径，于是另一个进程在 server
    关闭期间产出的会话（例如另一个终端跑的 `kt run`）会被自动
    接进来。这里若失败会大声记进日志，但绝不挡 server 启动：提供

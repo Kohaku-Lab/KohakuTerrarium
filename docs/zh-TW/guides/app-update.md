@@ -224,4 +224,4 @@ fallback 路徑；如果你的鏡像供應 `.tar.gz` 工件，沒有 `zstandard`
 ## 參見
 
 - [設定參考](../reference/configuration.md)：所有設定欄位
-- [CLI 參考](../reference/cli.md)：全部 `kt self-update` 旗標
+- [CLI 參考](../reference/cli.md)：全部 `kt self-update` 選項

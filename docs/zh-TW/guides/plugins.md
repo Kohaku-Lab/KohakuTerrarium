@@ -9,7 +9,7 @@ tags:
 
 # 外掛
 
-給想在模組之間的*接縫*加上行為、又不想 fork 任何模組的讀者。
+這一頁給想在模組*之間*加上行為、又不想改動任何模組的人看。
 
 外掛修改的是控制器、工具、子代理與 LLM 之間的連接方式，而不是模組本身。外掛是一個類別 `BasePlugin`：它掛在執行期事件上（LLM 呼叫前後、工具分派與執行前後、子代理執行、壓縮、中斷等），也可以往系統提示詞貢獻文字。
 
@@ -25,17 +25,17 @@ tags:
 | 寫進生物本身 | **Studio** → 該生物 | | 生物設定的 `plugins:` |
 | 安裝套件裡的外掛 | **資源庫** → **瀏覽** | | `kt install @<name>` |
 
-## 什麼時候該寫 plugin、tool 或 module
+## 該寫外掛、工具還是模組
 
-- *工具* 是 LLM 可以用名字呼叫的東西。
-- *模組*（input/output/trigger/sub-agent）是一整個執行時介面。
-- *外掛* 是在它們*之間*執行的規則，像 guard、accounting、prompt injection、memory retrieval。
+- *工具*是模型叫名字就能用的東西。
+- *模組*（輸入、輸出、觸發器、子代理）是一整塊執行期的介面。
+- *外掛*是在它們*之間*執行的規則，例如擋下危險的呼叫、計算用量、加上提示詞、找出相關的記憶。
 
 如果你的需求是「每次在 X 前後，都做 Y」，答案幾乎總是外掛。
 
-## Prompt 貢獻
+## 提供提示詞
 
-契約：
+做法：
 
 - 繼承 `BasePlugin`。
 - 設定 `name`、`priority`（數字越小，在外掛貢獻中越靠前）。
@@ -62,23 +62,23 @@ class ProjectHeaderPlugin(BasePlugin):
 
 文字可以在生物執行時改變。KT 在每次請求前詢問，模型會在最新訊息旁讀到新的版本；外掛不必通知任何人。每次請求都不同的文字，例如時間，請改用 `context.inject_message_before_llm("user", text)`。
 
-提示詞聚合器依 priority 收集這些貢獻，放進系統提示詞的 `## Plugin contributions` 位置，父代理與子代理都一樣。框架自己的區段（工具清單、工具指引、skills、group 區塊、執行模型）是框架區塊而不是外掛，見 [提示詞聚合](../concepts/impl-notes/prompt-aggregation.md)。
+提示詞聚合器依 priority 收集這些貢獻，放進系統提示詞的 `## Plugin contributions` 位置，父代理和子代理都一樣。工具清單、工具指引、skills、團隊和執行方式這些區段屬於框架，不是外掛，見 [提示詞聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
 教模型一種回答形式的外掛（行內元件、整頁應用），改為實作 `presentation_contribution(context) -> str | None`。這些內容依 priority 收集進 `## Presenting your answer`，緊接在生物的基礎提示詞之後；沒有外掛回傳內容時，這個區段不存在。內容取決於連著的用戶端能畫什麼時，把那些 renderer id 列在類別屬性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一個出現或離開時，KT 會重新詢問，和用 `requires_renderers` 限制的工具一樣，並在最新訊息旁把差異告訴模型。
 
 工具本身也可以透過 `prompt_contribution()` 貢獻短的提示詞指引，彙整進 `## Tool guidance` 區段，和外掛無關。
 
-Priority 越低越早執行。用它把外掛放到正確的位置。
+`priority` 越小越早執行，用它把外掛排到正確的位置。
 
 ## Lifecycle hook
 
 繼承 `BasePlugin`，並實作以下任意 hook。`pre_*`、`post_*` 與 `on_*` 除非另外註明都是 async，其他不是。
 
-| Hook | Signature | 效果 |
+| Hook | 寫法 | 效果 |
 |---|---|---|
 | `on_load(context)` | agent 啟動時初始化 |（無）|
 | `on_unload()` | 停止時清理 |（無）|
-| `on_disable()` | 同步；執行期停用生效後呼叫 | 只是通知，不是拆除屏障：釋放外掛持有的資源；管理器不會等待清理，需自行安排它與之後重新啟用時 `on_load` 的順序，並在 `on_unload` 中等待 |
+| `on_disable()` | 同步；執行期停用生效後呼叫 | 在這裡放掉外掛佔用的東西。KT 不會等你清理完：之後重新啟用時的 `on_load` 可能更早開始，順序要自己處理，並在 `on_unload` 裡等它做完 |
 | `keeps_awake()` | 同步；回傳 `bool` | [閒置的程序](serving.md#讓生物在自己的程序裡執行)現在結束的話，是否會錯過或失去外掛的什麼。它的 task 與觸發器會自動算進去；執行緒、程式與連線由它說明 |
 | `should_apply(context)` | 回傳 `bool` | 依 agent 或模型動態決定是否適用 |
 | `pre_llm_call(messages, **kwargs)` | 回傳 `list[dict] \| None` | 取代送往 LLM 的訊息。請加在最後，[不要加在開頭](../reference/plugin-hooks.md#llm-hooks) |
@@ -101,14 +101,14 @@ Priority 越低越早執行。用它把外掛放到正確的位置。
 
 `pre_tool_execute` / `post_tool_execute` 收到的關鍵字參數包含 `tool_name`、`tool`（工具實例），在主代理中還有 `job_id` 與 `context`。請一律接受 `**kwargs`；之後可能加入新的關鍵字。
 
-Fire-and-forget 回呼（沒有回傳值、也無法修改內容）：
+只是通知的回呼（不看回傳值，也改不了內容）：
 
 - `on_agent_start`、`on_agent_stop`
 - `on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`
 - `on_session_attach`
 - `on_compact_end`
 
-也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 宣告一個便宜的靜態條件。
+只想在某些 agent 或模型上使用時，寫 `applies_to = {agent_names: [...], model_patterns: [...]}` 就好，不必寫程式判斷。
 
 ### 外掛的設定
 
@@ -384,7 +384,7 @@ Sandbox 用兩個 hook：
 
 ## 在執行時管理外掛
 
-Slash 指令：
+指令：
 
 ```
 /plugin list
@@ -393,7 +393,7 @@ Slash 指令：
 /plugin toggle tool_guard
 ```
 
-外掛只在 agent 啟動時載入一次；enable/disable 是執行期的旗標，不是重新載入。重新啟用時，管理器會再執行一次 `on_load()`。選項可以在生物執行時更改，在工作階段的**設定** → **工具與外掛**；改過的設定檔從下次啟動起生效。
+外掛只在 agent 啟動時載入一次；停用和啟用不會重新載入它，只是啟用時再執行一次 `on_load()`。選項可以在生物執行時更改，在工作階段的**設定** → **工具與外掛**；改過的設定檔從下次啟動起生效。
 
 ## 工具來源與關閉工具
 
@@ -437,7 +437,7 @@ Slash 指令：
 
 ## 發佈外掛
 
-打包進 package：
+放進套件：
 
 ```yaml
 # my-pack/kohaku.yaml
@@ -466,7 +466,7 @@ plugins:
 - 依 `priority` 執行，數字小的先；相同時依設定裡的順序。
 - 每個 `pre_*` hook 收到前一個外掛回傳的值，每個 `post_*` hook 收到前一個外掛的結果。回傳 `None` 表示保持原值。
 - Fire-and-forget hook 全都會執行。
-- hook 出錯時，那次呼叫略過這個外掛並繼續執行；只有 `pre_*` hook 丟出的 `PluginBlockError` 會停止操作。每個 hook 第一次出錯會在對話裡顯示一行；外掛載入時出錯則是 `kt run` 和網頁的警告。每次出錯都連同 traceback 寫進紀錄（`~/.kohakuterrarium/logs/`；設 `KT_LOG_STDERR=1` 會顯示在終端機）。`pre_*` hook 回傳的型別和上面的表不同，也算出錯。
+- hook 出錯時，那次呼叫略過這個外掛，其他照常；只有 `pre_*` hook 丟出的 `PluginBlockError` 會停止操作。每個 hook 第一次出錯會在對話裡顯示一行；外掛載入時出錯則是 `kt run` 和網頁的警告。每次出錯都連同 traceback 寫進紀錄（`~/.kohakuterrarium/logs/`；設 `KT_LOG_STDERR=1` 會顯示在終端機）。`pre_*` hook 回傳的型別和上面的表不同，也算出錯。
 
 任何 `pre_*` hook 丟出 `PluginBlockError`，後面的外掛都不再執行。
 
@@ -492,15 +492,15 @@ async def test_guard(tmp_path):
 
 ## 疑難排解
 
-- **找不到外掛 class。** 檢查 `class` 欄位（不是 `class_name`；外掛用的是 `class`）。設定載入器兩者都接受，但 package manifest 用的是 `class`。
-- **Hook 從來沒觸發。** 執行 `kt doctor <生物>`：看起來像 hook 但不是的方法，它會指出來。
+- **找不到外掛的類別。** 看 `class` 欄位有沒有寫對：生物設定裡 `class_name` 也可以，套件的 manifest 只認 `class`。
+- **Hook 從來沒有執行。** 執行 `kt doctor <生物>`：看起來像 hook 但不是的方法，它會指出來。
 - **外掛沒有作用，對話說它出錯了。** 那一行寫著 hook 和錯誤；traceback 在紀錄裡。
 - **`PluginBlockError` 丟出了，但呼叫還是執行了。** 你是在 `post_*` hook 裡丟出的。要阻擋，請用 `pre_tool_execute`。
-- **對順序敏感的外掛堆疊行為不對。** Hook 依 `priority` 執行；修改它，或在相同時調整 `plugins:` 清單的順序。
+- **好幾個外掛的先後不對。** Hook 依 `priority` 執行。改它的數字；數字相同時，改 `plugins:` 清單裡的順序。
 
 ## 延伸閱讀
 
 - [examples/plugins/](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/plugins)：每種 hook 類型各有一個範例。
 - [自訂模組](custom-modules.md)：撰寫外掛所包圍的那些模組。
-- [參考 / plugin hooks](../reference/plugin-hooks.md)：所有 hook 的完整 signature。
-- [概念 / 外掛](../concepts/modules/plugin.md)：設計理由。
+- [參考：plugin hooks](../reference/plugin-hooks.md)：每個 hook 完整的寫法。
+- [概念：外掛](../concepts/modules/plugin.md)：為什麼這樣設計。

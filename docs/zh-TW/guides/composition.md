@@ -1,6 +1,6 @@
 ---
 title: 組合代數
-summary: 用 sequence / parallel / fallback / retry 運算子，在純 Python 裡把 agent 與 async callable 串接起來。
+summary: 在 Python 裡用四個運算子把 agent 和函式串起來：接著做、同時做、失敗換另一個、重試。
 tags:
   - guides
   - python
@@ -9,20 +9,20 @@ tags:
 
 # 組合
 
-寫給想在純 Python 裡做多代理編排、又不想先架一個生態瓶 (terrarium) 的讀者。
+這一頁給想在 Python 裡讓好幾隻 agent 一起工作、又不需要一個生態瓶的人。
 
-組合代數把 agent 與 async callable 都當成可組合的單元。四個運算子 (`>>`、`&`、`|`、`*`) 涵蓋序列、平行、fallback 與重試。所有結果都回傳一個可以繼續組合的 `BaseRunnable`。
+agent 和 async 函式都可以當成積木。四個運算子 `>>`、`&`、`|`、`*` 分別是接著做、同時做、失敗時換另一個、重試。結果還是一塊積木（`BaseRunnable`），可以繼續接下去。
 
 概念入門：[組合代數](../concepts/python-native/composition-algebra.md)、[Agent 作為 Python 物件](../concepts/python-native/agent-as-python-object.md)。
 
-當你想把迴圈放在生物 (creature) 外面時，用這份指南，例如 writer ↔ reviewer 跑到通過為止、平行 ensemble、由便宜到昂貴的 fallback 鏈。要的是有共享頻道的橫向多代理系統時，改用[生態瓶](terrariums.md)。
+迴圈由你的程式控制時，用這一頁的做法，例如 writer 和 reviewer 來回直到通過、同時問好幾隻，或先試便宜的再試貴的。要好幾隻生物用頻道一直合作時，用[生態瓶](terrariums.md)。
 
 ## 運算子
 
 | 運算子 | 意義 |
 |---|---|
 | `a >> b` | 序列：`b(a(x))`。自動攤平。右邊放 dict 會變成 `Router`。 |
-| `a & b` | 平行：兩邊並行執行，回傳結果的 **tuple**。第一個失敗發生時，其餘還活著的兄弟會先被取消並等待完成，例外才往上傳。 |
+| `a & b` | 平行：兩邊並行執行，回傳結果的 **tuple**。有一邊失敗時，會先停下另一邊，再丟出例外。 |
 | `a \| b` | Fallback：`a` 拋錯時，用原始輸入跑 `b`。`b` 也失敗時，`a` 的例外會以 `__cause__` 鏈上去。 |
 | `a * N` | 重試：遇到例外最多嘗試 `N` 次 (立即重試、不延遲)。 |
 
@@ -64,10 +64,7 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
 
 - `config`：`AgentConfig`、檔案系統路徑，或
   `@pkg/creatures/<name>` 參照。
-- `engine`：要生成進去的共用 `Terrarium`。省略時，每個包裝器
-  自己架一個私有引擎，並隨 runnable 一起收掉；傳共用引擎可以
-  把啟動成本攤平到多個 compose agent 上 (此時關閉 runnable
-  只會移除它的生物，不會動到你的引擎)。
+- `engine`：放進哪一個共用的 `Terrarium`。不寫時，每一塊各有自己的引擎，用完一起關掉。給它一個共用的引擎，就不必每次都等引擎啟動；這時關掉積木只會移除它的生物，你的引擎不受影響。
 - `pwd`：生物的工作資料夾 (不動全域 chdir)。
 - `llm`：profile 名稱、`LLMProfile` 或供應商實例，文法同
   `Agent.build` / `Terrarium.add_creature`。
@@ -190,10 +187,7 @@ ensemble = (fast & deep & creative) >> (lambda results: max(results, key=len))
 best = await ensemble("What is recursion?")
 ```
 
-三者並行執行，所以你付的是最大延遲，不是總和。
-Product 結果是一個 tuple，按分支順序排列。某個分支拋錯時，
-其他分支會先被取消 (並等待完成)，例外才往上傳，
-不會留下脫韁的 agent 繼續燒 LLM 輪次。
+三隻同時執行，所以等的是最慢的那一隻，不是三隻加起來。結果是一個 tuple，照你寫的順序。有一隻失敗時，會先停下其他的，再丟出例外，不會有 agent 在後面繼續花錢。
 
 只要有一個好答案就行時，問兩個模型（名稱見 `kt model list`），用最先答好的：
 

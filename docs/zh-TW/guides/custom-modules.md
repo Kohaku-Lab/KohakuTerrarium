@@ -1,6 +1,6 @@
 ---
 title: 自訂模組
-summary: 依模組協定寫出自訂輸入、觸發器、工具、輸出、子代理，並註冊進設定。
+summary: 自己寫輸入、觸發器、工具、輸出和子代理，並在生物的設定裡使用它們。
 tags:
   - guides
   - extending
@@ -9,25 +9,25 @@ tags:
 
 # 自訂模組
 
-給想要自己寫工具、輸入、輸出、觸發器、子代理的讀者。
+這一頁給想自己寫工具、輸入、輸出、觸發器或子代理的人。
 
-KohakuTerrarium 每個可擴充的介面都是一個 Python 協定。你實作協定、在 config 指向你的模組，剩下框架會處理。不需要改框架原始碼。
+這五種東西都是照著一個 Python 介面寫的類別。寫好之後在設定裡指到它，KT 就會使用，不必改 KT 的原始碼。
 
-觀念預備：[模組索引](../concepts/modules/README.md)，以及 `../concepts/modules/` 下每個模組各自的頁面。
+先讀概念：[模組](../concepts/modules/README.md)，以及 `../concepts/modules/` 底下每種模組各自的一頁。
 
-## 自訂模組長什麼樣
+## 長什麼樣子
 
-每個模組就是一支 Python 檔 (放哪都可以，通常放在生物資料夾裡、或某個套件裡)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指過去。(每種模組的 YAML key 都是 `class`。外掛為了向後相容也接受 `class_name`；見 [外掛](plugins.md)。)
+一個模組就是一個 Python 檔案，放在哪裡都可以，通常在生物的資料夾或套件裡。設定裡用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（每一種都寫 `class`。外掛另外也接受舊的寫法 `class_name`，見[外掛](plugins.md)。）
 
-五種模組接線方式都一樣。差別只在實作哪個協定。
+五種模組的接法都一樣，差別只在要實作哪些方法。
 
 ## 工具
 
-契約 (`kohakuterrarium.modules.tool.base`)：
+要寫的東西（`kohakuterrarium.modules.tool.base`）：
 
 - 繼承 `BaseTool`
 - 實作 `tool_name`、`description` 與 `_execute(args, **kwargs) -> ToolResult`
-- 在 `parameters` 用 JSON schema 向模型說明引數 (或由 `get_parameters_schema()` 回傳)
+- 在 `parameters` 用 JSON schema 向模型說明參數 (或由 `get_parameters_schema()` 回傳)
 - 需要 `context=ToolContext` 時設 `needs_context = True`
 - 要跑好幾分鐘的工作設 `execution_mode = ExecutionMode.BACKGROUND`；沒有設定時，輪次會等結果
 - 選用：以 `prompt_contribution()` 提供簡短的提示詞提示
@@ -79,11 +79,11 @@ tools:
 
 - **direct** (預設)：在同一輪 await，結果變成 `tool_complete` 事件。
 - **background**：送出後回傳 job id，結果晚點再到。
-- **stateful**：類似 generator，跨輪 yield 中間結果。
+- **stateful**：做一段、給一段結果，可以跨好幾輪。
 
 並行是另一個設定：工具會不安全地改動共用狀態時（破壞性的 shell 指令、寫入同一個資源等），設 `is_concurrency_safe = False`。executor 會按回答裡的順序執行這類工具的直接呼叫；轉到背景的不會擋住其他呼叫。
 
-Provider-native 工具又是另一類。要做這種工具，設 `is_provider_native = True` 與 `provider_support = frozenset({...})`；executor 會略過它，由供應商在連線的另一端處理。
+還有一種工具由供應商自己執行。要做這種工具，設 `is_provider_native = True` 與 `provider_support = frozenset({...})`；executor 會略過它，由供應商在連線的另一端處理。
 
 ### 檔案路徑參數
 
@@ -201,7 +201,7 @@ assert "Did the thing to x" in llm.last_user_message
 
 ## 輸入
 
-契約 (`kohakuterrarium.modules.input.base`)：
+要寫的東西（`kohakuterrarium.modules.input.base`）：
 
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
@@ -258,11 +258,11 @@ input:
 
 ## 輸出
 
-契約 (`kohakuterrarium.modules.output.base`)：
+要寫的東西（`kohakuterrarium.modules.output.base`）：
 
 - `async start()`、`async stop()`
-- `async write(content: str)`：完整訊息
-- `async write_stream(chunk: str)`：串流 chunk
+- `async write(content: str)`：一則完整的文字
+- `async write_stream(chunk: str)`：正在寫的文字，一次一小段
 - `async flush()`
 - `async on_processing_start()`、`async on_processing_end()`
 - `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
@@ -318,7 +318,7 @@ output:
     webhook_url: "${DISCORD_WEBHOOK}"
 ```
 
-或者當作一個 named 側通道 (主輸出還是 stdout，工具可以 route 到這裡)：
+也可以當成另外一條有名字的輸出：主要的輸出還是 stdout，工具可以指定送到這裡：
 
 ```yaml
 output:
@@ -333,14 +333,14 @@ output:
 
 ## 觸發器
 
-契約 (`kohakuterrarium.modules.trigger.base`)：
+要寫的東西（`kohakuterrarium.modules.trigger.base`）：
 
 - `async wait_for_trigger() -> TriggerEvent | None`
 - 選用：`async _on_start()`、`async _on_stop()`
 - 選用類別屬性：`resumable`、`universal`
 - 若 `resumable`：`to_resume_dict()` / `from_resume_dict()`
 
-最小的 timer：
+最簡單的計時器：
 
 ```python
 # triggers/timer.py
@@ -377,7 +377,7 @@ triggers:
 
 每個註冊的觸發器都透過 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。觸發器管理員在加入觸發器時（來自設定、執行期、setup 工具或恢復）呼叫它，宿主身分改變時再呼叫一次。預設實作會存下 `self.host_creature_id`、`self.host_agent_name` 與對 agent 的弱參照，可由 `self.host_agent` 讀取（agent 消失後為 `None`）。由 Terrarium 托管時，`host_creature_id` 是引擎的生物 id；單獨的 agent 則是它的設定名稱；由同一份設定建立的兩隻生物有不同的 id。游標等各生物專屬的鍵請用它。覆寫時應呼叫 `super().bind_host(...)`。
 
-`universal: True` 標記這個類別可以由 agent 自己 setup。在類別上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(選用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一筆 `type: trigger` + `name: <setup_tool_name>`。框架會把這個類別包成一個以 `setup_tool_name` 為名的工具，呼叫它時就透過 agent 的 `TriggerManager` 在背景裝設觸發器。
+`universal: True` 表示 agent 可以自己裝這種觸發器。在類別上寫好 `setup_tool_name`、`setup_description`、`setup_param_schema`（`setup_full_doc` 可以不寫），再在生物設定的 `tools:` 加上 `type: trigger` 和 `name: <setup_tool_name>`。生物就會多一個叫這個名字的工具，呼叫它就會在背景裝上觸發器。
 
 ## 聊天應用
 
@@ -535,7 +535,7 @@ class MyChat(ChatApp):
 
 ## 子代理
 
-子代理由 `SubAgentConfig` (一個 config dataclass) 定義，你很少需要直接繼承 `SubAgent`。通常的做法是寫一支 Python 模組、export 一個 config 物件：
+子代理由 `SubAgentConfig` 描述，很少需要自己繼承 `SubAgent`。通常是寫一個 Python 模組，裡面放一個設定物件：
 
 ```python
 # subagents/specialist.py
@@ -571,7 +571,7 @@ subagents:
     config: SPECIALIST_CONFIG
 ```
 
-很多專家不需要 Python 模組。省略 `module` 和 `config`，即可在 YAML 中內聯同一份設定：
+很多子代理連 Python 模組都不需要。不寫 `module` 和 `config`，直接把同樣的設定寫在 YAML 裡：
 
 ```yaml
 subagents:
@@ -589,7 +589,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-如果子代理要包另一個完整的自訂 agent (例如接別的框架，或純 Python 實作)，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [concepts/modules/sub-agent](../concepts/modules/sub-agent.md)。
+子代理裡面要跑的是別的框架或你自己寫的 agent 時，就繼承 `SubAgent` 實作 `async run(input_text) -> SubAgentResult`。見 [concepts/modules/sub-agent](../concepts/modules/sub-agent.md)。
 
 ## 打包自訂模組
 
@@ -621,7 +621,7 @@ python_dependencies:
   - httpx>=0.27
 ```
 
-其他 config 就能用 `type: package` 參照，框架會從 `my_pack.tools.my_tool:MyTool` 把 class 拉出來。
+其他設定就能用 `type: package` 使用它，KT 會從 `my_pack.tools.my_tool:MyTool` 載入類別。
 
 見 [套件](packages.md)。
 
@@ -633,13 +633,13 @@ python_dependencies:
 
 ## 疑難排解
 
-- **Module not found。** `module:` 路徑是相對於生物資料夾。如果會有歧義就用絕對路徑。
-- **工具沒出現在提示詞裡。** 跑 `kt info path/to/creature`。八成是被默默拒絕了：確認 YAML 裡 `class:` 的值跟模組實際的 class 名稱有對上。(YAML key 是 `class`、不是 `class_name`；外掛為了向後相容也接 `class_name`，但工具 / 輸入 / 輸出 / 觸發器 / 子代理都要用 `class`。)
-- **觸發器不會恢復。** 在類別設 `resumable = True` 並實作 `to_resume_dict()`。
+- **找不到模組。** `module:` 的路徑從生物的資料夾算起。不確定時就寫絕對路徑。
+- **模型看不到工具。** 執行 `kt info path/to/creature`。多半是 `class:` 的名稱和檔案裡的類別對不上。（要寫 `class`，不是 `class_name`；只有外掛兩種都接受。）
+- **觸發器恢復之後不見了。** 在類別上設 `resumable = True`，並實作 `to_resume_dict()`。
 
 ## 延伸閱讀
 
-- [外掛](plugins.md)：模組之間**接縫**的行為 (pre/post hook)。
-- [套件](packages.md)：把模組打包出去重用。
+- [外掛](plugins.md)：在模組*之間*加上行為。
+- [套件](packages.md)：把模組打包，給別的生物或別人使用。
 - [Reference / Python API](../reference/python.md)：`BaseTool`、`BaseInputModule`、`BaseOutputModule`、`BaseTrigger`、`SubAgentConfig`。
 - [概念 / 模組](../concepts/modules/README.md)：每個模組一頁。

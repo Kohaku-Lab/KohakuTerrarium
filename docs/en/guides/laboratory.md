@@ -779,7 +779,7 @@ won't appear in the host's logs.
 | Symptom | Likely cause |
 |---------|--------------|
 | A creature runs on the host instead of a worker | The request named no `on_node`. Pick the worker under **Run on**. A recipe runs wholly on the machine you pick; it is not split across machines automatically. |
-| Worker connects then immediately disconnects | Token mismatch. Hello/Welcome handshake logs the rejection at INFO. |
+| Worker connects then immediately disconnects | Token mismatch. The host's log has a line `rejecting client: auth failed`. |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | The saved file does not say which creature it belongs to. Start the creature again. |
 | `The host has no valid Codex login to lend to this machine` | The worker has no Codex login of its own, and the one of the host is missing or has expired. Log in on the host (`kt login codex`), then choose the model again; or [log in on the worker](#codex-on-a-worker). |
 | `Codex subscription login expired. Run: kt login codex` | The worker's own login ended. [Log in on the worker](#codex-on-a-worker) again. |

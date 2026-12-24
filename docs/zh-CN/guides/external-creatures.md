@@ -9,13 +9,13 @@ tags:
 
 # 外部生物
 
-外部生物是控制器（推理循环和模型）由外部 Agent harness 提供的生物：harness 是一个自己运行循环的程序或服务。包通过继承 `kohakuterrarium.external.ExternalCreature` 来实现它。
+外部生物是控制器（思考的循环和模型）由别的 Agent 程序提供的生物。这种自己跑完整个循环的程序或服务，这里叫 harness。包通过继承 `kohakuterrarium.external.ExternalCreature` 来实现它。
 
-`ExternalCreature` 继承 KT 的生物运行时类（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、频道、输出接线和会话都像对待其他生物一样使用它。只有一步不同：普通生物运行 KT 控制器循环的地方，外部生物调用子类的 `run_turn`。
+`ExternalCreature` 继承 KT 的生物运行期类（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、频道、输出接线与会话都像对待其他生物一样使用它。不同的只有一步：一般生物运行 KT 的控制器循环，外部生物改为调用你写的 `run_turn`。
 
 有两个包带来可以直接使用的外部生物，只要那个程序已在这台电脑上安装并登录：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code)（Claude Code）和 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy)（Google Antigravity；先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。本页其余部分说明如何自己写一个。
 
-**harness 拥有自己的循环。** KT 从不逐步驱动 harness，也从不把 harness 或它的后端当作模型使用。KT 提供给 harness 的一切（工具、子代理、策略、审批、输出）都是 harness 主动调用的服务。
+**循环是 harness 的。** KT 不会一步一步指挥它，也不会把它当成模型来用。KT 提供的工具、子代理、规则、批准和输出，都由 harness 在需要时来调用。
 
 ## 编写子类
 

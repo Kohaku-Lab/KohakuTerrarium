@@ -499,7 +499,7 @@ LLM 憑證是 per-process，不是 per-cluster。預設是
    先 local、後 host。主機只借出 access 權杖，自己保留 refresh
    權杖，因此登入只由主機更新。
 
-`--home-dir` 旗標（`kt serve`、`kt lab-client`）會設定
+`--home-dir` 選項（`kt serve`、`kt lab-client`）會設定
 `KT_CONFIG_DIR`，所以每個 worker 都可以在磁碟上攜帶自己獨立
 的憑證儲存。
 

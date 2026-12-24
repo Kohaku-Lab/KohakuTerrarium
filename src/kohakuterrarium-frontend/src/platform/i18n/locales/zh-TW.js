@@ -928,7 +928,7 @@ export default {
   "studio.module.guard.hint": "此模組定義於工作區之外 — Studio 僅編輯 <root>/modules/ 之下的檔案。",
 
   "studio.module.notFound.title": ({ kind, name }) => `找不到 ${kind}/${name} 的工作區檔案。`,
-  "studio.module.notFound.hint": "可以在儀表板建立，或檢查名稱有沒有寫錯。",
+  "studio.module.notFound.hint": "可以在 Studio 建立，或檢查名稱有沒有寫錯。",
 
   "studio.module.preview.title": "生物看到的樣子",
   "studio.module.preview.hint": ({ kind }) =>
@@ -1153,7 +1153,7 @@ export default {
   "shell.tab.closeOthers": "關閉其他分頁",
   "shell.tab.closeLeft": "關閉左側分頁",
   "shell.tab.closeRight": "關閉右側分頁",
-  "shell.tab.dashboardLocked": "儀表板分頁無法關閉",
+  "shell.tab.dashboardLocked": "實驗室分頁無法關閉",
   "shell.tab.suffix.talk": "聊天",
   "shell.tab.suffix.watch": "檢視器",
   "shell.tab.suffix.creature": "生物",

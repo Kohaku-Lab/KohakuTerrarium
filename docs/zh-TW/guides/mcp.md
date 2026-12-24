@@ -211,7 +211,7 @@ Agent 執行時底層就是用這套機制。
 `call_tool` 以文字回傳結果：文字部分以換行串接，二進位部分顯示為
 `[binary data: N bytes]`，伺服器把結果標為錯誤時會加上 `[MCP Error] ` 前綴。
 `call_tool_result` 接受相同參數，回傳原始的 `mcp.types.CallToolResult`
-（結構化內容、圖片、`isError` 旗標），給需要自行呈現結果的呼叫端使用。
+（結構化內容、圖片、`isError` 標記），給需要自行呈現結果的呼叫端使用。
 伺服器未連線或沒有列出該工具時，兩者都會拋出 `ValueError`。`list_resources(server)`
 回傳字典清單（`uri`、`name`、`description`、`mime_type`、`template`），
 `read_resource(server, uri)` 回傳文字；伺服器未連線或沒有提供資源時拋出 `ValueError`。

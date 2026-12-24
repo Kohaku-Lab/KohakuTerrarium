@@ -60,7 +60,7 @@ docker compose -f examples/deployment/compose-all.yml up -d
 docker compose -f examples/deployment/compose-all.yml logs -f kt
 ```
 
-The first log line shows the generated token (or echoes your env var):
+The log begins with the token:
 
 ```
 [aio] Lab token: 8a3f7c…
@@ -221,10 +221,10 @@ encrypt the channel.
 
 ## Health probes
 
-Every image exposes `/healthz` and `/readyz` on the HTTP port. Use
-them for:
+The host image and the AIO image expose `/healthz` and `/readyz` on the
+HTTP port; the worker image has no HTTP port. Use them for:
 
-- Docker `HEALTHCHECK` (already wired in the official Dockerfiles).
+- Docker `HEALTHCHECK` (already wired in these two images).
 - Kubernetes liveness / readiness probes.
 - Reverse-proxy upstream health checks (so nginx withdraws traffic
   during a rolling restart).

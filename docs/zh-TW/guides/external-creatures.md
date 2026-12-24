@@ -9,13 +9,13 @@ tags:
 
 # 外部生物
 
-外部生物是控制器（推理迴圈與模型）由外部 agent harness 提供的生物：harness 是一個自己執行迴圈的程式或服務。套件透過繼承 `kohakuterrarium.external.ExternalCreature` 來實作它。
+外部生物是控制器（思考的迴圈和模型）由別的 agent 程式提供的生物。這種自己跑完整個迴圈的程式或服務，這裡叫 harness。套件透過繼承 `kohakuterrarium.external.ExternalCreature` 來實作它。
 
-`ExternalCreature` 繼承 KT 的生物執行期類別（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、頻道、輸出接線與工作階段都像對待其他生物一樣使用它。只有一步不同：一般生物執行 KT 控制器迴圈的地方，外部生物呼叫子類別的 `run_turn`。
+`ExternalCreature` 繼承 KT 的生物執行期類別（`Agent`）。引擎、Studio、HTTP/WS API、Web UI、TUI、頻道、輸出接線與工作階段都像對待其他生物一樣使用它。不同的只有一步：一般生物執行 KT 的控制器迴圈，外部生物改為呼叫你寫的 `run_turn`。
 
 有兩個套件帶來可以直接使用的外部生物，只要那個程式已在這台電腦上安裝並登入：[`@kt-claude-code`](https://github.com/Kohaku-Lab/kt-claude-code)（Claude Code）與 [`@kt-agy`](https://github.com/Kohaku-Lab/kt-agy)（Google Antigravity；先 `kt install @kt-agy`，再 `kt run @kt-agy/creatures/agy`）。本頁其餘部分說明如何自己寫一個。
 
-**harness 擁有自己的迴圈。** KT 從不逐步驅動 harness，也從不把 harness 或它的後端當作模型使用。KT 提供給 harness 的一切（工具、子代理、策略、審核、輸出）都是 harness 主動呼叫的服務。
+**迴圈是 harness 的。** KT 不會一步一步指揮它，也不會把它當成模型來用。KT 提供的工具、子代理、規則、核准和輸出，都由 harness 在需要時來呼叫。
 
 ## 撰寫子類別
 
@@ -142,14 +142,14 @@ llm_backends:
     locked_creature: true    # MyHarnessCreature 生物只能選擇這些模型
 ```
 
-| 旗標 | 效果 | 拒絕訊息 |
+| 標記 | 效果 | 拒絕訊息 |
 | --- | --- | --- |
 | `exclusive_models` | 只有該條目 `creature_class` 的生物可以選擇此後端的模型。 | `Models of backend 'X' can only be used by <class> creatures` |
 | `locked_creature` | 該條目 `creature_class` 的生物只能選擇此後端的模型。 | `This creature ('name') can only use models of backend 'X'` |
 
-- 每次切換模型都會檢查旗標：`agent.switch_model()`、CLI 與 TUI 中的 `/model`、Studio，以及 HTTP 切換路由（回傳 `400`）。拒絕時拋出 `ModelSelectionRestrictedError`（一種 `ValueError`），目前模型保持不變。
+- 每次切換模型都會檢查選項：`agent.switch_model()`、CLI 與 TUI 中的 `/model`、Studio，以及 HTTP 切換路由（回傳 `400`）。拒絕時拋出 `ModelSelectionRestrictedError`（一種 `ValueError`），目前模型保持不變。
 - 選擇器使用同一規則。模型列表（`/api/settings/models`、`/api/configs/models`、profiles、後端記錄與類型、探索結果列）帶有 `exclusive_to`：`creature_class` 的 id，或 `null`。生物狀態帶有 `creature_class`（後端綁定了該生物的類別時為其 id）和 `locked_backend`（後端名稱，或 `null`）。Web 模型切換器隱藏 `exclusive_to` 與目前生物類別不同的後端；設定了 `locked_backend` 時只顯示該後端。`/model` 與 TUI 選擇器只列出可選擇的模型。
-- 兩個旗標都關閉時，KT 不加入任何選擇規則。一般生物選擇已綁定後端的模型時仍會進入供應商建構流程，該流程拒絕已綁定的後端（`ExternalBackendBindingError`）。宣告了 `model` 的外部生物會在下一輪之前透過 `set_model()` 收到每次選擇（包括其他後端的模型），並可以在其中拒絕；失敗時恢復舊模型。未宣告 `model` 時，所有切換都會以 `ExternalCreatureUnsupportedError` 拒絕。
+- 兩個標記都關閉時，KT 不加入任何選擇規則。一般生物選擇已綁定後端的模型時仍會進入供應商建構流程，該流程拒絕已綁定的後端（`ExternalBackendBindingError`）。宣告了 `model` 的外部生物會在下一輪之前透過 `set_model()` 收到每次選擇（包括其他後端的模型），並可以在其中拒絕；失敗時恢復舊模型。未宣告 `model` 時，所有切換都會以 `ExternalCreatureUnsupportedError` 拒絕。
 
 ## 測試套件
 

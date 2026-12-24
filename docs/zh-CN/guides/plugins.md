@@ -9,7 +9,7 @@ tags:
 
 # 插件
 
-给想在模块之间的*接缝*加上行为、又不想 fork 任何模块的读者。
+这一页给想在模块*之间*加上行为、又不想改动任何模块的人看。
 
 插件修改的是控制器、工具、子代理与 LLM 之间的连接方式，而不是模块本身。插件是一个类 `BasePlugin`：它挂在运行时事件上（LLM 调用前后、工具分派与运行前后、子代理运行、压缩、中断等），也可以往系统提示词贡献文字。
 
@@ -25,17 +25,17 @@ tags:
 | 写进生物本身 | **Studio** → 该生物 | | 生物设置的 `plugins:` |
 | 安装包里的插件 | **资源库** → **浏览** | | `kt install @<name>` |
 
-## 什么时候该写 plugin、tool 或 module
+## 该写插件、工具还是模块
 
-- *工具* 是 LLM 可以用名字调用的东西。
-- *模块*（input/output/trigger/sub-agent）是一整个执行时界面。
-- *插件* 是在它们*之间*执行的规则，像 guard、accounting、prompt injection、memory retrieval。
+- *工具*是模型叫名字就能用的东西。
+- *模块*（输入、输出、触发器、子代理）是一整块运行期的界面。
+- *插件*是在它们*之间*运行的规则，例如拦下危险的调用、计算用量、加上提示词、找出相关的记忆。
 
 如果你的需求是“每次在 X 前后，都做 Y”，答案几乎总是插件。
 
-## Prompt 贡献
+## 提供提示词
 
-契约：
+做法：
 
 - 继承 `BasePlugin`。
 - 设置 `name`、`priority`（数字越小，在插件贡献中越靠前）。
@@ -62,23 +62,23 @@ class ProjectHeaderPlugin(BasePlugin):
 
 文字可以在生物运行时改变。KT 在每次请求前询问，模型会在最新消息旁读到新的版本；插件不必通知任何人。每次请求都不同的文字，例如时间，请改用 `context.inject_message_before_llm("user", text)`。
 
-提示词聚合器依 priority 收集这些贡献，放进系统提示词的 `## Plugin contributions` 位置，父代理与子代理都一样。框架自己的区段（工具栏表、工具指引、skills、group 块、运行模型）是框架块而不是插件，见 [提示词聚合](../concepts/impl-notes/prompt-aggregation.md)。
+提示词聚合器依 priority 收集这些贡献，放进系统提示词的 `## Plugin contributions` 位置，父代理和子代理都一样。工具列表、工具指引、skills、团队和运行方式这些区段属于框架，不是插件，见 [提示词聚合](../concepts/impl-notes/prompt-aggregation.md)。
 
 教模型一种回答形式的插件（行内组件、整页应用），改为实现 `presentation_contribution(context) -> str | None`。这些内容依 priority 收集进 `## Presenting your answer`，紧接在生物的基础提示词之后；没有插件返回内容时，这个区段不存在。内容取决于连着的客户端能画什么时，把那些 renderer id 列在类属性 `prompt_renderers`（`frozenset({"kt.ui"})`）：其中一个出现或离开时，KT 会重新询问，和用 `requires_renderers` 限制的工具一样，并在最新消息旁把差异告诉模型。
 
 工具本身也可以通过 `prompt_contribution()` 贡献短的提示词指引，汇整进 `## Tool guidance` 区段，和插件无关。
 
-Priority 越低越早运行。用它把插件放到正确的位置。
+`priority` 越小越早运行，用它把插件排到正确的位置。
 
 ## Lifecycle hook
 
 继承 `BasePlugin`，并实现以下任意 hook。`pre_*`、`post_*` 与 `on_*` 除非另外注明都是 async，其他不是。
 
-| Hook | Signature | 效果 |
+| Hook | 写法 | 效果 |
 |---|---|---|
 | `on_load(context)` | Agent 启动时初始化 |（无）|
 | `on_unload()` | 停止时清理 |（无）|
-| `on_disable()` | 同步；运行时停用生效后调用 | 只是通知，不是拆除屏障：释放插件持有的资源；管理器不会等待清理，需自行安排它与之后重新启用时 `on_load` 的顺序，并在 `on_unload` 中等待 |
+| `on_disable()` | 同步；运行期停用生效后调用 | 在这里放掉插件占用的东西。KT 不会等你清理完：之后重新启用时的 `on_load` 可能更早开始，顺序要自己处理，并在 `on_unload` 里等它做完 |
 | `keeps_awake()` | 同步；返回 `bool` | [闲置的进程](serving.md#让生物在自己的进程里运行)现在结束的话，是否会错过或失去插件的什么。它的 task 与触发器会自动算进去；线程、程序和连接由它说明 |
 | `should_apply(context)` | 返回 `bool` | 依 Agent 或模型动态决定是否适用 |
 | `pre_llm_call(messages, **kwargs)` | 返回 `list[dict] \| None` | 取代送往 LLM 的消息。请加在最后，[不要加在开头](../reference/plugin-hooks.md#llm-hooks) |
@@ -101,14 +101,14 @@ Priority 越低越早运行。用它把插件放到正确的位置。
 
 `pre_tool_execute` / `post_tool_execute` 收到的关键字参数包含 `tool_name`、`tool`（工具实例），在主代理中还有 `job_id` 与 `context`。请一律接受 `**kwargs`；之后可能加入新的关键字。
 
-Fire-and-forget 回调（没有返回值、也无法修改内容）：
+只是通知的回调（不看返回值，也改不了内容）：
 
 - `on_agent_start`、`on_agent_stop`
 - `on_event`、`on_turn_end`、`on_interrupt`、`on_task_promoted`
 - `on_session_attach`
 - `on_compact_end`
 
-也可以用 `applies_to = {agent_names: [...], model_patterns: [...]}` 声明一个便宜的静态条件。
+只想在某些 Agent 或模型上使用时，写 `applies_to = {agent_names: [...], model_patterns: [...]}` 就好，不必写程序判断。
 
 ### 插件的设置
 
@@ -383,7 +383,7 @@ Sandbox 用两个 hook：
 
 ## 在运行时管理插件
 
-Slash 命令：
+命令：
 
 ```
 /plugin list
@@ -392,7 +392,7 @@ Slash 命令：
 /plugin toggle tool_guard
 ```
 
-插件只在 Agent 启动时加载一次；enable/disable 是运行时的旗标，不是重新加载。重新启用时，管理器会再运行一次 `on_load()`。选项可以在生物运行时更改，在会话的**设置** → **工具与插件**；改过的配置文件从下次启动起生效。
+插件只在 Agent 启动时加载一次；停用和启用不会重新加载它，只是启用时再运行一次 `on_load()`。选项可以在生物运行时更改，在会话的**设置** → **工具与插件**；改过的配置文件从下次启动起生效。
 
 ## 工具来源与关闭工具
 
@@ -436,7 +436,7 @@ Slash 命令：
 
 ## 发布插件
 
-打包进 package：
+放进包：
 
 ```yaml
 # my-pack/kohaku.yaml
@@ -465,7 +465,7 @@ plugins:
 - 依 `priority` 运行，数字小的先；相同时依设置里的顺序。
 - 每个 `pre_*` hook 收到前一个插件返回的值，每个 `post_*` hook 收到前一个插件的结果。返回 `None` 表示保持原值。
 - Fire-and-forget hook 全都会运行。
-- hook 出错时，那次调用略过这个插件并继续运行；只有 `pre_*` hook 抛出的 `PluginBlockError` 会停止操作。每个 hook 第一次出错会在对话里显示一行；插件加载时出错则是 `kt run` 和网页的警告。每次出错都连同 traceback 写进日志（`~/.kohakuterrarium/logs/`；设 `KT_LOG_STDERR=1` 会显示在终端）。`pre_*` hook 返回的类型和上面的表不同，也算出错。
+- hook 出错时，那次调用略过这个插件，其他照常；只有 `pre_*` hook 抛出的 `PluginBlockError` 会停止操作。每个 hook 第一次出错会在对话里显示一行；插件加载时出错则是 `kt run` 和网页的警告。每次出错都连同 traceback 写进记录（`~/.kohakuterrarium/logs/`；设 `KT_LOG_STDERR=1` 会显示在终端）。`pre_*` hook 返回的类型和上面的表不同，也算出错。
 
 任何 `pre_*` hook 抛出 `PluginBlockError`，后面的插件都不再运行。
 
@@ -491,15 +491,15 @@ async def test_guard(tmp_path):
 
 ## 疑难排解
 
-- **找不到插件 class。** 检查 `class` 字段（不是 `class_name`；插件用的是 `class`）。设置加载器两者都接受，但 package manifest 用的是 `class`。
-- **Hook 从来没触发。** 运行 `kt doctor <生物>`：看起来像 hook 但不是的方法，它会指出来。
+- **找不到插件的类。** 看 `class` 字段有没有写对：生物设置里 `class_name` 也可以，包的 manifest 只认 `class`。
+- **Hook 从来没有运行。** 运行 `kt doctor <生物>`：看起来像 hook 但不是的方法，它会指出来。
 - **插件没有作用，对话说它出错了。** 那一行写着 hook 和错误；traceback 在日志里。
 - **`PluginBlockError` 抛出了，但调用还是运行了。** 你是在 `post_*` hook 里抛出的。要阻挡，请用 `pre_tool_execute`。
-- **对顺序敏感的插件堆叠行为不对。** Hook 依 `priority` 运行；修改它，或在相同时调整 `plugins:` 列表的顺序。
+- **好几个插件的先后不对。** Hook 依 `priority` 运行。改它的数字；数字相同时，改 `plugins:` 列表里的顺序。
 
 ## 延伸阅读
 
 - [examples/plugins/](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/plugins)：每种 hook 类型各有一个示例。
 - [自定义模块指南](custom-modules.md)：编写插件所包围的那些模块。
-- [参考 / plugin hooks](../reference/plugin-hooks.md)：所有 hook 的完整 signature。
-- [概念 / 插件](../concepts/modules/plugin.md)：设计理由。
+- [参考：plugin hooks](../reference/plugin-hooks.md)：每个 hook 完整的写法。
+- [概念：插件](../concepts/modules/plugin.md)：为什么这样设计。

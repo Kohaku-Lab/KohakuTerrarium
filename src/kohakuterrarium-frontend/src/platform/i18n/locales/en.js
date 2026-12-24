@@ -963,7 +963,7 @@ export default {
     "This module is declared outside the workspace — studio only edits files under <root>/modules/.",
 
   "studio.module.notFound.title": ({ kind, name }) => `No workspace file for ${kind}/${name}.`,
-  "studio.module.notFound.hint": "Create it from the dashboard, or check the name.",
+  "studio.module.notFound.hint": "Create it in Studio, or check the name.",
 
   "studio.module.preview.title": "Consumer preview",
   "studio.module.preview.hint": ({ kind }) =>
@@ -1226,14 +1226,14 @@ export default {
   "shell.tab.closeOthers": "Close other tabs",
   "shell.tab.closeLeft": "Close tabs to the left",
   "shell.tab.closeRight": "Close tabs to the right",
-  "shell.tab.dashboardLocked": "The Dashboard tab cannot be closed",
+  "shell.tab.dashboardLocked": "The Lab tab cannot be closed",
   "shell.tab.suffix.talk": "chat",
   "shell.tab.suffix.watch": "watch",
   "shell.tab.suffix.creature": "creature",
   "shell.tab.suffix.module": "module",
   "shell.tab.suffix.workspace": "workspace",
 
-  // Recent-session row (Dashboard)
+  // Recent-session row (Lab)
 
   // Stats tab
   "shell.stats.title": "Stats",

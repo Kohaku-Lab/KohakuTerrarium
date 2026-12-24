@@ -201,4 +201,4 @@ kt serve stop
 - [生物指南](creatures.md)：了解如何继承或自定义 OOTB Agent。
 - [会话](sessions.md)：了解恢复语义与压缩。
 - [服务部署指南](serving.md)：决定该用 `kt web`、`kt app` 还是 `kt serve`。
-- [参考 / CLI](../reference/cli.md)：查看所有命令与旗标。
+- [参考 / CLI](../reference/cli.md)：查看所有命令与选项。

@@ -694,7 +694,7 @@ if not host_resources_allowed(context):  # ToolContext / PluginContext /
     raise PermissionError("...")          # bound trigger / Agent
 ```
 
-答案來自引擎的 `host_resources` 旗標（`Terrarium(host_resources=...)`，預設 `True`）。獨立的 agent，或不在任何引擎裡的來源，視為允許。在多使用者主機上，API 層為每個使用者的引擎設定它：管理員是 `True`，其他人與匿名者是 `False`；每次請求都會更新，所以改變角色會套用到執行中的引擎。單一使用者的主機、`kt run` 與 CLI 保持 `True`。
+答案來自引擎的 `host_resources` 選項（`Terrarium(host_resources=...)`，預設 `True`）。獨立的 agent，或不在任何引擎裡的來源，視為允許。在多使用者主機上，API 層為每個使用者的引擎設定它：管理員是 `True`，其他人與匿名者是 `False`；每次請求都會更新，所以改變角色會套用到執行中的引擎。單一使用者的主機、`kt run` 與 CLI 保持 `True`。
 
 內建的 `budget` 外掛是可以執行的例子（`ui_state()`，加上每輪與每次工具呼叫之後的 `"state"` 推送）。
 

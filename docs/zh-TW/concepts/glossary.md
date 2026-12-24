@@ -89,7 +89,7 @@ LLM 在一輪中可以發出的行內指示，用來和框架溝通而不發動�
 `tool_format: bracket` 時如下（`native` 的生物用的是 `info` 與 `skill` 工具）：
 
 - `[/info]工具或子代理名[info/]`：按需載入某個工具或子代理的完整文件。
-- `[/read_job]job_id[read_job/]`：讀取執行中或已完成的背景 job 輸出 (body 支援 `--lines N` 與 `--offset M` 旗標)。
+- `[/read_job]job_id[read_job/]`：讀取執行中或已完成的背景 job 輸出 (body 支援 `--lines N` 與 `--offset M` 選項)。
 - `[/jobs][jobs/]`：列出目前正在執行的背景 job (附 id)。
 - `[/wait]job_id[wait/]`：阻塞目前這一輪直到某個背景 job 完成。
 

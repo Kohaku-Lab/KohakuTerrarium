@@ -1,6 +1,6 @@
 ---
 title: 自定义模块
-summary: 依模块协议写出自定义输入、触发器、工具、输出、子代理，并注册进设置。
+summary: 自己写输入、触发器、工具、输出和子代理，并在生物的设置里使用它们。
 tags:
  - guides
  - extending
@@ -9,21 +9,21 @@ tags:
 
 # 自定义模块
 
-给想要自己写工具、输入、输出、触发器、子代理的读者。
+这一页给想自己写工具、输入、输出、触发器或子代理的人。
 
-KohakuTerrarium 每个可扩展的界面都是一个 Python 协议。你实现协议、在 config 指向你的模块，剩下框架会处理。不需要改框架原始码。
+这五种东西都是照着一个 Python 界面写的类。写好之后在设置里指到它，KT 就会使用，不必改 KT 的原始码。
 
-相关概念：[模块索引](../concepts/modules/README.md)，以及 `../concepts/modules/` 下每个模块各自的页面。
+先读概念：[模块](../concepts/modules/README.md)，以及 `../concepts/modules/` 下面每种模块各自的一页。
 
-## 自定义模块长什么样
+## 长什么样子
 
-每个模块就是一支 Python 档 (放哪都可以，通常放在生物目录里、或某个包里)。Config 用 `module: ./path/to/file.py` + `class: YourClass` 指过去。(每种模块的 YAML key 都是 `class`。插件另外为向后兼容接受 `class_name`；见 [插件指南](plugins.md)。)
+一个模块就是一个 Python 文件，放在哪里都可以，通常在生物的文件夹或包里。设置里用 `module: ./path/to/file.py` 加 `class: YourClass` 指到它。（每一种都写 `class`。插件另外也接受旧的写法 `class_name`，见[插件](plugins.md)。）
 
-五种模块接线方式都一样。差别只在实现哪个协议。
+五种模块的接法都一样，差别只在要实现哪些方法。
 
 ## 工具
 
-契约 (`kohakuterrarium.modules.tool.base`)：
+要写的东西（`kohakuterrarium.modules.tool.base`）：
 
 - 继承 `BaseTool`
 - 实现 `tool_name`、`description` 与 `_execute(args, **kwargs) -> ToolResult`
@@ -79,11 +79,11 @@ tools:
 
 - **direct** (默认)：在同一轮 await，结果变成 `tool_complete` 事件。
 - **background**：发送后返回 job id，结果晚点再到。
-- **stateful**：类似 generator，跨轮 yield 中间结果。
+- **stateful**：做一段、给一段结果，可以跨好几轮。
 
 并发是另一个设置：工具会不安全地改动共享状态时（破坏性的 shell 命令、写入同一个资源等），设 `is_concurrency_safe = False`。executor 会按回答里的顺序运行这类工具的直接调用；转到后台的不会挡住其他调用。
 
-Provider-native 工具又是另一类。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由供应商在连接的另一端处理。
+还有一种工具由供应商自己运行。要做这种工具，设 `is_provider_native = True` 与 `provider_support = frozenset({...})`；executor 会略过它，由供应商在连接的另一端处理。
 
 ### 文件路径参数
 
@@ -201,7 +201,7 @@ assert "Did the thing to x" in llm.last_user_message
 
 ## 输入
 
-契约 (`kohakuterrarium.modules.input.base`)：
+要写的东西（`kohakuterrarium.modules.input.base`）：
 
 - `async start()` / `async stop()`
 - `async get_input() -> TriggerEvent | None`
@@ -257,11 +257,11 @@ input:
 
 ## 输出
 
-契约 (`kohakuterrarium.modules.output.base`)：
+要写的东西（`kohakuterrarium.modules.output.base`）：
 
 - `async start()`、`async stop()`
-- `async write(content: str)`：完整消息
-- `async write_stream(chunk: str)`：串流 chunk
+- `async write(content: str)`：一条完整的文字
+- `async write_stream(chunk: str)`：正在写的文字，一次一小段
 - `async flush()`
 - `async on_processing_start()`、`async on_processing_end()`
 - `def on_activity(activity_type: str, detail: str)`：工具/子代理事件
@@ -316,7 +316,7 @@ output:
     webhook_url: "${DISCORD_WEBHOOK}"
 ```
 
-或者当作一个 named 侧通道 (主输出还是 stdout，工具可以 route 到这里)：
+也可以当成另外一条有名字的输出：主要的输出还是 stdout，工具可以指定送到这里：
 
 ```yaml
 output:
@@ -331,14 +331,14 @@ output:
 
 ## 触发器
 
-契约 (`kohakuterrarium.modules.trigger.base`)：
+要写的东西（`kohakuterrarium.modules.trigger.base`）：
 
 - `async wait_for_trigger() -> TriggerEvent | None`
 - 选用：`async _on_start()`、`async _on_stop()`
 - 选用类属性：`resumable`、`universal`
 - 若 `resumable`：`to_resume_dict()` / `from_resume_dict()`
 
-最小的 timer：
+最简单的计时器：
 
 ```python
 # triggers/timer.py
@@ -375,7 +375,7 @@ triggers:
 
 每个注册的触发器都通过 `bind_host(creature_id, agent_name, agent)` 得知它的宿主。触发器管理器在加入触发器时（来自设置、运行时、setup 工具或恢复）调用它，宿主身份改变时再调用一次。默认实现会存下 `self.host_creature_id`、`self.host_agent_name` 与对 Agent 的弱引用，可由 `self.host_agent` 读取（Agent 消失后为 `None`）。由 Terrarium 托管时，`host_creature_id` 是引擎的生物 id；单独的 Agent 则是它的设置名称；由同一份设置创建的两只生物有不同的 id。游标等各生物专属的键请用它。覆盖时应调用 `super().bind_host(...)`。
 
-`universal: True` 标记这个类可以由 Agent 自己 setup。在类上填 `setup_tool_name`、`setup_description`、`setup_param_schema`、(选用的) `setup_full_doc`；在生物 config 的 `tools:` 下放一条 `type: trigger` + `name: <setup_tool_name>`。框架会把这个类包成一个以 `setup_tool_name` 为名的工具，调用它时就通过 Agent 的 `TriggerManager` 在后台装设触发器。
+`universal: True` 表示 Agent 可以自己装这种触发器。在类上写好 `setup_tool_name`、`setup_description`、`setup_param_schema`（`setup_full_doc` 可以不写），再在生物设置的 `tools:` 加上 `type: trigger` 和 `name: <setup_tool_name>`。生物就会多一个叫这个名字的工具，调用它就会在后台装上触发器。
 
 ## 聊天应用
 
@@ -533,7 +533,7 @@ class MyChat(ChatApp):
 
 ## 子代理
 
-子代理由 `SubAgentConfig` (一个 config dataclass) 定义，你很少需要直接继承 `SubAgent`。通常的做法是写一支 Python 模块、export 一个 config 对象：
+子代理由 `SubAgentConfig` 描述，很少需要自己继承 `SubAgent`。通常是写一个 Python 模块，里面放一个设置对象：
 
 ```python
 # subagents/specialist.py
@@ -569,7 +569,7 @@ subagents:
     config: SPECIALIST_CONFIG
 ```
 
-很多专家不需要 Python 模块。省略 `module` 和 `config`，即可在 YAML 中内联同一份配置：
+很多子代理连 Python 模块都不需要。不写 `module` 和 `config`，直接把同样的设置写在 YAML 里：
 
 ```yaml
 subagents:
@@ -587,7 +587,7 @@ subagents:
           tool_call_budget: [75, 100]
 ```
 
-如果子代理要包另一个完整的自定义 Agent (例如接别的框架，或纯 Python 实现)，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [概念 / 子代理](../concepts/modules/sub-agent.md)。
+子代理里面要跑的是别的框架或你自己写的 Agent 时，就继承 `SubAgent` 实现 `async run(input_text) -> SubAgentResult`。见 [concepts/modules/sub-agent](../concepts/modules/sub-agent.md)。
 
 ## 打包自定义模块
 
@@ -619,7 +619,7 @@ python_dependencies:
   - httpx>=0.27
 ```
 
-其他 config 就能用 `type: package` 参照，框架会从 `my_pack.tools.my_tool:MyTool` 把 class 拉出来。
+其他设置就能用 `type: package` 使用它，KT 会从 `my_pack.tools.my_tool:MyTool` 加载类。
 
 见 [包指南](packages.md)。
 
@@ -631,13 +631,13 @@ python_dependencies:
 
 ## 疑难排解
 
-- **Module not found**。 `module:` 路径是相对于生物目录。如果会有歧义就用绝对路径。
-- **工具没有出现在提示词里**。 跑 `kt info path/to/creature`。八成是被默默拒绝了，请确认 YAML 的 `class:` 值有对上模块里实际的 class 名称。(YAML key 是 `class`，不是 `class_name`；只有插件为了向后兼容也接受 `class_name`，tools/inputs/outputs/triggers/sub-agents 都必须用 `class`。)
-- **触发器不会恢复**。 在类别将 `resumable = True` 并实现 `to_resume_dict()`。
+- **找不到模块。** `module:` 的路径从生物的文件夹算起。不确定时就写绝对路径。
+- **模型看不到工具。** 运行 `kt info path/to/creature`。多半是 `class:` 的名称和文件里的类对不上。（要写 `class`，不是 `class_name`；只有插件两种都接受。）
+- **触发器恢复之后不见了。** 在类上设 `resumable = True`，并实现 `to_resume_dict()`。
 
 ## 延伸阅读
 
-- [插件指南](plugins.md)：模块之间 **接缝** 的行为 (pre/post hook)。
-- [包指南](packages.md)：把模块打包出去重用。
+- [插件](plugins.md)：在模块*之间*加上行为。
+- [包](packages.md)：把模块打包，给别的生物或别人使用。
 - [Reference / Python API 参考](../reference/python.md)：`BaseTool`、`BaseInputModule`、`BaseOutputModule`、`BaseTrigger`、`SubAgentConfig`。
 - [概念 / 模块](../concepts/modules/README.md)：每个模块一页。

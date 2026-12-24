@@ -234,5 +234,5 @@ store.close()
 - [生物的记忆](../concepts/modules/history-and-compaction.md#生物的记忆)：生物自己保存的笔记，不需要搜索。
 - [会话](sessions.md)：历史搜索建立在 `.kohakutr` 格式之上。
 - [插件指南](plugins.md)：seamless-memory 插件模式（`pre_llm_call` 检索）。
-- [参考 / CLI](../reference/cli.md)：`kt embedding`、`kt search`、`kt history rebuild` 的旗标。
+- [参考 / CLI](../reference/cli.md)：`kt embedding`、`kt search`、`kt history rebuild` 的选项。
 - [概念 / 历史与压缩](../concepts/modules/history-and-compaction.md)：背后的设计理由。

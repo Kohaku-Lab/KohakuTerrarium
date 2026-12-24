@@ -1,6 +1,6 @@
 ---
-title: 反向代理與 TLS 部署
-summary: 為 `kt serve start --mode lab-host` 前置 nginx 與 Cloudflare Tunnel 的設定。
+title: 反向代理與 TLS
+summary: 用 nginx 或 Cloudflare Tunnel 讓 KT 的伺服器有加密的公開位址。
 tags:
   - guides
   - deployment
@@ -11,33 +11,33 @@ tags:
 
 # 反向代理與 TLS 部署
 
-KohakuTerrarium host 預設綁定明文 HTTP 與明文 WebSocket。除非完全在受信 LAN 中使用,否則都應在前面放反向代理：用於 TLS 終止、按 hostname 路由,以及 HTTP/2 多工。
+KohakuTerrarium 的伺服器本身不加密。只在自己信任的區域網路裡用沒有關係，除此之外都應該在前面放一個反向代理，由它處理 TLS，也由它決定哪個網域送到哪裡。
 
-本指南涵蓋兩種生產級方案：
+這一頁有兩種做法：
 
-1. **nginx**：由運維持有 TLS 憑證（Let's Encrypt + `certbot`）。
-2. **Cloudflare Tunnel**：Cloudflare 終止 TLS;origin 不開放任何公網連接埠。
+1. **nginx**：TLS 憑證由你自己管理（Let's Encrypt 和 `certbot`）。
+2. **Cloudflare Tunnel**：加密交給 Cloudflare，你的機器不必對外開放任何連接埠。
 
-兩者等效,依運維抉擇。
+兩種都可以，選你熟悉的。
 
-## 你要代理的內容
+## 要轉送什麼
 
-host 的兩個上游連接埠：
+主機有兩個連接埠：
 
 | 連接埠 | 提供的服務 | URL 路徑 |
 |---|---|---|
 | `8001` | Studio Web UI + REST + chat WebSocket | `/`、`/api/*`、`/ws/*`、`/healthz`、`/readyz` |
-| `8100` | Lab WebSocket（worker 控制平面） | `/lab`（所有請求皆升級為 WebSocket） |
+| `8100` | worker 連線（WebSocket） | `/lab`（每個請求都會升級成 WebSocket） |
 
-每個 worker 與 host 的 Lab 連線是 **一條長生命週期 WebSocket**。代理必須：
+每台 worker 和主機之間是**一條一直開著的 WebSocket**。所以代理要：
 
-- 升級 `Connection` + `Upgrade` 標頭（標準 WebSocket 流程）。
-- 關閉回應緩衝：Lab 訊框到達瞬間就要傳遞給 worker。
-- 不對 Lab 路徑設定請求逾時：連線合理地存活數日。
+- 轉送 `Connection` 和 `Upgrade` 標頭（WebSocket 的一般做法）。
+- 不要緩衝回應，收到什麼就馬上送出去。
+- 不要在 `/lab` 設定逾時，連線開著好幾天是正常的。
 
-## 方案 1：nginx
+## 做法 1：nginx
 
-內附範本位於 `examples/deployment/nginx-host.conf`,是完整可用的起點;節錄：
+`examples/deployment/nginx-host.conf` 是完整的設定檔，可以直接拿來改。主要部分：
 
 ```nginx
 # /etc/nginx/sites-available/kohakuterrarium.conf
@@ -82,17 +82,17 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        # WebSocket 升級（Studio chat WS 需要）
+        # 網頁的聊天要用 WebSocket
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
-        # 串流回應不能緩衝
+        # 回答是一點一點送來的，不能緩衝
         proxy_buffering off;
         proxy_read_timeout 1h;
         # 上傳的檔案可能超過 nginx 預設允許的 1 MB。
         client_max_body_size 0;
     }
 
-    # Lab：worker 控制平面,每個 worker 一條長生命週期 WS
+    # 給 worker 連的，每台 worker 一條一直開著的連線
     location = /lab {
         proxy_pass http://kt_lab;
         proxy_http_version 1.1;
@@ -100,18 +100,18 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         proxy_buffering off;
-        # 不要逾時長生命週期 WS
+        # 一直開著的連線不能逾時
         proxy_read_timeout 24h;
         proxy_send_timeout 24h;
     }
 
-    # 用 /readyz 觸發 LB 撤流(滾動重啟時)
+    # 給負載平衡看的：重新啟動時先不送請求過來
     location = /healthz { proxy_pass http://kt_http/healthz; access_log off; }
     location = /readyz  { proxy_pass http://kt_http/readyz;  access_log off; }
 }
 ```
 
-然後在 worker 端把 `KT_HOST_URL` 指向公網 TLS URL：
+然後在 worker 那邊，把 `KT_HOST_URL` 改成公開的加密位址：
 
 ```
 KT_HOST_URL=wss://kt.example.com/lab
@@ -123,35 +123,35 @@ KT_HOST_URL=wss://kt.example.com/lab
 sudo certbot --nginx -d kt.example.com --redirect --hsts
 ```
 
-certbot 會自動寫入續期 cron / systemd-timer。
+certbot 會自己安排續期。
 
-### 限制 Studio 僅 VPN 存取
+### 網頁只給 VPN 使用
 
-沒有設定[登入](authentication.md)時，任何能存取連接埠 `8001` 的人都能看到 UI，而且 KT 會拒絕以公開主機名稱送來的請求。如果由代理的規則負責把關，請執行 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。推薦做法：將 `/` 與 `/api/*` 限制為只能透過 WireGuard / Tailscale 存取(或固定 IP 的 `allow … deny all;`),但 `/lab` 對外開放以便 worker 接入。兩者可共用一個 `server { }` 區塊,只需切分 `location` 規則：
+沒有設定[登入](authentication.md)時，連得到 `8001` 的人都看得到網頁，而且 KT 會拒絕送到公開主機名稱的請求。如果由代理決定誰能進來，請執行 `kt serve tunnel allow-public`，見[來自網際網路的請求](authentication.md#來自網際網路的請求)。建議這樣做：`/` 和 `/api/*` 只讓 WireGuard 或 Tailscale 連（或用 `allow … deny all;` 限定固定 IP），`/lab` 對外開放給 worker。兩者可以放在同一個 `server { }` 裡，只要 `location` 分開寫：
 
 ```nginx
 location / {
-    allow 10.0.0.0/8;     # WireGuard 子網
-    allow 100.64.0.0/10;  # Tailscale 子網
+    allow 10.0.0.0/8;     # WireGuard 的網段
+    allow 100.64.0.0/10;  # Tailscale 的網段
     deny all;
     proxy_pass http://kt_http;
     # ... 標頭同上
 }
 ```
 
-## 方案 2：Cloudflare Tunnel
+## 做法 2：Cloudflare Tunnel
 
-Cloudflare Tunnel 讓你無需對外開放任何連接埠即可暴露服務。`cloudflared` 守護程序從 origin 撥號到 Cloudflare 邊緣,請求經由這條預建隧道送達。
+用 Cloudflare Tunnel 時，你的機器不必對外開放任何連接埠：`cloudflared` 從你的機器連到 Cloudflare，請求再經過這條連線送進來。
 
 ```bash
-# 1. 驗證
+# 1. 登入
 cloudflared tunnel login
 cloudflared tunnel create kt-host
-# 2. DNS：把 hostname 指向 tunnel
+# 2. 把網域指到這條通道
 cloudflared tunnel route dns kt-host kt.example.com
 ```
 
-tunnel 設定（`/etc/cloudflared/config.yml`）：
+通道的設定（`/etc/cloudflared/config.yml`）：
 
 ```yaml
 tunnel: kt-host
@@ -166,7 +166,7 @@ ingress:
   - service: http_status:404
 ```
 
-作為服務執行：
+裝成服務：
 
 ```bash
 sudo cloudflared service install
@@ -175,35 +175,35 @@ sudo systemctl enable --now cloudflared
 
 ### 注意事項
 
-- Cloudflare 的 WebSocket 支援需要 DNS 紀錄開啟橘色雲朵(proxied)。灰色雲朵(DNS-only)會繞過 tunnel。
-- 免費方案對 WebSocket 強制 100s 閒置逾時;worker 會自動重連,但 worker log 中會偶發 `connection reset by peer`。付費方案放寬該限制;若對持久度要求嚴格,請選方案 1。
+- Cloudflare 的 DNS 紀錄要打開橘色雲朵（proxied），WebSocket 才能用。灰色雲朵（DNS-only）不會經過通道。
+- 免費方案的 WebSocket 閒置 100 秒就會被斷開。worker 會自己連回來，但日誌裡偶爾會有 `connection reset by peer`。不能接受的話，用付費方案或做法 1。
 
-## 驗證
+## 確認可以用
 
-從外網執行：
+從外面的網路執行：
 
 ```bash
-# 透過 TLS 測試 Studio UI + /readyz
+# 測試網頁和 /readyz
 curl -fsS https://kt.example.com/readyz
 
-# 測試 worker WS（應回傳升級回應）
+# 測試 worker 的連線（應該回答升級成 WebSocket）
 curl -sS -i --http1.1 --max-time 3 -H "Connection: Upgrade" -H "Upgrade: websocket" \
      -H "Sec-WebSocket-Version: 13" -H "Sec-WebSocket-Key: $(openssl rand -base64 16)" \
      https://kt.example.com/lab
-# 預期：HTTP/1.1 101 Switching Protocols。之後 curl 會等著，3 秒後結束。
+# 應該看到 HTTP/1.1 101 Switching Protocols。之後 curl 會等著，3 秒後結束。
 ```
 
-## 強化清單
+## 安全檢查清單
 
-- [x] 僅 HTTPS：HTTP listener `301` 跳轉到 HTTPS。
-- [x] TLS 1.2+(優先 1.3);停用過時 cipher。
-- [x] 待確認無混合內容呼叫者後再啟用 HSTS(`Strict-Transport-Security`)，直接由 certbot 的 `--hsts` 提供。
-- [x] Studio(連接埠 `8001` 的 `/` 與 `/api/*`)限制在可信網路中或前置 auth proxy。
-- [x] Lab 路徑(`/lab`)僅 worker 機器可達；若所有 worker 都在 NAT 後,依來源 IP 限制。
-- [x] Cloudflare：Lab 路徑關閉「Bot Fight Mode」,否則 Python 客戶端的 WS handshake 會被啟發式攔截。
+- [x] 只用 HTTPS：HTTP 一律用 `301` 轉過去。
+- [x] TLS 1.2 以上，最好是 1.3，並關掉過時的加密方式。
+- [x] 確定沒有頁面還用到 HTTP 之後，再打開 HSTS（`Strict-Transport-Security`），certbot 的 `--hsts` 可以直接加上。
+- [x] 網頁（連接埠 `8001` 的 `/` 和 `/api/*`）只讓信任的網路連，或在前面加上會要求登入的代理。
+- [x] `/lab` 只讓 worker 的機器連得到；知道它們的對外 IP 時，依 IP 限制。
+- [x] 用 Cloudflare 時，在 `/lab` 關掉 Bot Fight Mode，不然 worker 的連線會被當成機器人擋下。
 
 ## 另請參閱
 
-- [Docker 部署](deployment-docker.md)：反向代理後面跑的是什麼。
-- [systemd 部署](deployment-systemd.md)：原生安裝替代方案。
-- [Laboratory](laboratory.md)：Lab WebSocket 承載的內容。
+- [用 Docker 部署](deployment-docker.md)：代理後面的服務，用容器執行。
+- [用 systemd 部署](deployment-systemd.md)：代理後面的服務，直接裝在系統上。
+- [Laboratory](laboratory.md)：主機和 worker 怎麼用。

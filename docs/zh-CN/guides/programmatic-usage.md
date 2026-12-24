@@ -1,37 +1,32 @@
 ---
-title: 编程式用法
-summary: 在自己的 Python 代码里驱动 Agent、生态瓶和生物：带类型的轮次、严格的错误、引擎持有的会话。
+title: 从 Python 使用
+summary: 在你自己的 Python 程序里使用 Agent、生态瓶和生物：每一轮拿到什么、什么时候报错、对话怎么存。
 tags:
   - guides
   - python
   - embedding
 ---
 
-# 编程式用法
+# 从 Python 使用
 
-写给想把 Agent 嵌进自己 Python 代码的读者。
+这一页给想把 Agent 放进自己 Python 程序的人。
 
-生物 (creature) 不是配置文件，配置只是它的描述。运行中的 Agent 是一个
-异步 Python 对象，编程接口围绕三个承诺构建：
+配置文件只是描述生物；运行起来之后，它是一个 async 的 Python 对象。用起来有三个特点：
 
-1. **带类型的轮次。**`run()` 返回 `TurnResult`（状态、文本、工具调用、
-   用量、耗时）；`run_stream()` 实时产出带类型的事件。
-2. **严格的错误。** 编程式构造函数和轮次会**抛出**类型化的
-   `kt.errors.*` 异常，而不是静默降级：供应商挂了就是异常，
-   不是一个干净的空回复。
-3. **引擎持有的会话。** 持久化是一个关键字参数
-   （`session=`、`Terrarium(session_dir=...)`），不是一套仪式。
+1. **每一轮都有清楚的结果。** `run()` 返回 `TurnResult`（状态、文字、工具调用、用量、时间）；`run_stream()` 边跑边给你一个个事件。
+2. **出错就报错。** 创建 Agent 和每一轮失败时，都会抛出 `kt.errors.*` 的例外。模型连不上就是一个例外，不会给你一个空的回答。
+3. **对话由引擎存。** 只要加一个参数（`session=`，或 `Terrarium(session_dir=...)`）。
 
-精确签名见 [reference/python](../reference/python.md)。
+完整的写法见[Python API](../reference/python.md)。
 
-## 入口
+## 从哪里开始
 
 | 接口 | 适用场景 |
 |---|---|
 | `Agent` | 单个 Agent，不需要引擎特性。`await Agent.build(...)` 然后 `run` / `run_stream`。 |
-| `Terrarium` | 运行时引擎。单生物工作文件夹、会话文件、频道、热插拔、事件。只要运行不止一个 Agent（或者一个想要持久化的 Agent）就该用它。 |
-| `Creature` | 引擎中运行的 Agent：`run`、`run_stream`、`attach`、`get_status`。由 `add_creature` / `with_creature` 返回。 |
-| `Studio` | 引擎之上的管理门面（目录、已保存会话、编辑器）。见 [Studio 指南](studio.md)。 |
+| `Terrarium` | 引擎。每只生物可以有自己的工作文件夹和会话文件，用频道连起来，运行中随时加入或移除。只要超过一只 Agent，或想把对话存下来，就用它。 |
+| `Creature` | 引擎里正在运行的 Agent：`run`、`run_stream`、`attach`、`get_status`。`add_creature` 和 `with_creature` 会返回它。 |
+| `Studio` | 引擎上面的管理功能：生物目录、存下的会话、编辑器。见 [Studio](studio.md)。 |
 | `compose` | 请求级流水线（`>>`、`&`、`\|`、`*`），见[组合](composition.md)。 |
 
 顶层导入：`from kohakuterrarium import Agent, Terrarium,
@@ -77,15 +72,15 @@ asyncio.run(main())
 Agent，直到输入退出），`kt run` 用的就是它。脚本几乎总是应该用
 `run` / `run_stream`。
 
-## 并发的请求与取消
+## 同时好几个请求，以及取消
 
-同一个 Agent 上并发的 `run()`、`run_event()` 与 `run_stream()` 请求，依先进先出的顺序各自成为一轮，各有自己的结果。它们共享 Agent 的对话历史。一般的交互输入与后台完成仍照平常的方式合并。
+对同一只 Agent 同时调用 `run()`、`run_event()`、`run_stream()` 时，会依先后顺序一轮一轮做，各有各的结果，共用同一段对话。用户输入和后台任务的结果还是照平常的方式合并。
 
-取消调用方的 task 只会撤回它自己的请求。还在排队的请求不会运行；进行中的请求会中断它的控制器与前台 job。清理之后会重新抛出取消。明确放到后台的 job 不受影响。取消请求不会丢掉排队中无关的 Drive 送达，也不会报告为用户停止；那是 `agent.interrupt()` 的作用。
+取消调用它的 task，只会取消那一个请求。还在排队的就不会运行；正在做的会停下模型和前台的工作，收拾好之后再抛出取消。已经放到后台的工作不受影响。取消请求不会丢掉排在后面的驱力事件，也不算用户按了停止；要那样做请用 `agent.interrupt()`。
 
-进行中的超时或取消最多再等十秒做清理。供应商或输出 sink 需要更久时，Agent 会保持忙碌直到它真正结束；后面的请求继续等待。已经发生的副作用与已接受的会话写入不会回滚。
+超时或取消时，最多再等十秒收拾。模型或输出需要更久的话，Agent 会一直忙到真的结束，后面的请求继续等。已经做了的事和已经存下的内容不会还原。
 
-提早停止迭代时，请明确关闭你拥有的流。关闭 `creature.attach()` 得到的观察者，只会卸下那个观察者。
+不想把串流读完时，要自己关闭它。关闭 `creature.attach()` 的观察者，只是不再看，不影响生物。
 
 ```python
 from contextlib import aclosing
@@ -104,11 +99,7 @@ async with aclosing(agent.run_stream("Inspect the project.")) as events:
   的包抛 `kt.errors.ConfigNotFoundError`，对解析不出的模型或根本没有模型抛
   `LLMNotConfiguredError`，对未知工具 / 损坏插件也会抛错。交互式前端
   传 `strict=False` 改为降级。
-- **轮次**失败时抛 `TurnError`，超时抛 `TurnTimeoutError`。
-  `timeout=` 会真正**中断**轮次（不会丢下一个还在跑的 LLM 调用）。
-  传 `raise_on_error=False` 则总能拿回 `TurnResult`，自己根据
-  `result.status`（`"ok"` / `"error"` / `"timeout"` /
-  `"interrupted"` / `"stopped"`）分支，这正是批处理任务想要的形态。
+- **轮次**：失败抛 `TurnError`、超时抛 `TurnTimeoutError`。 `timeout=` 真的会**中断**轮次 (不会放任一个还在烧的 LLM 调用不管)。传 `raise_on_error=False` 可以永远拿回 `TurnResult`，自己依 `result.status` (`"ok"` / `"error"` / `"timeout"` / `"interrupted"` / `"stopped"`) 分支，适合一次跑很多个的情况。
 - `run_stream` 在迭代过程中绝不抛错：错误以
   `Activity(kind="processing_error")` 事件的形式到达，并体现在最后的
   `TurnEnded(result)` 里。
@@ -388,7 +379,7 @@ await agent.stop()
 
 `engine.add_creature(path, llm=ScriptedLLM([...]))` 同理。
 
-## 干净地停下来
+## 用完怎么关
 
 - `Agent`：用 `async with`，或在 `try/finally` 里成对调用 `start()` / `stop()`。
 - `Terrarium`：用 `async with`，退出时跑 `shutdown()`，停止所有生物，
@@ -410,11 +401,8 @@ await agent.stop()
 - **同一个 Agent 上并发两个 `run()`。** 轮次在 Agent 的处理锁上
   串行化；第二个 `run` 会等第一个。要并行就用多只生物
   （批处理写法）。
-- **答案出现两次。** 配置里的 stdout 输出打印了一次，你的
-  `print(result.text)` 又打印了一次。传 `io="headless"`。
-- **N 个并发 Agent 把控制台刷花了。** 传 `io="headless"`，
-  配置里的默认 stdout 输出会被静音；文本改从
-  `run` / `run_stream` / 会话存储消费。
+- **答案出现两次。** 设置里的输出印了一次，你的 `print(result.text)` 又印了一次。传 `io="headless"`。
+- **好几只 Agent 同时印，终端一团乱。** 传 `io="headless"` 静音设置里的默认 stdout 输出；文字改从 `run` / `run_stream` / 会话保存拿。
 
 - **`TypeError: 'coroutine' object does not support the asynchronous context
   manager protocol`。** 少了一个 `await`：`async with await
@@ -427,6 +415,6 @@ await agent.stop()
 - [组合](composition.md)：请求级流水线。
 - [会话](sessions.md)：持久化、恢复、`SessionReader`。
 - [包](packages.md)：`@pkg/...` 引用与 `packages.ensure`。
-- [参考 / Python API](../reference/python.md)：精确签名。
+- [Python API](../reference/python.md)：完整的写法。
 - [`examples/code/`](https://github.com/Kohaku-Lab/KohakuTerrarium/tree/main/examples/code)：各个模式的可运行脚本
   （`batch_grading.py` 是批处理任务的范例）。

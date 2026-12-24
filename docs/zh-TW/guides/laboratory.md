@@ -75,7 +75,7 @@ Laboratory 讓一台**主機**管理在其他機器（**worker**）上執行的�
 啟用使用者帳號時，只有管理員看得到開關，也只有管理員能改。設定 → **檢查** 會列出在你網路上
 開著的位址，旁邊就有關掉它的按鈕。
 
-用 `--mode lab-host` 啟動的 KT 會照它的旗標開著，直到不加這個旗標重新啟動；這時頁面沒有開關。
+用 `--mode lab-host` 啟動的 KT 會照它的選項開著，直到不加這個選項重新啟動；這時頁面沒有開關。
 
 ## 從命令列啟動主機
 
@@ -601,7 +601,7 @@ worker 連上了，卻看不到它的生物：看 worker 那邊的終端機輸�
 | 症狀 | 可能原因 |
 |---------|--------------|
 | 生物執行在主機而不是 worker 上 | 請求沒有帶 `on_node`。請選擇該 worker；配方會整份在所選的機器上執行，不會自動拆分到多台機器。 |
-| Worker 連上後立刻斷線 | 權杖不對。主機的日誌裡有一行 INFO 寫著拒絕的原因。 |
+| Worker 連上後立刻斷線 | 權杖不對。主機的日誌裡有一行 `rejecting client: auth failed`。 |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 存下的檔案沒有記錄是哪一隻生物。請重新啟動那隻生物。 |
 | `The host has no valid Codex login to lend to this machine` | worker 沒有自己的 Codex 登入，主機的又不存在或已過期。在主機上登入（`kt login codex`），再選一次模型；或者[在 worker 上登入](#在-worker-上用-codex)。 |
 | `Codex subscription login expired. Run: kt login codex` | worker 自己的登入已經失效。請再[在 worker 上登入](#在-worker-上用-codex)一次。 |

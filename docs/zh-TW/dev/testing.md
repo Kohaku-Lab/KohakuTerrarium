@@ -278,7 +278,7 @@ er.assert_before("tool_complete", "channel_message")
   `LLMProvider` 協定的界線上，這正是控制器跟它互動的那個點。
 - **測試裡不要用工作階段儲存，除非你就是在測持久化。**
   預設 harness 會跳過 `SessionStore`。如果是 CLI integration
-  test 要呼叫 `kt run`，加 `--no-session`（或對應旗標）。
+  test 要呼叫 `kt run`，加 `--no-session`（或對應選項）。
 - **清乾淨。** Pytest fixture 應該每個測試建一隻 agent 然後拆掉。
   `TestAgentBuilder.build()` 會呼叫 `set_session`，寫入一個
   module-level registry；如果測試間會漏 session key，請用

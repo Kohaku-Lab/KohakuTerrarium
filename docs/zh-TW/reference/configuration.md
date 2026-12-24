@@ -105,7 +105,7 @@ tags:
 
 每一輪解析順序 (見 `llm/profiles/resolve.py:resolve_controller_llm`)：
 
-1. CLI 旗標 `--llm` 勝過 YAML 裡的 `controller.llm`。
+1. CLI 選項 `--llm` 勝過 YAML 裡的 `controller.llm`。
 2. 否則用 `controller.llm` (preset 名稱 + 可選的 `@group=option` selector)。
 3. 否則用 `controller.model`：依 model id 對內建與使用者 preset registry 做比對。`controller.provider` 用來消除跨後端的碰撞；`name@group=option` 形式的 selector 也會被拆出來。
 4. 如果 `llm` 跟 `model` 都沒設，fallback 到 `llm_profiles.yaml` 的 `default_model`。

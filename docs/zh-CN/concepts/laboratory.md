@@ -504,7 +504,7 @@ LLM 凭据是 per-process 的，而不是 per-cluster 的。默认
    样：本地优先、主机其次。主机只借出 access 令牌，自己保留
    refresh 令牌，因此登录只由主机更新。
 
-`--home-dir` 旗标（`kt serve`、`kt lab-client`）会设置
+`--home-dir` 选项（`kt serve`、`kt lab-client`）会设置
 `KT_CONFIG_DIR`，所以每个工作节点都能在磁盘上携带自己独立的
 凭据存储。
 

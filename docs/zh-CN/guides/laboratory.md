@@ -75,7 +75,7 @@ Laboratory 让一台**主机**管理在其他机器（**worker**）上运行的�
 启用用户账号时，只有管理员看得到开关，也只有管理员能改。设置 → **检查** 会列出在你网络上
 开着的地址，旁边就有关掉它的按钮。
 
-用 `--mode lab-host` 启动的 KT 会照它的旗标开着，直到不加这个旗标重新启动；这时页面没有开关。
+用 `--mode lab-host` 启动的 KT 会照它的选项开着，直到不加这个选项重新启动；这时页面没有开关。
 
 ## 从命令行启动主机
 
@@ -103,7 +103,7 @@ kt serve start --mode lab-host \
 
 网页还是在 `--host:--port`（默认 `127.0.0.1:8001`），和只有一台机器时一样；`--lab-bind` 是*另外*给 worker 用的地址。
 
-`kt host` 是简短的写法，给一开始就要让其他机器连到的服务器用：它留在前景，网页在 `0.0.0.0:8001`，worker 的埠在 `0.0.0.0:8100`。`kt serve start` 的选项，以及 `kt host` 的埠、令牌和设置文件夹，也可以写在环境变量或 `host.yaml` 里，见 [不用旗标的服务器设置](../reference/cli.md#不用旗标的服务器设置)。
+`kt host` 是简短的写法，给一开始就要让其他机器连到的服务器用：它留在前台，网页在 `0.0.0.0:8001`，worker 的端口在 `0.0.0.0:8100`。`kt serve start` 的选项，以及 `kt host` 的端口、令牌和设置文件夹，也可以写在环境变量或 `host.yaml` 里，见 [不用旗标的服务器设置](../reference/cli.md#不用旗标的服务器设置)。
 
 ## 连接一个工作节点
 
@@ -119,7 +119,7 @@ kt lab-client \
 
 选项：
 
-- `--host`：直接连到主机时写 `ws://<主機>:<lab 埠>`，这个埠本身没有加密。前面有处理 TLS 的 Cloudflare 或 nginx 时，写对外的 `wss://` 地址；只要那个反向代理支持 WebSocket 就能用。
+- `--host`：直接连到主机时写 `ws://<主机>:<lab 端口>`，这个端口本身没有加密。前面有处理 TLS 的 Cloudflare 或 nginx 时，写对外的 `wss://` 地址；只要那个反向代理支持 WebSocket 就能用。
 - `--token`：和主机的 `--lab-token` 相同。
 - `--name`：主机用这个名称认得它，连接中的 worker 不能重复。不写就用那台电脑的名称。
 - `--home-dir`：这台 worker **自己的**设置文件夹。每台都要不同，密钥（`api_keys.yaml`）、Codex 登录和会话才不会混在一起。要在 worker 上用 Codex，一定要这样做。
@@ -216,7 +216,7 @@ macOS 保存在 `~/Library/LaunchAgents`。在 macOS 的“登录项”里关掉
 - **Host**：密钥和 Codex 登录存在主机上（lab-host 的 `KT_CONFIG_DIR`）。
 - **某一台 worker**：密钥和 Codex 登录会送到那台 worker，存在它自己的 `--home-dir`。登录 [Codex](#在工作节点上使用-codex) 时，页面会显示 worker 的网址和代码。
 
-先找自己的，再找主机的：`worker-gpu-1` 上的生物需要 OpenAI 密钥时，依序看
+先找自己的，再找主机的：`worker-gpu-1` 上的生物需要 OpenAI 密钥时，依次看
 
 1. `worker-gpu-1` 的 `<--home-dir>/api_keys.yaml`
 2. 工作节点上的 `OPENAI_API_KEY` 环境变量
@@ -267,7 +267,7 @@ POST /api/sessions/active/creature
 
 ### 从 HTTP API
 
-建立会话的端点都接受 `on_node`，决定在哪一台运行。之后对某一只生物做的事，KT 会自己送到它所在的机器。
+创建会话的端点都接受 `on_node`，决定在哪一台运行。之后对某一只生物做的事，KT 会自己送到它所在的机器。
 
 ```bash
 # 在 worker-gpu-1 上运行一份配方
@@ -283,7 +283,7 @@ curl -X POST http://localhost:8001/api/sessions/active/creature \
 
 #### A) 你的代码**就在** `kt serve start --mode lab-host` 里面运行
 
-例如自己的 HTTP 路由、插件，或同一个进程里的后台任务。用 FastAPI 的相依注入取得正在使用的 service：
+例如自己的 HTTP 路由、插件，或同一个进程里的后台任务。用 FastAPI 的依赖注入取得正在使用的 service：
 
 ```python
 from fastapi import Depends, APIRouter
@@ -307,7 +307,7 @@ async def my_spawn(service: TerrariumService = Depends(get_service)):
 
 #### B) 你要把 lab-host **放进**自己的 Python 程序
 
-你写的是一个常驻程序或 Python 进入点，想直接管理好几台机器，不经过 FastAPI。那就像服务器一样，自己建起主机的节点和 worker 要连的地址：
+你写的是一个常驻程序或 Python 入口，想直接管理好几台机器，不经过 FastAPI。那就像服务器一样，自己建起主机的节点和 worker 要连的地址：
 
 ```python
 import asyncio
@@ -408,7 +408,7 @@ result = await service.connect(alpha.creature_id, bravo.creature_id)
 print(result.channel, result.delta_kind)  # "alpha_to_bravo", "cross_node"
 ```
 
-`connect` 之后，`alpha` 与 `bravo` 就是一个**丛集**。列表、历史、关系图和聊天里，它都像一个有两只生物的会话；实际上每台 worker 还是各有自己的引擎和会话文件。
+`connect` 之后，`alpha` 与 `bravo` 就是一个**集群**。列表、历史、关系图和聊天里，它都像一个有两只生物的会话；实际上每台 worker 还是各有自己的引擎和会话文件。
 
 ## Resume
 
@@ -535,7 +535,7 @@ answer" 结束。工作节点发来的任何内容都算动静，所以慢速线
 - 如果对话已经在别处继续，显示的仍然是那一边。两边分开的地方会有一行说明发生了什么
   （`bay 离线时自己继续了对话（14:02 – 14:40）：6 条消息。`），并可以切换到另一个分支再回来：
   浏览器里是**显示**和**返回**，终端里是那一行写出的 `/branch` 命令。
-- 在 host 的终端里，`kt resume` 也会列出 worker 上的会话和它的机器，并在那个 worker 上恢复。 worker 离线时会说明。`kt resume 名稱 --here` 则改在主机上继续，并有一行说明它原本在哪个 worker 上运行。
+- 在 host 的终端里，`kt resume` 也会列出 worker 上的会话和它的机器，并在那个 worker 上恢复。 worker 离线时会说明。`kt resume 名称 --here` 则改在主机上继续，并有一行说明它原本在哪个 worker 上运行。
 - 如果之后没有人说过话，对话就直接接着工作节点做的内容继续，前面有同样的一行。
 - 每次离线都有自己的一行和分支，每只生物也各有自己的。只运行团队一部分的工作节点，只带回它
   自己那些生物的对话。
@@ -603,7 +603,7 @@ worker 连上了，却看不到它的生物：看 worker 那边的终端输出�
 | 现象 | 可能原因 |
 |------|----------|
 | 生物运行在主机而不是 worker 上 | 请求没有带 `on_node`。请选择该 worker；配方会整份在所选的机器上运行，不会自动拆分到多台机器。 |
-| Worker 连上后立刻断开 | 令牌不对。主机的日志里有一行 INFO 写着拒绝的原因。 |
+| Worker 连上后立刻断开 | 令牌不对。主机的日志里有一行 `rejecting client: auth failed`。 |
 | `worker 'X' resume failed: Session has no config_path or config_snapshot in metadata` | 保存的文件没有记录是哪一只生物。请重新启动那只生物。 |
 | `The host has no valid Codex login to lend to this machine` | 工作节点没有自己的 Codex 登录，主机的又不存在或已过期。在主机上登录（`kt login codex`），再选一次模型；或者[在工作节点上登录](#在工作节点上使用-codex)。 |
 | `Codex subscription login expired. Run: kt login codex` | 工作节点自己的登录已经失效。请再[在工作节点上登录](#在工作节点上使用-codex)一次。 |
@@ -614,6 +614,6 @@ worker 连上了，却看不到它的生物：看 worker 那边的终端输出�
 
 - CLI：见 [`kt serve start`](../reference/cli.md) 以及
   `kt lab-client --help`。
-- HTTP API：建立会话的端点接受 `on_node`（启动生物时写在请求内容里，密钥和登录的路由用 `?node=`）。见 [HTTP API 参考](../reference/http.md)。
+- HTTP API：创建会话的端点接受 `on_node`（启动生物时写在请求内容里，密钥和登录的路由用 `?node=`）。见 [HTTP API 参考](../reference/http.md)。
 - Python：`kohakuterrarium.terrarium.MultiNodeTerrariumService`（管理好几台机器）、`RemoteTerrariumService`（操作单一一台 worker）、`kohakuterrarium.laboratory._internal.client.ClientConnector`（在自己的程序里放一个 worker）。
 - 概念：[Laboratory](../concepts/laboratory.md)，说明机器之间怎么发送、会话怎么同步、恢复代表什么，以及登录怎么借出。

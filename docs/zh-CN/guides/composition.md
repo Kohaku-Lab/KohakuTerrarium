@@ -1,6 +1,6 @@
 ---
 title: 组合代数
-summary: 用顺序 / 并行 / 回退 / 重试运算符，在纯 Python 里把 Agent 和异步可调用对象拼起来。
+summary: 在 Python 里用四个运算子把 Agent 和函数串起来：接着做、同时做、失败换另一个、重试。
 tags:
   - guides
   - python
@@ -9,25 +9,21 @@ tags:
 
 # 组合
 
-写给想在纯 Python 里做多 Agent 编排、又不想搭一个生态瓶的读者。
+这一页给想在 Python 里让好几只 Agent 一起工作、又不需要一个生态瓶的人。
 
-组合代数把 Agent 和异步可调用对象当成可组合的单元。四个运算符
-（`>>`、`&`、`|`、`*`）覆盖顺序、并行、回退和重试。一切都返回
-`BaseRunnable`，可以继续往下组合。
+Agent 和 async 函数都可以当成积木。四个运算子 `>>`、`&`、`|`、`*` 分别是接着做、同时做、失败时换另一个、重试。结果还是一块积木（`BaseRunnable`），可以继续接下去。
 
 概念入门：[组合代数](../concepts/python-native/composition-algebra.md)、
 [Agent 作为 Python 对象](../concepts/python-native/agent-as-python-object.md)。
 
-当你想要的循环在生物 (creature) 外面时用这份指南：作者 ↔ 评审循环到
-通过为止、并行集成、从便宜到昂贵的回退链。需要共享频道的横向多
-Agent 系统时，用 [生态瓶](terrariums.md)。
+循环由你的程序控制时，用这一页的做法，例如 writer 和 reviewer 来回直到通过、同时问好几只，或先试便宜的再试贵的。要好几只生物用频道一直合作时，用[生态瓶](terrariums.md)。
 
 ## 运算符
 
 | 运算符 | 含义 |
 |---|---|
 | `a >> b` | 顺序：`b(a(x))`。自动展平。右侧是 dict 则变成 `Router`。 |
-| `a & b` | 并行：两个并发运行，返回结果**元组**。首个失败发生时，存活的兄弟会先被取消并 await 完毕，异常才向外传播。 |
+| `a & b` | 平行：两边并行运行，返回结果的 **tuple**。有一边失败时，会先停下另一边，再抛出异常。 |
 | `a \| b` | 回退：`a` 抛错时，用原始输入运行 `b`。`b` 也失败时，`a` 的异常作为 `__cause__` 链上。 |
 | `a * N` | 重试：出异常时最多尝试 `N` 次（立即重试，无延迟）。 |
 
@@ -69,10 +65,7 @@ factory(config, engine=None, pwd=None, llm=None, io="none")       # -> AgentFact
 
 - `config`：`AgentConfig`、文件系统路径，或
   `@pkg/creatures/<name>` 引用。
-- `engine`：要生成到的共享 `Terrarium`。省略时，每个包装器会
-  自己起一个私有引擎、并随 runnable 一起拆掉；传共享引擎可以在多个
-  compose Agent 之间摊薄启动成本（此时关闭 runnable 只移除它的生物，
-  绝不动你的引擎）。
+- `engine`：放进哪一个共用的 `Terrarium`。不写时，每一块各有自己的引擎，用完一起关掉。给它一个共用的引擎，就不必每次都等引擎启动；这时关掉积木只会移除它的生物，你的引擎不受影响。
 - `pwd`：生物的工作文件夹（无全局 chdir）。
 - `llm`：profile 名、`LLMProfile` 或供应商实例，与
   `Agent.build` / `Terrarium.add_creature` 的语法相同。
@@ -196,10 +189,7 @@ ensemble = (fast & deep & creative) >> (lambda results: max(results, key=len))
 best = await ensemble("What is recursion?")
 ```
 
-三个并发运行，你付出的是最大延迟，不是延迟之和。
-积的结果是元组，按分支顺序排列。某个分支抛错时，其他分支会先被
-取消（并 await 完毕），异常才向外传播，不会留下脱缰的 Agent 继续
-烧 LLM 轮次。
+三只同时运行，所以等的是最慢的那一只，不是三只加起来。结果是一个 tuple，照你写的顺序。有一只失败时，会先停下其他的，再抛出异常，不会有 Agent 在后面继续花钱。
 
 只要有一个好答案就行时，问两个模型（名称见 `kt model list`），用最先答好的：
 
