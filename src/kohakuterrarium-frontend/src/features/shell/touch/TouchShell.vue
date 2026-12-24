@@ -17,13 +17,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, watch } from "vue"
+import { computed, onBeforeUnmount, provide, watch } from "vue"
 
 import BrandMark from "@/features/shell/macro/BrandMark.vue"
 import TabContent from "@/features/shell/tabs/strip/TabContent.vue"
 import TouchHeader from "@/features/shell/touch/TouchHeader.vue"
 import TouchList from "@/features/shell/touch/TouchList.vue"
 import TouchNav from "@/features/shell/touch/TouchNav.vue"
+import { GO } from "@/features/shell/touch/inList"
 import { rootOf } from "@/features/shell/touch/model/roots"
 import { useColumns } from "@/features/shell/touch/useColumns"
 import WaitingSheet from "@/features/shell/waiting/WaitingSheet.vue"
@@ -53,6 +54,7 @@ const { width } = useShellKind()
 const waiting = useWaiting()
 const { back, alone } = useTouchBack()
 const { two, main, list, current, go } = useColumns()
+provide(GO, go)
 
 const root = computed(() => rootOf(tabs.activeId))
 const SESSION_KINDS = ["attach", "inspector", "session-viewer"]
