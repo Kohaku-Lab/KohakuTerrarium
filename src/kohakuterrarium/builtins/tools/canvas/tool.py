@@ -21,6 +21,7 @@ from kohakuterrarium.builtins.tools.canvas.call import (
 from kohakuterrarium.builtins.tools.canvas.desk import Desk, desk_of
 from kohakuterrarium.builtins.tools.canvas.hosts import parse_allowed_hosts
 from kohakuterrarium.builtins.tools.canvas.page import (
+    NO_PICTURE,
     RENDERER,
     page_answer,
     page_fallback,
@@ -245,16 +246,20 @@ class CanvasTool(BaseTool):
                 raise ValueError(f"data exceeds {MAX_DATA_BYTES // 1024} KB")
         return data
 
-    def _faults(self, html: str, context: ToolContext | None) -> str:
+    def _faults(
+        self, html: str, context: ToolContext | None, no_picture: str = NO_PICTURE
+    ) -> str:
         """What in a page will not work, to say in the result."""
 
         def is_picture(name: str) -> bool:
+            if context is None:
+                return False
             try:
                 return self._file(unquote(name), context).suffix.lower() in PICTURES
             except (OSError, ValueError):
                 return False
 
-        return page_faults(html, self.allowed_hosts, is_picture)
+        return page_faults(html, self.allowed_hosts, is_picture, no_picture)
 
     # -- make -----------------------------------------------------------
 
@@ -409,7 +414,8 @@ class CanvasTool(BaseTool):
         else:
             said = f"{kept.kind} {kept.pearl_id} is now version {kept.number}"
             if kept.kind == "page" and kept.text != newest.text:
-                meanwhile += self._faults(kept.text, context)
+                no_picture, there = desk.pictures()
+                meanwhile += self._faults(kept.text, there, no_picture)
         return await self._shown(handle, call, said + meanwhile, context)
 
     def _is_based_on(self, call: CanvasCall, newest: KeptVersion, caller: str) -> bool:

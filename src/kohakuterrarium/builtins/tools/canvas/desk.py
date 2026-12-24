@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from typing import Any
 
+from kohakuterrarium.builtins.tools.canvas.page import NO_PICTURE
 from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.session.pearls.book import KeptVersion, pearl_book
 from kohakuterrarium.session.pearls.told import tell_change
@@ -28,6 +29,17 @@ class Desk:
     context: ToolContext
     by: str = ""
     is_there: bool = True
+
+    def pictures(self) -> tuple[str, ToolContext | None]:
+        """Where a page looks for its pictures, and what to say of one it cannot show."""
+        maker = self.book.creature
+        if not self.is_there:
+            return f"{maker} has left, so its page shows no pictures by path", None
+        if not self.by:
+            return NO_PICTURE, self.context
+        folder = self.context.agent.executor.working_folder
+        there = replace(self.context, working_dir=folder, path_guard=None)
+        return f"no such picture in {folder}, the working folder of {maker}", there
 
     async def tell(self, before: KeptVersion) -> None:
         """Have the maker read with its next message of what followed ``before``."""

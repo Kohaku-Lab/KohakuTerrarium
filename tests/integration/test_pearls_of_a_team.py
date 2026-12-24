@@ -57,7 +57,7 @@ class Team:
         self.hands: dict[str, Hand] = {}
         self.ids: dict[str, str] = {}
 
-    async def join(self, name: str, parent: str = "") -> None:
+    async def join(self, name: str, parent: str = "", works_in: str = ".") -> None:
         config = self.folder / name
         config.mkdir()
         (config / "config.yaml").write_text(CREATURE.format(name=name), "utf-8")
@@ -66,7 +66,7 @@ class Team:
         made = await self.engine.add_creature(
             str(config),
             llm=self.hands[name],
-            pwd=str(self.folder),
+            pwd=str(self.folder / works_in),
             graph=self.engine.get_creature(boss).graph_id if boss else None,
             parent_creature_id=self.ids.get(parent),
         )
@@ -96,20 +96,19 @@ class Team:
 async def test_a_privileged_creature_changes_the_pearls_of_the_others(tmp_path):
     async with Terrarium(session_dir=str(tmp_path / "sessions")) as engine:
         team = Team(engine, tmp_path)
-        for name, parent in (
-            ("boss", ""),
-            ("alice", "boss"),
-            ("dave", "boss"),
-            ("carol", "alice"),
-        ):
-            await team.join(name, parent)
+        atelier = tmp_path / "atelier"
+        atelier.mkdir()
+        await team.join("boss")
+        await team.join("alice", "boss", works_in="atelier")
+        await team.join("dave", "boss")
+        await team.join("carol", "alice")
         viewer = PageOutput()
         alice = engine.get_creature(team.ids["alice"]).agent
         alice.output_router.add_secondary(viewer)
         plan = await team.make("alice", "doc", "Plan", content="# Plan\n\nOne\n")
         page = await team.make("alice", "page", "Clock", content="<p>noon</p>")
-        for name, colour in (("a", "red"), ("b", "blue")):
-            Image.new("RGB", (2, 2), colour).save(tmp_path / f"{name}.png")
+        Image.new("RGB", (2, 2), "red").save(atelier / "a.png")
+        Image.new("RGB", (2, 2), "blue").save(tmp_path / "b.png")
         cat = await team.make("alice", "image", "Cat", path="a.png")
         edit = {"action": "edit", "pearl": plan}
 
@@ -157,8 +156,12 @@ async def test_a_privileged_creature_changes_the_pearls_of_the_others(tmp_path):
 
         # The open page and the picture change with alice as well.
         await team.canvas("boss", action="read", pearl=page)
-        html = {"action": "edit", "pearl": page, "content": "<p>dusk</p>"}
-        assert "is now version 2" in await team.canvas("boss", **html)
+        pictures = '<img src="a.png"><img src="b.png">'
+        html = {"action": "edit", "pearl": page, "content": f"<p>dusk</p>{pictures}"}
+        said = await team.canvas("boss", **html)
+        assert "is now version 2" in said
+        # The page looks for its pictures where alice works.
+        assert f"{atelier.resolve()}, the working folder of alice: b.png" in said
         redrawn = [one for one in viewer.widget_events if one.update_target == page]
         assert redrawn[-1].payload["spec"]["sha256"] == text_digest(html["content"])
         await team.canvas("boss", action="read", pearl=cat)
@@ -183,8 +186,10 @@ async def test_a_privileged_creature_changes_the_pearls_of_the_others(tmp_path):
         await team.canvas("boss", action="read", pearl=plan)
         said = await team.canvas("boss", **edit, content="# Done\n")
         assert "is now version 4" in said, said
-        html["content"] = "<p>night</p>"
-        assert "is now version 3" in await team.canvas("boss", **html)
+        html["content"] = f"<p>night</p>{pictures}"
+        said = await team.canvas("boss", **html)
+        assert "is now version 3" in said
+        assert "alice has left" in said and "a.png, b.png" in said
         assert "night" in await team.canvas("dave", action="read", pearl=page)
         refused = await team.canvas("dave", **edit, content="mine")
         assert "alice made this pearl and has left" in refused
