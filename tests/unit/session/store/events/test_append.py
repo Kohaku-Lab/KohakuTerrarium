@@ -4,7 +4,6 @@ import threading
 
 import pytest
 
-from kohakuterrarium.session.store.events.append import WRITTEN_AT_ONCE
 from tests.helpers.other_process import events_on_disk
 
 
@@ -113,6 +112,15 @@ def test_append_together_is_one_commit_and_leaves_out_a_bad_row(open_store, comm
     assert len(seen) == 102
 
 
+def test_an_event_of_another_machine_never_makes_an_id_given_twice(store):
+    ids = [store.append_event("a", "x", {})[1] for _ in range(3)]
+    for given in (ids[0], ids[-1] + 10):
+        store.append_event("mirror", "x", {"event_id": given})
+        ids.append(store.append_event("a", "x", {})[1])
+    assert [e["event_id"] for e in store.get_events("a")] == ids
+    assert ids == sorted(set(ids)) and ids[-1] > ids[2] + 10
+
+
 def test_event_ends_covers_buffered_rows(store):
     store.append_event("a", "x", {})
     ends = store.event_ends()
@@ -120,7 +128,9 @@ def test_event_ends_covers_buffered_rows(store):
     assert [e["type"] for _, e in store.iter_events("a", 0, ends["a"])] == ["x"]
 
 
-@pytest.mark.parametrize("kind", sorted(WRITTEN_AT_ONCE))
+@pytest.mark.parametrize(
+    "kind", ["user_message", "tool_result", "processing_end", "processing_error"]
+)
 def test_what_must_not_be_lost_is_on_disk_when_append_returns(open_store, kind):
     store = open_store(flush_every_n_events=0, flush_every_n_seconds=0)
     store.append_event("a", "text_chunk", {"content": "before"})

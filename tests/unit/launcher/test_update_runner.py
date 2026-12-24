@@ -1,6 +1,7 @@
 """update_runner: which release becomes the active one, from the shell and from the feed."""
 
 import hashlib
+import json
 
 import pytest
 
@@ -90,6 +91,20 @@ def test_an_update_goes_backwards_only_to_a_pinned_version(
     assert result.restart_required is (after != active)
     assert _active() == after
     assert _on_disk() == {active, after}
+
+
+def test_old_releases_go_but_never_the_one_that_runs(feed):
+    for version in ("2.0.0", "2.1.0", "2.2.0"):
+        _activate(version)
+    update = settings.UpdateConfig(keep_versions=1)
+    settings.save(settings.AppSettings(pinned_version="1.0.0", update=update))
+    made_long_ago = {"version": "1.0.0", "generated_at": "2020-01-01T00:00:00Z"}
+    manifest = {"manifest.json": json.dumps(made_long_ago)}
+    feed("1.0.0", members={**release_members("1.0.0"), **manifest})
+
+    assert update_runner.run_update().ok
+    assert _active() == "1.0.0"
+    assert "1.0.0" in _on_disk() and len(_on_disk()) == 2
 
 
 @pytest.mark.parametrize(

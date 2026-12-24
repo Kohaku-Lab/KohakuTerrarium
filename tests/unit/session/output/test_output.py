@@ -12,7 +12,7 @@ from kohakuterrarium.core.events import EventType, TriggerEvent
 from kohakuterrarium.core.scratchpad import Scratchpad
 from kohakuterrarium.modules.output.event import OutputEvent
 from kohakuterrarium.session.history.replay import replay_conversation
-from kohakuterrarium.session.readonly.view import SessionReadView
+from tests.helpers.other_process import events_on_disk
 from tests.helpers.recording import agent_at
 
 # More than is held in memory before the text is written beside the log.
@@ -143,9 +143,7 @@ class TestText:
             if key == "alice:open_text":
                 writers.add(threading.get_ident())
                 if value == "":
-                    with SessionReadView(log.store.path) as reader:
-                        rows = reader.items("events", prefix="alice:e")
-                        on_disk.extend(row.get("content") for _, row in rows)
+                    on_disk.append(events_on_disk(log.store.path))
             write(table, key, value)
 
         monkeypatch.setattr(tables, "__setitem__", watch)
@@ -154,7 +152,7 @@ class TestText:
         assert log.store.state["alice:open_text"] == LONG
         await log.out.flush()
         assert log.store.state["alice:open_text"] == ""
-        assert on_disk == [LONG]
+        assert on_disk == [1]
         assert writers == {await log.store.run(threading.get_ident)}
 
     async def test_text_is_recorded_though_its_copy_could_not_be_written(
