@@ -98,7 +98,7 @@ KT 的终端界面是 [ktui](ktui.md)（`kt-ui`），一只或好几只生物都
 | `/spawn <creature>` | 从文件夹或 `@package/creatures/…` 启动一只新的（现在这一只要是特权生物） |
 | `/jobs` | 列出它正在运行的工作 |
 | `/channels` | 列出它的频道 |
-| `/memory` | 看它的记忆；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 用来看和修改，`share <name>` 分享给整张图，`keep <name>` 让以后的会话也有，`from <project>` 接回文件夹改名以前的记忆 |
+| `/memory` | 看它的记忆，最新的在最后；`/memory <name>`、`set <name> <text>`、`delete <name>`、`clear` 用来看和修改，`share <name>` 分享给整张图，`keep <name>` 让以后的会话也有，`from <project>` 接回文件夹改名以前的记忆 |
 
 ## Ctrl+A：生物总览
 
