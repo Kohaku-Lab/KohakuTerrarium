@@ -29,6 +29,13 @@ from kohakuterrarium.core.config.types import (
     AgentConfig,
     SpawnConfig,
 )
+from kohakuterrarium.core.config.load import (
+    _parse_input_config,
+    _parse_output_config,
+    _parse_output_config_item,
+    _parse_tool_config,
+    _parse_trigger_config,
+)
 
 # ── file loaders ─────────────────────────────────────────────────
 
@@ -79,6 +86,30 @@ def test_duplicate_model_key_after_trimming(tmp_path, field):
         _construct_agent_config(
             {field: {"worker": "fast", " worker ": "slow"}}, tmp_path
         )
+
+
+@pytest.mark.parametrize(
+    "file, text",
+    [
+        ("config.yaml", "name: x\nsystem_prompt_file: p.md\n"),
+        ("config.yml", "name: x\nsystem_prompt_file: p.md\n"),
+        ("config.json", '{"name": "x", "system_prompt_file": "p.md"}'),
+        ("config.toml", 'name = "x"\nsystem_prompt_file = "p.md"\n'),
+    ],
+)
+def test_a_creature_is_read_from_its_folder_or_its_file(
+    tmp_path, monkeypatch, file, text
+):
+    folder = tmp_path / "home" / "x"
+    folder.mkdir(parents=True)
+    (folder / file).write_text(text)
+    (folder / "p.md").write_text("Beside the config.")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    for given in (folder, folder / file, "~/x"):
+        config = load_agent_config(given)
+        assert (config.name, config.agent_path) == ("x", folder)
+        assert config.system_prompt == "Beside the config."
 
 
 class TestFindConfigFile:
@@ -136,10 +167,54 @@ class TestResolveBaseConfigPath:
         # No creatures/ directory anywhere up the tree.
         assert _resolve_base_config_path("creatures/base", child_dir) is None
 
+    def test_relative_to_child_dir(self, tmp_path):
+        sibling = tmp_path / "sibling"
+        sibling.mkdir()
+        child = tmp_path / "child"
+        child.mkdir()
+        out = _resolve_base_config_path("../sibling", child)
+        assert out == sibling.resolve()
+
     def test_relative_missing_returns_none(self, tmp_path):
         child = tmp_path / "child"
         child.mkdir()
         assert _resolve_base_config_path("../nope", child) is None
+
+
+class TestParseInputConfig:
+
+    def test_full_fields(self):
+        data = {
+            "type": "custom",
+            "module": "./input.py",
+            "class": "MyInput",
+            "prompt": "$ ",
+            "custom_field": "x",
+        }
+        c = _parse_input_config(data)
+        assert c.type == "custom"
+        assert c.module == "./input.py"
+        assert c.class_name == "MyInput"
+        assert c.prompt == "$ "
+        # Reserved keys excluded; extra keys land in options.
+        assert c.options == {"custom_field": "x"}
+
+
+class TestParseTriggerConfig:
+
+    def test_all_fields(self):
+        c = _parse_trigger_config(
+            {
+                "type": "timer",
+                "module": "m.py",
+                "class": "C",
+                "prompt": "p",
+                "name": "tick",
+                "interval": 5,
+            }
+        )
+        assert c.name == "tick"
+        assert c.options == {"interval": 5}
 
 
 # ── _parse_*_config ──────────────────────────────────────────────
@@ -187,6 +262,40 @@ def test_a_module_gets_what_stands_in_its_options(tmp_path, config, read):
     entry = read(build_agent_config({k: fill(v) for k, v in config.items()}, tmp_path))
     assert entry.options == {"path": "beside", "type": "own"}
     assert entry.type == "custom"
+
+
+class TestParseToolConfig:
+
+    def test_all_fields(self):
+        c = _parse_tool_config(
+            {
+                "name": "bash",
+                "type": "custom",
+                "module": "x.py",
+                "class": "X",
+                "doc": "doc.md",
+                "extra": True,
+            }
+        )
+        assert c.name == "bash"
+        assert c.options == {"extra": True}
+
+
+class TestParseOutputConfig:
+
+    def test_named_outputs(self):
+        c = _parse_output_config(
+            {
+                "type": "tts",
+                "named_outputs": {"discord": {"type": "discord", "channel_id": "123"}},
+            }
+        )
+        assert "discord" in c.named_outputs
+        assert c.named_outputs["discord"].type == "discord"
+
+    def test_item_options_captured(self):
+        item = _parse_output_config_item({"type": "tts", "voice": "v1"})
+        assert item.options == {"voice": "v1"}
 
 
 class TestParseSubagentConfig:
@@ -262,6 +371,32 @@ class TestConstructAgentConfig:
         assert c.temperature == 0.5
         assert c.model == "gpt-4"
 
+    def test_lists_and_dicts_passed_through(self, tmp_path):
+        c = _construct_agent_config(
+            {
+                "name": "a",
+                "tools": [{"name": "bash"}],
+                "subagents": ["explore"],
+                "triggers": [{"type": "timer"}],
+                "mcp_servers": [{"name": "fs"}],
+                "plugins": [{"name": "budget"}],
+                "memory": {"backend": "model2vec"},
+                "framework_hint_overrides": {"x": "y"},
+                "skills": ["s1"],
+                "default_plugins": ["auto-compact"],
+            },
+            tmp_path,
+        )
+        assert c.tools[0].name == "bash"
+        assert c.subagents[0].name == "explore"
+        assert c.triggers[0].type == "timer"
+        assert c.mcp_servers == [{"name": "fs"}]
+        assert c.plugins == [{"name": "budget"}]
+        assert c.memory == {"backend": "model2vec"}
+        assert c.framework_hint_overrides == {"x": "y"}
+        assert c.skills == ["s1"]
+        assert c.default_plugins == ["auto-compact"]
+
     def test_framework_hints_legacy_alias(self, tmp_path):
         c = _construct_agent_config(
             {"framework_hints": {"a": "b"}},
@@ -307,6 +442,18 @@ class TestLoadAgentConfig:
         (tmp_path / "config.yaml").write_text("name: a\nmodel: ${MY_MODEL}\n")
         c = load_agent_config(tmp_path)
         assert c.model == "gpt-7"
+
+    def test_loads_from_package_ref(self, tmp_path, monkeypatch):
+        # ``@pkg/...`` resolves HERE, at the chokepoint — every entry
+        # point (engine.add_creature, Agent.build, compose) inherits it.
+        pkg_root = tmp_path / "packages" / "biome"
+        agent_dir = pkg_root / "creatures" / "swe"
+        agent_dir.mkdir(parents=True)
+        (agent_dir / "config.yaml").write_text("name: swe\n")
+        monkeypatch.setattr(loc_mod, "PACKAGES_DIR", tmp_path / "packages")
+        c = load_agent_config("@biome/creatures/swe")
+        assert c.name == "swe"
+        assert c.agent_path == agent_dir.resolve()
 
     # -- @pkg chokepoint resolution (E1) ------------------------------
 
@@ -369,6 +516,24 @@ class TestResolveInheritance:
             _resolve_inheritance(
                 {"name": "x", "base_config": "creatures/missing"}, tmp_path
             )
+
+    def test_base_merge_succeeds(self, tmp_path):
+        # /root/creatures/base + child at /root/sub/x
+        base_dir = tmp_path / "creatures" / "base"
+        base_dir.mkdir(parents=True)
+        (base_dir / "config.yaml").write_text("model: base-model\ntemperature: 0.2\n")
+        child_dir = tmp_path / "sub"
+        child_dir.mkdir()
+        out = _resolve_inheritance(
+            {"name": "c", "base_config": "creatures/base", "temperature": 0.9},
+            child_dir,
+        )
+        # Child overrides base.
+        assert out["temperature"] == 0.9
+        # Base value preserved.
+        assert out["model"] == "base-model"
+        # _base_path tracked.
+        assert out["_base_path"] == base_dir
 
     def test_base_dir_has_no_config(self, tmp_path):
         base_dir = tmp_path / "creatures" / "empty"
@@ -545,6 +710,7 @@ class TestBuildAgentConfig:
         )
         assert cfg.name == "inline"
         assert cfg.system_prompt == "hi"
+        assert build_agent_config({"system_prompt": "hi"}).name == "agent"
 
 
 # ── global mcp_servers bridge ────────────────────────────────────

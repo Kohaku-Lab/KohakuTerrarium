@@ -58,6 +58,13 @@ class _StubManager:
 
 class TestMaxTurns:
 
+    def test_zero_disables(self, clock):
+        c = TerminationChecker(TerminationConfig(max_turns=0))
+        c.start()
+        for _ in range(1000):
+            c.record_turn()
+        assert c.should_terminate() is False
+
     def test_fires_at_exact_count(self, clock):
         c = TerminationChecker(TerminationConfig(max_turns=3))
         c.start()
@@ -68,8 +75,22 @@ class TestMaxTurns:
         assert c.should_terminate() is True
         assert "Max turns reached (3)" in c.reason
 
+    def test_terminated_is_sticky(self, clock):
+        c = TerminationChecker(TerminationConfig(max_turns=1))
+        c.start()
+        c.record_turn()
+        assert c.should_terminate() is True
+        # ``_terminated`` short-circuits — same answer next call.
+        assert c.should_terminate() is True
+
 
 class TestMaxDuration:
+
+    def test_zero_disables(self, clock):
+        c = TerminationChecker(TerminationConfig(max_duration=0))
+        c.start()
+        clock.tick(86400)
+        assert c.should_terminate() is False
 
     def test_fires_when_elapsed(self, clock):
         c = TerminationChecker(TerminationConfig(max_duration=5.0))
@@ -109,6 +130,12 @@ class TestMaxDuration:
 
 class TestIdleTimeout:
 
+    def test_zero_disables(self, clock):
+        c = TerminationChecker(TerminationConfig(idle_timeout=0))
+        c.start()
+        clock.tick(86400)
+        assert c.should_terminate() is False
+
     def test_fires_after_quiet(self, clock):
         c = TerminationChecker(TerminationConfig(idle_timeout=3.0))
         c.start()
@@ -140,6 +167,14 @@ class TestIdleTimeout:
         clock.tick(1.0)
         assert c.should_terminate() is True
 
+    def test_record_turn_resets_idle(self, clock):
+        c = TerminationChecker(TerminationConfig(idle_timeout=3.0))
+        c.start()
+        clock.tick(2.5)
+        c.record_turn()
+        clock.tick(2.5)
+        assert c.should_terminate() is False
+
 
 class TestKeywords:
 
@@ -154,6 +189,11 @@ class TestKeywords:
         c.start()
         assert c.should_terminate(last_output="A and B") is True
         assert "Keyword detected: A" in c.reason
+
+    def test_empty_output_no_match(self, clock):
+        c = TerminationChecker(TerminationConfig(keywords=["DONE"]))
+        c.start()
+        assert c.should_terminate(last_output="") is False
 
 
 # ── plugin-supplied checkers ───────────────────────────────────────
@@ -182,6 +222,26 @@ class TestPluginCheckers:
         c.start()
         assert c.should_terminate() is True
         assert c.reason == "Plugin vetoed continuation"
+
+    def test_negative_vote_does_not_stop(self, clock):
+        c = TerminationChecker(TerminationConfig())
+
+        def vote(_ctx):
+            return TerminationDecision(should_stop=False, reason="ok")
+
+        c.attach_plugins(_StubManager(checkers=[("plug", vote)]))
+        c.start()
+        assert c.should_terminate() is False
+
+    def test_none_decision_skipped(self, clock):
+        c = TerminationChecker(TerminationConfig())
+
+        def vote(_ctx):
+            return None
+
+        c.attach_plugins(_StubManager(checkers=[("plug", vote)]))
+        c.start()
+        assert c.should_terminate() is False
 
     def test_non_decision_return_logged_and_skipped(self, clock, caplog):
         c = TerminationChecker(TerminationConfig())
@@ -309,6 +369,27 @@ class TestForceTerminate:
         c.force_terminate("budget exhausted")
         assert c.should_terminate() is True
         assert c.reason == "budget exhausted"
+
+
+class TestProperties:
+
+    def test_is_active_no_config_no_plugin(self):
+        c = TerminationChecker(TerminationConfig())
+        assert c.is_active is False
+
+    def test_is_active_with_config(self):
+        c = TerminationChecker(TerminationConfig(max_turns=1))
+        assert c.is_active is True
+
+    def test_is_active_with_plugin_checkers(self):
+        c = TerminationChecker(TerminationConfig())
+        c.attach_plugins(_StubManager(checkers=[("p", lambda _c: None)]))
+        assert c.is_active is True
+
+    def test_is_active_with_plugin_but_no_checkers(self):
+        c = TerminationChecker(TerminationConfig())
+        c.attach_plugins(_StubManager(checkers=[]))
+        assert c.is_active is False
 
 
 # ── start() resets everything ──────────────────────────────────────

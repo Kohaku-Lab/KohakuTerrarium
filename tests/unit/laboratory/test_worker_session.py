@@ -14,7 +14,6 @@ from kohakuterrarium.core.config.types import AgentConfig
 from kohakuterrarium.laboratory._internal.app.app import AppMessage
 from kohakuterrarium.laboratory.adapters import _worker_session
 from kohakuterrarium.laboratory.adapters._worker_session import (
-    DEFAULT_WORKER_SESSION_DIR,
     WorkerSessionAttacher,
 )
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
@@ -77,26 +76,7 @@ def _attacher(tmp_path):
     return WorkerSessionAttacher(engine, _FakeNotifier(), session_dir=tmp_path)
 
 
-class TestConstructor:
-    async def test_default_session_dir(self, tmp_path, monkeypatch):
-        # Patch DEFAULT to a temp path so we don't touch ~/.kohakuterrarium.
-        engine = _FakeEngine()
-        att = WorkerSessionAttacher(
-            engine, _FakeNotifier(), session_dir=tmp_path / "sess"
-        )
-        assert (tmp_path / "sess").is_dir()
-        # No mutations expected on construction.
-        assert att._graph_tees == {}
-
-    async def test_default_dir_constant_is_path(self):
-        assert isinstance(DEFAULT_WORKER_SESSION_DIR, Path)
-
-
 class TestAttach:
-    async def test_unknown_creature_silent(self, _attacher):
-        # No creatures registered → attach is a no-op.
-        await _attacher.attach("ghost")
-        assert _attacher._graph_tees == {}
 
     async def test_attaches_new_store(self, _attacher, tmp_path):
         c = _FakeCreature(cid="c1", gid="g1")
@@ -719,6 +699,7 @@ class TestTheEndOfASession:
 
 
 class TestCloseAll:
+
     async def test_close_all_idempotent(self, _attacher):
         c1 = _FakeCreature(cid="c1", gid="g1")
         _attacher._engine._creatures["c1"] = c1

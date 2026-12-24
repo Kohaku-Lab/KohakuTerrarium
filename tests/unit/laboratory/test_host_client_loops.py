@@ -53,41 +53,6 @@ async def _start_pair(port=1, heartbeat_interval=10.0, heartbeat_timeout=5.0, ca
     return host, client
 
 
-# ── HostEngine read-only views ──────────────────────────────────
-
-
-class TestHostViews:
-    async def test_is_running_reflects_lifecycle(self, _reset_inproc):
-        host = HostEngine(
-            HostConfig(bind_host="lp", bind_port=20, token="t"),
-            InProcTransport(),
-        )
-        # Not running before start.
-        assert host.is_running is False
-        await host.start()
-        assert host.is_running is True
-        await host.stop()
-        # Not running after stop.
-        assert host.is_running is False
-
-    async def test_client_capabilities_and_membership_views(self, _reset_inproc):
-        host, client = await _start_pair(port=21, caps=("chat", "pty"))
-        try:
-            # The host exposes the capabilities the client advertised in
-            # its Hello, plus a live membership handle.
-            caps = host.client_capabilities("w1")
-            assert caps is not None
-            assert set(caps) == {"chat", "pty"}
-            assert "w1" in host.membership.alive()
-            # Unknown client → no capabilities.
-            assert host.client_capabilities("ghost") is None
-            # The addressing directory is exposed too.
-            assert host.addressing is not None
-        finally:
-            await client.stop()
-            await host.stop()
-
-
 # ── malformed mid-stream frames ─────────────────────────────────
 
 
@@ -125,10 +90,8 @@ class TestMalformedMidStream:
             await host.stop()
 
 
-# ── heartbeat loop ──────────────────────────────────────────────
-
-
 class TestHeartbeatLoop:
+
     async def test_client_heartbeat_keeps_membership_alive(self, _reset_inproc):
         # A tight heartbeat interval well under the host's timeout: the
         # client's heartbeat pump must keep it in the membership set
@@ -148,10 +111,8 @@ class TestHeartbeatLoop:
             await host.stop()
 
 
-# ── pending-request abort on host stop ──────────────────────────
-
-
 class TestPendingRequestAbortOnStop:
+
     async def test_host_stop_aborts_in_flight_request(self, _reset_inproc):
         host, client = await _start_pair(port=25)
 

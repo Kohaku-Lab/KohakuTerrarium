@@ -23,6 +23,7 @@ from kohakuterrarium.builtins.inputs.none import NoneInput
 from kohakuterrarium.modules.trigger.base import BaseTrigger
 from kohakuterrarium.terrarium.creature.host import Creature
 from kohakuterrarium.terrarium.engine.engine import Terrarium
+from kohakuterrarium.session.store import SessionStore
 
 
 def _creature(cid: str, *, privileged: bool = False) -> Creature:
@@ -188,6 +189,17 @@ async def test_a_creature_whose_tools_fail_to_attach_is_removed(tmp_path, monkey
 
 class TestAddCreatureBranches:
 
+    async def test_creature_id_override(self):
+        c = _creature("original")
+        t = Terrarium()
+        try:
+            await t.add_creature(c, creature_id="renamed")
+            assert c.creature_id == "renamed"
+            assert "renamed" in t
+            assert "original" not in t
+        finally:
+            await t.shutdown()
+
     async def test_duplicate_creature_id_raises(self):
         # creature_id is the dict key the engine indexes every creature
         # by; a silent overwrite would orphan the first (running) agent.
@@ -245,6 +257,15 @@ class TestAddCreatureBranches:
             stranger.agent.output_router.note_answer()
             assert late.agent.output_router.attended is True
 
+    async def test_parent_creature_id_assigned(self):
+        c = _creature("child")
+        t = Terrarium()
+        try:
+            await t.add_creature(c, parent_creature_id="parent-1")
+            assert c.parent_creature_id == "parent-1"
+        finally:
+            await t.shutdown()
+
     async def test_a_prebuilt_privileged_creature_is_not_demoted(self):
         async with Terrarium() as t:
             c = await t.add_creature(
@@ -292,11 +313,80 @@ class TestAddCreatureBranches:
             await t.remove_creature("top", subtree=True)
             assert t.list_creatures() == [] and t.list_graphs() == []
 
+    async def test_channel_update_reaches_the_live_channel(self):
+        async with Terrarium() as t:
+            c = await t.add_creature(_creature("a"))
+            await t.add_channel(c.graph_id, "work", "old", creator="a")
+            info = await t.update_channel(
+                c.graph_id, "work", description="new", closed=True
+            )
+            assert (info.description, info.closed, info.creator) == ("new", True, "a")
+            live = t.environment(c.graph_id).shared_channels.get("work")
+            assert live.description == "new"
+            info = await t.update_channel(c.graph_id, "work", closed=False)
+            assert (info.description, info.closed) == ("new", False)
+            with pytest.raises(KeyError):
+                await t.update_channel(c.graph_id, "none", closed=True)
+
+    async def test_channel_of_an_unknown_creature_is_refused(self):
+        async with Terrarium() as t:
+            c = await t.add_creature(_creature("a"))
+            with pytest.raises(KeyError, match="nobody"):
+                await t.add_channel(c.graph_id, "work", creator="nobody")
+            assert t.get_graph(c.graph_id).channels == {}
+
 
 # ── output wiring passthroughs ─────────────────────────────────
 
 
 class TestOutputWiring:
+
+    async def test_wire_and_unwire_output_edge(self):
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        try:
+            events = []
+
+            async def consume():
+                async for ev in t.subscribe():
+                    events.append(ev)
+
+            task = asyncio.create_task(consume())
+            await asyncio.sleep(0)
+
+            edge_id = await t.wire_output("alice", "bob")
+            # The new edge is actually present in the listing and points
+            # at the requested target.
+            edges = t.list_output_wiring("alice")
+            match = [e for e in edges if e["id"] == edge_id]
+            assert len(match) == 1
+            assert match[0]["to"] == "bob"
+
+            removed = await t.unwire_output("alice", edge_id)
+            assert removed is True
+            # The edge is gone after removal.
+            assert t.list_output_wiring("alice") == []
+            # Removing a non-existent edge returns False, no event.
+            assert await t.unwire_output("alice", "wire_missing") is False
+
+            await asyncio.sleep(0)
+            task.cancel()
+            # Exactly one add + one remove event, each carrying the edge id;
+            # the failed removal emitted nothing.
+            wire_events = [
+                e
+                for e in events
+                if e.kind
+                in (EventKind.OUTPUT_WIRE_ADDED, EventKind.OUTPUT_WIRE_REMOVED)
+            ]
+            assert [e.kind for e in wire_events] == [
+                EventKind.OUTPUT_WIRE_ADDED,
+                EventKind.OUTPUT_WIRE_REMOVED,
+            ]
+            for e in wire_events:
+                assert e.creature_id == "alice"
+                assert e.payload["edge_id"] == edge_id
+        finally:
+            await t.shutdown()
 
     async def test_wire_and_unwire_output_sink(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
@@ -320,6 +410,14 @@ class TestOutputWiring:
 
 class TestLifecycleDefensive:
 
+    async def test_stop_graph_unknown_is_noop(self):
+        t = Terrarium()
+        try:
+            # Unknown graph id → silent return, nothing raised.
+            await t.stop_graph("ghost-graph")
+        finally:
+            await t.shutdown()
+
     async def test_shutdown_swallows_creature_stop_error(self):
         t = await TestTerrariumBuilder().with_creature("alice").build()
         c = t.get_creature("alice")
@@ -331,3 +429,43 @@ class TestLifecycleDefensive:
         # Must not propagate — _shutdown_log_warning logs and moves on.
         await t.shutdown()
         assert t._running is False
+
+
+class TestSubscribeDefensive:
+
+    async def test_finally_handles_already_removed_subscriber(self):
+        t = Terrarium()
+        try:
+
+            async def consume():
+                async for _ in t.subscribe():
+                    pass
+
+            task = asyncio.create_task(consume())
+            await asyncio.sleep(0)
+            # Simulate the subscriber being dropped elsewhere — the
+            # finally block's remove() must swallow the ValueError.
+            t._subscribers.clear()
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+        finally:
+            await t.shutdown()
+
+
+class TestAttachSessionBranches:
+
+    async def test_skips_missing_creature_in_topology(self, tmp_path):
+
+        t = await TestTerrariumBuilder().with_creature("alice").build()
+        store = SessionStore(str(tmp_path / "s.kohakutr"))
+        try:
+            gid = t.list_graphs()[0].graph_id
+            # Drop the creature handle but leave it in the topology so
+            # the attach loop hits the ``c is None: continue`` arm.
+            t._creatures.pop("alice")
+            await t.attach_session(gid, store)
+            assert t._session_stores[gid] is store
+        finally:
+            await t.shutdown()
+            store.close()

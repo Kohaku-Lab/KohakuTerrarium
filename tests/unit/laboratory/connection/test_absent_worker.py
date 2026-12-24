@@ -333,7 +333,7 @@ async def test_a_sender_is_told_that_a_message_waits_and_that_nobody_listens_any
     monkeypatch,
 ):
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
-    async with two_workers() as (service, engines, _w1, _w2):
+    async with two_workers(beat=1.0) as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
         context = ToolContext(
             agent_name="b",

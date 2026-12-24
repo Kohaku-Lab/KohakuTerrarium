@@ -17,6 +17,11 @@ from kohakuterrarium.terrarium.drive.models import (
     DriveStatus,
 )
 from kohakuterrarium.terrarium.drive import policy as dp
+import random
+from kohakuterrarium.terrarium.drive.models import SYSTEM_ACTOR
+
+Cap = dp.DriveCapability
+
 
 S = DriveStatus
 NOW = datetime(2026, 7, 11, 12, 0, tzinfo=timezone.utc)
@@ -90,42 +95,35 @@ def make_delivery(**overrides):
     return DriveDelivery(**base)
 
 
-def test_terminal_reopen_rejected_by_default():
-    for terminal in (S.COMPLETED, S.FAILED):
-        with pytest.raises(DriveTransitionError):
-            dp.validate_transition(terminal, S.ACTIVE)
-    with pytest.raises(DriveTransitionError):
-        dp.validate_transition(S.RETIRED, S.ACTIVE)
+# What a status may become without the leave of a registration.
+NEXT = {
+    S.DRAFT: {S.ACTIVE, S.CANCELLED},
+    S.ACTIVE: {
+        S.WAITING,
+        S.BLOCKED,
+        S.PAUSED,
+        S.COMPLETED,
+        S.FAILED,
+        S.CANCELLED,
+    },
+    S.WAITING: {S.ACTIVE, S.PAUSED, S.BLOCKED, S.CANCELLED},
+    S.PAUSED: {S.ACTIVE, S.BLOCKED, S.CANCELLED},
+    S.BLOCKED: {S.ACTIVE, S.PAUSED, S.CANCELLED},
+    S.COMPLETED: {S.RETIRED},
+    S.FAILED: {S.RETIRED},
+    S.CANCELLED: {S.ACTIVE, S.RETIRED},
+    S.RETIRED: set(),
+}
 
 
-def test_no_op_transition_rejected():
-    with pytest.raises(DriveTransitionError):
-        dp.validate_transition(S.ACTIVE, S.ACTIVE)
-
-
-@pytest.mark.parametrize(
-    "current,target",
-    [
-        # completed/failed reachable only from active; keeps the graph closed
-        # around the newly-generic suspended exits
-        (S.WAITING, S.COMPLETED),
-        (S.BLOCKED, S.COMPLETED),
-        (S.WAITING, S.FAILED),
-        (S.PAUSED, S.COMPLETED),
-        # paused/draft have no generic edge into waiting/blocked/paused
-        (S.PAUSED, S.WAITING),
-        (S.DRAFT, S.PAUSED),
-        (S.DRAFT, S.BLOCKED),
-        (S.DRAFT, S.COMPLETED),
-        (S.DRAFT, S.WAITING),
-        # retired is fully terminal
-        (S.RETIRED, S.RETIRED),
-        (S.RETIRED, S.CANCELLED),
-    ],
-)
-def test_illegal_edges_rejected(current, target):
-    with pytest.raises(DriveTransitionError):
-        dp.validate_transition(current, target)
+@pytest.mark.parametrize("current", list(S))
+def test_a_status_becomes_these_and_no_others(current):
+    for target in S:
+        if target in NEXT[current]:
+            dp.validate_transition(current, target)
+        else:
+            with pytest.raises(DriveTransitionError):
+                dp.validate_transition(current, target)
 
 
 def test_extra_transitions_allow_non_generic_edge():
@@ -137,6 +135,33 @@ def test_extra_transitions_allow_non_generic_edge():
     dp.validate_transition(
         S.WAITING, S.COMPLETED, extra_transitions=frozenset({(S.WAITING, S.COMPLETED)})
     )
+
+
+def test_transition_endpoints_must_be_status():
+    with pytest.raises(DriveValidationError):
+        dp.validate_transition("active", S.WAITING)
+
+
+def test_only_active_is_deliverable_status():
+    assert dp.is_deliverable_status(S.ACTIVE)
+    for status in S:
+        if status is not S.ACTIVE:
+            assert not dp.is_deliverable_status(status)
+
+
+def test_time_ready_and_expiry():
+    assert dp.is_time_ready(make_record(not_before=None), NOW)
+    assert dp.is_time_ready(make_record(not_before=PAST), NOW)
+    assert not dp.is_time_ready(make_record(not_before=FUTURE), NOW)
+    assert dp.is_expired(make_record(expires_at=PAST), NOW)
+    assert not dp.is_expired(make_record(expires_at=FUTURE), NOW)
+    assert not dp.is_expired(make_record(expires_at=None), NOW)
+
+
+def test_dependencies_terminal():
+    assert dp.dependencies_terminal({})
+    assert dp.dependencies_terminal({"d2": S.COMPLETED, "d3": S.CANCELLED})
+    assert not dp.dependencies_terminal({"d2": S.COMPLETED, "d3": S.ACTIVE})
 
 
 # ---------------------------------------------------------------------------
@@ -155,6 +180,8 @@ def test_is_ready_for_delivery_requires_active_and_conditions():
     assert not dp.is_ready_for_delivery(make_record(not_before=FUTURE), NOW, {})
     assert not dp.is_ready_for_delivery(make_record(expires_at=PAST), NOW, {})
     assert not dp.is_ready_for_delivery(rec, NOW, {"d2": S.ACTIVE})
+    for ended in (S.COMPLETED, S.FAILED, S.CANCELLED, S.RETIRED):
+        assert dp.is_ready_for_delivery(rec, NOW, {"d2": ended})
 
 
 # ---------------------------------------------------------------------------
@@ -232,6 +259,15 @@ def test_disposition_on_assignee_removed():
     assert cancel.drive_status is S.CANCELLED
 
 
+def test_fresh_delivery_is_not_stale():
+    assert not dp.is_delivery_stale(
+        make_delivery(),
+        make_record(),
+        make_assignment(),
+        current_readiness_generation=0,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Stale / duplicate delivery suppression (design §5.4)
 # ---------------------------------------------------------------------------
@@ -295,12 +331,46 @@ def sched(drive_id, *, available_at=NOW, priority=0, created_at=NOW, last=None):
     )
 
 
-def test_scheduler_orders_by_all_five_keys():
-    a = sched("a", available_at=PAST)  # earliest available => first
-    b = sched("b", priority=5)  # higher priority
-    c = sched("c", priority=1)
-    ordered = dp.order_schedule([c, b, a])
-    assert [x.drive_id for x in ordered] == ["a", "b", "c"]
+def test_scheduler_order_is_total_and_deterministic():
+    # Distinct drive_ids across otherwise-equal items => a strict total order,
+    # so sorting shuffled copies always yields the identical sequence.
+    base = [
+        sched(f"d{i}", priority=i % 3, available_at=NOW + timedelta(seconds=i % 2))
+        for i in range(40)
+    ]
+    reference = [x.drive_id for x in dp.order_schedule(base)]
+    rng = random.Random(1234)
+    for _ in range(25):
+        shuffled = base[:]
+        rng.shuffle(shuffled)
+        assert [x.drive_id for x in dp.order_schedule(shuffled)] == reference
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [
+        # Each key decides although every later one says the opposite.
+        (
+            sched("z", available_at=PAST, priority=0, created_at=NOW, last=NOW),
+            sched("a", available_at=NOW, priority=9, created_at=PAST),
+        ),
+        (
+            sched("z", priority=5, created_at=NOW, last=NOW),
+            sched("a", priority=1, created_at=PAST),
+        ),
+        (sched("z", created_at=NOW), sched("a", created_at=PAST, last=PAST)),
+        (
+            sched("z", created_at=NOW, last=PAST),
+            sched("a", created_at=PAST, last=NOW),
+        ),
+        (sched("z", created_at=PAST), sched("a", created_at=NOW)),
+        (sched("a"), sched("z")),
+    ],
+    ids=["due", "priority", "never served", "longest unserved", "older", "id"],
+)
+def test_the_order_of_serving(first, second):
+    for given in ([first, second], [second, first]):
+        assert dp.order_schedule(given) == [first, second]
 
 
 # ---------------------------------------------------------------------------
@@ -324,6 +394,14 @@ def test_creature_scoped_orphans_when_creature_absent():
     rec = make_record(scope_type="creature", scope_id="ghost")
     parts = [comp("g_a", "worker"), comp("g_b", "y")]
     assert dp.select_split_placement(rec, None, parts).kind == "orphan"
+
+
+def test_graph_assigned_follows_assignee():
+    rec = make_record(scope_type="graph")
+    parts = [comp("g_a", "x"), comp("g_b", "worker")]
+    placement = dp.select_split_placement(rec, make_assignment(), parts)
+    assert placement.kind == "follow"
+    assert placement.graph_id == "g_b"
 
 
 def test_graph_unassigned_anchor_policy():
@@ -437,6 +515,75 @@ def test_retry_classification_rejects_bad_counts():
         dp.classify_delivery_failure(F.TRANSIENT, attempt=0, max_attempts=0)
 
 
+def test_system_actor_is_omnipotent():
+    caps = dp.effective_capabilities(SYSTEM_ACTOR, make_record(), make_assignment())
+    assert caps == frozenset(Cap)
+
+
+def test_owner_creature_can_create_update_and_control_own_drive():
+    rec = make_record(owner=OWNER)
+    assert dp.is_operation_allowed(OWNER, None, None, Op.CREATE_SELF)
+    assert dp.is_operation_allowed(OWNER, rec, None, Op.UPDATE)
+    assert dp.is_operation_allowed(
+        OWNER, rec, None, Op.TRANSITION, target_status=S.PAUSED
+    )
+    assert dp.is_operation_allowed(
+        OWNER, rec, None, Op.TRANSITION, target_status=S.CANCELLED
+    )
+    assert dp.is_operation_allowed(OWNER, rec, None, Op.PROPOSE_TERMINAL)
+    # owner is not privileged: cannot assign or create graph-owned drives
+    assert not dp.is_operation_allowed(OWNER, rec, None, Op.ASSIGN)
+    assert not dp.is_operation_allowed(OWNER, None, None, Op.CREATE_GRAPH)
+
+
+def test_assignee_of_foreign_drive_can_report_and_propose_but_not_own():
+    # user-owned Drive assigned to WORKER
+    rec = make_record(owner=USER, owner_scope="actor")
+    asg = make_assignment(assignee_creature_id="worker")
+    assert dp.is_operation_allowed(WORKER, rec, asg, Op.REPORT_PROGRESS)
+    assert dp.is_operation_allowed(WORKER, rec, asg, Op.PROPOSE_TERMINAL)
+    # assignee may set waiting/blocked but NOT cancel
+    assert dp.is_operation_allowed(
+        WORKER, rec, asg, Op.TRANSITION, target_status=S.WAITING
+    )
+    assert not dp.is_operation_allowed(
+        WORKER, rec, asg, Op.TRANSITION, target_status=S.CANCELLED
+    )
+    assert not dp.is_operation_allowed(WORKER, rec, asg, Op.UPDATE)
+    assert not dp.is_operation_allowed(WORKER, rec, asg, Op.REASSIGN)
+    assert not dp.is_operation_allowed(WORKER, rec, asg, Op.TRANSFER_OWNER)
+    assert not dp.is_operation_allowed(WORKER, rec, asg, Op.RETIRE)
+
+
+def test_privileged_creature_gets_graph_admin_rights():
+    rec = make_record(owner=USER)
+    priv = ActorRef("creature", "root")
+    assert dp.is_operation_allowed(
+        priv, None, None, Op.CREATE_GRAPH, is_privileged=True
+    )
+    assert dp.is_operation_allowed(priv, rec, None, Op.ASSIGN, is_privileged=True)
+    assert dp.is_operation_allowed(
+        priv, rec, None, Op.TRANSFER_OWNER, is_privileged=True
+    )
+    assert dp.is_operation_allowed(priv, rec, None, Op.RETIRE, is_privileged=True)
+
+
+@pytest.mark.parametrize("status", list(S))
+def test_assignee_transition_permissions_depend_on_source_state(status):
+    rec = make_record(owner=USER, status=status)
+    allowed = {
+        S.ACTIVE: {S.WAITING, S.BLOCKED},
+        S.WAITING: {S.ACTIVE, S.BLOCKED},
+        S.BLOCKED: {S.ACTIVE},
+        S.PAUSED: {S.ACTIVE},
+        S.CANCELLED: {S.ACTIVE},
+    }.get(status, set())
+    for target in S:
+        assert dp.is_operation_allowed(
+            WORKER, rec, make_assignment(), Op.TRANSITION, target_status=target
+        ) is (target in allowed)
+
+
 # ---------------------------------------------------------------------------
 # Capabilities + authorization (design §3.6)
 # ---------------------------------------------------------------------------
@@ -451,3 +598,9 @@ def test_require_operation_raises_on_denial():
         dp.require_operation(WORKER, rec, asg, Op.TRANSITION, target_status=S.CANCELLED)
     # allowed op does not raise
     dp.require_operation(WORKER, rec, asg, Op.REPORT_PROGRESS)
+
+
+def test_non_creature_actor_lacks_create_self():
+    caps = dp.effective_capabilities(USER, None, None)
+    assert Cap.CREATE_SELF not in caps
+    assert Cap.READ in caps

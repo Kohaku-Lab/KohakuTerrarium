@@ -73,18 +73,6 @@ def _body(**overrides):
     return body
 
 
-class TestLifecycle:
-    def test_attach_and_detach(self):
-        messenger = _Messenger("worker-a")
-        engine = SimpleNamespace(_output_wire_adapter=None, _creatures={})
-        adapter = TerrariumOutputWireAdapter(engine, messenger)
-        assert engine._output_wire_adapter is adapter
-        assert "terrarium.output_wire" in messenger.handlers
-        adapter.detach()
-        assert engine._output_wire_adapter is None
-        assert "terrarium.output_wire" not in messenger.handlers
-
-
 class TestGraphScopedCache:
     def test_live_cache_reference_survives_refresh(self):
         messenger = _Messenger("_host")

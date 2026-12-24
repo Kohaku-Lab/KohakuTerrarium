@@ -30,6 +30,8 @@ from tests.unit.terrarium.drive._harness import (
 )
 
 STEP = 0.02
+# More turns of the event loop than one round of the dispatcher takes.
+TURNS = 100
 
 
 class _Sink(FakeSink):
@@ -38,12 +40,17 @@ class _Sink(FakeSink):
 
 
 class _Running:
-    """A started manager with short steps, and how often its storage is used."""
+    """A started manager, how often its storage is used, and the loop's time.
 
-    def __init__(self, **options):
+    The time stands still until ``steps`` moves it. A storage with a thread of
+    its own needs ``real_time``.
+    """
+
+    def __init__(self, *, real_time=False, **options):
         options.setdefault("sink", _Sink())
         self.h = build_manager(scan_interval=STEP, **options)
         self.uses = 0
+        self.real_time = real_time
         new = self.h.repo._new_transaction
 
         def counted():
@@ -53,11 +60,28 @@ class _Running:
         self.h.repo._new_transaction = counted
 
     async def __aenter__(self):
+        if not self.real_time:
+            loop = asyncio.get_running_loop()
+            self.time = loop.time()
+            loop.time = lambda: self.time
         await self.h.manager.start()
         return self
 
     async def __aexit__(self, *exc):
+        if self.h.sink.gate is not None:
+            self.h.sink.gate.set()
         await self.h.manager.stop()
+        if not self.real_time:
+            del asyncio.get_running_loop().time
+
+    async def steps(self, count: int) -> None:
+        for _ in range(count):
+            if self.real_time:
+                await asyncio.sleep(STEP)
+                continue
+            self.time += STEP
+            for _ in range(TURNS):
+                await asyncio.sleep(0)
 
     async def create(self, **over):
         status = over.pop("status", DriveStatus.ACTIVE)
@@ -70,16 +94,16 @@ class _Running:
 
     async def quiet(self) -> bool:
         """Whether the storage is left alone, once what happened has been looked at."""
-        await asyncio.sleep(STEP * 8)
+        await self.steps(8)
         before = self.uses
-        await asyncio.sleep(STEP * 8)
+        await self.steps(8)
         return self.uses == before
 
     async def delivered(self, count: int) -> bool:
-        for _ in range(1000):
+        for _ in range(250):
             if len(self.h.sink.delivered) >= count:
                 break
-            await asyncio.sleep(STEP / 4)
+            await self.steps(1)
         return len(self.h.sink.delivered) == count
 
 
@@ -136,7 +160,7 @@ async def test_a_write_through_another_repository_and_thread_is_seen(tmp_path):
     clock, path = Clock(), tmp_path / "d.sqlite"
     repo = SqliteDriveRepository(path, clock=clock, id_factory=ids("r"))
     try:
-        async with _Running(repo=repo, clock=clock) as run:
+        async with _Running(repo=repo, clock=clock, real_time=True) as run:
             drive = await run.create(status=DriveStatus.PAUSED)
             assert await run.quiet()
 

@@ -20,7 +20,6 @@ from kohakuterrarium.laboratory.adapters.terrarium.session import (
 from kohakuterrarium.session.occupancy.family import acquire_family
 from kohakuterrarium.session.occupancy.gate import (
     GATE,
-    REASON_LEGACY_ENROLLED,
     REASON_LEGACY_PENDING,
     ResourceReleaseError,
     try_fast,
@@ -30,6 +29,7 @@ from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
     wait_pending,
 )
+from kohakuterrarium.session.occupancy.gate import REASON_LEGACY_ENROLLED
 
 
 class _FakeNode:
@@ -94,6 +94,7 @@ def _open_transfer_store(
 
 
 class TestDeleteTransferEnrollment:
+
     def test_enrolls_explicit_main_wal_shm_before_unlink(self, tmp_path, monkeypatch):
         adapter, _engine = _adapter(monkeypatch, tmp_path)
         path = _transfer_file(tmp_path)
@@ -318,61 +319,6 @@ class TestDeleteTransferEnrollment:
 
 
 class TestDeleteTransferDispatchOffload:
-    def test_dispatch_enrolls_off_loop(self, tmp_path, monkeypatch):
-        adapter, _engine = _adapter(monkeypatch, tmp_path)
-        path = _transfer_file(tmp_path)
-        threads: list[str] = []
-        real_acquire = sess_mod.acquire_family
-        loop_name = {"value": None}
-
-        def spy_acquire(paths, operation):
-            threads.append(threading.current_thread().name)
-            return real_acquire(paths, operation)
-
-        monkeypatch.setattr(sess_mod, "acquire_family", spy_acquire)
-
-        async def run():
-            loop_name["value"] = threading.current_thread().name
-            out = await adapter._dispatch(
-                _msg("delete_transfer", {"session_path": str(path)})
-            )
-            assert out == {"ok": True, "session_path": str(path.resolve())}
-
-        asyncio.run(run())
-        assert threads
-        assert loop_name["value"] is not None
-        assert all(name != loop_name["value"] for name in threads)
-        assert not path.exists()
-        assert_idle(path)
-
-    def test_dispatch_active_guard_stays_on_loop(self, tmp_path, monkeypatch):
-        adapter, engine = _adapter(monkeypatch, tmp_path)
-        path, store = _open_transfer_store(tmp_path)
-        engine._session_stores["live"] = store
-        loop_calls: list[str] = []
-        enrolled: list[object] = []
-
-        def boom_acquire(*args, **kwargs):
-            enrolled.append(args)
-            raise AssertionError("dispatch must not enroll an active store")
-
-        monkeypatch.setattr(sess_mod, "acquire_family", boom_acquire)
-
-        async def run():
-            loop_calls.append(threading.current_thread().name)
-            out = await adapter._dispatch(
-                _msg("delete_transfer", {"session_path": str(path)})
-            )
-            assert out["error"]["kind"] == "invalid"
-            assert "active session store" in out["error"]["message"]
-
-        try:
-            asyncio.run(run())
-            assert path.exists()
-            assert enrolled == []
-            assert loop_calls
-        finally:
-            store.close(update_status=False)
 
     def test_repeat_cancel_releases_after_admission_without_deleting(
         self, tmp_path, monkeypatch

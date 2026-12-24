@@ -223,7 +223,7 @@ async def test_a_message_for_an_absent_machine_waits_and_arrives_in_order(monkey
 
 async def test_the_sender_is_told_when_the_receiver_was_removed(monkeypatch):
     monkeypatch.setattr(held, "RETRY_SECONDS", 0.2)
-    async with two_workers() as (service, engines, _w1, _w2):
+    async with two_workers(beat=1.0) as (service, engines, _w1, _w2):
         a, b = await team_of_two(service, engines)
         await service.list_creatures()
         await service.leave()

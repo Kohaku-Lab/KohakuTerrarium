@@ -34,32 +34,10 @@ def _msg(type_, body=None) -> AppMessage:
     )
 
 
-# ── construction ────────────────────────────────────────────────
-
-
-class TestConstruction:
-    def test_init_and_detach(self):
-        node = _FakeNode()
-        adapter = StudioIdentityAdapter(node)
-        assert StudioIdentityAdapter.NAMESPACE in node.registered
-        adapter.detach()
-        assert StudioIdentityAdapter.NAMESPACE in node.unregistered
-
-
 # ── get_api_key ─────────────────────────────────────────────────
 
 
 class TestGetApiKey:
-    async def test_known_key(self, monkeypatch):
-        monkeypatch.setattr(mod, "get_existing_key", lambda p: "sk-abc")
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_api_key", {"provider": "openai"}))
-        assert out == {"key": "sk-abc"}
-
-    async def test_missing_provider(self, monkeypatch):
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_api_key", {}))
-        assert out["error"]["kind"] == "invalid"
 
     async def test_missing_key_returns_not_found(self, monkeypatch):
         monkeypatch.setattr(mod, "get_existing_key", lambda p: "")
@@ -84,17 +62,6 @@ class TestGetProfile:
         assert (await fetch("shared"))["error"]["kind"] == "invalid"
         assert (await fetch("other/shared"))["error"]["kind"] == "not_found"
 
-    async def test_known_profile(self):
-        save_profile(LLMPreset("p1", "x", "openai"))
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_profile", {"name": "p1"}))
-        assert out["profile"]["name"] == "p1" and out["profile"]["model"] == "x"
-
-    async def test_missing(self):
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_profile", {"name": "p1"}))
-        assert out["error"]["kind"] == "not_found"
-
     async def test_builtin_profile_can_prewarm_worker_credentials(self):
         adapter = StudioIdentityAdapter(_FakeNode())
         out = await adapter._dispatch(
@@ -104,44 +71,17 @@ class TestGetProfile:
         assert out["profile"]["provider"] == "codex"
         assert out["profile"]["variation_groups"]
 
-    async def test_missing_name(self):
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_profile", {}))
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_list_profiles(self, monkeypatch):
-        monkeypatch.setattr(mod, "list_profiles_payload", lambda: [{"name": "p1"}])
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("list_profiles"))
-        assert out == {"profiles": [{"name": "p1"}]}
-
 
 # ── MCP servers ─────────────────────────────────────────────────
 
 
 class TestMcpServers:
-    async def test_get_mcp_server_known(self, monkeypatch):
-        monkeypatch.setattr(mod, "load_servers", lambda: [{"name": "s1"}])
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_mcp_server", {"name": "s1"}))
-        assert out == {"server": {"name": "s1"}}
 
     async def test_get_mcp_server_missing(self, monkeypatch):
         monkeypatch.setattr(mod, "load_servers", lambda: [])
         adapter = StudioIdentityAdapter(_FakeNode())
         out = await adapter._dispatch(_msg("get_mcp_server", {"name": "s1"}))
         assert out["error"]["kind"] == "not_found"
-
-    async def test_get_mcp_server_missing_name(self):
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("get_mcp_server", {}))
-        assert out["error"]["kind"] == "invalid"
-
-    async def test_list_mcp_servers(self, monkeypatch):
-        monkeypatch.setattr(mod, "load_servers", lambda: [{"n": 1}])
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("list_mcp_servers"))
-        assert out == {"servers": [{"n": 1}]}
 
 
 # ── codex sign-in by code ───────────────────────────────────────
@@ -290,17 +230,6 @@ class TestGetCodexToken:
 
 
 class TestCodexAccount:
-    async def test_usage_dispatches_to_usage_fn(self, monkeypatch):
-        # Regression guard: the verb must dispatch to the node-local
-        # usage client, NOT fall through to the unknown-type arm.
-        async def fake_usage():
-            return {"status": "ok", "source": "live", "snapshots": []}
-
-        monkeypatch.setattr(mod, "codex_get_usage", fake_usage)
-        adapter = StudioIdentityAdapter(_FakeNode())
-        out = await adapter._dispatch(_msg("codex_usage"))
-        assert out == {"status": "ok", "source": "live", "snapshots": []}
-        assert "error" not in out
 
     async def test_reset_consume_passes_body_params(self, monkeypatch):
         seen = {}

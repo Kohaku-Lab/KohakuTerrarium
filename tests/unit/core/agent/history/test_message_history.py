@@ -299,6 +299,94 @@ def test_mismatched_canonical_announcement_is_not_projected():
     assert actual[-1]["output"] == "late"
 
 
+def test_same_turn_result_with_mismatched_provider_id_is_not_projected():
+    events = [
+        _event(1, "user_message", "", 3, branch_id=1, content="go"),
+        _event(
+            2,
+            "tool_call",
+            "job1",
+            3,
+            branch_id=1,
+            name="work",
+            tool_call_id="call1",
+        ),
+        _event(
+            3,
+            "assistant_tool_calls",
+            "",
+            3,
+            branch_id=1,
+            tool_calls=[
+                {
+                    "id": "call1",
+                    "type": "function",
+                    "function": {"name": "work", "arguments": "{}"},
+                }
+            ],
+        ),
+        _event(4, "assistant_round_start", "", 3, branch_id=1),
+        _event(
+            5,
+            "tool_result",
+            "job1",
+            3,
+            branch_id=1,
+            tool_call_id="other",
+            output="late",
+        ),
+    ]
+    actual = history.include_settled_tool_results(events, {1, 2, 3, 4, 5})
+    assert actual == events
+
+
+def test_same_turn_canonical_announcement_preserves_text_and_result():
+    calls = [
+        {
+            "id": "call1",
+            "type": "function",
+            "function": {"name": "work", "arguments": "{}"},
+        }
+    ]
+    events = [
+        _event(1, "user_message", "", 3, branch_id=1, content="go"),
+        _event(2, "assistant_round_start", "", 3, branch_id=1),
+        _event(
+            3, "tool_call", "job1", 3, branch_id=1, name="work", tool_call_id="call1"
+        ),
+        _event(
+            4,
+            "assistant_message",
+            "",
+            3,
+            branch_id=1,
+            round_start_event_id=2,
+            message={
+                "role": "assistant",
+                "content": "canonical text",
+                "tool_calls": calls,
+            },
+        ),
+        _event(5, "assistant_round_start", "", 3, branch_id=1),
+        _event(
+            6,
+            "assistant_message",
+            "",
+            3,
+            branch_id=1,
+            round_start_event_id=5,
+            message={"role": "assistant", "content": "later text"},
+        ),
+        _event(7, "tool_result", "job1", 3, branch_id=1, output="done"),
+    ]
+    messages = history.replay_with_settled_tools(events, branch_view={3: 1})
+    index = next(i for i, m in enumerate(messages) if m.get("tool_calls"))
+    assert messages[index]["content"] == "canonical text"
+    assert messages[index + 1]["role"] == "tool"
+    assert messages[index + 1]["content"] == "done"
+    assert any(m.get("content") == "later text" for m in messages)
+
+
 def test_same_turn_reused_provider_id_in_later_turn_is_not_suppressed():
     calls = [
         {
@@ -342,6 +430,23 @@ def test_same_turn_reused_provider_id_in_later_turn_is_not_suppressed():
     ]
 
 
+def test_same_turn_repeated_job_identity_keeps_each_original_result():
+    events = [
+        _event(1, "tool_call", "same", 3),
+        _event(2, "tool_result", "same", 3, output="first"),
+        _event(3, "assistant_round_start", "", 3),
+        _event(4, "tool_call", "same", 3),
+        _event(5, "assistant_round_start", "", 3),
+        _event(6, "tool_result", "same", 3, output="second"),
+    ]
+    actual = history.include_settled_tool_results(events, {1, 2, 3, 4, 5, 6})
+    assert [e["output"] for e in actual if e["type"] == "tool_result"] == [
+        "first",
+        "second",
+    ]
+    assert len([e for e in actual if e["type"] == "tool_call"]) == 2
+
+
 def test_reused_job_id_does_not_attach_discarded_earlier_result():
     events = [
         _event(1, "tool_call", "same", 1, branch_id=1),
@@ -377,6 +482,15 @@ def test_same_turn_projection_does_not_cross_compaction_boundary():
     assert actual == events
 
 
+def test_same_turn_unidentified_result_is_not_projected():
+    events = [
+        _event(1, "tool_call", "", 3),
+        _event(2, "assistant_round_start", "", 3),
+        _event(3, "tool_result", "", 3, output="done"),
+    ]
+    assert history.include_settled_tool_results(events, {1, 2, 3}) == events
+
+
 def test_same_turn_unannounced_group_does_not_split_calls():
     events = [
         _event(1, "tool_call", "a", 3),
@@ -387,6 +501,49 @@ def test_same_turn_unannounced_group_does_not_split_calls():
     ]
     actual = history.include_settled_tool_results(events, {1, 2, 3, 4, 5})
     assert actual[:2] == events[:2]
+
+
+def test_live_call_membership_and_result_coverage_are_distinct():
+    stale = _event(1, "tool_call", "same", None)
+    unrelated = _event(2, "assistant_message", "same", None)
+    covered_call = _event(3, "tool_call", "same", 1)
+    later_duplicate = _event(4, "tool_call", "same", 0)
+    covered_result = _event(5, "tool_result", "same", 2, output="covered")
+    result = _event(6, "tool_result", "same", 3, output={"data": ["final"]})
+    duplicate_result = _event(7, "tool_result", "same", 4, output="not selected")
+    orphan = _event(8, "tool_result", "orphan", 4, output="orphan")
+    events = [
+        stale,
+        unrelated,
+        covered_call,
+        later_duplicate,
+        covered_result,
+        result,
+        duplicate_result,
+        orphan,
+    ]
+    before = copy.deepcopy(events)
+    live = {2, 3, 4, 6, 7, 8}
+    covered = {3, 5}
+    actual = history.include_settled_tool_results(
+        events, live, covered_event_ids=covered
+    )
+    projection = _projected(result)
+    assert actual == [
+        unrelated,
+        covered_call,
+        projection,
+        later_duplicate,
+        projection,
+        orphan,
+    ]
+    assert actual[0] is unrelated and actual[1] is covered_call
+    assert actual[2] is actual[4]
+    assert actual[3] is later_duplicate and actual[5] is orphan
+    assert actual[2]["output"] is result["output"]
+    assert events == before
+    assert live == {2, 3, 4, 6, 7, 8}
+    assert covered == {3, 5}
 
 
 @pytest.mark.parametrize("call_id", [None, "legacy", True])
@@ -441,6 +598,20 @@ def test_covered_live_call_still_owns_the_first_match(
     assert events == before
 
 
+def test_already_settled_same_turn_and_unidentified_results_stay_in_order():
+    call = _event(1, "tool_call", "job", 2)
+    result = _event(2, "tool_result", "job", 2, output="same turn")
+    empty_call = _event(3, "tool_call", "", 1)
+    empty_result = _event(4, "tool_result", "", 3, output="unidentified")
+    events = [call, result, empty_call, empty_result]
+    actual = history.include_settled_tool_results(
+        events, {1, 2, 3, 4}, covered_event_ids={2}
+    )
+    assert actual == events
+    assert all(left is right for left, right in zip(actual, events))
+    assert history.include_settled_tool_results([], set()) == []
+
+
 # ── PR3: promotion ack vs bg-dispatch placeholder, resume behaviour ─
 
 
@@ -476,3 +647,42 @@ def test_pr3_promotion_ack_and_late_result_resume_identically(ack_phase):
     assert tools[0]["content"] == "late output"
     # The result appears exactly once anywhere in the rebuilt list.
     assert [m.get("content") for m in messages].count("late output") == 1
+
+
+@pytest.mark.parametrize("ack_phase", ["pending", "final"])
+def test_pr3_ack_phase_does_not_change_settled_refresh(ack_phase):
+    """The snapshot placeholder phase (pending vs final) does not change
+    which jobs snapshot_needs_settled_tool_replay considers settled —
+    both phases yield the same settled-replay decision for a job whose
+    result event is recorded."""
+    events = [
+        _event(
+            1, "tool_call", "job1", 3, branch_id=1, name="bash", tool_call_id="call1"
+        ),
+        _event(
+            3,
+            "assistant_tool_calls",
+            "",
+            3,
+            branch_id=1,
+            content="",
+            tool_calls=[
+                {"id": "call1", "type": "function", "function": {"name": "bash"}}
+            ],
+        ),
+        _event(7, "tool_result", "job1", 4, branch_id=1, output="late output"),
+    ]
+    snapshot = [
+        {
+            "role": "tool",
+            "tool_call_id": "call1",
+            "content": "ack text",
+            "metadata": {"job_id": "job1", "tool_result_phase": ack_phase},
+        }
+    ]
+    needed_pending = history.snapshot_needs_settled_tool_replay(
+        events, {3: 1, 4: 1}, snapshot
+    )
+    assert needed_pending is (
+        ack_phase == "pending"
+    ), "phase pending triggers settled replay; final ack is already settled"

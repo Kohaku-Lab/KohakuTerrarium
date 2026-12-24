@@ -17,6 +17,7 @@ from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.modules.plugin.base import BasePlugin
 from kohakuterrarium.llm.tools.build import build_tool_schemas
 from kohakuterrarium.testing.llm import ScriptedLLM
+from kohakuterrarium.modules.tool.origin import ToolOrigin
 
 
 def _cfg(tmp_path, name="ext_agent"):
@@ -111,6 +112,15 @@ class TestRuntimeAdds:
             assert "add_numbers" in {s.name for s in schemas}
         finally:
             await agent.stop()
+
+    async def test_add_tool_origin_defaults_to_runtime_and_can_be_given(self, tmp_path):
+        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
+        agent.add_tool(add_numbers)
+        assert agent.registry.get_origin("add_numbers").label == "runtime"
+        agent.add_tool(add_numbers, origin=ToolOrigin("mcp", "sandbox-lab"))
+        assert agent.registry.get_origin("add_numbers").label == "mcp:sandbox-lab"
+        agent.add_tool(add_numbers)
+        assert agent.registry.get_origin("add_numbers").label == "runtime"
 
     async def test_add_plugin_after_start_gets_on_load(self, tmp_path):
         loads: list[str] = []
@@ -220,3 +230,15 @@ class TestPluginConstructorContract:
         sys.modules.pop("kwplug", None)
         assert plugin is not None
         assert plugin.threshold == 7
+
+
+class TestAsyncContextManager:
+
+    async def test_async_with_starts_and_stops(self, tmp_path):
+        # The Agent.build docstring promises ``async with agent`` — pin it.
+        agent = await kt.Agent.build(_cfg(tmp_path), llm=ScriptedLLM(["x"]))
+        assert agent.is_running is False
+        async with agent as a:
+            assert a is agent
+            assert agent.is_running is True
+        assert agent.is_running is False

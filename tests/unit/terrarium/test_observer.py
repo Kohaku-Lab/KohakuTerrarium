@@ -11,6 +11,7 @@ from kohakuterrarium.core.session import Session
 from kohakuterrarium.terrarium.observer import (
     ChannelObserver,
 )
+from kohakuterrarium.terrarium.observer import _to_observed
 
 # ── ObservedMessage / _to_observed ─────────────────────────────
 
@@ -24,6 +25,14 @@ def _make_msg(content="hi", sender="alice", channel="ch") -> ChannelMessage:
         channel=channel,
         metadata={"k": "v"},
     )
+
+
+class TestToObserved:
+
+    def test_non_str_content_stringified(self):
+        msg = _make_msg(content=[1, 2, 3])  # type: ignore
+        out = _to_observed("ch", msg)
+        assert "1" in out.content
 
 
 # ── ChannelObserver ────────────────────────────────────────────
@@ -40,6 +49,16 @@ class TestObservePublicAPI:
         await obs.observe("nope")
         # No subscription registered.
         assert "nope" not in obs._subscriptions
+
+    async def test_observe_idempotent(self):
+        s = _session()
+        s.channels.get_or_create("ch", channel_type="broadcast")
+        obs = ChannelObserver(s)
+        await obs.observe("ch")
+        await obs.observe("ch")  # second call is no-op
+        # Only one subscription tracked.
+        assert len(obs._subscriptions) == 1
+        await obs.stop()
 
     async def test_observe_subagent_skipped(self):
         s = _session()
@@ -77,6 +96,14 @@ class TestObservePublicAPI:
         out = obs.get_messages(channel="ch1")
         assert len(out) == 1
         assert out[0].channel == "ch1"
+
+    async def test_get_messages_last_n(self):
+        s = _session()
+        obs = ChannelObserver(s)
+        for _ in range(5):
+            obs.record("ch", _make_msg())
+        out = obs.get_messages(last_n=2)
+        assert len(out) == 2
 
     async def test_max_history_trims(self):
         s = _session()

@@ -119,6 +119,13 @@ class TestCatalog:
         assert "`probe`" in agent.get_system_prompt()
         assert agent.disabled_tools == frozenset()
 
+    async def test_turned_off_tool_leaves_native_schemas(self, tmp_path):
+        agent, _ = await _agent(tmp_path, tool_format="native")
+        assert {"probe", "other"} <= _native_names(agent)
+        agent.set_tool_enabled("probe", False)
+        names = _native_names(agent)
+        assert "probe" not in names and "other" in names
+
     async def test_plugin_visibility_and_off_intersect(self, tmp_path):
         agent, _ = await _agent(tmp_path, tool_format="native")
         await agent.add_plugin(_OnlyProbe())
@@ -130,6 +137,12 @@ class TestCatalog:
         agent, _ = await _agent(tmp_path)
         with pytest.raises(NotFoundError, match="Unknown tool: 'ghost'"):
             agent.set_tool_enabled("ghost", False)
+        assert agent.disabled_tools == frozenset()
+
+    async def test_off_name_without_a_tool_can_still_be_turned_on(self, tmp_path):
+        agent, _ = await _agent(tmp_path)
+        agent.restore_disabled_tools(["vanished"])
+        assert agent.set_tool_enabled("vanished", True) is True
         assert agent.disabled_tools == frozenset()
 
     async def test_readded_tool_stays_off_and_takes_the_new_origin(self, tmp_path):
@@ -161,6 +174,23 @@ class TestCallRefused:
         followup = json.dumps(llm.call_log[1], ensure_ascii=False)
         assert REFUSAL in followup
         assert "PROBE-RAN" not in followup
+
+    async def test_turned_back_on_tool_runs_again(self, tmp_path):
+        probe = _Probe()
+        agent, llm = await _agent(
+            tmp_path,
+            responses=("[/probe][probe/]", "done"),
+            tools=[probe],
+        )
+        agent.set_tool_enabled("probe", False)
+        agent.set_tool_enabled("probe", True)
+        await agent.start()
+        try:
+            await agent.run("go", raise_on_error=False)
+        finally:
+            await agent.stop()
+        assert probe.calls == 1
+        assert "PROBE-RAN" in json.dumps(llm.call_log[1], ensure_ascii=False)
 
 
 class TestPersistence:
@@ -233,3 +263,8 @@ class TestHelpers:
             switch_tool(agent, "web", False, provider_native=True)["enabled"] is False
         )
         assert agent.disabled_tools == frozenset({"web"})
+
+    async def test_switch_tool_unknown_name_raises(self, tmp_path):
+        agent, _ = await _agent(tmp_path)
+        with pytest.raises(NotFoundError):
+            switch_tool(agent, "ghost", False)

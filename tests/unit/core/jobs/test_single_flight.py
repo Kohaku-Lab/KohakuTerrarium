@@ -33,6 +33,36 @@ class TestSingleFlightDispatch:
         assert d.is_running is True
         assert d.release(lease_b) is True
 
+    def test_release_with_none_lease_succeeds(self):
+        d = SingleFlightDispatch()
+        d.try_acquire()
+        # ``None`` lease => "I don't care which one" → succeeds.
+        assert d.release(None) is True
+        assert d.is_running is False
+
+    def test_release_when_idle_returns_false(self):
+        d = SingleFlightDispatch()
+        assert d.release(None) is False
+        assert d.release(SingleFlightLease(token=1)) is False
+
+    def test_force_release_unconditionally(self):
+        d = SingleFlightDispatch()
+        d.try_acquire()
+        assert d.force_release() is True
+        assert d.is_running is False
+
+    def test_force_release_when_idle_returns_false(self):
+        d = SingleFlightDispatch()
+        assert d.force_release() is False
+
+    def test_tokens_increment(self):
+        d = SingleFlightDispatch()
+        a = d.try_acquire()
+        d.release(a)
+        b = d.try_acquire()
+        # Tokens are monotonic — second token > first.
+        assert b.token > a.token
+
     def test_thread_safe_only_one_winner(self):
         # 32 threads race to acquire; exactly ONE wins.
         d = SingleFlightDispatch()

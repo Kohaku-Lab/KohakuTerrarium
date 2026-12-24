@@ -162,6 +162,18 @@ class TestRun:
             await provider.close()
             store.close()
 
+    async def test_ok_turn_returns_result(self, tmp_path):
+        agent = await _build(tmp_path, ScriptedLLM(["The grade is 87."]))
+        try:
+            result = await agent.run("grade this")
+            assert result.ok
+            assert result.status == "ok"
+            assert "The grade is 87." in result.text
+            assert result.error is None
+            assert result.duration_s >= 0
+        finally:
+            await agent.stop()
+
     async def test_provider_failure_raises_turn_error(self, tmp_path):
         # THE silent-failure fix: a dead provider used to yield a clean
         # empty chat; run() raises with the real cause.
@@ -233,6 +245,16 @@ class TestRunEvent:
             event.context["interrupted_by_user"] = True
             result = await agent.run_event(event)
             assert result.interrupted_by_user is True
+        finally:
+            await agent.stop()
+
+    async def test_correlation_id_context_fallback(self, tmp_path):
+        agent = await _build(tmp_path, ScriptedLLM(["ok"]))
+        try:
+            result = await agent.run_event(
+                _drive_event("c-9", corr_key="correlation_id")
+            )
+            assert result.correlation_id == "c-9"
         finally:
             await agent.stop()
 
@@ -318,6 +340,17 @@ class TestAttach:
                 ev.text for ev in seen if isinstance(ev, TextChunk)
             )
             assert [ev async for ev in stream] == []
+
+    async def test_close_stops_iteration(self, tmp_path):
+        agent = await _build(tmp_path, ScriptedLLM(["x"]))
+        try:
+            stream = AgentEventStream(agent)
+            async with stream:
+                pass  # closed on exit
+            collected = [ev async for ev in stream]
+            assert collected == []
+        finally:
+            await agent.stop()
 
 
 class TestAcceptedBranchExecutionError:

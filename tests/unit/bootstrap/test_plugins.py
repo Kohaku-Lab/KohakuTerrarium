@@ -14,6 +14,10 @@ from kohakuterrarium.bootstrap.plugins import (
 from kohakuterrarium.builtins.plugin_catalog import list_catalog_plugins
 from kohakuterrarium.core.loader import ModuleLoader
 from kohakuterrarium.modules.plugin.manager.manager import PluginManager
+from kohakuterrarium.bootstrap.plugins import (
+    _resolve_from_catalog,
+    _resolve_from_packages,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -52,8 +56,51 @@ class TestInitPluginsCustom:
         assert any(getattr(p, "name", "") == "custom_test_plug" for p in mgr._plugins)
         assert mgr.is_enabled("custom_test_plug") is True
 
+    def test_missing_module_skipped(self, tmp_path):
+        loader = ModuleLoader(agent_path=tmp_path)
+        configs = [
+            {
+                "name": "broken",
+                "type": "custom",
+                "module": "missing.py",
+                "class": "X",
+            }
+        ]
+        # Should not raise — bad entries are skipped.
+        mgr = init_plugins(configs, loader=loader)
+        # No plugins registered.
+        assert "broken" not in [getattr(p, "name", "") for p in mgr._plugins]
+
 
 class TestInitPluginsBuiltinCatalog:
+
+    def test_catalog_plugins_discovered_as_disabled(self, monkeypatch, tmp_path):
+        """When a plugin is in the builtin catalog but not in config,
+        it should be registered as disabled."""
+        # Build a real module the loader can import.
+        custom = tmp_path / "custom"
+        custom.mkdir()
+        (custom / "catalog_plug.py").write_text(textwrap.dedent("""
+                from kohakuterrarium.modules.plugin.base import BasePlugin
+
+                class _FakeCatalogPlugin(BasePlugin):
+                    name = "catalog_fake"
+                """))
+        spec = {
+            "name": "catalog_fake",
+            "type": "custom",
+            "module": "custom/catalog_plug.py",
+            "class": "_FakeCatalogPlugin",
+        }
+        monkeypatch.setattr(plug_mod, "list_catalog_plugins", lambda: [spec])
+        monkeypatch.setattr(plug_mod, "lookup_plugin", lambda name: None)
+        loader = ModuleLoader(agent_path=tmp_path)
+        mgr = init_plugins([], loader=loader)
+        names = [getattr(p, "name", "") for p in mgr._plugins]
+        # A catalog plugin absent from config is registered, but DISABLED —
+        # discovered for the UI without being active.
+        assert "catalog_fake" in names
+        assert mgr.is_enabled("catalog_fake") is False
 
     def test_builtin_goal_registered_disabled_from_real_catalog(self, monkeypatch):
         """The built-in GoalPlugin is discovered from the real catalog and
@@ -222,6 +269,18 @@ class TestLoadOneStrict:
 
 class TestLoadOne:
 
+    def test_not_a_baseplugin_returns_none(self, monkeypatch, tmp_path):
+        mod_dir = tmp_path / "src"
+        mod_dir.mkdir()
+        (mod_dir / "notplug.py").write_text("class NotAPlugin:\n    pass\n")
+        monkeypatch.syspath_prepend(str(mod_dir))
+        result = _load_one(
+            {"name": "x", "module": "notplug", "class": "NotAPlugin"}, loader=None
+        )
+        sys.modules.pop("notplug", None)
+        # Loaded object isn't a BasePlugin → rejected.
+        assert result is None
+
     def test_description_from_config_applied(self, monkeypatch, tmp_path):
         mod_dir = tmp_path / "src"
         mod_dir.mkdir()
@@ -245,8 +304,35 @@ class TestLoadOne:
         assert plugin is not None
         assert plugin.description == "from config"
 
+    def test_no_config_name_keeps_plugin_class_name(self, monkeypatch, tmp_path):
+        # Config provides module+class but NO name. The plugin's own class
+        # attribute supplies the name.
+        mod_dir = tmp_path / "src"
+        mod_dir.mkdir()
+        (mod_dir / "selfnamed.py").write_text(textwrap.dedent("""
+                from kohakuterrarium.modules.plugin.base import BasePlugin
+
+                class SelfNamed(BasePlugin):
+                    name = "self_named"
+                """))
+        monkeypatch.syspath_prepend(str(mod_dir))
+        plugin = _load_one({"module": "selfnamed", "class": "SelfNamed"}, loader=None)
+        sys.modules.pop("selfnamed", None)
+        assert plugin is not None
+        assert plugin.name == "self_named"
+
 
 class TestMergeDefaultPluginSpecs:
+
+    def test_defaults_appended_when_not_in_config(self):
+        configs = [{"name": "explicit"}]
+        merged = _merge_default_plugin_specs(
+            configs, [], [{"name": "default_a"}, {"name": "default_b"}]
+        )
+        names = [c.get("name") for c in merged]
+        assert "explicit" in names
+        assert "default_a" in names
+        assert "default_b" in names
 
     def test_explicit_config_shadows_default_spec(self):
         # When config explicitly lists a plugin, the default spec for the
@@ -258,6 +344,70 @@ class TestMergeDefaultPluginSpecs:
         shared_entries = [c for c in merged if c.get("name") == "shared"]
         assert len(shared_entries) == 1
         assert shared_entries[0]["module"] == "config.version"
+
+
+class TestResolveFromCatalog:
+
+    def test_incomplete_spec_returns_none(self, monkeypatch):
+        monkeypatch.setattr(plug_mod, "lookup_plugin", lambda name: {"module": "m"})
+        # No class → not resolvable.
+        assert _resolve_from_catalog("x") is None
+
+
+class TestLoadOneKohakuModule:
+
+    def test_kohakuterrarium_module_forced_to_package_type(self, monkeypatch, tmp_path):
+        # A module path under ``kohakuterrarium.`` is always loaded as a
+        # package-type plugin even if the config says ``custom``.
+        loaded = {}
+
+        class _FakeLoader:
+            def load_instance(self, module, class_name, module_type, options):
+                loaded["module_type"] = module_type
+                from kohakuterrarium.modules.plugin.base import BasePlugin
+
+                p = BasePlugin()
+                p.name = "kt_plug"
+                return p
+
+        plugin = _load_one(
+            {
+                "name": "kt_plug",
+                "type": "custom",
+                "module": "kohakuterrarium.builtins.plugins.something",
+                "class": "C",
+            },
+            loader=_FakeLoader(),
+        )
+        assert plugin is not None
+        # ``custom`` was overridden to ``package`` for a kohakuterrarium module.
+        assert loaded["module_type"] == "package"
+
+
+class TestResolveFromPackages:
+
+    def test_finds_plugin_in_package(self, monkeypatch):
+        monkeypatch.setattr(
+            plug_mod,
+            "list_packages",
+            lambda: [
+                {
+                    "name": "pkg",
+                    "plugins": [
+                        {"name": "p1", "module": "pkg.plugins.p1", "class": "P1"}
+                    ],
+                }
+            ],
+        )
+        monkeypatch.setattr(plug_mod, "ensure_package_importable", lambda n: None)
+        assert _resolve_from_packages("p1") == ("pkg.plugins.p1", "P1")
+
+    def test_listing_failure_returns_none(self, monkeypatch):
+        def boom():
+            raise RuntimeError("fail")
+
+        monkeypatch.setattr(plug_mod, "list_packages", boom)
+        assert _resolve_from_packages("x") is None
 
 
 class TestDiscoverPackagePluginsEdgeCases:

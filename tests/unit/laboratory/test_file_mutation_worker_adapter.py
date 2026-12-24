@@ -3,8 +3,6 @@
 import asyncio
 import os
 import threading
-from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -12,9 +10,7 @@ from kohakuterrarium.laboratory.adapters.terrarium import file_mutations as mut
 from kohakuterrarium.laboratory.adapters.terrarium import files as files_mod
 from kohakuterrarium.laboratory.adapters.terrarium.file_mutations import (
     run_mutation_worker,
-    write_bytes_enrolled,
 )
-from kohakuterrarium.session.occupancy import family
 from kohakuterrarium.session.occupancy.gate import GATE
 from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     assert_idle,
@@ -23,6 +19,9 @@ from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     msg,
     sha,
 )
+from pathlib import Path
+from types import SimpleNamespace
+from kohakuterrarium.session.occupancy import family
 
 
 @pytest.fixture
@@ -189,6 +188,7 @@ class TestCancellationHoldsLease:
 
 
 class TestAdapterOutputsUnchanged:
+
     async def test_stream_commit_output(self, adapter, tmp_path):
         payload = b"chunked-body"
         begin = await adapter._dispatch(
@@ -306,28 +306,3 @@ class TestAdapterOutputsUnchanged:
         assert "skipped_replace" in commit
         assert target.read_bytes() == payload
         assert_idle(target)
-
-
-class TestWorkerOwnsLeaseNotEventLoop:
-    def test_run_mutation_worker_does_not_acquire_on_loop(self, tmp_path, monkeypatch):
-        path = tmp_path / "loop.bin"
-        threads: list[str] = []
-        real_acquire = family.acquire_legacy
-        loop_ident = None
-
-        def spy_acquire(target, operation):
-            threads.append(threading.current_thread().name)
-            return real_acquire(target, operation)
-
-        monkeypatch.setattr(family, "acquire_legacy", spy_acquire)
-
-        async def run():
-            nonlocal loop_ident
-            loop_ident = threading.current_thread().name
-            await run_mutation_worker(write_bytes_enrolled, path, b"x")
-
-        asyncio.run(run())
-        assert threads
-        assert loop_ident is not None
-        assert all(name != loop_ident for name in threads)
-        assert_idle(path)

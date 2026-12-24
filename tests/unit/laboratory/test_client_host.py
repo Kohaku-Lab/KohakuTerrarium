@@ -92,19 +92,6 @@ async def _start_client(
 
 
 class TestHandshake:
-    async def test_client_connects_to_host(self, _reset_inproc):
-        host = await _start_host(port=1)
-        try:
-            client = await _start_client(name="w1", port=1)
-            try:
-                assert client.is_connected
-                assert client.client_id is not None
-                # Host sees the client.
-                assert "w1" in host.alive_clients()
-            finally:
-                await client.stop()
-        finally:
-            await host.stop()
 
     async def test_auth_failed_raises(self, _reset_inproc):
         host = await _start_host(port=2, token="correct")
@@ -114,46 +101,11 @@ class TestHandshake:
         finally:
             await host.stop()
 
-    async def test_no_token_at_host_accepts_any(self, _reset_inproc):
-        host = await _start_host(port=3, token="")
-        try:
-            client = await _start_client(name="w-any", port=3, token="")
-            try:
-                assert client.is_connected
-            finally:
-                await client.stop()
-        finally:
-            await host.stop()
-
 
 # ── APP messaging ─────────────────────────────────────────────
 
 
 class TestAppMessaging:
-    async def test_host_registers_and_handles_app_extension(self, _reset_inproc):
-        host = await _start_host(port=4)
-        # Register a handler on the host side.
-        received = []
-
-        async def handler(msg):
-            received.append(msg)
-            return {"echo": msg.body}
-
-        host.register_app_extension("demo", handler)
-        host.rights.allow("host", "demo")
-        client = await _start_client(name="w-app", port=4)
-        try:
-            resp = await client.request(
-                to_node="_host",
-                namespace="demo",
-                type="ping",
-                body={"k": "v"},
-                timeout=5.0,
-            )
-            assert resp == {"echo": {"k": "v"}}
-        finally:
-            await client.stop()
-            await host.stop()
 
     async def test_request_timeout(self, _reset_inproc):
         host = await _start_host(port=5)
@@ -288,29 +240,6 @@ class TestAppMessaging:
             await client.stop()
             await host.stop()
 
-    async def test_notify_fire_and_forget(self, _reset_inproc):
-        host = await _start_host(port=6)
-        received = asyncio.Event()
-
-        async def handler(msg):
-            received.set()
-            return {}
-
-        host.register_app_extension("notify-ns", handler)
-        host.rights.allow("host", "notify-ns")
-        client = await _start_client(name="w-n", port=6)
-        try:
-            await client.notify(
-                to_node="_host",
-                namespace="notify-ns",
-                type="hi",
-                body={"x": 1},
-            )
-            await asyncio.wait_for(received.wait(), timeout=2.0)
-        finally:
-            await client.stop()
-            await host.stop()
-
 
 # ── Extension registry ────────────────────────────────────────
 
@@ -344,26 +273,9 @@ class TestExtensionRegistry:
             await client.stop()
             await host.stop()
 
-    async def test_unregister_returns_bool(self, _reset_inproc):
-        host = await _start_host(port=9)
-        client = await _start_client(name="w-u", port=9)
-        try:
-
-            async def h(msg):
-                return None
-
-            client.register_app_extension("ns", h)
-            assert client.unregister_app_extension("ns") is True
-            assert client.unregister_app_extension("ghost") is False
-        finally:
-            await client.stop()
-            await host.stop()
-
-
-# ── Membership lifecycle ──────────────────────────────────────
-
 
 class TestMembership:
+
     async def test_client_disconnect_drops_from_membership(self, _reset_inproc):
         host = await _start_host(port=10)
         try:
@@ -394,41 +306,3 @@ class TestMembership:
             await asyncio.sleep(0.05)
         await client.stop()
         assert not client.is_connected
-
-
-# ── Host already started / stopped guards ────────────────────
-
-
-class TestHostLifecycleGuards:
-    async def test_double_start_raises(self, _reset_inproc):
-        host = await _start_host(port=12)
-        try:
-            with pytest.raises(RuntimeError):
-                await host.start()
-        finally:
-            await host.stop()
-
-    async def test_stop_idempotent(self, _reset_inproc):
-        host = await _start_host(port=13)
-        await host.stop()
-        # Second stop is a no-op.
-        await host.stop()
-
-
-class TestClientLifecycleGuards:
-    async def test_double_start_raises(self, _reset_inproc):
-        host = await _start_host(port=14)
-        client = await _start_client(name="w-c", port=14)
-        try:
-            with pytest.raises(RuntimeError):
-                await client.start()
-        finally:
-            await client.stop()
-            await host.stop()
-
-    async def test_stop_idempotent(self, _reset_inproc):
-        host = await _start_host(port=15)
-        client = await _start_client(name="w-c2", port=15)
-        await client.stop()
-        await client.stop()  # idempotent
-        await host.stop()

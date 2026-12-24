@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.errors import ConflictError, HistoryMutationConflictError
+from kohakuterrarium.errors import HistoryMutationConflictError
 from kohakuterrarium.laboratory.adapters.terrarium.runtime import (
     TerrariumRuntimeAdapter,
 )
@@ -21,6 +21,7 @@ from tests.unit.laboratory.adapters.terrarium.test_runtime_ops import (
     _FakeNode,
     _msg,
 )
+from kohakuterrarium.errors import ConflictError
 
 
 async def _make_adapter():

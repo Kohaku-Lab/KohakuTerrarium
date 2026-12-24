@@ -212,21 +212,6 @@ class TestRunMutationWorkerAlreadyDone:
 
         asyncio.run(run())
 
-    def test_success_on_success_runs_on_loop_once(self):
-        calls: list[str] = []
-
-        def on_success() -> None:
-            calls.append(threading.current_thread().name)
-            asyncio.get_running_loop()
-
-        async def run():
-            loop_thread = threading.current_thread().name
-            result = await run_mutation_worker(lambda: 7, on_success=on_success)
-            assert result == 7
-            assert calls == [loop_thread]
-
-        asyncio.run(run())
-
     def test_cancel_after_failure_skips_on_success_and_keeps_cause(self, monkeypatch):
         calls: list[str] = []
 

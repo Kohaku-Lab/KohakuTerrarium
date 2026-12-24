@@ -156,6 +156,22 @@ async def test_compact_model_conformance(tmp_path, monkeypatch, trace):
 
 class TestShouldCompact:
 
+    def test_disabled(self):
+        mgr = CompactManager(CompactConfig(enabled=False))
+        assert mgr.should_compact(prompt_tokens=999_999) is False
+
+    def test_under_threshold(self):
+        mgr = CompactManager(CompactConfig(max_tokens=1000, threshold=0.8))
+        assert mgr.should_compact(prompt_tokens=500) is False
+
+    def test_over_threshold(self):
+        mgr = CompactManager(CompactConfig(max_tokens=1000, threshold=0.8))
+        assert mgr.should_compact(prompt_tokens=900) is True
+
+    def test_no_tokens_returns_false(self):
+        mgr = CompactManager(CompactConfig(max_tokens=1000, threshold=0.8))
+        assert mgr.should_compact(prompt_tokens=0) is False
+
     def test_cooldown_blocks(self):
         import time as _t
 
@@ -209,6 +225,12 @@ class TestShouldCompact:
 
 class TestTriggerCompact:
 
+    def test_no_controller_skip(self):
+        mgr = CompactManager()
+        mgr._controller = None
+        assert mgr.trigger_compact() is False
+        assert mgr._last_skip_reason == "no_controller"
+
     def test_too_short_skipped(self):
         conv = _build_conversation(system_only=True)
         router = _Router()
@@ -219,6 +241,21 @@ class TestTriggerCompact:
         kinds = [c[0] for c in router.calls]
         assert "compact_skipped" in kinds
         assert "compact_decision" in kinds
+
+    async def test_busy_returns_false_and_emits_decision(self):
+        conv = _build_conversation(n_user=12)
+        router = _Router()
+        mgr = _build_mgr(conversation=conv, router=router, llm=_LLM())
+        # Pre-acquire the lease to simulate concurrent compact.
+        first = mgr._dispatch.try_acquire()
+        try:
+            result = mgr.trigger_compact()
+            assert result is False
+            assert mgr._last_skip_reason == "busy"
+            decisions = [c for c in router.calls if c[0] == "compact_decision"]
+            assert any("busy" in d[1] for d in decisions)
+        finally:
+            mgr._dispatch.release(first)
 
     async def test_manual_trigger_remains_available_when_auto_is_disabled(self):
         conv = _build_conversation(n_user=10)
@@ -256,6 +293,17 @@ class TestCountKeepMessages:
         keep = count_keep_messages(msgs, DEFAULT_KEEP_RECENT)
         # n = 11; half-cap = 5; n-1 = 10 → min = 5.
         assert keep == 5
+
+    def test_tiny_conversation_no_fallback(self):
+        # 3 messages total — below MIN_COMPACTABLE (8).
+        msgs = [
+            types.SimpleNamespace(role="user"),
+            types.SimpleNamespace(role="assistant"),
+            types.SimpleNamespace(role="user"),
+        ]
+        keep = count_keep_messages(msgs, DEFAULT_KEEP_RECENT)
+        # Returns by_turn_count or n-1 — whichever is smaller.
+        assert keep == 2  # n-1
 
     def test_tool_feedback_does_not_count_as_user_turn(self):
         msgs = [types.SimpleNamespace(role="user", metadata={})]
@@ -647,11 +695,21 @@ class TestSummaryMaxTokens:
         mgr = CompactManager(CompactConfig(max_tokens=10_000_000))
         assert mgr._summary_max_tokens() == 16_384
 
+    def test_scales_with_a_small_window(self):
+        mgr = CompactManager(CompactConfig(max_tokens=32_000))
+        assert mgr._summary_max_tokens() == 2_000
+
 
 # ── _summarize ───────────────────────────────────────────────────
 
 
 class TestSummarize:
+
+    async def test_no_llm_returns_empty(self):
+        mgr = _build_mgr(llm=None)
+        out = await mgr._summarize("text")
+        assert out == ""
+        assert "No LLM" in mgr._last_summary_error
 
     async def test_summary_never_quotes_a_note_meant_for_the_model(self):
         llm = _LLM(
@@ -724,10 +782,59 @@ class TestSplitForSummary:
         assert split_for_summary("") == ("", "")
 
 
+class TestSpliceConversation:
+
+    def test_replaces_zone_with_summary(self):
+        conv = Conversation()
+        conv.append("system", "SYS")
+        conv.append("user", "u1")
+        conv.append("assistant", "a1")
+        conv.append("user", "u2")
+        conv.append("assistant", "a2")
+        mgr = CompactManager()
+        mgr._splice_conversation(conv, boundary=3, summary="SUMMARY")
+        msgs = conv.get_messages()
+        # Layout: [system, summary, live_zone...]
+        assert msgs[0].role == "system"
+        assert msgs[1].role == "assistant"
+        assert "SUMMARY" in msgs[1].content
+        # Live zone preserved: messages[3:] from before splice.
+        assert msgs[2].content == "u2"
+
+
 # ── _run_compact full flow ───────────────────────────────────────
 
 
 class TestRunCompact:
+
+    async def test_full_success_flow(self):
+        conv = _build_conversation(n_user=10)
+        store = _Store()
+        store.events = [{"event_id": 1}, {"event_id": 5}]
+        router = _Router()
+        llm = _LLM(chunks=["summary"])
+        plugins = _Plugins(proceed=True)
+        mgr = _build_mgr(
+            conversation=conv,
+            llm=llm,
+            router=router,
+            store=store,
+            plugins=plugins,
+        )
+        await mgr._run_compact()
+        # Counter bumped, time recorded.
+        assert mgr._compact_count == 1
+        assert mgr._last_compact_time > 0
+        # compact_complete emitted.
+        kinds = [c[0] for c in router.calls]
+        assert "compact_complete" in kinds
+        # Plugin notified.
+        assert plugins.notify_calls
+        # Session store persisted.
+        assert store.saved_conversations
+        # snapshot_event_id set to max event_id.
+        assert store.state["alice:snapshot_event_id"] == 5
+        assert "alice:last_compact_time" in store.state
 
     async def test_the_summarizer_is_told_how_the_conversation_goes_on(self):
         conv, llm = _build_conversation(n_user=10), _LLM(chunks=["S"])
@@ -777,6 +884,24 @@ class TestRunCompact:
         assert "K10000" in text and "K11999" not in text
         assert text_tokens(text.split("Nothing.")[1]) <= 500
 
+    async def test_plugin_veto(self):
+        conv = _build_conversation(n_user=10)
+        router = _Router()
+        plugins = _Plugins(proceed=False)
+        mgr = _build_mgr(
+            conversation=conv,
+            llm=_LLM(),
+            router=router,
+            plugins=plugins,
+        )
+        await mgr._run_compact()
+        # Vetoed → no compact.
+        assert mgr._compact_count == 0
+        # Cooldown still set (so we don't retry immediately).
+        assert mgr._last_compact_time > 0
+        kinds = [c[0] for c in router.calls]
+        assert "compact_skipped" in kinds
+
     async def test_summary_failure_preserves_context(self):
         conv = _build_conversation(n_user=10)
         snapshot = [m.content for m in conv.get_messages()]
@@ -790,6 +915,16 @@ class TestRunCompact:
         # processing_error emitted.
         kinds = [c[0] for c in router.calls]
         assert "processing_error" in kinds
+
+    async def test_full_flow_clears_stale_last_usage(self):
+        # The next round's usage still measures the pre-splice prompt —
+        # it must not be able to re-trigger on that stale number.
+        conv = _build_conversation(n_user=12)
+        mgr = _build_mgr(conversation=conv, llm=_LLM(chunks=["S"]))
+        mgr._controller._last_usage = {"prompt_tokens": 999_999}
+        await mgr._run_compact()
+        assert mgr._compact_count == 1
+        assert mgr._controller._last_usage == {}
 
     async def test_full_flow_zeroes_reported_context_fill(self):
         conv = _build_conversation(n_user=12)
@@ -1274,6 +1409,18 @@ class TestSpliceSafety:
         ]
         assert terminals == [("compact_skipped", "conversation_changed")]
 
+    async def test_lease_acquired_when_caller_passes_none(self):
+        conv = _build_conversation(n_user=10)
+        mgr = _build_mgr(conversation=conv, llm=_LLM(chunks=["s"]))
+        # Pre-acquire to block: lease=None path inside should bail.
+        first = mgr._dispatch.try_acquire()
+        try:
+            await mgr._run_compact()
+            # Did not run (already held).
+            assert mgr._compact_count == 0
+        finally:
+            mgr._dispatch.release(first)
+
 
 class TestCompactTerminalGuarantee:
     """Every started round must emit exactly one terminal
@@ -1437,6 +1584,13 @@ class TestCompactTerminalGuarantee:
                 return_exceptions=True,
             )
 
+    async def test_success_emits_single_complete_terminal(self):
+        conv = _build_conversation(n_user=10)
+        router = _Router()
+        mgr = _build_mgr(conversation=conv, llm=_LLM(chunks=["s"]), router=router)
+        await mgr._run_compact()
+        assert [k for k, _ in self._terminals(router)] == ["compact_complete"]
+
     async def test_insufficient_boundary_emits_skipped(self):
         conv = _build_conversation(n_user=1)
         router = _Router()
@@ -1465,6 +1619,23 @@ class TestCompactTerminalGuarantee:
         mgr = _build_mgr(conversation=conv, llm=_MutatingLLM(), router=router)
         await mgr._run_compact()
         assert self._terminals(router) == [("compact_skipped", "conversation_changed")]
+
+    async def test_cancel_emits_skipped(self):
+        conv = _build_conversation(n_user=10)
+        router = _Router()
+        gate = asyncio.Event()
+
+        class _BlockingLLM(_LLM):
+            async def chat(self, messages, **kwargs):
+                await gate.wait()
+                yield "s"
+
+        mgr = _build_mgr(conversation=conv, llm=_BlockingLLM(), router=router)
+        task = asyncio.create_task(mgr._run_compact())
+        await asyncio.sleep(0.05)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        assert self._terminals(router) == [("compact_skipped", "cancelled")]
 
     async def test_plugin_veto_emits_skipped(self):
         conv = _build_conversation(n_user=10)
@@ -1533,6 +1704,17 @@ class TestSealedConversationGuard:
             splice_conversation(conv, 3, "SUMMARY", 1)
         assert conv.get_messages() == before
         assert conv._metadata.message_count == len(before)
+
+    def test_unsealed_splice_still_applies(self):
+        conv = _issue_604_conversation()
+        conv.seal()
+        conv.unseal()
+        assert splice_conversation(conv, 3, "SUMMARY", 1)
+        assert [m.content for m in conv.get_messages()][2:] == [
+            "NEW_REQUEST",
+            "NEW_ANSWER",
+        ]
+        assert "SUMMARY" in conv.get_messages()[1].content
 
     async def test_persist_refuses_sealed_conversation(self, tmp_path):
         store = SessionStore(tmp_path / "sealed.kohakutr")
@@ -1682,10 +1864,28 @@ class TestSealedConversationGuard:
         assert mgr._compact_task is None
 
 
+class TestCancel:
+
+    async def test_cancel_pending_task(self):
+        mgr = CompactManager()
+
+        async def slow():
+            await asyncio.sleep(10)
+
+        mgr._compact_task = asyncio.create_task(slow())
+        await asyncio.sleep(0.01)
+        await mgr.cancel()
+        assert mgr._compact_task is None
+
+
 # ── cancel ───────────────────────────────────────────────────────
 
 
 class TestCancelCompaction:
+
+    async def test_idle_when_no_round_runs(self):
+        mgr = _build_mgr(conversation=_build_conversation())
+        assert await mgr.cancel_compaction() == "idle"
 
     async def test_cancelled_before_splice_and_waiter_settles(self):
         """cancel_compaction stops a running round; a waiter on it returns.
@@ -1769,6 +1969,28 @@ class TestRunCompactSaveFailures:
         await mgr._run_compact()
         # Still counted as a successful round.
         assert mgr._compact_count == 1
+
+
+class TestRunCompactCancelled:
+
+    async def test_cancelled_during_run(self):
+        """asyncio.CancelledError inside _run_compact is logged and
+        the cleanup runs (lines 423-426)."""
+        conv = _build_conversation(n_user=10)
+
+        class _CancelLLM:
+            calls = 0
+
+            async def chat(self, messages, **kwargs):
+                if False:
+                    yield ""  # never
+                raise asyncio.CancelledError()
+
+        mgr = _build_mgr(conversation=conv, llm=_CancelLLM())
+        # Run directly — the CancelledError handler swallows it.
+        await mgr._run_compact()
+        # No successful compact (cancelled).
+        assert mgr._compact_count == 0
 
 
 class TestRunCompactGenericException:
@@ -1904,6 +2126,19 @@ class TestBranchAwareCompactMetadata:
         assert compute_replaced_range(events, 1, path) == (1, 8)
         # keep turn2+turn3 -> cover turn1-b1 only = events 1..2
         assert compute_replaced_range(events, 2, path) == (1, 2)
+
+    def test_compute_replaced_range_none_when_all_live(self):
+        events = [
+            {"event_id": 5, "type": "user_message", "turn_index": 1, "branch_id": 1},
+        ]
+        path = {(1, 1)}
+        assert compute_replaced_range(events, 1, path) is None
+
+    def test_compute_replaced_range_none_without_path(self):
+        events = [
+            {"event_id": 5, "type": "user_message", "turn_index": 1, "branch_id": 1},
+        ]
+        assert compute_replaced_range(events, 1, set()) is None
 
 
 class TestComputeReplacedRangeDedupe:
@@ -2047,11 +2282,26 @@ class TestTagSnapshotBranch:
         )
         return store, agent
 
+    def test_persists_tag_when_branch_valid(self):
+        from kohakuterrarium.core.compact.branch import tag_snapshot_branch
+
+        store, agent = self._store_and_agent()
+        tag_snapshot_branch(store, agent, "alice")
+        assert store.state["alice:snapshot_branch"]["branch_id"] == 2
+
     def test_skips_tag_when_branch_id_invalid(self):
         from kohakuterrarium.core.compact.branch import tag_snapshot_branch
 
         for bad_branch in (None, 0, -1, "2"):
             store, agent = self._store_and_agent(branch=bad_branch)
+            tag_snapshot_branch(store, agent, "alice")
+            assert "alice:snapshot_branch" not in store.state
+
+    def test_skips_tag_when_turn_index_invalid(self):
+        from kohakuterrarium.core.compact.branch import tag_snapshot_branch
+
+        for bad_turn in (None, 0, -1):
+            store, agent = self._store_and_agent(turn=bad_turn)
             tag_snapshot_branch(store, agent, "alice")
             assert "alice:snapshot_branch" not in store.state
 

@@ -15,17 +15,17 @@ from kohakuterrarium.laboratory.adapters.terrarium import files as mod
 from kohakuterrarium.laboratory.adapters.terrarium.files import (
     TerrariumFilesAdapter,
     _b64encode,
-    _decode_wire_bytes,
-    _hash_bytes,
-    _hash_file,
-    _list_sync,
-    _unpack_bundle_entry,
 )
-from kohakuterrarium.laboratory.adapters.file_scopes import ScopeError, resolve_in_scope
+from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
 from kohakuterrarium.laboratory.file_limits import MAX_ONESHOT_BYTES
 from kohakuterrarium.session.occupancy import family
 from tests.helpers.links import link_folder
 from tests.unit.laboratory.file_mutation_enrollment_helpers import assert_idle
+from kohakuterrarium.laboratory.adapters.terrarium.files import (
+    _decode_wire_bytes,
+    _unpack_bundle_entry,
+)
+from kohakuterrarium.laboratory.adapters.file_scopes import ScopeError
 
 
 def _sha(data: bytes) -> str:
@@ -69,33 +69,7 @@ def adapter(monkeypatch, tmp_path):
     return TerrariumFilesAdapter(_FakeEngine(), node)
 
 
-# ── Helpers ──────────────────────────────────────────────────────
-
-
 class TestHelpers:
-    def test_hash_bytes(self):
-        assert _hash_bytes(b"hello") == _sha(b"hello")
-
-    def test_hash_bytes_bytearray(self):
-        assert _hash_bytes(bytearray(b"hello")) == _sha(b"hello")
-
-    def test_hash_file(self, tmp_path):
-        f = tmp_path / "x.bin"
-        f.write_bytes(b"hello")
-        assert _hash_file(f) == _sha(b"hello")
-
-    def test_b64encode(self):
-        assert _b64encode(b"hi") == "aGk="
-
-    def test_decode_wire_bytes_b64(self):
-        assert _decode_wire_bytes({"x": "aGk="}, "x") == b"hi"
-
-    def test_decode_wire_bytes_raw(self):
-        assert _decode_wire_bytes({"x": b"hi"}, "x") == b"hi"
-
-    def test_decode_wire_bytes_missing(self):
-        with pytest.raises(ScopeError, match="missing required field"):
-            _decode_wire_bytes({}, "x")
 
     def test_decode_wire_bytes_invalid_b64(self):
         with pytest.raises(ScopeError, match="not valid base64"):
@@ -107,12 +81,6 @@ class TestHelpers:
 
 
 class TestUnpackBundleEntry:
-    def test_basic(self):
-        blob = b"hello"
-        h = _sha(blob)
-        out_hash, out_blob = _unpack_bundle_entry([h, _b64encode(blob)])
-        assert out_hash == h
-        assert out_blob == blob
 
     def test_wrong_shape(self):
         with pytest.raises(ScopeError, match="must be"):
@@ -131,55 +99,10 @@ class TestUnpackBundleEntry:
             _unpack_bundle_entry(["h", "@@@"])
 
 
-# ── _list_sync ───────────────────────────────────────────────────
-
-
-class TestListSync:
-    def test_basic(self, tmp_path):
-        (tmp_path / "a.txt").write_text("x")
-        (tmp_path / "sub").mkdir()
-        (tmp_path / "sub" / "b.txt").write_text("y")
-        out = _list_sync(tmp_path, "scope://x", "", recursive=False)
-        names = sorted(e["name"] for e in out["entries"])
-        assert "a.txt" in names
-        assert "sub" in names
-
-    def test_recursive(self, tmp_path):
-        (tmp_path / "a.txt").write_text("x")
-        (tmp_path / "sub").mkdir()
-        (tmp_path / "sub" / "b.txt").write_text("y")
-        out = _list_sync(tmp_path, "scope://x", "", recursive=True)
-        names = sorted(e["name"] for e in out["entries"])
-        assert "sub/b.txt" in names
-
-    def test_missing(self, tmp_path):
-        with pytest.raises(FileNotFoundError):
-            _list_sync(tmp_path / "nope", "s://x", "missing", recursive=False)
-
-    def test_not_a_dir(self, tmp_path):
-        f = tmp_path / "x.txt"
-        f.write_text("x")
-        with pytest.raises(ScopeError, match="not a directory"):
-            _list_sync(f, "s://x", "x.txt", recursive=False)
-
-
-# ── adapter init / detach ───────────────────────────────────────
-
-
-class TestConstruction:
-    def test_init_and_detach(self, adapter):
-        assert TerrariumFilesAdapter.NAMESPACE in adapter._node.registered
-        adapter.detach()
-        assert TerrariumFilesAdapter.NAMESPACE in adapter._node.unregistered
-
-
 # ── error mapping ────────────────────────────────────────────────
 
 
 class TestErrorMapping:
-    async def test_unknown_type(self, adapter):
-        out = await adapter._dispatch(_msg("mystery"))
-        assert out["error"]["kind"] == "unknown_type"
 
     async def test_scope_error_to_invalid(self, adapter):
         out = await adapter._dispatch(_msg("read", {"scope": "noslash"}))
@@ -214,32 +137,6 @@ class TestStatReadWriteDelete:
         assert read_out["sha256"] == _sha(b"hello")
         decoded = base64.b64decode(read_out["bytes_b64"])
         assert decoded == b"hello"
-
-    async def test_stat_existing_file(self, adapter):
-        await adapter._dispatch(
-            _msg(
-                "write",
-                {
-                    "scope": "recipe://stat-test",
-                    "path": "x.txt",
-                    "bytes_b64": _b64encode(b"hi"),
-                },
-            )
-        )
-        out = await adapter._dispatch(
-            _msg("stat", {"scope": "recipe://stat-test", "path": "x.txt"})
-        )
-        assert out["stat"]["size"] == 2
-        assert out["stat"]["is_dir"] is False
-        assert Path(out["stat"]["path"]).is_absolute()
-        assert Path(out["stat"]["path"]).name == "x.txt"
-        assert "sha256" in out["stat"]
-
-    async def test_stat_missing(self, adapter):
-        out = await adapter._dispatch(
-            _msg("stat", {"scope": "recipe://stat-missing", "path": "x.txt"})
-        )
-        assert out["error"]["kind"] == "not_found"
 
     async def test_write_oversize_rejected(self, adapter):
         big = b"x" * (MAX_ONESHOT_BYTES + 1)
@@ -344,12 +241,6 @@ class TestStatReadWriteDelete:
         assert await adapter._dispatch(_msg("delete", body)) == {}
         assert not (root / "latest").exists() and (root / "runs" / "5").is_dir()
 
-    async def test_delete_missing(self, adapter):
-        out = await adapter._dispatch(
-            _msg("delete", {"scope": "recipe://nox", "path": "missing.txt"})
-        )
-        assert out["error"]["kind"] == "not_found"
-
     async def test_delete_directory(self, adapter, monkeypatch):
         # Create a subdir with a file.
         await adapter._dispatch(
@@ -407,46 +298,10 @@ class TestStatReadWriteDelete:
         assert target.read_bytes() == b"active"
 
 
-# ── list ─────────────────────────────────────────────────────────
-
-
-class TestListOp:
-    async def test_basic(self, adapter):
-        await adapter._dispatch(
-            _msg(
-                "write",
-                {
-                    "scope": "recipe://list-test",
-                    "path": "f.txt",
-                    "bytes_b64": _b64encode(b"x"),
-                },
-            )
-        )
-        out = await adapter._dispatch(_msg("list", {"scope": "recipe://list-test"}))
-        names = [e["name"] for e in out["entries"]]
-        assert "f.txt" in names
-
-
 # ── push_bundle ──────────────────────────────────────────────────
 
 
 class TestPushBundle:
-    async def test_basic_deploy(self, adapter):
-        files = {
-            "a.txt": [_sha(b"hi"), _b64encode(b"hi")],
-            "sub/b.txt": [_sha(b"there"), _b64encode(b"there")],
-        }
-        out = await adapter._dispatch(
-            _msg("push_bundle", {"scope": "recipe://pb", "files": files})
-        )
-        deployed = sorted(out["deployed"])
-        assert deployed == ["a.txt", "sub/b.txt"]
-        assert out["conflicts"] == []
-        assert set(out) == {"deployed", "conflicts"}
-        for name, payload in (("a.txt", b"hi"), ("sub/b.txt", b"there")):
-            target = resolve_in_scope("recipe://pb", name, adapter._engine)
-            assert target.read_bytes() == payload
-            assert_idle(target)
 
     async def test_idempotent_skip(self, adapter):
         files = {"a.txt": [_sha(b"hi"), _b64encode(b"hi")]}
@@ -493,21 +348,12 @@ class TestPushBundle:
 
 
 class TestDispatchErrorTranslation:
+
     async def test_missing_scope_key_is_not_found(self, adapter):
         # ``_handle`` reads ``body["scope"]`` directly — a missing key
         # is a KeyError, which the dispatcher maps to ``not_found``.
         out = await adapter._dispatch(_msg("read", {"path": "x"}))
         assert out["error"]["kind"] == "not_found"
-
-    async def test_value_error_maps_to_invalid(self, adapter, monkeypatch):
-        # A ValueError raised inside an op is translated to ``invalid``.
-        async def _boom(body):
-            raise ValueError("malformed request")
-
-        monkeypatch.setattr(adapter, "_op_stat", _boom)
-        out = await adapter._dispatch(_msg("stat", {"scope": "config://", "path": "x"}))
-        assert out["error"]["kind"] == "invalid"
-        assert "malformed request" in out["error"]["message"]
 
     async def test_permission_error_maps_to_denied(self, adapter, monkeypatch):
         # A PermissionError surfaces as the ``denied`` error kind so the

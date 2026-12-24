@@ -10,12 +10,34 @@ from kohakuterrarium.core.scratchpad import (
 
 class TestIsReservedKey:
 
+    def test_double_underscore_wrapped_is_reserved(self):
+        assert is_reserved_scratchpad_key("__internal__") is True
+
     def test_one_sided_underscore_not_reserved(self):
         assert is_reserved_scratchpad_key("__private") is False
         assert is_reserved_scratchpad_key("public__") is False
 
 
+class TestSetGetDelete:
+
+    def test_delete_existing_returns_true(self):
+        sp = Scratchpad()
+        sp.set("k", "v")
+        assert sp.delete("k") is True
+        assert sp.get("k") is None
+
+    def test_delete_missing_returns_false(self):
+        sp = Scratchpad()
+        assert sp.delete("nope") is False
+
+
 class TestListKeysAndDict:
+
+    def test_list_keys_hides_reserved_by_default(self):
+        sp = Scratchpad()
+        sp.set("public", "x")
+        sp.set("__private__", "y")
+        assert sp.list_keys() == ["public"]
 
     def test_list_keys_include_reserved(self):
         sp = Scratchpad()
@@ -37,6 +59,17 @@ class TestListKeysAndDict:
         d["k"] = "tampered"
         # Mutating the returned dict must NOT change the scratchpad.
         assert sp.get("k") == "v"
+
+
+class TestClear:
+
+    def test_clear_empties(self):
+        sp = Scratchpad()
+        sp.set("a", "1")
+        sp.set("b", "2")
+        sp.clear()
+        assert sp.list_keys() == []
+        assert sp.get("a") is None
 
 
 class TestPromptSection:
@@ -66,6 +99,13 @@ class TestPromptSection:
 
 
 class TestWriteObserver:
+
+    def test_observer_fires_on_set(self):
+        events: list[tuple[str, str, int]] = []
+        sp = Scratchpad()
+        sp.set_write_observer(lambda k, a, n: events.append((k, a, n)))
+        sp.set("k", "hello")
+        assert events == [("k", "set", len("hello".encode("utf-8")))]
 
     def test_observer_fires_on_delete(self):
         events: list[tuple[str, str, int]] = []

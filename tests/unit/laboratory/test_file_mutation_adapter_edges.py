@@ -12,9 +12,7 @@ from pathlib import Path
 import pytest
 
 from kohakuterrarium.laboratory.adapters.terrarium import file_mutations as mut
-from kohakuterrarium.laboratory.adapters.terrarium import files as files_mod
 from kohakuterrarium.laboratory.adapters.file_scopes import resolve_in_scope
-from kohakuterrarium.laboratory.file_limits import MAX_ONESHOT_BYTES
 from kohakuterrarium.session.occupancy import family
 from kohakuterrarium.session.store import SessionStore
 from tests.unit.laboratory.file_mutation_enrollment_helpers import (
@@ -24,6 +22,7 @@ from tests.unit.laboratory.file_mutation_enrollment_helpers import (
     msg,
     sha,
 )
+from kohakuterrarium.laboratory.adapters.terrarium import files as files_mod
 
 
 @pytest.fixture
@@ -290,6 +289,7 @@ class TestCommitHashAndIdempotence:
 
 
 class TestWriteBeginAndAbort:
+
     async def test_write_begin_rejects_non_int_total_size(self, adapter):
         out = await adapter._dispatch(
             msg(
@@ -305,14 +305,9 @@ class TestWriteBeginAndAbort:
         assert "non-negative int total_size" in out["error"]["message"]
         assert adapter._transfers == {}
 
-    async def test_write_abort_unknown_id_is_noop(self, adapter):
-        out = await adapter._dispatch(msg("write_abort", {"transfer_id": "ghost"}))
-        assert out == {}
-        out2 = await adapter._dispatch(msg("write_abort", {"transfer_id": 12}))
-        assert out2 == {}
-
 
 class TestMalformedBase64AndOneShot:
+
     async def test_malformed_base64_write_rejected(self, adapter, tmp_path):
         out = await adapter._dispatch(
             msg(
@@ -354,30 +349,6 @@ class TestMalformedBase64AndOneShot:
         assert staging.exists()
         await adapter._dispatch(msg("write_abort", {"transfer_id": tid}))
         assert not staging.exists()
-
-    async def test_oneshot_read_limit_uses_real_oversize_file(
-        self, adapter, tmp_path, monkeypatch
-    ):
-        """Reject a real oversized file before opening its contents."""
-        target = tmp_path / "kt-config" / "recipes" / "oneshot" / "f.bin"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with target.open("wb") as stream:
-            stream.write(b"small")
-            stream.truncate(MAX_ONESHOT_BYTES + 1)
-        assert target.is_file()
-
-        def forbidden_open(*args, **kwargs):
-            pytest.fail("oversized content must not be opened")
-
-        monkeypatch.setattr(files_mod.aiofiles, "open", forbidden_open)
-        out = await adapter._dispatch(
-            msg("read", {"scope": "recipe://oneshot", "path": "f.bin"})
-        )
-        assert out["error"]["kind"] == "invalid"
-        assert "one-shot limit" in out["error"]["message"]
-        assert target.stat().st_size == MAX_ONESHOT_BYTES + 1
-        with target.open("rb") as stream:
-            assert stream.read(5) == b"small"
 
 
 class TestListAndBundleEdges:

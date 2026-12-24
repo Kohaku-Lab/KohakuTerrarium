@@ -131,7 +131,7 @@ async def test_a_silent_worker_does_not_make_the_lists_change(
             await asyncio.Event().wait()
 
         silent.register_app_extension("terrarium.runtime", never)
-        service._remotes[SILENT]._timeout = 0.05
+        service._remotes[SILENT]._timeout = 0.01
     alice = await engine.add_creature(AgentConfig(name="alice"))
     lost = "a session of the silent worker"
     for sid, node, one in (

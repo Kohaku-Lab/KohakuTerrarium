@@ -22,7 +22,9 @@ from kohakuterrarium.core.conversation.context_snapshot import ContextSnapshot
 from kohakuterrarium.core.jobs.executor import Executor
 from kohakuterrarium.core.registry import Registry
 from kohakuterrarium.core.session import Session
-from kohakuterrarium.parsing.format import BRACKET_FORMAT
+from kohakuterrarium.parsing.format import BRACKET_FORMAT, XML_FORMAT
+from kohakuterrarium.modules.output.router.router import OutputRouter
+from kohakuterrarium.testing.output import OutputRecorder
 
 pytestmark = pytest.mark.usefixtures("native_image_gen")
 
@@ -74,6 +76,13 @@ class TestDropUnsupportedProviderNativeTools:
         AgentInitMixin._drop_unsupported_provider_native_tools(fake)
         # codex IS in image_gen.provider_support → tool stays.
         assert "image_gen" in registry.list_tools()
+
+    def test_non_native_tools_untouched_when_no_provider(self):
+        registry = Registry()
+        registry.register_tool(get_builtin_tool("bash"))
+        fake = SimpleNamespace(registry=registry, llm=None)
+        AgentInitMixin._drop_unsupported_provider_native_tools(fake)
+        assert "bash" in registry.list_tools()
 
 
 # ── _auto_inject_provider_native_tools ──────────────────────────
@@ -151,9 +160,18 @@ class TestAutoInjectProviderNativeTools:
 
 class TestResolveToolFormat:
 
-    def test_unknown_string_falls_back_to_bracket(self):
-        fake = SimpleNamespace(config=AgentConfig(name="a", tool_format="bogus"))
-        assert AgentInitMixin._resolve_tool_format(fake) is BRACKET_FORMAT
+    @pytest.mark.parametrize(
+        "written, read",
+        [
+            ("bracket", BRACKET_FORMAT),
+            ("xml", XML_FORMAT),
+            ("native", None),
+            ("bogus", BRACKET_FORMAT),
+        ],
+    )
+    def test_a_name_stands_for_a_format(self, written, read):
+        fake = SimpleNamespace(config=AgentConfig(name="a", tool_format=written))
+        assert AgentInitMixin._resolve_tool_format(fake) is read
 
     def test_dict_builds_custom_format(self):
         cfg = AgentConfig(
@@ -200,6 +218,25 @@ class TestInitSkills:
         # Discovery failure is swallowed — registry still exists, just empty.
         assert len(fake.skills) == 0
 
+    def test_builds_registry_and_mirrors_onto_session(self, tmp_path):
+        from kohakuterrarium.skills import SkillRegistry
+
+        session = Session(key="skill-sess")
+        cfg = AgentConfig(name="a")
+        executor = Executor()
+        executor._working_dir = tmp_path
+        fake = SimpleNamespace(
+            config=cfg,
+            executor=executor,
+            session=session,
+            scratchpad=session.scratchpad,
+        )
+        AgentInitMixin._init_skills(fake)
+        # A SkillRegistry is created and mirrored onto session.extra so
+        # plugins / studio routes can reach it without an agent ref.
+        assert isinstance(fake.skills, SkillRegistry)
+        assert session.extra["skills_registry"] is fake.skills
+
 
 # ── _prepare_injected_input ─────────────────────────────────────
 
@@ -216,6 +253,12 @@ def _agent_with_slash_result(result, output_router=None):
 
 
 class TestPrepareInjectedInput:
+
+    async def test_slash_command_with_no_result_returns_original(self):
+        # Slash dispatcher returns None → original text flows through.
+        fake = _agent_with_slash_result(None)
+        result = await AgentInitMixin._prepare_injected_input(fake, "/unknown", "src")
+        assert result == "/unknown"
 
     async def test_slash_command_error_notifies_and_returns_none(self):
         from kohakuterrarium.modules.user_command.base import UserCommandResult
@@ -386,6 +429,14 @@ class TestInitController:
         assert "## Available Functions" not in prompt
         assert agent._controller_config.tool_doc_mode == "standard"
 
+    def test_create_controller_carries_output_router(self):
+        router = OutputRouter(default_output=OutputRecorder())
+        agent = self._agent(output_router=router)
+        AgentInitMixin._init_controller(agent)
+        fresh = AgentInitMixin._create_controller(agent)
+        # A freshly-created controller inherits the agent's output router.
+        assert fresh.output_router is router
+
 
 # ── _init_user_commands ─────────────────────────────────────────
 
@@ -509,3 +560,117 @@ class TestUserCommandAggregation:
         assert next(c for c in contribs if c.name == "pkgcmd").provenance.origin == (
             "pkg-a"
         )
+
+    def test_list_user_commands_returns_copy(self, monkeypatch):
+        fake = self._agent(monkeypatch)
+        AgentInitMixin._init_user_commands(fake)
+        snap = AgentInitMixin.list_user_commands(fake)
+        snap["injected_after"] = object()
+        assert "injected_after" not in fake._user_command_registry
+
+
+class TestInitExecutor:
+
+    def test_wires_executor_session_and_working_dir(self):
+        registry = Registry()
+        registry.register_tool(get_builtin_tool("bash"))
+        cfg = AgentConfig(name="exec-agent")
+        fake = SimpleNamespace(
+            registry=registry,
+            _background_mover=lambda job_id: None,
+            config=cfg,
+            _explicit_session=None,
+            _explicit_pwd=None,
+        )
+        AgentInitMixin._init_executor(fake)
+        # Executor created, tool mirrored, session derived from config name.
+        assert isinstance(fake.executor, Executor)
+        assert fake.executor.get_tool("bash") is not None
+        assert fake.session.key == "exec-agent"
+        assert fake.executor._agent_name == "exec-agent"
+        # Working dir defaults to process cwd when no explicit pwd given.
+        assert fake.executor._working_dir == Path.cwd()
+        # Backward-compat accessors point at the session's state.
+        assert fake.channel_registry is fake.session.channels
+        assert fake.scratchpad is fake.session.scratchpad
+
+    def test_explicit_pwd_resolved_onto_executor(self, tmp_path):
+        registry = Registry()
+        cfg = AgentConfig(name="a")
+        fake = SimpleNamespace(
+            registry=registry,
+            _background_mover=lambda job_id: None,
+            config=cfg,
+            _explicit_session=None,
+            _explicit_pwd=str(tmp_path),
+        )
+        AgentInitMixin._init_executor(fake)
+        # Explicit pwd from API/config wins over process cwd.
+        assert fake.executor._working_dir == tmp_path.resolve()
+
+    def test_memory_path_resolved_from_agent_path(self, tmp_path):
+        registry = Registry()
+        cfg = AgentConfig(name="a", agent_path=tmp_path)
+        cfg.memory = {"path": "mem"}
+        fake = SimpleNamespace(
+            registry=registry,
+            _background_mover=lambda job_id: None,
+            config=cfg,
+            _explicit_session=None,
+            _explicit_pwd=None,
+        )
+        AgentInitMixin._init_executor(fake)
+        # memory.path is resolved against the agent's config directory.
+        assert fake.executor._memory_path == tmp_path / "mem"
+
+    def test_explicit_session_used_directly(self):
+        registry = Registry()
+        cfg = AgentConfig(name="a")
+        explicit = Session(key="my-explicit-session")
+        fake = SimpleNamespace(
+            registry=registry,
+            _background_mover=lambda job_id: None,
+            config=cfg,
+            _explicit_session=explicit,
+            _explicit_pwd=None,
+        )
+        AgentInitMixin._init_executor(fake)
+        # The injected session is used verbatim, not re-derived.
+        assert fake.session is explicit
+
+
+class TestEnsureSkillToolRegistered:
+
+    def test_idempotent_when_already_registered(self):
+        registry = Registry()
+        first = get_builtin_tool("skill")
+        registry.register_tool(first)
+        fake = SimpleNamespace(registry=registry, executor=None)
+        AgentInitMixin._ensure_skill_tool_registered(fake)
+        # Already present → not replaced.
+        assert registry.get_tool("skill") is first
+
+
+class TestInitRegistry:
+    def test_builds_registry_and_runs_native_tool_steps(self, monkeypatch):
+        from kohakuterrarium.bootstrap import agent_init as ai_mod
+
+        calls = []
+
+        def fake_init_tools(cfg, reg, loader, strict=False):
+            calls.append("init_tools")
+            # Wire a provider-native tool the active provider can't serve.
+            reg.register_tool(get_builtin_tool("image_gen"))
+
+        monkeypatch.setattr(ai_mod, "init_tools", fake_init_tools)
+        fake = _FakeAgent(
+            config=AgentConfig(name="a"),
+            _loader=None,
+            llm=_FakeLLM(provider_name="openai"),
+        )
+        AgentInitMixin._init_registry(fake)
+        # A fresh Registry is created, init_tools wired config entries, and
+        # the unsupported-provider-native drop step ran (image_gen gone).
+        assert isinstance(fake.registry, Registry)
+        assert calls == ["init_tools"]
+        assert "image_gen" not in fake.registry.list_tools()

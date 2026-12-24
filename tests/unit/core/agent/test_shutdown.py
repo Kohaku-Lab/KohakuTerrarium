@@ -110,6 +110,12 @@ class TestShutdownDeadline:
 
 class TestShutdownState:
 
+    async def test_clean_state_reports_settled(self):
+        report = ShutdownState(ShutdownDeadline(None)).build_report()
+        assert report.settled and report.terminated
+        assert not report.timed_out and not report.forced
+        assert report.abandoned == () and report.errors == ()
+
     async def test_abandoned_work_is_incomplete_until_it_exits(self):
         release = asyncio.Event()
         task = asyncio.ensure_future(release.wait())
@@ -126,6 +132,12 @@ class TestShutdownState:
         await task
         later = state.build_report()
         assert later.terminated and not later.settled
+
+    async def test_forced_state_is_never_settled(self):
+        state = ShutdownState(ShutdownDeadline(0))
+        state.forced = True
+        report = state.build_report()
+        assert report.forced and report.terminated and not report.settled
 
 
 @pytest.mark.parametrize("grace", [0.0, 0.01])

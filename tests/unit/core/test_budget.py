@@ -15,6 +15,13 @@ from kohakuterrarium.core.budget import (
 
 class TestBudgetAxisAlarms:
 
+    def test_no_hard_limit_disables_alarms(self):
+        a = BudgetAxis(name="x", hard=0)
+        a.consume(10_000)
+        # No alarms transition when hard <= 0.
+        assert a.last_alarm is AlarmState.OK
+        assert a.pending_transitions == []
+
     def test_soft_alarm_fires_exactly_once(self):
         a = BudgetAxis(name="x", soft=5, hard=10)
         a.consume(5)
@@ -54,6 +61,25 @@ class TestBudgetAxisAlarms:
         a.consume(5)
         assert a.last_alarm is AlarmState.HARD
 
+    def test_alarm_doesnt_downgrade(self):
+        a = BudgetAxis(name="x", soft=5, hard=10)
+        a.consume(10)  # HARD
+        a.consume(0.1)  # still HARD; should not re-transition
+        assert a.pending_transitions == [AlarmState.HARD]
+
+    def test_snapshot_shape(self):
+        a = BudgetAxis(name="turn", soft=5, hard=10)
+        a.consume(7)
+        snap = a.snapshot()
+        assert snap == {
+            "name": "turn",
+            "used": 7,
+            "soft": 5,
+            "hard": 10,
+            "last_alarm": "soft",
+            "pending_transitions": ["soft"],
+        }
+
 
 # ── BudgetSet ────────────────────────────────────────────────────────
 
@@ -67,6 +93,13 @@ def _set_all(*, turn_hard=10, walltime_hard=60, tool_hard=5) -> BudgetSet:
 
 
 class TestBudgetSet:
+
+    def test_tick_routes_to_correct_axes(self):
+        s = _set_all()
+        s.tick(turns=2, seconds=10, tool_calls=1)
+        assert s.turn.used == 2
+        assert s.walltime.used == 10
+        assert s.tool_call.used == 1
 
     def test_tick_ignores_disabled_axes(self):
         s = BudgetSet(turn=BudgetAxis(name="turn", hard=10))
@@ -85,6 +118,12 @@ class TestBudgetSet:
         # Second drain — empty (cleared after first).
         assert s.drain_alarms() == []
 
+    def test_is_hard_walled_after_hard_hit(self):
+        s = _set_all(turn_hard=2)
+        assert s.is_hard_walled() is False
+        s.tick(turns=2)
+        assert s.is_hard_walled() is True
+
     def test_is_crashed_when_over_1_5x(self):
         s = _set_all(turn_hard=2)
         s.tick(turns=3)  # 3 >= 1.5*2
@@ -101,6 +140,13 @@ class TestBudgetSet:
         # ``hard`` outranks ``soft``.
         assert s.exhausted_axis() == "tool_call"
 
+    def test_snapshot_only_includes_enabled_axes(self):
+        s = BudgetSet(turn=BudgetAxis(name="turn", hard=10))
+        snap = s.snapshot()
+        assert "turn" in snap
+        assert "walltime" not in snap
+        assert "tool_call" not in snap
+
 
 # ── IterationBudget ──────────────────────────────────────────────────
 
@@ -113,7 +159,27 @@ class TestIterationBudget:
         # ``used`` derived from total - remaining = 8.
         assert ib.budgets.turn.used == 8
 
+    def test_consume_decrements(self):
+        ib = IterationBudget(remaining=3, total=5)
+        ib.consume()
+        assert ib.remaining == 2
+        ib.consume(2)
+        assert ib.remaining == 0
+        assert ib.exhausted is True
+
     def test_consume_over_raises(self):
         ib = IterationBudget(remaining=1)
         with pytest.raises(BudgetExhausted, match="exhausted"):
             ib.consume(2)
+
+    def test_snapshot_shape(self):
+        ib = IterationBudget(remaining=3, total=10)
+        ib.consume(2)
+        snap = ib.snapshot()
+        assert snap == {"remaining": 1, "total": 10, "consumed": 9}
+
+    def test_budgets_mirror_usage(self):
+        ib = IterationBudget(remaining=5)
+        ib.consume(2)
+        # BudgetSet axis ``turn`` should mirror the consume call.
+        assert ib.budgets.turn.used == 2

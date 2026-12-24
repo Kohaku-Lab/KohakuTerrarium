@@ -121,6 +121,12 @@ class TestTokenLedger:
 
 class TestAgentHelpers:
 
+    def test_ledger_for_is_stable_and_seeded(self):
+        agent = _agent(store=_store({"total_input_tokens": 40}))
+        first = ledger_for(agent)
+        assert first is ledger_for(agent)
+        assert first.prompt == 40
+
     def test_token_snapshot_and_reset(self):
         agent = _agent()
         ledger_for(agent).add({"prompt_tokens": 30, "completion_tokens": 2})
