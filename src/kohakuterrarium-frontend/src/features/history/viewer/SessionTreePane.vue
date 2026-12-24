@@ -29,7 +29,7 @@
         <div v-for="part in team" :key="part.name" class="kt-text-body px-2 py-0.5 flex items-center gap-1.5 text-warm-700 dark:text-warm-300">
           <div class="shrink-0 text-warm-500" :class="part.state ? 'i-carbon-cloud-offline' : 'i-carbon-laptop'" />
           <span class="min-w-0">
-            <span class="font-mono [overflow-wrap:anywhere]">{{ part.agents.join(", ") }}</span>
+            <span class="font-mono [overflow-wrap:anywhere]">{{ part.agents.map(detail.labelOf).join(", ") }}</span>
             <span class="text-warm-600 dark:text-warm-400"> · {{ machineName(part.node_id, t) }}</span>
           </span>
         </div>

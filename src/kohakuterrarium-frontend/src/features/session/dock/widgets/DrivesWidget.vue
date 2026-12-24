@@ -28,6 +28,7 @@ import DrivesAway from "@/features/session/drives/DrivesAway.vue"
 import { machinesAway } from "@/features/session/model/widgets/machinesAway"
 import NewDrive from "@/features/session/drives/NewDrive.vue"
 import { UNASSIGNED, allDrives, groupDrives, hasDriveFilters } from "@/features/session/model/drives/driveGroups"
+import { creatureNames } from "@/features/session/model/creatureNames"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useSessionDrives } from "@/features/session/model/useSessionDrives"
 import { useV2T } from "@/features/session/model/v2Strings"
@@ -51,11 +52,11 @@ const away = machinesAway(ctx.chat)
 
 const pinned = computed(() => props.mode === "side")
 const creatures = computed(() => ctx.instance.value?.creatures || [])
-const names = computed(() => new Map(creatures.value.map((c) => [c.creature_id, c.name])))
+const names = computed(() => creatureNames(ctx.instance.value))
 const filtered = computed(() => hasDriveFilters(store.filters))
 // The floating widget shows no filters, so it never hides a drive because of one.
 const rows = computed(() => (pinned.value ? store.list : allDrives(store)))
-const groups = computed(() => (pinned.value ? groupDrives(rows.value, creatures.value) : [{ key: "all", name: "", rows: rows.value }]))
+const groups = computed(() => (pinned.value ? groupDrives(rows.value, creatures.value, names.value) : [{ key: "all", name: "", rows: rows.value }]))
 const showGroups = computed(() => pinned.value && (creatures.value.length > 1 || groups.value.length > 1))
 
 function isOpen(r) {

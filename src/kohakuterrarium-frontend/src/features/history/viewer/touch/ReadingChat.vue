@@ -16,6 +16,7 @@ import { computed, h, provide, ref, watch } from "vue"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
 import { createBrowserMediaResolver, provideMediaResolver } from "@/features/chat/markdown/mediaResolver"
 import { useChatStore } from "@/features/chat/store/chat"
+import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import JumpToLatest from "@/features/session/chat/JumpToLatest.vue"
 import { useTranscriptViewport } from "@/features/session/chat/useTranscriptViewport"
 import { useAwayMedia } from "@/features/session/model/files/awayMedia"
@@ -37,6 +38,7 @@ const props = defineProps({ scope: { type: String, required: true } })
 
 const { t } = useI18n()
 const tt = useV2T()
+const detail = useSessionDetailStore()
 const chat = useChatStore(props.scope)
 provide("chatStore", chat)
 provideMediaResolver(createBrowserMediaResolver(() => ({ session: chat._instanceGraphId || chat._instanceId, creature: creatureNameFor(chat.activeTab, chat._rootSourceName) }), useAwayMedia()))
@@ -57,7 +59,7 @@ const earlierStatus = computed(() => {
 const rows = computed(() =>
   (chat.tabs || []).map((key) => {
     const channel = key.startsWith("ch:")
-    return { key, kind: channel ? "channel" : "creature", name: channel ? key.slice(3) : key === "root" ? t("common.rootAgent") : key, status: "stopped", active: key === tabKey.value }
+    return { key, kind: channel ? "channel" : "creature", name: channel ? key.slice(3) : key === "root" ? t("common.rootAgent") : detail.labelOf(key), status: "stopped", active: key === tabKey.value }
   }),
 )
 

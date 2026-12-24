@@ -39,6 +39,7 @@
 <script setup>
 import { computed, h, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, provide, ref, toRef, useSlots, watch } from "vue"
 
+import { creatureNames } from "@/features/session/model/creatureNames"
 import RoomEmpty from "@/features/room/RoomEmpty.vue"
 import RoomComposer from "@/features/room/composer/RoomComposer.vue"
 import RoomActions from "@/features/room/message/RoomActions.vue"
@@ -58,7 +59,7 @@ import { helpersOf } from "@/features/looks/helpers/animals"
 import SideConversationHost from "@/features/chat/subagent/SideConversationHost.vue"
 import { startsTurn } from "@/features/chat/message/answers"
 import ChatMessage from "@/features/chat/message/ChatMessage.vue"
-import { SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
+import { CREATURE_NAMES_KEY, SENDER_SCOPE_KEY } from "@/features/chat/message/row/senderScope"
 import { usePearlHost } from "@/features/canvas/cards/pearlHost"
 import RoomScreens from "@/features/room/RoomScreens.vue"
 import { provideSessionScreens } from "@/features/session/side/screen/sessionScreens"
@@ -303,6 +304,10 @@ async function loadHistoryDetail(key) {
 }
 
 provide(SENDER_SCOPE_KEY, SenderFiles)
+provide(
+  CREATURE_NAMES_KEY,
+  computed(() => creatureNames(ctx.instance.value)),
+)
 provide(AFTER_REFUSAL, { model: () => openModel(ctx, tabKey.value), compact: () => composer.compact() })
 
 const withSenderFiles = (message, row) => (message.sender ? h(SenderFiles, { sender: message.sender }, { default: () => row }) : row)

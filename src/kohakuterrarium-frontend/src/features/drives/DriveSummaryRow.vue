@@ -7,7 +7,7 @@
     </div>
     <div class="flex items-center gap-2 kt-text-caption text-warm-500 min-w-0">
       <span class="inline-flex items-center gap-1 shrink-0" :class="TONE_TEXT[status.tone]">{{ words.status(record.status) }}</span>
-      <span class="truncate" dir="ltr">{{ actorLabel(record.owner, names) }} → {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }}</span>
+      <span class="truncate" dir="ltr">{{ words.who(record.owner, names) }} → {{ names.get(record.assignee_creature_id) || record.assignee_creature_id || t("unassigned") }}</span>
       <span class="flex-1" />
       <span v-if="record.priority" class="shrink-0 font-mono">p{{ record.priority }}</span>
     </div>
@@ -24,7 +24,7 @@ import { computed } from "vue"
 
 import { useDriveText } from "@/features/drives/store/useDriveText"
 import { useNow } from "@/platform/time/useNow"
-import { availabilityDisplay, statusDisplay, actorLabel, TONE_BORDER, TONE_CHIP, TONE_TEXT } from "@/features/drives/store/driveStatus"
+import { availabilityDisplay, statusDisplay, TONE_BORDER, TONE_CHIP, TONE_TEXT } from "@/features/drives/store/driveStatus"
 
 const props = defineProps({
   record: { type: Object, required: true },
