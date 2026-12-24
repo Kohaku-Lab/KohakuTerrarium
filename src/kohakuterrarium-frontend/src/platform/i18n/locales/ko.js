@@ -1411,6 +1411,8 @@ export default {
   "software.build": "빌드 {id}",
   "software.status.current": "최신 버전입니다",
   "software.status.available": "{version} 버전을 사용할 수 있습니다",
+  "software.status.container":
+    "KT가 컨테이너에서 실행 중입니다. 업데이트하려면 새 이미지를 받아, 데이터가 들어 있는 같은 볼륨으로 컨테이너를 다시 만드세요.",
   "software.status.unmanaged":
     "KT가 이 설치를 스스로 업데이트하지 않습니다. 설치했던 방법으로 업데이트하세요. 예: pip install -U kohakuterrarium",
   "software.package.updates": "KT는 {manager}(으)로 설치되었고 업데이트도 {manager}(으)로 합니다:",

@@ -242,6 +242,8 @@ export default {
   "software.build": "建置 {id}",
   "software.status.current": "已是最新版本",
   "software.status.available": "有新版本 {version}",
+  "software.status.container":
+    "KT 在容器裡執行。更新時請取得新的映像檔，再用原來的 volume 重新建立容器，資料就在這個 volume 裡。",
   "software.status.unmanaged":
     "KT 不會自己更新這個安裝。請用當初安裝的方式更新，例如 pip install -U kohakuterrarium。",
   "software.package.updates": "KT 是用 {manager} 安裝的，也由它更新：",

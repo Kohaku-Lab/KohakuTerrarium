@@ -19,6 +19,7 @@ vi.mock("@/features/shell/update/appUpdateApi", () => ({
 }))
 
 import SoftwareSection from "./SoftwareSection.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
 
 const launcher = {
   active: { version: "3.0.0" },
@@ -49,5 +50,31 @@ it.each([
   expect(command.exists() && command.text()).toBe(shown.command && update)
   const link = page.find("[data-add-source] a")
   expect(link.exists() && link.attributes("href")).toBe(shown.source && source)
+  page.unmount()
+})
+
+it("says in a container that the image is what gets newer", async () => {
+  server.state = { active: { version: "3.0.0" }, launcher_install: false, container: true }
+  setActivePinia(createPinia())
+  const page = mount(SoftwareSection)
+  await flushPromises()
+  expect(page.find("[data-status]").attributes("data-status")).toBe("container")
+  expect(page.find("[data-status]").text()).toContain("new image")
+  expect(page.find("[data-place='updates']").exists()).toBe(false)
+  page.unmount()
+})
+
+it("shows somebody who may not update it the version alone", async () => {
+  server.state = { active: { version: "3.0.0" }, launcher_install: false }
+  setActivePinia(createPinia())
+  useAuthStore().$patch({
+    capabilitiesByHost: { _same_origin: { multi_user: { enabled: true } } },
+    sameOriginUser: { id: 2, username: "tom", role: "user" },
+  })
+  const page = mount(SoftwareSection)
+  await flushPromises()
+  expect(page.text()).toContain("3.0.0")
+  for (const part of ["[data-status]", "[data-package]", "[data-place='details']"])
+    expect(page.find(part).exists()).toBe(false)
   page.unmount()
 })

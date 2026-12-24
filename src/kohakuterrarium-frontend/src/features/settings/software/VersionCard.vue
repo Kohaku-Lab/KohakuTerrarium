@@ -14,21 +14,21 @@
       </div>
     </div>
 
-    <div class="kt-v2-line border-t pt-3 flex items-center gap-3 flex-wrap" :data-status="update.status.value">
+    <div v-if="auth.mayChangeHost" class="kt-v2-line border-t pt-3 flex items-center gap-3 flex-wrap" :data-status="update.status.value">
       <span :class="[statusIcon, statusTone]" class="kt-text-title shrink-0" />
       <div class="flex-1 min-w-48">
         <div class="kt-text-body font-medium text-warm-800 dark:text-warm-100">{{ statusText }}</div>
         <div v-if="checkedText" class="kt-text-caption text-warm-500">{{ checkedText }}</div>
       </div>
-      <div v-if="update.managed.value && auth.mayChangeHost" class="flex items-center gap-2 flex-wrap">
+      <div v-if="update.managed.value" class="flex items-center gap-2 flex-wrap">
         <KButton v-if="update.status.value === 'available'" variant="primary" size="sm" :disabled="update.busy.value || update.progress.running" data-action="update" @click="update.startUpdate()">{{ updateLabel }}</KButton>
         <KButton size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
         <KButton v-if="update.canRollback.value" size="sm" variant="ghost" data-action="rollback" @click="update.rollBack()">{{ t("software.action.rollback", { version: update.previous.value.version }) }}</KButton>
       </div>
-      <KButton v-else-if="update.state.package && auth.mayChangeHost" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
+      <KButton v-else-if="update.state.package" size="sm" :disabled="update.busy.value" data-action="check" @click="update.checkNow()"><span v-if="update.busy.value" class="i-carbon-renew animate-spin" />{{ t("software.action.check") }}</KButton>
     </div>
 
-    <div v-if="update.state.package" class="flex flex-col gap-2" data-package>
+    <div v-if="update.state.package && auth.mayChangeHost" class="flex flex-col gap-2" data-package>
       <p class="kt-text-caption text-warm-500">{{ t("software.package.updates", { manager: update.state.package.manager }) }}</p>
       <CommandLine :command="update.state.package.update" />
       <p v-if="update.state.package.add_source" class="kt-text-caption text-warm-500" data-add-source>
@@ -69,7 +69,7 @@ const meta = computed(() => {
   return parts
 })
 
-const statusIcon = computed(() => ({ current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information" })[props.update.status.value])
+const statusIcon = computed(() => ({ current: "i-carbon-checkmark-filled", available: "i-carbon-upgrade", unknown: "i-carbon-help", unmanaged: "i-carbon-information", container: "i-carbon-information" })[props.update.status.value])
 const statusTone = computed(() => ({ current: "text-aquamarine", available: "text-iolite dark:text-iolite-light" })[props.update.status.value] || "text-warm-400")
 
 const statusText = computed(() => {
@@ -78,6 +78,8 @@ const statusText = computed(() => {
       return t("software.status.current")
     case "available":
       return t("software.status.available", { version: props.update.target.value })
+    case "container":
+      return t("software.status.container")
     case "unmanaged":
       return t("software.status.unmanaged")
     default:
@@ -87,7 +89,7 @@ const statusText = computed(() => {
 
 const checkedText = computed(() => {
   const at = props.update.checkedAt.value
-  if (!at || props.update.status.value === "unmanaged") return ""
+  if (!at || ["unmanaged", "container"].includes(props.update.status.value)) return ""
   const date = new Date(at)
   return Number.isNaN(date.getTime()) ? "" : t("software.status.checked", { time: dateText(date) })
 })

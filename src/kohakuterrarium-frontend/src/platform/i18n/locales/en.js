@@ -242,6 +242,8 @@ export default {
   "software.build": "build {id}",
   "software.status.current": "You're up to date",
   "software.status.available": "Version {version} is available",
+  "software.status.container":
+    "KT runs in a container here. To update it, get the new image and make the container again with the same volume, which holds the data.",
   "software.status.unmanaged":
     "KT does not update this install itself. Update it the way you installed it, for example with pip install -U kohakuterrarium.",
   "software.package.updates": "KT was installed by {manager}, which also updates it:",

@@ -1136,6 +1136,8 @@ export default {
   "software.build": "Build {id}",
   "software.status.current": "Du bist auf dem neuesten Stand",
   "software.status.available": "Version {version} ist verfügbar",
+  "software.status.container":
+    "KT läuft hier in einem Container. Zum Aktualisieren hole das neue Image und lege den Container mit demselben Volume neu an, in dem die Daten liegen.",
   "software.status.unmanaged":
     "KT aktualisiert diese Installation nicht selbst. Aktualisiere sie so, wie du sie installiert hast, zum Beispiel mit pip install -U kohakuterrarium.",
   "software.package.updates":

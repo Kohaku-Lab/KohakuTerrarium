@@ -1437,6 +1437,8 @@ export default {
   "software.build": "ビルド {id}",
   "software.status.current": "最新の状態です",
   "software.status.available": "バージョン {version} があります",
+  "software.status.container":
+    "KT はコンテナの中で動いています。更新するには新しいイメージを取得し、データが入っている同じボリュームでコンテナを作り直してください。",
   "software.status.unmanaged":
     "このインストールは KT が自分で更新しません。インストールしたときの方法で更新してください（例: pip install -U kohakuterrarium）。",
   "software.package.updates": "KT は {manager} で入れたので、更新も {manager} で行います:",

@@ -30,6 +30,7 @@ export function useAppUpdate() {
     active: null,
     installed: [],
     launcher_install: false,
+    container: false,
     package: null,
     platform: null,
     py_abi: null,
@@ -51,9 +52,10 @@ export function useAppUpdate() {
     () => managed.value && !busy.value && !progress.running && previous.value !== null,
   )
 
-  // unmanaged: neither the launcher nor a package manager; unknown: not probed yet.
+  // unmanaged: neither the launcher nor a package manager, `container` when KT runs in one;
+  // unknown: not probed yet.
   const status = computed(() => {
-    if (!managed.value && !state.package) return "unmanaged"
+    if (!managed.value && !state.package) return state.container ? "container" : "unmanaged"
     if (probe.updateAvailable === null) return "unknown"
     return probe.updateAvailable ? "available" : "current"
   })
@@ -73,6 +75,7 @@ export function useAppUpdate() {
     state.active = payload.active || null
     state.installed = payload.installed || []
     state.launcher_install = !!payload.launcher_install
+    state.container = !!payload.container
     state.package = payload.package || null
     state.platform = payload.platform || null
     state.py_abi = payload.py_abi || null
