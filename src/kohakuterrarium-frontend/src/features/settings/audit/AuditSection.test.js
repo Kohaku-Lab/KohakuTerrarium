@@ -175,8 +175,9 @@ describe("AuditSection", () => {
     const values = { days: "90" }
     const page = await show([
       finding("devices.unused", { fix: "remove_device", items, values }),
-      finding("accounts.full", { fix: "accounts", level: "others", values: { count: "2" } }),
+      finding("accounts.full", { fix: "accounts", level: "others", values: { count: "1" } }),
     ])
+    expect(row(page, "accounts.full").text()).toContain("1 account besides")
     const unused = row(page, "devices.unused")
     expect(unused.text()).toContain("not used for 90 days")
     await unused.findAll("[data-fix]")[1].trigger("click")

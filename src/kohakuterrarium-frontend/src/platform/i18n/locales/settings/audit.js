@@ -33,7 +33,7 @@ export default {
     "audit.devices.unused.meaning":
       "They can still get in. The date is the last use; remove a device you no longer have.",
     "audit.accounts.full.title": ({ count }) =>
-      `${count} account${count === 1 ? "" : "s"} besides the administrators may do everything here`,
+      `${count} account${Number(count) === 1 ? "" : "s"} besides the administrators may do everything here`,
     "audit.accounts.full.meaning":
       "They can run commands and in effect read everything on this computer. A limited account gets only the folders you name.",
     "audit.level.note": "Only for your information",
@@ -399,7 +399,7 @@ export default {
     "audit.devices.unused.meaning":
       "Sie kommen weiterhin herein. Das Datum ist die letzte Nutzung; entferne Geräte, die du nicht mehr hast.",
     "audit.accounts.full.title": ({ count }) =>
-      `${count === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
+      `${Number(count) === 1 ? "1 Konto außer den Administratoren darf" : `${count} Konten außer den Administratoren dürfen`} hier alles`,
     "audit.accounts.full.meaning":
       "Sie können Befehle ausführen und praktisch alles auf diesem Computer lesen. Ein eingeschränktes Konto bekommt nur die Ordner, die du nennst.",
     "audit.level.note": "Nur zur Information",
