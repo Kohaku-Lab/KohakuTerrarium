@@ -71,6 +71,20 @@ WORDS = {
         "이 세션의 파일이 손상되었습니다. 읽을 수 있는 내용과 이전 파일의 내용이 여기에 있습니다.",
         "Die Datei dieser Sitzung war beschädigt. Was noch lesbar war und was die ältere Datei enthält, ist hier.",
     ),
+    "The former conversation of this creature is on another machine, so it began a new one here. It does not know what was said before.": (
+        "這個生物先前的對話在另一台機器上，所以它在這裡開始了新的對話，不知道之前說過什麼。",
+        "这个生物之前的对话在另一台机器上，所以它在这里开始了新的对话，不知道之前说过什么。",
+        "このクリーチャーのこれまでの会話は別のマシンにあるため、ここで新しい会話を始めました。以前の内容は知りません。",
+        "이 크리처의 이전 대화는 다른 컴퓨터에 있어 여기서 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
+        "Das bisherige Gespräch dieser Kreatur liegt auf einer anderen Maschine, darum hat sie hier ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
+    ),
+    "This creature could not go on with its former conversation, so it began a new one. It does not know what was said before.": (
+        "這個生物無法接續先前的對話，所以開始了新的對話，不知道之前說過什麼。",
+        "这个生物无法接续之前的对话，所以开始了新的对话，不知道之前说过什么。",
+        "このクリーチャーはこれまでの会話を続けられなかったため、新しい会話を始めました。以前の内容は知りません。",
+        "이 크리처는 이전 대화를 이어 갈 수 없어 새 대화를 시작했습니다. 전에 나눈 이야기는 모릅니다.",
+        "Diese Kreatur konnte ihr bisheriges Gespräch nicht fortsetzen und hat ein neues begonnen. Was vorher gesagt wurde, weiß sie nicht.",
+    ),
     "This turn was cut off before it was done.": (
         "這個回合還沒完成就中斷了。",
         "这个回合还没完成就中断了。",

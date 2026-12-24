@@ -63,7 +63,7 @@ class MyHarnessCreature(ExternalCreature):
 | `async steer(inputs)` | `steer` | 回合运行中到达的输入；用户的消息以 KT 的附注开头，说明手上的任务依然有效 |
 | `async interrupt_turn()` | `interrupt` | 用户中断正在运行的回合 |
 | `harness_state() -> dict` | `resume` | 每回合之后和停止时；保存在会话中 |
-| `async restore_harness(state)` | `resume` | 恢复的会话的第一个回合之前 |
+| `async restore_harness(state)` | `resume` | 恢复的会话的第一个回合之前，且在保存状态的那台机器上；无法用它继续时抛出异常 |
 | `async set_model(model, options)` | `model` | 切换模型后的下一回合之前 |
 | `async system_prompt_changed(prompt)` | `system_prompt` | `host.system_prompt()` 的内容发生变化 |
 
@@ -86,7 +86,7 @@ class MyHarnessCreature(ExternalCreature):
 | `plugin_hooks` | 对 harness 内置工具使用 `host.pre_tool_hook()` | 内置工具不经过 KT 插件判定（通过 `execute_tool` 执行的 KT 工具始终经过插件链） |
 | `approvals` | `host.request_approval()` | 没有审批往返 |
 | `interrupt` | `interrupt_turn()` 请求 harness 停止 | 中断只标记回合并取消它正在等待的 KT 工具调用；回合在 harness 结束时结束 |
-| `resume` | 保存并恢复 harness 状态 | 恢复的会话启动新的 harness；会话历史仍然可见 |
+| `resume` | 保存并恢复 harness 状态；在另一台机器上，或 `restore_harness` 抛出异常时，会开始新的对话，聊天里会说明（类上的 `resumes_anywhere = True`：状态在每台机器上都有效） | 恢复的会话启动新的 harness；会话历史仍然可见 |
 | `model` | 允许的切换会调用 `set_model()` | 拒绝切换模型并给出明确信息 |
 | `usage` | `host.emit_usage()` 更新 token 和上下文占用；带 `cost_usd` 时也更新代理程序报告的金额 | 没有用量更新 |
 | `activity` | `host.emit_activity()` 显示内置工具调用 | 不显示内置工具调用 |
