@@ -1209,6 +1209,7 @@ class TestApiIntegration:
         (listed,) = client.get(whole).json()["creatures"].values()
         assert listed == nothing
         with client.websocket_connect(ws_url) as viewer:
+            assert viewer.receive_json()["activity_type"] == "session_info"
             for picture in (b"first", b"second"):
                 client.portal.call(make_picture, picture)
                 frame = viewer.receive_json()
