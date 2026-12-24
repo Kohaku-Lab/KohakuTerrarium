@@ -489,6 +489,17 @@ def test_the_new_file_has_small_pages_and_no_search_tables(tmp_path, version):
     assert empty == 0
 
 
+def test_a_copy_that_needs_its_log_takes_no_place(tmp_path):
+    finished, target = tmp_path / "copy.db", tmp_path / "s.kohakutr.v4"
+    finished.write_bytes(b"most of it")
+    Path(f"{finished}-wal").write_bytes(b"the rest")
+    target.write_bytes(b"what was there")
+    with pytest.raises(OSError, match="not written completely"):
+        copying.place(finished, target)
+    assert target.read_bytes() == b"what was there"
+    assert Path(f"{finished}-wal").read_bytes() == b"the rest"
+
+
 def test_a_target_that_appears_meanwhile_is_not_overwritten(tmp_path, monkeypatch):
     source = tmp_path / "s.kohakutr.v2"
     target = tmp_path / "s.kohakutr-v4"

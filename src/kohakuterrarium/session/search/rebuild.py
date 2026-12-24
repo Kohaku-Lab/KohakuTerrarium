@@ -128,8 +128,9 @@ def _backup(source: Path) -> Path:
     )
     try:
         database_copy(source, path)
-        if run_apart("check", path, False) != "ok":
-            raise RebuildRefused("Backup verification failed.")
+    except sqlite3.DatabaseError as exc:
+        path.unlink(missing_ok=True)
+        raise RebuildRefused(f"No whole backup could be made: {exc}") from exc
     except BaseException:
         path.unlink(missing_ok=True)
         raise

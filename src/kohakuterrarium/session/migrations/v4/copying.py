@@ -20,6 +20,7 @@ from kohakuterrarium.session.vault.apart.process import (
 )
 from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.session.vault.pages import PAGE_SIZE
+from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
 from kohakuterrarium.utils.progress import report_progress
@@ -116,7 +117,11 @@ def copy_drives(source: Path, building: Path) -> Path | None:
 
 
 def place(copy: Path, target: Path) -> None:
-    """Give a finished copy its final name, without another file's leftovers."""
+    """Give a finished copy its final name, without another file's leftovers.
+
+    One that is not whole without its write-ahead log is refused.
+    """
+    require_whole(copy)
     for leftover in (*_sidecars(copy), *_sidecars(target)):
         leftover.unlink(missing_ok=True)
     os.replace(copy, target)

@@ -545,11 +545,13 @@ async def test_opening_tells_of_an_older_kt_without_the_list(tmp_path, between):
     assert had[-1] == "written with 2.1"
 
 
-@pytest.mark.parametrize("broken", [False, True])
+@pytest.mark.parametrize("broken", ["", "cut off", "inside"])
 async def test_a_file_of_a_newer_format_can_be_brought_in(tmp_path, broken):
     (tmp_path / "from").mkdir()
     path = await _new_session(tmp_path / "from", 4)
-    if broken:
+    if broken == "inside":
+        _destroy_page(path, "sqlite_autoindex_events_1")
+    if broken == "cut off":
         # The end of the file is missing, as after a download that was cut off.
         path.write_bytes(path.read_bytes()[:-8192])
         path.with_name("s.kohakutr").unlink()
@@ -558,7 +560,7 @@ async def test_a_file_of_a_newer_format_can_be_brought_in(tmp_path, broken):
 
     had, notes = await _write(tmp_path / "to" / f"{name}.kohakutr", "a new question")
     assert [note["kind"] for note in notes] == (["damaged"] if broken else [])
-    assert broken or had == FIRST
+    assert broken == "cut off" or had == FIRST
 
 
 async def test_a_message_that_waited_in_the_old_file_gets_its_turn_once(tmp_path):

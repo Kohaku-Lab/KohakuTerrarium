@@ -4,6 +4,7 @@ It needs the standard library alone, for it also runs as a program of its own: s
 ``process.py``. A public method of :class:`Work` is an order it takes.
 """
 
+import filecmp
 import pickle
 import re
 import shutil
@@ -99,16 +100,28 @@ class Work:
             return db.execute("PRAGMA quick_check(1)").fetchone()[0]
 
     def copy(self, source: str, target: str) -> None:
-        """Copy a database as it is at one moment, write-ahead data included."""
+        """Copy a database as it is at one moment, write-ahead data included.
+
+        SQLite looks through the finished copy; one that is damaged is an error.
+        """
         with closing(self._reader(source)) as reader:
             with closing(sqlite3.connect(target)) as writer:
                 reader.backup(writer)
+                report = writer.execute("PRAGMA quick_check(1)").fetchone()[0]
+        if report != "ok":
+            raise sqlite3.DatabaseError(f"the copy is malformed: {report}")
 
-    def copy_files(self, pairs: Sequence[tuple[str, str]]) -> None:
-        """Copy files byte by byte, each ``(source, target)`` that is there."""
+    def copy_files(self, pairs: Sequence[tuple[str, str]], exact: bool) -> None:
+        """Copy files byte by byte, each ``(source, target)`` that is there.
+
+        ``exact`` reads both again and fails when they differ.
+        """
         for source, target in pairs:
-            if Path(source).exists():
-                shutil.copy2(source, target)
+            if not Path(source).exists():
+                continue
+            shutil.copy2(source, target)
+            if exact and not filecmp.cmp(source, target, shallow=False):
+                raise OSError(f"{target} is not the same as {source}")
 
     def shrink(self, path: str, page_size: int) -> bool:
         """Give a file pages of this size; False when somebody has it open."""

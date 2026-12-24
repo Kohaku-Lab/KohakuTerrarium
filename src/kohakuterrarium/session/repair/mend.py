@@ -59,6 +59,7 @@ from kohakuterrarium.session.vault.apart.process import (
 from kohakuterrarium.session.vault.handles import dispose
 from kohakuterrarium.session.vault.io import copy_rows, key_text, scan_keys
 from kohakuterrarium.session.vault.read import wal_path
+from kohakuterrarium.session.vault.whole import require_whole
 from kohakuterrarium.utils.file.lock import FileLock
 from kohakuterrarium.utils.logging import get_logger
 
@@ -274,6 +275,7 @@ def _swap(building: Path, path: Path, aside: Path) -> None:
     """
     with closing(connect_private(building)) as db:
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    require_whole(building)
     wal, kept_wal = wal_path(path), wal_path(aside)
     _keep(path, aside)
     if wal.exists():
@@ -305,7 +307,7 @@ def _keep(file: Path, name: Path) -> None:
     try:
         os.link(file, name)
     except OSError:
-        run_apart("copy_files", [(str(file), str(name))])
+        run_apart("copy_files", [(str(file), str(name))], True)
 
 
 def damaged_files(path: Path) -> list[Path]:

@@ -9,6 +9,7 @@ from kohakuterrarium.session.repair.check import looks_broken
 from kohakuterrarium.session.repair.mend import finish_mended
 from kohakuterrarium.session.repair.salvage import salvage
 from kohakuterrarium.session.resume.target import current_file
+from kohakuterrarium.session.vault.apart.program import is_corruption
 from kohakuterrarium.studio.persistence.viewer.paths import (
     normalize_session_stem,
     resolve_session_path,
@@ -51,15 +52,18 @@ def import_session_file(source: Path, session_dir: Path) -> str:
     session_dir.mkdir(parents=True, exist_ok=True)
     name = _free_name(normalize_session_stem(source), session_dir)
     target = session_dir / f"{name}{SESSION_SUFFIX}"
-    if looks_broken(source):
-        if not salvage(source, target):
+    if not looks_broken(source):
+        try:
+            copy_database(source, target)
+            return name
+        except sqlite3.DatabaseError as exc:
             target.unlink(missing_ok=True)
-            raise SessionImportError(f"{source.name} is not a session file")
-        finish_mended(target, source)
-        return name
-    try:
-        copy_database(source, target)
-    except sqlite3.DatabaseError as exc:
+            if not is_corruption(exc):
+                raise SessionImportError(
+                    f"{source.name} could not be copied: {exc}"
+                ) from exc
+    if not salvage(source, target):
         target.unlink(missing_ok=True)
-        raise SessionImportError(f"{source.name} is not a session file") from exc
+        raise SessionImportError(f"{source.name} is not a session file")
+    finish_mended(target, source)
     return name

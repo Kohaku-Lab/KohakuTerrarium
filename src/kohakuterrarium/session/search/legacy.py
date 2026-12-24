@@ -91,7 +91,7 @@ def copy_legacy_index_only(source: Path) -> bool:
     try:
         target = tmp / source.name
         parts = [(f"{source}{end}", f"{target}{end}") for end in ("", "-wal", "-shm")]
-        run_apart("copy_files", parts)
+        run_apart("copy_files", parts, False)
         return _legacy_index_only(target)
     finally:
         for attempt in range(4):
