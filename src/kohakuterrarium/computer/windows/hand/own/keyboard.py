@@ -107,11 +107,11 @@ class Keyboard:
             if sign in _AS_KEYS:
                 self.press(window, [], _AS_KEYS[sign])
                 part = self._listener(window) or part
-            elif stroke is None:
-                self._send(part, sign)
-                waiting += 1
-            elif not stroke.held or not self._stroke_holding(part, stroke):
+            elif stroke is not None and not stroke.held:
                 self._post(part, stroke.code, stroke.place)
+                waiting += 1
+            elif stroke is None or not self._stroke_holding(part, stroke):
+                self._send(part, sign)
                 waiting += 1
             time.sleep(ms / 1000)
         self._took_all(part, waiting)
