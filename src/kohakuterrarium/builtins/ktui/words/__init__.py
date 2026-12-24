@@ -11,6 +11,7 @@ import kohakutui
 
 from kohakuterrarium.builtins.command_words import translations
 from kohakuterrarium.builtins.ktui.words import (
+    asked,
     blocks,
     chat,
     debug,
@@ -37,6 +38,7 @@ from kohakuterrarium.utils.template import values_of
 # the order of the translations of a sentence
 LANGUAGES = ("zh-TW", "zh-CN", "ja", "ko", "de")
 TABLES = (
+    asked,
     states,
     keys,
     chat,

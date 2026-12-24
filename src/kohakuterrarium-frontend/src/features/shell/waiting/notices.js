@@ -31,7 +31,7 @@ export function useWaitingNotices() {
     const first = !known.has(host)
     if (first) known.set(host, new Set())
     const seen = known.get(host)
-    for (const item of waiting.items.value) {
+    for (const item of waiting.all.value) {
       const id = idOf(item)
       if (!id || seen.has(id)) continue
       seen.add(id)
@@ -48,7 +48,7 @@ export function useWaitingNotices() {
     }
   }
 
-  watch([() => conversations.asked, waiting.items], notice, { immediate: true })
+  watch([() => conversations.asked, waiting.all], notice, { immediate: true })
 
   const timer = setInterval(() => {
     const told = state.notifyWaiting && (state.systemNotifications || hasDesktopHost())

@@ -2,14 +2,12 @@
 
 import asyncio
 from collections import deque
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from kohakuterrarium.builtins.tools.show_card import ShowCardTool
 from kohakuterrarium.modules.output.widgets import service as widgets_mod
-from kohakuterrarium.modules.output.event import OutputEvent, UIReply
+from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.output.widgets.service import WidgetMessage, WidgetRecord
 from kohakuterrarium.modules.output.widgets.legacy import (
@@ -17,13 +15,12 @@ from kohakuterrarium.modules.output.widgets.legacy import (
     legacy_fallback,
     render_widget_as_legacy,
 )
-from kohakuterrarium.modules.tool.base import ToolContext
 from kohakuterrarium.studio.node.attach.event_stream import StreamOutput
 from kohakuterrarium.studio.node.attach.widget_frames import handle_widget_msg
 from kohakuterrarium.testing.output import OutputRecorder
 from kohakuterrarium.utils.work_clock import WorkClock, counting
 
-CARD_ARGS = {"title": "Deploy?", "actions": [{"id": "yes", "label": "Yes"}]}
+CARD = {"title": "Deploy?", "actions": [{"id": "yes", "label": "Yes"}]}
 
 
 def _web() -> tuple[OutputRouter, StreamOutput, asyncio.Queue]:
@@ -47,29 +44,28 @@ async def _pending_id(router: OutputRouter) -> str:
     raise AssertionError("no pending interactive event")
 
 
-def _ctx(router: OutputRouter) -> ToolContext:
-    agent = SimpleNamespace(output_router=router)
-    return ToolContext(agent_name="t", session=None, working_dir=Path("."), agent=agent)
+async def _card(router: OutputRouter, timeout_s: float | None = None) -> UIReply:
+    event = OutputEvent(type="card", interactive=True, id="card_1", payload=CARD)
+    return await router.emit_and_wait(event, timeout_s=timeout_s)
 
 
 class TestWebWidgetPath:
-    async def test_show_card_over_widget_frames_and_widget_msg(self):
+    async def test_a_card_over_widget_frames_and_widget_msg(self):
         router, _web_out, queue = _web()
         agent = SimpleNamespace(output_router=router)
         acks: list[dict] = []
-        task = asyncio.create_task(ShowCardTool().execute(CARD_ARGS, _ctx(router)))
+        task = asyncio.create_task(_card(router))
         event_id = await _pending_id(router)
         (opened,) = _frames(queue)
         assert opened["type"] == "widget" and opened["event_id"] == event_id
         assert opened["payload"]["renderer"] == "kt.card"
         assert opened["payload"]["spec"]["title"] == "Deploy?"
-        assert opened["payload"]["routing"] == "drop"
 
         frame = {"event_id": event_id, "name": "yes", "data": {"n": 1}}
         handle_widget_msg(frame, agent, "web", acks.append)
         handle_widget_msg(frame, agent, "web", acks.append)
         result = await task
-        assert result.output == "action: yes\nvalues: {'n': 1}"
+        assert (result.action_id, result.values) == ("yes", {"n": 1})
         assert [a["status"] for a in acks] == ["accepted", "superseded"]
         (closed,) = _frames(queue)
         assert closed == {
@@ -87,17 +83,14 @@ class TestWebWidgetPath:
 
     async def test_timeout_closes_with_reason(self):
         router, _web_out, queue = _web()
-        result = await ShowCardTool().execute(
-            {**CARD_ARGS, "timeout_s": 0.02}, _ctx(router)
-        )
-        assert result.output == "card timed out without reply"
+        assert (await _card(router, timeout_s=0.02)).action_id == ACTION_TIMEOUT
         closed = _frames(queue)[-1]
         assert closed["type"] == "widget_close"
         assert closed["payload"] == {"reason": "timeout"}
 
     async def test_an_abandoned_question_closes_as_cancelled(self):
         router, _web_out, queue = _web()
-        task = asyncio.create_task(ShowCardTool().execute(CARD_ARGS, _ctx(router)))
+        task = asyncio.create_task(_card(router))
         await _pending_id(router)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

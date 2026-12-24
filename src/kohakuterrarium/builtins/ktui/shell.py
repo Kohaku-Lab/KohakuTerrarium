@@ -380,6 +380,7 @@ class KtuiShell(ShellInput):
                 self.focused.output.on_saved(saved)
             if not getattr(self.engine, "keeps_running", False):
                 for entry in self.entries.values():
+                    entry.output.show_open()
                     self.tell_config_notes(entry)
             self.spawn(update_notice(self.app))
             self.spawn(self.setup.first_run())

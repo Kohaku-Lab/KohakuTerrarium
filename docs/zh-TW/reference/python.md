@@ -291,7 +291,7 @@ re-export)。`run`、`run_stream`、`attach` 回傳 / 產出的
 - `Activity`：`kind: str`、`detail: str`、`metadata: dict`；
   非文字事件 (`tool_start`、`tool_done`、`tool_error`、
   `subagent_start`、`subagent_done`、`processing_start`、
-  `processing_end`、`processing_error`、`session_info`、`ask_user`、
+  `processing_end`、`processing_error`、`session_info`、`ask_text`、
   帶有 `url` 的 `assistant_image`…)。
 - `TurnEnded`：`result: TurnResult`；`run_stream` 的終結事件。
 - `TurnEvent = TextChunk | Activity | TurnEnded`：串流產出的 union。

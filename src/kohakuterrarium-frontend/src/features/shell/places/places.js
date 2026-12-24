@@ -90,6 +90,7 @@ const PLACES = {
     }
   },
   pearls: (tabs) => tabs.openTab({ kind: "pearls", id: "pearls" }),
+  waiting: (tabs) => tabs.openTab({ kind: "waiting", id: "waiting" }),
   /** One pearl by itself, by the parts of its tab. */
   pearl: (tabs, ...names) => {
     const { kind, id } = pearlAt(["pearl", ...names])

@@ -1,8 +1,6 @@
 """Legacy UI kinds on the widget bus: agent-side results and legacy outputs.
 
-The characterization tests pin what ``show_card``, ``ask_user`` and permgate
-return and what an output without ``on_widget`` receives; they were recorded
-against the pre-widget implementation and must keep passing unchanged.
+What permgate returns, and what an output without ``on_widget`` receives.
 """
 
 import asyncio
@@ -12,8 +10,6 @@ from types import SimpleNamespace
 import pytest
 
 from kohakuterrarium.builtins.plugins.permgate.plugin import PermGatePlugin
-from kohakuterrarium.builtins.tools.ask_user import AskUserTool
-from kohakuterrarium.builtins.tools.show_card import ShowCardTool
 from kohakuterrarium.modules.output.event import ACTION_TIMEOUT, OutputEvent, UIReply
 from kohakuterrarium.modules.output.router.router import OutputRouter
 from kohakuterrarium.modules.plugin.base import PluginBlockError, PluginContext
@@ -70,69 +66,6 @@ CARD_ARGS = {
         {"id": "docs", "label": "Docs", "url": "https://example.com"},
     ],
 }
-
-
-class TestShowCardCharacterization:
-    async def test_reply_with_values(self):
-        router, out = _router()
-        task = asyncio.create_task(ShowCardTool().execute(CARD_ARGS, _ctx(router)))
-        event_id, status = await _reply(router, "yes", {"note": "go"})
-        result = await task
-        assert status == (True, "accepted")
-        assert result.output == "action: yes\nvalues: {'note': 'go'}"
-        assert result.exit_code == 0 and not result.error
-        (event,) = [e for e in out.legacy if e.type == "card"]
-        assert event.id == event_id and event.interactive is True
-        assert event.payload["title"] == "Deploy?"
-        assert out.superseded == [event_id]
-        assert router._pending_replies == {}
-
-    async def test_reply_without_values_and_late_reply(self):
-        router, out = _router()
-        task = asyncio.create_task(ShowCardTool().execute(CARD_ARGS, _ctx(router)))
-        event_id, _ = await _reply(router, "yes")
-        assert (await task).output == "action: yes"
-        late = router.submit_reply_with_status(
-            UIReply(event_id=event_id, action_id="x")
-        )
-        assert late == (False, "unknown")
-        assert out.superseded == [event_id]
-
-    async def test_timeout(self):
-        router, out = _router()
-        args = {**CARD_ARGS, "timeout_s": 0.05}
-        result = await ShowCardTool().execute(args, _ctx(router))
-        assert result.output == "card timed out without reply"
-        (event,) = [e for e in out.legacy if e.type == "card"]
-        assert out.superseded == [event.id]
-
-    async def test_display_only_card(self):
-        router, out = _router()
-        result = await ShowCardTool().execute({"title": "FYI"}, _ctx(router))
-        assert result.output == "card displayed"
-        (event,) = [e for e in out.legacy if e.type == "card"]
-        assert event.interactive is False and out.superseded == []
-
-
-class TestAskUserCharacterization:
-    async def test_text_empty_and_timeout(self):
-        router, out = _router()
-        tool = AskUserTool()
-        task = asyncio.create_task(tool.execute({"question": "Name?"}, _ctx(router)))
-        await _reply(router, "submit", {"text": "Kohaku"})
-        assert (await task).output == "Kohaku"
-
-        task = asyncio.create_task(tool.execute({"question": "Name?"}, _ctx(router)))
-        await _reply(router, "submit", {})
-        assert (await task).output == "(no response)"
-
-        result = await tool.execute(
-            {"question": "Name?", "timeout_s": 0.05}, _ctx(router)
-        )
-        assert result.output == "(no response within timeout)"
-        asks = [e for e in out.legacy if e.type == "ask_text"]
-        assert len(asks) == 3 and asks[0].payload["prompt"] == "Name?"
-        assert out.superseded == [e.id for e in asks]
 
 
 class TestPermgateCharacterization:

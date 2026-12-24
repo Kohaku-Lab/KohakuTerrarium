@@ -32,7 +32,7 @@ pwd_guard: "off"
 input: {{type: none}}
 output: {{type: stdout}}
 tools:
-  - {{name: ask_user, type: builtin}}
+  - {{name: ask, type: builtin}}
 plugins:
   - {{name: permgate}}
 """
@@ -92,7 +92,11 @@ class Minds:
         if "[direct from" not in last and "call the gem" not in last:
             return "I went on." if "Question timed out" in last else "All done."
         if "ask first" in last:
-            return call("ask_user", question="Blue or red?")
+            return call("ask", title="Blue or red?", wait=True)
+        if "hand in the fix" in last:
+            return call("ask", title="Take the fix?", yes="It is merged.")
+        if "hand it in" in last:
+            return call("ask", title="Take it in?")
         if "call the gem" in last:
             return call("group_send", to="Ruby", message="please help me")
         return "Work finished: 42."

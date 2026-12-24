@@ -17,10 +17,10 @@ def _end(turn: dict[str, Any]) -> tuple[int, str | None]:
 
 @dataclass
 class Baseline:
-    """What has been told: the last end of every creature, and its last question."""
+    """What has been told: the last end of every creature, and its questions."""
 
     ended: dict[str, tuple[int, str | None] | None] = field(default_factory=dict)
-    asked: dict[str, str] = field(default_factory=dict)
+    asked: dict[str, list[str]] = field(default_factory=dict)
 
     def take(self, members: Iterable[Member]) -> None:
         """Take the present state as told."""
@@ -30,7 +30,11 @@ class Baseline:
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "Baseline":
         ended = {key: end and tuple(end) for key, end in data["ended"].items()}
-        return cls(ended, dict(data["asked"]))
+        asked = {
+            key: [ids] if isinstance(ids, str) else list(ids)
+            for key, ids in data["asked"].items()
+        }
+        return cls(ended, asked)
 
     def to_dict(self) -> dict[str, Any]:
         ended = {key: end and list(end) for key, end in self.ended.items()}
@@ -47,11 +51,14 @@ def read_session(view: SessionView, told: Baseline, quote: int) -> list[dict[str
     for member in view.members:
         if member.away:
             continue
-        turn, key, question = member.turn, member.id, member.question
+        turn, key = member.turn, member.id
         about = {"session": view.word, "title": view.title, "creature": member.name}
-        if question is not None and not question.is_approval:
-            if told.asked.get(key) != question.id:
-                told.asked[key] = question.id
+        before, told.asked[key] = told.asked.get(key, ()), []
+        for question in member.questions:
+            if question.is_approval:
+                continue
+            told.asked[key].append(question.id)
+            if question.id not in before:
                 choices = [str(c.get("label") or c.get("id")) for c in question.choices]
                 news.append(
                     {
@@ -61,6 +68,7 @@ def read_session(view: SessionView, told: Baseline, quote: int) -> list[dict[str
                         "text": cut(question.text, quote),
                         "question": question.id,
                         "choices": choices,
+                        **({"for_user": True} if question.for_user else {}),
                     }
                 )
         state = turn.get("state")
