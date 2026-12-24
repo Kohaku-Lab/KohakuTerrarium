@@ -180,7 +180,9 @@ class HostRecord:
             return answer
         self.answered[node_id] = asked.number
         before = {o.creature_id for o in answer} | set(asked.known.get(node_id, ()))
-        return (*answer, *(o for o in now if o.creature_id not in before))
+        # One that is away is only expected there.
+        others = before | self.away.keys()
+        return (*answer, *(o for o in now if o.creature_id not in others))
 
     def listed_by(self, node_id: str, infos: Collection["CreatureInfo"]) -> None:
         """Take in the creatures of a node, and where those of ended graphs are now."""
