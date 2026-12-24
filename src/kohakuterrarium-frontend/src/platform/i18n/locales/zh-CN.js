@@ -75,7 +75,7 @@ export default {
   "common.light": "浅色",
   "common.loading": "加载中...",
   "common.out": "输出",
-  "common.refresh": "重新整理",
+  "common.refresh": "刷新",
   "common.remove": "移除",
   "common.reset": "重设",
   "common.resume": "恢复",

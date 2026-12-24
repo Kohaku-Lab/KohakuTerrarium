@@ -64,7 +64,7 @@ Reuse an existing creature as the base:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high
+  reasoning_effort: high      # Codex; elsewhere: llm: <model>@reasoning=high
 tools:
   - name: my_tool          # new tool, appended
     type: custom
@@ -413,7 +413,7 @@ compact:
   threshold: 0.8             # fraction of max_tokens to trigger
   target: 0.5                # compression target
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini  # who summarizes; `inherit`: its own model
+  compact_model: openai/gpt-5.4-mini  # who summarizes; `inherit`: its own model
 ```
 
 Compaction runs in the background and does not block the controller. See [Sessions](sessions.md) and [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md).

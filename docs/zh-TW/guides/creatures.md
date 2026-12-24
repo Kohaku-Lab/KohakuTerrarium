@@ -64,7 +64,7 @@ tools:
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: high
+  reasoning_effort: high      # Codex；其他供應商：llm: <model>@reasoning=high
 tools:
   - name: my_tool          # 新工具，會附加進去
     type: custom
@@ -375,7 +375,7 @@ compact:
   threshold: 0.8             # 達到 max_tokens 的這個比例時觸發
   target: 0.5                # 壓縮後的目標
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini  # 摘要用的模型；`inherit` 是它自己的模型
+  compact_model: openai/gpt-5.4-mini  # 摘要用的模型；`inherit` 是它自己的模型
 ```
 
 壓縮在背景執行，不會擋住控制器。見[工作階段](sessions.md)與 [concepts/modules/history-and-compaction](../concepts/modules/history-and-compaction.md)。

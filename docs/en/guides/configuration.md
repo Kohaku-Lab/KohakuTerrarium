@@ -25,7 +25,7 @@ Pick a preset from `~/.kohakuterrarium/llm_profiles.yaml` (or add one with `kt c
 
 ```yaml
 controller:
-  llm: anthropic/claude-opus-4.7
+  llm: codex/gpt-6.1-sol
   reasoning_effort: high
 ```
 
@@ -51,6 +51,16 @@ Or override at the command line for one run:
 
 ```bash
 kt run path/to/creature --llm codex/gpt-6-sol
+```
+
+If you want fully inline settings (no profile file), use `model` + `api_key_env` + `base_url`:
+
+```yaml
+controller:
+  model: gpt-4o
+  api_key_env: OPENAI_API_KEY
+  base_url: https://api.openai.com/v1
+  temperature: 0.3
 ```
 
 ### Browse a provider’s models and save a preset
@@ -188,23 +198,13 @@ the approved identity, workspace, model, and product surface under
 The Daybreak Blue alias currently resolves to `gpt-5.6-sol`, so provider
 responses may report that resolved model name.
 
-If you want fully inline settings (no profile file), use `model` + `api_key_env` + `base_url`:
-
-```yaml
-controller:
-  model: gpt-4o
-  api_key_env: OPENAI_API_KEY
-  base_url: https://api.openai.com/v1
-  temperature: 0.3
-```
-
 ## How do I inherit from an OOTB creature?
 
 ```yaml
 name: my-swe
 base_config: "@kt-biome/creatures/swe"
 controller:
-  reasoning_effort: xhigh
+  reasoning_effort: xhigh     # Codex; elsewhere: llm: <model>@reasoning=xhigh
 tools:
   - name: my_tool
     type: custom
@@ -446,7 +446,7 @@ compact:
   threshold: 0.8
   target: 0.5
   keep_recent_turns: 5
-  compact_model: gpt-4o-mini
+  compact_model: openai/gpt-5.4-mini
 ```
 
 See [Sessions](sessions.md) for what compaction does.
@@ -519,7 +519,7 @@ mcp_servers:
   - name: docs_api
     transport: streamable_http
     url: https://mcp.example.com/mcp
-    env: { API_KEY: "${DOCS_API_KEY}" }
+    headers: { Authorization: "Bearer ${DOCS_API_KEY}" }
 ```
 
 Global (`~/.kohakuterrarium/mcp_servers.yaml`) uses the same schema. See [MCP](mcp.md).
