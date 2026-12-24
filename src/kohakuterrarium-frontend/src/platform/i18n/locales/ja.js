@@ -528,6 +528,16 @@ export default {
   "app.notLoaded":
     "{host} からは読み込めません。ページはネットワークに接続できず、使えるのは決まったホストだけです。",
   "app.errorTold": "クリーチャーにも伝わります。",
+  "app.notAllowed": "{hosts} は許可されたホストではないため、読み込まれませんでした。",
+  "app.allowHere": "ここで許可",
+  "app.allowAlways": "常に許可",
+  "app.allowHint": "このページは {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
+  "app.allowAlwaysHint":
+    "すべてのページが {hosts} から画像、スタイル、フォント、スクリプトを読み込めます",
+  "app.hosts": "すべてのページが読み込めるホスト",
+  "app.hostsHint":
+    "ページの上であなたが許可したものです。ページはこれらから画像、スタイル、フォント、スクリプトを読み込めます。",
+  "app.hostRemove": "削除",
   "app.dismiss": "閉じる",
   "app.openLinkTitle": "アプリのリンクを開きますか？",
   "app.open": "開く",

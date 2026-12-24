@@ -8,9 +8,14 @@
  */
 
 import { fitPage } from "./page/fitPage.js"
+import { fitWords } from "./page/fitWords.js"
+import { restPage } from "./page/restPage.js"
 import { placePointer } from "./placePointer.js"
 
 const HOST_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
+
+/** What the frame of an app may do. */
+export const SANDBOX = "allow-scripts allow-forms allow-downloads"
 
 /** Keep only bare host names; anything else could widen the policy. */
 export function cleanHosts(hosts) {
@@ -91,6 +96,15 @@ const THEME_SYNONYMS = [
   .map(([name, meant]) => `${name}:var(${meant})`)
   .join(";")
 
+/** The words of the theme on a light and on a dark ground, whichever theme is on. */
+const WORDS = {
+  dark: "--kt-fg:#2e2a26;--kt-muted:#5a534c;--kt-accent-text:#5a4fcf",
+  light: "--kt-fg:#e8e0d8;--kt-muted:#a8a29a;--kt-accent-text:#c5bcf5",
+}
+const WORDS_ON = Object.fromEntries(
+  Object.entries(WORDS).map(([which, vars]) => [which, `${vars};${THEME_SYNONYMS}`]),
+)
+
 /** ``{scheme, vars}`` from the dashboard's current CSS tokens. */
 export function readTheme(doc = globalThis.document) {
   const vars = { ...THEME_FALLBACK }
@@ -167,9 +181,9 @@ kt.ready=call("ui/initialize",{protocolVersion:"kt-app/1"}).then(function(r){if(
 })();`
 }
 
-/** Runs after the bootstrap and hides its way to the host from the app's own code. */
+/** Runs after the bootstrap: makes the page fit in, and hides its way to the host from the app's own code. */
 export function fitScript() {
-  return `(function(){var inside=window.__ktInside;delete window.__ktInside;(${fitPage})(window,inside)})();`
+  return `(function(){var inside=window.__ktInside;delete window.__ktInside;(${fitPage})(window,inside);(${fitWords})(window,${scriptJson(WORDS_ON)})})();`
 }
 
 /** Lets the host ask for a place in the page: `kt/point` turns pointing on, `kt/pointed` answers. */
@@ -185,11 +199,20 @@ window.addEventListener("message",function(e){var m=e.data;if(e.source===parent&
  * The full srcdoc: CSP meta first, then the bridge, theme and the app document.
  * In a `pointable` one the user can point at a place.
  */
-export function buildSrcdoc({ html, hosts, init, theme, bridge = true, pointable = false }) {
+export function buildSrcdoc({
+  html,
+  hosts,
+  init,
+  theme,
+  bridge = true,
+  pointable = false,
+  resting = false,
+}) {
   const head = (linesBefore) => [
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttr(buildCsp(hosts))}">`,
     `<meta charset="utf-8">`,
     `<style>${themeCss(theme)}</style>`,
+    ...(resting ? [`<script>(${restPage})(window)</script>`] : []),
     ...(pointable ? [`<script>${pointerScript()}</script>`] : []),
     ...(bridge
       ? [
@@ -240,7 +263,7 @@ export function buildTabPage({ srcdoc, title, init }) {
     `<title>${name}</title>`,
     "<style>html,body{margin:0;height:100%;background:#fff}iframe{border:0;width:100%;height:100%;display:block}</style>",
     "</head><body>",
-    `<iframe id="app" title="${name}" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" srcdoc="${escapeAttr(srcdoc)}"></iframe>`,
+    `<iframe id="app" title="${name}" sandbox="${SANDBOX}" referrerpolicy="no-referrer" srcdoc="${escapeAttr(srcdoc)}"></iframe>`,
     `<script>${tabHostScript(init)}</script>`,
     "</body></html>",
   ].join("")

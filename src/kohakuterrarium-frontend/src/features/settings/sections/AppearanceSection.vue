@@ -47,6 +47,8 @@
           <el-switch :model-value="tellsOpenFile" @change="tellsOpenFile = $event" />
         </SettingsRow>
       </SettingsGroup>
+      <!-- Who may not see the audit page finds what they allowed here. -->
+      <PageHosts v-if="!auth.mayChangeHost" />
     </div>
   </SectionShell>
 </template>
@@ -61,6 +63,8 @@ import SectionShell from "@/features/session/settings/SectionShell.vue"
 import SettingsGroup from "@/design/settings/SettingsGroup.vue"
 import SettingsRow from "@/design/settings/SettingsRow.vue"
 import KButton from "@/design/ActionButton.vue"
+import PageHosts from "@/features/settings/audit/PageHosts.vue"
+import { useAuthStore } from "@/platform/hosts/auth"
 import { useDensity } from "@/platform/device/useDensity"
 import { LOCALE_DISPLAY_NAMES, SUPPORTED_LOCALES, useLocaleStore } from "@/platform/i18n/locale"
 import { DEFAULT_DESKTOP_ZOOM, DEFAULT_MOBILE_ZOOM, MAX_UI_ZOOM, MIN_UI_ZOOM, READING_SIZES, useThemeStore } from "@/platform/theme/theme"
@@ -70,6 +74,7 @@ import { TEXT_PLACES } from "@/platform/textSize/places"
 const ZOOM_STEP = 0.05
 
 const theme = useThemeStore()
+const auth = useAuthStore()
 const localeStore = useLocaleStore()
 const { t } = useI18n()
 const { isCompact, override, setOverride } = useDensity()

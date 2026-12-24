@@ -1,7 +1,7 @@
 <template>
   <!--
     AppFrame: the kt.app renderer. Runs one HTML document in a sandboxed
-    frame (scripts and forms only, opaque origin, CSP first in the srcdoc)
+    frame (scripts, forms and downloads, opaque origin, CSP first in the srcdoc)
     and connects it to the widget host through the bridge in appBridge.js.
     Without a host (a user-pinned HTML block) the frame gets no bridge;
     ``bridge`` forces one without an agent (inline ``<html>``: size, theme,
@@ -18,16 +18,20 @@
       <button v-if="!maximized" type="button" class="app-frame-btn" :title="t('app.fullscreen')" :disabled="srcdoc === null" data-test="app-frame-fullscreen" @click="enterFullscreen"><span class="i-carbon-maximize" /></button>
       <button v-else type="button" class="app-frame-btn app-frame-exit" :title="t('app.exitFullscreen')" data-test="app-frame-exit" @click="exitFullscreen"><span class="i-carbon-minimize" /> {{ t("app.exitFullscreen") }}</button>
     </div>
-    <div v-if="shownFailures.length" class="app-frame-error" role="alert" data-test="app-frame-error">
-      <button type="button" class="app-frame-error-line" :title="t('app.scriptError', { error: failureText(shownFailures[0]) })" :aria-expanded="failuresOpen" data-test="app-frame-error-toggle" @click="failuresOpen = !failuresOpen">
+    <div v-if="failureLines.length" class="app-frame-error" role="alert" data-test="app-frame-error">
+      <button type="button" class="app-frame-error-line" :title="t('app.scriptError', { error: failureLines[0] })" :aria-expanded="failuresOpen" data-test="app-frame-error-toggle" @click="failuresOpen = !failuresOpen">
         <span class="i-carbon-warning-alt app-frame-error-icon" />
-        <span class="app-frame-error-text">{{ failureText(shownFailures[0]) }}</span>
-        <span v-if="shownFailures.length > 1 && !failuresOpen" class="app-frame-error-more" data-test="app-frame-error-more">+{{ shownFailures.length - 1 }}</span>
-        <span v-if="errorNote && !failuresOpen" class="app-frame-error-note" data-test="app-frame-error-note">{{ errorNote }}</span>
+        <span class="app-frame-error-text">{{ failureLines[0] }}</span>
+        <span v-if="failureLines.length > 1 && !failuresOpen" class="app-frame-error-more" data-test="app-frame-error-more">+{{ failureLines.length - 1 }}</span>
+        <span v-if="errorNote && !failuresOpen && !blocked.length" class="app-frame-error-note" data-test="app-frame-error-note">{{ errorNote }}</span>
       </button>
+      <span v-if="blocked.length" class="app-frame-allow">
+        <button type="button" class="kt-tap-around" :title="t('app.allowHint', { hosts: blocked.join(', ') })" data-test="app-frame-allow" @click="allow(false)">{{ t("app.allowHere") }}</button>
+        <button type="button" class="kt-tap-around" :title="t('app.allowAlwaysHint', { hosts: blocked.join(', ') })" data-test="app-frame-allow-always" @click="allow(true)">{{ t("app.allowAlways") }}</button>
+      </span>
       <button type="button" class="app-frame-btn" :title="t('app.dismiss')" :aria-label="t('app.dismiss')" data-test="app-frame-error-dismiss" @click="dismissFailures"><span class="i-carbon-close" /></button>
       <div v-if="failuresOpen" class="app-frame-error-all" data-test="app-frame-error-all">
-        <div v-for="one in shownFailures.slice(1)" :key="failureText(one)">{{ failureText(one) }}</div>
+        <div v-for="line in failureLines.slice(1)" :key="line">{{ line }}</div>
         <p v-if="errorNote">{{ errorNote }}</p>
       </div>
     </div>
@@ -38,7 +42,7 @@
     <div ref="stage" class="app-frame-stage">
       <div v-if="loadError" class="app-frame-notice text-coral" data-test="app-frame-load-error">{{ t("app.loadError", { error: loadError }) }}</div>
       <div v-else-if="srcdoc === null" class="app-frame-notice text-warm-400">{{ t("app.loading") }}</div>
-      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" sandbox="allow-scripts allow-forms" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
+      <iframe v-else :key="frameKey" ref="frame" class="app-frame-iframe" :title="appTitle" :sandbox="SANDBOX" referrerpolicy="no-referrer" :srcdoc="srcdoc" :style="frameStyle" data-test="app-frame-iframe" @load="askForPlace" @mouseenter="bridge.setHovering(true)" @mouseleave="bridge.setHovering(false)" @focus="bridge.noteInteraction()" />
     </div>
     <el-dialog v-model="sourceOpen" :title="t('app.sourceTitle', { title: appTitle })" width="min(860px, 94vw)" append-to-body data-test="app-frame-source-dialog">
       <pre class="app-frame-source">{{ sourceHtml }}</pre>
@@ -57,7 +61,8 @@ import { useI18n } from "@/platform/i18n/i18n"
 import { useMediaResolver } from "@/features/chat/markdown/mediaResolver"
 
 import { createAppBridge, NEEDS_CLICK, NOT_SENT } from "./appBridge.js"
-import { buildSrcdoc, buildTabPage, readTheme } from "./appDocument.js"
+import { SANDBOX, buildSrcdoc, buildTabPage, cleanHosts, readTheme } from "./appDocument.js"
+import { usePageHostsStore } from "./page/pageHosts.js"
 import { createPagePictures } from "./page/pagePictures.js"
 
 const CHAT_MAX_VH = 70
@@ -91,13 +96,21 @@ const srcdoc = ref(null)
 const sourceHtml = ref(null)
 const frameKey = ref(0)
 const loadError = ref("")
-// The different errors of the running document, `{message, line, from}`; `from` is a host that nothing loads from.
+// The different errors of the running document, `{message, line, from}`; `from` is `{host, closed}` when
+// nothing loads from that host, which the user cannot allow when it is `closed`.
 const failures = ref([])
 const errorNote = computed(() => (props.host?.pageErrors?.told() ? t("app.errorTold") : ""))
 // How many of them the user has put away.
 const dismissed = ref(0)
 const failuresOpen = ref(false)
 const shownFailures = computed(() => failures.value.slice(dismissed.value))
+const mayBeAllowed = ({ from }) => !!from && !from.closed && cleanHosts([from.host]).length > 0
+// The hosts that the user may allow; one line names them all, before the other errors.
+const blocked = computed(() => [...new Set(shownFailures.value.filter(mayBeAllowed).map(({ from }) => from.host))])
+const failureLines = computed(() => {
+  const others = shownFailures.value.filter((one) => !mayBeAllowed(one)).map(failureText)
+  return blocked.value.length ? [t("app.notAllowed", { hosts: blocked.value.join(", ") }), ...others] : others
+})
 // Whether the page wanted to send something that could not go out.
 const unsent = ref(false)
 const height = ref(240)
@@ -132,7 +145,31 @@ function initPayload() {
 }
 
 function srcdocFor(html, init, pointable = false) {
-  return buildSrcdoc({ html, hosts: props.allowedHosts || (props.host ? spec.value.allowed_hosts : []), init, theme: theme.value, bridge: withBridge.value, pointable })
+  const own = cleanHosts(props.allowedHosts || (props.host ? spec.value.allowed_hosts : []))
+  const hosts = [...own, ...pageHosts.of(props.widget?.id), ...allowedHere]
+  return buildSrcdoc({ html, hosts, init, theme: theme.value, bridge: withBridge.value, pointable })
+}
+
+// The hosts allowed for a page that has no id to keep them by.
+const allowedHere = []
+const pageHosts = usePageHostsStore()
+
+/** Let the page load from the hosts it wanted, or all pages from now on, and run it again. */
+async function allow(always) {
+  const hosts = cleanHosts(blocked.value)
+  const page = props.widget?.id
+  if (!always && !page) allowedHere.push(...hosts)
+  else {
+    try {
+      await (always ? pageHosts.allowAlways(hosts) : pageHosts.allowFor(page, hosts))
+    } catch {
+      // It holds until this page of KT is closed.
+      allowedHere.push(...hosts)
+    }
+  }
+  // The creature has read that nothing loads from them.
+  props.host?.pageErrors?.failed({ message: `no longer blocked, the user allowed it: ${hosts.join(", ")}`, line: 0, sent: false })
+  reload()
 }
 
 // Built once per document version; later data, state, theme and viewport
@@ -196,7 +233,7 @@ async function getPicture(path) {
 }
 
 function failureText({ message, line, from }) {
-  if (from) return t("app.notLoaded", { host: from })
+  if (from) return t("app.notLoaded", { host: from.host })
   const text = message.replace(/^Uncaught (?:\(in promise\) )?/, "")
   return line ? t("app.errorAtLine", { line, message: text }) : text
 }
@@ -208,6 +245,7 @@ watch(() => props.pointing, askForPlace)
 
 async function loadDocument() {
   loadError.value = ""
+  await pageHosts.ready()
   if (typeof props.html === "string") {
     setDocument(props.html)
     return
@@ -519,6 +557,35 @@ defineExpose({ bridge, enterFullscreen, exitFullscreen, openInTab, reload, pictu
 @container (max-width: 34rem) {
   .app-frame-error-note {
     display: none;
+  }
+}
+.app-frame-allow {
+  display: flex;
+  flex: none;
+  gap: 1rem;
+  padding: 0 0.625rem;
+}
+.app-frame-allow > button {
+  padding: 0.125rem 0;
+  border: 0;
+  background: none;
+  color: var(--kg-ink-iolite);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.app-frame-allow > button:hover {
+  text-decoration: underline;
+}
+@container (max-width: 34rem) {
+  .app-frame-allow {
+    order: 1;
+    flex-basis: 100%;
+    gap: 1.5rem;
+    padding: 0.125rem 0.5rem 0.5rem 1.75rem;
+  }
+  .app-frame-error-all {
+    order: 2;
   }
 }
 .app-frame-error-all {

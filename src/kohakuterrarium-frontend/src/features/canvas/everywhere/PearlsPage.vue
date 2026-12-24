@@ -4,7 +4,7 @@
       <div class="kt-v2-canvas sticky top-0 z-2 [@media(max-height:480px)]:static flex flex-col gap-3 pb-2" :class="isCompact ? 'pt-2.5' : 'pt-5'">
         <header v-if="!isCompact" class="flex items-center gap-3">
           <h1 class="kt-text-title font-semibold text-warm-800 dark:text-warm-100">{{ t("pearl.list.title") }}</h1>
-          <span v-if="everything > gone.size" class="kt-text-caption font-mono text-warm-500" data-test="pearls-count">{{ everything - gone.size }}</span>
+          <span v-if="everything > gone.size" class="kt-text-caption font-mono text-warm-500" data-test="pearls-count">{{ filtered ? `${total} / ${everything - gone.size}` : everything - gone.size }}</span>
           <span class="flex-1" />
           <button type="button" :class="AGAIN" :disabled="busy" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-test="pearls-refresh" @click="load(true)"><span class="i-carbon-renew" :class="busy ? 'animate-spin' : ''" /></button>
         </header>
@@ -36,32 +36,29 @@
       <ul v-if="cards.length" class="pearl-grid">
         <li v-for="pearl in cards" :key="pearl.same_as" class="pearl-place">
           <div class="pearl-tile" :aria-busy="opening === pearl" :data-test="`pearl-tile-${pearl.pearl_id}`" @click="open(pearl)">
-            <span class="pearl-tile-look" aria-hidden="true">
-              <img v-if="pearl.kind === 'image' && !broken.has(pearl.artifact)" :src="savedPicture(pearl)" loading="lazy" alt="" @error="broken.add(pearl.artifact)" />
-              <span v-else-if="pearl.excerpt" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code', 'is-found': pearl.in_text.length }"
-                ><template v-for="(part, i) in shownText(pearl)" :key="i"
+            <PearlLook :pearl="pearl" :scroller="root" :running="runningOf(pearl)" />
+            <div class="pearl-tile-words">
+              <button type="button" class="pearl-tile-open kt-tap-around" :title="pearl.title">
+                <template v-for="(part, i) in nameParts(pearl)" :key="i">{{ part }}<wbr /></template>
+              </button>
+              <p v-if="pearl.in_text.length" class="pearl-tile-text" :class="{ 'pearl-tile-code': pearl.kind === 'code' }">
+                <template v-for="(part, i) in shownText(pearl)" :key="i"
                   ><mark v-if="part.hit">{{ part.text }}</mark
                   ><template v-else>{{ part.text }}</template></template
-                ></span
+                >
+              </p>
+              <small class="pearl-tile-facts" :title="madeBy(pearl)"
+                ><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
               >
-              <span v-else class="pearl-tile-icon" :class="pearlIcon(pearl.kind)" />
-            </span>
-            <span class="pearl-tile-words">
-              <button type="button" class="pearl-tile-open kt-tap-around">{{ pearl.title || t("pearl.name") }}</button>
-              <small class="pearl-tile-facts"
-                ><button v-if="projectOf(pearl)" type="button" class="pearl-tile-project kt-tap-around" :title="projectOf(pearl).name" :data-test="`pearl-project-${pearl.pearl_id}`" @click.stop="project = projectOf(pearl).id">{{ projectOf(pearl).name }}</button><span v-for="(fact, i) in factsOf(pearl)" :key="i">{{ fact }}</span></small
+              <small class="pearl-tile-from"
+                ><button v-if="projectOf(pearl)" type="button" class="pearl-tile-project kt-tap-around" :title="projectOf(pearl).name" :data-test="`pearl-project-${pearl.pearl_id}`" @click.stop="project = projectOf(pearl).id">{{ projectOf(pearl).name }}</button><span class="pearl-tile-in" :title="sessionOf(pearl)">{{ opening === pearl ? t("pearl.list.opening") : sessionOf(pearl) }}</span></small
               >
-              <small
-                >{{ whenOf(pearl) }}{{ whenOf(pearl) && " · " }}<span class="pearl-tile-by">{{ pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }) }}</span
-                ><span class="pearl-tile-maker">{{ pearl.made_by === "user" ? t("pearl.byYou") : pearl.creature }}</span></small
-              >
-              <small :title="sessionOf(pearl)">{{ sessionOf(pearl) }}</small>
-              <small
-                ><button type="button" class="pearl-tile-session kt-tap-around" :disabled="!!opening" :aria-label="`${t('pearl.openSession')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-session-${pearl.pearl_id}`" @click.stop="openSession(pearl)">{{ t(opening === pearl ? "pearl.list.opening" : "pearl.openSession") }}</button></small
-              >
-            </span>
+            </div>
           </div>
-          <button type="button" class="pearl-tile-delete" :title="t('common.delete')" :aria-label="`${t('common.delete')}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-delete-${pearl.pearl_id}`" @click="remove(pearl)"><span class="i-carbon-trash-can" /></button>
+          <button v-if="byFinger" type="button" class="pearl-tile-more" :aria-label="t('history.actionsOf', { name: pearl.title || t('pearl.name') })" aria-haspopup="dialog" :data-test="`pearl-more-${pearl.pearl_id}`" @click="acting = pearl"><span class="i-carbon-overflow-menu-horizontal" /></button>
+          <div v-else class="pearl-tile-acts">
+            <button v-for="act in ACTS" :key="act.id" type="button" :class="{ 'is-red': act.red }" :disabled="!!opening" :title="t(act.text)" :aria-label="`${t(act.text)}: ${pearl.title || t('pearl.name')}`" :data-test="`pearl-${act.id}-${pearl.pearl_id}`" @click="act.run(pearl)"><span :class="act.icon" /></button>
+          </div>
         </li>
       </ul>
 
@@ -69,6 +66,10 @@
       <div v-if="unread" class="pearls-note" role="status" data-test="pearls-unread">{{ t("pearl.list.unread", { n: unread }) }}</div>
       <button v-if="pearls.length < total" type="button" class="btn-secondary self-center" data-test="pearls-more" :disabled="busy" @click="more">{{ t("pearl.list.more", { n: total - pearls.length }) }}</button>
     </div>
+    <AppSheet v-if="acting" :title="acting.title || t('pearl.name')" test-id="pearl-actions-sheet" @close="acting = null">
+      <p class="m-0 px-4 pt-2.5 pb-3.5 kt-text-caption text-warm-600 dark:text-warm-400 [overflow-wrap:anywhere]">{{ [...factsOf(acting), projectOf(acting)?.name, sessionOf(acting)].filter(Boolean).join(" · ") }}</p>
+      <button v-for="act in ACTS" :key="act.id" type="button" :class="[SHEET_ROW, act.red ? '!text-coral-shadow dark:!text-coral-light' : '']" :data-test="`pearl-${act.id}-${acting.pearl_id}`" @click="actOn(act)"><span :class="[SHEET_ICON, act.icon, act.red ? '!text-coral' : '']" />{{ t(act.text) }}</button>
+    </AppSheet>
     <AppSheet v-if="choosing" :title="t('lab.history.project')" test-id="pearls-project-sheet" @close="choosing = false">
       <ProjectRows :model-value="project" :projects="projects.filter((p) => p.id !== NO_PROJECT)" :none="projects.some((p) => p.id === NO_PROJECT) ? {} : null" :aria-label="t('lab.history.project')" @update:model-value="pickProject" />
     </AppSheet>
@@ -83,14 +84,16 @@ import Segments from "@/design/choice/Segments.vue"
 import AppSheet from "@/design/sheet/AppSheet.vue"
 import { settleDeletions } from "@/features/attention/deleteWithUndo"
 import { pearlTab } from "@/features/canvas/alone/pearlTab"
-import { pearlIcon } from "@/features/canvas/cards/pearlText"
 import { deletePearl } from "@/features/canvas/deletion/deletePearl"
 import { usePearlsPlaceStore } from "@/features/canvas/everywhere/pearlsPlace"
 import { openPearl } from "@/features/canvas/everywhere/openPearl"
 import { shownText } from "@/features/canvas/everywhere/shownText"
-import { pearlsAPI, savedPicture } from "@/features/canvas/store/pearlsApi"
+import PearlLook from "@/features/canvas/look/PearlLook.vue"
+import { pearlsAPI } from "@/features/canvas/store/pearlsApi"
 import { historyRow, knownBy } from "@/features/history/list/historyRows"
 import ProjectRows from "@/features/history/list/touch/ProjectRows.vue"
+import { SHEET_ICON, SHEET_ROW } from "@/features/history/list/touch/look"
+import { useConversationsStore } from "@/features/shell/store/conversations"
 import { NO_PROJECT } from "@/features/shell/store/projects"
 import { useTabsStore } from "@/features/shell/tabs/store/tabs"
 import { useDensity } from "@/platform/device/useDensity"
@@ -99,9 +102,9 @@ import { relativeTime } from "@/platform/time/relativeTime"
 
 /**
  * The page of the pearls: what the creatures of every session made, running or not, changed
- * last first, with one card for the unchanged copies in forks. The search also finds words
- * of the text and shows where; a click opens the pearl by itself, a button its newest session,
- * and one can be deleted from all of them. Coming back goes on where the user left.
+ * last first, each as it looks, with one card for the unchanged copies in forks. The search also
+ * finds words of the text and shows where; a click opens the pearl by itself, a button its newest
+ * session, and one can be deleted from all of them. Coming back goes on where the user left.
  */
 const props = defineProps({ tab: { type: Object, default: null } })
 
@@ -110,7 +113,8 @@ const KINDS = ["page", "doc", "code", "image"]
 const AGAIN = "kt-v2-edge kt-v2-panel shrink-0 h-8 px-2.5 rounded-lg border kt-text-body text-warm-700 dark:text-warm-200 hover:border-iolite/50 flex items-center justify-center disabled:opacity-50"
 
 const { t, locale } = useI18n()
-const { isCompact } = useDensity()
+const { isCompact, byFinger } = useDensity()
+const conversations = useConversationsStore()
 const places = usePearlsPlaceStore()
 const tabs = useTabsStore()
 const wanted = tabs.takeSearch(props.tab?.id)
@@ -135,7 +139,8 @@ const gone = reactive(new Set())
 const busy = ref(false)
 const error = ref("")
 const opening = ref(null)
-const broken = reactive(new Set())
+// The one whose actions are open on a touch screen.
+const acting = ref(null)
 let shown = Math.max(PAGE, pearls.value.length)
 let request = 0
 let timer = null
@@ -148,8 +153,16 @@ const cards = computed(() => pearls.value.filter((pearl) => !gone.has(pearl.same
 const sessionOf = (pearl) => knownBy(historyRow(sessions.value[pearl.session]))
 const projectOf = (pearl) => sessions.value[pearl.session].project
 const nameOf = (id) => (id === NO_PROJECT ? t("lab.history.noProject") : projects.value.find((p) => p.id === id)?.name || id)
-/** What it is, after its project, the most telling first: a narrow tile leaves out the last. */
-const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), t("pearl.version", { n: pearl.latest })]
+/** The title, cut where a long name of a file may go on in the next line. */
+const nameParts = (pearl) => (pearl.title || t("pearl.name")).split(/(?<=[_./-])/)
+const makerOf = (pearl) => (pearl.made_by === "user" ? t("pearl.byYou") : pearl.creature)
+const madeBy = (pearl) => (pearl.made_by === "user" ? t("pearl.list.byYou") : t("pearl.list.by", { name: pearl.creature }))
+/** The most telling first: a narrow card leaves out the last. */
+const factsOf = (pearl) => [t(`pearl.kind.${pearl.kind}`), whenOf(pearl), pearl.latest > 1 && t("pearl.version", { n: pearl.latest }), makerOf(pearl)].filter(Boolean)
+function runningOf({ session, creature }) {
+  const live = conversations.liveBySavedName.get(session)
+  return live ? { session: live.runtime_id, creature } : null
+}
 const whenOf = (pearl) => relativeTime((pearl.made_at || NaN) * 1000, locale.value)
 
 /** The first `shown` pearls, or those after `before`: one answer may hold fewer than asked. */
@@ -266,6 +279,16 @@ function remove(pearl) {
   })
 }
 
+const ACTS = [
+  { id: "session", icon: "i-carbon-chat", text: "pearl.openSession", run: openSession },
+  { id: "delete", icon: "i-carbon-trash-can", text: "common.delete", red: true, run: remove },
+]
+function actOn(act) {
+  const pearl = acting.value
+  acting.value = null
+  act.run(pearl)
+}
+
 function pickProject(id) {
   project.value = id
   choosing.value = false
@@ -305,36 +328,44 @@ onBeforeUnmount(() => {
 .pearl-place {
   position: relative;
 }
-.pearl-tile-delete {
+.pearl-tile-acts {
   position: absolute;
-  right: 0.25rem;
-  bottom: 0.375rem;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface);
+}
+.pearl-tile-acts > button,
+.pearl-tile-more {
   display: grid;
   place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2rem;
+  height: 1.875rem;
+  padding: 0;
   border: 0;
-  border-radius: 0.5rem;
   background: none;
   color: var(--color-text-muted);
-  font-size: var(--kt-fs-body);
+  font-size: var(--kt-fs-emphasis);
   cursor: pointer;
 }
-.pearl-tile-delete:hover {
+.pearl-tile-acts > button:hover {
+  color: var(--kg-ink-iolite);
+}
+.pearl-tile-acts > .is-red:hover {
   color: var(--kg-ink-coral);
 }
-@media (hover: hover) and (pointer: fine) {
-  .pearl-place:not(:hover, :focus-within) .pearl-tile-delete {
-    opacity: 0;
-  }
+.pearl-place:not(:hover, :focus-within) > .pearl-tile-acts {
+  opacity: 0;
 }
-@media (pointer: coarse) {
-  .pearl-tile-delete {
-    right: 0;
-    bottom: 0;
-    width: 2.5rem;
-    height: 2.5rem;
-  }
+.pearl-tile-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 2.75rem;
+  height: 2.75rem;
 }
 .pearls-note {
   display: flex;
@@ -351,8 +382,8 @@ onBeforeUnmount(() => {
 }
 .pearl-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(13.5rem, calc(50% - 0.4375rem)), 1fr));
-  gap: 0.875rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, calc(50% - 0.5rem)), 1fr));
+  gap: 1rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -365,84 +396,23 @@ onBeforeUnmount(() => {
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: 0.75rem;
-  background: var(--color-card);
+  background: var(--color-surface);
   color: var(--color-text);
   text-align: left;
   cursor: pointer;
 }
-.pearl-tile:hover {
+.pearl-tile:hover,
+.pearl-tile[aria-busy="true"] {
   border-color: var(--kg-edge-iolite);
 }
 .pearl-tile:has(.pearl-tile-open:focus-visible) {
   outline: 2px solid var(--kg-edge-iolite);
 }
-.pearl-tile[aria-busy="true"] {
-  border-color: var(--kg-edge-iolite);
-}
-.pearl-tile-look {
-  display: grid;
-  flex: none;
-  place-items: center;
-  /* Four lines of an excerpt and the space around them. */
-  height: calc(4lh + 1.625rem);
-  overflow: hidden;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--kg-wash-iolite);
-  font-size: var(--kt-fs-caption);
-  line-height: 1.5;
-}
-.pearl-tile-look img {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: cover;
-}
-.pearl-tile-text {
-  display: -webkit-box;
-  align-self: start;
-  width: calc(100% - 1.75rem);
-  margin: 0.75rem 0.875rem 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-  overflow-wrap: anywhere;
-  color: var(--color-text-muted);
-}
-.pearl-tile-text mark {
-  background: none;
-  color: var(--kg-ink-iolite);
-  font-weight: 600;
-}
-.pearl-tile-code {
-  display: block;
-  /* No letter is cut either. */
-  justify-self: start;
-  max-width: round(down, 100% - 1.75rem, 1ch);
-  max-height: 4lh;
-  font-family: var(--font-mono, monospace);
-  tab-size: 4;
-  white-space: pre;
-}
-/* The words that were found are in view on the narrowest card too. */
-.pearl-tile-code.is-found {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.pearl-tile-icon {
-  color: var(--kg-ink-iolite);
-  font-size: 1.75rem;
-}
 .pearl-tile-words {
-  container-type: inline-size;
   min-width: 0;
   padding: 0.5625rem 0.75rem 0.6875rem;
+  border-top: 1px solid var(--color-border);
   line-height: 1.5;
-}
-.pearl-tile-words > * {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pearl-tile-words button {
   min-width: 0;
@@ -455,70 +425,75 @@ onBeforeUnmount(() => {
   text-align: left;
   cursor: inherit;
 }
-.pearl-tile-words .pearl-tile-session {
-  color: var(--kg-ink-iolite);
-  cursor: pointer;
-}
-.pearl-tile-words .pearl-tile-session:hover {
-  text-decoration: underline;
-}
 .pearl-tile-words .pearl-tile-open {
   display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
   outline: none;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-  white-space: normal;
   font-size: var(--kt-fs-body);
   font-weight: 600;
 }
-/* The line beside the button that deletes. */
-.pearl-tile-words small:last-child {
-  padding-right: 1.25rem;
-  white-space: normal;
-  text-wrap: balance;
+.pearl-tile-text {
+  display: -webkit-box;
+  margin: 0.125rem 0 0.25rem;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+  font-size: var(--kt-fs-caption);
+}
+.pearl-tile-code {
+  font-family: var(--font-mono, monospace);
+}
+.pearl-tile-text mark {
+  background: none;
+  color: var(--kg-ink-iolite);
+  font-weight: 600;
 }
 .pearl-tile-words small {
+  display: flex;
+  overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--kt-fs-caption);
 }
 /* One line: what does not fit goes to a second one, which is not seen. */
 .pearl-tile-words .pearl-tile-facts {
-  display: flex;
   flex-wrap: wrap;
   height: 1lh;
 }
-.pearl-tile-facts > * {
+.pearl-tile-words small > * {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.pearl-tile-words small > :not(:first-child)::before {
+  content: "\a0· ";
+  white-space: pre;
+}
 .pearl-tile-words .pearl-tile-project {
+  flex: 0 1 auto;
+  max-width: 50%;
   cursor: pointer;
+}
+.pearl-tile-in {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .pearl-tile-project:hover {
   color: var(--kg-ink-iolite);
 }
-/* A finger that means the card must not meet it; the filter above has it too. */
 @media (pointer: coarse) {
+  /* The line beside the button with more. */
+  .pearl-tile-from {
+    padding-right: 2rem;
+  }
+  /* A finger that means the card must not meet it; the filter above has it too. */
   .pearl-tile-project {
     pointer-events: none;
-  }
-}
-.pearl-tile-facts > :not(:first-child)::before {
-  content: "\a0· ";
-  white-space: pre;
-}
-.pearl-tile-maker {
-  display: none;
-}
-@container (max-width: 11rem) {
-  .pearl-tile-by {
-    display: none;
-  }
-  .pearl-tile-maker {
-    display: inline;
   }
 }
 </style>

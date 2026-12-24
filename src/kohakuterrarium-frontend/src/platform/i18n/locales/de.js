@@ -960,6 +960,15 @@ export default {
   "app.notLoaded":
     "Von {host} wird nichts geladen: Eine Seite hat kein Netz und nur bekannte Hosts.",
   "app.errorTold": "Die Kreatur erfährt davon.",
+  "app.notAllowed": "{hosts} wurde nicht geladen: kein erlaubter Host.",
+  "app.allowHere": "Hier erlauben",
+  "app.allowAlways": "Immer erlauben",
+  "app.allowHint": "Diese Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
+  "app.allowAlwaysHint": "Jede Seite darf Bilder, Stile, Schriften und Skripte von {hosts} laden",
+  "app.hosts": "Hosts, von denen jede Seite laden darf",
+  "app.hostsHint":
+    "Du hast sie über einer Seite erlaubt. Seiten dürfen Bilder, Stile, Schriften und Skripte von ihnen laden.",
+  "app.hostRemove": "Entfernen",
   "app.dismiss": "Ausblenden",
   "app.openLinkTitle": "Link aus der App öffnen?",
   "app.open": "Öffnen",

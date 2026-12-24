@@ -73,7 +73,10 @@ def page_faults(
             f"{_named(page.files)}. Put what is in them into the page"
         )
     if away:
-        faults.append(f"not among the allowed hosts, so nothing loads: {_named(away)}")
+        faults.append(
+            f"not among the allowed hosts, so nothing loads until the user allows it "
+            f"above the page: {_named(away)}"
+        )
     if _NETWORK.search(script):
         faults.append(
             "a page has no network, so its requests fail: get the data with your "

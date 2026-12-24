@@ -79,7 +79,10 @@ A page cannot reach the internet on its own or the rest of KT. Of your files it 
 creature's working folder that it names itself, read while the session runs; a download takes them along.
 When a page asks for something that will not load, the creature is told so as it makes the page. Links ask
 you before they open. What a page stores, such as a high score or a list, is kept with it. A page loads
-scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). What you do in
+scripts, styles and fonts from a [list of known hosts](chat-widgets.md#sandbox-and-network). When it wants something
+from another host, such as the tiles of a map, a line above it names the host: **Allow here** lets this pearl load
+from it, **Always allow** every page; the hosts of all pages can be removed under Settings → Check. A page can offer
+files to download. What you do in
 it can reach the creature as a message, only after you click in the page. The chat then has a line with the
 name of the page and of the message; click it to see what was sent.
 
@@ -133,11 +136,13 @@ Pearls are kept in the [session](sessions.md), each creature's with that creatur
 session can read them; only the creature that made one, and you, change it. A fork has its own copies, and
 deleting the session deletes its pearls. To keep one apart from the session, use **Download**.
 
-The page **Pearls** lists the pearls of every session, running or not and on every machine, and finds
+The page **Pearls** shows the pearls of every session, running or not and on every machine, each as a small
+picture of what it looks like now: pages with their data and what is kept in them, documents, code and pictures. Pictures
+from the working folder are there while the session runs. The page finds
 them by name, project, creature, what the session is about, or the words of a page, document or code
-(the first 200,000 characters of each); then the card shows the line with your words. A click on the
+(the first 200,000 characters of each); then the card shows the line with your words. What has the words in its title comes first. A click on the
 name of a project keeps to that project. The same unchanged pearl in several sessions, as after a fork,
-is one card. A click opens the pearl by itself; **Open in its session** opens the newest of these
+is one card. A click opens the pearl by itself; **Open in its session** (on a phone behind **⋯**) opens the newest of these
 sessions with the pearl on the canvas. Back on the page you are where you left it. The search of KT
 (Ctrl+K) finds pearls by title, and the list on the canvas has a search of its own from eleven pearls on.
 

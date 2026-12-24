@@ -545,6 +545,8 @@ def test_a_person_works_in_the_page(tmp_path, browser):
         page.locator("[data-test=rail-nav-pearls]").click()
         search.fill("minutes first")
         plan.locator("mark", has_text="Minutes").wait_for(timeout=SHOWN)
+        looks = plan.locator(".pearl-look .md-document")
+        looks.get_by_text("Minutes first.").wait_for(timeout=SHOWN)
         search.fill("plan of")
         plan.click(timeout=SHOWN)
         drawn.get_by_text("Minutes first.").wait_for(timeout=SHOWN)

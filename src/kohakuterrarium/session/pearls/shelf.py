@@ -135,6 +135,7 @@ def _row(folder: Path, creature: str, pearl: dict[str, Any]) -> dict[str, Any]:
         "title": pearl["title"],
         "creature": creature,
         "latest": newest["number"],
+        "version_id": newest["version_id"],
         "made_at": newest["made_at"],
         "made_by": pearl["versions"][0].get("made_by"),
         "media_type": newest.get("media_type"),
