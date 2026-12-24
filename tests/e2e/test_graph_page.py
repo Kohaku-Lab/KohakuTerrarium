@@ -369,6 +369,12 @@ def test_a_person_connects_creatures_on_the_graph(tmp_path, browser):
             head = page.locator(place).locator(".kt-graph-head")
             head.wait_for(timeout=SHOWN)
             page.wait_for_timeout(500)
+            if view == "Flow":
+                # Its lines run from port to port as well, whichever way work goes.
+                runs = page.evaluate(LINES)
+                assert runs and max(end["away"] for ends in runs for end in ends) <= 2
+                joined = {tuple(end["port"] for end in ends) for ends in runs}
+                assert joined == {("say", "hear"), ("give", "take")}, runs
             closed = head.bounding_box()
             head.dblclick(position={"x": 40, "y": 12})
             page.locator(place).get_by_text("One page is enough.").wait_for(

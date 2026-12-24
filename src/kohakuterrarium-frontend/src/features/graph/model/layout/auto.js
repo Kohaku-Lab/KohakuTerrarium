@@ -69,7 +69,7 @@ function routeList(projection, routes) {
  * memberIds}), the best plain candidates are also re-docked: the group
  * moved on that very layout, and laid out without it, each docked on every
  * side and in the best free slots; all variants compete on the same cost.
- * `side` edges are routed by the view after placement and take no part here.
+ * `side` edges are led after the placement and take no part here.
  * Resolves to
  * {boxes, routes, labels, chosen, metrics, tried: [{name, metrics}]}.
  */

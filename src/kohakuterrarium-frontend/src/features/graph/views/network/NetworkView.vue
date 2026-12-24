@@ -23,18 +23,17 @@ import { usePortPull } from "@/features/graph/canvas/ports/usePortPull"
 import FlowHost from "@/features/graph/views/shared/FlowHost.vue"
 import { backdropElements, edgeElement } from "@/features/graph/views/shared/elements"
 import { groupTitle, shownStatus } from "@/features/graph/graphTheme"
+import { useLines } from "@/features/graph/live/useLines"
 import { useViewLayout } from "@/features/graph/live/useViewLayout"
 import { useGraphLiveStore } from "@/features/graph/store/live"
 import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { controlDock } from "@/features/graph/model/layout/place/dock"
 import { sizeOf } from "@/features/graph/model/layout/place/elk"
 import { hoverNeighbourhood } from "@/features/graph/model/layout/route/edges"
-import { curvedPath, straightPath } from "@/features/graph/model/layout/route/lines"
-import { directionOf, portRoute, portRoutes, throughPorts, withHeadroom } from "@/features/graph/model/layout/route/ports"
-import { orthogonalRoute, roundedPath } from "@/features/graph/model/layout/route/route"
+import { directionOf, throughPorts, withHeadroom } from "@/features/graph/model/layout/route/ports"
 import { joinOf, joinedSessions } from "@/features/graph/model/join"
 import { lineWords } from "@/features/graph/model/line"
-import { PORTS, portPoint, withPorts } from "@/features/graph/model/ports"
+import { PORTS, portPoint } from "@/features/graph/model/ports"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -84,15 +83,15 @@ const {
   input: projection,
   structure,
   placement,
-  run: async (p, ctx) => throughPorts(p, await layoutGraph({ ...p, dock: controlDock(p), ports: true }, "network", ctx), ctx),
+  run: async (p, ctx) => {
+    const placed = { ...p, dock: controlDock(p), ports: true }
+    return throughPorts(placed, await layoutGraph(placed, "network", ctx), ctx)
+  },
   sizeOf,
   fitScope,
 })
 
-// Inputs and outputs lie on the edges the layout runs along; the lines join them.
-const direction = computed(() => directionOf(chosen.value))
-const groups = computed(() => withHeadroom(projection.value.groups, direction.value))
-const lines = computed(() => withPorts(projection.value, closedBoxes.value, direction.value))
+const groups = computed(() => withHeadroom(projection.value.groups, directionOf(chosen.value)))
 
 const nodeById = computed(() => new Map(projection.value.nodes.map((n) => [n.id, n])))
 const kindOf = (id) => {
@@ -106,6 +105,17 @@ const { boxes, heldId, card, subject, cardAt, closeCard, ask, showCard, goTo, on
   kindOf,
   lines: () => projection.value.edges,
   drawn: () => ({ nodes: nodes.value, edges: edges.value }),
+})
+
+// Inputs and outputs lie on the edges the layout runs along; the lines join them.
+const { direction, lines, drawnBy, pathBetween } = useLines({
+  view: props.view,
+  drawing: computed(() => ({ ...projection.value, groups: groups.value })),
+  closed: closedBoxes,
+  boxes,
+  heldId,
+  routes,
+  chosen,
 })
 
 const hoverLit = computed(() => (hoverId.value && !pull.state.from ? hoverNeighbourhood(hoverId.value, projection.value) : null))
@@ -165,34 +175,20 @@ const nodes = computed(() => {
   return out
 })
 
-// A route laid out with the nodes holds while its two ends lie where they were and nothing lies on it.
-// While a node is dragged only the lines it touches are led anew.
-const ways = computed((before) => {
-  if (props.view.edgeStyle !== "orthogonal") return new Map()
-  const quick = !!heldId.value && !!before?.size
-  return portRoutes(lines.value, boxes.value, quick ? before : routes.value, direction.value, { quick, groups: groups.value })
-})
-
 const edges = computed(() =>
   lines.value
     // Vue Flow drops edges whose endpoints are not nodes yet, so only placed endpoints are passed.
     .filter((e) => boxes.value.has(e.source) && boxes.value.has(e.target))
-    .map((e) => {
-      const [source, target] = e.ends ? e.ends.map((end) => end.id) : [e.source, e.target]
-      return edgeElement(e, {
-        source,
-        target,
-        ports: e.ends?.map((end) => portPoint(boxes.value.get(end.id), end, direction.value)),
-        points: e.ends || props.view.edgeStyle !== "orthogonal" ? ways.value.get(e.id) : orthogonalRoute(boxes.value.get(source), boxes.value.get(target)),
-        line: props.view.edgeStyle,
-        direction: direction.value,
+    .map((e) =>
+      edgeElement(e, {
+        ...drawnBy(e),
         selected: props.view.selection?.id === e.id,
         dimmed: isDim(e.id),
         lit: hoverEdgeId.value === e.id || (!!hoverLit.value && hoverLit.value.has(e.id)),
         told: hoverEdgeId.value === e.id,
         pulseAt: e.kind === "channel" ? live.pulses[e.target] || 0 : 0,
-      })
-    }),
+      }),
+    ),
 )
 
 // ── pulling a line ──────────────────────────────────────────────────
@@ -232,9 +228,7 @@ const pulled = computed(() => {
   if (!from || !free) return ""
   const outward = PORTS[from.node.kind][from.port].out
   const [a, b] = outward ? [middleOf(from), free] : [free, middleOf(from)]
-  if (props.view.edgeStyle === "straight") return straightPath(a, b).path
-  if (props.view.edgeStyle === "curved") return curvedPath(a, b, direction.value).path
-  return roundedPath(portRoute(a, b, direction.value, to ? [...boxes.value.values()] : []))
+  return pathBetween(a, b, to ? [...boxes.value.values()] : [])
 })
 
 const sessionName = (id) => props.view.model.sessions.find((s) => s.id === id)?.name || id

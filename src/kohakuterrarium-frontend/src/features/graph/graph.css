@@ -778,12 +778,28 @@ html.dark .kt-bus-colcard {
   box-shadow: 0 0 0 2px var(--kg-edge-iolite);
 }
 .kt-bus-colcard > .kt-graph-head {
+  position: relative;
   flex: 0 0 50px;
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
   justify-content: center;
   padding: 0 0.5rem;
+}
+/* The name has the width of the card; the button lies over its end while the pointer is there. */
+.kt-bus-colcard .kt-graph-more {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.25rem;
+}
+.kt-bus-colcard .kt-graph-more:not(:hover) {
+  background: white;
+}
+html.dark .kt-bus-colcard .kt-graph-more:not(:hover) {
+  background: var(--kt-color-warm-900);
+}
+.kt-bus-colcard:not(:hover) .kt-graph-more {
+  pointer-events: none;
 }
 /* The room below the row of an opened channel. */
 .kt-bus-room {

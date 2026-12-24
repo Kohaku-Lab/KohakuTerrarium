@@ -21,8 +21,8 @@
  *   entry arrows; a handoff back to an earlier or equal rank is a return.
  * - Host / session groups are not containers here: each stage names its host
  *   (`multiHost`). Collapsed groups stay single aggregate stages.
- * - Direct links (see model.js) are `side` edges: drawn into a card's side
- *   across the flow, never ranking or placing anything.
+ * - Direct links (see model.js) are `side` edges: they never rank or place
+ *   anything.
  * Pure.
  */
 
@@ -55,6 +55,8 @@ export function stageSize(stage) {
 export function hubNodeId(groupId) {
   return `hub:${groupId}`
 }
+
+const groupOfHub = (id) => (id.startsWith("hub:") ? id.slice(4) : null)
 
 /** Label for a handoff or entry / collect arrow: the channels it carries. */
 export function flowLabel(edge) {
@@ -348,6 +350,10 @@ export function buildFlowInput(projection, { privilegedLinks = DEFAULT_PRIVILEGE
         }
       : null,
     multiHost: projection.stats.hosts > 1,
+    // Lines into the control group need room between its head and its members.
+    ports: edges.some(
+      (e) => !e.layoutOnly && (pids.has(e.target) || hubs.has(groupOfHub(e.target))),
+    ),
   }
 }
 

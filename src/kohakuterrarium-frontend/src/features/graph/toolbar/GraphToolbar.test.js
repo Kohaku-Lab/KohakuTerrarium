@@ -35,7 +35,7 @@ describe("GraphToolbar's Display menu", () => {
 
   it("offers only what the shown view draws", async () => {
     const wrapper = await open("flow")
-    expect(option(wrapper, "edges:curved").exists()).toBe(false)
+    expect(option(wrapper, "channels:inline").exists()).toBe(false)
     await option(wrapper, "privileged:chips").trigger("click")
     expect(view.privilegedLinks).toBe("chips")
     view.view = "bus"

@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import { DIRECTIONS, portPoint, portSide, withPorts } from "@/features/graph/model/ports"
+import { buildGraphModel } from "@/features/graph/model/data/model"
+import { DEFAULT_LAYERS, projectGraph } from "@/features/graph/model/data/projection"
+import { layoutGraph } from "@/features/graph/model/layout/auto"
 import { groupBackdrops } from "@/features/graph/model/layout/place/elk"
-import { portRoutes, withHeadroom } from "./ports"
+import { buildFlowInput } from "@/features/graph/model/views/flow"
+import { directionOf, labelsOn, portRoutes, throughPorts, withHeadroom } from "./ports"
 
 const creature = (x, y, height = 76) => ({ x, y, width: 208, height })
 const channel = (x, y) => ({ x, y, width: 152, height: 34 })
@@ -117,10 +121,131 @@ it("lines into a member of a group pass below the head of the group", () => {
   const own = { id: "g", creatureIds: ["lead"], channelIds: [] }
   const groups = withHeadroom([own], "down")
   const lines = withPorts({ nodes: team, edges }, boxes, "down")
-  const routes = portRoutes(lines, boxes, new Map(), "down", { groups })
+  // The straight way over the head, as a layout without ports may have it.
+  const [from, to] = lines[1].ends.map((end) => portPoint(boxes.get(end.id), end, "down"))
+  const around = [
+    [from.x, 400],
+    [-50, 400],
+    [-50, -90],
+    [to.x, -90],
+  ]
+  const over = [from, ...around.map(([x, y]) => ({ x, y })), to]
+  const routes = portRoutes(lines, boxes, new Map([["a-lead", over]]), "down", { groups })
   const [frame] = groupBackdrops(groups, boxes)
   const head = { ...frame, height: 36 }
   for (const [id, points] of routes)
     for (const [i, p] of points.slice(1).entries())
       expect(through([points[i], p], head), `${id} over the head`).toBe(false)
+})
+
+it("no line runs along the frame of a group", () => {
+  const boxes = new Map([
+    ["lead", creature(0, 0)],
+    ["a", creature(-40, 300)],
+    ["b", creature(-40, 600)],
+  ])
+  const team = ["lead", "a", "b"].map((id) => ({ id, kind: "creature" }))
+  const edges = ["a", "b"].map((id) => ({ id, kind: "wire", source: "lead", target: id }))
+  const groups = [{ id: "g", creatureIds: ["lead"], channelIds: [] }]
+  const routes = portRoutes(
+    withPorts({ nodes: team, edges }, boxes, "right"),
+    boxes,
+    new Map(),
+    "right",
+    { groups },
+  )
+  const [frame] = groupBackdrops(groups, boxes)
+  const side = frame.x + frame.width
+  for (const [id, points] of routes)
+    for (const [i, p] of points.slice(1).entries())
+      if (p.x === points[i].x) expect(Math.abs(p.x - side), id).toBeGreaterThan(5)
+})
+
+describe("the Flow view", () => {
+  const member = (name, listen, send, more = {}) => ({
+    creature_id: name,
+    name,
+    running: true,
+    listen_channels: listen,
+    send_channels: send,
+    ...more,
+  })
+  // Work goes from two coders to two reviewers and back, and a wire runs beside a channel.
+  const snapshot = {
+    graph_id: "g",
+    creatures: [
+      member("lead", ["report"], ["tasks"], { is_privileged: true }),
+      member("coder-a", ["tasks", "review"], ["patches"]),
+      member("coder-b", ["tasks", "review"], ["patches"]),
+      member("reviewer-a", ["patches"], ["review", "results"]),
+      member("reviewer-b", ["patches"], ["review", "results"]),
+      member("writer", ["results"], ["report"]),
+    ],
+    channels: ["tasks", "patches", "review", "results", "report"].map((name) => ({ name })),
+    output_edges: [
+      { edge_id: "w", from: "reviewer-a", to_creature_id: "writer" },
+      { edge_id: "p", from: "writer", to_creature_id: "lead", with_content: false },
+    ],
+  }
+  const projection = projectGraph(buildGraphModel({ graphs: [snapshot] }), {
+    sessionId: "g",
+    channelMode: "inline",
+    layers: DEFAULT_LAYERS,
+  })
+
+  it.each([
+    ["chips", 2.2],
+    ["chips", 0.4],
+    ["pair", 2.2],
+    ["bundle", 0.4],
+  ])("privileged links as %s at aspect %s: from port to port", async (privilegedLinks, aspect) => {
+    const input = buildFlowInput(projection, { privilegedLinks })
+    const { boxes, routes, chosen, metrics } = throughPorts(
+      input,
+      await layoutGraph(input, "flow", { aspect }),
+      { aspect },
+    )
+    const direction = directionOf(chosen)
+    expect(direction).toBe(aspect > 1 ? "right" : "down")
+    expect(metrics.nodeHits).toBe(0)
+    const lines = withPorts(input, boxes, direction).filter((e) => !e.layoutOnly)
+    for (const e of lines) {
+      const points = routes.get(e.id)
+      const ends = [
+        { id: e.source, port: e.kind === "wire" ? "give" : "say" },
+        { id: e.target, port: e.kind === "wire" ? "take" : "hear" },
+      ].map(({ id, port }, i) => {
+        const { kind } = input.nodes.find((n) => n.id === id)
+        const own = { kind, port: kind === "stage" ? port : ["out", "in"][i] }
+        return portPoint(boxes.get(id), own, direction)
+      })
+      expect([points[0], points.at(-1)], e.id).toEqual(ends)
+    }
+    // What goes to a privileged creature is named where it leaves.
+    const report = labelsOn({ ...input, edges: lines }, boxes, routes).labels.get("out:lead:writer")
+    if (report) {
+      const [start, end] = [routes.get("out:lead:writer")[0], routes.get("out:lead:writer").at(-1)]
+      const away = (p) => Math.abs(p.x - report.x) + Math.abs(p.y - report.y)
+      expect(away(start)).toBeLessThan(away(end))
+    }
+    expect(!!report, "the report has a text of its own").toBe(privilegedLinks !== "chips")
+    // Every handoff has its text on its own line or on the stretch it shares, and fewer texts than lines do.
+    const { labels, hits } = labelsOn({ ...input, edges: lines }, boxes, routes)
+    expect(hits).toBe(0)
+    const handoffs = lines.filter((e) => e.kind === "via")
+    const named = handoffs.filter((e) => labels.has(e.id))
+    expect(named.length).toBeLessThan(handoffs.length)
+    for (const e of handoffs) {
+      const [own] = routes.get(e.id)
+      const near = named.filter((o) => o.layoutLabel === e.layoutLabel)
+      const lies = near.some((o) => labels.has(o.id) && touches(routes.get(e.id), labels.get(o.id)))
+      expect(lies, `${e.id} from ${own.x},${own.y} is named`).toBe(true)
+    }
+  })
+
+  /** Whether the route passes the label or its rim. */
+  function touches(points, { x, y }) {
+    const box = { x: x - 40, y: y - 16, width: 80, height: 32 }
+    return points.slice(1).some((p, i) => through([points[i], p], box))
+  }
 })

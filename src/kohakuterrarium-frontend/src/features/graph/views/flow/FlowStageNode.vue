@@ -1,9 +1,6 @@
 <template>
-  <div class="kt-graph-creature group relative h-full w-full rounded-lg border bg-white dark:bg-warm-900 overflow-hidden transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
-    <div class="kt-graph-head relative h-full flex" :style="data.open ? { flexBasis: `${data.headHeight}px` } : null">
-      <Handle id="in" type="target" :position="Position.Left" class="kt-graph-port kt-graph-port--in" />
-      <Handle id="send" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--send" :style="{ top: '32%' }" :title="t('graph.legend.sendPort')" />
-      <Handle id="wire" type="source" :position="Position.Right" class="kt-graph-port kt-graph-port--wire" :style="{ top: '70%' }" :title="t('graph.legend.wirePort')" />
+  <div class="kt-graph-creature group relative h-full w-full rounded-lg border bg-white dark:bg-warm-900 transition-opacity" :class="[frameClass, c.status === 'away' ? 'kt-graph-creature--away' : '', data.dimmed ? 'opacity-25' : '', data.open ? 'is-open' : '']">
+    <div class="kt-graph-head relative h-full flex rounded-[7px] overflow-hidden" :style="data.open ? { flexBasis: `${data.headHeight}px` } : null">
       <span class="w-1.5 shrink-0" :class="status.dot" />
       <div class="flex-1 min-w-0 flex flex-col justify-center px-2.5">
         <div class="flex items-center gap-1.5 min-w-0">
@@ -33,6 +30,10 @@
       </div>
     </div>
     <OpenedNode v-if="data.open" :node-id="id" kind="creature" :item="c" />
+    <Handle id="in" type="target" v-bind="placeOf('hear')" class="kt-graph-port kt-graph-port--send" />
+    <Handle id="take" type="target" v-bind="placeOf('take')" class="kt-graph-port kt-graph-port--wire" />
+    <Handle id="send" type="source" v-bind="placeOf('say')" class="kt-graph-port kt-graph-port--send" :title="t('graph.legend.sendPort')" />
+    <Handle id="wire" type="source" v-bind="placeOf('give')" class="kt-graph-port kt-graph-port--wire" :title="t('graph.legend.wirePort')" />
   </div>
 </template>
 
@@ -46,6 +47,7 @@ import { shownStatus, statusStyle } from "@/features/graph/graphTheme"
 import { useStatusText } from "@/features/graph/useStatusText"
 import OpenedNode from "@/features/graph/canvas/opened/OpenedNode.vue"
 import FullBadge from "@/features/graph/team/FullBadge.vue"
+import { PORTS, portSide } from "@/features/graph/model/ports"
 import { useI18n } from "@/platform/i18n/i18n"
 
 const props = defineProps({
@@ -59,6 +61,14 @@ const openMenu = inject("ktGraphMenu", () => {})
 const c = computed(() => props.data.creature)
 const statusText = useStatusText()
 const status = computed(() => statusStyle(shownStatus(c.value)))
+const SIDES = { left: Position.Left, right: Position.Right, top: Position.Top, bottom: Position.Bottom }
+
+/** Side and place of a port (see model/ports.js) for its handle. */
+function placeOf(port) {
+  const direction = props.data.direction
+  const at = `${PORTS.stage[port].at[direction]}px`
+  return { "data-port": port, position: SIDES[portSide("stage", port, direction)], style: direction === "down" ? { left: at } : { top: at } }
+}
 const frameClass = computed(() => {
   if (props.selected) return "border-iolite ring-2 ring-iolite/40"
   if (props.data.lit) return "border-iolite/60"
