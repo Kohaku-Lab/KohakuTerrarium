@@ -11,7 +11,7 @@ from kohakuterrarium.session.store.lifecycle.table_policy import TablePolicy
 from kohakuterrarium.session.store.records.storage import ConversationTable
 from kohakuterrarium.session.vault.held import HeldWrites
 from kohakuterrarium.session.vault.lenient import LenientTable
-from kohakuterrarium.session.vault.pages import PAGE_SIZE
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE
 from kohakuterrarium.session.vault.read import open_read_table_or_absent
 from kohakuterrarium.session.vault.watched import WatchedTable
 
@@ -31,8 +31,9 @@ TABLE_NAMES: tuple[str, ...] = (
 )
 
 
-# What a table refers to is written before it; the rest follows in open order.
-_WRITTEN_FIRST = ("event_paths", "events")
+# What a table refers to is written before it: events name branch paths, and the
+# marks in ``state`` say which conversation is saved. The rest follows in open order.
+_WRITTEN_FIRST = ("event_paths", "events", "conversation", "messages")
 
 
 def _never() -> bool:
@@ -59,15 +60,19 @@ def open_store_tables(
                 Path(path), name, snapshot=False, **options
             )
         else:
-            table = KVault(path, table=name, page_size=PAGE_SIZE, **options)
+            table = KVault(path, table=name, page_size=SESSION_PAGE_SIZE, **options)
         setattr(store, name, table)
         if not read_only:
             # The first read; one that fails must leave the table to its store.
             table.enable_auto_pack()
     if not read_only:
         for name in sorted(TABLE_NAMES, key=lambda name: name not in _WRITTEN_FIRST):
-            table = getattr(store, name)
-            setattr(store, name, writes.table(table, buffers=name == "events"))
+            table = writes.table(
+                getattr(store, name),
+                buffers=name == "events",
+                leads=name in _WRITTEN_FIRST,
+            )
+            setattr(store, name, table)
     store.meta = LenientTable(store.meta)
     store.state = WatchedTable(store.state, store.tell_state)
     store.messages = LenientTable(store.messages)

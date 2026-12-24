@@ -20,7 +20,7 @@ from kohakuterrarium.session.vault.apart.process import (
     watched,
 )
 from kohakuterrarium.session.vault.apart.program import is_corruption
-from kohakuterrarium.session.vault.pages import PAGE_SIZE
+from kohakuterrarium.session.vault.pages import SESSION_PAGE_SIZE
 from kohakuterrarium.session.vault.read import is_snapshot_target
 from kohakuterrarium.utils.drive_migration_lock import drive_sidecar_path
 from kohakuterrarium.utils.logging import get_logger
@@ -115,7 +115,7 @@ def _seal(building: Path, packed: Path) -> None:
             try:
                 for table in UNUSED_TABLES:
                     db.execute(f"DROP TABLE IF EXISTS {table}")
-                db.execute(f"PRAGMA page_size = {PAGE_SIZE}")
+                db.execute(f"PRAGMA page_size = {SESSION_PAGE_SIZE}")
                 db.execute("VACUUM INTO ?", (str(packed),))
             except sqlite3.Error as exc:
                 discard(packed)

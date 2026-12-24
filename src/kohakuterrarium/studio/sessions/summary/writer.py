@@ -66,6 +66,12 @@ def count_turns(store: Any, add: int = 0) -> int:
     return turns
 
 
+def _soon(store: Any, write: Callable[..., Any], *args: Any) -> Any:
+    """``write`` committed with what the session writes next, 0.1 seconds later at most."""
+    with store.soon():
+        return write(*args)
+
+
 async def compose(
     configured: str,
     messages: list | None,
@@ -121,7 +127,7 @@ async def summarize(
     primary = primary_agent(meta)
     if not primary or (agent is not None and agent != primary):
         return None
-    turns = await store.run(count_turns, store, new_turns)
+    turns = await store.run(_soon, store, count_turns, store, new_turns)
     current = read_summary(meta)
     if settings.source == OFF and reason != MANUAL:
         return None
@@ -137,7 +143,9 @@ async def summarize(
     if configured == LLM and not current:
         quick = heuristic_text(messages)
         if quick:
-            current = await store.run(write_summary, store, quick, HEURISTIC, turns)
+            current = await store.run(
+                _soon, store, write_summary, store, quick, HEURISTIC, turns
+            )
     first = await store.run(
         first_said_in,
         store,
@@ -151,4 +159,4 @@ async def summarize(
         return None
     if reason != MANUAL and not should_replace(current, source, configured):
         return None
-    return await store.run(write_summary, store, text, source, turns)
+    return await store.run(_soon, store, write_summary, store, text, source, turns)

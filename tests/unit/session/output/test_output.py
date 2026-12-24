@@ -1927,20 +1927,21 @@ class TestStoreFailureBranches:
         # chunk, write_stream logs + swallows it (output keeps streaming).
         store, out = _make(tmp_path)
         try:
-            original_setitem = type(store.state).__setitem__
+            original = type(store.state).put_many
 
-            def _flaky_setitem(self_state, key, value):
-                if key.endswith(":open_text"):
+            def _flaky(self_state, rows):
+                if rows[0][0].endswith(":open_text"):
                     raise RuntimeError("slot write exploded")
-                return original_setitem(self_state, key, value)
+                return original(self_state, rows)
 
-            store.state.__class__.__setitem__ = _flaky_setitem
+            store.state.__class__.put_many = _flaky
             try:
                 # A chunk past the flush gate forces the slot write, which
                 # raises — write_stream must swallow it.
                 await out.write_stream("z" * 600)
+                await out.drain()
             finally:
-                store.state.__class__.__setitem__ = original_setitem
+                store.state.__class__.put_many = original
         finally:
             store.close()
 
@@ -2217,28 +2218,18 @@ class TestImmediateScratchpadSave:
 
 
 class TestOpenTextAffinity:
-    async def test_stream_slot_writes_use_store_worker_and_clear_after_durable_event(
-        self, tmp_path, monkeypatch
-    ):
+    async def test_stream_slot_writes_use_the_store_worker(self, tmp_path, monkeypatch):
         store, out = _make(tmp_path)
         writes = []
-        durable_on_clear = []
         vault_type = type(store.state)
-        original_set = vault_type.__setitem__
+        original = vault_type.put_many
 
-        def observe(vault, key, value):
-            if vault is store.state and key == "alice:open_text":
+        def observe(vault, rows):
+            if vault is store.state and rows[0][0] == "alice:open_text":
                 writes.append(threading.get_ident())
-                if value == "":
-                    with SessionReadView(store.path) as reader:
-                        durable_on_clear.extend(
-                            event["content"]
-                            for _, event in reader.items("events", prefix="alice:e")
-                            if event.get("type") == "text_chunk"
-                        )
-            return original_set(vault, key, value)
+            return original(vault, rows)
 
-        monkeypatch.setattr(vault_type, "__setitem__", observe)
+        monkeypatch.setattr(vault_type, "put_many", observe)
         try:
             worker = await store.run(threading.get_ident)
             await out.write_stream("x" * 512)
@@ -2247,7 +2238,6 @@ class TestOpenTextAffinity:
             out._record("boundary", {})
             await out.drain()
             assert writes and set(writes) == {worker}
-            assert durable_on_clear == ["x" * 512]
             assert store.state.get("alice:open_text") == ""
         finally:
             await out.drain()

@@ -327,6 +327,26 @@ class TestLogFileAtTheFirstLine:
         assert [p.name for p in path.parent.iterdir()] == [path.name]
         assert path.read_text(encoding="utf-8").endswith("the first line\n")
 
+    # Another thread writes the lines: one that comes late, or not at all, is missing
+    # when somebody looks for the reason why a process ended.
+    @pytest.mark.parametrize("end", ["", "raise SystemExit(3)", "raise ValueError()"])
+    def test_a_process_that_ends_leaves_all_it_logged(self, end, tmp_path):
+        code = (
+            "import atexit\n"
+            "from kohakuterrarium.utils.logging import get_logger\n"
+            "log = get_logger('kohakuterrarium.gl_end')\n"
+            "atexit.register(log.info, 'line 2000')\n"
+            "for number in range(2000):\n"
+            "    log.info(f'line {number}')\n" + end
+        )
+        env = os.environ | {"KT_CONFIG_DIR": str(tmp_path)}
+        subprocess.run([sys.executable, "-c", code], env=env, capture_output=True)
+        [path] = (tmp_path / "logs").iterdir()
+        lines = path.read_text(encoding="utf-8").splitlines()
+        assert [line.rpartition(" ")[2] for line in lines] == [
+            str(number) for number in range(2001)
+        ]
+
     def test_a_config_dir_with_dots_in_it_keeps_one_file(self, tmp_path, monkeypatch):
         monkeypatch.setenv("KT_CONFIG_DIR", str(tmp_path / "a" / ".." / "b"))
         log = get_logger("kohakuterrarium.gl_dots")
@@ -385,7 +405,7 @@ class TestLogFileTakenAway:
             shutil.rmtree(tmp_path / "config")
         assert ktlog.current_log_path() == path
         log.info("after")
-        text = path.read_text(encoding="utf-8")
+        text = ktlog.current_log_path().read_text(encoding="utf-8")
         assert "after" in text and "before" not in text
 
     def test_it_is_made_in_the_config_dir_of_now(self, tmp_path, monkeypatch):
@@ -397,6 +417,7 @@ class TestLogFileTakenAway:
         path = ktlog.current_log_path()
         assert path.parent == tmp_path / "second" / "logs"
         log.info("after")
+        assert ktlog.current_log_path() == path
         assert "after" in path.read_text(encoding="utf-8")
 
 

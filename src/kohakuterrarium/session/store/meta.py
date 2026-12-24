@@ -80,8 +80,8 @@ class StoreMetaMixin:
     def update_status(self, status: str) -> None:
         """Update session status (running, paused, completed, crashed)."""
 
-        self.meta["status"] = status
-        self.meta["last_active"] = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(timezone.utc).isoformat()
+        self.meta.update({"status": status, "last_active": now})
 
     def set_conversation_open(self, is_open: bool) -> None:
         """Persist whether the user still considers this conversation open."""
