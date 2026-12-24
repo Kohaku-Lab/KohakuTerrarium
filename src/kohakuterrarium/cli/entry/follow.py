@@ -8,11 +8,13 @@ from pathlib import Path
 from kohakuterrarium.terrarium.engine.cli.ktui_support import (
     take_next_creature,
     take_next_folder,
+    take_next_in_server,
     take_next_session,
 )
 from kohakuterrarium.utils.deferred import deferred
 
 resume_cli = deferred("kohakuterrarium.cli.resume:resume_cli")
+go_on_in_server = deferred("kohakuterrarium.cli.resume_there:go_on_in_server")
 run_agent_cli = deferred("kohakuterrarium.cli.run:run_agent_cli")
 
 
@@ -50,6 +52,8 @@ def run_and_follow(
                 llm=llm,
                 log_stderr=log_stderr,
             )
+        elif session := take_next_in_server():
+            code = go_on_in_server(session, llm)
         elif creature := take_next_creature():
             with _working_in(take_next_folder()):
                 code = run_agent_cli(

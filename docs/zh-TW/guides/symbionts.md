@@ -29,7 +29,7 @@ tags:
 
 KT 必須以伺服器執行（`kt serve` 或桌面 app）。
 
-在網頁打開該工作階段的圖，按**新增**，再選**邀請 agent**；在聊天裡則按 agent 清單的 **+**，選**外面的 agent**。在 ktui 輸入 `/invite`，或在關係圖頁按 `i`；ktui 要接在伺服器上（`kt attach`，或 `kt ui --daemon <creature>`）。或在終端機：
+在網頁打開該工作階段的圖，按**新增**，再選**邀請 agent**；在聊天裡則按 agent 清單的 **+**，選**外面的 agent**。在 ktui 輸入 `/invite`，或在關係圖頁按 `i`；agent 是透過 KT 伺服器進來的，所以工作階段直接在 ktui 裡執行時，ktui 會問要不要讓它在伺服器裡繼續，並啟動伺服器。或在終端機：
 
 ```
 kt link invite                  # 一般生物的權限

@@ -67,6 +67,7 @@ from kohakuterrarium.terrarium.creature.naming import (
     record_key,
     set_record_key,
 )
+from kohakuterrarium.terrarium.graph.manifest import LEFT_KEY
 from kohakuterrarium.utils.logging import get_logger
 
 if TYPE_CHECKING:
@@ -93,6 +94,7 @@ _RESUMABLE_META_KEYS: tuple[str, ...] = (
     "terrarium_creatures",
     "viewer_default_agent",
     OWNERS_KEY,
+    LEFT_KEY,
 )
 
 # Per source store, the id every copied event has in the new store.
@@ -210,6 +212,7 @@ def merge_session_stores(
             new_identity=False,
         )
         _join_owners(new_store, old_stores)
+        _join_left(new_store, old_stores)
         _join_starters(new_store, old_stores)
     except Exception:
         logger.warning("merge: meta write failed", exc_info=True)
@@ -224,6 +227,15 @@ def merge_session_stores(
 def _join_owners(store: SessionStore, sources: list[SessionStore]) -> None:
     """Give a merged session every owner of the sessions in it."""
     add_owners(store, [name for source in sources for name in owners_of(source.meta)])
+
+
+def _join_left(store: SessionStore, sources: list[SessionStore]) -> None:
+    """Give a merged session the names of who left any of the sessions in it."""
+    left = {}
+    for source in sources:
+        left |= source.meta.get(LEFT_KEY) or {}
+    if left:
+        store.meta[LEFT_KEY] = left
 
 
 def _join_starters(store: SessionStore, sources: list[SessionStore]) -> None:

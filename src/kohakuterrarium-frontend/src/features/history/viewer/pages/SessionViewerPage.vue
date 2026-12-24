@@ -70,6 +70,7 @@ import { useSessionDetailStore } from "@/features/history/store/sessionDetail"
 import { drivesAPI } from "@/features/drives/store/drivesApi"
 import { openPlace } from "@/features/shell/places/places"
 import { useDensity } from "@/platform/device/useDensity"
+import { nameList } from "@/platform/i18n/nameList"
 import { dateText } from "@/platform/time/dateText"
 import { machineName } from "@/features/cluster/machineName"
 import { useI18n } from "@/platform/i18n/i18n"
@@ -132,18 +133,27 @@ watch(
   () => Boolean(savedRow.value),
   (listed) => listed && gone.value && detail.load(sessionName.value),
 )
+/** How many creatures the head of the page names. */
+const SHOWN = 3
 /** What is not there of a team on several machines. */
 const missing = computed(() =>
   detail.parts
     .filter((part) => part.state)
     .map(({ name, node_id: node, agents, state }) => {
       const machine = machineName(node, t)
-      return { name, text: t(state === "gone" ? "machine.partGone" : "machine.partAway", { machine, names: agents.join(", ") }) }
+      return { name, text: t(state === "gone" ? "machine.partGone" : "machine.partAway", { machine, names: nameList(agents.map(detail.labelOf), SHOWN) }) }
     }),
 )
 
 /** The creatures of a team on several machines, "" for any other session. */
-const team = computed(() => (detail.parts.length > 1 ? detail.parts.flatMap((part) => part.agents).join(", ") : ""))
+const team = computed(() =>
+  detail.parts.length > 1
+    ? nameList(
+        detail.parts.flatMap((part) => part.agents.map(detail.labelOf)),
+        SHOWN,
+      )
+    : "",
+)
 
 /** What the session is, with the name of its creature or team when the heading is another one. */
 const kind = computed(() => {

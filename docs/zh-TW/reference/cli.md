@@ -303,7 +303,7 @@ kt shims {install | status | uninstall}
 
 ### `kt install`
 
-從 marketplace、git URL 或本地路徑安裝套件。
+從市集、git 網址、資料夾或 zip 檔安裝套件，連同它需要的其他套件。
 
 ```
 kt install <source> [-e|--editable] [--name <name>] [--no-deps]
@@ -318,20 +318,23 @@ kt install <source> [-e|--editable] [--name <name>] [--no-deps]
 `<source>` 可以是：
 
 - Marketplace 名稱：`@name`、`@name@version` 或 `@source/name`。
-- Git URL (clone 到 `~/.kohakuterrarium/packages/<name>`)。
-- 本地資料夾 (複製進去；若加 `-e` 則 link)。
+- Git 網址，後面可以加 `@版本` 指定 tag、分支或 commit（clone 到 `~/.kohakuterrarium/packages/<name>`）。
+- 資料夾（複製進去；加 `-e` 則是連結）。
+- Zip 檔的路徑或網址。
+
+套件沒裝成，或裝好了但缺了需要的 Python 函式庫時，以代碼 1 結束。
 
 ### `kt uninstall`
 
-移除已安裝的套件。
+移除已安裝的套件。你在裡面改過的檔案會留在 `~/.kohakuterrarium/package-changes/` 底下。不寫名稱時，會列出已安裝的套件，並說明怎麼移除 KohakuTerrarium 本身：[`kt self-uninstall`](#kt-self-uninstall)。
 
 ```
-kt uninstall <name>
+kt uninstall [<name>]
 ```
 
 ### `kt update`
 
-更新一個 git 來源的套件，或用 `--all` 更新全部。會跳過 editable 與非 git 的套件。
+更新一個從 git 或市集安裝的套件，或用 `--all` 更新全部。連結和複製進來的會跳過，但會補上缺少的 Python 函式庫。你自己的修改[會保留](../guides/packages.md#你改過的檔案)。
 
 ```
 kt update [target] [--all]
@@ -965,17 +968,16 @@ kt self-update [flags]
 
 ### `kt self-uninstall`
 
-移除安裝器放置的指令、它們在 PATH 裡的項目、伺服器與 worker 的登入啟動項目，以及執行環境。從那裡執行的背景伺服器會先停止。
+從這台電腦移除 KohakuTerrarium，不管它是怎麼安裝的。它會列出要移除和要留下的東西並問一次：背景伺服器、伺服器與 worker 的登入啟動項目、KT 做的指令與它們在 PATH 裡的項目、一行安裝的執行環境，以及 KT 下載的東西。由 pip、uv、pipx、[套件管理工具](../guides/package-managers.md)或桌面應用程式安裝的程式會留下，最後一行會寫出移除它的指令。
 
 ```
 kt self-uninstall [--purge] [-y|--yes]
 ```
 
-- `--purge`：連同設定、工作階段與套件一起移除（整個 `~/.kohakuterrarium`）。
+- `--purge`：連同工作階段、設定、金鑰與套件（整個 `~/.kohakuterrarium`）、生物的桌面，以及 KT 存在系統鑰匙圈裡的內容一起移除。
 - `-y`、`--yes`：不詢問。
 
-用 pip 或 pipx 安裝的 KohakuTerrarium 會留下，請用 `pip uninstall kohakuterrarium` 或
-`pipx uninstall kohakuterrarium` 移除。用[套件管理工具](../guides/package-managers.md)安裝的，它會列出移除套件的指令。
+什麼都沒有移除時，結束代碼是 `1`。[哪些移除、哪些留下](../guides/terminal-commands.md#移除-kt以後再回來)。
 
 ---
 

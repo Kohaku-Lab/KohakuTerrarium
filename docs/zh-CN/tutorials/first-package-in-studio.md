@@ -65,14 +65,14 @@ modules/tools/reserve.py
 
 ## 第 6 步：在另一台电脑上
 
-把文件夹 `plant-shop` 带过去，或推到一个 git 地址。然后在那个 KT 的网页上用**资源库** → **从来源安装**，填入文件夹或地址，或在终端运行：
+把 `plant-shop` 用文件夹或 zip 文件带过去，或推到一个 git 地址。然后在那个 KT 的网页上用**资源库** → **从来源安装**，填入文件夹、zip 文件或地址，或在终端运行：
 
 ```bash
 kt install ./plant-shop
 kt ui @plant-shop/creatures/clerk
 ```
 
-生物用到别的包（例如 `kt-biome`）吗？做成包时网页会告诉你，包的 `README.md` 里也有写：在那里也要安装它。工具会导入的 Python 库，写进 `kohaku.yaml`：
+生物用到别的包（例如 `kt-biome`）吗？KT 会写进 `kohaku.yaml`，安装时就一起装好。只存在你电脑上的包没办法一起带走：做成包时网页会告诉你，`README.md` 里也有写。工具会导入的 Python 库，写进 `kohaku.yaml`：
 
 ```yaml
 python_dependencies:
@@ -82,5 +82,6 @@ python_dependencies:
 ## 接下来
 
 - [第一个包](first-package.md)：自己动手写同样的东西，还有一个有设置的插件和一个测试。
+- [分享包](sharing-a-package.md)：版本、更新和市场。
 - [包](../guides/packages.md)：包还能放什么，以及怎么发布。
 - [生物](../guides/creatures.md)：生物的配置文件能写的一切。

@@ -11,8 +11,10 @@ the rest waits for the person.
 """
 
 import json
+import shutil
 import signal
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -80,6 +82,32 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
             True,
             {"", "woodland"},
         )
+
+        # The next version comes as a zip file of this computer, and a change made there
+        # stays.
+        prompt = desk.home / "kt" / "packages" / "shorebirds" / "creatures" / "bay"
+        with (prompt / "config.yaml").open("a", encoding="utf-8") as config:
+            config.write("description: Mine\n")
+        manifest = desk.home / "birds" / "kohaku.yaml"
+        newer = manifest.read_text("utf-8").replace("1.0.0", "2.0.0")
+        manifest.write_text(newer, encoding="utf-8")
+        packed = shutil.make_archive(str(host.home / "birds"), "zip", source)
+        answer = server.http.post(
+            "/api/catalog/marketplace/install-file",
+            params={"filename": "birds.zip", "on_node": "desk"},
+            content=Path(packed).read_bytes(),
+        )
+        answer.raise_for_status()
+        assert answer.json()["name"] == "shorebirds"
+        assert "creatures/bay/config.yaml" in answer.json()["notes"][0]["text"]
+        assert "description: Mine" in (prompt / "config.yaml").read_text("utf-8")
+        [bird] = [
+            one
+            for one in server.get("/api/studio/packages", on_node="desk")
+            if one["name"] == "shorebirds"
+        ]
+        assert (bird["version"], bird["updates"], bird["lacks"]) == ("2.0.0", False, [])
+
         offered = server.get("/api/configs/creatures", on_node="desk")
         own = {one["name"]: one for one in offered if not one.get("from_here")}
         assert set(own) == {"bay", "tern"}
@@ -139,7 +167,8 @@ def test_a_person_works_on_a_machine_that_joined(tmp_path):
         assert "from bay]" in heard()
 
         gone = {"name": "shorebirds", "on_node": "desk"}
-        server.post("/api/registry/uninstall", gone)
+        [kept] = server.post("/api/registry/uninstall", gone)["notes"]
+        assert str(desk.home / "kt" / "package-changes") in kept["text"]
         assert "shorebirds" not in packages("desk")
 
         # Without its machine the team is still the one session it was.

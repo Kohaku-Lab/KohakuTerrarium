@@ -22,7 +22,7 @@
           <span v-if="layerDefs.length" class="text-warm-500 tabular-nums">{{ shownLayers }}/{{ layerDefs.length }}</span>
           <span :class="displayOpen ? 'i-carbon-chevron-up' : 'i-carbon-chevron-down'" />
         </button>
-        <div v-if="displayOpen" role="menu" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col" @keydown.escape.stop="displayOpen = false">
+        <div v-if="displayOpen" ref="displayMenuEl" role="menu" :aria-label="t('graph.toolbar.display')" class="absolute left-0 top-full mt-1 z-30 min-w-60 rounded-lg border border-solid border-warm-200 dark:border-warm-700 bg-white dark:bg-warm-900 shadow-lg p-1 flex flex-col">
           <button v-for="layer in layerDefs" :key="layer.id" role="menuitemcheckbox" :aria-checked="!!view.layers[layer.id]" :data-layer="layer.id" class="kt-graph-menu-row" @click="view.toggleLayer(layer.id)">
             <span class="shrink-0" :class="view.layers[layer.id] ? CHECKED : 'i-carbon-checkbox text-warm-400'" />
             <svg width="24" height="10" class="shrink-0" aria-hidden="true">
@@ -74,6 +74,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 
+import { useLayer } from "@/design/layer/useLayer"
 import { EDGE_COLOR } from "@/features/graph/graphTheme"
 import { EDGE_STYLES, GROUP_MODES, VIEW_LAYERS, useGraphViewStore } from "@/features/graph/store/view"
 import { SAMPLE_PRESETS } from "@/features/graph/model/data/sample"
@@ -151,6 +152,8 @@ const choices = computed(() => {
 
 const displayOpen = ref(false)
 const displayEl = ref(null)
+const displayMenuEl = ref(null)
+useLayer(displayMenuEl, { close: () => (displayOpen.value = false), menu: true })
 
 function closeOutside(event) {
   if (displayOpen.value && !displayEl.value?.contains(event.target)) displayOpen.value = false

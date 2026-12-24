@@ -63,6 +63,9 @@
 
 !macro NSIS_HOOK_PREUNINSTALL
   !insertmacro KT_RUN "before"
+  ${If} $UpdateMode <> 1
+    !insertmacro KT_RUN "leave"
+  ${EndIf}
 !macroend
 
 ; Removes what the app wrote outside its install folder when the user switched it on.

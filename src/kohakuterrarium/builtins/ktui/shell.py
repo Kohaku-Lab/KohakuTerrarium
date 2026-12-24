@@ -144,6 +144,10 @@ class KtuiShell(ShellInput):
         self.splits = Splits(self)
         # the session /resume chose: the launcher resumes it after this one ends
         self.next_session: str | None = None
+        # this session, when it goes on in the KT server after this
+        self.next_in_server: str | None = None
+        # said once the screen is there
+        self.opening_note = ""
         # the session of the same server to attach to after this one, the creature to show
         # and what stands in the input box there
         self.next_attach: tuple[str, str, str] | None = None
@@ -396,6 +400,8 @@ class KtuiShell(ShellInput):
             if typed:
                 self.composer.update(value=typed)
             self.mounted.set()
+            if self.opening_note:
+                self.app.notify(self.opening_note, "error", ttl=10)
             if resume_events:
                 await self.focused.output.on_resume(resume_events)
             if saved is not None:

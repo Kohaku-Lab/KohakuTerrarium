@@ -66,11 +66,11 @@ def add_self_update_subparser(subparsers) -> None:
 def add_self_uninstall_subparser(subparsers) -> None:
     parser = subparsers.add_parser(
         "self-uninstall",
-        help="Remove the kt commands and the launcher runtime the installer put here",
+        help="Remove KohakuTerrarium from this computer; sessions and settings stay",
     )
     help_with(
         parser.add_argument("--purge", action="store_true"),
-        "Also remove config, sessions and packages (all of %(folder)s).",
+        "Also remove sessions, settings, keys and packages (all of %(folder)s).",
         folder=config_path(),
     )
     parser.add_argument("-y", "--yes", action="store_true", help="Do not ask.")

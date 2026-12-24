@@ -20,7 +20,7 @@
               <div v-if="m.description" class="kt-text-caption text-warm-500" :class="mode === 'side' ? '' : 'truncate'">{{ m.description }}</div>
             </div>
             <span v-if="m.priority != null" class="kt-text-micro text-warm-500 font-mono shrink-0">p{{ m.priority }}</span>
-            <el-switch v-if="m.enabled === true || m.enabled === false" :model-value="m.enabled" size="small" :loading="toggling === `${m.type}:${m.name}`" @change="toggle(m)" />
+            <el-switch :aria-label="m.name" v-if="m.enabled === true || m.enabled === false" :model-value="m.enabled" size="small" :loading="toggling === `${m.type}:${m.name}`" @change="toggle(m)" />
           </div>
         </section>
       </div>

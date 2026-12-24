@@ -148,6 +148,61 @@ async def test_rest_interrupts_and_only_the_user_wakes_it(life, ruby):
     assert ruby.state() == "waiting"
 
 
+async def _wait_for_a_sub_agent(life, ruby) -> None:
+    """Wake it into a turn whose sub-agent goes on after it."""
+    life.minds.others_hold = asyncio.Event()
+    life.minds.gem = [call("explore", "look around"), "It is all fine."]
+    ruby.wake_now()
+    agent = ruby.session.creature.agent
+    await wait_until(
+        lambda: agent.awaited_background and not agent._processing_lock.locked()
+    )
+
+
+@pytest.mark.parametrize("why", ["asked", "news", "daily time", "too long"])
+async def test_a_wake_waits_for_its_sub_agent_until_something_calls(life, ruby, why):
+    start = life.clock.now()
+    await _wait_for_a_sub_agent(life, ruby)
+    life.clock._now += 60
+    ruby._changed.set()
+    await asyncio.sleep(0.05)
+    assert life.wakes(start) == [], "it goes on"
+    match why:
+        case "asked":
+            ruby.wake_now()
+        case "news":
+            ruby.hear({"kind": "message", "wake": True, "title": "", "text": "x"} | WHO)
+        case "daily time":
+            life.clock._now += 12 * HOUR
+            ruby._changed.set()
+        case "too long":
+            ruby.gem.settings.longest_turn_hours = 0.01
+            ruby._changed.set()
+    await wait_until(lambda: life.wakes(start))
+    if why != "too long":
+        await wait_until(lambda: ruby.gem.state.open_wake is not None)
+    assert ruby.session.creature.agent.awaited_background, "nobody stopped it"
+    life.minds.others_hold.set()
+    await life.settled()
+    wakes = life.wakes(start)
+    assert [wake["outcome"] for wake in wakes] == ["done"] * (1 + (why != "too long"))
+
+
+async def test_a_rest_ends_a_wake_that_waits_for_its_sub_agent(life, ruby):
+    start = life.clock.now()
+    await _wait_for_a_sub_agent(life, ruby)
+    await asyncio.wait_for(ruby.rest(), 5)
+    assert len(life.wakes(start)) == 1 and ruby.state() == "resting"
+    life.minds.others_hold.set()
+    await life.settled()
+
+
+async def test_its_first_words_are_shown_also_when_it_found_nothing(life, ruby):
+    (first,) = life.wakes()
+    assert (first["said"], first["did"]) == ("Nothing to do.", [])
+    assert not first["nothing"]
+
+
 async def test_what_the_user_gives_it_wakes_it_once_but_not_out_of_a_rest(life, ruby):
     start = life.clock.now() + 1
     await life.pass_time(30)

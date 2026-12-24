@@ -76,16 +76,17 @@ _BASICS = """\
   language the user writes.
 - What the user has to decide, put to them as a card with buttons, not as a message: a
   question, a choice, or work that is ready for their yes. Not what you can decide.
-    kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
-    kt-link ask user "The login is repaired" --show fix.diff --show new.png \\
+    kt-link ask user "Merge the login fix?" --show fix.diff --show new.png \\
         --yes "I merge it" --undo "git revert"
-  --show takes a file or picture of yours, a link or a pearl, --text says more, --until
-  when it is too late, --undo the command that reverses it after a yes (leave it out when
-  there is none), --ran a command that proves it. It prints an id and ends at once:
-  go on with the rest. The answer comes through `kt-link wait`, with remarks on lines and
-  pictures. Remarks alone are no yes and no choice: change your files as they say, with
-  your own tools as always, and hand in the next version with `--id ID`. If they answered
-  in a message, end the card with `--id ID --close "what they said"`.
+    kt-link ask user "Which colour?" --option "blue: as in the logo" --option "red"
+  The card has Yes and No by itself: --yes says what you do after a yes, --undo how to
+  take that back later. --option is for other choices. --show takes a file or picture of
+  yours, a link or a pearl, --text says more, --until when it is too late, --ran a command
+  that proves it. It prints an id and ends at once: go on with the rest. The answer comes
+  through `kt-link wait`, with remarks on lines and pictures. Remarks alone are no yes
+  and no choice: change your files as they say, with your own tools as always, and hand
+  in the next version with `--id ID`. If they answered in a message, end the card with
+  `--id ID --close "what they said"`.
 - Each creature works in a folder of its own, not in yours: ask it about its files.
 - Write when it moves the work on. A thank-you or "understood" only wakes the other
   side, which may answer again.
@@ -402,8 +403,16 @@ class Place:
             if is_mine():
                 owner.unlink(missing_ok=True)
 
-    def _mark(self) -> Path:
-        return self.path.with_name(f"{self.label}.{os.getpid()}.wait")
+    def is_woken(self) -> bool:
+        """Whether a command runs that wakes the agent."""
+        try:
+            owner = self.path.with_suffix(".wakes").read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return False
+        return time.time() - _changed(self._mark(owner)) < _MARK_HOLDS
+
+    def _mark(self, process: str = "") -> Path:
+        return self.path.with_name(f"{self.label}.{process or os.getpid()}.wait")
 
     def ask(self, verb: str, **body: Any) -> dict[str, Any]:
         """Run one request in this seat; a key that KT calls void is forgotten."""
@@ -586,9 +595,10 @@ def join_cmd(args: argparse.Namespace) -> None:
         print(f"You are {seat['name']} in the session {seat['session']} ({kind}).")
     if place.label != seat["name"]:
         print(f"On this machine use --as {place.label}.")
-    print(as_typed("How it works here (`kt-link skill` prints it again):\n"))
+    print("How it works here:\n")
     print(_instructions(bool(seat.get("whole_kt"))), end="")
     print(_codex_rules(), end="")
+    print(as_typed("\nThat is all. Later `kt-link skill` prints it again."))
 
 
 def who_cmd(args: argparse.Namespace) -> None:
@@ -696,6 +706,15 @@ def _wakes(message: dict[str, Any], only: list[str]) -> bool:
 
 def wait_cmd(args: argparse.Namespace) -> None:
     place = my_place(args.as_name)
+    # It would take the news from the command that wakes the agent.
+    if _in_codex() and not args.wake and args.seconds is None and place.is_woken():
+        print(
+            as_typed(
+                "`kt-link wait --wake codex` runs already and prompts you when "
+                "there is something to read: end your turn."
+            )
+        )
+        return
     with place.listening():
         if args.wake:
             thread, codex = _codex_thread(), _codex_with_queue()
@@ -1114,8 +1133,8 @@ def _parser() -> argparse.ArgumentParser:
     ):
         card.add_argument(name, action="append", default=[], help=about)
     for name, about in (
-        ("--yes", "what a yes means"),
-        ("--undo", "the command that reverses it after a yes"),
+        ("--yes", "what you do after a yes"),
+        ("--undo", "how to take that back later"),
         ("--until", "when it is too late"),
         ("--id", "question this is the next version of"),
         ("--close", "what the user said to it elsewhere; ends --id"),
