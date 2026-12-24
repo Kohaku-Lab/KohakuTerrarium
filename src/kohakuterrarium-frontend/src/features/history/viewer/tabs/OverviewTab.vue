@@ -137,7 +137,7 @@ const statusText = computed(() => {
 
 const statusClass = computed(() => {
   const s = detail.standing || (summary.value.status || "").toLowerCase()
-  if (s === "running") return "text-aquamarine"
+  if (s === "running") return "text-aquamarine-shadow dark:text-aquamarine-light"
   if (s === "paused") return "text-warm-500"
   if (s === "shutdown") return "text-amber-shadow dark:text-amber-light"
   if (s === "crashed" || s === "error") return "text-coral"

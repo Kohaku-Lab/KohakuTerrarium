@@ -158,6 +158,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "Build embeddings",
 
     "sessionViewer.diff.pickOther": "Compare with",
+    "sessionViewer.diff.run": "Compare",
     "sessionViewer.diff.agent": "Creature",
     "sessionViewer.diff.empty": "Pick another session to see what changed.",
     "sessionViewer.diff.identical": "Identical conversation messages.",
@@ -328,6 +329,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "建立嵌入向量",
 
     "sessionViewer.diff.pickOther": "比較對象",
+    "sessionViewer.diff.run": "比較",
     "sessionViewer.diff.agent": "生物",
     "sessionViewer.diff.empty": "選另一個工作階段，看看有什麼不同。",
     "sessionViewer.diff.identical": "對話訊息完全相同。",
@@ -498,6 +500,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "构建嵌入向量",
 
     "sessionViewer.diff.pickOther": "对比对象",
+    "sessionViewer.diff.run": "对比",
     "sessionViewer.diff.agent": "生物",
     "sessionViewer.diff.empty": "选择另一个会话，看看有什么不同。",
     "sessionViewer.diff.identical": "对话消息完全相同。",
@@ -672,6 +675,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "埋め込みを構築",
 
     "sessionViewer.diff.pickOther": "比較対象",
+    "sessionViewer.diff.run": "比較",
     "sessionViewer.diff.agent": "クリーチャー",
     "sessionViewer.diff.empty": "別のセッションを選ぶと、違いが表示されます。",
     "sessionViewer.diff.identical": "会話のメッセージは同じです。",
@@ -846,6 +850,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "임베딩 빌드",
 
     "sessionViewer.diff.pickOther": "비교 대상",
+    "sessionViewer.diff.run": "비교",
     "sessionViewer.diff.agent": "크리처",
     "sessionViewer.diff.empty": "다른 세션을 선택하면 달라진 점을 볼 수 있습니다.",
     "sessionViewer.diff.identical": "대화 메시지가 같습니다.",
@@ -1024,6 +1029,7 @@ export default {
     "sessionViewer.find.buildEmbeddings": "Embeddings erstellen",
 
     "sessionViewer.diff.pickOther": "Vergleichen mit",
+    "sessionViewer.diff.run": "Vergleichen",
     "sessionViewer.diff.agent": "Kreatur",
     "sessionViewer.diff.empty": "Wähle eine andere Sitzung, um die Unterschiede zu sehen.",
     "sessionViewer.diff.identical": "Die Nachrichten sind gleich.",

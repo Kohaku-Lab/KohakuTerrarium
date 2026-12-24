@@ -1,7 +1,7 @@
 <template>
   <div ref="rootEl" class="card p-2 flex flex-col gap-1">
     <!-- Header row -->
-    <button class="w-full flex items-center gap-2 text-[12px] text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
+    <button class="w-full flex max-sm:flex-wrap items-center gap-2 max-sm:gap-y-0.5 text-[12px] text-left py-1 px-1 rounded hover:bg-warm-50 dark:hover:bg-warm-800/50" @click="onToggle">
       <span class="i-carbon-chevron-right transition-transform shrink-0" :class="expanded ? 'rotate-90 text-iolite' : 'text-warm-400'" />
       <span class="font-mono w-16 shrink-0 text-warm-700 dark:text-warm-300">#{{ turn.turn_index }}</span>
       <span v-if="agent" class="font-mono text-warm-400 w-20 shrink-0 truncate">{{ agent }}</span>
