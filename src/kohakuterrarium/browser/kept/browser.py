@@ -1,19 +1,33 @@
 """The kept browser of an account: started once, shared, and opened for the user."""
 
 import asyncio
+import time
 import weakref
 from collections.abc import Awaitable
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.browser.errors import BrowserUnavailableError
-from kohakuterrarium.browser.kept.folder import KeptFolder, folder_of, is_open
-from kohakuterrarium.browser.kept.run import Lease, Run
+from kohakuterrarium.browser.kept.folder import (
+    Holder,
+    KeptFolder,
+    folder_of,
+    is_open,
+)
+from kohakuterrarium.browser.kept.run import Around, Lease, Run
+from kohakuterrarium.browser.kept.shown import Bounds, KeptWindow
 from kohakuterrarium.browser.kept.window import Window, open_window
-from kohakuterrarium.browser.launch import NETWORK_ARGS, Candidate, LaunchPlan
+from kohakuterrarium.browser.launch import (
+    LAUNCH_TIMEOUT_S,
+    NETWORK_ARGS,
+    Candidate,
+    LaunchPlan,
+)
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.processes import kill_tree
 from kohakuterrarium.browser.profiles import claim_profile
-from kohakuterrarium.browser.program.here import CHROMIUM, PROGRAM
+from kohakuterrarium.browser.program.here import CHROMIUM, NAMES, PROGRAM
 from kohakuterrarium.browser.protocol import Driver, EventSink, PageDriver
 from kohakuterrarium.browser.proxy import FilteringProxy
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
@@ -22,10 +36,20 @@ SIGNING_IN = (
     "the user is signing in to websites in the browser right now; "
     "try again when they are done"
 )
+OTHER_PROGRAM = (
+    "The browser is {} now. The user's logins were made in {} and do not count in it, "
+    "until the user signs in again in Settings > Computer and browser."
+)
 STILL_OPEN = (
     "a browser window with the kept logins is still open on this computer; "
     "it has to be closed first"
 )
+
+# How long a browser of an ended run may take to end by itself, and once it is told to.
+LINGER_S = 3.0
+LINGER_POLL_S = 0.1
+WINDOW_TIMEOUT_S = 15.0
+DEFAULT_BOUNDS = (80, 80, 1280, 900)
 
 
 class KeptElsewhereError(BrowserUnavailableError):
@@ -77,10 +101,10 @@ class KeptBrowser:
                 raise BrowserUnavailableError(SIGNING_IN)
             if not self.running:
                 await self._end()
-                self._run = await self._start(plan)
+                self._run = await self._start(plan.viewport, plan.timeout_s)
             run = self._run
             lease = Lease(run, sink, plan.viewport, self._left)
-            if len(run.leases) == 1:
+            if len(run.leases) == 1 and not run.shown:
                 for page in run.routing.unowned():
                     run.routing.give(page, sink)
             return lease, run
@@ -89,60 +113,218 @@ class KeptBrowser:
         run, pages = lease.run, lease.pages()
         run.leases.discard(lease)
         run.routing.forget(lease.sink)
-        if run.leases:
+        if run.used():
             await run.close_pages(pages)
         else:
             await asyncio.shield(self._keep(self._end_unused(run, pages)))
 
     async def _end_unused(self, run: Run, pages: list[PageDriver]) -> None:
-        """Close the browser, or only ``pages`` when another session came meanwhile."""
+        """Close the browser, or only ``pages`` when somebody came meanwhile."""
         async with self._turn:
-            if run.leases:
+            if run.used():
                 await run.close_pages(pages)
             elif self._run is run:
                 await self._end()
 
-    async def _start(self, plan: LaunchPlan) -> Run:
+    # ── for a hand at the screen ─────────────────────────────────────
+
+    async def open_window(
+        self,
+        address: str = "",
+        bounds: Bounds | None = None,
+        around: Around = nullcontext,
+        downloads: Path | None = None,
+        fresh: bool = False,
+    ) -> KeptWindow:
+        """A window on this computer's desktop, with the kept logins or ``fresh``.
+
+        A browser that runs without windows starts again for it; the sessions in it are
+        told. ``around`` is entered whenever a window opens, until the browser ends.
+        """
+        opens = self._open_fresh if fresh else self._open_kept
+        opening = self._keep(opens(address, bounds, around, downloads))
+        try:
+            return await asyncio.shield(opening)
+        except asyncio.CancelledError:
+            opening.add_done_callback(self._close_late)
+            raise
+
+    def _close_late(self, opening: asyncio.Task) -> None:
+        if not opening.cancelled() and opening.exception() is None:
+            self._keep(opening.result().close())
+
+    async def _open_kept(
+        self,
+        address: str,
+        bounds: Bounds | None,
+        around: Around,
+        downloads: Path | None,
+    ) -> KeptWindow:
+        async with self._turn:
+            if self.signing_in:
+                raise BrowserUnavailableError(SIGNING_IN)
+            if not self.running or not self._run.shown:
+                await self._close_for_user()
+                async with around():
+                    run = self._run = await self._start(None, LAUNCH_TIMEOUT_S, bounds)
+                    run.around = around
+                    return await self._show(run, address, bounds, downloads)
+            run, run.around = self._run, around
+            async with around():
+                return await self._show(run, address, bounds, downloads)
+
+    async def _show(
+        self,
+        run: Run,
+        address: str,
+        bounds: Bounds | None,
+        downloads: Path | None,
+    ) -> KeptWindow:
+        """Give the first page, or a new one, to a window in ``run``."""
+        first = [] if run.used() else run.routing.unowned()
+        window = KeptWindow(run, self._shut, downloads)
+        try:
+            if not first:
+                run.routing.opening()
+                try:
+                    size = bounds or DEFAULT_BOUNDS
+                    page = await run.browser.new_window(size, WINDOW_TIMEOUT_S)
+                    run.routing.give(page, window)
+                finally:
+                    run.routing.opened()
+            for page in first:
+                run.routing.give(page, window)
+            await window.show(address, bounds)
+        except BaseException:
+            run.windows.discard(window)
+            run.routing.forget(window)
+            if not run.used():
+                await self._finish(run)
+            raise
+        return window
+
+    async def _open_fresh(
+        self,
+        address: str,
+        bounds: Bounds | None,
+        around: Around,
+        downloads: Path | None,
+    ) -> KeptWindow:
+        """A window of a browser of its own, which starts empty and leaves nothing."""
+        program, path = self._program()
+        run = Run(program, None, FilteringProxy(BrowserOptions().network_policy()))
+        async with around():
+            try:
+                await self._launch(run, path, None, LAUNCH_TIMEOUT_S, bounds)
+            except BaseException:
+                await run.end()
+                raise
+            return await self._show(run, address, bounds, downloads)
+
+    async def _shut(self, window: KeptWindow) -> None:
+        run = window.run
+        run.windows.discard(window)
+        run.routing.forget(window)
+        if not run.used():
+            await asyncio.shield(self._keep(self._end_shown(run)))
+
+    async def _end_shown(self, run: Run) -> None:
+        async with self._turn:
+            if not run.used():
+                await self._finish(run)
+
+    async def _finish(self, run: Run) -> None:
+        """End ``run``, whether it is the shared one or a fresh one; needs the turn."""
+        if self._run is run:
+            await self._end()
+        else:
+            await run.end()
+
+    # ── start and end ────────────────────────────────────────────────
+
+    def _program(self) -> tuple[str, Path]:
         program = self.folder.program(self._programs.usable())
         path = self._programs.path_of(program) if program else None
         if path is None:
             raise BrowserUnavailableError("no browser was found on this computer")
+        return program, path
+
+    async def _start(
+        self,
+        viewport: tuple[int, int] | None,
+        timeout_s: float,
+        bounds: Bounds | None = None,
+    ) -> Run:
+        """Start the browser on the kept logins, with windows without ``viewport``."""
+        program, path = self._program()
         profile = self.folder.profile(program)
-        self._take_folder()
+        await self._take_folder(profile)
         proxy = FilteringProxy(BrowserOptions().network_policy())
-        run = Run(program, plan.viewport, proxy)
+        run = Run(program, viewport, proxy)
         try:
-            if is_open(profile):
-                raise BrowserUnavailableError(STILL_OPEN)
             run.claim = await claim_profile(str(profile))
-            await run.proxy.start()
-            run.browser = await self._driver.launch(
-                LaunchPlan(
-                    candidates=(Candidate(program, executable_path=str(path)),),
-                    headless=True,
-                    args=NETWORK_ARGS,
-                    proxy_server=run.proxy.url,
-                    viewport=plan.viewport,
-                    profile_dir=str(profile),
-                    timeout_s=plan.timeout_s,
-                ),
-                run.routing,
-            )
+            await self._launch(run, path, profile, timeout_s, bounds)
             run.claim.held_by(run.browser)
+            pids = await run.browser.process_ids()
+            if pids:
+                self.folder.note_holder(pids[0], program)
             await run.browser.add_cookies(self._passing.get(program, []))
+            before = self.folder.chosen()
+            if before != program and before in self.folder.with_logins():
+                names = NAMES[program], NAMES.get(before, before)
+                run.notice = OTHER_PROGRAM.format(*names)
+            self.folder.choose(program)
         except BaseException:
             await run.end()
             self._lock.release()
             raise
         return run
 
-    def _take_folder(self) -> None:
+    async def _launch(
+        self,
+        run: Run,
+        path: Path,
+        profile: Path | None,
+        timeout_s: float,
+        bounds: Bounds | None,
+    ) -> None:
+        await run.proxy.start()
+        place = ()
+        if bounds is not None:
+            left, top, width, height = bounds
+            place = f"--window-position={left},{top}", f"--window-size={width},{height}"
+        run.browser = await self._driver.launch(
+            LaunchPlan(
+                candidates=(Candidate(run.program, executable_path=str(path)),),
+                headless=not run.shown,
+                args=(*NETWORK_ARGS, *place),
+                proxy_server=run.proxy.url,
+                viewport=run.viewport,
+                profile_dir=None if profile is None else str(profile),
+                timeout_s=timeout_s,
+            ),
+            run.routing,
+        )
+
+    async def _take_folder(self, *profiles: Path) -> None:
+        """Be the one who uses the folder; ends a browser that an ended run left."""
         try:
             self._lock.acquire()
         except FileLockBusy as exc:
             raise KeptElsewhereError(
                 "another KohakuTerrarium on this computer has the kept logins open"
             ) from exc
+        try:
+            holder = self.folder.holder()
+            if holder is not None and holder.window:
+                raise BrowserUnavailableError(SIGNING_IN)
+            for profile in profiles:
+                if not await _free(profile, holder):
+                    raise BrowserUnavailableError(STILL_OPEN)
+        except BaseException:
+            self._lock.release()
+            self.look_for_window()
+            raise
 
     async def _end(self) -> None:
         """Close the running browser, whoever uses it; needs the turn."""
@@ -163,14 +345,9 @@ class KeptBrowser:
             if self.signing_in:
                 return self._window
             await self._close_for_user()
-            program = self.folder.program(self._programs.usable())
-            path = self._programs.path_of(program) if program else None
-            if path is None:
-                raise BrowserUnavailableError("no browser was found on this computer")
+            program, path = self._program()
             profile = self.folder.profile(program)
-            if is_open(profile):
-                raise BrowserUnavailableError(STILL_OPEN)
-            self._take_folder()
+            await self._take_folder(profile)
             try:
                 self._window = await open_window(
                     path, profile, program == CHROMIUM, page
@@ -178,8 +355,29 @@ class KeptBrowser:
             except BaseException:
                 self._lock.release()
                 raise
+            self.folder.note_holder(self._window.pid, program, window=True)
+            self.folder.choose(program)
             self._keep(self._watch(self._window))
             return self._window
+
+    def look_for_window(self) -> None:
+        """Take over a window that is still open from an earlier run."""
+        holder = self.folder.holder()
+        if self._window is not None or holder is None or not holder.window:
+            return
+        try:
+            self._lock.acquire()
+        except FileLockBusy:
+            return
+        self._window = Window(holder)
+        self._keep(self._watch(self._window))
+
+    async def use(self, program: str) -> None:
+        """Take ``program`` from now on; the logins of the others stay and do not count."""
+        if program not in self._programs.usable():
+            raise BrowserUnavailableError("that browser is not on this computer")
+        await self.close()
+        self.folder.choose(program)
 
     async def _watch(self, window: Window) -> None:
         await window.closed()
@@ -207,7 +405,8 @@ class KeptBrowser:
             self._passing.clear()
             self._window = None
             self._lock.release()
-            self._take_folder()
+            profiles = map(self.folder.profile, self.folder.with_logins())
+            await self._take_folder(*profiles)
             try:
                 await asyncio.to_thread(self.folder.empty)
             except OSError as exc:
@@ -229,6 +428,21 @@ class KeptBrowser:
         return task
 
 
+async def _free(profile: Path, holder: Holder | None) -> bool:
+    """Whether nothing has ``profile`` open any more; ends ``holder`` when it lingers."""
+    for ends_it in (False, True):
+        if ends_it and holder is not None:
+            await asyncio.to_thread(kill_tree, holder.pid)
+        until = time.monotonic() + LINGER_S
+        while await asyncio.to_thread(is_open, profile):
+            if time.monotonic() >= until:
+                break
+            await asyncio.sleep(LINGER_POLL_S)
+        else:
+            return True
+    return False
+
+
 _browsers: weakref.WeakKeyDictionary[Any, dict[Path, KeptBrowser]] = (
     weakref.WeakKeyDictionary()
 )
@@ -240,4 +454,5 @@ def kept_browser(account_dir: str | Path | None, driver: Driver) -> KeptBrowser:
     known = _browsers.setdefault(asyncio.get_running_loop(), {})
     if root not in known:
         known[root] = KeptBrowser(root, driver)
+        known[root].look_for_window()
     return known[root]

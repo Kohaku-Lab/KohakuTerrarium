@@ -68,6 +68,7 @@ from kohakuterrarium.llm.profiles.backends import (
     load_yaml_store,
     validate_backend_type,
 )
+from kohakuterrarium.llm.profiles.resolve import list_all
 from kohakuterrarium.modules.plugin import PluginContext
 from kohakuterrarium.testing.llm import ScriptedLLM, ScriptEntry
 from kohakuterrarium.api.ext.package_node import PackageNode
@@ -116,7 +117,10 @@ from kohakuterrarium.packages.slots.ui import (
 from kohakuterrarium.packages.walk import get_package_modules, list_packages
 from kohakuterrarium.studio.catalog import drive_registrations as drive_catalog
 from kohakuterrarium.studio.catalog.packages import packages as studio_packages
-from kohakuterrarium.studio.identity.llm.backends import save_backend_record
+from kohakuterrarium.studio.identity.llm.backends import (
+    list_backends,
+    save_backend_record,
+)
 from kohakuterrarium.terrarium.drive.errors import DriveValidationError
 from kohakuterrarium.terrarium.drive.registration.registration import (
     resolve_registration,
@@ -401,6 +405,7 @@ def _make_llm_backend_bundle(root: Path, pkg_name: str) -> Path:
                 "module": "kt_echo_backend",
                 "class": "EchoProvider",
                 "credentials": "external",
+                "display_name": "Echo of the hills",
             }
         ],
         "llm_presets": [
@@ -1062,6 +1067,11 @@ class TestPackagesIntegration:
             assert install_package(str(llm_src)) == "echopkg"
             assert validate_backend_type("echo") == "echo"
             assert load_backends()["echo"].backend_type == "echo"
+            # Pages show the name the package gives its provider, others have none.
+            titles = {row["name"]: row["title"] for row in list_backends()}
+            assert (titles["echo"], titles["openai"]) == ("Echo of the hills", "")
+            echoes = [m for m in list_all() if m["provider"] == "echo"]
+            assert {m["provider_title"] for m in echoes} == {"Echo of the hills"}
             # Discovery alone imports nothing from the package.
             assert "kt_echo_backend" not in _sys.modules
             engine = Terrarium()
@@ -1597,10 +1607,8 @@ class Knock(BaseTrigger):
         # The ``.git`` suffix routes install_package to the clone branch;
         # the repo name is the URL's last path component minus ``.git``.
         cloned_name = install_package(str(git_repo))
-        # On a POSIX URL the name would be the bare ``gitpkg``; the
-        # derivation splits on ``/`` so a Windows path keeps more — what
-        # matters is the package installed and is keyed by that name.
-        assert cloned_name.endswith("gitpkg")
+        assert cloned_name == "gitpkg"
+        assert [p["name"] for p in list_packages()] == ["gitpkg"]
         installed_git = get_package_root(cloned_name)
         assert installed_git is not None
         assert (installed_git / "kohaku.yaml").is_file()

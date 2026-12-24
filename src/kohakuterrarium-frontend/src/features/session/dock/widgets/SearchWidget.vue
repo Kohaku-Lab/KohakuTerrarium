@@ -6,9 +6,7 @@
         <input ref="inputEl" v-model="query" :placeholder="t('widget.search.placeholder')" class="flex-1 min-w-0 border-none bg-transparent py-1 kt-text-body text-warm-800 dark:text-warm-100 focus:outline-none" />
         <span v-if="loading" class="i-carbon-circle-dash animate-spin text-warm-400 kt-text-body" />
       </div>
-      <div class="flex items-center gap-1">
-        <button v-for="m in MODES" :key="m" type="button" :class="[isCompact ? 'px-3.5 rounded-xl kt-text-body' : 'h-5 px-2 rounded-full kt-text-micro', mode_ === m ? 'bg-iolite/15 text-iolite dark:text-iolite-light' : 'text-warm-500 hover:bg-warm-100 dark:hover:bg-warm-800']" @click="setMode(m)">{{ t(`widget.search.mode.${m}`) }}</button>
-      </div>
+      <Segments :model-value="mode_" :options="MODES.map((m) => ({ id: m, label: t(`widget.search.mode.${m}`) }))" test-id="search-mode" @update:model-value="setMode" />
     </form>
     <div v-if="error" class="px-3 py-1 kt-text-caption text-coral">{{ error }}</div>
     <SearchReading :reading="reading" :meaning="meaning" :found="!!results.length" class="shrink-0 px-3 py-1" />
@@ -32,13 +30,13 @@
 <script setup>
 import { onMounted, ref } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import SearchReading from "@/features/history/search/SearchReading.vue"
 import { useHistorySearch } from "@/features/history/search/useHistorySearch"
 import { tabKeyFor } from "@/features/session/model/creatureKeys"
 import { savedSessionName } from "@/features/session/model/savedSession"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
 import { useV2T } from "@/features/session/model/v2Strings"
-import { useDensity } from "@/platform/device/useDensity"
 
 /** History search; a result opens its creature's conversation. */
 defineProps({ mode: { type: String, default: "widget" } })
@@ -46,7 +44,6 @@ defineProps({ mode: { type: String, default: "widget" } })
 const MODES = ["auto", "fts", "semantic", "hybrid"]
 const ctx = useSessionV2()
 const t = useV2T()
-const { isCompact } = useDensity()
 const query = ref("")
 const mode_ = ref("auto")
 const inputEl = ref(null)

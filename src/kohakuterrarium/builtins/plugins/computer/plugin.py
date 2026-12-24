@@ -135,6 +135,12 @@ class ComputerPlugin(BasePlugin):
         await self._stop()
         self._context = None
 
+    def standing(self) -> str:
+        """``open`` with a place to work at, ``closed`` when the user chose none."""
+        if self._context is None or not host_resources_allowed(self._context):
+            return ""
+        return "open" if self.places() else "closed"
+
     def contribute_tools(self) -> list[BaseTool]:
         return self._tools
 

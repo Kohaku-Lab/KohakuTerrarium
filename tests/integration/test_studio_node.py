@@ -14,6 +14,7 @@ from pathlib import Path
 
 import yaml
 
+from kohakuterrarium.browser.program.here import PROGRAM
 from kohakuterrarium.computer.places import known
 from kohakuterrarium.computer.places.known import known_places
 from kohakuterrarium.computer.places.protocol import CAN_SET_UP, READY, Desk
@@ -415,6 +416,7 @@ async def _live_a_session(script: _Script, engine: Terrarium) -> None:
     await ask("sessions.path", name=sid)
     assert engine.list_graphs() == []
     place = await _use_a_computer(ask, sid)
+    await _set_up_the_browser(ask)
     kept = await ask("sessions.saved_files", session_ids=[sid])
     await ask("sessions.delete_saved", session_ids=[sid], artifacts=True)
     assert await ask("sessions.path", name=sid) is None
@@ -468,6 +470,25 @@ async def _use_a_computer(ask, sid: str) -> FakePlace:
     return place
 
 
+async def _set_up_the_browser(ask) -> None:
+    """Turn the browser on and off on a computer that has none."""
+    before = await ask("browser.settings")
+    assert not before["open"] and not before["program"]["there"]
+    assert (await ask("browser.save", open=True))["open"] is True
+    await ask("browser.set_up", chromium=True)
+    for refused in ("browser.sign_in", "browser.use"):
+        args = {"program": "chrome"} if refused == "browser.use" else {}
+        assert await ask(refused, **args) is None
+    await ask("browser.signed_in")
+    assert (await ask("browser.empty"))["logins"]["used"] is False
+    await ask("browser.remove")
+    assert (await ask("browser.save", open=False))["open"] is False
+
+
+async def _fetch_nothing(chromium: bool) -> None:
+    """In place of a download."""
+
+
 def _own(name: str) -> bool:
     """Whether only the host asks this, of its own process (test_node_process.py)."""
     return name.startswith(("gems.", "node.", "symbionts.", "tutorial.")) or name in {
@@ -484,6 +505,8 @@ class TestStudioNodeIntegration:
     ):
         monkeypatch.setattr(paging, "MAX_PAGE_BYTES", 20_000)
         monkeypatch.setattr(known, "_PLACES", {"fake.desk": FakePlace()})
+        monkeypatch.setattr(PROGRAM, "path_of", lambda name: None)
+        monkeypatch.setattr(PROGRAM, "set_up", _fetch_nothing)
         scripts = {}
         for way in ("local", "cluster"):
             root = tmp_path / way

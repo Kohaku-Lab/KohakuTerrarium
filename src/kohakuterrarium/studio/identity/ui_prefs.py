@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.utils.config_dir import config_dir
-from kohakuterrarium.utils.file.atomic import write_atomic
+from kohakuterrarium.utils.file.atomic import read_json_to_change, write_atomic
 from kohakuterrarium.utils.file.lock import FileLock, FileLockBusy
 
 # Retain the legacy display constants; live reads and writes resolve through
@@ -61,17 +61,16 @@ def load_prefs(user_id: int | None = None) -> dict[str, Any]:
     Missing, malformed, and non-object files degrade to a fresh copy of the
     defaults.
     """
-    path = ui_prefs_path(user_id)
-    if not path.exists():
-        return dict(DEFAULTS)
     try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        if not isinstance(data, dict):
-            return dict(DEFAULTS)
-        return {**DEFAULTS, **data}
-    except Exception:
+        return _to_change(ui_prefs_path(user_id))
+    except OSError:
         return dict(DEFAULTS)
+
+
+def _to_change(path: Path) -> dict[str, Any]:
+    """The preferences in ``path``; raises ``OSError`` when it cannot be opened."""
+    data = read_json_to_change(path)
+    return {**DEFAULTS, **data} if isinstance(data, dict) else dict(DEFAULTS)
 
 
 def save_prefs(
@@ -86,7 +85,7 @@ def save_prefs(
     """
     path = ui_prefs_path(user_id)
     with _alone(path):
-        merged = {**load_prefs(user_id), **(values or {})}
+        merged = {**_to_change(path), **(values or {})}
         if everywhere:
             stamps = set_everywhere(merged)
             now = max([time.time_ns() // 1_000_000, *(s + 1 for s in stamps.values())])

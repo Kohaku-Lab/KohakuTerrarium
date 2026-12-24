@@ -52,6 +52,7 @@ class _FakeAgent:
         )
         self.compact_manager = None
         self.session_store = None
+        self.session = None
         self.executor = None
         self.tools: list[Any] = []
         self.subagents: list[Any] = []

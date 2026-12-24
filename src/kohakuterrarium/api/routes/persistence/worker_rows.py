@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from kohakuterrarium.api.routes.persistence.resume.absent import missed_sessions
 from kohakuterrarium.session import run_state
 from kohakuterrarium.studio.persistence.session_index.folding import (
     PARTS,
@@ -18,19 +19,23 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
     """Settle the ``stop_reason`` of listed sessions that were left as ``away``.
 
     A session a connected worker names is live; one it does not name ended without
-    being stopped, and may be on its way back. ``mirror`` tells the file of each
+    being stopped, and may be on its way back; one that failed to come back says why in
+    ``return_failed``. ``mirror`` tells the file of each
     running session. A row of a team is settled by its parts.
     """
     every = [one for row in rows for one in (row, *(row.get(PARTS) or ()))]
-    if mirror is None or not any(
-        row.get("stop_reason") == run_state.STOP_AWAY for row in every
-    ):
+    open_ends = (run_state.STOP_AWAY, run_state.STOP_CRASH)
+    if mirror is None or not any(row.get("stop_reason") in open_ends for row in every):
         return
     record = record_of(service)
     listed = record.listed
     coming = {
         (node, normalize_session_stem(mirror.path_of(graph_id)))
-        for node, graph_id in record.coming
+        for node, graph_id in record.returns.coming
+    }
+    failed = {
+        (node, normalize_session_stem(mirror.path_of(graph_id))): why
+        for (node, graph_id), why in missed_sessions(service).items()
     }
     running = {
         (node, normalize_session_stem(mirror.path_of(graph_id)))
@@ -38,10 +43,15 @@ def judge_worker_rows(rows: list[dict[str, Any]], service: Any, mirror: Any) -> 
     }
     for row in every:
         node = row.get("node_id")
+        place = (node, row.get("name"))
         if row.get("stop_reason") == run_state.STOP_AWAY and node in listed:
-            place = (node, row.get("name"))
-            ended = run_state.STOP_COMING if place in coming else run_state.STOP_CRASH
-            row["stop_reason"] = None if place in running else ended
+            row["stop_reason"] = None if place in running else run_state.STOP_CRASH
+        if row.get("stop_reason") not in open_ends:
+            continue
+        if place in coming and node in listed:
+            row["stop_reason"] = run_state.STOP_COMING
+        if place in failed:
+            row["return_failed"] = failed[place].told()
     for row in rows:
         judge(row)
 

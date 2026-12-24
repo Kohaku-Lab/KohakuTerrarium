@@ -422,7 +422,8 @@ Shipped input modules under `src/kohakuterrarium/builtins/inputs/`.
 
 **`cli_nonblocking`**: Same surface as `cli` but returns control to
 the event loop between keystrokes (useful when triggers fire during
-input).
+input). Slash commands are not read. Options: `prompt`, `exit_commands`,
+`timeout` (seconds between two looks at the keyboard, default `0.1`).
 
 **`none`**: No input. For trigger-only agents.
 

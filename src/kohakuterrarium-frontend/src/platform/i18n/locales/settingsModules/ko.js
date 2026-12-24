@@ -15,6 +15,20 @@ export default {
   "settings.modules.groupByOrigin": "출처별로 묶기",
   "settings.modules.originHint":
     "builtin으로 표시된 도구는 이 컴퓨터에서 실행됩니다. 다른 출처가 같은 이름의 도구를 대체하면 목록에는 현재 사용 중인 도구가 표시됩니다.",
+  "settings.modules.standing.browser.shared":
+    "공유 브라우저를 사용하며 설정에서 한 로그인이 적용됩니다.",
+  "settings.modules.standing.browser.limited":
+    "네트워크가 제한되어 있어 자기만의 빈 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
+  "settings.modules.standing.browser.own":
+    "옵션에 따라 자기 브라우저를 사용합니다. 설정에서 한 로그인은 적용되지 않습니다.",
+  "settings.modules.standing.browser.apart":
+    "계정이 이 컴퓨터의 프로그램을 쓸 수 없어 자기만의 빈 브라우저를 사용합니다.",
+  "settings.modules.standing.browser.closed": "브라우저가 켜져 있지 않습니다.",
+  "settings.modules.standing.browser.missing": "브라우저는 켜져 있지만 아직 프로그램이 없습니다.",
+  "settings.modules.standing.computer.closed": "작업할 컴퓨터가 켜져 있지 않습니다.",
+  "settings.modules.standing.on":
+    "이 크리처는 {machine}에서 실행되므로 그 컴퓨터의 스위치가 적용됩니다.",
+  "settings.modules.standing.open": "설정 열기",
   "settings.modules.off": "꺼짐",
   "settings.modules.toggleWarning": "{name}을(를) 껐습니다. {warning}",
   "settings.modules.toggleMissing":

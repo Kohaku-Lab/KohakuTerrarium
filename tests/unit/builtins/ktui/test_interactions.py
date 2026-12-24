@@ -23,6 +23,9 @@ class _View:
     def render(self, *args) -> None:
         self.rendered.append(args)
 
+    def job(self, _job_id):
+        return None
+
 
 class _Router:
     def __init__(self, accept: bool = True):

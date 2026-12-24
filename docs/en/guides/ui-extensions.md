@@ -111,7 +111,7 @@ Rules (checked without importing package code):
   (Built-in contributions shipped with the dashboard are exempt.)
 - `sdk` is a comma-separated list of `>= <= > < = ^ ~` comparators.
 - An invalid block marks only that package as broken; the error is shown
-  in the Catalog and the package's UI does not load.
+  in the Library and the package's UI does not load.
 
 `isolation: frame` runs the contribution as a page in a sandboxed iframe; see
 [Frame isolation](#frame-isolation).
@@ -1044,7 +1044,7 @@ subscriptions are removed.
   error card with Retry and never breaks the dashboard.
 - Extension JS runs in the dashboard origin with full access, the same
   trust as the package's Python code.
-- **Enable/disable**: Catalog → Installed shows "contributes UI" and a
+- **Enable/disable**: Library → Installed shows "contributes UI" and a
   switch (`PUT /api/extensions/ui/<pkg>` `{"enabled": true|false|null}`,
   admin-gated). An installed package is enabled until it is switched off,
   with and without user accounts.

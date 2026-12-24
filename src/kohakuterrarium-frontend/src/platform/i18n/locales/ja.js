@@ -1781,7 +1781,7 @@ export default {
   "lab.history.projectEmpty": "このプロジェクトに保存したセッションはありません。",
   "lab.history.openAll": "すべての履歴",
   "lab.restore.restoring": "サーバー再起動後、{n} 件のセッションを復元しています…",
-  "lab.restore.failed": "サーバー再起動後、{n} 件のセッションを復元できませんでした",
+  "lab.restore.failed": "{n} 件のセッションを復元できませんでした",
   "lab.restore.killed":
     "再起動で {n} 件のバックグラウンドジョブが終了しました。クリーチャーには伝えてあります",
   "lab.restore.retry": "再試行",

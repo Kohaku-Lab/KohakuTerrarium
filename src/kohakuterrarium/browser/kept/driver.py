@@ -64,7 +64,8 @@ class KeptDriver:
     """Gives one session its part in the kept browser.
 
     While another KohakuTerrarium has the kept logins open, the session gets a
-    browser of its own without logins. ``kept`` finds the kept browser at a launch.
+    browser of its own without logins, or none when there is no driver for it
+    ``alone``. ``kept`` finds the kept browser at a launch.
     Its part ends as soon as ``may_share`` says no: rules of the creature's own do
     not hold in a browser that it shares.
     """
@@ -74,7 +75,7 @@ class KeptDriver:
     def __init__(
         self,
         kept: Callable[[], KeptBrowser],
-        alone: Driver,
+        alone: Driver | None,
         may_share: Callable[[], bool],
     ) -> None:
         self._kept = kept
@@ -92,9 +93,13 @@ class KeptDriver:
         try:
             lease, run = await self._kept().lease(plan, sink)
         except KeptElsewhereError:
+            if self._alone is None:
+                raise
             sink.notice(WITHOUT_LOGINS)
             return await self._alone.launch(plan, sink)
         sink.launch_started(lease)
+        if run.notice:
+            sink.notice(run.notice)
         self._proxy.follow(run.proxy)
         self._watch = asyncio.create_task(self._watching(lease))
         return lease

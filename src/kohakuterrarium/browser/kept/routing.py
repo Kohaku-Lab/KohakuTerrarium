@@ -27,6 +27,7 @@ class Routing:
     """
 
     def __init__(self) -> None:
+        self._sinks: set[EventSink] = set()
         self._owners: dict[PageDriver, EventSink] = {}
         self._waiting: dict[PageDriver, tuple[float, list[Event]]] = {}
         # Windows that were asked for and did not come yet, and the reverse.
@@ -34,6 +35,10 @@ class Routing:
         self._early: deque[tuple[float, EventSink]] = deque()
         self._opening = 0
         self.lost = False
+
+    def join(self, sink: EventSink) -> None:
+        """``sink`` takes part in the browser until it is forgotten."""
+        self._sinks.add(sink)
 
     def pages_of(self, sink: EventSink) -> list[PageDriver]:
         return [page for page, owner in self._owners.items() if owner is sink]
@@ -52,6 +57,7 @@ class Routing:
 
     def forget(self, sink: EventSink) -> None:
         """``sink`` has no part in the browser any more."""
+        self._sinks.discard(sink)
         for page in self.pages_of(sink):
             del self._owners[page]
         self._due = deque(entry for entry in self._due if entry[1] is not sink)
@@ -118,7 +124,7 @@ class Routing:
 
     def disconnected(self) -> None:
         self.lost = True
-        for sink in dict.fromkeys(self._owners.values()):
+        for sink in list(self._sinks):
             sink.disconnected()
 
     def _tell(self, page: PageDriver, event: Event) -> None:

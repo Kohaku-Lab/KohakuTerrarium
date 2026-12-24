@@ -1,0 +1,36 @@
+/** What a trigger is called for the user; `builtins/command_words/trigger.py` says the same in a terminal. */
+
+/** The `type` of a config, the class and the event of what KT brings along. */
+const KINDS = {
+  timer: "timer",
+  TimerTrigger: "timer",
+  SchedulerTrigger: "schedule",
+  channel: "channel",
+  ChannelTrigger: "channel",
+  context: "context",
+  context_update: "context",
+  ContextUpdateTrigger: "context",
+}
+
+/** A kind of trigger in the user's words; one that KT does not know stays. */
+export const triggerKind = (t, kind) =>
+  Object.hasOwn(KINDS, kind) ? t(`trigger.kind.${KINDS[kind]}`) : kind || ""
+
+/**
+ * The name the user gave a trigger, else what it is: KT makes the ids of those
+ * that nobody named. `kind` is its class or the type of its event; the name is
+ * empty when neither says anything.
+ */
+export function triggerName(t, id, kind = "") {
+  const byType = /^(.+)_builtin$/.exec(id || "")
+  if (byType) return triggerKind(t, byType[1])
+  const byClass = /^(?:custom|package)_([A-Z]\w*)$/.exec(id || "")
+  if (byClass) return byClass[1]
+  return /^trigger_[0-9a-f]{8}$/.test(id || "") ? triggerKind(t, kind) : id || ""
+}
+
+/** What the row of a fired trigger names. */
+export const firedName = (t, message) =>
+  message.triggerName && message.content === message.triggerName
+    ? triggerName(t, message.triggerName, message.triggerKind)
+    : message.content

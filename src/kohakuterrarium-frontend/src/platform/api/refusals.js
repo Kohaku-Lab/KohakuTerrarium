@@ -9,6 +9,8 @@ import { reloadPage } from "@/platform/pageVersion/reloadPage"
 const TEXTS = {
   foreign_page: "remote.refused.foreignPage",
   page_not_allowed: "remote.refused.unknownPage",
+  auth_required: "remote.refused.loginNeeded",
+  admin_required: "remote.refused.adminNeeded",
 }
 
 // A request without an answer: the machine is gone, or it is only slow.
@@ -57,6 +59,8 @@ export function readRefusal(error) {
   else if (unansweredFrom(error)) data.detail = unansweredFrom(error).text
   else if (data?.code === "node_stopped")
     data.detail = translate(useLocaleStore().locale, "node.stoppedUntil", { time: data.time })
+  else if (data?.code === "session_damaged")
+    data.detail = translate(useLocaleStore().locale, `history.damage.${data.damage}`)
   else if (code in TEXTS)
     data.detail = translate(useLocaleStore().locale, TEXTS[code], { page: pageOrigin() })
 }

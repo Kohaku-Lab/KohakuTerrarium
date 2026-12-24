@@ -13,7 +13,7 @@
       <span v-else class="flex-1 min-w-0 truncate">{{ t("touch.session.noJobs") }}</span>
     </button>
     <StripTabs v-else :tabs="tabs" :top="top" @pick="(row) => chat.openTab(row.key)" @hold="about" />
-    <button v-if="hasScreen" type="button" class="shrink-0 w-12 flex items-center justify-center text-lg text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="vt('side.screen.title')" data-test="strip-screen" @click="ctx.openSide('screen')"><span class="i-carbon-screen" /></button>
+    <button v-if="hasScreen" type="button" class="shrink-0 w-12 flex items-center justify-center text-lg text-warm-600 dark:text-warm-400 active:bg-warm-200/60 dark:active:bg-warm-800" :aria-label="vt('side.screen.title')" data-test="strip-screen" data-control="session.screen" @click="ctx.openSide('screen')"><span class="i-carbon-screen" /></button>
   </div>
 </template>
 

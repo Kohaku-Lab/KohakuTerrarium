@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager, nullcontext
 from typing import Any
 
 from kohakuterrarium.browser.kept.routing import Routing
@@ -15,21 +16,43 @@ logger = get_logger(__name__)
 STAGE_S = 5.0
 PAGE_CLOSE_S = 2.0
 PROBE_S = 1.0
+Around = Callable[[], AbstractAsyncContextManager[Any]]
 
 
 class Run:
-    """The browser of ``program``, its proxy, and the leases on it."""
+    """The browser of ``program``, its proxy, and who works in it.
+
+    Without a ``viewport`` it runs with windows, a new one only within ``around``.
+    """
 
     def __init__(
-        self, program: str, viewport: tuple[int, int], proxy: FilteringProxy
+        self,
+        program: str,
+        viewport: tuple[int, int] | None,
+        proxy: FilteringProxy,
+        around: Around = nullcontext,
     ) -> None:
         self.program = program
         self.viewport = viewport
         self.proxy = proxy
+        self.around = around
         self.claim: ProfileClaim | None = None
         self.routing = Routing()
         self.leases: set[Lease] = set()
+        # The windows a computer hand works in, which are nobody's tabs.
+        self.windows: set[Any] = set()
         self.browser: BrowserDriver | None = None
+        # What a session that joins has to know about it.
+        self.notice = ""
+        self._ended = False
+
+    @property
+    def shown(self) -> bool:
+        """Whether it runs with windows."""
+        return self.viewport is None
+
+    def used(self) -> bool:
+        return bool(self.leases or self.windows)
 
     def alive(self) -> bool:
         return (
@@ -46,6 +69,9 @@ class Run:
 
     async def end(self) -> list[dict]:
         """Close it, by force if need be; the logins that end with it."""
+        if self._ended:
+            return []
+        self._ended = True
         browser, cookies = self.browser, []
         if browser is not None:
             if self.alive():
@@ -91,6 +117,7 @@ class Lease:
         self._tell_over = over
         self._over = asyncio.Event()
         run.leases.add(self)
+        run.routing.join(sink)
 
     def pages(self) -> list[PageDriver]:
         return self.run.routing.pages_of(self.sink)
@@ -120,12 +147,19 @@ class Lease:
         routing = self.run.routing
         routing.opening()
         try:
-            page = await self.run.browser.new_page(timeout)
+            page = await self._new_page(timeout)
             await self.fit(page)
             routing.give(page, self.sink)
             return page
         finally:
             routing.opened()
+
+    async def _new_page(self, timeout: float) -> PageDriver:
+        if not self.run.shown:
+            return await self.run.browser.new_page(timeout)
+        # beside the windows, and not as a tab in one of them
+        async with self.run.around():
+            return await self.run.browser.new_window(None, timeout)
 
     async def fit(self, page: PageDriver) -> None:
         """Give ``page`` the size this session asked for."""

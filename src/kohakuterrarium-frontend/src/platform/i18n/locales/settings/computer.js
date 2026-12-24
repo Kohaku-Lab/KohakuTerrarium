@@ -32,6 +32,11 @@ export default {
     "browser.logins.open":
       "The window is open. Creatures wait with the browser until it is closed.",
     "browser.logins.done": "Done, close the window",
+    "browser.logins.elsewhere":
+      "Logins made in {others} do not count in {name}: sign in again. The old ones stay until you empty them.",
+    "browser.program.otherPython":
+      "KohakuTerrarium runs on another Python since its update. What drives {name} has to be fetched again, {size} MB.",
+    "browser.program.use": "Browser that is used",
     "browser.logins.noScreen": "This computer has no screen to show a window on.",
     "browser.logins.empty": "Empty it",
     "browser.logins.empty.confirm": "Forget all logins and everything websites stored here?",
@@ -143,6 +148,11 @@ export default {
     "browser.logins.signIn": "登入網站",
     "browser.logins.open": "視窗已經開啟。關閉之前，生物暫時不能用瀏覽器。",
     "browser.logins.done": "好了，關閉視窗",
+    "browser.logins.elsewhere":
+      "在 {others} 裡的登入，在 {name} 裡不算數，請重新登入。舊的登入會留著，直到你清空。",
+    "browser.program.otherPython":
+      "KohakuTerrarium 更新後換了 Python 版本，操作 {name} 的元件要重新下載，{size} MB。",
+    "browser.program.use": "使用的瀏覽器",
     "browser.logins.noScreen": "這台電腦沒有螢幕可以顯示視窗。",
     "browser.logins.empty": "清空",
     "browser.logins.empty.confirm": "要忘記所有登入，以及網站存在這裡的所有資料嗎？",
@@ -250,6 +260,11 @@ export default {
     "browser.logins.signIn": "登录网站",
     "browser.logins.open": "窗口已经打开。关闭之前，生物暂时不能用浏览器。",
     "browser.logins.done": "好了，关闭窗口",
+    "browser.logins.elsewhere":
+      "在 {others} 里的登录，在 {name} 里不算数，请重新登录。旧的登录会保留，直到你清空。",
+    "browser.program.otherPython":
+      "KohakuTerrarium 更新后换了 Python 版本，操作 {name} 的组件要重新下载，{size} MB。",
+    "browser.program.use": "使用的浏览器",
     "browser.logins.noScreen": "这台电脑没有屏幕可以显示窗口。",
     "browser.logins.empty": "清空",
     "browser.logins.empty.confirm": "要忘记所有登录，以及网站存在这里的所有数据吗？",
@@ -360,6 +375,11 @@ export default {
     "browser.logins.open":
       "ウィンドウが開いています。閉じるまで、クリーチャーはブラウザーを使えません。",
     "browser.logins.done": "完了、ウィンドウを閉じる",
+    "browser.logins.elsewhere":
+      "{others} でのログインは {name} では使えません。もう一度ログインしてください。前のログインは空にするまで残ります。",
+    "browser.program.otherPython":
+      "KohakuTerrarium の更新で Python の版が変わりました。{name} を動かす部品をもう一度ダウンロードしてください（{size} MB）。",
+    "browser.program.use": "使うブラウザー",
     "browser.logins.noScreen": "このコンピューターにはウィンドウを表示する画面がありません。",
     "browser.logins.empty": "空にする",
     "browser.logins.empty.confirm":
@@ -479,6 +499,11 @@ export default {
     "browser.logins.signIn": "웹사이트에 로그인",
     "browser.logins.open": "창이 열려 있습니다. 닫을 때까지 크리처는 브라우저를 쓸 수 없습니다.",
     "browser.logins.done": "완료, 창 닫기",
+    "browser.logins.elsewhere":
+      "{others}에서 한 로그인은 {name}에서 쓸 수 없으니 다시 로그인하세요. 이전 로그인은 비울 때까지 남아 있습니다.",
+    "browser.program.otherPython":
+      "KohakuTerrarium 업데이트로 Python 버전이 바뀌었습니다. {name}을(를) 움직이는 구성 요소를 다시 받아야 합니다({size} MB).",
+    "browser.program.use": "사용할 브라우저",
     "browser.logins.noScreen": "이 컴퓨터에는 창을 띄울 화면이 없습니다.",
     "browser.logins.empty": "비우기",
     "browser.logins.empty.confirm": "모든 로그인과 웹사이트가 여기에 저장한 데이터를 지울까요?",
@@ -596,6 +621,11 @@ export default {
     "browser.logins.open":
       "Das Fenster ist offen. Bis es zu ist, warten Kreaturen mit dem Browser.",
     "browser.logins.done": "Fertig, Fenster schließen",
+    "browser.logins.elsewhere":
+      "Anmeldungen aus {others} gelten in {name} nicht: Melde dich neu an. Die alten bleiben, bis du sie leerst.",
+    "browser.program.otherPython":
+      "KohakuTerrarium läuft seit dem Update mit einem anderen Python. Was {name} steuert, muss neu geladen werden, {size} MB.",
+    "browser.program.use": "Benutzter Browser",
     "browser.logins.noScreen": "Dieser Computer hat keinen Bildschirm für ein Fenster.",
     "browser.logins.empty": "Leeren",
     "browser.logins.empty.confirm":

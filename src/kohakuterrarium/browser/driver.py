@@ -46,6 +46,7 @@ logger = get_logger(__name__)
 
 GET_IT = "the user can get one with the button in Settings > Computer and browser"
 CLEANUP_TIMEOUT_S = 10.0
+WINDOW_POLL_S = 0.05
 ABANDON_TIMEOUT_S = 60.0
 PROCESS_READ_TIMEOUT_S = 5.0
 REASON_CHARS = 200
@@ -198,6 +199,7 @@ class PlaywrightPage:
     def __init__(self, owner: "PlaywrightBrowser", page: Any) -> None:
         self._owner = owner
         self._page = page
+        self._asking: Any = None
         self._hand = Hand(page)
 
     @property
@@ -231,6 +233,14 @@ class PlaywrightPage:
     async def set_viewport(self, size: tuple[int, int]) -> None:
         width, height = size
         await self._page.set_viewport_size({"width": width, "height": height})
+
+    async def devtools(self, method: str, params: dict | None = None) -> dict:
+        async def ask() -> dict:
+            if self._asking is None:
+                self._asking = await self._page.context.new_cdp_session(self._page)
+            return await self._asking.send(method, params or {})
+
+        return await self._run(ask)
 
     async def title(self, timeout: float) -> str:
         return await self._run(lambda: asyncio.wait_for(self._page.title(), timeout))
@@ -760,6 +770,40 @@ class PlaywrightBrowser:
             raise self.translate(exc) from None
         self._on_page(page)
         return self._wrap(page)
+
+    async def new_window(
+        self, bounds: tuple[int, int, int, int] | None, timeout: float
+    ) -> PlaywrightPage:
+        try:
+            return await asyncio.wait_for(self._open_window(bounds), timeout)
+        except self.api.Error as exc:
+            raise self.translate(exc) from None
+
+    async def _open_window(
+        self, bounds: tuple[int, int, int, int] | None
+    ) -> PlaywrightPage:
+        asking = await self._context.browser.new_browser_cdp_session()
+        made = await asking.send(
+            "Target.createTarget",
+            {
+                "url": "about:blank",
+                "newWindow": True,
+                "background": bounds is None,
+                **({"windowState": "minimized"} if bounds is None else {}),
+            },
+        )
+        await asking.detach()
+        others: set[PlaywrightPage] = set()
+        while True:
+            for page in set(self.pages()) - others:
+                others.add(page)
+                try:
+                    about = await page.devtools("Target.getTargetInfo")
+                except PageClosedError:
+                    continue
+                if about["targetInfo"]["targetId"] == made["targetId"]:
+                    return page
+            await asyncio.sleep(WINDOW_POLL_S)
 
     async def passing_cookies(self) -> list[dict]:
         cookies = await self._context.cookies()

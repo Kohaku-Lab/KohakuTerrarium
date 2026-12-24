@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from kohakuterrarium.cli.installs import kt_commands
+from kohakuterrarium.cli.words import say
 from kohakuterrarium.launcher.package_install import package_install
 from kohakuterrarium.launcher.terminal import TERMINAL_ENV
 from kohakuterrarium.utils.interpreter import (
@@ -399,7 +400,7 @@ def shims_summary() -> str:
     try:
         plan = build_plan()
     except Exception as exc:  # pragma: no cover - defensive
-        return f"unavailable ({exc})"
+        return say("unavailable ({reason})", reason=exc)
     installed = [
         name
         for name in SHIM_SUBCOMMANDS
@@ -408,9 +409,13 @@ def shims_summary() -> str:
         )
     ]
     if not installed:
-        return "not installed (run `kt shims install`)"
-    where = f"{plan.target_dir} ({'on PATH' if plan.on_path else 'NOT on PATH'})"
-    return f"{', '.join(installed)} -> {where}"
+        return say("not installed (run `kt shims install`)")
+    where = "on PATH" if plan.on_path else "NOT on PATH"
+    return say(
+        f"{{names}} -> {{folder}} ({where})",
+        names=", ".join(installed),
+        folder=plan.target_dir,
+    )
 
 
 def shims_cli(args: argparse.Namespace) -> int:

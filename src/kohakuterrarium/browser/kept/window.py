@@ -2,11 +2,14 @@
 
 import asyncio
 import os
+import signal
 import subprocess
 import sys
 from pathlib import Path
 
 from kohakuterrarium.browser.errors import BrowserLaunchError
+from kohakuterrarium.browser.kept.folder import Holder
+from kohakuterrarium.browser.processes import kill_tree
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -15,6 +18,7 @@ CLOSE_S = 5.0
 # A program that cannot show a window has ended by then.
 START_S = 1.0
 SET_UP_S = 30.0
+LOOK_S = 0.5
 START_PAGE = "about:blank"
 # The logins are stored in the way the browser reads them when it is driven.
 _ARGS = (
@@ -29,31 +33,35 @@ _ARGS = (
 class Window:
     """One started program with its window; nothing drives it."""
 
-    def __init__(self, process: subprocess.Popen) -> None:
-        self._process = process
+    def __init__(self, program: subprocess.Popen | Holder) -> None:
+        # A ``Holder`` is a window that an earlier run of KohakuTerrarium opened.
+        self._program = program
 
     @property
     def pid(self) -> int:
-        return self._process.pid
+        return self._program.pid
 
     def open(self) -> bool:
-        return self._process.poll() is None
+        if isinstance(self._program, Holder):
+            return self._program.running()
+        return self._program.poll() is None
 
     async def closed(self) -> None:
-        await asyncio.to_thread(self._process.wait)
+        while self.open():
+            await asyncio.sleep(LOOK_S)
 
     async def close(self) -> None:
         """Ask it to close as its own button does, and end it when it does not."""
         if not self.open():
             return
         if sys.platform == "win32":
-            await asyncio.to_thread(_ask_windows, self._process.pid)
+            await asyncio.to_thread(_ask_windows, self.pid)
         else:
-            self._process.terminate()
+            os.kill(self.pid, signal.SIGTERM)
         try:
-            await asyncio.to_thread(self._process.wait, CLOSE_S)
-        except subprocess.TimeoutExpired:
-            self._process.kill()
+            await asyncio.wait_for(self.closed(), CLOSE_S)
+        except asyncio.TimeoutError:
+            await asyncio.to_thread(kill_tree, self.pid)
 
 
 def has_screen() -> bool:

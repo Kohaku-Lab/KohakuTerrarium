@@ -181,6 +181,8 @@ class SessionEventTee:
         self.rest_sent = True
         # What the metadata said of the session's run before it ran here.
         self.lifecycle_before: dict[str, Any] = {}
+        # The file the session ran in before its last program ended, if that is known.
+        self.ran_in: Path | None = None
 
     @property
     def held(self) -> dict[str, int]:

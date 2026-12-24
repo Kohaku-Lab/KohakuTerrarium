@@ -2,9 +2,7 @@
   <ModalShell @close="$emit('close')">
     <template #title>{{ title }}</template>
     <form :id="formId" ref="formEl" class="flex flex-col gap-3" @submit.prevent="submit">
-      <div class="flex gap-1">
-        <button v-for="k in kinds" :key="k.id" type="button" class="kt-graph-chip" :class="kind === k.id ? 'kt-graph-chip--on' : ''" @click="kind = k.id">{{ k.label }}</button>
-      </div>
+      <Segments v-model="kind" :options="kinds" />
 
       <div v-if="contextCreature" class="kt-text-caption text-warm-500">{{ contextHint }}</div>
 
@@ -63,6 +61,7 @@
 <script setup>
 import { computed, onMounted, ref, useId, watch } from "vue"
 
+import Segments from "@/design/choice/Segments.vue"
 import ModalShell from "@/design/ModalShell.vue"
 import { configAPI } from "@/platform/api/api"
 import { channelNodeId } from "@/features/graph/model/data/model"

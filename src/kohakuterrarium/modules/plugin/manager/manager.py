@@ -251,6 +251,7 @@ class PluginManager(
                     "description": getattr(p, "description", ""),
                     "schema": schema or {},
                     "options": values or {},
+                    "standing": p.standing() if hasattr(p, "standing") else "",
                 }
             )
         return out

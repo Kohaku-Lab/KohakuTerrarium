@@ -164,6 +164,7 @@ def test_a_trigger_class_says_which_option_it_needs(tmp_path):
         ("triggers: [{type: channel}]", "triggers[0]", "channel"),
         ("mcp_servers: [files]", "mcp_servers[0]", "command"),
         ("plugins: {budget: {}}", "plugins", "[budget]"),
+        ("tools: [{name: read, doc: a.md}]", "tools[0].doc", "prompts/tools/read.md"),
     ],
 )
 def test_what_has_no_effect_is_noted_and_loads(tmp_path, text, key, meant):

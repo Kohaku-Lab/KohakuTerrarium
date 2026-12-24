@@ -12,6 +12,7 @@ both ``AgentConfig`` (file path or object) and ``CreatureConfig``
 import asyncio
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
+from copy import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -227,6 +228,13 @@ class Creature:
         if turn["state"] == "failed" and self._turn_observer.service_failed:
             return {**turn, "cut_off": True}
         return turn
+
+    @property
+    def turn_problem(self) -> str:
+        """Why the last turn failed or was stopped; empty when it was not."""
+        if self._input_loop_error is not None:
+            return str(self._input_loop_error)
+        return self._turn_observer.why if self._turn_observer is not None else ""
 
     def _turn_changed(self) -> None:
         """Tell ``on_turn`` when the turn or the question is another than it was told."""
@@ -830,12 +838,22 @@ class Creature:
     # output log helpers
     # ------------------------------------------------------------------
 
+    def keep_output_log(self, size: int) -> None:
+        """Keep the newest ``size`` texts and activities from now on."""
+        router = self.agent.output_router
+        if self.output_log is not None:
+            router.remove_secondary(self.output_log)
+        self.output_log = OutputLogCapture(size)
+        router.add_secondary(self.output_log)
+
     def get_log_entries(self, last_n: int = 20) -> list[LogEntry]:
+        """The newest entries of the output log; none without ``output_log``."""
         if self.output_log:
             return self.output_log.get_entries(last_n=last_n)
         return []
 
     def get_log_text(self, last_n: int = 10) -> str:
+        """The newest texts of the output log, without activities."""
         if self.output_log:
             return self.output_log.get_text(last_n=last_n)
         return ""
@@ -1024,7 +1042,7 @@ def _build_creature_from_config(
     fallback_llm: str | None = None,
 ) -> Creature:
     """Load the config, whatever its shape, and build the one agent for it."""
-    member = config if isinstance(config, CreatureConfig) else None
+    member = copy(config) if isinstance(config, CreatureConfig) else None
     source_ref = None
     if member is not None:
         agent_config = build_agent_config(
@@ -1034,7 +1052,7 @@ def _build_creature_from_config(
         session_key = member.name
         source_ref = str(member.config_data.get("base_config") or "") or None
     elif isinstance(config, AgentConfig):
-        agent_config = config
+        agent_config = copy(config)
         session_key = creature_id or config.name
     elif isinstance(config, (str, Path)):
         agent_config = load_agent_config(config)
@@ -1050,11 +1068,14 @@ def _build_creature_from_config(
     no_input = io != "config" or (
         member is not None and agent_config.input.type in TERMINAL_INPUT_TYPES
     )
+    session = (
+        environment.fresh_session(session_key) if environment is not None else None
+    )
     agent = Agent(
         agent_config,
         input_module=NoneInput() if no_input else None,
         output_module=NoneOutput() if io == "headless" else None,
-        session=environment.get_session(session_key) if environment else None,
+        session=session,
         environment=environment,
         llm=llm,
         pwd=pwd,
@@ -1068,7 +1089,7 @@ def _build_creature_from_config(
     if member is not None and reads_terminal(agent.input):
         replace_input(agent)
     shown = member or agent_config
-    return Creature(
+    creature = Creature(
         creature_id=creature_id or _safe_creature_id(shown.name),
         name=shown.name,
         agent=agent,
@@ -1082,6 +1103,9 @@ def _build_creature_from_config(
             injected_runtime=_runtime_injection_labels(llm, tools, plugins),
         ),
     )
+    if member is not None and member.output_log:
+        creature.keep_output_log(member.output_log_size)
+    return creature
 
 
 # ``_safe_creature_id`` / ``_clean_creature_name`` / ``_decode_creature_name``

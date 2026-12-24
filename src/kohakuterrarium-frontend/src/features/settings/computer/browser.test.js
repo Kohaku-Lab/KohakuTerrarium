@@ -34,6 +34,8 @@ function serve(program) {
   }
   const act = {
     "put ": (data) => (state.open = data.open),
+    "put /program": (data) =>
+      Object.assign(state.logins, { program: data.program, elsewhere: ["chrome"] }),
     "post /set-up": () =>
       Object.assign(state.program, { status: "setting_up", stage: "", fault: "" }),
     "post /sign-in": () => Object.assign(state.logins, { used: true, signing_in: true }),
@@ -52,6 +54,12 @@ async function open() {
     props: { node: "_host" },
     global: {
       stubs: {
+        ElOption: true,
+        ElSelect: {
+          props: ["modelValue"],
+          emits: ["change"],
+          template: "<b data-select @click=\"$emit('change', 'msedge')\">{{ modelValue }}</b>",
+        },
         ElSwitch: { props: ["modelValue"], template: "<b data-switch>{{ modelValue }}</b>" },
         ElPopconfirm: {
           emits: ["confirm"],
@@ -120,6 +128,20 @@ describe("the browser in the settings", () => {
     await wrapper.find("[data-yes]").trigger("click")
     await flushPromises()
     expect(actions()).toEqual(["remove", "sign-in"])
+  })
+
+  it("says that logins stay behind in the browser that is not taken any more", async () => {
+    serve({ ...READY, uses: "chrome", chromium: false, there: ["chrome", "msedge"] })
+    Object.assign(state.logins, { program: "chrome", used: true, elsewhere: [] })
+    await open()
+    const logins = () => wrapper.find("[data-test='browser-logins']").text()
+    expect(logins()).not.toContain("Google Chrome")
+
+    await wrapper.find("[data-select]").trigger("click")
+    await flushPromises()
+    expect(wrapper.find("[data-select]").text()).toBe("msedge")
+    expect(logins()).toContain("Google Chrome")
+    expect(logins()).toContain("Microsoft Edge")
   })
 
   it.each([

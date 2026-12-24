@@ -464,8 +464,10 @@ class TestGetLogger:
         monkeypatch.setenv("KT_LOG_STDERR", "1")
         get_logger("kohakuterrarium.gl_env")
         root = logging.getLogger("kohakuterrarium")
-        # One of the handlers must be a FlushingStreamHandler.
-        assert any(isinstance(h, FlushingStreamHandler) for h in root.handlers)
+        # A program that asks for it too gets no second copy of every line.
+        enable_stderr_logging()
+        shown = [h for h in root.handlers if isinstance(h, FlushingStreamHandler)]
+        assert len(shown) == 1
 
     def test_no_env_var_no_stderr_handler(self, monkeypatch):
         monkeypatch.delenv("KT_LOG_STDERR", raising=False)

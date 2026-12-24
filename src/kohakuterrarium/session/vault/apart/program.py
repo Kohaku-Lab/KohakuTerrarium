@@ -147,6 +147,11 @@ class Work:
             db.execute("VACUUM")
             db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
 
+    def has_row(self, path: str, table: str) -> bool:
+        """Whether at least one row of ``table`` can be read of a damaged file."""
+        with closing(self._reader(path)) as db:
+            return table in _tables_left(db) and any(_rows(db, table))
+
     def salvage(
         self, source: str, target: str, tables: Sequence[str], page_size: int
     ) -> int:
@@ -157,13 +162,7 @@ class Work:
             closing(sqlite3.connect(target)) as new,
         ):
             new.execute(f"PRAGMA page_size = {page_size}")
-            try:
-                # Lets SQLite read a file that is shorter than it says.
-                old.execute("PRAGMA writable_schema = ON")
-                names = {n for (n,) in old.execute("SELECT name FROM sqlite_master")}
-            except sqlite3.DatabaseError as error:
-                _check_lost(error)
-                names = set()
+            names = _tables_left(old)
             for table in tables:
                 new.execute(
                     f"CREATE TABLE {table} "
@@ -178,6 +177,17 @@ class Work:
                     count += len(rows)
             new.commit()
         return count
+
+
+def _tables_left(db: sqlite3.Connection) -> set[str]:
+    """The names of the tables a damaged file still tells."""
+    try:
+        # Lets SQLite read a file that is shorter than it says.
+        db.execute("PRAGMA writable_schema = ON")
+        return {name for (name,) in db.execute("SELECT name FROM sqlite_master")}
+    except sqlite3.DatabaseError as error:
+        _check_lost(error)
+        return set()
 
 
 def is_corruption(error: BaseException) -> bool:

@@ -1,14 +1,13 @@
-"""Output log capture -- tee wrapper for creature observability."""
+"""The recent output of a creature, kept in memory (``output_log`` of a recipe)."""
 
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from kohakuterrarium.modules.output.base import OutputModule
-from kohakuterrarium.utils.logging import get_logger
+from kohakuterrarium.modules.output.base import BaseOutputModule
 
-logger = get_logger(__name__)
+_TEXT_TYPES = ("text", "stream_flush")
 
 
 @dataclass
@@ -27,119 +26,73 @@ class LogEntry:
         return self.content[:max_len] + "..."
 
 
-class OutputLogCapture:
-    """Forward output while retaining recent entries in a bounded ring buffer.
+class OutputLogCapture(BaseOutputModule):
+    """Keep the newest ``max_entries`` texts and activities of a creature.
 
-    Stream chunks become one log entry only when flushed; regular writes and
-    activities are captured immediately.
+    It listens beside the other outputs of an output router. Streamed text
+    becomes one entry when it is flushed; whole texts and activities are kept
+    at once.
     """
 
-    def __init__(self, wrapped: OutputModule, max_entries: int = 100):
-        self._wrapped = wrapped
-        self._entries: deque[LogEntry] = deque(maxlen=max_entries)
-        self._stream_buffer: str = ""
-        self._max_entries = max_entries
+    def __init__(self, max_entries: int = 100):
+        super().__init__()
+        self.max_entries = max(0, max_entries)
+        self._entries: deque[LogEntry] = deque(maxlen=self.max_entries)
+        self._streamed: list[str] = []
 
-    # ------------------------------------------------------------------
-    # OutputModule protocol
-    # ------------------------------------------------------------------
-
-    async def start(self) -> None:
-        """Start the wrapped output module."""
-        await self._wrapped.start()
-
-    async def stop(self) -> None:
-        """Flush remaining buffer, then stop the wrapped module."""
-        await self.flush()
-        await self._wrapped.stop()
+    def _keep(self, content: str, entry_type: str, **metadata: Any) -> None:
+        self._entries.append(LogEntry(datetime.now(), content, entry_type, metadata))
 
     async def write(self, content: str) -> None:
-        """Write content to wrapped module and log it."""
-        await self._wrapped.write(content)
+        """Keep a whole text."""
         if content:
-            self._entries.append(
-                LogEntry(
-                    timestamp=datetime.now(),
-                    content=content,
-                    entry_type="text",
-                )
-            )
+            self._keep(content, "text")
 
     async def write_stream(self, chunk: str) -> None:
-        """Stream a chunk to wrapped module and accumulate in buffer."""
-        await self._wrapped.write_stream(chunk)
-        self._stream_buffer += chunk
+        """Collect a part of a text until the next flush."""
+        if chunk:
+            self._streamed.append(chunk)
 
     async def flush(self) -> None:
-        """Flush wrapped module and log any accumulated stream buffer."""
-        await self._wrapped.flush()
-        if self._stream_buffer:
-            self._entries.append(
-                LogEntry(
-                    timestamp=datetime.now(),
-                    content=self._stream_buffer,
-                    entry_type="stream_flush",
-                )
-            )
-            self._stream_buffer = ""
-
-    async def on_processing_start(self) -> None:
-        """Forward processing start to wrapped module."""
-        await self._wrapped.on_processing_start()
+        """Keep the text streamed since the last flush."""
+        if self._streamed:
+            content = "".join(self._streamed)
+            self._streamed.clear()
+            self._keep(content, "stream_flush")
 
     async def on_processing_end(self) -> None:
-        """Forward processing end to wrapped module."""
-        await self._wrapped.on_processing_end()
+        """Keep what the turn said last."""
+        await self.flush()
 
     def on_activity(self, activity_type: str, detail: str) -> None:
-        """Forward activity to wrapped module and log it."""
-        self._wrapped.on_activity(activity_type, detail)
-        self._entries.append(
-            LogEntry(
-                timestamp=datetime.now(),
-                content=detail,
-                entry_type="activity",
-                metadata={"activity_type": activity_type},
-            )
-        )
-
-    # ------------------------------------------------------------------
-    # Log access
-    # ------------------------------------------------------------------
+        """Keep an activity, such as a tool call."""
+        self._keep(detail, "activity", activity_type=activity_type)
 
     def get_entries(
         self,
         last_n: int = 20,
         entry_type: str | None = None,
     ) -> list[LogEntry]:
-        """Get recent log entries, optionally filtered by type."""
-        entries = list(self._entries)
-        if entry_type:
-            entries = [e for e in entries if e.entry_type == entry_type]
-        return entries[-last_n:]
+        """The newest ``last_n`` entries, oldest first, of one type or of all."""
+        return _newest(
+            [e for e in self._entries if entry_type in (None, e.entry_type)], last_n
+        )
 
     def get_text(self, last_n: int = 10) -> str:
-        """Get recent text output concatenated (excludes activity)."""
-        text_entries = self.get_entries(last_n=last_n, entry_type=None)
-        return "\n".join(
-            e.content for e in text_entries if e.entry_type in ("text", "stream_flush")
-        )
+        """The newest ``last_n`` texts, one below the other, without activities."""
+        texts = [e.content for e in self._entries if e.entry_type in _TEXT_TYPES]
+        return "\n".join(_newest(texts, last_n))
 
     def clear(self) -> None:
         """Clear the log buffer."""
         self._entries.clear()
-        self._stream_buffer = ""
+        self._streamed.clear()
 
     @property
     def entry_count(self) -> int:
         """Number of entries currently in the log."""
         return len(self._entries)
 
-    # ------------------------------------------------------------------
-    # Pass-through helpers
-    # ------------------------------------------------------------------
 
-    def reset(self) -> None:
-        """Pass through reset to wrapped module if supported."""
-        if hasattr(self._wrapped, "reset"):
-            self._wrapped.reset()
+def _newest(items: list, count: int) -> list:
+    return items[-count:] if count > 0 else []

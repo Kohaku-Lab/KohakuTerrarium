@@ -12,6 +12,7 @@ export const browserAPI = {
   read: (node) => send("get", "", node),
   save: (node, open) => send("put", "", node, { open }),
   setUp: (node, chromium) => send("post", "/set-up", node, { chromium }),
+  use: (node, program) => send("put", "/program", node, { program }),
   remove: (node) => send("delete", "/program", node),
   signIn: (node) => send("post", "/sign-in", node),
   signedIn: (node) => send("delete", "/sign-in", node),

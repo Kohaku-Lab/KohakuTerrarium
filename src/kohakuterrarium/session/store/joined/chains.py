@@ -5,13 +5,16 @@ under a new name from some turn on, the later name's first turn continues the
 turn count of the earlier one; that continuity identifies the parts.
 """
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
 from kohakuterrarium.session.store.events.seq_index import event_seq
 from kohakuterrarium.session.vault.io import key_text, read_values, scan_keys
+from kohakuterrarium.terrarium.creature.ids import (
+    _decode_creature_name,
+    is_minted_key,
+)
 from kohakuterrarium.utils.logging import get_logger
 
 logger = get_logger(__name__)
@@ -21,7 +24,6 @@ _HEAD_ROWS = 64
 _TURN_OPEN = "processing_start"
 _OPENERS = frozenset({"user_input", "user_message", _TURN_OPEN})
 _HOOK_TIMING = "plugin_hook_timing"
-_ID_SUFFIX = re.compile(r"_[0-9a-f]{8}$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,14 +67,21 @@ def chain_from_record(raw: Any) -> Chain | None:
     return Chain(list(names), [list(segment) for segment in segments])
 
 
-def live_creatures(manifest: Any) -> dict[str, set[str]]:
+def live_creatures(manifest: Any) -> dict[str, set[str] | None]:
     """Each manifest creature's record name with the names it may have started as."""
     creatures = manifest.get("creatures") if isinstance(manifest, dict) else None
-    out: dict[str, set[str]] = {}
+    out: dict[str, set[str] | None] = {}
     for item in creatures if isinstance(creatures, (list, tuple)) else ():
         if not isinstance(item, dict) or not isinstance(item.get("name"), str):
             continue
-        stem = _ID_SUFFIX.sub("", str(item.get("creature_id") or ""))
+        if item.get("display_name") and is_minted_key(
+            item["name"],
+            str(item.get("creature_id") or ""),
+            item.get("former_ids") or (),
+        ):
+            out[item["name"]] = None
+            continue
+        stem = _decode_creature_name(str(item.get("creature_id") or ""))
         out[item["name"]] = {str(item.get("config_name") or ""), stem} - {""}
     return out
 
@@ -176,7 +185,10 @@ def _build(names: set[str], rows: dict[str, list[_Row]], empty: list[str]) -> Ch
 
 
 def find_chains(
-    events: Any, namespaces: set[str], live: dict[str, set[str]], chatted: set[str]
+    events: Any,
+    namespaces: set[str],
+    live: dict[str, set[str] | None],
+    chatted: set[str],
 ) -> dict[str, Chain]:
     """Chains keyed by the first record name of each split history.
 
@@ -184,6 +196,9 @@ def find_chains(
     whose saved conversation has messages. Only a chain that belongs to exactly
     one live creature is returned; an ambiguous one is logged and left alone.
     """
+    fixed = {name for name, origins in live.items() if origins is None}
+    namespaces = namespaces - fixed
+    live = {name: origins for name, origins in live.items() if origins is not None}
     if not live or not namespaces - set(live):
         return {}
     keys = {

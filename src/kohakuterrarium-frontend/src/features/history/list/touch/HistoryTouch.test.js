@@ -185,6 +185,21 @@ describe("a row of the History list", () => {
     expect(create).not.toHaveBeenCalled()
   })
 
+  it("shows on a tap what can be done with a session that cannot be read", async () => {
+    api.list.mockResolvedValue({
+      sessions: [session("lost", { damage: "unreadable" })],
+      total: 1,
+    })
+    const openTab = vi.spyOn(useTabsStore(), "openTab")
+    await mountPage()
+    await row("lost").get('[data-test="history-open"]').trigger("click")
+    await flushPromises()
+    expect(openTab).not.toHaveBeenCalled()
+    expect(body("history-act-download")).not.toBeNull()
+    expect(body("history-act-delete")).not.toBeNull()
+    expect(body("history-resume")).toBeNull()
+  })
+
   it("opens its actions on a held finger, without the tap that ends it", async () => {
     vi.useFakeTimers()
     const openTab = vi.spyOn(useTabsStore(), "openTab")

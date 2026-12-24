@@ -188,7 +188,7 @@ kt serve stop
 - **`kt run` 显示 "no model set"**。 还没有连接模型。请执行 `kt setup` 或 `kt model default <name>`，或传入 `--llm <name>`。
 - **生物说没有可用的模型，或说你没有登录 Codex**。 设置好 key 或执行 `kt login codex`，再发送一次消息：已经打开的会话会直接用上，对话会保留。
 - **不确定模型能不能用**。 `kt doctor` 检查凭证是否存在；`kt doctor --ping` 会用它们发出一次真实请求。
-- **`kt app` 没有打开窗口。** 用 pip 安装时需要 `pip install "kohakuterrarium[desktop]"`。Linux 上还需要[系统的 webview](desktop-app.md#linux-上的-kt-app)，没有时会改用浏览器打开。`kt web` 两者都不需要。
+- **`kt app` 说需要 pywebview。** 执行它写出的命令。Linux 上的窗口还需要[系统的 webview](desktop-app.md#linux-上的-kt-app)，没有时会改用浏览器打开。`kt web` 两者都不需要。
 
 ## 另请参见
 

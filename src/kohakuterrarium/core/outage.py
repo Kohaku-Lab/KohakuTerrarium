@@ -7,7 +7,8 @@ woken there by the user.
 
 import asyncio
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -34,6 +35,8 @@ _SPREAD = 0.1
 _MOST_SPREAD_S = 15.0
 
 _turns = Turns()
+# Whether the creatures built here wait when no setting says so.
+_unless_set: ContextVar[bool] = ContextVar("outage_unless_set", default=True)
 
 
 class Woken(Enum):
@@ -113,7 +116,8 @@ class Tries:
         fault = passing_fault(exc, now)
         if fault is None or (fault.until or 0.0) - now > LONGEST_WAIT_S:
             return None
-        policy = outage_policy(model_identity_for(llm).provider or "", desk.own)
+        provider = model_identity_for(llm).provider or ""
+        policy = outage_policy(provider, desk.own, unless_set=desk.unless_set)
         attempt = self._made + 1
         if not policy.allows(attempt):
             return None
@@ -140,16 +144,28 @@ class Tries:
         return None if woken is Woken.STOPPED else woken
 
 
+def wait_only_if_set(desks: "Iterable[OutageDesk]" = ()) -> None:
+    """A script runs these creatures: a fault ends the turn unless a setting says to wait.
+
+    Holds for ``desks`` and for every creature that is built in this context later.
+    """
+    _unless_set.set(False)
+    for desk in desks:
+        desk.unless_set = False
+
+
 class OutageDesk:
     """Everything in one creature that waits for a service now.
 
     ``own`` is what the creature's config changes of the provider's setting;
     ``changed`` is called with :meth:`told` whenever that is another, and with it
     everybody in ``watchers``. ``waits`` is paused while anything waits here.
+    ``unless_set`` is whether it waits when no setting says so.
     """
 
     def __init__(self, own: Any, changed: Callable[[dict[str, Any] | None], None]):
         self.own = own
+        self.unless_set = _unless_set.get()
         self.clock = Clock()
         self.watchers: set[Callable[[], None]] = set()
         self.waits = WaitGroup()

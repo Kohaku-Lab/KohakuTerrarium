@@ -11,6 +11,7 @@ export default {
     "outage.model": "Change model",
     "outage.returns": "The service answers again at {time}.",
     "outage.state": "waits for its model's service",
+    "outage.waiting": "Waiting",
     "chat.row.answerBrokeOff": "The answer broke off. The creature goes on from there.",
   },
   "zh-TW": {
@@ -24,6 +25,7 @@ export default {
     "outage.model": "更換模型",
     "outage.returns": "服務會在 {time} 恢復。",
     "outage.state": "在等模型的服務",
+    "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中斷了，生物會接著做下去。",
   },
   "zh-CN": {
@@ -37,6 +39,7 @@ export default {
     "outage.model": "更换模型",
     "outage.returns": "服务会在 {time} 恢复。",
     "outage.state": "在等模型的服务",
+    "outage.waiting": "等待中",
     "chat.row.answerBrokeOff": "回答中断了，生物会接着做下去。",
   },
   ja: {
@@ -50,6 +53,7 @@ export default {
     "outage.model": "モデルを変更",
     "outage.returns": "サービスは {time} に再開します。",
     "outage.state": "モデルのサービスを待っています",
+    "outage.waiting": "待機中",
     "chat.row.answerBrokeOff": "回答が途切れました。クリーチャーは続きから作業します。",
   },
   ko: {
@@ -63,6 +67,7 @@ export default {
     "outage.model": "모델 변경",
     "outage.returns": "서비스는 {time}에 다시 응답합니다.",
     "outage.state": "모델 서비스를 기다리는 중",
+    "outage.waiting": "대기 중",
     "chat.row.answerBrokeOff": "답변이 끊겼습니다. 크리처가 이어서 진행합니다.",
   },
   de: {
@@ -76,6 +81,7 @@ export default {
     "outage.model": "Modell wechseln",
     "outage.returns": "Der Dienst antwortet wieder ab {time}.",
     "outage.state": "wartet auf den Dienst seines Modells",
+    "outage.waiting": "Wartet",
     "chat.row.answerBrokeOff": "Die Antwort brach ab. Die Kreatur macht dort weiter.",
   },
 }

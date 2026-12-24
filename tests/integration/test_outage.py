@@ -15,7 +15,7 @@ import yaml
 
 from kohakuterrarium import tool as kt_tool
 from kohakuterrarium.core.config.types import AgentConfig
-from kohakuterrarium.core.outage import GO_ON_TEXT
+from kohakuterrarium.core.outage import GO_ON_TEXT, wait_only_if_set
 from kohakuterrarium.core.termination import TerminationChecker, TerminationConfig
 from kohakuterrarium.llm.profiles.api_keys import save_api_key
 from kohakuterrarium.llm.profiles.outage import save_outage
@@ -392,6 +392,42 @@ async def test_a_creature_goes_on_after_its_service_was_away(tmp_path, monkeypat
             assert runs == ["one", "two", "three"]
             asked = json.dumps(server.chats[-1]["messages"])
             assert asked.count("noted three") == asked.count("Once more.") == 1
+
+
+@pytest.mark.parametrize(
+    ("provider", "own", "waits"),
+    [
+        (None, None, False),
+        ({"enabled": True}, None, True),
+        ({"tries": 3}, None, True),
+        (False, None, False),
+        (None, True, True),
+        ({"enabled": True}, False, False),
+    ],
+)
+async def test_without_a_person_it_waits_only_when_a_setting_says_so(
+    tmp_path, provider, own, waits
+):
+    async def script_runs_it(server):
+        wait_only_if_set()
+        async with Terrarium() as engine:
+            save_outage("relay", provider)
+            config = _write_config(server, tmp_path, outage=own)
+            creature = await engine.add_creature(config, pwd=str(tmp_path))
+            world = _World(server, engine, creature)
+            server.script += [DOWN, Answer("back")]
+            turn = world.say("work")
+            if waits:
+                await world.waiting(1)
+                assert await world.press()
+            result = await turn
+            assert (result.status, len(server.chats)) == (
+                ("ok", 2) if waits else ("error", 1)
+            )
+
+    with real_llm_providers(), fake_model_server() as server:
+        # What the run of a script sets holds for its own task alone.
+        await asyncio.create_task(script_runs_it(server))
 
 
 async def test_a_creature_that_waits_when_kt_ends_goes_on_with_the_next_start(
