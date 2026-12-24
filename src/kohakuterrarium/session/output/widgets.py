@@ -35,6 +35,15 @@ def close_left_open(store: Any, agent_name: str, waited_for: Collection[str]) ->
             store.append_event(agent_name, "widget_close", data)
 
 
+def nothing_open(store: Any, agent_name: str) -> bool:
+    """Whether the session is known to hold no open question, without its events."""
+    return (
+        verified_text_checkpoint(store, agent_name) is not None
+        and not store.open_questions_noted().get(agent_name)
+        and not store.forked_at()
+    )
+
+
 class SessionWidgetsMixin:
     """Persist widget opens, updates, state, messages, closes, inline-UI state and pearls."""
 
@@ -55,7 +64,7 @@ class SessionWidgetsMixin:
             close_left_open, self._store, self._event_key_prefix, waited_for
         )
         if (questions := getattr(widgets, "questions", None)) is not None:
-            questions.look()
+            questions.begin(nothing_open(self._store, self._event_key_prefix))
 
     async def on_widget(self, event: OutputEvent) -> None:
         if not self._capture_activity:

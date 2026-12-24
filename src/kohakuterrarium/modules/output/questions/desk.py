@@ -66,6 +66,8 @@ class QuestionDesk:
         self._granted: list[Granted] = []
         self._tasks: set[asyncio.Task] = set()
         self._any_open = False
+        # Whether the session held no open question when it was attached.
+        self._began_clear = False
         # What a list of all sessions shows of the open ones, as last looked at.
         self.listed: list[dict[str, Any]] = []
         self._noted: Any = None
@@ -132,6 +134,11 @@ class QuestionDesk:
 
     def _time_of(self, question: OpenQuestion) -> float:
         return self._asked_at.get(question.id) or question.asked_at
+
+    def begin(self, clear: bool) -> None:
+        """Take over the session just attached; ``clear`` when nothing in it is open."""
+        self._began_clear = clear
+        self.look()
 
     def look(self) -> None:
         """Read again what is open, and keep it where lists of sessions find it."""
@@ -313,6 +320,8 @@ class QuestionDesk:
         ]
 
     def _saved(self) -> list[OpenQuestion]:
+        if self._began_clear and not self._recent:
+            return []
         agent = self._agent
         store = getattr(agent, "session_store", None) if agent else None
         read = getattr(store, "open_question_rows", None)
