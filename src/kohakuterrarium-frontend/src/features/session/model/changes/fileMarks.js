@@ -12,7 +12,7 @@ import { creatureNameFor } from "@/features/session/model/creatureKeys"
 import { changesOf } from "@/features/session/model/changes/changesOf"
 import { THIS_SERVER } from "@/features/session/model/files/filesAt"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
-import { fullPath, pathKey } from "@/features/session/touch/files/changes"
+import { fullPath, pathKey } from "@/features/session/model/files/paths"
 import { useChanges } from "@/features/session/touch/files/useChanges"
 import { terrariumAPI } from "@/platform/api/api"
 

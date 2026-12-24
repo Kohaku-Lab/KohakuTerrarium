@@ -142,6 +142,24 @@ def _create_output_file() -> tuple[Path, Any]:
     return Path(handle.name), handle
 
 
+async def _open_output_file() -> tuple[Path, Any]:
+    """A new output file, made in a thread; one that nobody waits for any more goes away."""
+    making = asyncio.ensure_future(asyncio.to_thread(_create_output_file))
+    try:
+        return await asyncio.shield(making)
+    except asyncio.CancelledError:
+        making.add_done_callback(_give_up_output_file)
+        raise
+
+
+def _give_up_output_file(making: asyncio.Future) -> None:
+    if making.cancelled() or making.exception() is not None:
+        return
+    path, handle = making.result()
+    handle.close()
+    _remove_output_file(path)
+
+
 def _has_output(path: Path | None) -> bool:
     return path is not None and path.exists() and path.stat().st_size > 0
 
@@ -246,7 +264,7 @@ async def run_recorded(
 
     The file is gone when the program is stopped, unless its job knows it.
     """
-    path, handle = _create_output_file()
+    path, handle = await _open_output_file()
     report = getattr(context, "report_output_file", None)
     if report is not None:
         report(path)

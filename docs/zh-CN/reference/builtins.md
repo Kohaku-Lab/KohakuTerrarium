@@ -227,7 +227,7 @@ Chromium，来自页面的文字放在标记为不可信的 `page_content` 元�
 
  **`add_schedule`**（包装 `SchedulerTrigger`）：与时钟对齐的调度。
 
-- 参数：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必须且只能择一。
+- 参数：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必须且只能择一。电脑睡过去的时间，醒来后会补一次。
 
 ### 组工具（图编辑器）
 
@@ -456,6 +456,7 @@ LLM 可输出的内嵌命令，可取代工具调用。它们会直接与框架�
 | `gpt-6-luna` | 1.05M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
 | `gemini-4-neon` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
 | `gemini-4-carbon` | 1.05M | `low`, **`medium`**, `high` | - |
+| `gemini-4-hydrogen` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
 | `gemini-3.8-flash` | 1.05M | `low`, `medium`, **`high`** | - |
 | `gemini-3.5-flash-lite` | 1.05M | `minimal`, `low`, `medium`, **`high`** | - |
 | `glm-5.4` (`glm`) | 1.05M | `low`, `high`, **`max`** | - |

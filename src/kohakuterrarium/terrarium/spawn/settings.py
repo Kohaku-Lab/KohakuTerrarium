@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 from kohakuterrarium.core.config.load import check_spawn_value
 from kohakuterrarium.utils.config_dir import config_dir, config_path
+from kohakuterrarium.utils.file.atomic import write_json
 from kohakuterrarium.utils.file.look import stat_of
 
 # Generations ``by_generation`` lists at most.
@@ -88,9 +89,7 @@ def save_settings(values: dict[str, Any]) -> SpawnSettings:
     """
     global _read
     settings = _parse({**asdict(load_settings()), **values})
-    (config_dir() / "spawn.json").write_text(
-        json.dumps(asdict(settings), indent=2), "utf-8"
-    )
+    write_json(config_dir() / "spawn.json", asdict(settings))
     _read = None
     for watcher in list(_watchers):
         watcher.spawn_settings_changed()

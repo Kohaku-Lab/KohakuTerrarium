@@ -103,9 +103,10 @@ A provider whose address is on this computer or in its network, for example Olla
 needs no key. For a server elsewhere that asks for none, choose **Set Key → Needs no
 key** in **Settings → Providers**.
 
-In the desktop or web chat switcher, a provider with models of your own opens on
-**In KT**. Choose **Provider models** to browse the endpoint, or
-**In KT** to choose a local configuration. The switcher keeps your
+In the desktop or web chat switcher, a provider opens on **In KT**: your own models and
+the ones KT recommends, the others behind **Show more models**. Choose
+**Provider models** to browse the endpoint; a search that finds nothing in KT goes on
+there by itself. The switcher keeps your
 explicit choice when you move to another provider that supports it.
 Your models remain visible when discovery is offline.
 

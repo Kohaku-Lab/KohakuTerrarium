@@ -288,7 +288,8 @@ describe("useAttentionEffects", () => {
     const pages = new EventTarget()
     const asked = []
     const worker = { showNotification: async (title, more) => asked.push({ title, ...more }) }
-    Object.assign(pages, { register: async () => {}, ready: Promise.resolve(worker) })
+    const ready = Promise.resolve(worker)
+    Object.assign(pages, { register: async () => {}, getRegistrations: async () => [], ready })
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: pages })
     const wrapper = mountEffects()
     const [ada, ben] = [vi.fn(), vi.fn()]

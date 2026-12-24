@@ -16,12 +16,12 @@ tags:
 | 要做的事 | 网页、桌面应用 | ktui | 命令行 |
 |---|---|---|---|
 | 连接第一个模型 | 设置 → **设置与导览** | `/setup` | `kt setup` |
-| 输入密钥 | 设置 → **供应商** | `ctrl+k` → **API 密钥** | `kt config key set <provider>` |
+| 输入密钥 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config key set <provider>` |
 | 用订阅登录 | 设置 → **供应商** | `/login <provider>` | `kt login codex` |
 | 加入供应商，或自己的模型服务器 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config provider add` |
 | 删除供应商；每个地方都会问要不要连它的模型一起删 | 设置 → **供应商** | `ctrl+k` → **供应商** | `kt config provider delete <name>` |
-| 选择[服务没有响应时](#模型没有回答时)怎么做 | 设置 → **供应商** | | `kt config provider outage` |
-| 新增模型 | 设置 → **模型** → **新增模型** | `ctrl+k` → **你的模型** | `kt config llm add` |
+| 选择[服务没有响应时](#模型没有回答时)怎么做 | 设置 → **供应商** | `ctrl+k` → **供应商** → 那个供应商 | `kt config provider outage` |
+| 新增模型 | 设置 → **模型** → **新增模型** | `ctrl+k` → **模型** | `kt config llm add` |
 | 选择默认模型 | 设置 → **模型** → **默认模型** | `ctrl+k` → **默认模型** | `kt model default <name>` |
 | 更换运行中生物的模型 | 聊天里的模型名称 | `/model` | |
 | 只这一次用别的模型启动 | | | `kt-ui`、`kt run` 或 `kt resume` 加上 `--llm <name>` |

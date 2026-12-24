@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from "pinia"
 import { beforeEach, describe, expect, it } from "vitest"
 
 import TouchSession from "./TouchSession.vue"
-import { awayInstance } from "@/features/session/model/sessionModel"
+import { awayInstance } from "@/features/session/model/creatures"
 import { PHONE_INSTANCE, mountInSession, phoneChat } from "@/features/session/testing/phoneHost"
 
 beforeEach(() => {

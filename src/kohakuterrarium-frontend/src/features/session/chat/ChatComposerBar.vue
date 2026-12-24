@@ -95,14 +95,16 @@ import { apiErrorDetail } from "@/platform/api/apiErrors"
 import { useDensity } from "@/platform/device/useDensity"
 import { pastedPaths } from "@/platform/desktop/useDesktopFileDrop"
 import ActionButtons from "@/ext/kinds/ActionButtons.vue"
-import { ChatComposer, handleSlashKeydown, shouldSendOnEnter } from "@kohakuterrarium/chat-ui"
+import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
+import { shouldSendOnEnter } from "@/features/chat/composer/chatInput"
+import { handleSlashKeydown } from "@/features/chat/composer/slash/slashKeyboard"
 import { useI18n } from "@/platform/i18n/i18n"
 import { PROJECT_MOVE_HINT } from "@/features/shell/store/projectMove"
 import { waitingCount, waitingRows } from "@/features/chat/store/inbound/waitingEvents"
 
 /**
  * The v2 composer: queued messages and other events that wait for the creature, the pending-question banner, and the
- * chat-ui composer with the slash menu, the model pill and the context
+ * chat composer with the slash menu, the model pill and the context
  * meter in its toolbar. On phones the pill is the model chip and compact /
  * clear live in the session menu. State and actions come from the
  * column's `useComposerSend` (the `composer` prop). Emits `show-pending`

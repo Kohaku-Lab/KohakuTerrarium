@@ -230,7 +230,7 @@ JSON 結果（在 10000 個字元處截斷；`path` 把完整結果寫入檔案�
 
 **`add_schedule`**（包裝 `SchedulerTrigger`）：對齊時鐘的排程。
 
-- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一。
+- 參數：`prompt`（必填）；`every_minutes`、`daily_at`（HH:MM）、`hourly_at`（0-59）三者必須且只能擇一。電腦睡過去的時間，醒來後會補一次。
 
 ### 群組工具（圖編輯器）
 
@@ -457,6 +457,7 @@ LLM 可輸出的內嵌指令，可取代工具呼叫。它們會直接與框架�
 | `gpt-6-luna` | 1.05M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
 | `gemini-4-neon` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
 | `gemini-4-carbon` | 1.05M | `low`, **`medium`**, `high` | - |
+| `gemini-4-hydrogen` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
 | `gemini-3.8-flash` | 1.05M | `low`, `medium`, **`high`** | - |
 | `gemini-3.5-flash-lite` | 1.05M | `minimal`, `low`, `medium`, **`high`** | - |
 | `glm-5.4` (`glm`) | 1.05M | `low`, `high`, **`max`** | - |

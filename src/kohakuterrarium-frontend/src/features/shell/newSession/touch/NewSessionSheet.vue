@@ -54,7 +54,7 @@ import { useDensity } from "@/platform/device/useDensity"
 import { useI18n } from "@/platform/i18n/i18n"
 import { readLocalPref, writeLocalPref } from "@/platform/prefs/uiPrefs"
 import { useServerChanged } from "@/platform/ws/serverChanges/useServerChanged"
-import { ChatComposer } from "@kohakuterrarium/chat-ui"
+import ChatComposer from "@/features/chat/composer/ChatComposer.vue"
 
 /**
  * A new session on a phone starts with what it should do. Whom to ask and in

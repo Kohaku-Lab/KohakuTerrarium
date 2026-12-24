@@ -1,6 +1,6 @@
 /** Pictures of the creature's folder that a page names, as `data:` URLs. */
 
-import { isFilePath } from "@/features/chat/widgets/ktui/fileSource"
+import { isFilePath } from "@/features/chat/widgets/ktui/uiFiles"
 
 const NAMED = /["'(=]\s*([^"'()<>\n]+?\.(?:png|jpe?g|gif|webp|svg|avif|bmp))(?=["')\s>])/gi
 

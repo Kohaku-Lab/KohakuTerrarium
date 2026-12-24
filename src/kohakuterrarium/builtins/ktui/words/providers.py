@@ -3,7 +3,6 @@
 WORDS = {
     # the lists
     "providers": ("供應商", "供应商", "プロバイダー", "제공자", "Anbieter"),
-    "built in": ("內建", "内置", "内蔵", "내장", "ab Werk"),
     "+ add a provider": (
         "+ 新增供應商",
         "+ 添加供应商",
@@ -331,13 +330,6 @@ WORDS = {
         "名前か ID で絞り込み",
         "이름이나 ID로 필터",
         "Nach Name oder ID filtern",
-    ),
-    "Add {provider}/{selected} to your models?": (
-        "要把 {provider}/{selected} 加入你的模型嗎？",
-        "要把 {provider}/{selected} 加入你的模型吗？",
-        "{provider}/{selected} を自分のモデルに追加しますか？",
-        "{provider}/{selected}을(를) 내 모델에 추가할까요?",
-        "{provider}/{selected} zu deinen Modellen hinzufügen?",
     ),
     "Saved {provider}/{name}": (
         "已儲存 {provider}/{name}",
@@ -797,6 +789,13 @@ WORDS = {
         "プロバイダーに接続できません。もう一度試してください。",
         "제공자에 연결할 수 없습니다. 다시 시도하세요.",
         "Der Anbieter ist nicht erreichbar. Versuch es noch einmal.",
+    ),
+    "Nothing answers at the address of this provider. Start its model server, then try again.": (
+        "這個供應商的位址沒有回應。請先啟動它的模型伺服器，再試一次。",
+        "这个供应商的地址没有响应。请先启动它的模型服务器，再试一次。",
+        "このプロバイダーのアドレスから応答がありません。モデルサーバーを起動してから、もう一度試してください。",
+        "이 제공자의 주소에서 응답이 없습니다. 모델 서버를 시작한 뒤 다시 시도하세요.",
+        "Unter der Adresse dieses Anbieters antwortet nichts. Starte seinen Modellserver und versuch es noch einmal.",
     ),
     "The provider returned an invalid model list.": (
         "供應商傳回的模型清單無效。",

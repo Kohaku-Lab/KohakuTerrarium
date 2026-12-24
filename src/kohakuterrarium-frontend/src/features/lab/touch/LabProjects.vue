@@ -20,7 +20,9 @@
       <span v-if="few.length" class="font-mono text-[13px] text-warm-500">{{ listed.length }}</span>
       <span class="i-carbon-chevron-right text-warm-400 shrink-0" />
     </button>
-    <AppSheet v-if="allOpen" full :title="t('touch.lab.projects')" test-id="lab-projects-sheet" @close="allOpen = false"><RailProjects class="lab-all-projects pt-2" /></AppSheet>
+    <AppSheet v-if="allOpen" full :title="t('touch.lab.projects')" test-id="lab-projects-sheet" @close="allOpen = false"
+      ><div class="lab-all-projects pt-2"><slot /></div
+    ></AppSheet>
   </section>
 </template>
 
@@ -31,13 +33,13 @@ import AppSheet from "@/design/sheet/AppSheet.vue"
 import { whenLabel } from "@/features/history/list/historyRows"
 import { lastUsed } from "@/features/lab/model/lastProjects"
 import LabCap from "@/features/lab/touch/LabCap.vue"
-import { newHereBlocker } from "@/features/shell/rail/projectMenu"
+import { newHereBlocker } from "@/features/shell/store/newHere"
 import { isRemoteProject, useProjectsStore } from "@/features/shell/store/projects"
-import { RailProjects } from "@/features/shell/touch/lazyParts"
 import { useI18n } from "@/platform/i18n/i18n"
 
 /**
- * The projects used last on the phone's first page, and a row to all of them.
+ * The projects used last on the phone's first page, and a row to all of them,
+ * which the slot draws in a sheet.
  * `open` asks for the sessions of one, `new` for a new session in its folder.
  */
 defineEmits(["open", "new"])

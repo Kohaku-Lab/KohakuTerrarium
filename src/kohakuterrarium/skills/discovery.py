@@ -4,7 +4,9 @@ Registration runs from package to creature to user to project so last-wins
 storage favors narrower scopes. Folder-form skills shadow flat files per root.
 """
 
+from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from kohakuterrarium.packages.locations import get_package_path
 from kohakuterrarium.packages.walk import list_packages
@@ -25,6 +27,12 @@ logger = get_logger(__name__)
 CREATURE_SKILL_SUBDIR: str = "prompts/skills"
 
 
+@lru_cache(maxsize=512)
+def _parts(text: str) -> tuple[Any, str]:
+    """The frontmatter, not to be changed, and the body of a skill file."""
+    return parse_frontmatter(text)
+
+
 def load_skill_from_path(
     skill_md: Path,
     *,
@@ -43,7 +51,7 @@ def load_skill_from_path(
         if text is None:
             return None
 
-        frontmatter, body = parse_frontmatter(text)
+        frontmatter, body = _parts(text)
         if not isinstance(frontmatter, dict):
             frontmatter = {}
 

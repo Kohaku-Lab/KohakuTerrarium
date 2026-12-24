@@ -65,6 +65,6 @@ export function bareModelName(id) {
   return slash >= 0 ? base.slice(slash + 1) : base
 }
 
-export { formatTokens } from "@/features/session/model/status/statusModel"
+export { formatTokens } from "@/design/format/usage"
 
 export { apiErrorDetail as errorText } from "@/platform/api/apiErrors"

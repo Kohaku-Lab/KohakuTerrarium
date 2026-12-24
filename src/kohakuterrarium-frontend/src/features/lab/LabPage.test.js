@@ -298,10 +298,10 @@ describe("LabPage on a desktop", () => {
     expect(localStorage.getItem("kt.lab.view")).toBe("bench")
   })
 
-  it("offers a session menu from ⋯ and right-click: look inside, open, inspector, and stop after confirming", async () => {
+  it("offers a session menu from ⋯ and right-click: look inside, open, inspector, and stop, asked about while a creature works", async () => {
     const tabs = useTabsStore()
     const openSurface = vi.spyOn(tabs, "openSurface").mockResolvedValue()
-    const { w } = await mountLab()
+    const { w, live } = await mountLab()
     const menuItem = (label) =>
       [...document.querySelectorAll("[role='menuitem']")].find((b) => b.textContent.includes(label))
     await w.find("[data-test='lab-tile-more']").trigger("click")
@@ -325,6 +325,16 @@ describe("LabPage on a desktop", () => {
     await w.find("[data-test='lab-tile-g1']").trigger("contextmenu", { clientX: 40, clientY: 50 })
     menuItem("graph.action.stopSession").click()
     await flushPromises()
+    expect(sessionApi.stopActive).toHaveBeenCalledWith("g1")
+
+    messages.confirm.mockClear()
+    sessionApi.stopActive.mockClear()
+    live.snapshot = { graphs: [graph("g1", "alpha", { creatures: [creature("rests")] })] }
+    await flushPromises()
+    await w.find("[data-test='lab-tile-g1']").trigger("contextmenu", { clientX: 40, clientY: 50 })
+    menuItem("graph.action.stopSession").click()
+    await flushPromises()
+    expect(messages.confirm).not.toHaveBeenCalled()
     expect(sessionApi.stopActive).toHaveBeenCalledWith("g1")
   })
 

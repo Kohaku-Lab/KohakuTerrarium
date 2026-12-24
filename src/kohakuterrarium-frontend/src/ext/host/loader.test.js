@@ -40,7 +40,7 @@ import {
   petSelectionKey,
 } from "@/ext/overlay/overlays"
 import { resetStartupChecks } from "@/ext/overlay/overlayStartup"
-import { _resetUIPrefsForTests, ensureUIPrefsLoaded } from "@/platform/prefs/uiPrefs"
+import { _resetUIPrefsForTests, ensureUIPrefsLoaded, keepPrefsOn } from "@/platform/prefs/uiPrefs"
 
 const Comp = { template: "<div>x</div>" }
 
@@ -76,6 +76,7 @@ describe("ui extension loader", () => {
     unloadUiExtensions()
     vi.clearAllMocks()
     _resetUIPrefsForTests()
+    keepPrefsOn(settingsAPI)
     resetStartupChecks()
     imported = []
     api.post.mockResolvedValue({ data: { token: "TOK", expires_at: Date.now() / 1000 + 3600 } })

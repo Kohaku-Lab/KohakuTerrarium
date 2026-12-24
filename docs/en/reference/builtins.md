@@ -320,7 +320,7 @@ id; the trigger itself runs in the background.
 
 **`add_schedule`** (wraps `SchedulerTrigger`): Clock-aligned schedule.
 
-- Args: `prompt` (required); exactly one of `every_minutes`, `daily_at` (HH:MM), `hourly_at` (0-59).
+- Args: `prompt` (required); exactly one of `every_minutes`, `daily_at` (HH:MM), `hourly_at` (0-59). A time that the computer slept through comes once when it wakes.
 
 ### Group tools
 
@@ -584,6 +584,7 @@ On a free ChatGPT account the setup starts with `gpt-6-luna`, the model such an 
 | `gpt-6-luna` | 1.05M | `off`, `low`, **`medium`**, `high`, `xhigh`, `max` | - |
 | `gemini-4-neon` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
 | `gemini-4-carbon` | 1.05M | `low`, **`medium`**, `high` | - |
+| `gemini-4-hydrogen` | 1.05M | `low`, **`medium`**, `high`, `xhigh` | - |
 | `gemini-3.8-flash` | 1.05M | `low`, `medium`, **`high`** | - |
 | `gemini-3.5-flash-lite` | 1.05M | `minimal`, `low`, `medium`, **`high`** | - |
 | `glm-5.4` (`glm`) | 1.05M | `low`, `high`, **`max`** | - |

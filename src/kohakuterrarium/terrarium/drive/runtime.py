@@ -33,6 +33,7 @@ from kohakuterrarium.terrarium.drive.config import (
     validate_runtime_selection,
 )
 from kohakuterrarium.terrarium.drive.policy import UNFINISHED_STATUSES
+from kohakuterrarium.terrarium.drive.errors import DriveStorageAwayError
 from kohakuterrarium.terrarium.drive.requests import DriveQuery
 from kohakuterrarium.terrarium.drive.injection import (
     install_drive_runtime,
@@ -405,9 +406,6 @@ class DriveRuntime:
             return
         if not creature.is_running:
             return
-        session_dir = getattr(self._engine, "_session_dir", None)
-        if session_dir is not None:
-            await recover_split_intents(session_dir)
         # Topology changes can close the repository while this task waits on the
         # barrier, so a raced reconciliation must stop before manager startup.
         repo = self._registry.repository_for(creature.graph_id)
@@ -500,6 +498,9 @@ class DriveRuntime:
             await manager.resume_user_interrupted(creature_id)
         except DriveRepositoryClosedError:
             return
+        except DriveStorageAwayError as error:
+            # The chat already says that the session cannot be saved.
+            logger.warning("Paused drives wait for a later turn", error=str(error))
 
     async def on_creature_removed(
         self,

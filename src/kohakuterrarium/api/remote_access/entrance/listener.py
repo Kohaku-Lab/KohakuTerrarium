@@ -9,6 +9,7 @@ from contextlib import contextmanager
 import uvicorn
 from starlette.types import ASGIApp
 
+from kohakuterrarium.serving.page_socket import PageSocket
 from kohakuterrarium.utils.host_api import announce, withdraw
 
 _START_SECONDS = 10
@@ -58,6 +59,7 @@ class Listener:
                 log_config=None,
                 proxy_headers=False,
                 server_header=False,
+                ws=PageSocket,
                 timeout_graceful_shutdown=_DRAIN_SECONDS,
             )
         )

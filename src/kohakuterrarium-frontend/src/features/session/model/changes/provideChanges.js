@@ -4,7 +4,7 @@ import { provideChangeHost } from "@/features/chat/tools/change/changeHost"
 import { useEditorStore } from "@/features/editor/store/editor"
 import { creaturePlace } from "@/features/session/model/files/reference/creaturePlace"
 import { useSessionV2 } from "@/features/session/model/sessionContext"
-import { fullPath, pathBelow } from "@/features/session/touch/files/changes"
+import { fullPath, pathBelow } from "@/features/session/model/files/paths"
 
 /** A function that gives the change host of a creature; see `chat/tools/change/changeHost.js`. */
 export function useUndoHosts() {

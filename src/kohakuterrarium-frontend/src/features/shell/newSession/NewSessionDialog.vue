@@ -3,7 +3,7 @@
     <section class="kt-tap kt-v2-float kt-v2-edge w-[min(860px,100%)] h-[min(640px,100%)] rounded-2xl border shadow-2xl grid grid-cols-[216px_minmax(0,1fr)] max-sm:grid-cols-1 max-sm:grid-rows-[auto_minmax(0,1fr)] overflow-hidden" role="dialog" aria-modal="true" :aria-label="t('lab.new.title')">
       <nav class="kt-v2-panel kt-v2-edge border-r max-sm:border-r-0 max-sm:border-b flex sm:flex-col gap-1 p-3">
         <h2 class="px-2 pb-2 kt-text-body font-semibold text-warm-800 dark:text-warm-100 max-sm:hidden">{{ t("lab.new.title") }}</h2>
-        <button v-for="m in MODES" :key="m.id" type="button" class="text-left px-2.5 py-2 rounded-lg flex items-start gap-2.5 max-sm:flex-1" :class="kind === m.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-100 dark:hover:bg-warm-800'" :disabled="starting" :data-test="`new-mode-${m.id}`" @click="setMode(m.id)">
+        <button v-for="m in MODES" :key="m.id" type="button" class="text-left px-2.5 py-2 rounded-lg flex items-start gap-2.5 max-sm:flex-1" :class="kind === m.id ? 'bg-iolite/12 text-iolite dark:text-iolite-light' : 'text-warm-700 dark:text-warm-200 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :disabled="starting" :data-test="`new-mode-${m.id}`" @click="setMode(m.id)">
           <span :class="m.icon" class="mt-0.5 shrink-0" />
           <span class="min-w-0">
             <span class="block kt-text-body font-medium">{{ t(`lab.new.mode.${m.id}`) }}</span>
@@ -35,7 +35,7 @@
           <div v-if="!silent" class="flex flex-wrap items-center gap-2 kt-text-body">
             <span class="text-warm-500">{{ t("lab.new.openAfter") }}</span>
             <div class="kt-v2-edge flex rounded-lg border overflow-hidden" role="radiogroup">
-              <button v-for="o in OPEN_MODES" :key="o" type="button" role="radio" :aria-checked="attachMode === o" class="h-7 px-3 whitespace-nowrap" :class="attachMode === o ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800'" :data-test="`new-open-${o}`" @click="attachMode = o">{{ t(`lab.new.open.${o}`) }}</button>
+              <button v-for="o in OPEN_MODES" :key="o" type="button" role="radio" :aria-checked="attachMode === o" class="h-7 px-3 whitespace-nowrap" :class="attachMode === o ? 'bg-iolite text-white' : 'text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800'" :data-test="`new-open-${o}`" @click="attachMode = o">{{ t(`lab.new.open.${o}`) }}</button>
             </div>
           </div>
         </fieldset>
@@ -45,7 +45,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" class="kt-text-body whitespace-nowrap text-iolite dark:text-iolite-light hover:underline" data-test="new-history" @click="openHistory">{{ t("lab.new.resumeInstead") }}</button>
             <span class="flex items-center gap-2 ml-auto">
-              <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="starting" @click="close">{{ t("lab.new.cancel") }}</button>
+              <button type="button" class="h-8 px-4 rounded-lg kt-text-body text-warm-600 dark:text-warm-300 hover:bg-warm-200/60 dark:hover:bg-warm-800 disabled:opacity-50" :disabled="starting" @click="close">{{ t("lab.new.cancel") }}</button>
               <button type="button" class="h-8 px-4 rounded-lg kt-text-body bg-iolite text-white hover:bg-iolite-shadow disabled:opacity-50" :disabled="!canSubmit" :title="canSubmit || starting ? '' : t('lab.new.missing')" data-test="new-submit" @click="submit">{{ starting ? t("lab.new.starting") : t("lab.new.start") }}</button>
             </span>
           </div>

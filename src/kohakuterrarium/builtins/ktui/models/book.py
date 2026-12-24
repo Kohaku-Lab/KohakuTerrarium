@@ -16,7 +16,6 @@ from kohakuterrarium.builtins.ktui.models.items import model_name
 from kohakuterrarium.builtins.ktui.models.offers import SAVED_AS
 from kohakuterrarium.builtins.ktui.models.sources import (
     CHANGED,
-    LocalModels,
     ModelSource,
     PresetsChanged,
     source_for,
@@ -46,22 +45,19 @@ class Listed:
 
 
 class ModelBook:
-    """``KtuiShell.models``. An entry of None stands for the default model of this machine.
-    ``changed`` is called when more was read."""
+    """``KtuiShell.models``; ``changed`` is called when more was read."""
 
     def __init__(self, shell: "KtuiShell", changed: Callable[[], None]):
         self.shell = shell
         self._changed = changed
         self._listed: dict[str, Listed] = {}
 
-    def listed(self, entry: "Entry | None") -> Listed:
+    def listed(self, entry: "Entry") -> Listed:
         """What is known now; a server's presets come later."""
-        agent = entry.agent if entry is not None else None
-        key = entry.creature.creature_id if entry is not None else ""
+        agent, key = entry.agent, entry.creature.creature_id
         listed = self._listed.get(key)
         if listed is None or listed.source.agent is not agent:
-            source = source_for(agent) if entry is not None else LocalModels()
-            listed = self._listed[key] = Listed(source)
+            listed = self._listed[key] = Listed(source_for(agent))
         if not listed.known:
             now = listed.source.presets_now()
             listed.known = True
@@ -77,7 +73,7 @@ class ModelBook:
             return ""
         return model_name(selector, self.listed(self.shell.focused).presets)
 
-    def look(self, entry: "Entry | None", again: str = "") -> None:
+    def look(self, entry: "Entry", again: str = "") -> None:
         """The providers' lists are looked at: reads them, once until :meth:`forget`.
         ``again`` names a provider that is asked for a new list."""
         listed = self.listed(entry)
@@ -119,14 +115,9 @@ class ModelBook:
                 listed.lists[got.name] = got
                 self._changed()
 
-    async def use(
-        self,
-        entry: "Entry | None",
-        key: str,
-        keep: Callable[[str], None] | None = None,
-    ) -> None:
+    async def use(self, entry: "Entry", key: str) -> None:
         """Uses a model by its ``provider/id`` in the provider's list: saves what it needs,
-        then switches the creature, or without one gives its id to ``keep``."""
+        then switches the creature."""
         listed, settings = self.listed(entry), self.shell.settings
         provider, _, model = key.partition("/")
         rows = listed.lists[provider].rows or []
@@ -151,8 +142,5 @@ class ModelBook:
                 say("model not saved: {why}", why=reason(exc)), "error"
             )
             return
-        if entry is not None:
-            await settings.use_model(entry, selector)
-        elif keep is not None:
-            keep(selector)
+        await settings.use_model(entry, selector)
         self.forget()

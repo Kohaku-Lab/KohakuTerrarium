@@ -4,24 +4,24 @@
       <div class="px-3 py-1 text-warm-400 truncate kt-text-micro border-b border-warm-200 dark:border-warm-700 mb-1">
         {{ name }}
       </div>
-      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="emitAndClose('toggle-chat')">
+      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" @click="emitAndClose('toggle-chat')">
         <span class="i-carbon-chat" />
         {{ chatOpen ? t("shell.rail.closeChat") : t("shell.rail.openChat") }}
       </button>
-      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" @click="emitAndClose('toggle-inspector')">
+      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" @click="emitAndClose('toggle-inspector')">
         <span class="i-carbon-radar" />
         {{ inspectorOpen ? t("shell.rail.closeInspector") : t("shell.rail.openInspector") }}
       </button>
-      <button v-if="canPopOut" class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" data-test="rail-open-in-window" @click="openInWindow">
+      <button v-if="canPopOut" class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" data-test="rail-open-in-window" @click="openInWindow">
         <span class="i-carbon-launch" />
         {{ t("shell.rail.openInWindow") }}
       </button>
       <div class="border-t border-warm-200 dark:border-warm-700 my-1" />
-      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!chatOpen && !inspectorOpen" :class="{ 'opacity-50 cursor-not-allowed': !chatOpen && !inspectorOpen }" @click="emitAndClose('detach')">
+      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2" :disabled="!chatOpen && !inspectorOpen" :class="{ 'opacity-50 cursor-not-allowed': !chatOpen && !inspectorOpen }" @click="emitAndClose('detach')">
         <span class="i-carbon-connection-signal-off" />
         {{ t("shell.rail.detachAll") }}
       </button>
-      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-100 dark:hover:bg-warm-800 flex items-center gap-2 text-coral" @click="emitAndClose('end')">
+      <button class="w-full text-left px-3 py-1.5 hover:bg-warm-200/60 dark:hover:bg-warm-800 flex items-center gap-2 text-coral" @click="emitAndClose('end')">
         <span class="i-carbon-stop-filled" />
         {{ t("shell.rail.endConversation") }}
       </button>

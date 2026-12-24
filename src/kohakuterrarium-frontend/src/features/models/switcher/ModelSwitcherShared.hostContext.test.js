@@ -30,10 +30,12 @@ function makeContext(overrides = {}) {
     has_root: true,
     creatures: [{ name: "root", is_root: true }, { name: "beta" }],
   })
-  const inventory = createModelInventory({
-    getHostKey: () => overrides.hostKey?.value || "host-a",
-    fetchModels: async () => overrides.models || MODELS,
-  })
+  const inventory =
+    overrides.inventory ||
+    createModelInventory({
+      getHostKey: () => overrides.hostKey?.value || "host-a",
+      fetchModels: async () => overrides.models || MODELS,
+    })
   return {
     instance,
     isTerrarium: computed(() => instance.value?.type === "terrarium"),
@@ -83,8 +85,11 @@ function buttonByText(wrapper, text) {
   return wrapper.findAll("button").find((button) => button.text().trim() === text)
 }
 
-async function openDrawer(wrapper) {
+async function openDrawer(wrapper, tab = "") {
   await wrapper.find(".model-pill").trigger("click")
+  await flushPromises()
+  if (!tab) return
+  await buttonByText(wrapper, tab).trigger("click")
   await flushPromises()
 }
 
@@ -102,7 +107,7 @@ describe("shared ModelSwitcher host context", () => {
       discoverModels: async () => ({ models: rows }),
     }
     const wrapper = mountShared(context)
-    await openDrawer(wrapper)
+    await openDrawer(wrapper, "Provider models")
     const list = wrapper.get('[role="tabpanel"][aria-label="Provider models"]')
     expect(list.findAll(".model-row")).toHaveLength(50)
     expect(list.element.contains(buttonByText(wrapper, "In KT").element)).toBe(false)
@@ -118,7 +123,7 @@ describe("shared ModelSwitcher host context", () => {
     wrapper.unmount()
   })
 
-  it("lists provider model names first, keeps saved presets separate and creates only on switch", async () => {
+  it("opens on the models of KT, asks the provider on request and creates only on switch", async () => {
     const context = makeContext({
       hostKey: ref("catalog-host"),
       models: [
@@ -148,15 +153,15 @@ describe("shared ModelSwitcher host context", () => {
     expect(api.discoverModels).not.toHaveBeenCalled()
     await openDrawer(wrapper)
     expect(wrapper.findAll(".model-row").map((r) => r.text())).toEqual([
-      "DeepSeek-V4.1-Flashdeepseek-flash",
-    ])
-    await buttonByText(wrapper, "In KT").trigger("click")
-    expect(wrapper.findAll(".model-row").map((r) => r.text())).toEqual([
       "flash-fastdeepseek-v4-flash",
       "flash-thinkdeepseek-v4-flash",
     ])
+    expect(api.discoverModels).not.toHaveBeenCalled()
     await buttonByText(wrapper, "Provider models").trigger("click")
     await flushPromises()
+    expect(wrapper.findAll(".model-row").map((r) => r.text())).toEqual([
+      "DeepSeek-V4.1-Flashdeepseek-flash",
+    ])
     await wrapper.find(".model-row").trigger("click")
     expect(api.saveProfile).not.toHaveBeenCalled()
     await buttonByText(wrapper, "Save & switch").trigger("click")
@@ -453,6 +458,25 @@ describe("shared ModelSwitcher host context", () => {
     expect(wrapper.text()).toContain("No matching models.")
   })
 
+  it("finds a model that only the provider lists when KT has none of that name", async () => {
+    const context = makeContext({ hostKey: ref("catalog-search") })
+    context.inventory.catalog = {
+      getBackends: async () => ({
+        backends: [{ name: "codex", model_discovery: true, available: true }],
+      }),
+      discoverModels: async () => ({ models: ["new", "rare-one"].map((id) => ({ id, name: id })) }),
+    }
+    const wrapper = mountShared(context)
+    await flushPromises()
+    await openDrawer(wrapper)
+    expect(wrapper.find('[role="tabpanel"][aria-label="In KT"]').exists()).toBe(true)
+    await wrapper.findComponent({ name: "ElInput" }).vm.$emit("update:modelValue", "rare")
+    await flushPromises()
+    const panel = wrapper.get('[role="tabpanel"][aria-label="Provider models"]')
+    expect(panel.findAll(".model-row").map((row) => row.text())).toEqual(["rare-one"])
+    wrapper.unmount()
+  })
+
   it("does not switch a different creature after a pending preset save", async () => {
     const context = makeContext({ hostKey: ref("catalog-save-target") })
     let finishSave
@@ -476,7 +500,7 @@ describe("shared ModelSwitcher host context", () => {
     }
     const wrapper = mountShared(context)
     await flushPromises()
-    await openDrawer(wrapper)
+    await openDrawer(wrapper, "Provider models")
     await wrapper.find(".model-row").trigger("click")
     await buttonByText(wrapper, "Save & switch").trigger("click")
     context.selectedTarget.value = "root"
@@ -506,7 +530,7 @@ describe("shared ModelSwitcher host context", () => {
     expect(wrapper.text()).not.toMatch(/Switched/)
   })
 
-  it("opens Provider models on the current model's row and variations, under real tablists", async () => {
+  it("shows Provider models on the current model's row and variations, under real tablists", async () => {
     const groups = { effort: { low: {}, high: {} }, speed: { fast: {} } }
     const context = makeContext({
       hostKey: ref("catalog-current"),
@@ -541,7 +565,7 @@ describe("shared ModelSwitcher host context", () => {
     }
     const wrapper = mountShared(context)
     await flushPromises()
-    await openDrawer(wrapper)
+    await openDrawer(wrapper, "Provider models")
 
     const source = wrapper.get('[data-test="model-source-tabs"]')
     expect(source.attributes("role")).toBe("tablist")
@@ -624,7 +648,7 @@ describe("shared ModelSwitcher host context", () => {
     }
     const wrapper = mountShared(context)
     await flushPromises()
-    await openDrawer(wrapper)
+    await openDrawer(wrapper, "Provider models")
     expect(wrapper.findAll(".model-row")).toHaveLength(1)
     expect(wrapper.find(".model-row.is-active").exists()).toBe(false)
     expect(wrapper.find('[data-test="model-variations"]').exists()).toBe(false)
@@ -702,7 +726,7 @@ describe("shared ModelSwitcher host context", () => {
     }
     const wrapper = mountShared(context)
     await flushPromises()
-    await openDrawer(wrapper)
+    await openDrawer(wrapper, "Provider models")
     const current = "codex/sol@effort=high,context=500000"
     const pressed = () =>
       wrapper.findAll('.variation-chip[aria-pressed="true"]').map((chip) => chip.text())
@@ -789,7 +813,7 @@ describe("shared ModelSwitcher host context", () => {
     }
     const wrapper = mountShared(context)
     await flushPromises()
-    await openDrawer(wrapper)
+    await openDrawer(wrapper, "Provider models")
     await wrapper.get(".model-row").trigger("click")
     expect(wrapper.findAll('.variation-chip[aria-pressed="true"]')).toHaveLength(0)
     expect(wrapper.get("code").text()).toBe("codex/sol")
@@ -884,5 +908,69 @@ describe("shared ModelSwitcher backend selection flags", () => {
       "ext/e-1",
     )
     expect(tabs(locked)).toEqual(["ext"])
+  })
+})
+
+describe("shared ModelSwitcher while its list or host changes", () => {
+  const CURRENT = { provider: "codex", name: "current", model: "current", available: true }
+  const OTHER = { provider: "codex", name: "other", model: "other", available: true }
+
+  /** An inventory in the hands of the test: `revalidated` settles its background reload. */
+  function heldInventory() {
+    const models = ref([CURRENT, OTHER])
+    let revalidated
+    const reload = new Promise((resolve) => (revalidated = () => resolve(models.value)))
+    return {
+      models,
+      initialLoading: ref(false),
+      refreshing: ref(false),
+      ensureLoaded: async () => models.value,
+      revalidateIfStale: () => reload,
+      refresh: async () => (models.value = [CURRENT]),
+      revalidated,
+    }
+  }
+  const pickOther = (wrapper) =>
+    wrapper
+      .findAll(".model-row")
+      .find((row) => row.text().includes("other"))
+      .trigger("click")
+
+  it("keeps a chosen model when a reload in the background ends", async () => {
+    const inventory = heldInventory()
+    const context = makeContext({ inventory })
+    const wrapper = mountShared(context)
+    await openDrawer(wrapper)
+    await pickOther(wrapper)
+    inventory.revalidated()
+    await flushPromises()
+    await buttonByText(wrapper, "Switch").trigger("click")
+    await flushPromises()
+    expect(context.switchModel).toHaveBeenCalledWith({ target: "beta", selector: "codex/other" })
+  })
+
+  it("goes back to the current model when a refresh takes the chosen one away", async () => {
+    const wrapper = mountShared(makeContext({ inventory: heldInventory() }))
+    await openDrawer(wrapper)
+    await pickOther(wrapper)
+    await buttonByText(wrapper, "Refresh").trigger("click")
+    await flushPromises()
+    expect(wrapper.text()).not.toContain("other")
+    expect(buttonByText(wrapper, "Switch").attributes("disabled")).toBeDefined()
+  })
+
+  it("closes when the host changes", async () => {
+    const context = makeContext({ inventory: heldInventory() })
+    let hostChanged
+    context.onHostChange = (callback) => {
+      hostChanged = callback
+      return () => {}
+    }
+    const wrapper = mountShared(context)
+    await openDrawer(wrapper)
+    expect(wrapper.text()).toContain("Refresh")
+    hostChanged()
+    await flushPromises()
+    expect(wrapper.text()).not.toContain("Refresh")
   })
 })

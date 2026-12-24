@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from kohakuterrarium.browser.options import BrowserOptions
+from kohakuterrarium.browser.policy import EVERYTHING, Reach
 from kohakuterrarium.terrarium.creature.host_resources import host_resources_allowed
 
 NETWORK_POLICY = "network_policy"
@@ -63,6 +64,13 @@ class SandboxLink:
         if getattr(policy, "requires_os_confinement", False):
             return CONFINEMENT_NETWORK_REFUSAL
         return policy.check(host, port)
+
+    def reach(self) -> Reach:
+        """What else than the web opens: everything, in a sandbox only what it opens."""
+        policy = self.policy
+        if policy is None:
+            return EVERYTHING
+        return Reach(own_servers=bool(getattr(policy, "opens_own_servers", False)))
 
     def check_write(self, path: Path) -> str | None:
         """Why the sandbox refuses writing ``path``, or ``None`` to allow it."""

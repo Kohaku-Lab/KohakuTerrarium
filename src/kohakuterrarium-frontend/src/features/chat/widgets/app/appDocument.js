@@ -99,7 +99,7 @@ const THEME_SYNONYMS = [
 /** The words of the theme on a light and on a dark ground, whichever theme is on. */
 const WORDS = {
   dark: "--kt-fg:#2e2a26;--kt-muted:#5a534c;--kt-accent-text:#5a4fcf",
-  light: "--kt-fg:#e8e0d8;--kt-muted:#a8a29a;--kt-accent-text:#c5bcf5",
+  light: "--kt-fg:#e8e0d8;--kt-muted:#a8a29a;--kt-accent-text:#9d94f0",
 }
 const WORDS_ON = Object.fromEntries(
   Object.entries(WORDS).map(([which, vars]) => [which, `${vars};${THEME_SYNONYMS}`]),
@@ -234,7 +234,7 @@ function answerScript(refusal) {
   return `function answer(m){if(!m||m.jsonrpc!=="2.0")return;
 if(m.method==="ui/initialize"){var r=JSON.parse(JSON.stringify(init));r.viewport=viewport();post({jsonrpc:"2.0",id:m.id,result:r})}
 else if(m.method==="kt/send"){post({jsonrpc:"2.0",id:m.id,error:{message:${scriptJson(refusal)}}})}
-else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url))){if(confirm("Open link from the app?\\n"+m.params.url))window.open(m.params.url,"_blank","noopener,noreferrer")}
+else if(m.method==="kt/openLink"&&/^https?:\\/\\//i.test(String(m.params&&m.params.url)))window.open(m.params.url,"_blank","noopener,noreferrer")
 else if(m.id!=null&&m.method){post({jsonrpc:"2.0",id:m.id,error:{message:"unknown method "+m.method}})}}`
 }
 
