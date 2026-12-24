@@ -39,7 +39,7 @@ from kohakuterrarium.browser.session.types import (
     Op,
     Stack,
 )
-from kohakuterrarium.browser.secrets import SecretStore
+from kohakuterrarium.browser.secrets import SecretStore, without_login
 from kohakuterrarium.browser.settle import settle
 from kohakuterrarium.browser.shown.tidy import Tidy
 from kohakuterrarium.browser.tabs import Tab, TabRegistry
@@ -124,6 +124,7 @@ class SessionNavigationMixin:
     def _stays_in_pdf(self, tab: Tab, url: str) -> bool:
         """Whether ``url`` is another place in the PDF that ``tab`` shows."""
         last = self._last.get(tab.id)
+        url = without_login(url)
         return (
             last is not None
             and last.pdf

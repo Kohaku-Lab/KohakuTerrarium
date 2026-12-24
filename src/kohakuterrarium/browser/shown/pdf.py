@@ -2,7 +2,10 @@
 
 import base64
 import re
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from kohakuterrarium.browser.snapshot import Node, normalize
 
@@ -33,6 +36,20 @@ def page_query(url: str) -> str:
     """What finds the page that ``url`` opens a PDF at; ``""`` when it names none."""
     found = _PAGE_IN_URL.search(url)
     return f"Page {found[1]} of " if found else ""
+
+
+def local_pdf(url: str) -> str | None:
+    """The file of this computer at ``url`` as base64, which no script may fetch.
+
+    ``None`` when ``url`` is an address of the web or the file cannot be read.
+    """
+    parts = urlsplit(url)
+    if parts.scheme != "file":
+        return None
+    try:
+        return base64.b64encode(Path(url2pathname(parts.path)).read_bytes()).decode()
+    except (OSError, ValueError):
+        return None
 
 
 def pdf_nodes(encoded: Any) -> list[Node]:
