@@ -36,6 +36,13 @@ def blocks(*languages: str) -> Iterator[tuple[str, str, str]]:
 
 def _missing_imports(tree: ast.AST) -> Iterator[str]:
     for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for name in node.names:
+                if name.name.split(".")[0] == "kohakuterrarium":
+                    try:
+                        importlib.import_module(name.name)
+                    except ImportError as e:
+                        yield str(e)
         if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
             continue
         if node.module.split(".")[0] != "kohakuterrarium":
@@ -63,6 +70,17 @@ def test_python_pieces_compile_and_find_their_imports() -> None:
             wrong.append(f"{where}: line {e.lineno}: {e.msg}")
             continue
         wrong += [f"{where}: {name}" for name in _missing_imports(tree)]
+    assert not wrong, "\n".join(wrong)
+
+
+def test_the_examples_find_what_they_import_from_kt() -> None:
+    files = sorted((ROOT / "examples").rglob("*.py"))
+    assert len(files) > 40
+    wrong = [
+        f"{path.relative_to(ROOT).as_posix()}: {name}"
+        for path in files
+        for name in _missing_imports(ast.parse(path.read_text(encoding="utf-8")))
+    ]
     assert not wrong, "\n".join(wrong)
 
 
