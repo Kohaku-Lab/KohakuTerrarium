@@ -196,7 +196,7 @@ terrarium:
 `last_record.py`：
 
 ```python
-"""每次呼叫模型之前，附上最後一筆紀錄。"""
+"""每次醒來，都先看到最後一筆紀錄。"""
 
 from pathlib import Path
 
@@ -208,10 +208,12 @@ RECORD = Path(__file__).parent / "record.txt"
 class LastRecordPlugin(BasePlugin):
     name = "last_record"
 
-    async def pre_llm_call(self, messages: list[dict], **kwargs) -> list[dict]:
+    async def on_load(self, context) -> None:
+        self.context = context
+
+    async def on_event(self, event) -> None:
         last = RECORD.read_text(encoding="utf-8").strip().split("\n")[-1]
-        first, *rest = messages  # 第一則就是 system_prompt
-        return [{**first, "content": f"{first['content']}\n\n最後一筆紀錄：{last}"}, *rest]
+        self.context.add_slip(f"[值班紀錄的最後一筆：{last}]", key="last_record")
 ```
 
 然後把 `terrarium.yaml` 整個換成：
